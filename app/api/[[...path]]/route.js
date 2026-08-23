@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { OAuth2Client } from "google-auth-library";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { seedIfEmpty } from "@/lib/seed";
 import {
@@ -11,6 +12,8 @@ import {
 import { TEMPLATES, buildStarter } from "@/lib/templates";
 import { uploadImage, deleteImage, deleteFolder } from "@/lib/cloudinary";
 import { v4 as uuid } from "uuid";
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const json = (data, status = 200) => NextResponse.json(data, { status });
 const err = (msg, status = 400) =>
@@ -786,114 +789,498 @@ async function route(request, method, segments) {
     });
   }
 
-  // ADMIN GOOGLE AUTH
-  if (path === "/admin/auth/google" && method === "POST") {
+  // ============================================================
+  // GOOGLE SIGNUP
+  // POST /api/signup/google
+  // ============================================================
+  if (path === "/signup/google" && method === "POST") {
     try {
-      const { credential } = await request.json();
+      const body = await request.json();
+
+      const {
+        credential,
+        template,
+        businessName,
+        slug,
+        tagline,
+        ownerName,
+        whatsappNumber,
+        phone,
+        address,
+      } = body;
+
+      // ----------------------------------------------------------
+      // BASIC VALIDATION
+      // ----------------------------------------------------------
 
       if (!credential) {
         return err("Google credential is required", 400);
       }
 
-      // Verify Google ID token
-      const response = await fetch(
-        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(
-          credential,
-        )}`,
-      );
+      if (!ownerName?.trim()) {
+        return err("Your name is required", 400);
+      }
 
-      if (!response.ok) {
+      if (!businessName?.trim()) {
+        return err("Business name is required", 400);
+      }
+
+      if (!slug?.trim()) {
+        return err("Storefront name is required", 400);
+      }
+
+      if (!whatsappNumber) {
+        return err("WhatsApp number is required", 400);
+      }
+
+      const cleanWhatsapp = String(whatsappNumber).replace(/\D/g, "");
+
+      if (cleanWhatsapp.length !== 10) {
+        return err("WhatsApp number must be 10 digits", 400);
+      }
+
+      // ----------------------------------------------------------
+      // VERIFY GOOGLE ID TOKEN
+      // ----------------------------------------------------------
+
+      if (!process.env.GOOGLE_CLIENT_ID) {
+        console.error("GOOGLE_CLIENT_ID is missing");
+        return err("Google authentication is not configured", 500);
+      }
+
+      let ticket;
+
+      try {
+        ticket = await googleClient.verifyIdToken({
+          idToken: credential,
+          audience: process.env.GOOGLE_CLIENT_ID,
+        });
+      } catch (googleError) {
+        console.error("Google ID token verification failed:", googleError);
+
         return err("Invalid Google credential", 401);
       }
 
-      const googleUser = await response.json();
+      const googleUser = ticket.getPayload();
 
-      const googleClientId = process.env.GOOGLE_CLIENT_ID;
-
-      // Make sure token belongs to our Google application
-      if (!googleClientId || googleUser.aud !== googleClientId) {
-        return err("Invalid Google client", 401);
+      if (!googleUser) {
+        return err("Unable to read Google account", 401);
       }
 
-      const email = (googleUser.email || "").toLowerCase();
+      // ----------------------------------------------------------
+      // VERIFY GOOGLE CLAIMS
+      // ----------------------------------------------------------
+
+      const googleId = googleUser.sub;
+
+      if (!googleId) {
+        return err("Google account ID not available", 401);
+      }
+
+      const email = String(googleUser.email || "")
+        .toLowerCase()
+        .trim();
 
       if (!email) {
         return err("Google account email not available", 401);
       }
 
-      // Google should confirm the email
-      if (googleUser.email_verified !== "true") {
+      if (!googleUser.email_verified) {
         return err("Google email is not verified", 401);
       }
 
-      // Find existing user
-      const { rows: userRows } = await db.query(
-        `SELECT id,
-              tenantId AS "tenantId",
-              email,
-              name,
-              role
-       FROM users
-       WHERE email=$1`,
+      // ----------------------------------------------------------
+      // CHECK EMAIL
+      // ----------------------------------------------------------
+
+      const { rows: existingUsers } = await db.query(
+        `
+      SELECT id, tenantId, email, name, role, googleId
+      FROM users
+      WHERE LOWER(email) = $1
+      LIMIT 1
+      `,
         [email],
       );
 
-      const user = userRows[0];
-
-      // Don't create an admin automatically
-      if (!user) {
-        return err("No admin account exists for this Google email", 403);
+      if (existingUsers.length > 0) {
+        return err(
+          "An account already exists with this Google email. Please sign in.",
+          409,
+        );
       }
 
-      // Only admin users can use Google admin login
-      if (!["owner", "manager", "super_admin"].includes(user.role)) {
-        return err("You do not have admin access", 403);
-      }
+      // ----------------------------------------------------------
+      // CHECK GOOGLE ACCOUNT
+      // ----------------------------------------------------------
 
-      // Get tenant
-      const { rows: tenantRows } = await db.query(
-        `SELECT slug, name, primaryColor
-       FROM tenants
-       WHERE id=$1`,
-        [user.tenantId],
+      const { rows: existingGoogleUsers } = await db.query(
+        `
+      SELECT id
+      FROM users
+      WHERE googleId = $1
+      LIMIT 1
+      `,
+        [googleId],
       );
 
-      const tenant = tenantRows[0];
-
-      if (!tenant) {
-        return err("Tenant not found", 404);
+      if (existingGoogleUsers.length > 0) {
+        return err(
+          "This Google account is already registered. Please sign in.",
+          409,
+        );
       }
 
-      // Use the SAME JWT system as normal login
+      // ----------------------------------------------------------
+      // NORMALIZE SLUG
+      // ----------------------------------------------------------
+
+      const cleanSlug = normalizeSlug(slug);
+
+      if (!cleanSlug) {
+        return err("Storefront name is required", 400);
+      }
+
+      if (cleanSlug.length < 3) {
+        return err("Storefront name must be at least 3 characters", 400);
+      }
+
+      // ----------------------------------------------------------
+      // RESERVED SLUG
+      // ----------------------------------------------------------
+
+      if (isReservedSlug(cleanSlug)) {
+        return err(
+          "This storefront name is reserved. Please choose another name.",
+          409,
+        );
+      }
+
+      // ----------------------------------------------------------
+      // CHECK SLUG
+      // ----------------------------------------------------------
+
+      const slugCheck = await checkSlug(db, cleanSlug);
+
+      if (!slugCheck.available) {
+        return err(slugCheck.error || "Storefront name is already taken", 409);
+      }
+
+      // ----------------------------------------------------------
+      // TEMPLATE
+      // ----------------------------------------------------------
+
+      const themeCfg = buildStarter(template || "bakery");
+
+      if (!themeCfg) {
+        return err("Invalid storefront template", 400);
+      }
+
+      const theme = {
+        primary: themeCfg.theme.primaryColor,
+        accent: themeCfg.theme.accentColor,
+        tint: themeCfg.theme.bgTint,
+        banner: themeCfg.theme.banner,
+      };
+
+      // ----------------------------------------------------------
+      // IDS
+      // ----------------------------------------------------------
+
+      const tenantId = uuid();
+      const userId = uuid();
+
+      // ----------------------------------------------------------
+      // START TRANSACTION
+      // ----------------------------------------------------------
+
+      await db.query("BEGIN");
+
+      try {
+        // --------------------------------------------------------
+        // CREATE TENANT
+        // --------------------------------------------------------
+
+        await db.query(
+          `
+        INSERT INTO tenants (
+          id,
+          slug,
+          name,
+          tagline,
+          template,
+          logo,
+          banner,
+          primaryColor,
+          accentColor,
+          bgTint,
+          whatsappNumber,
+          phone,
+          email,
+          address,
+          businessHours,
+          deliveryFee,
+          minOrder,
+          prepTimeMins,
+          socialLinks,
+          seoTitle,
+          seoDesc
+        )
+        VALUES (
+          $1,
+          $2,
+          $3,
+          $4,
+          $5,
+          $6,
+          $7,
+          $8,
+          $9,
+          $10,
+          $11,
+          $12,
+          $13,
+          $14,
+          $15,
+          $16,
+          $17,
+          $18,
+          $19,
+          $20,
+          $21
+        )
+        `,
+          [
+            tenantId,
+            cleanSlug,
+            businessName.trim(),
+            tagline?.trim() || "Made with love",
+            template || "bakery",
+            "",
+            theme.banner,
+            theme.primary,
+            theme.accent,
+            theme.tint,
+            cleanWhatsapp,
+            phone || "",
+            email,
+            address?.trim() || "",
+            jsonValue({
+              open: "09:00",
+              close: "21:00",
+              days: "Mon-Sun",
+            }),
+            40,
+            199,
+            30,
+            jsonValue({
+              instagram: "",
+              facebook: "",
+            }),
+            businessName.trim(),
+            tagline?.trim() || `Order from ${businessName.trim()}`,
+          ],
+        );
+
+        // --------------------------------------------------------
+        // CREATE CATEGORIES
+        // --------------------------------------------------------
+
+        const catDocs = (themeCfg.categories || []).map((c, i) => ({
+          id: uuid(),
+          tenantId,
+          name: c.name,
+          order_index: i + 1,
+          icon: c.icon,
+        }));
+
+        for (const cat of catDocs) {
+          await db.query(
+            `
+          INSERT INTO categories (
+            id,
+            tenantId,
+            name,
+            order_index,
+            icon
+          )
+          VALUES ($1, $2, $3, $4, $5)
+          `,
+            [cat.id, cat.tenantId, cat.name, cat.order_index, cat.icon],
+          );
+        }
+
+        // --------------------------------------------------------
+        // CATEGORY MAP
+        // --------------------------------------------------------
+
+        const catIdByName = Object.fromEntries(
+          catDocs.map((c) => [c.name, c.id]),
+        );
+
+        // --------------------------------------------------------
+        // CREATE STARTER PRODUCTS
+        // --------------------------------------------------------
+
+        const prodDocs = (themeCfg.products || [])
+          .map((p) => ({
+            id: uuid(),
+            tenantId,
+            categoryId: catIdByName[p.cat],
+            name: p.name,
+            description: p.description || "",
+            images: p.images || [],
+            price: p.price,
+            discountPrice: p.discountPrice || null,
+            rating: p.rating || null,
+            badges: p.badges || [],
+            available: true,
+            diet: p.diet || "veg",
+            allowCakeMessage: !!p.allowCakeMessage,
+
+            variants: (p.variants || []).map((v) => ({
+              id: uuid(),
+              name: v.name,
+              options: v.options,
+            })),
+
+            addons: (p.addons || []).map((a) => ({
+              id: uuid(),
+              name: a.name,
+              price: a.price,
+            })),
+          }))
+          .filter((p) => p.categoryId);
+
+        for (const product of prodDocs) {
+          await db.query(
+            `
+          INSERT INTO products (
+            id,
+            tenantId,
+            categoryId,
+            name,
+            description,
+            images,
+            price,
+            discountPrice,
+            rating,
+            badges,
+            available,
+            diet,
+            allowCakeMessage,
+            variants,
+            addons
+          )
+          VALUES (
+            $1,
+            $2,
+            $3,
+            $4,
+            $5,
+            $6,
+            $7,
+            $8,
+            $9,
+            $10,
+            $11,
+            $12,
+            $13,
+            $14,
+            $15
+          )
+          `,
+            [
+              product.id,
+              product.tenantId,
+              product.categoryId,
+              product.name,
+              product.description,
+              jsonValue(product.images),
+              product.price,
+              product.discountPrice,
+              product.rating,
+              jsonValue(product.badges),
+              product.available,
+              product.diet,
+              product.allowCakeMessage,
+              jsonValue(product.variants),
+              jsonValue(product.addons),
+            ],
+          );
+        }
+
+        // --------------------------------------------------------
+        // CREATE USER
+        // --------------------------------------------------------
+
+        await db.query(
+          `
+        INSERT INTO users (
+          id,
+          tenantId,
+          email,
+          passwordHash,
+          name,
+          role,
+          googleId
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `,
+          [userId, tenantId, email, null, ownerName.trim(), "owner", googleId],
+        );
+
+        // --------------------------------------------------------
+        // COMMIT
+        // --------------------------------------------------------
+
+        await db.query("COMMIT");
+      } catch (dbError) {
+        await db.query("ROLLBACK");
+
+        console.error("Google signup database error:", dbError);
+
+        throw dbError;
+      }
+
+      // ----------------------------------------------------------
+      // JWT
+      // ----------------------------------------------------------
+
       const token = signToken({
-        userId: user.id,
-        tenantId: user.tenantId,
-        role: user.role,
-        email: user.email,
-        name: user.name,
+        userId,
+        tenantId,
+        role: "owner",
+        email,
+        name: ownerName.trim(),
       });
 
-      // Return SAME response structure as normal login
+      // ----------------------------------------------------------
+      // RESPONSE
+      // ----------------------------------------------------------
+
       return json({
         token,
 
         user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
+          id: userId,
+          email,
+          name: ownerName.trim(),
+          role: "owner",
         },
 
         tenant: {
-          slug: tenant.slug,
-          name: tenant.name,
-          primaryColor: tenant.primaryColor,
+          id: tenantId,
+          slug: cleanSlug,
+          name: businessName.trim(),
+          primaryColor: theme.primary,
+          accentColor: theme.accent,
         },
       });
     } catch (error) {
-      console.error("Google admin login error:", error);
+      console.error("Google signup error:", error);
 
-      return err("Google login failed", 500);
+      return err(error?.message || "Google signup failed", 500);
     }
   }
 

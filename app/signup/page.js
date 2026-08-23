@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
@@ -98,7 +98,11 @@ export default function SignupPage() {
   const [slugAvailable, setSlugAvailable] = useState(null);
   const [slugError, setSlugError] = useState("");
 
+  const slugAvailableRef = useRef(null);
+
   const [f, setF] = useState(INITIAL_FORM);
+
+  const formRef = useRef(INITIAL_FORM);
 
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -114,6 +118,18 @@ export default function SignupPage() {
       [k]: v,
     }));
   };
+
+  // ============================================================
+  // KEEP FORM REF UPDATED
+  // ============================================================
+
+  useEffect(() => {
+    formRef.current = f;
+  }, [f]);
+
+  useEffect(() => {
+    slugAvailableRef.current = slugAvailable;
+  }, [slugAvailable]);
 
   // ============================================================
   // SLUGIFY
@@ -167,11 +183,16 @@ export default function SignupPage() {
 
       if (!res.ok) {
         setSlugAvailable(false);
+        slugAvailableRef.current = false;
+
         setSlugError(data.error || "Unable to check slug");
+
         return;
       }
 
       setSlugAvailable(data.available);
+      slugAvailableRef.current = data.available;
+
       setSlugError(data.error || "");
     } catch (e) {
       console.error("Slug check error:", e);
@@ -188,9 +209,11 @@ export default function SignupPage() {
   // ============================================================
 
   const handleGoogleSignup = async (credential) => {
-    const cleanWhatsapp = f.whatsappNumber.replace(/\D/g, "");
+    const currentForm = formRef.current;
 
-    if (!f.ownerName.trim()) {
+    const cleanWhatsapp = currentForm.whatsappNumber.replace(/\D/g, "");
+
+    if (!currentForm.ownerName.trim()) {
       toast.error("Please enter your name");
       return;
     }
@@ -200,17 +223,18 @@ export default function SignupPage() {
       return;
     }
 
-    if (!f.businessName.trim()) {
+    if (!currentForm.businessName.trim()) {
       toast.error("Business name is required");
       return;
     }
 
-    if (!f.slug || f.slug.length < 3) {
+    if (!currentForm.slug || currentForm.slug.length < 3) {
       toast.error("Please choose a valid storefront name");
       return;
     }
 
-    if (slugAvailable !== true) {
+    // IMPORTANT: use ref, not stale state
+    if (slugAvailableRef.current !== true) {
       toast.error("Please choose an available storefront name");
       return;
     }
@@ -225,15 +249,14 @@ export default function SignupPage() {
         },
         body: JSON.stringify({
           credential,
-
-          template: f.template,
-          businessName: f.businessName,
-          slug: f.slug,
-          tagline: f.tagline,
-          ownerName: f.ownerName,
+          template: currentForm.template,
+          businessName: currentForm.businessName,
+          slug: currentForm.slug,
+          tagline: currentForm.tagline,
+          ownerName: currentForm.ownerName,
           whatsappNumber: cleanWhatsapp,
-          phone: f.phone,
-          address: f.address,
+          phone: currentForm.phone,
+          address: currentForm.address,
         }),
       });
 
@@ -242,10 +265,6 @@ export default function SignupPage() {
       if (!res.ok) {
         throw new Error(data.error || "Signup failed");
       }
-
-      // ========================================================
-      // SUCCESS
-      // ========================================================
 
       localStorage.removeItem(DRAFT_KEY);
       localStorage.removeItem(STEP_KEY);
@@ -360,10 +379,13 @@ export default function SignupPage() {
       if (savedDraft) {
         const parsed = JSON.parse(savedDraft);
 
-        setF({
+        const restoredForm = {
           ...INITIAL_FORM,
           ...parsed,
-        });
+        };
+
+        setF(restoredForm);
+        formRef.current = restoredForm;
       }
 
       if (savedStep) {
@@ -415,7 +437,7 @@ export default function SignupPage() {
       if (cancelled) return;
 
       setSlugChecking(true);
-      setSlugAvailable(null);
+      slugAvailableRef.current = null;
       setSlugError("");
 
       try {
@@ -429,11 +451,16 @@ export default function SignupPage() {
 
         if (!res.ok) {
           setSlugAvailable(false);
+          slugAvailableRef.current = false;
+
           setSlugError(data.error || "Unable to check slug");
+
           return;
         }
 
         setSlugAvailable(data.available);
+        slugAvailableRef.current = data.available;
+
         setSlugError(data.error || "");
       } catch (error) {
         if (cancelled) return;
