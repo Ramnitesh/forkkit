@@ -459,7 +459,7 @@ export default function BusinessCategories() {
                   value={f.name}
                   onChange={(e) => setF({ ...f, name: e.target.value })}
                   autoFocus
-                  maxLength={30}
+                  maxLength={50}
                 />
               </div>
               <div>

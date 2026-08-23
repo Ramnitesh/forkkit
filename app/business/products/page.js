@@ -1258,7 +1258,7 @@ function ProductsInner() {
               <Input
                 placeholder="e.g. Chocolate Truffle Cake"
                 value={f.name}
-                maxLength={30}
+                maxLength={50}
                 onChange={(e) =>
                   setF({
                     ...f,
@@ -1275,6 +1275,7 @@ function ProductsInner() {
 
               <Textarea
                 placeholder="Short mouth-watering description..."
+                maxLength={500}
                 value={f.description}
                 onChange={(e) =>
                   setF({
@@ -1483,7 +1484,7 @@ function ProductsInner() {
               <Label>Badges</Label>
 
               <Input
-                placeholder="Bestseller, New (comma-separated)"
+                placeholder="Bestseller, New, Popular..."
                 value={f.badges}
                 maxLength={15}
                 onChange={(e) =>

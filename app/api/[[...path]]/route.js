@@ -1602,7 +1602,7 @@ async function route(request, method, segments) {
   }
 
   if (
-    segments[0] === "admin" &&
+    segments[0] === "business" &&
     segments[1] === "categories" &&
     segments.length === 3
   ) {
@@ -1684,7 +1684,7 @@ async function route(request, method, segments) {
   }
 
   if (
-    segments[0] === "admin" &&
+    segments[0] === "business" &&
     segments[1] === "products" &&
     segments.length === 3
   ) {
