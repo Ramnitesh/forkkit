@@ -12,6 +12,9 @@ import {
   Store,
   Zap,
   Shield,
+  Instagram,
+  Linkedin,
+  Facebook,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -579,9 +582,276 @@ Order ID: 8A2F91
         </motion.div>
       </section>
 
-      <footer className="border-t border-white/10 py-8 text-center text-xs text-white/40">
-        Indocia · Built for local businesses across India · WhatsApp-first
-        commerce
+      {/* =========================================================
+    PREMIUM FOOTER
+========================================================= */}
+      <footer className="relative mt-10 overflow-hidden border-t border-white/10 bg-neutral-950">
+        {/* Background glow */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -left-40 bottom-0 h-96 w-96 rounded-full bg-orange-500/10 blur-3xl" />
+          <div className="absolute -right-40 top-20 h-96 w-96 rounded-full bg-fuchsia-500/10 blur-3xl" />
+          <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/5 blur-3xl" />
+        </div>
+
+        <div className="relative container mx-auto px-6">
+          {/* Main footer */}
+          <div className="grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-5 lg:gap-10">
+            {/* =====================================================
+          BRAND
+      ===================================================== */}
+            <div className="lg:col-span-2">
+              <Link href="/" className="inline-flex items-center">
+                <span className="inline-flex h-12 w-28 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg shadow-rose-500/20">
+                  <img
+                    src="/indocia.png"
+                    alt="Indocia"
+                    className="h-12 w-28 rounded-xl object-cover"
+                  />
+                </span>
+              </Link>
+
+              <h3 className="mt-6 max-w-md text-2xl font-black tracking-tight text-white">
+                Your shop.
+                <br />
+                <span className="bg-gradient-to-r from-orange-400 via-rose-400 to-fuchsia-400 bg-clip-text text-transparent">
+                  Online in 60 seconds.
+                </span>
+              </h3>
+
+              <p className="mt-4 max-w-md text-sm leading-6 text-white/50">
+                Beautiful online storefronts for local businesses. Let customers
+                browse your products, place orders and connect with you directly
+                on WhatsApp.
+              </p>
+
+              {/* Trust badges */}
+              <div className="mt-6 flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60">
+                  🇮🇳 Made for India
+                </span>
+
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60">
+                  💬 WhatsApp-first
+                </span>
+
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60">
+                  ⚡ 60-second setup
+                </span>
+              </div>
+
+              {/* Social media */}
+              <div className="mt-7">
+                <p className="mb-3 text-xs font-medium uppercase tracking-wider text-white/40">
+                  Follow Indocia
+                </p>
+
+                <div className="flex items-center gap-2">
+                  {/* Instagram */}
+                  <a
+                    href="https://instagram.com/indocia"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Indocia on Instagram"
+                    className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-pink-500/40 hover:bg-pink-500/10 hover:text-pink-400"
+                  >
+                    <Instagram className="h-4 w-4 transition-transform group-hover:scale-110" />
+                  </a>
+
+                  {/* Facebook */}
+                  <a
+                    href="https://facebook.com/indocia"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Indocia on Facebook"
+                    className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-400"
+                  >
+                    <Facebook className="h-4 w-4 transition-transform group-hover:scale-110" />
+                  </a>
+
+                  {/* LinkedIn */}
+                  <a
+                    href="https://linkedin.com/company/indocia"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Indocia on LinkedIn"
+                    className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-400"
+                  >
+                    <Linkedin className="h-4 w-4 transition-transform group-hover:scale-110" />
+                  </a>
+
+                  {/* WhatsApp */}
+                  <a
+                    href="https://wa.me/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Indocia on WhatsApp"
+                    className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-green-500/40 hover:bg-green-500/10 hover:text-green-400"
+                  >
+                    <MessageCircle className="h-4 w-4 transition-transform group-hover:scale-110" />
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* =====================================================
+          PRODUCT
+      ===================================================== */}
+            <div>
+              <h4 className="text-sm font-semibold text-white">Product</h4>
+
+              <ul className="mt-5 space-y-3 text-sm">
+                <li>
+                  <a
+                    href="#demos"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Live demos
+                  </a>
+                </li>
+
+                <li>
+                  <Link
+                    href="/signup"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Create storefront
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/admin/login"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Sign in
+                  </Link>
+                </li>
+
+                <li>
+                  <a
+                    href="#"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Features
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* =====================================================
+          BUSINESSES
+      ===================================================== */}
+            <div>
+              <h4 className="text-sm font-semibold text-white">
+                For businesses
+              </h4>
+
+              <ul className="mt-5 space-y-3 text-sm">
+                <li>
+                  <span className="text-white/50">🎂 Bakeries</span>
+                </li>
+
+                <li>
+                  <span className="text-white/50">🍱 Tiffin services</span>
+                </li>
+
+                <li>
+                  <span className="text-white/50">🍕 Cloud kitchens</span>
+                </li>
+
+                <li>
+                  <span className="text-white/50">☕ Cafés & restaurants</span>
+                </li>
+
+                <li>
+                  <span className="text-white/50">
+                    🌸 Florists & gift shops
+                  </span>
+                </li>
+
+                <li>
+                  <span className="text-white/50">🛍️ Local shops</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* =====================================================
+          COMPANY
+      ===================================================== */}
+            <div>
+              <h4 className="text-sm font-semibold text-white">Indocia</h4>
+
+              <ul className="mt-5 space-y-3 text-sm">
+                <li>
+                  <a
+                    href="/about"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    About us
+                  </a>
+                </li>
+
+                <li>
+                  <a
+                    href="/contact"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Contact
+                  </a>
+                </li>
+
+                <li>
+                  <Link
+                    href="/privacy"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Privacy Policy
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/terms"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Terms of Service
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* =====================================================
+        BOTTOM
+    ===================================================== */}
+          <div className="mt-10 flex flex-col gap-5 border-t border-white/10 py-7 md:flex-row md:items-center md:justify-between">
+            {/* Copyright */}
+            <div className="text-xs text-white/35">
+              © {new Date().getFullYear()} Indocia. All rights reserved.
+            </div>
+
+            {/* Center */}
+            <div className="text-xs text-white/30">
+              Built for local businesses across India 🇮🇳
+            </div>
+
+            {/* Right */}
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-white/30">
+                WhatsApp-first commerce
+              </span>
+
+              <span className="h-1 w-1 rounded-full bg-white/20" />
+
+              <Link
+                href="/signup"
+                className="text-xs font-medium text-white/60 transition hover:text-white"
+              >
+                Get started →
+              </Link>
+            </div>
+          </div>
+        </div>
       </footer>
 
       <style jsx global>{`

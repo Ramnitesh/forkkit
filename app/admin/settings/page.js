@@ -289,10 +289,52 @@ export default function AdminSettings() {
         {activeTab === "business" && (
           <div className="p-6">
             <div className="mb-6">
-              <h2 className="text-lg font-semibold">Business information</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Information your customers will see on your storefront.
-              </p>
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                {/* Business information */}
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-semibold">
+                    Business information
+                  </h2>
+
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Information your customers will see on your storefront.
+                  </p>
+                </div>
+
+                {/* Email */}
+                <div className="flex min-w-0 items-center gap-1.5 sm:max-w-[45%] sm:shrink-0">
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    Email:
+                  </span>
+
+                  <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-lg border bg-slate-50">
+                    <span
+                      className="min-w-0 flex-1 truncate px-2.5 py-2 text-xs text-slate-600 sm:px-3 sm:text-sm"
+                      title={t.email || ""}
+                    >
+                      {t.email || "No email"}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={!t.email}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(t.email);
+
+                          toast.success("Email copied");
+                        } catch (error) {
+                          console.error(error);
+                          toast.error("Unable to copy email");
+                        }
+                      }}
+                      className="shrink-0 border-l px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
