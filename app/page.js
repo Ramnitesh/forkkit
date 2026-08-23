@@ -784,7 +784,7 @@ Order ID: 8A2F91
               <ul className="mt-5 space-y-3 text-sm">
                 <li>
                   <a
-                    href="/about"
+                    href="/legal/about"
                     className="text-white/50 transition hover:text-white"
                   >
                     About us
@@ -793,7 +793,7 @@ Order ID: 8A2F91
 
                 <li>
                   <a
-                    href="/contact"
+                    href="/legal/contact"
                     className="text-white/50 transition hover:text-white"
                   >
                     Contact
@@ -802,7 +802,7 @@ Order ID: 8A2F91
 
                 <li>
                   <Link
-                    href="/privacy"
+                    href="/legal/privacy"
                     className="text-white/50 transition hover:text-white"
                   >
                     Privacy Policy
@@ -811,7 +811,7 @@ Order ID: 8A2F91
 
                 <li>
                   <Link
-                    href="/terms"
+                    href="/legal/terms"
                     className="text-white/50 transition hover:text-white"
                   >
                     Terms of Service

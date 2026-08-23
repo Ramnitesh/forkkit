@@ -211,9 +211,11 @@ export default function StorefrontPage() {
           <div className="mt-2 flex items-end justify-between gap-2">
             {/* Address */}
             {t.address && (
-              <span className="min-w-0 flex-1 inline-flex items-start gap-1 bg-white/20 backdrop-blur rounded-full px-3 py-1 text-xs">
-                <MapPin className="w-3 h-3 shrink-0 mt-[2px]" />
-                <span className="break-words min-w-0">{t.address}</span>
+              <span className="inline-flex w-fit max-w-full items-start gap-1 rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur">
+                <MapPin className="mt-[2px] h-3 w-3 shrink-0" />
+                <span className="min-w-0 max-w-[calc(100vw-4rem)] break-words">
+                  {t.address}
+                </span>
               </span>
             )}
 
