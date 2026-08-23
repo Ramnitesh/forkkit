@@ -1284,6 +1284,120 @@ async function route(request, method, segments) {
     }
   }
 
+  // ADMIN GOOGLE AUTH
+  if (path === "/admin/auth/google" && method === "POST") {
+    try {
+      const { credential } = await request.json();
+
+      if (!credential) {
+        return err("Google credential is required", 400);
+      }
+
+      // Verify Google ID token
+      const response = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(
+          credential,
+        )}`,
+      );
+
+      if (!response.ok) {
+        return err("Invalid Google credential", 401);
+      }
+
+      const googleUser = await response.json();
+
+      const googleClientId = process.env.GOOGLE_CLIENT_ID;
+
+      // Make sure token belongs to our Google application
+      if (!googleClientId || googleUser.aud !== googleClientId) {
+        return err("Invalid Google client", 401);
+      }
+
+      const email = (googleUser.email || "").toLowerCase();
+
+      if (!email) {
+        return err("Google account email not available", 401);
+      }
+
+      // Google should confirm the email
+      if (googleUser.email_verified !== "true") {
+        return err("Google email is not verified", 401);
+      }
+
+      // Find existing user
+      const { rows: userRows } = await db.query(
+        `SELECT id,
+              tenantId AS "tenantId",
+              email,
+              name,
+              role
+       FROM users
+       WHERE email=$1`,
+
+        [email],
+      );
+
+      const user = userRows[0];
+
+      // Don't create an admin automatically
+      if (!user) {
+        return err("No admin account exists for this Google email", 403);
+      }
+
+      // Only admin users can use Google admin login
+      if (!["owner", "manager", "super_admin"].includes(user.role)) {
+        return err("You do not have admin access", 403);
+      }
+
+      // Get tenant
+      const { rows: tenantRows } = await db.query(
+        `SELECT slug, name, primaryColor
+       FROM tenants
+       WHERE id=$1`,
+        [user.tenantId],
+      );
+
+      const tenant = tenantRows[0];
+
+      if (!tenant) {
+        return err("Tenant not found", 404);
+      }
+
+      // Use the SAME JWT system as normal login
+
+      const token = signToken({
+        userId: user.id,
+        tenantId: user.tenantId,
+        role: user.role,
+        email: user.email,
+        name: user.name,
+      });
+
+      // Return SAME response structure as normal login
+
+      return json({
+        token,
+
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        },
+
+        tenant: {
+          slug: tenant.slug,
+          name: tenant.name,
+          primaryColor: tenant.primaryColor,
+        },
+      });
+    } catch (error) {
+      console.error("Google admin login error:", error);
+
+      return err("Google login failed", 500);
+    }
+  }
+
   if (path === "/admin/me" && method === "GET") {
     const { user, error } = await requireAuth(request);
     if (error) return error;
