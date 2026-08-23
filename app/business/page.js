@@ -33,7 +33,7 @@ import { toast } from "sonner";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
-export default function AdminDashboard() {
+export default function BusinessDashboard() {
   const params = useSearchParams();
   const [stats, setStats] = useState({
     products: 0,
@@ -50,16 +50,16 @@ export default function AdminDashboard() {
     if (params && params.get("welcome")) setShowWelcome(true);
     const t = localStorage.getItem("indocia-token");
     Promise.all([
-      fetch("/api/admin/products", {
+      fetch("/api/business/products", {
         headers: { Authorization: `Bearer ${t}` },
       }).then((r) => r.json()),
-      fetch("/api/admin/orders", {
+      fetch("/api/business/orders", {
         headers: { Authorization: `Bearer ${t}` },
       }).then((r) => r.json()),
-      fetch("/api/admin/analytics", {
+      fetch("/api/business/analytics", {
         headers: { Authorization: `Bearer ${t}` },
       }).then((r) => r.json()),
-      fetch("/api/admin/me", {
+      fetch("/api/business/me", {
         headers: { Authorization: `Bearer ${t}` },
       }).then((r) => r.json()),
     ]).then(([p, o, a, m]) => {
@@ -135,7 +135,7 @@ ${storefrontUrl}
                 / Google profile / WhatsApp status.
               </div>
               <div className="mt-3 flex gap-2">
-                <Link href="/admin/products">
+                <Link href="/business/products">
                   <Button
                     size="sm"
                     className="bg-gradient-to-r from-orange-500 to-rose-500"
@@ -143,7 +143,7 @@ ${storefrontUrl}
                     Add products
                   </Button>
                 </Link>
-                <Link href="/admin/settings">
+                <Link href="/business/settings">
                   <Button size="sm" variant="outline">
                     Customize branding
                   </Button>

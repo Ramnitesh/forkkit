@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { getTenantUrl } from "@/lib/navigation";
 
-export default function AdminLayout({ children }) {
+export default function BusinessLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState(null);
@@ -26,7 +26,7 @@ export default function AdminLayout({ children }) {
 
   useEffect(() => {
     if (!pathname || pathname == undefined) return;
-    if (pathname === "/admin/login") {
+    if (pathname === "/business/login") {
       setReady(true);
       return;
     }
@@ -34,23 +34,24 @@ export default function AdminLayout({ children }) {
       typeof window !== "undefined"
         ? localStorage.getItem("indocia-token")
         : null;
-    if (!t) {
-      router.replace("/admin/login");
+    const user = localStorage.getItem("indocia-user");
+    if (!t || (user && JSON.parse(user).role !== "owner")) {
+      router.replace("/business/login");
       return;
-    }
-    fetch("/api/admin/me", { headers: { Authorization: `Bearer ${t}` } }).then(
-      async (r) => {
+    } else
+      fetch("/api/business/me", {
+        headers: { Authorization: `Bearer ${t}` },
+      }).then(async (r) => {
         if (!r.ok) {
           localStorage.removeItem("indocia-token");
-          router.replace("/admin/login");
+          router.replace("/business/login");
           return;
         }
         const d = await r.json();
         setUser(d.user);
         setTenant(d.tenant);
         setReady(true);
-      },
-    );
+      });
   }, [pathname]);
 
   // Auto-close on route change
@@ -67,7 +68,7 @@ export default function AdminLayout({ children }) {
     };
   }, [sidebarOpen]);
 
-  if (pathname === "/admin/login") return <>{children}</>;
+  if (pathname === "/business/login") return <>{children}</>;
   if (!ready)
     return (
       <div className="p-10 text-center text-muted-foreground">Loading...</div>
@@ -75,7 +76,7 @@ export default function AdminLayout({ children }) {
 
   const logout = () => {
     localStorage.clear();
-    router.replace("/admin/login");
+    router.replace("/business/login");
   };
   const NavItem = ({ href, icon: Icon, children }) => (
     <Link
@@ -143,19 +144,19 @@ export default function AdminLayout({ children }) {
           </button>
         </div>
         <nav className="space-y-1 flex-1 overflow-y-auto px-4">
-          <NavItem href="/admin" icon={LayoutDashboard}>
+          <NavItem href="/business" icon={LayoutDashboard}>
             Dashboard
           </NavItem>
-          <NavItem href="/admin/categories" icon={FolderTree}>
+          <NavItem href="/business/categories" icon={FolderTree}>
             Categories
           </NavItem>
-          <NavItem href="/admin/products" icon={Package}>
+          <NavItem href="/business/products" icon={Package}>
             Products
           </NavItem>
-          <NavItem href="/admin/orders" icon={ClipboardList}>
+          <NavItem href="/business/orders" icon={ClipboardList}>
             Orders
           </NavItem>
-          <NavItem href="/admin/settings" icon={Settings}>
+          <NavItem href="/business/settings" icon={Settings}>
             Settings
           </NavItem>
         </nav>

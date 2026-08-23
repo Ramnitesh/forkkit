@@ -384,8 +384,8 @@ async function route(request, method, segments) {
     });
   }
 
-  // GET /api/admin/analytics  (last 7 days trends + top products)
-  if (path === "/admin/analytics" && method === "GET") {
+  // GET /api/business/analytics  (last 7 days trends + top products)
+  if (path === "/business/analytics" && method === "GET") {
     const { user, error } = await requireAuth(request);
     if (error) return error;
     const { rows: orders } = await db.query(
@@ -744,28 +744,29 @@ async function route(request, method, segments) {
     return json({ orderId, whatsappUrl, message, total });
   }
 
-  // ADMIN AUTH
-  if (path === "/admin/login" && method === "POST") {
+  // BUSINESS AUTH
+  if (path === "/business/login" && method === "POST") {
     const { email, password } = await request.json();
+
     const { rows: userRows } = await db.query(
       `SELECT id,
-              tenantId AS "tenantId",
-              email,
-              passwordHash AS "passwordHash",
-              name,
-              role
-       FROM users WHERE email=$1`,
+            tenantId AS "tenantId",
+            email,
+            passwordHash AS "passwordHash",
+            name,
+            role
+     FROM users
+     WHERE email=$1`,
       [(email || "").toLowerCase()],
     );
-    const user = userRows[0];
-    if (!user || !verifyPassword(password, user.passwordHash))
-      return err("Invalid credentials", 401);
 
-    const { rows: tenantRows } = await db.query(
-      "SELECT slug, name, primaryColor FROM tenants WHERE id=$1",
-      [user.tenantId],
-    );
-    const tenant = tenantRows[0];
+    const user = userRows[0];
+
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      return err("Invalid credentials", 401);
+    }
+
+    // Create JWT
     const token = signToken({
       userId: user.id,
       tenantId: user.tenantId,
@@ -773,6 +774,41 @@ async function route(request, method, segments) {
       email: user.email,
       name: user.name,
     });
+
+    /* ==========================
+     PLATFORM BUSINESS
+  ========================== */
+    if (user.role === "admin" && !user.tenantId) {
+      return json({
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          tenantId: null,
+        },
+        tenant: null,
+        redirect: "/platform",
+      });
+    }
+
+    /* ==========================
+     STORE OWNER / MANAGER
+  ========================== */
+    const { rows: tenantRows } = await db.query(
+      `SELECT slug, name, primaryColor
+     FROM tenants
+     WHERE id=$1`,
+      [user.tenantId],
+    );
+
+    const tenant = tenantRows[0];
+
+    if (!tenant) {
+      return err("Tenant not found", 404);
+    }
+
     return json({
       token,
       user: {
@@ -780,12 +816,14 @@ async function route(request, method, segments) {
         email: user.email,
         name: user.name,
         role: user.role,
+        tenantId: user.tenantId,
       },
       tenant: {
         slug: tenant.slug,
         name: tenant.name,
         primaryColor: tenant.primaryColor,
       },
+      redirect: "/business",
     });
   }
 
@@ -1284,8 +1322,8 @@ async function route(request, method, segments) {
     }
   }
 
-  // ADMIN GOOGLE AUTH
-  if (path === "/admin/auth/google" && method === "POST") {
+  // BUSINESS GOOGLE AUTH
+  if (path === "/business/auth/google" && method === "POST") {
     try {
       const { credential } = await request.json();
 
@@ -1398,7 +1436,7 @@ async function route(request, method, segments) {
     }
   }
 
-  if (path === "/admin/me" && method === "GET") {
+  if (path === "/business/me" && method === "GET") {
     const { user, error } = await requireAuth(request);
     if (error) return error;
     const { rows: tenantRows } = await db.query(
@@ -1429,8 +1467,8 @@ async function route(request, method, segments) {
     return json({ user, tenant });
   }
 
-  // ADMIN PRODUCTS
-  if (path === "/admin/products" && method === "GET") {
+  // BUSINESS PRODUCTS
+  if (path === "/business/products" && method === "GET") {
     const { user, error } = await requireAuth(request);
     if (error) return error;
     const { rows: products } = await db.query(
@@ -1463,7 +1501,7 @@ async function route(request, method, segments) {
     return json({ products, categories });
   }
 
-  if (path === "/admin/products" && method === "POST") {
+  if (path === "/business/products" && method === "POST") {
     const { user, error } = await requireAuth(request, [
       "owner",
       "manager",
@@ -1505,8 +1543,8 @@ async function route(request, method, segments) {
     return json({ product });
   }
 
-  // ADMIN CATEGORIES
-  if (path === "/admin/categories" && method === "GET") {
+  // BUSINESS CATEGORIES
+  if (path === "/business/categories" && method === "GET") {
     const { user, error } = await requireAuth(request);
     if (error) return error;
     const { rows: categories } = await db.query(
@@ -1520,7 +1558,7 @@ async function route(request, method, segments) {
     return json({ categories });
   }
 
-  if (path === "/admin/categories" && method === "POST") {
+  if (path === "/business/categories" && method === "POST") {
     const { user, error } = await requireAuth(request, [
       "owner",
       "manager",
@@ -1694,8 +1732,8 @@ async function route(request, method, segments) {
     }
   }
 
-  // ADMIN ORDERS
-  if (path === "/admin/orders" && method === "GET") {
+  // BUSINESS ORDERS
+  if (path === "/business/orders" && method === "GET") {
     const { user, error } = await requireAuth(request);
     if (error) return error;
     const { rows: orders } = await db.query(
@@ -1720,8 +1758,8 @@ async function route(request, method, segments) {
     return json({ orders });
   }
 
-  // ADMIN TENANT SETTINGS
-  if (path === "/admin/tenant" && method === "PUT") {
+  // BUSINESS TENANT SETTINGS
+  if (path === "/business/tenant" && method === "PUT") {
     const { user, error } = await requireAuth(request, [
       "owner",
       "super_admin",
@@ -1758,8 +1796,8 @@ async function route(request, method, segments) {
     return json({ ok: true });
   }
 
-  // ADMIN UPLOAD-IMAGE
-  if (path === "/admin/upload-image" && method === "POST") {
+  // BUSINESS UPLOAD-IMAGE
+  if (path === "/business/upload-image" && method === "POST") {
     const { user, error } = await requireAuth(request, [
       "owner",
       "manager",
@@ -1824,8 +1862,8 @@ async function route(request, method, segments) {
     }
   }
 
-  // ADMIN UPLOAD-IMAGES
-  if (path === "/admin/upload-images" && method === "POST") {
+  // BUSINESS UPLOAD-IMAGES
+  if (path === "/business/upload-images" && method === "POST") {
     const { user, error } = await requireAuth(request, [
       "owner",
       "manager",
@@ -1892,8 +1930,8 @@ async function route(request, method, segments) {
     }
   }
 
-  // ADMIN DELETE-IMAGE
-  if (path === "/admin/delete-image" && method === "DELETE") {
+  // BUSINESS DELETE-IMAGE
+  if (path === "/business/delete-image" && method === "DELETE") {
     const { user, error } = await requireAuth(request, [
       "owner",
       "manager",
@@ -1974,8 +2012,8 @@ async function route(request, method, segments) {
     }
   }
 
-  // ADMIN DELETE-FOLDER
-  if (path === "/admin/delete-folder" && method === "DELETE") {
+  // BUSINESS DELETE-FOLDER
+  if (path === "/business/delete-folder" && method === "DELETE") {
     const { user, error } = await requireAuth(request, [
       "owner",
       "manager",

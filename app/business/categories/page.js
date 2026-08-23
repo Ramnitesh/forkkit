@@ -80,7 +80,7 @@ const emptyCategory = {
   customFlags: {},
 };
 
-export default function AdminCategories() {
+export default function BusinessCategories() {
   const [cats, setCats] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -97,10 +97,10 @@ export default function AdminCategories() {
     setLoading(true);
     const t = localStorage.getItem("indocia-token");
     const [c, p] = await Promise.all([
-      fetch("/api/admin/categories", {
+      fetch("/api/business/categories", {
         headers: { Authorization: `Bearer ${t}` },
       }).then((r) => r.json()),
-      fetch("/api/admin/products", {
+      fetch("/api/business/products", {
         headers: { Authorization: `Bearer ${t}` },
       }).then((r) => r.json()),
     ]);
@@ -152,8 +152,8 @@ export default function AdminCategories() {
     const t = localStorage.getItem("indocia-token");
     setSaving(true);
     const url = editing
-      ? `/api/admin/categories/${editing.id}`
-      : "/api/admin/categories";
+      ? `/api/business/categories/${editing.id}`
+      : "/api/business/categories";
     const method = editing ? "PUT" : "POST";
     try {
       const res = await fetch(url, {
@@ -197,7 +197,7 @@ export default function AdminCategories() {
     try {
       const t = localStorage.getItem("indocia-token");
 
-      const res = await fetch(`/api/admin/categories/${c.id}`, {
+      const res = await fetch(`/api/business/categories/${c.id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${t}`,
@@ -412,7 +412,7 @@ export default function AdminCategories() {
 
                     <div className="mt-4 flex items-center justify-between gap-2">
                       <Link
-                        href={`/admin/products?category=${c.id}`}
+                        href={`/business/products?category=${c.id}`}
                         className="flex-1"
                       >
                         <Button
@@ -425,7 +425,7 @@ export default function AdminCategories() {
                         </Button>
                       </Link>
                       <Link
-                        href={`/admin/products?new=1&category=${c.id}`}
+                        href={`/business/products?new=1&category=${c.id}`}
                         className="flex-1"
                       >
                         <Button size="sm" className="w-full h-8">

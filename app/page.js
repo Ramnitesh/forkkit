@@ -86,7 +86,7 @@ export default function Landing() {
           </Link>
           <div className="flex items-center gap-3">
             <Link
-              href="/admin/login"
+              href="/business/login"
               className="text-sm text-white/70 hover:text-white transition"
             >
               Sign in
@@ -720,7 +720,7 @@ Order ID: 8A2F91
 
                 <li>
                   <Link
-                    href="/admin/login"
+                    href="/business/login"
                     className="text-white/50 transition hover:text-white"
                   >
                     Sign in

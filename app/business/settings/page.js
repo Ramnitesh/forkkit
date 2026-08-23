@@ -10,7 +10,7 @@ import { Loader2, Store, Settings } from "lucide-react";
 
 const Required = () => <span className="text-red-500 ml-1">*</span>;
 
-export default function AdminSettings() {
+export default function BusinessSettings() {
   const [t, setT] = useState(null);
   const [uploading, setUploading] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -19,7 +19,7 @@ export default function AdminSettings() {
   useEffect(() => {
     const token = localStorage.getItem("indocia-token");
 
-    fetch("/api/admin/me", {
+    fetch("/api/business/me", {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -86,7 +86,7 @@ export default function AdminSettings() {
       formData.append("type", type);
       formData.append("folder", "settings");
 
-      const res = await fetch("/api/admin/upload-image", {
+      const res = await fetch("/api/business/upload-image", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -202,7 +202,7 @@ export default function AdminSettings() {
 
       const { _id, id, slug, ...rest } = t;
 
-      const res = await fetch("/api/admin/tenant", {
+      const res = await fetch("/api/business/tenant", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

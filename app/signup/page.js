@@ -277,7 +277,7 @@ export default function SignupPage() {
 
       toast.success("Storefront created 🎉");
 
-      router.replace("/admin?welcome=1");
+      router.replace("/business?welcome=1");
     } catch (error) {
       console.error("Google signup error:", error);
 
@@ -936,7 +936,7 @@ export default function SignupPage() {
 
           <p className="mt-4 text-xs text-muted-foreground text-center">
             Already have an account?{" "}
-            <Link href="/admin/login" className="underline">
+            <Link href="/business/login" className="underline">
               Sign in
             </Link>
           </p>

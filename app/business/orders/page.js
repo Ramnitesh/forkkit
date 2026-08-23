@@ -5,11 +5,11 @@ import { Badge } from "@/components/ui/badge";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
-export default function AdminOrders() {
+export default function BusinessOrders() {
   const [orders, setOrders] = useState([]);
   useEffect(() => {
     const t = localStorage.getItem("indocia-token");
-    fetch("/api/admin/orders", { headers: { Authorization: `Bearer ${t}` } })
+    fetch("/api/business/orders", { headers: { Authorization: `Bearer ${t}` } })
       .then((r) => r.json())
       .then((d) => setOrders(d.orders || []));
   }, []);

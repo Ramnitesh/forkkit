@@ -131,7 +131,7 @@ function ProductsInner() {
   useEffect(() => {
     const token = localStorage.getItem("indocia-token");
 
-    fetch("/api/admin/me", {
+    fetch("/api/business/me", {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -154,7 +154,7 @@ function ProductsInner() {
 
     const token = localStorage.getItem("indocia-token");
 
-    const d = await fetch("/api/admin/products", {
+    const d = await fetch("/api/business/products", {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -186,7 +186,7 @@ function ProductsInner() {
         openNewInCat(preCat, loaded);
 
         router.replace(
-          "/admin/products" + (preCat ? `?category=${preCat}` : ""),
+          "/business/products" + (preCat ? `?category=${preCat}` : ""),
           {
             scroll: false,
           },
@@ -510,7 +510,7 @@ function ProductsInner() {
 
     formData.append("type", "image");
 
-    const res = await fetch("/api/admin/upload-images", {
+    const res = await fetch("/api/business/upload-images", {
       method: "POST",
 
       headers: {
@@ -549,7 +549,7 @@ function ProductsInner() {
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch("/api/admin/delete-image", {
+      const res = await fetch("/api/business/delete-image", {
         method: "DELETE",
 
         headers: {
@@ -697,8 +697,8 @@ function ProductsInner() {
     };
 
     const url = editing
-      ? `/api/admin/products/${editing.id}`
-      : "/api/admin/products";
+      ? `/api/business/products/${editing.id}`
+      : "/api/business/products";
 
     const method = editing ? "PUT" : "POST";
 
@@ -763,7 +763,7 @@ function ProductsInner() {
           // -------------------------------------------------
 
           const imageUpdateRes = await fetch(
-            `/api/admin/products/${productId}`,
+            `/api/business/products/${productId}`,
             {
               method: "PUT",
 
@@ -861,7 +861,7 @@ function ProductsInner() {
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch(`/api/admin/products/${p.id}`, {
+      const res = await fetch(`/api/business/products/${p.id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -876,7 +876,7 @@ function ProductsInner() {
       toast.success("Product deleted");
 
       if (p.images?.length > 0 && p.id) {
-        fetch("/api/admin/delete-folder", {
+        fetch("/api/business/delete-folder", {
           method: "DELETE",
           headers: {
             "Content-Type": "application/json",
@@ -1055,7 +1055,7 @@ function ProductsInner() {
             You need at least one category to add products.
           </p>
 
-          <Link href="/admin/categories">
+          <Link href="/business/categories">
             <Button className="mt-4">
               <Plus className="h-4 w-4 mr-2" />
               Create a category first
@@ -1094,7 +1094,7 @@ function ProductsInner() {
             ))}
 
             <Link
-              href="/admin/categories"
+              href="/business/categories"
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm text-neutral-500 hover:text-neutral-900 border border-dashed"
             >
               <FolderTree className="h-3.5 w-3.5" />
@@ -1772,7 +1772,7 @@ function ProductRow({ p, onEdit, onDelete }) {
 // Page
 // ---------------------------------------------------------
 
-export default function AdminProducts() {
+export default function BusinessProducts() {
   return (
     <Suspense
       fallback={

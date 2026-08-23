@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { LogIn } from "lucide-react";
 
-export default function AdminLogin() {
+export default function BusinessLogin() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,7 +21,7 @@ export default function AdminLogin() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/login", {
+      const res = await fetch("/api/business/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -32,7 +32,7 @@ export default function AdminLogin() {
       localStorage.setItem("indocia-user", JSON.stringify(data.user));
       localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
       toast.success(`Welcome, ${data.user.name}`);
-      router.replace("/admin");
+      router.replace(data.redirect || "/business");
     } catch (e) {
       toast.error(e.message);
     } finally {
@@ -44,7 +44,7 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/admin/auth/google", {
+      const res = await fetch("/api/business/auth/google", {
         method: "POST",
         body: JSON.stringify({
           credential,
@@ -64,7 +64,7 @@ export default function AdminLogin() {
 
       toast.success(`Welcome, ${data.user.name}`);
 
-      router.replace("/admin");
+      router.replace(data.redirect || "/business");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Google login failed",
@@ -81,7 +81,8 @@ export default function AdminLogin() {
     const token = localStorage.getItem("indocia-token");
 
     if (token) {
-      router.replace("/admin");
+      const user = JSON.parse(localStorage.getItem("indocia-user"));
+      router.replace(user.role == "admin" ? "/platform" : "/business");
       return;
     }
 
@@ -166,7 +167,7 @@ export default function AdminLogin() {
                 className="h-12 w-28 rounded-xl object-cover"
               />
             </div>
-            <h1 className="mt-3 text-2xl font-bold">Indocia Admin</h1>
+            <h1 className="mt-3 text-2xl font-bold">Indocia Owner</h1>
             <p className="text-sm text-muted-foreground">
               Sign in to manage your storefront
             </p>
