@@ -4,11 +4,6 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
 import {
   Trash2,
   Minus,
@@ -18,10 +13,17 @@ import {
   ShoppingBag,
   CircleCheckBig,
   ExternalLink,
+  MapPin,
 } from "lucide-react";
-import { useCart } from "@/lib/cart-store";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { getCurrentLocation } from "@/lib/utils";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -42,10 +44,12 @@ export default function CartPage() {
     notes: "",
     occasion: "",
     scheduledAt: "",
+    googleMapsUrl: "",
   });
 
   const [placing, setPlacing] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [loadingLocation, setLoadingLocation] = useState(false);
 
   // =========================================================
   // ORDER SUCCESS STATE
@@ -161,9 +165,28 @@ export default function CartPage() {
       notes: "",
       occasion: "",
       scheduledAt: "",
+      googleMapsUrl: "",
     });
 
     setMode("pickup");
+  };
+
+  const handleGetCurrentLocation = async () => {
+    try {
+      setLoadingLocation(true);
+
+      const location = await getCurrentLocation();
+
+      setForm({
+        ...form,
+        address: location.address,
+        googleMapsUrl: location.googleMapsUrl,
+      });
+    } catch (error) {
+      console.error("Failed to get current location:", error);
+    } finally {
+      setLoadingLocation(false);
+    }
   };
 
   // =========================================================
@@ -571,6 +594,7 @@ export default function CartPage() {
             phone: form.phone,
             address: form.address,
             tableNumber: mode === "dine-in" ? form.tableNumber : "",
+            googleMapsUrl: form.googleMapsUrl || "",
           },
 
           mode,
@@ -977,19 +1001,41 @@ export default function CartPage() {
 
                   {mode === "delivery" && (
                     <div className="sm:col-span-2">
-                      <Label>Address*</Label>
+                      <Label>Complete Delivery Address*</Label>
 
-                      <Textarea
-                        value={form.address}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            address: e.target.value,
-                          })
-                        }
-                        rows={2}
-                        placeholder="Enter your delivery address"
-                      />
+                      <div className="mt-2 space-y-2">
+                        <Textarea
+                          value={form.address}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              address: e.target.value,
+                            })
+                          }
+                          rows={3}
+                          placeholder="Enter complete address with area, city, state and PIN code"
+                        />
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleGetCurrentLocation}
+                          disabled={loadingLocation}
+                          className="w-full sm:w-auto"
+                        >
+                          {loadingLocation ? (
+                            <>
+                              <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                              Getting location...
+                            </>
+                          ) : (
+                            <>
+                              <MapPin className="mr-2 h-4 w-4" />
+                              Use Current Location
+                            </>
+                          )}
+                        </Button>
+                      </div>
                     </div>
                   )}
 

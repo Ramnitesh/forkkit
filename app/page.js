@@ -648,7 +648,7 @@ Order ID: 8A2F91
                 <div className="flex items-center gap-2">
                   {/* Instagram */}
                   <a
-                    href="https://instagram.com/indocia"
+                    href="https://instagram.com/indocia.in"
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Indocia on Instagram"

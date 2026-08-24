@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth";
 import { TEMPLATES, buildStarter } from "@/lib/templates";
 import { uploadImage, deleteImage, deleteFolder } from "@/lib/cloudinary";
+import { formatDateTime } from "@/lib/utils";
 import { v4 as uuid } from "uuid";
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -665,6 +666,7 @@ async function route(request, method, segments) {
 
     if (mode === "delivery") {
       lines.push(`📍 ${customer.address || "-"}`);
+      lines.push(`🔗 ${customer.googleMapsUrl || "-"}`);
     }
 
     if (mode === "dine-in") {
@@ -682,7 +684,7 @@ async function route(request, method, segments) {
     );
 
     if (scheduledAt) {
-      lines.push(`🕐 *Scheduled:* ${scheduledAt}`);
+      lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAt)}`);
     }
 
     if (occasion) {
