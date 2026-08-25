@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
 import QRCode from "qrcode";
+
 import { Download } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 
 const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   const canvas = document.createElement("canvas");
+
   const ctx = canvas.getContext("2d");
 
   if (!ctx) {
@@ -38,6 +42,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   // ---------------------------------------------------------
 
   ctx.fillStyle = backgroundColor;
+
   ctx.fillRect(0, 0, W, H);
 
   // ---------------------------------------------------------
@@ -45,20 +50,28 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   // ---------------------------------------------------------
 
   ctx.strokeStyle = primaryColor;
+
   ctx.globalAlpha = 0.12;
+
   ctx.lineWidth = 2;
 
   for (let x = 0; x <= W; x += 60) {
     ctx.beginPath();
+
     ctx.moveTo(x, 0);
+
     ctx.lineTo(x, H);
+
     ctx.stroke();
   }
 
   for (let y = 0; y <= H; y += 60) {
     ctx.beginPath();
+
     ctx.moveTo(0, y);
+
     ctx.lineTo(W, y);
+
     ctx.stroke();
   }
 
@@ -77,6 +90,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   // ---------------------------------------------------------
 
   ctx.textAlign = "center";
+
   ctx.textBaseline = "top";
 
   ctx.fillStyle = primaryColor;
@@ -120,26 +134,33 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   };
 
   sparkle(150, 710, 20);
+
   sparkle(930, 710, 18);
+
   sparkle(250, 1010, 12);
 
   // ---------------------------------------------------------
   // QR Code
   // ---------------------------------------------------------
 
-  const qrSize = 560;
+  const qrSize = 640;
 
   const qrX = (W - qrSize) / 2;
 
-  const qrY = 300;
+  const qrY = 250;
 
   const qrDataUrl = await QRCode.toDataURL(storefrontUrl, {
     width: qrSize,
+
     margin: 2,
+
     errorCorrectionLevel: "H",
 
     color: {
+      // QR CODE = WHITE
       dark: primaryColor,
+
+      // QR background
       light: backgroundColor,
     },
   });
@@ -148,21 +169,91 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
   await new Promise((resolve, reject) => {
     qrImage.onload = resolve;
+
     qrImage.onerror = reject;
+
     qrImage.src = qrDataUrl;
   });
 
   // ---------------------------------------------------------
-  // QR Frame
+  // QR Frame + L Shape Corners
+  // ---------------------------------------------------------
+
+  const framePadding = 20;
+
+  const cornerSize = 55;
+
+  const cornerLineWidth = 10;
+
+  const frameX = qrX - framePadding;
+
+  const frameY = qrY - framePadding;
+
+  const frameSize = qrSize + framePadding * 2;
+
+  // ---------------------------------------------------------
+  // QR Background Frame
   // ---------------------------------------------------------
 
   ctx.fillStyle = backgroundColor;
 
   ctx.beginPath();
 
-  ctx.roundRect(qrX - 18, qrY - 18, qrSize + 36, qrSize + 36, 16);
+  ctx.roundRect(frameX, frameY, frameSize, frameSize, 18);
 
   ctx.fill();
+
+  // ---------------------------------------------------------
+  // L Shape Corner Helper
+  // ---------------------------------------------------------
+
+  const drawCorner = (x, y, horizontalDirection, verticalDirection) => {
+    ctx.strokeStyle = secondaryColor;
+
+    ctx.lineWidth = cornerLineWidth;
+
+    ctx.lineCap = "round";
+
+    ctx.lineJoin = "round";
+
+    ctx.beginPath();
+
+    // Horizontal line
+    ctx.moveTo(x, y);
+
+    ctx.lineTo(x + cornerSize * horizontalDirection, y);
+
+    // Vertical line
+    ctx.moveTo(x, y);
+
+    ctx.lineTo(x, y + cornerSize * verticalDirection);
+
+    ctx.stroke();
+  };
+
+  // ---------------------------------------------------------
+  // Top Left
+  // ---------------------------------------------------------
+
+  drawCorner(frameX + 5, frameY + 5, 1, 1);
+
+  // ---------------------------------------------------------
+  // Top Right
+  // ---------------------------------------------------------
+
+  drawCorner(frameX + frameSize - 5, frameY + 5, -1, 1);
+
+  // ---------------------------------------------------------
+  // Bottom Left
+  // ---------------------------------------------------------
+
+  drawCorner(frameX + 5, frameY + frameSize - 5, 1, -1);
+
+  // ---------------------------------------------------------
+  // Bottom Right
+  // ---------------------------------------------------------
+
+  drawCorner(frameX + frameSize - 5, frameY + frameSize - 5, -1, -1);
 
   // ---------------------------------------------------------
   // Draw QR
@@ -178,27 +269,119 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
   const centerY = qrY + qrSize / 2;
 
+  const logoSize = 130;
+
+  // ---------------------------------------------------------
+  // Logo Background
+  // ---------------------------------------------------------
+
   ctx.fillStyle = primaryColor;
 
   ctx.beginPath();
 
-  ctx.roundRect(centerX - 55, centerY - 55, 110, 110, 14);
+  ctx.roundRect(
+    centerX - logoSize / 2,
+    centerY - logoSize / 2,
+    logoSize,
+    logoSize,
+    16,
+  );
 
   ctx.fill();
 
-  ctx.fillStyle = backgroundColor;
+  // ---------------------------------------------------------
+  // Tenant Logo / Name
+  // ---------------------------------------------------------
 
-  ctx.textAlign = "center";
+  let logoLoaded = false;
 
-  ctx.textBaseline = "middle";
+  if (tenant?.logo) {
+    try {
+      const logoImage = new Image();
 
-  ctx.font = "bold 18px Arial";
+      // IMPORTANT:
+      // Must be set BEFORE src
+      logoImage.crossOrigin = "anonymous";
 
-  ctx.fillText("INDOCIA", centerX, centerY - 8);
+      await new Promise((resolve, reject) => {
+        logoImage.onload = resolve;
 
-  ctx.font = "bold 10px Arial";
+        logoImage.onerror = reject;
 
-  ctx.fillText("ONLINE", centerX, centerY + 16);
+        logoImage.src = tenant.logo;
+      });
+
+      // -----------------------------------------------------
+      // Fit Logo Inside Box
+      // -----------------------------------------------------
+
+      const padding = 12;
+
+      const maxLogoSize = logoSize - padding * 2;
+
+      const scale = Math.min(
+        maxLogoSize / logoImage.width,
+        maxLogoSize / logoImage.height,
+      );
+
+      const drawWidth = logoImage.width * scale;
+
+      const drawHeight = logoImage.height * scale;
+
+      const logoX = centerX - drawWidth / 2;
+
+      const logoY = centerY - drawHeight / 2;
+
+      ctx.drawImage(logoImage, logoX, logoY, drawWidth, drawHeight);
+
+      logoLoaded = true;
+    } catch (error) {
+      console.warn(
+        "Tenant logo could not be loaded. Using tenant name instead.",
+        error,
+      );
+
+      logoLoaded = false;
+    }
+  }
+
+  // ---------------------------------------------------------
+  // Fallback: Tenant Name
+  // ---------------------------------------------------------
+
+  if (!logoLoaded) {
+    const tenantName = tenant?.name || "MENU";
+
+    ctx.fillStyle = backgroundColor;
+
+    ctx.textAlign = "center";
+
+    ctx.textBaseline = "middle";
+
+    const maxTextWidth = logoSize - 20;
+
+    let fontSize = 24;
+
+    // Automatically reduce font size
+    // until the name fits
+    while (fontSize > 10) {
+      ctx.font = `bold ${fontSize}px Arial`;
+
+      if (ctx.measureText(tenantName).width <= maxTextWidth) {
+        break;
+      }
+
+      fontSize--;
+    }
+
+    // Tenant name
+    ctx.fillText(tenantName, centerX, centerY - 10);
+
+    // ONLINE
+    ctx.font = "bold 10px Arial";
+
+    ctx.fillText("ONLINE", centerX, centerY + 20);
+  }
 
   // ---------------------------------------------------------
   // Storefront Slug
@@ -215,7 +398,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
     ctx.textBaseline = "top";
 
-    ctx.fillText(`/${slug}`, W / 2, 885);
+    ctx.fillText(`/${slug}`, W / 2, 910);
   }
 
   // ---------------------------------------------------------
@@ -233,7 +416,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
     ctx.textBaseline = "top";
 
-    ctx.fillText(storeName, W / 2, 935);
+    ctx.fillText(storeName, W / 2, 955);
   }
 
   // ---------------------------------------------------------
@@ -249,7 +432,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   ctx.font = "bold 28px Arial";
 
   ctx.fillText(
-    storefrontUrl?.replace(/^https?:\/\//, "") || "Menu",
+    storefrontUrl?.replace(/^https?:\/\/?/, "") || "Menu",
     W / 2,
     990,
   );
@@ -275,12 +458,13 @@ export default function DownloadMenuQR({ storefrontUrl, tenant }) {
   const [loading, setLoading] = useState(false);
 
   // ---------------------------------------------------------
-  // Generate poster
+  // Generate Poster
   // ---------------------------------------------------------
 
   useEffect(() => {
     if (!storefrontUrl) {
       setPosterUrl("");
+
       return;
     }
 
