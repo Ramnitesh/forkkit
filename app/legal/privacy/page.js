@@ -10,11 +10,11 @@ export default function PrivacyPage() {
       <header className="border-b border-white/10">
         <div className="container mx-auto flex items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center">
-            <span className="inline-flex h-10 w-24 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg">
+            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg">
               <img
                 src="/indocia.png"
                 alt="Indocia"
-                className="h-10 w-24 rounded-xl object-cover"
+                className="h-12 w-28 rounded-xl object-cover"
               />
             </span>
           </Link>

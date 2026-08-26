@@ -545,7 +545,7 @@ export default function SignupPage() {
           ====================================================== */}
 
           <div className="mt-4 mb-6 text-center">
-            <div className="inline-flex h-12 w-28 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-xl font-black shadow-lg">
+            <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-xl font-black shadow-lg">
               <img
                 src="/indocia.png"
                 alt="Indocia"

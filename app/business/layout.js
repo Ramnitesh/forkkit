@@ -100,7 +100,7 @@ export default function BusinessLayout({ children }) {
           <Menu className="h-5 w-5" />
         </button>
         <div className="flex items-center gap-2 font-bold">
-          <span className="inline-flex h-12 w-28 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-sm">
+          <span className="inline-flex h-10 w-32 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-sm">
             <img
               src="/indocia.png"
               alt="Indocia"
@@ -127,7 +127,7 @@ export default function BusinessLayout({ children }) {
         <div className="flex items-center justify-between font-bold px-4 py-4 lg:py-5">
           <Link href="/">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-12 w-28 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white shadow">
+              <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white shadow">
                 <img
                   src="/indocia.png"
                   alt="Indocia"
