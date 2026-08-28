@@ -158,10 +158,10 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
     color: {
       // QR CODE = WHITE
-      dark: primaryColor,
+      dark: "#000000",
 
       // QR background
-      light: backgroundColor,
+      light: "#FFFFFF",
     },
   });
 

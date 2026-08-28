@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Star, Minus, Plus, ArrowLeft, ShoppingBag } from "lucide-react";
+import {
+  Star,
+  Minus,
+  Plus,
+  ArrowLeft,
+  ShoppingBag,
+  SquareDot,
+} from "lucide-react";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { toast } from "sonner";
@@ -123,13 +130,12 @@ export default function ProductDetail() {
 
               {/* Veg / Non-Veg */}
               {p.diet !== "all" && (
-                <div className="absolute top-4 left-4 inline-flex items-center gap-2 rounded-full bg-white/90 backdrop-blur px-3 py-1 text-xs font-semibold text-slate-900 shadow-sm">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      p.diet === "nonveg" ? "bg-rose-600" : "bg-emerald-500"
+                <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
+                  <SquareDot
+                    className={`h-5 w-5 stroke-[4] ${
+                      p.diet === "nonveg" ? "text-red-500" : "text-green-500"
                     }`}
                   />
-                  {p.diet === "nonveg" ? "Non-Veg" : "Veg"}
                 </div>
               )}
             </motion.div>

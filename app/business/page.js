@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import DownloadMenuQR from "@/components/DownloadMenuQR";
+import DownloadMenuQR from "@/components/ui/download-menu-qr";
 import { getTenantUrl } from "@/lib/navigation";
 import {
   Package,

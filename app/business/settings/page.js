@@ -6,61 +6,106 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Loader2, Store, Settings } from "lucide-react";
+import { Loader2, Store, Settings, User } from "lucide-react";
 
-const Required = () => <span className="text-red-500 ml-1">*</span>;
+const Required = () => <span className="ml-1 text-red-500">*</span>;
 
 export default function BusinessSettings() {
   const [t, setT] = useState(null);
+  const [user, setUser] = useState(null);
+
   const [uploading, setUploading] = useState(null);
-  const [saving, setSaving] = useState(false);
+
+  const [savingBusiness, setSavingBusiness] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const [activeTab, setActiveTab] = useState("business");
 
-  useEffect(() => {
-    const token = localStorage.getItem("indocia-token");
+  // =========================================================
+  // LOAD BUSINESS + USER
+  // =========================================================
 
-    fetch("/api/business/me", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((r) => {
-        if (!r.ok) {
-          throw new Error("Failed to load settings");
+  useEffect(() => {
+    const loadSettings = async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        if (!token) {
+          toast.error("Please login again");
+          return;
         }
 
-        return r.json();
-      })
-      .then((d) => {
-        setT(d.tenant);
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error("Failed to load settings");
-      });
+        const res = await fetch("/api/business/me", {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load settings");
+        }
+
+        setT(data.tenant || null);
+        setUser(data.user || null);
+      } catch (error) {
+        console.error("Load settings error:", error);
+
+        toast.error(error.message || "Failed to load settings");
+      }
+    };
+
+    loadSettings();
   }, []);
 
-  const set = (key, value) => {
+  // =========================================================
+  // BUSINESS SETTER
+  // =========================================================
+
+  const setBusinessField = (key, value) => {
     setT((prev) => ({
-      ...prev,
+      ...(prev || {}),
       [key]: value,
     }));
   };
 
-  const setSocial = (key, value) => {
+  // =========================================================
+  // SOCIAL SETTER
+  // =========================================================
+
+  const setSocialField = (key, value) => {
     setT((prev) => ({
-      ...prev,
+      ...(prev || {}),
       socialLinks: {
-        ...(prev.socialLinks || {}),
+        ...(prev?.socialLinks || {}),
         [key]: value,
       },
     }));
   };
 
+  // =========================================================
+  // USER SETTER
+  // =========================================================
+
+  const setUserField = (key, value) => {
+    setUser((prev) => ({
+      ...(prev || {}),
+      [key]: value,
+    }));
+  };
+
+  // =========================================================
+  // IMAGE UPLOAD
+  // =========================================================
+
   const uploadImage = async (event, type) => {
     const file = event.target.files?.[0];
 
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     if (!file.type.startsWith("image/")) {
       toast.error("Please select an image");
@@ -79,10 +124,20 @@ export default function BusinessSettings() {
 
       const token = localStorage.getItem("indocia-token");
 
+      if (!token) {
+        throw new Error("Please login again");
+      }
+
+      const storefrontId = t?._id || t?.id;
+
+      if (!storefrontId) {
+        throw new Error("Business ID not found");
+      }
+
       const formData = new FormData();
 
       formData.append("file", file);
-      formData.append("storefrontId", t._id || t.id);
+      formData.append("storefrontId", storefrontId);
       formData.append("type", type);
       formData.append("folder", "settings");
 
@@ -94,19 +149,26 @@ export default function BusinessSettings() {
         body: formData,
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error || "Upload failed");
+        throw new Error(data.error || "Image upload failed");
       }
 
-      set(type, data.url);
+      if (!data.url) {
+        throw new Error("Image URL was not returned");
+      }
+
+      setBusinessField(type, data.url);
 
       toast.success(
-        `${type === "logo" ? "Logo" : "Banner"} uploaded successfully`,
+        type === "logo"
+          ? "Logo uploaded successfully"
+          : "Banner uploaded successfully",
       );
     } catch (error) {
-      console.error(error);
+      console.error("Upload error:", error);
+
       toast.error(error.message || "Image upload failed");
     } finally {
       setUploading(null);
@@ -114,13 +176,24 @@ export default function BusinessSettings() {
     }
   };
 
-  const validateSettings = () => {
+  // =========================================================
+  // BUSINESS VALIDATION
+  // =========================================================
+
+  const validateBusiness = () => {
+    if (!t) {
+      toast.error("Business information is not loaded");
+      return false;
+    }
+
+    // BUSINESS NAME
     if (!t.name?.trim()) {
       toast.error("Business name is required");
       setActiveTab("business");
       return false;
     }
 
+    // WHATSAPP
     if (!t.whatsappNumber?.trim()) {
       toast.error("WhatsApp number is required");
       setActiveTab("business");
@@ -133,36 +206,54 @@ export default function BusinessSettings() {
       return false;
     }
 
+    // BUSINESS PHONE
     if (!t.phone?.trim()) {
-      toast.error("Phone number is required");
+      toast.error("Business phone is required");
       setActiveTab("business");
       return false;
     }
 
     if (!/^\d{10}$/.test(t.phone.trim())) {
-      toast.error("Phone number must contain exactly 10 digits");
+      toast.error("Business phone must contain exactly 10 digits");
       setActiveTab("business");
       return false;
     }
 
+    // BUSINESS EMAIL
+    if (!t.businessEmail?.trim()) {
+      toast.error("Business email is required");
+      setActiveTab("business");
+      return false;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.businessEmail.trim())) {
+      toast.error("Please enter a valid business email");
+      setActiveTab("business");
+      return false;
+    }
+
+    // ADDRESS
     if (!t.address?.trim()) {
       toast.error("Address is required");
       setActiveTab("business");
       return false;
     }
 
+    // LOGO
     if (!t.logo?.trim()) {
       toast.error("Business logo is required");
       setActiveTab("business");
       return false;
     }
 
+    // BANNER
     if (!t.banner?.trim()) {
       toast.error("Business banner is required");
       setActiveTab("business");
       return false;
     }
 
+    // STORE SETTINGS
     if (!t.primaryColor?.trim()) {
       toast.error("Primary color is required");
       setActiveTab("store");
@@ -190,17 +281,99 @@ export default function BusinessSettings() {
     return true;
   };
 
-  const save = async () => {
-    if (saving || uploading !== null) return;
+  // =========================================================
+  // PROFILE VALIDATION
+  // =========================================================
 
-    if (!validateSettings()) return;
+  const validateProfile = () => {
+    if (!user) {
+      toast.error("Profile information is not loaded");
+      setActiveTab("profile");
+      return false;
+    }
+
+    const name = (user.name || user.ownerName || "").trim();
+
+    if (!name) {
+      toast.error("Owner name is required");
+      setActiveTab("profile");
+      return false;
+    }
+
+    if (name.length < 2) {
+      toast.error("Owner name must contain at least 2 characters");
+      setActiveTab("profile");
+      return false;
+    }
+
+    if (user.phone?.trim()) {
+      if (!/^\d{10}$/.test(user.phone.trim())) {
+        toast.error("Personal phone must contain exactly 10 digits");
+        setActiveTab("profile");
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  // =========================================================
+  // SAVE BUSINESS
+  // =========================================================
+
+  const saveBusiness = async () => {
+    if (savingBusiness || savingProfile || uploading !== null) {
+      return;
+    }
+
+    if (!validateBusiness()) {
+      return;
+    }
 
     try {
-      setSaving(true);
+      setSavingBusiness(true);
 
       const token = localStorage.getItem("indocia-token");
 
-      const { _id, id, slug, ...rest } = t;
+      if (!token) {
+        toast.error("Please login again");
+        return;
+      }
+
+      // Only tenant/business fields are sent here.
+      const businessData = {
+        name: t.name?.trim() || "",
+        tagline: t.tagline?.trim() || "",
+
+        whatsappNumber: t.whatsappNumber?.trim() || "",
+
+        phone: t.phone?.trim() || "",
+
+        businessEmail: t.businessEmail?.trim() || "",
+
+        address: t.address?.trim() || "",
+
+        logo: t.logo?.trim() || "",
+        banner: t.banner?.trim() || "",
+
+        socialLinks: {
+          ...(t.socialLinks || {}),
+        },
+
+        primaryColor: t.primaryColor?.trim() || "",
+
+        accentColor: t.accentColor?.trim() || "",
+
+        deliveryFee: Number(t.deliveryFee ?? 0),
+
+        minOrder: Number(t.minOrder ?? 0),
+
+        prepTimeMins: Number(t.prepTimeMins ?? 0),
+
+        businessHours: {
+          ...(t.businessHours || {}),
+        },
+      };
 
       const res = await fetch("/api/business/tenant", {
         method: "PUT",
@@ -208,40 +381,132 @@ export default function BusinessSettings() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(rest),
+        body: JSON.stringify(businessData),
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.error || "Save failed");
+        throw new Error(data.error || "Failed to save business settings");
       }
 
-      toast.success("Settings saved");
+      // If API returns updated tenant, use it.
+      if (data.tenant) {
+        setT(data.tenant);
+      }
+
+      toast.success("Business settings saved successfully");
     } catch (error) {
-      console.error(error);
-      toast.error(error.message || "Something went wrong");
+      console.error("Save business error:", error);
+
+      toast.error(error.message || "Failed to save business settings");
     } finally {
-      setSaving(false);
+      setSavingBusiness(false);
     }
   };
+
+  // =========================================================
+  // SAVE PROFILE
+  // =========================================================
+
+  const saveProfile = async () => {
+    if (savingBusiness || savingProfile || uploading !== null) {
+      return;
+    }
+
+    if (!validateProfile()) {
+      return;
+    }
+
+    try {
+      setSavingProfile(true);
+
+      const token = localStorage.getItem("indocia-token");
+
+      if (!token) {
+        toast.error("Please login again");
+        return;
+      }
+
+      // ONLY USER PROFILE DATA
+      const profileData = {
+        name: (user.name || user.ownerName || "").trim(),
+
+        phone: (user.phone || "").trim(),
+      };
+
+      /*
+       * IMPORTANT:
+       *
+       * This request updates the logged-in USER.
+       * It does NOT update the tenant/business.
+       */
+      const res = await fetch("/api/business/user", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(profileData),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to save profile");
+      }
+
+      if (data.user) {
+        setUser(data.user);
+      } else {
+        setUser((prev) => ({
+          ...prev,
+          name: profileData.name,
+          phone: profileData.phone,
+        }));
+      }
+
+      toast.success("Profile saved successfully");
+    } catch (error) {
+      console.error("Save profile error:", error);
+
+      toast.error(error.message || "Failed to save profile");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // =========================================================
+  // LOADING
+  // =========================================================
 
   if (!t) {
     return (
       <div className="flex min-h-[300px] items-center justify-center">
+        {" "}
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          {" "}
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading settings...
-        </div>
+          Loading settings...{" "}
+        </div>{" "}
       </div>
     );
   }
 
-  const isBusy = saving || uploading !== null;
+  const isSaving = savingBusiness || savingProfile;
+
+  const isBusy = isSaving || uploading !== null;
+
+  // =========================================================
+  // UI
+  // =========================================================
 
   return (
     <div className="max-w-3xl pb-10">
-      {/* Header */}
+      {/* ================================================= */}
+      {/* HEADER */}
+      {/* ================================================= */}
+
       <div className="mb-6">
         <h1 className="text-3xl font-bold">Business settings</h1>
 
@@ -250,36 +515,63 @@ export default function BusinessSettings() {
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+      {/* ================================================= */}
+      {/* TABS */}
+      {/* ================================================= */}
+
+      <div className="mb-6 grid grid-cols-3 gap-2 rounded-xl bg-slate-100 p-1">
+        {/* BUSINESS */}
+
         <button
           type="button"
-          onClick={() => setActiveTab("business")}
           disabled={isBusy}
-          className={`flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium transition-all ${
+          onClick={() => setActiveTab("business")}
+          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
             activeTab === "business"
               ? "bg-white text-slate-900 shadow-sm"
               : "text-slate-500 hover:text-slate-900"
           }`}
         >
           <Store className="h-4 w-4" />
-          Business
+          <span>Business</span>
         </button>
+
+        {/* STORE */}
 
         <button
           type="button"
-          onClick={() => setActiveTab("store")}
           disabled={isBusy}
-          className={`flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium transition-all ${
+          onClick={() => setActiveTab("store")}
+          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
             activeTab === "store"
               ? "bg-white text-slate-900 shadow-sm"
               : "text-slate-500 hover:text-slate-900"
           }`}
         >
           <Settings className="h-4 w-4" />
-          Store settings
+          <span>Store settings</span>
+        </button>
+
+        {/* PROFILE */}
+
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => setActiveTab("profile")}
+          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
+            activeTab === "profile"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-500 hover:text-slate-900"
+          }`}
+        >
+          <User className="h-4 w-4" />
+          <span>My profile</span>
         </button>
       </div>
+
+      {/* ================================================= */}
+      {/* CARD */}
+      {/* ================================================= */}
 
       <Card className="overflow-hidden">
         {/* ================================================= */}
@@ -289,56 +581,16 @@ export default function BusinessSettings() {
         {activeTab === "business" && (
           <div className="p-6">
             <div className="mb-6">
-              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                {/* Business information */}
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-semibold">
-                    Business information
-                  </h2>
+              <h2 className="text-lg font-semibold">Business information</h2>
 
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Information your customers will see on your storefront.
-                  </p>
-                </div>
-
-                {/* Email */}
-                <div className="flex min-w-0 items-center gap-1.5 sm:max-w-[45%] sm:shrink-0">
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    Email:
-                  </span>
-
-                  <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-lg border bg-slate-50">
-                    <span
-                      className="min-w-0 flex-1 truncate px-2.5 py-2 text-xs text-slate-600 sm:px-3 sm:text-sm"
-                      title={t.email || ""}
-                    >
-                      {t.email || "No email"}
-                    </span>
-
-                    <button
-                      type="button"
-                      disabled={!t.email}
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(t.email);
-
-                          toast.success("Email copied");
-                        } catch (error) {
-                          console.error(error);
-                          toast.error("Unable to copy email");
-                        }
-                      }}
-                      className="shrink-0 border-l px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Copy
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Information your customers will see on your storefront.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {/* Business name */}
+              {/* BUSINESS NAME */}
+
               <div>
                 <Label>
                   Business name
@@ -348,15 +600,15 @@ export default function BusinessSettings() {
                 <Input
                   value={t.name || ""}
                   maxLength={50}
-                  required
                   disabled={isBusy}
-                  onChange={(e) => set("name", e.target.value)}
+                  onChange={(e) => setBusinessField("name", e.target.value)}
                   placeholder="Your business name"
                   className="mt-1.5"
                 />
               </div>
 
-              {/* Tagline */}
+              {/* TAGLINE */}
+
               <div>
                 <Label>Tagline</Label>
 
@@ -364,13 +616,14 @@ export default function BusinessSettings() {
                   value={t.tagline || ""}
                   maxLength={250}
                   disabled={isBusy}
-                  onChange={(e) => set("tagline", e.target.value)}
+                  onChange={(e) => setBusinessField("tagline", e.target.value)}
                   placeholder="Fresh food, delivered with love"
                   className="mt-1.5"
                 />
               </div>
 
-              {/* WhatsApp */}
+              {/* WHATSAPP */}
+
               <div>
                 <Label>
                   WhatsApp number
@@ -380,14 +633,13 @@ export default function BusinessSettings() {
                 <Input
                   type="tel"
                   maxLength={10}
-                  required
                   disabled={isBusy}
                   value={t.whatsappNumber || ""}
                   onChange={(e) => {
                     const value = e.target.value.replace(/\D/g, "");
 
                     if (value.length <= 10) {
-                      set("whatsappNumber", value);
+                      setBusinessField("whatsappNumber", value);
                     }
                   }}
                   placeholder="9812345678"
@@ -395,36 +647,65 @@ export default function BusinessSettings() {
                 />
 
                 <p className="mt-1 text-xs text-muted-foreground">
-                  10 digits only
+                  10 digits only.
                 </p>
               </div>
 
-              {/* Phone */}
+              {/* BUSINESS PHONE */}
+
               <div>
                 <Label>
-                  Phone
+                  Business phone
                   <Required />
                 </Label>
 
                 <Input
                   type="tel"
                   maxLength={10}
-                  required
                   disabled={isBusy}
                   value={t.phone || ""}
                   onChange={(e) => {
                     const value = e.target.value.replace(/\D/g, "");
 
                     if (value.length <= 10) {
-                      set("phone", value);
+                      setBusinessField("phone", value);
                     }
                   }}
                   placeholder="9812345678"
                   className="mt-1.5"
                 />
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Customer-facing business phone.
+                </p>
               </div>
 
-              {/* Address */}
+              {/* BUSINESS EMAIL */}
+
+              <div>
+                <Label>
+                  Business email
+                  <Required />
+                </Label>
+
+                <Input
+                  type="email"
+                  value={t.businessEmail || ""}
+                  disabled={isBusy}
+                  onChange={(e) =>
+                    setBusinessField("businessEmail", e.target.value)
+                  }
+                  placeholder="business@example.com"
+                  className="mt-1.5"
+                />
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Customer-facing email. This is separate from your login email.
+                </p>
+              </div>
+
+              {/* ADDRESS */}
+
               <div className="md:col-span-2">
                 <Label>
                   Address
@@ -434,15 +715,15 @@ export default function BusinessSettings() {
                 <Input
                   value={t.address || ""}
                   maxLength={150}
-                  required
                   disabled={isBusy}
-                  onChange={(e) => set("address", e.target.value)}
+                  onChange={(e) => setBusinessField("address", e.target.value)}
                   placeholder="Shop address"
                   className="mt-1.5"
                 />
               </div>
 
-              {/* Instagram */}
+              {/* INSTAGRAM */}
+
               <div>
                 <Label>Instagram URL</Label>
 
@@ -450,13 +731,14 @@ export default function BusinessSettings() {
                   value={t.socialLinks?.instagram || ""}
                   maxLength={100}
                   disabled={isBusy}
-                  onChange={(e) => setSocial("instagram", e.target.value)}
+                  onChange={(e) => setSocialField("instagram", e.target.value)}
                   placeholder="https://instagram.com/yourshop"
                   className="mt-1.5"
                 />
               </div>
 
-              {/* Facebook */}
+              {/* FACEBOOK */}
+
               <div>
                 <Label>Facebook URL</Label>
 
@@ -464,7 +746,7 @@ export default function BusinessSettings() {
                   value={t.socialLinks?.facebook || ""}
                   maxLength={100}
                   disabled={isBusy}
-                  onChange={(e) => setSocial("facebook", e.target.value)}
+                  onChange={(e) => setSocialField("facebook", e.target.value)}
                   placeholder="https://facebook.com/yourshop"
                   className="mt-1.5"
                 />
@@ -499,7 +781,7 @@ export default function BusinessSettings() {
                     <Input
                       type="file"
                       accept="image/*"
-                      disabled={uploading === "logo" || saving}
+                      disabled={isBusy || uploading === "logo"}
                       onChange={(e) => uploadImage(e, "logo")}
                     />
 
@@ -507,8 +789,7 @@ export default function BusinessSettings() {
                       value={t.logo || ""}
                       maxLength={250}
                       disabled={isBusy}
-                      required
-                      onChange={(e) => set("logo", e.target.value)}
+                      onChange={(e) => setBusinessField("logo", e.target.value)}
                       placeholder="Paste business logo URL"
                     />
 
@@ -550,7 +831,7 @@ export default function BusinessSettings() {
                   <Input
                     type="file"
                     accept="image/*"
-                    disabled={uploading === "banner" || saving}
+                    disabled={isBusy || uploading === "banner"}
                     onChange={(e) => uploadImage(e, "banner")}
                   />
 
@@ -558,8 +839,7 @@ export default function BusinessSettings() {
                     value={t.banner || ""}
                     maxLength={250}
                     disabled={isBusy}
-                    required
-                    onChange={(e) => set("banner", e.target.value)}
+                    onChange={(e) => setBusinessField("banner", e.target.value)}
                     placeholder="Paste business banner URL"
                   />
 
@@ -576,7 +856,7 @@ export default function BusinessSettings() {
         )}
 
         {/* ================================================= */}
-        {/* STORE SETTINGS TAB */}
+        {/* STORE SETTINGS */}
         {/* ================================================= */}
 
         {activeTab === "store" && (
@@ -590,7 +870,8 @@ export default function BusinessSettings() {
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {/* Primary color */}
+              {/* PRIMARY COLOR */}
+
               <div>
                 <Label>
                   Primary color
@@ -600,10 +881,11 @@ export default function BusinessSettings() {
                 <div className="mt-1.5 flex gap-3">
                   <Input
                     type="color"
-                    required
-                    disabled={isBusy}
                     value={t.primaryColor || "#000000"}
-                    onChange={(e) => set("primaryColor", e.target.value)}
+                    disabled={isBusy}
+                    onChange={(e) =>
+                      setBusinessField("primaryColor", e.target.value)
+                    }
                     className="h-10 w-14 cursor-pointer p-1"
                   />
 
@@ -611,13 +893,16 @@ export default function BusinessSettings() {
                     value={t.primaryColor || "#000000"}
                     maxLength={20}
                     disabled={isBusy}
-                    onChange={(e) => set("primaryColor", e.target.value)}
+                    onChange={(e) =>
+                      setBusinessField("primaryColor", e.target.value)
+                    }
                     className="flex-1"
                   />
                 </div>
               </div>
 
-              {/* Accent color */}
+              {/* ACCENT COLOR */}
+
               <div>
                 <Label>
                   Accent color
@@ -627,10 +912,11 @@ export default function BusinessSettings() {
                 <div className="mt-1.5 flex gap-3">
                   <Input
                     type="color"
-                    required
-                    disabled={isBusy}
                     value={t.accentColor || "#000000"}
-                    onChange={(e) => set("accentColor", e.target.value)}
+                    disabled={isBusy}
+                    onChange={(e) =>
+                      setBusinessField("accentColor", e.target.value)
+                    }
                     className="h-10 w-14 cursor-pointer p-1"
                   />
 
@@ -638,13 +924,16 @@ export default function BusinessSettings() {
                     value={t.accentColor || "#000000"}
                     maxLength={20}
                     disabled={isBusy}
-                    onChange={(e) => set("accentColor", e.target.value)}
+                    onChange={(e) =>
+                      setBusinessField("accentColor", e.target.value)
+                    }
                     className="flex-1"
                   />
                 </div>
               </div>
 
-              {/* Delivery fee */}
+              {/* DELIVERY FEE */}
+
               <div>
                 <Label>Delivery fee (₹)</Label>
 
@@ -657,15 +946,18 @@ export default function BusinessSettings() {
                   onChange={(e) => {
                     const value = Number(e.target.value);
 
-                    if (value < 0 || value > 99999) return;
+                    if (value < 0 || value > 99999) {
+                      return;
+                    }
 
-                    set("deliveryFee", value);
+                    setBusinessField("deliveryFee", value);
                   }}
                   className="mt-1.5"
                 />
               </div>
 
-              {/* Minimum order */}
+              {/* MINIMUM ORDER */}
+
               <div>
                 <Label>Minimum order (₹)</Label>
 
@@ -678,15 +970,18 @@ export default function BusinessSettings() {
                   onChange={(e) => {
                     const value = Number(e.target.value);
 
-                    if (value < 0 || value > 99999) return;
+                    if (value < 0 || value > 99999) {
+                      return;
+                    }
 
-                    set("minOrder", value);
+                    setBusinessField("minOrder", value);
                   }}
                   className="mt-1.5"
                 />
               </div>
 
-              {/* Prep time */}
+              {/* PREP TIME */}
+
               <div>
                 <Label>Prep time (mins)</Label>
 
@@ -699,15 +994,18 @@ export default function BusinessSettings() {
                   onChange={(e) => {
                     const value = Number(e.target.value);
 
-                    if (value < 0 || value > 999) return;
+                    if (value < 0 || value > 999) {
+                      return;
+                    }
 
-                    set("prepTimeMins", value);
+                    setBusinessField("prepTimeMins", value);
                   }}
                   className="mt-1.5"
                 />
               </div>
 
-              {/* Opening */}
+              {/* OPENING */}
+
               <div>
                 <Label>
                   Hours open
@@ -717,11 +1015,10 @@ export default function BusinessSettings() {
                 <Input
                   type="time"
                   step="60"
-                  required
-                  disabled={isBusy}
                   value={t.businessHours?.open || ""}
+                  disabled={isBusy}
                   onChange={(e) =>
-                    set("businessHours", {
+                    setBusinessField("businessHours", {
                       ...(t.businessHours || {}),
                       open: e.target.value,
                     })
@@ -730,7 +1027,8 @@ export default function BusinessSettings() {
                 />
               </div>
 
-              {/* Closing */}
+              {/* CLOSING */}
+
               <div>
                 <Label>
                   Hours close
@@ -740,11 +1038,10 @@ export default function BusinessSettings() {
                 <Input
                   type="time"
                   step="60"
-                  required
-                  disabled={isBusy}
                   value={t.businessHours?.close || ""}
+                  disabled={isBusy}
                   onChange={(e) =>
-                    set("businessHours", {
+                    setBusinessField("businessHours", {
                       ...(t.businessHours || {}),
                       close: e.target.value,
                     })
@@ -753,6 +1050,94 @@ export default function BusinessSettings() {
                 />
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ================================================= */}
+        {/* MY PROFILE */}
+        {/* ================================================= */}
+
+        {activeTab === "profile" && (
+          <div className="p-6">
+            <div className="mb-6">
+              <h2 className="text-lg font-semibold">My profile</h2>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                Manage your personal details and login information.
+              </p>
+            </div>
+
+            {user ? (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                {/* OWNER NAME */}
+
+                <div>
+                  <Label>
+                    Owner name
+                    <Required />
+                  </Label>
+
+                  <Input
+                    value={user.name || user.ownerName || ""}
+                    maxLength={100}
+                    disabled={isBusy}
+                    onChange={(e) => setUserField("name", e.target.value)}
+                    placeholder="Your full name"
+                    className="mt-1.5"
+                  />
+                </div>
+
+                {/* LOGIN EMAIL */}
+
+                <div>
+                  <Label>
+                    Login email
+                    <Required />
+                  </Label>
+
+                  <Input
+                    type="email"
+                    value={user.email || ""}
+                    disabled
+                    className="mt-1.5 bg-slate-50"
+                  />
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Your Indocia login email. It cannot be changed here.
+                  </p>
+                </div>
+
+                {/* PERSONAL PHONE */}
+
+                <div>
+                  <Label>Personal phone</Label>
+
+                  <Input
+                    type="tel"
+                    maxLength={10}
+                    disabled={isBusy}
+                    value={user.phone || ""}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, "");
+
+                      if (value.length <= 10) {
+                        setUserField("phone", value);
+                      }
+                    }}
+                    placeholder="9812345678"
+                    className="mt-1.5"
+                  />
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Optional. 10 digits only.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border bg-slate-50 p-5 text-sm text-muted-foreground">
+                Unable to load your profile.
+              </div>
+            )}
           </div>
         )}
 
@@ -766,21 +1151,48 @@ export default function BusinessSettings() {
             required.
           </p>
 
-          <Button onClick={save} disabled={isBusy} className="min-w-[150px]">
-            {saving ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : uploading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Uploading...
-              </>
-            ) : (
-              "Save settings"
-            )}
-          </Button>
+          {/* BUSINESS / STORE SAVE */}
+
+          {(activeTab === "business" || activeTab === "store") && (
+            <Button
+              onClick={saveBusiness}
+              disabled={isBusy}
+              className="min-w-[180px]"
+            >
+              {savingBusiness ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : uploading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                "Save business settings"
+              )}
+            </Button>
+          )}
+
+          {/* PROFILE SAVE */}
+
+          {activeTab === "profile" && (
+            <Button
+              onClick={saveProfile}
+              disabled={isBusy}
+              className="min-w-[150px]"
+            >
+              {savingProfile ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save profile"
+              )}
+            </Button>
+          )}
         </div>
       </Card>
     </div>

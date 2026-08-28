@@ -14,6 +14,7 @@ import {
   CircleCheckBig,
   ExternalLink,
   MapPin,
+  SquareDot,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -814,12 +815,12 @@ export default function CartPage() {
                       )}
 
                       {i.diet && i.diet !== "all" && (
-                        <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-full bg-white/90 px-1 py-1 text-[10px] font-semibold text-slate-900 shadow-sm backdrop-blur">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
+                        <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] font-semibold text-slate-900 shadow-sm">
+                          <SquareDot
+                            className={`h-4 w-4 stroke-[4] ${
                               i.diet === "nonveg"
-                                ? "bg-rose-600"
-                                : "bg-emerald-500"
+                                ? "text-red-500"
+                                : "text-green-500"
                             }`}
                           />
                         </div>

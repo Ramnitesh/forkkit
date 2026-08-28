@@ -209,30 +209,83 @@ async function route(request, method, segments) {
   // POST /api/signup  { template, businessName, tagline, ownerName, email, password, whatsappNumber, phone, address }
   if (path === "/signup" && method === "POST") {
     const body = await request.json();
+
     const {
       template,
       businessName,
       slug: requestedSlug,
       tagline,
+
+      // USER / OWNER
       ownerName,
-      email,
+      ownerEmail,
+      ownerPhone,
       password,
-      whatsappNumber,
-      phone,
+
+      // BUSINESS
+      businessWhatsapp,
+      businessPhone,
+      businessEmail,
+
       address,
     } = body;
-    if (!businessName || !ownerName || !email || !password || !whatsappNumber)
-      return err("Missing required fields");
-    if (password.length < 6)
-      return err("Password must be at least 6 characters");
-    const emailLc = email.toLowerCase();
-    const { rows: existingUserRows } = await db.query(
-      `SELECT id FROM users WHERE email=$1`,
-      [emailLc],
-    );
-    if (existingUserRows.length) return err("Email already registered", 409);
 
-    // Slugify + ensure unique
+    /* =========================================================
+     VALIDATION
+  ========================================================= */
+
+    if (
+      !businessName?.trim() ||
+      !ownerName?.trim() ||
+      !ownerEmail?.trim() ||
+      !password ||
+      !businessWhatsapp
+    ) {
+      return err("Missing required fields", 400);
+    }
+
+    if (password.length < 6) {
+      return err("Password must be at least 6 characters", 400);
+    }
+
+    const cleanOwnerEmail = ownerEmail.toLowerCase().trim();
+
+    const cleanBusinessEmail = (businessEmail || ownerEmail)
+      .toLowerCase()
+      .trim();
+
+    const cleanOwnerPhone = String(ownerPhone || "").replace(/\D/g, "");
+
+    const cleanBusinessWhatsapp = String(businessWhatsapp).replace(/\D/g, "");
+
+    const cleanBusinessPhone = String(businessPhone || "").replace(/\D/g, "");
+
+    if (cleanBusinessWhatsapp.length !== 10) {
+      return err("Business WhatsApp number must be 10 digits", 400);
+    }
+
+    /* =========================================================
+     CHECK USER EMAIL
+  ========================================================= */
+
+    const { rows: existingUserRows } = await db.query(
+      `
+      SELECT id
+      FROM users
+      WHERE email=$1
+      LIMIT 1
+    `,
+      [cleanOwnerEmail],
+    );
+
+    if (existingUserRows.length) {
+      return err("Email already registered", 409);
+    }
+
+    /* =========================================================
+     SLUG
+  ========================================================= */
+
     let baseSlug =
       normalizeSlug(requestedSlug) ||
       businessName
@@ -248,20 +301,18 @@ async function route(request, method, segments) {
       return err(slugCheck.error || "Storefront name is not available", 409);
     }
 
-    let slug = baseSlug;
-    let n = 1;
-    while (true) {
-      const { rows: slugRows } = await db.query(
-        `SELECT id FROM tenants WHERE slug=$1`,
-        [slug],
-      );
-      if (!slugRows.length) break;
-      n++;
-      slug = `${baseSlug}-${n}`;
+    const slug = baseSlug;
+
+    /* =========================================================
+     TEMPLATE
+  ========================================================= */
+
+    const themeCfg = buildStarter(template || "bakery");
+
+    if (!themeCfg) {
+      return err("Invalid storefront template", 400);
     }
 
-    const TEMPLATE_THEMES = TEMPLATES;
-    const themeCfg = buildStarter(template);
     const theme = {
       primary: themeCfg.theme.primaryColor,
       accent: themeCfg.theme.accentColor,
@@ -270,118 +321,323 @@ async function route(request, method, segments) {
     };
 
     const tenantId = uuid();
-    await db.query(
-      `INSERT INTO tenants (id, slug, name, tagline, logo, banner, primaryColor, accentColor, bgTint, whatsappNumber, phone, email, address, businessHours, deliveryFee, minOrder, prepTimeMins, socialLinks, seoTitle, seoDesc)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
-      [
-        tenantId,
-        slug,
-        businessName,
-        tagline || "Made with love",
-        "",
-        theme.banner,
-        theme.primary,
-        theme.accent,
-        theme.tint,
-        whatsappNumber,
-        phone || "",
-        emailLc,
-        address || "",
-        jsonValue({ open: "09:00", close: "21:00", days: "Mon-Sun" }),
-        40,
-        199,
-        30,
-        jsonValue({ instagram: "", facebook: "" }),
-        businessName,
-        tagline || `Order from ${businessName}`,
-      ],
-    );
+    const userId = uuid();
 
-    const catDocs = themeCfg.categories.map((c, i) => ({
-      id: uuid(),
-      tenantId,
-      name: c.name,
-      order_index: i + 1,
-      icon: c.icon,
-    }));
-    for (const cat of catDocs) {
-      await db.query(
-        `INSERT INTO categories (id, tenantId, name, order_index, icon)
-         VALUES ($1,$2,$3,$4,$5)`,
-        [cat.id, cat.tenantId, cat.name, cat.order_index, cat.icon],
-      );
-    }
+    /* =========================================================
+     TRANSACTION
+  ========================================================= */
 
-    const catIdByName = Object.fromEntries(catDocs.map((c) => [c.name, c.id]));
-    const prodDocs = (themeCfg.products || [])
-      .map((p) => ({
-        id: uuid(),
-        tenantId,
-        categoryId: catIdByName[p.cat],
-        name: p.name,
-        description: p.description || "",
-        images: p.images || [],
-        price: p.price,
-        discountPrice: p.discountPrice || null,
-        rating: p.rating || null,
-        badges: p.badges || [],
-        available: true,
-        diet: p.diet || "veg",
-        allowCakeMessage: !!p.allowCakeMessage,
-        variants: (p.variants || []).map((v) => ({
-          id: uuid(),
-          name: v.name,
-          options: v.options,
-        })),
-        addons: (p.addons || []).map((a) => ({
-          id: uuid(),
-          name: a.name,
-          price: a.price,
-        })),
-      }))
-      .filter((p) => p.categoryId);
-    for (const product of prodDocs) {
+    await db.query("BEGIN");
+
+    try {
+      /* =======================================================
+       CREATE BUSINESS
+    ======================================================= */
+
       await db.query(
-        `INSERT INTO products (id, tenantId, categoryId, name, description, images, price, discountPrice, rating, badges, available, diet, allowCakeMessage, variants, addons)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        `
+        INSERT INTO tenants (
+          id,
+          slug,
+          name,
+          tagline,
+          template,
+          logo,
+          banner,
+          primaryColor,
+          accentColor,
+          bgTint,
+
+          whatsappNumber,
+          phone,
+          email,
+          address,
+
+          businessHours,
+          deliveryFee,
+          minOrder,
+          prepTimeMins,
+          socialLinks,
+          seoTitle,
+          seoDesc
+        )
+
+        VALUES (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+          $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
+        )
+      `,
         [
-          product.id,
-          product.tenantId,
-          product.categoryId,
-          product.name,
-          product.description,
-          jsonValue(product.images),
-          product.price,
-          product.discountPrice,
-          product.rating,
-          jsonValue(product.badges),
-          product.available,
-          product.diet,
-          product.allowCakeMessage,
-          jsonValue(product.variants),
-          jsonValue(product.addons),
+          tenantId,
+
+          slug,
+
+          businessName.trim(),
+
+          tagline?.trim() || "Made with love",
+
+          template || "bakery",
+
+          "",
+
+          theme.banner,
+
+          theme.primary,
+
+          theme.accent,
+
+          theme.tint,
+
+          // BUSINESS CONTACT
+          cleanBusinessWhatsapp,
+
+          cleanBusinessPhone,
+
+          cleanBusinessEmail,
+
+          address?.trim() || "",
+
+          jsonValue({
+            open: "09:00",
+            close: "21:00",
+            days: "Mon-Sun",
+          }),
+
+          40,
+
+          199,
+
+          30,
+
+          jsonValue({
+            instagram: "",
+            facebook: "",
+          }),
+
+          businessName.trim(),
+
+          tagline?.trim() || `Order from ${businessName.trim()}`,
         ],
       );
+
+      /* =======================================================
+       CREATE CATEGORIES
+    ======================================================= */
+
+      const catDocs = (themeCfg.categories || []).map((c, i) => ({
+        id: uuid(),
+        tenantId,
+        name: c.name,
+        order_index: i + 1,
+        icon: c.icon,
+      }));
+
+      for (const cat of catDocs) {
+        await db.query(
+          `
+          INSERT INTO categories (
+            id,
+            tenantId,
+            name,
+            order_index,
+            icon
+          )
+          VALUES ($1,$2,$3,$4,$5)
+        `,
+          [cat.id, cat.tenantId, cat.name, cat.order_index, cat.icon],
+        );
+      }
+
+      const catIdByName = Object.fromEntries(
+        catDocs.map((c) => [c.name, c.id]),
+      );
+
+      /* =======================================================
+       CREATE STARTER PRODUCTS
+    ======================================================= */
+
+      const prodDocs = (themeCfg.products || [])
+        .map((p) => ({
+          id: uuid(),
+          tenantId,
+          categoryId: catIdByName[p.cat],
+
+          name: p.name,
+
+          description: p.description || "",
+
+          images: p.images || [],
+
+          price: p.price,
+
+          discountPrice: p.discountPrice || null,
+
+          rating: p.rating || null,
+
+          badges: p.badges || [],
+
+          available: true,
+
+          diet: p.diet || "veg",
+
+          allowCakeMessage: !!p.allowCakeMessage,
+
+          variants: (p.variants || []).map((v) => ({
+            id: uuid(),
+            name: v.name,
+            options: v.options,
+          })),
+
+          addons: (p.addons || []).map((a) => ({
+            id: uuid(),
+            name: a.name,
+            price: a.price,
+          })),
+        }))
+        .filter((p) => p.categoryId);
+
+      for (const product of prodDocs) {
+        await db.query(
+          `
+          INSERT INTO products (
+            id,
+            tenantId,
+            categoryId,
+            name,
+            description,
+            images,
+            price,
+            discountPrice,
+            rating,
+            badges,
+            available,
+            diet,
+            allowCakeMessage,
+            variants,
+            addons
+          )
+
+          VALUES (
+            $1,$2,$3,$4,$5,$6,$7,$8,
+            $9,$10,$11,$12,$13,$14,$15
+          )
+        `,
+          [
+            product.id,
+            product.tenantId,
+            product.categoryId,
+            product.name,
+            product.description,
+            jsonValue(product.images),
+            product.price,
+            product.discountPrice,
+            product.rating,
+            jsonValue(product.badges),
+            product.available,
+            product.diet,
+            product.allowCakeMessage,
+            jsonValue(product.variants),
+            jsonValue(product.addons),
+          ],
+        );
+      }
+
+      /* =======================================================
+       CREATE LOGIN USER
+    ======================================================= */
+
+      await db.query(
+        `
+        INSERT INTO users (
+          id,
+          tenantId,
+          email,
+          passwordHash,
+          name,
+          phone,
+          role
+        )
+
+        VALUES ($1,$2,$3,$4,$5,$6,$7)
+      `,
+        [
+          userId,
+
+          tenantId,
+
+          cleanOwnerEmail,
+
+          hashPassword(password),
+
+          ownerName.trim(),
+
+          cleanOwnerPhone,
+
+          "owner",
+        ],
+      );
+
+      await db.query("COMMIT");
+    } catch (databaseError) {
+      await db.query("ROLLBACK");
+
+      console.error("Signup database error:", databaseError);
+
+      return err(databaseError?.message || "Signup failed", 500);
     }
 
-    const userId = uuid();
-    await db.query(
-      `INSERT INTO users (id, tenantId, email, passwordHash, name, role)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
-      [userId, tenantId, emailLc, hashPassword(password), ownerName, "owner"],
-    );
+    /* =========================================================
+     JWT
+  ========================================================= */
 
     const token = signToken({
       userId,
+
       tenantId,
+
       role: "owner",
-      email: emailLc,
-      name: ownerName,
+
+      email: cleanOwnerEmail,
+
+      name: ownerName.trim(),
+
+      phone: cleanOwnerPhone,
     });
+
     return json({
       token,
-      user: { id: userId, email: emailLc, name: ownerName, role: "owner" },
-      tenant: { slug, name: businessName, primaryColor: theme.primary },
+
+      user: {
+        id: userId,
+
+        name: ownerName.trim(),
+
+        email: cleanOwnerEmail,
+
+        phone: cleanOwnerPhone,
+
+        role: "owner",
+
+        tenantId,
+      },
+
+      tenant: {
+        id: tenantId,
+
+        slug,
+
+        name: businessName.trim(),
+
+        email: cleanBusinessEmail,
+
+        phone: cleanBusinessPhone,
+
+        whatsappNumber: cleanBusinessWhatsapp,
+
+        primaryColor: theme.primary,
+
+        accentColor: theme.accent,
+      },
     });
   }
 
@@ -750,58 +1006,100 @@ async function route(request, method, segments) {
   if (path === "/business/login" && method === "POST") {
     const { email, password } = await request.json();
 
+    const cleanEmail = String(email || "")
+      .toLowerCase()
+      .trim();
+
+    if (!cleanEmail || !password) {
+      return err("Email and password are required", 400);
+    }
+
     const { rows: userRows } = await db.query(
-      `SELECT id,
-            tenantId AS "tenantId",
-            email,
-            passwordHash AS "passwordHash",
-            name,
-            role
-     FROM users
-     WHERE email=$1`,
-      [(email || "").toLowerCase()],
+      `
+      SELECT
+        id,
+        tenantId AS "tenantId",
+        email,
+        passwordHash AS "passwordHash",
+        name,
+        phone,
+        role
+      FROM users
+      WHERE email=$1
+      LIMIT 1
+    `,
+      [cleanEmail],
     );
 
     const user = userRows[0];
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (
+      !user ||
+      !user.passwordHash ||
+      !verifyPassword(password, user.passwordHash)
+    ) {
       return err("Invalid credentials", 401);
     }
 
-    // Create JWT
     const token = signToken({
       userId: user.id,
       tenantId: user.tenantId,
       role: user.role,
       email: user.email,
       name: user.name,
+      phone: user.phone || "",
     });
 
-    /* ==========================
-     PLATFORM BUSINESS
-  ========================== */
+    /* =========================================================
+     PLATFORM ADMIN
+  ========================================================= */
+
     if (user.role === "admin" && !user.tenantId) {
       return json({
         token,
+
         user: {
           id: user.id,
-          email: user.email,
           name: user.name,
+          email: user.email,
+          phone: user.phone || "",
           role: user.role,
           tenantId: null,
         },
+
         tenant: null,
+
         redirect: "/platform",
       });
     }
 
-    /* ==========================
-     STORE OWNER / MANAGER
-  ========================== */
+    /* =========================================================
+     BUSINESS USER
+  ========================================================= */
+
     const { rows: tenantRows } = await db.query(
-      `SELECT slug, name, primaryColor
-     FROM tenants
-     WHERE id=$1`,
+      `
+      SELECT
+        id,
+        slug,
+        name,
+        tagline,
+
+        logo,
+        banner,
+
+        primaryColor,
+        accentColor,
+        bgTint,
+
+        whatsappNumber,
+        phone,
+        email,
+        address
+      FROM tenants
+      WHERE id=$1
+      LIMIT 1
+    `,
       [user.tenantId],
     );
 
@@ -813,18 +1111,53 @@ async function route(request, method, segments) {
 
     return json({
       token,
+
+      /* ================= USER ================= */
+
       user: {
         id: user.id,
-        email: user.email,
+
         name: user.name,
+
+        email: user.email,
+
+        phone: user.phone || "",
+
         role: user.role,
+
         tenantId: user.tenantId,
       },
+
+      /* ================= BUSINESS ================= */
+
       tenant: {
+        id: tenant.id,
+
         slug: tenant.slug,
+
         name: tenant.name,
+
+        tagline: tenant.tagline,
+
+        logo: tenant.logo,
+
+        banner: tenant.banner,
+
         primaryColor: tenant.primaryColor,
+
+        accentColor: tenant.accentColor,
+
+        bgTint: tenant.bgTint,
+
+        whatsappNumber: tenant.whatsappNumber || "",
+
+        phone: tenant.phone || "",
+
+        email: tenant.email || "",
+
+        address: tenant.address || "",
       },
+
       redirect: "/business",
     });
   }
@@ -1440,33 +1773,186 @@ async function route(request, method, segments) {
 
   if (path === "/business/me" && method === "GET") {
     const { user, error } = await requireAuth(request);
+
     if (error) return error;
-    const { rows: tenantRows } = await db.query(
-      `SELECT id,
-              slug,
-              name,
-              tagline,
-              logo,
-              banner,
-              primaryColor AS "primaryColor",
-              accentColor AS "accentColor",
-              bgTint AS "bgTint",
-              whatsappNumber AS "whatsappNumber",
-              phone,
-              email,
-              address,
-              businessHours AS "businessHours",
-              deliveryFee AS "deliveryFee",
-              minOrder AS "minOrder",
-              prepTimeMins AS "prepTimeMins",
-              socialLinks AS "socialLinks",
-              seoTitle AS "seoTitle",
-              seoDesc AS "seoDesc"
-       FROM tenants WHERE id=$1`,
-      [user.tenantId],
+
+    /* =========================================================
+     USER
+  ========================================================= */
+
+    const { rows: userRows } = await db.query(
+      `
+      SELECT
+        id,
+        tenantId AS "tenantId",
+        email,
+        name,
+        phone,
+        role
+      FROM users
+      WHERE id=$1
+      LIMIT 1
+    `,
+      [user.userId],
     );
+
+    const loggedInUser = userRows[0];
+
+    if (!loggedInUser) {
+      return err("User not found", 404);
+    }
+
+    /* =========================================================
+     BUSINESS
+  ========================================================= */
+
+    const { rows: tenantRows } = await db.query(
+      `
+      SELECT
+        id,
+        slug,
+        name,
+        tagline,
+
+        logo,
+        banner,
+
+        primaryColor AS "primaryColor",
+        accentColor AS "accentColor",
+        bgTint AS "bgTint",
+
+        whatsappNumber AS "whatsappNumber",
+        phone,
+        email AS "businessEmail",
+        address,
+
+        businessHours AS "businessHours",
+
+        deliveryFee AS "deliveryFee",
+        minOrder AS "minOrder",
+        prepTimeMins AS "prepTimeMins",
+
+        socialLinks AS "socialLinks",
+
+        seoTitle AS "seoTitle",
+        seoDesc AS "seoDesc"
+      FROM tenants
+      WHERE id=$1
+      LIMIT 1
+    `,
+      [loggedInUser.tenantId],
+    );
+
     const tenant = tenantRows[0];
-    return json({ user, tenant });
+
+    if (!tenant) {
+      return err("Business not found", 404);
+    }
+
+    return json({
+      user: {
+        id: loggedInUser.id,
+
+        name: loggedInUser.name,
+
+        email: loggedInUser.email,
+
+        phone: loggedInUser.phone || "",
+
+        role: loggedInUser.role,
+
+        tenantId: loggedInUser.tenantId,
+      },
+
+      business: tenant,
+
+      /* Keep tenant for backward compatibility */
+      tenant,
+    });
+  }
+
+  // ============================================================
+  // BUSINESS LOGGED-IN USER PROFILE
+  // PUT /api/business/user
+  // ============================================================
+
+  if (path === "/business/user" && method === "PUT") {
+    const { user, error } = await requireAuth(request, [
+      "owner",
+      "manager",
+      "super_admin",
+    ]);
+
+    if (error) return error;
+
+    const body = await request.json();
+
+    const name =
+      body.name !== undefined ? String(body.name || "").trim() : undefined;
+
+    const phone =
+      body.phone !== undefined
+        ? String(body.phone || "").replace(/\D/g, "")
+        : undefined;
+
+    if (name !== undefined && !name) {
+      return err("Name is required", 400);
+    }
+
+    if (phone !== undefined && phone.length > 0 && phone.length !== 10) {
+      return err("Phone number must be 10 digits", 400);
+    }
+
+    const setParts = [];
+    const values = [];
+
+    let index = 1;
+
+    if (name !== undefined) {
+      setParts.push(`name=$${index++}`);
+      values.push(name);
+    }
+
+    if (phone !== undefined) {
+      setParts.push(`phone=$${index++}`);
+      values.push(phone);
+    }
+
+    if (!setParts.length) {
+      return err("Nothing to update", 400);
+    }
+
+    values.push(user.userId);
+
+    await db.query(
+      `
+      UPDATE users
+      SET ${setParts.join(", ")}
+      WHERE id=$${index}
+    `,
+      values,
+    );
+
+    const { rows } = await db.query(
+      `
+      SELECT
+        id,
+        tenantId AS "tenantId",
+        email,
+        name,
+        phone,
+        role
+      FROM users
+      WHERE id=$1
+    `,
+      [user.userId],
+    );
+
+    return json({
+      success: true,
+
+      user: rows[0],
+    });
   }
 
   // BUSINESS PRODUCTS
@@ -1766,36 +2252,104 @@ async function route(request, method, segments) {
       "owner",
       "super_admin",
     ]);
+
     if (error) return error;
+
     const body = await request.json();
+
+    const updateBody = {
+      ...body,
+      email: body.businessEmail,
+    };
+
+    delete updateBody.businessEmail;
+
     const allowed = [
       "name",
       "tagline",
+
       "logo",
       "banner",
+
       "primaryColor",
       "accentColor",
       "bgTint",
+
+      // BUSINESS CONTACT
       "whatsappNumber",
       "phone",
       "email",
       "address",
+
       "businessHours",
+
       "deliveryFee",
       "minOrder",
       "prepTimeMins",
+
       "socialLinks",
+
       "seoTitle",
       "seoDesc",
     ];
-    const { set, values } = buildUpdate(body, allowed);
+
+    const { set, values } = buildUpdate(updateBody, allowed);
+
     if (set.length) {
       await db.query(
-        `UPDATE tenants SET ${set.join(", ")} WHERE id=$${values.length + 1}`,
+        `
+        UPDATE tenants
+        SET ${set.join(", ")}
+        WHERE id=$${values.length + 1}
+      `,
         [...values, user.tenantId],
       );
     }
-    return json({ ok: true });
+
+    const { rows } = await db.query(
+      `
+  SELECT
+    id,
+    slug,
+    name,
+    tagline,
+    logo,
+    banner,
+
+    primaryColor AS "primaryColor",
+    accentColor AS "accentColor",
+    bgTint AS "bgTint",
+
+    whatsappNumber AS "whatsappNumber",
+    phone,
+    email AS "businessEmail",
+    address,
+
+    businessHours AS "businessHours",
+
+    deliveryFee AS "deliveryFee",
+    minOrder AS "minOrder",
+    prepTimeMins AS "prepTimeMins",
+
+    socialLinks AS "socialLinks",
+
+    seoTitle AS "seoTitle",
+    seoDesc AS "seoDesc"
+
+  FROM tenants
+  WHERE id=$1
+  `,
+      [user.tenantId],
+    );
+
+    return json({
+      success: true,
+
+      business: rows[0],
+
+      /* backwards compatibility */
+      tenant: rows[0],
+    });
   }
 
   // BUSINESS UPLOAD-IMAGE
