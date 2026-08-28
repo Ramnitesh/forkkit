@@ -33,7 +33,12 @@ export default function PrivacyPage() {
       <main className="container mx-auto max-w-4xl px-6 py-16">
         <div className="mb-10">
           <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500/20 to-rose-500/20">
-            <ShieldCheck className="h-6 w-6 text-orange-400" />
+            {/* <ShieldCheck className="h-6 w-6 text-orange-400" /> */}
+            <img
+              src="/indocia_logo.png"
+              alt="Indocia"
+              className="h-10 w-10 rounded-xl object-cover"
+            />
           </div>
 
           <h1 className="text-4xl font-black md:text-5xl">Privacy Policy</h1>

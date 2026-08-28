@@ -21,6 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { ScheduledDateTimeField } from "@/components/ui/datetime-picker";
+import LoadingScreen from "@/components/loading-screen";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { getCurrentLocation } from "@/lib/utils";
@@ -194,11 +196,7 @@ export default function CartPage() {
   // =========================================================
 
   if (!tenant) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-sm text-muted-foreground">Loading...</div>
-      </div>
-    );
+    return <LoadingScreen title="Loading cart..." subtitle="Verifying order" />;
   }
 
   /*
@@ -959,23 +957,11 @@ export default function CartPage() {
 
                   {/* SCHEDULE */}
 
-                  <div>
-                    <Label>Scheduled date/time (optional)</Label>
-
-                    <Input
-                      type="datetime-local"
-                      value={form.scheduledAt}
-                      min={new Date().toISOString().slice(0, 16)}
-                      onChange={(e) => {
-                        if (new Date() > new Date(e.target.value)) return;
-
-                        setForm({
-                          ...form,
-                          scheduledAt: e.target.value,
-                        });
-                      }}
-                    />
-                  </div>
+                  <ScheduledDateTimeField
+                    fieldTitle="Scheduled date/time"
+                    value={form.scheduledAt}
+                    onChange={(v) => setForm({ ...form, scheduledAt: v })}
+                  />
 
                   {/* TABLE */}
 

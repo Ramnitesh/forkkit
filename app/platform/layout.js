@@ -156,7 +156,12 @@ export default function PlatformLayout({ children }) {
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
         <div className="text-center">
           <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center mx-auto mb-4">
-            <ShieldCheck className="h-5 w-5 text-white" />
+            {/* <ShieldCheck className="h-5 w-5 text-white" /> */}
+            <img
+              src="/indocia_logo.png"
+              alt="Indocia"
+              className="h-10 w-10 rounded-xl object-cover"
+            />
           </div>
 
           <div className="text-white font-semibold">Loading platform...</div>
@@ -194,7 +199,12 @@ export default function PlatformLayout({ children }) {
           <div className="h-20 px-6 flex items-center justify-between border-b border-white/10">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center">
-                <ShieldCheck className="h-5 w-5" />
+                {/* <ShieldCheck className="h-5 w-5" /> */}
+                <img
+                  src="/indocia_logo.png"
+                  alt="Indocia"
+                  className="h-10 w-10 rounded-xl object-cover"
+                />
               </div>
 
               <div>

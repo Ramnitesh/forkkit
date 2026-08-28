@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import LoadingScreen from "@/components/loading-screen";
 import { getTenantUrl } from "@/lib/navigation";
 
 export default function BusinessLayout({ children }) {
@@ -71,7 +72,10 @@ export default function BusinessLayout({ children }) {
   if (pathname === "/business/login") return <>{children}</>;
   if (!ready)
     return (
-      <div className="p-10 text-center text-muted-foreground">Loading...</div>
+      <LoadingScreen
+        title="Loading dashboard..."
+        subtitle="Fetching your account"
+      />
     );
 
   const logout = () => {

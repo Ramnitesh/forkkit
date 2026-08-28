@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import LoadingScreen from "@/components/loading-screen";
 import { toast } from "sonner";
 import { LogIn } from "lucide-react";
 
@@ -141,9 +142,10 @@ export default function BusinessLogin() {
   // --------------------------------------------------
   if (checkingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 to-rose-50">
-        <div className="text-sm text-muted-foreground">Checking login...</div>
-      </div>
+      <LoadingScreen
+        title="Checking login..."
+        subtitle="Verifying your account"
+      />
     );
   }
 
