@@ -601,11 +601,11 @@ Order ID: 8A2F91
       ===================================================== */}
             <div className="lg:col-span-2">
               <Link href="/" className="inline-flex items-center">
-                <span className="inline-flex h-10 w-[8em] items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg shadow-rose-500/20">
+                <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg shadow-rose-500/20">
                   <img
                     src="/indocia.png"
                     alt="Indocia"
-                    className="h-12 w-[24] rounded-xl object-cover"
+                    className="h-12 w-28 rounded-xl object-cover"
                   />
                 </span>
               </Link>
@@ -729,7 +729,7 @@ Order ID: 8A2F91
 
                 <li>
                   <a
-                    href="#"
+                    href="#features"
                     className="text-white/50 transition hover:text-white"
                   >
                     Features
@@ -783,21 +783,21 @@ Order ID: 8A2F91
 
               <ul className="mt-5 space-y-3 text-sm">
                 <li>
-                  <a
+                  <Link
                     href="/legal/about"
                     className="text-white/50 transition hover:text-white"
                   >
                     About us
-                  </a>
+                  </Link>
                 </li>
 
                 <li>
-                  <a
+                  <Link
                     href="/legal/contact"
                     className="text-white/50 transition hover:text-white"
                   >
                     Contact
-                  </a>
+                  </Link>
                 </li>
 
                 <li>
@@ -817,6 +817,15 @@ Order ID: 8A2F91
                     Terms of Service
                   </Link>
                 </li>
+
+                <li>
+                  <Link
+                    href="/legal/refund-policy"
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    Refund Policy
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
@@ -824,31 +833,39 @@ Order ID: 8A2F91
           {/* =====================================================
         BOTTOM
     ===================================================== */}
-          <div className="mt-10 flex flex-col gap-5 border-t border-white/10 py-7 md:flex-row md:items-center md:justify-between">
-            {/* Copyright */}
-            <div className="text-xs text-white/35">
-              © {new Date().getFullYear()} Indocia. All rights reserved.
-            </div>
+          <div className="mt-10 border-t border-white/10 py-7">
+            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              {/* Copyright + Legal Entity */}
+              <div>
+                <p className="text-xs text-white/40">
+                  © {new Date().getFullYear()} Indocia. All rights reserved.
+                </p>
 
-            {/* Center */}
-            <div className="text-xs text-white/30">
-              Built for local businesses across India 🇮🇳
-            </div>
+                <p className="mt-1 text-[11px] text-white/25">
+                  Indocia is a product of Hexatech Innovation Private Limited.
+                </p>
+              </div>
 
-            {/* Right */}
-            <div className="flex items-center gap-4">
-              <span className="text-xs text-white/30">
-                WhatsApp-first commerce
-              </span>
+              {/* Center */}
+              <div className="text-xs text-white/30">
+                Built for local businesses across India 🇮🇳
+              </div>
 
-              <span className="h-1 w-1 rounded-full bg-white/20" />
+              {/* Right */}
+              <div className="flex items-center gap-4">
+                <span className="text-xs text-white/30">
+                  WhatsApp-first commerce
+                </span>
 
-              <Link
-                href="/signup"
-                className="text-xs font-medium text-white/60 transition hover:text-white"
-              >
-                Get started →
-              </Link>
+                <span className="h-1 w-1 rounded-full bg-white/20" />
+
+                <Link
+                  href="/signup"
+                  className="text-xs font-medium text-white/60 transition hover:text-white"
+                >
+                  Get started →
+                </Link>
+              </div>
             </div>
           </div>
         </div>

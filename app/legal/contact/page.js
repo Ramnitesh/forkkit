@@ -56,8 +56,8 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* Contact cards */}
-      <section className="container mx-auto max-w-4xl px-6 pb-24">
+      {/* Contact Cards */}
+      <section className="container mx-auto max-w-4xl px-6 pb-16">
         <div className="grid gap-5 md:grid-cols-2">
           {/* Email */}
           <a
@@ -82,7 +82,7 @@ export default function ContactPage() {
 
           {/* WhatsApp */}
           <a
-            href="https://wa.me/"
+            href="https://wa.me/919999999999"
             target="_blank"
             rel="noopener noreferrer"
             className="group rounded-3xl border border-white/10 bg-white/[0.04] p-8 transition hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
@@ -104,7 +104,7 @@ export default function ContactPage() {
           </a>
         </div>
 
-        {/* Business enquiry */}
+        {/* Business Enquiry */}
         <div className="mt-6 rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.02] p-8 text-center md:p-12">
           <h2 className="text-2xl font-bold md:text-3xl">
             Building something for your business?
@@ -126,11 +126,103 @@ export default function ContactPage() {
             </Button>
           </a>
         </div>
+
+        {/* Company Information */}
+        <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/40">
+              About the company
+            </p>
+
+            <h2 className="mt-3 text-2xl font-bold">
+              Hexatech Innovation Private Limited
+            </h2>
+
+            <p className="mt-3 text-sm leading-6 text-white/50">
+              Indocia is a product of Hexatech Innovation Private Limited,
+              focused on helping local businesses build and manage their online
+              presence with simple digital tools.
+            </p>
+          </div>
+
+          {/* Temporary / Dummy Company Details */}
+          <div className="mx-auto mt-8 grid max-w-3xl gap-4 text-sm sm:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                Registered Company
+              </p>
+
+              <p className="mt-1 font-medium text-white/80">
+                Hexatech Innovation Private Limited
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                Registered Office
+              </p>
+
+              <p className="mt-1 font-medium text-white/80">
+                Plot No. 45, Khasara No. 152, Dhanesh Nagar, Jodhpur - 342001,
+                Rajasthan, India
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                Company Website
+              </p>
+
+              <a
+                href="https://www.hexatech.dev"
+                className="mt-1 block font-medium text-orange-400 transition hover:text-orange-300"
+              >
+                www.hexatech.dev
+              </a>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                Company Email
+              </p>
+
+              <a
+                href="mailto:support@indocia.in"
+                className="mt-1 block font-medium text-orange-400 transition hover:text-orange-300"
+              >
+                hello@hexatech.dev
+              </a>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                CIN
+              </p>
+
+              <a className="mt-1 block font-medium text-orange-400 transition hover:text-orange-300">
+                U62099RJ2023PTC087239
+              </a>
+            </div>
+          </div>
+
+          <p className="mt-6 text-center text-xs text-white/30">
+            Company information shown here is currently provisional and will be
+            updated with the official registered details.
+          </p>
+        </div>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-white/10 py-8 text-center text-xs text-white/40">
-        © {new Date().getFullYear()} Indocia. All rights reserved.
+      <footer className="border-t border-white/10">
+        <div className="container mx-auto px-6 py-8 text-center">
+          <p className="text-sm font-medium text-white/70">
+            © {new Date().getFullYear()} Indocia. All rights reserved.
+          </p>
+
+          <p className="mt-1 text-xs text-white/35">
+            Indocia is a product of Hexatech Innovation Private Limited.
+          </p>
+        </div>
       </footer>
     </div>
   );

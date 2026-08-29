@@ -169,8 +169,16 @@ export default function AboutPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-white/10 py-8 text-center text-xs text-white/40">
-        © {new Date().getFullYear()} Indocia. All rights reserved.
+      <footer className="border-t border-white/10">
+        <div className="container mx-auto px-6 py-8 text-center">
+          <p className="text-sm font-medium text-white/70">
+            © {new Date().getFullYear()} Indocia. All rights reserved.
+          </p>
+
+          <p className="mt-1 text-xs text-white/35">
+            Indocia is a product of Hexatech Innovation Private Limited.
+          </p>
+        </div>
       </footer>
     </div>
   );

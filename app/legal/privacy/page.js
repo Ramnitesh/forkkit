@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 export default function PrivacyPage() {
   return (
@@ -31,9 +31,9 @@ export default function PrivacyPage() {
 
       {/* Content */}
       <main className="container mx-auto max-w-4xl px-6 py-16">
+        {/* Page Header */}
         <div className="mb-10">
-          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500/20 to-rose-500/20">
-            {/* <ShieldCheck className="h-6 w-6 text-orange-400" /> */}
+          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500/20 to-rose-500/20">
             <img
               src="/indocia_logo.png"
               alt="Indocia"
@@ -44,21 +44,41 @@ export default function PrivacyPage() {
           <h1 className="text-4xl font-black md:text-5xl">Privacy Policy</h1>
 
           <p className="mt-3 text-sm text-white/50">
-            Last updated: August 23, 2026
+            Last updated: August 29, 2026
           </p>
+
+          {/* Legal Entity */}
+          <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+              Operated by
+            </p>
+
+            <p className="mt-1 font-semibold text-white/80">
+              Hexatech Innovation Private Limited
+            </p>
+
+            <p className="mt-1 text-xs text-white/40">
+              Indocia is a product of Hexatech Innovation Private Limited.
+            </p>
+          </div>
         </div>
 
         <div className="space-y-10 text-sm leading-7 text-white/70">
+          {/* 1 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
               1. Introduction
             </h2>
 
             <p>
-              Welcome to Indocia. Indocia provides online storefront and
-              ordering tools that help local businesses create digital
-              storefronts and receive customer orders, including through
-              WhatsApp.
+              Welcome to Indocia, a product operated by Hexatech Innovation
+              Private Limited ("Company", "we", "us" or "our").
+            </p>
+
+            <p className="mt-3">
+              Indocia provides online storefront and ordering tools that help
+              local businesses create digital storefronts and receive customer
+              orders, including through WhatsApp.
             </p>
 
             <p className="mt-3">
@@ -67,6 +87,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
+          {/* 2 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
               2. Information We Collect
@@ -89,6 +110,7 @@ export default function PrivacyPage() {
             </ul>
           </section>
 
+          {/* 3 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
               3. How We Use Information
@@ -105,9 +127,11 @@ export default function PrivacyPage() {
                 Protect the platform against abuse and unauthorized access
               </li>
               <li>Send important service-related communications</li>
+              <li>Process subscriptions, payments and payment verification</li>
             </ul>
           </section>
 
+          {/* 4 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
               4. Business and Customer Data
@@ -116,22 +140,31 @@ export default function PrivacyPage() {
             <p>
               Businesses using Indocia are responsible for the information they
               collect from their customers through their storefronts. Businesses
-              should ensure that their collection and use of customer
-              information complies with applicable laws and regulations.
+              should ensure that their collection, use and disclosure of
+              customer information complies with applicable laws and
+              regulations.
+            </p>
+
+            <p className="mt-3">
+              Indocia provides the technology and infrastructure used to operate
+              these storefronts but does not determine how an individual
+              business uses information collected from its customers.
             </p>
           </section>
 
+          {/* 5 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">5. WhatsApp</h2>
 
             <p>
               Indocia may facilitate communication between businesses and
               customers through WhatsApp. WhatsApp is operated by a separate
-              third party and its own terms and privacy policies apply to
+              third party, and its own terms and privacy policies apply to
               WhatsApp services.
             </p>
           </section>
 
+          {/* 6 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
               6. Data Security
@@ -140,10 +173,13 @@ export default function PrivacyPage() {
             <p>
               We take reasonable technical and organizational measures to
               protect information stored on the platform. However, no online
-              service can guarantee absolute security.
+              service can guarantee absolute security, and users acknowledge
+              that transmission and storage of information over the internet
+              carries inherent risks.
             </p>
           </section>
 
+          {/* 7 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
               7. Third-Party Services
@@ -151,15 +187,41 @@ export default function PrivacyPage() {
 
             <p>
               Indocia may use third-party infrastructure and service providers
-              to host the application, database, images, authentication and
-              other platform functionality. These providers may process
-              information on our behalf to provide their services.
+              to host the application, database, images, authentication,
+              payments and other platform functionality.
+            </p>
+
+            <p className="mt-3">
+              These providers may process information on our behalf to provide
+              their services. Third-party providers may have their own terms and
+              privacy policies governing their services.
             </p>
           </section>
 
+          {/* 8 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
-              8. Data Retention
+              8. Payments and Subscriptions
+            </h2>
+
+            <p>
+              If you purchase a paid Indocia subscription, certain information
+              may be collected or processed to verify and complete the
+              transaction, including payment-related information and transaction
+              references.
+            </p>
+
+            <p className="mt-3">
+              Where payments are processed or verified through third-party
+              payment providers or banking services, those providers may process
+              information according to their own terms and privacy policies.
+            </p>
+          </section>
+
+          {/* 9 */}
+          <section>
+            <h2 className="mb-3 text-xl font-bold text-white">
+              9. Data Retention
             </h2>
 
             <p>
@@ -169,21 +231,28 @@ export default function PrivacyPage() {
             </p>
           </section>
 
+          {/* 10 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
-              9. Your Choices
+              10. Your Choices and Rights
             </h2>
 
             <p>
               You may contact us regarding your account information or request
-              appropriate corrections or deletion, subject to applicable legal
-              and operational requirements.
+              appropriate corrections or deletion, subject to applicable legal,
+              contractual and operational requirements.
+            </p>
+
+            <p className="mt-3">
+              Certain information may need to be retained where required for
+              legal, security, accounting or legitimate business purposes.
             </p>
           </section>
 
+          {/* 11 */}
           <section>
             <h2 className="mb-3 text-xl font-bold text-white">
-              10. Changes to This Policy
+              11. Changes to This Policy
             </h2>
 
             <p>
@@ -192,21 +261,57 @@ export default function PrivacyPage() {
             </p>
           </section>
 
+          {/* 12 */}
           <section>
-            <h2 className="mb-3 text-xl font-bold text-white">11. Contact</h2>
+            <h2 className="mb-3 text-xl font-bold text-white">12. Contact</h2>
 
             <p>
-              If you have questions about this Privacy Policy or your
-              information, please contact Indocia through the contact details
-              provided on our website.
+              If you have questions about this Privacy Policy, your account or
+              your information, please contact us through the contact details
+              provided on the Indocia website.
             </p>
+
+            <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+              <p className="text-xs font-medium uppercase tracking-wide text-white/40">
+                Company
+              </p>
+
+              <p className="mt-1 font-semibold text-white">
+                Hexatech Innovation Private Limited
+              </p>
+
+              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-white/40">
+                Product
+              </p>
+
+              <p className="mt-1 text-white/70">Indocia</p>
+
+              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-white/40">
+                Support
+              </p>
+
+              <a
+                href="mailto:support@indocia.in"
+                className="mt-1 block text-orange-400 transition hover:text-orange-300"
+              >
+                support@indocia.in
+              </a>
+            </div>
           </section>
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-white/10 py-8 text-center text-xs text-white/40">
-        © {new Date().getFullYear()} Indocia. All rights reserved.
+      <footer className="border-t border-white/10">
+        <div className="container mx-auto px-6 py-8 text-center">
+          <p className="text-sm font-medium text-white/70">
+            © {new Date().getFullYear()} Indocia. All rights reserved.
+          </p>
+
+          <p className="mt-1 text-xs text-white/35">
+            Indocia is a product of Hexatech Innovation Private Limited.
+          </p>
+        </div>
       </footer>
     </div>
   );
