@@ -13,15 +13,34 @@ function json(data, status = 200) {
 }
 
 /* =========================================================
+   UUID VALIDATION
+========================================================= */
+
+function isValidUUID(value) {
+  if (!value) return false;
+
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    String(value),
+  );
+}
+
+/* =========================================================
    GET AUTHENTICATED USER
 ========================================================= */
+
 async function getAuthenticatedUser(request) {
   try {
     const token = extractToken(request);
 
+    if (!token) {
+      console.error("PLATFORM AUTH: Token not found");
+      return null;
+    }
+
     const payload = verifyToken(token);
 
-    if (!payload) {
+    if (!payload?.userId) {
+      console.error("PLATFORM AUTH: Invalid token payload");
       return null;
     }
 
@@ -31,9 +50,10 @@ async function getAuthenticatedUser(request) {
       `
         SELECT
           id,
-          tenantId,
+          "tenantId",
           email,
           name,
+          phone,
           role
         FROM users
         WHERE id = $1
@@ -42,7 +62,15 @@ async function getAuthenticatedUser(request) {
       [payload.userId],
     );
 
-    return result.rows[0] || null;
+    const user = result.rows[0] || null;
+
+    if (!user) {
+      console.error("PLATFORM AUTH: User not found:", payload.userId);
+
+      return null;
+    }
+
+    return user;
   } catch (error) {
     console.error("PLATFORM AUTH ERROR:", error);
 
@@ -51,7 +79,7 @@ async function getAuthenticatedUser(request) {
 }
 
 /* =========================================================
-   REQUIRE PLATFORM BUSINESS
+   REQUIRE PLATFORM ADMIN
 ========================================================= */
 
 async function requirePlatformAdmin(request) {
@@ -81,10 +109,7 @@ async function requirePlatformAdmin(request) {
     };
   }
 
-  /*
-   * Platform admin should not belong to a restaurant.
-   */
-  if (user.tenantId) {
+  if (user.tenantId !== null && user.tenantId !== undefined) {
     return {
       ok: false,
       response: json(
@@ -106,36 +131,44 @@ async function requirePlatformAdmin(request) {
    GET SUBSCRIPTION FOR TENANT
 ========================================================= */
 
-async function getTenantSubscription(tenantId) {
+export async function getTenantSubscription(tenantId) {
+  if (!tenantId) {
+    return null;
+  }
+
+  await ensureSchema();
+
   const db = getDb();
 
   const result = await db.query(
     `
       SELECT
         s.id,
-        s.tenantId,
-        s.planId,
+        s."tenantId",
+        s."planId",
         s.status,
         s.amount,
-        s.startedAt,
-        s.expiresAt,
-        s.autoRenew,
+        s."startedAt",
+        s."expiresAt",
+        s."autoRenew",
+        s."createdAt",
 
-        p.name AS planName,
-        p.slug AS planSlug,
-        p.price AS planPrice,
-        p.durationDays,
-        p.description AS planDescription,
-        p.features AS planFeatures
+        p.name AS "planName",
+        p.slug AS "planSlug",
+        p.price AS "planPrice",
+        p."durationDays" AS "durationDays",
+        p.description AS "planDescription",
+        p.features AS "planFeatures",
+        p.active AS "planActive"
 
       FROM subscriptions s
 
       INNER JOIN subscription_plans p
-        ON p.id = s.planId
+        ON p.id = s."planId"
 
-      WHERE s.tenantId = $1
+      WHERE s."tenantId" = $1
 
-      ORDER BY s.createdAt DESC
+      ORDER BY s."createdAt" DESC
 
       LIMIT 1
     `,
@@ -158,6 +191,37 @@ async function createFreeSubscription(tenantId) {
     return existing;
   }
 
+  const planResult = await db.query(
+    `
+      SELECT
+        id,
+        name,
+        slug,
+        price,
+        "durationDays",
+        description,
+        features,
+        active
+      FROM subscription_plans
+      WHERE slug = 'free'
+      LIMIT 1
+    `,
+  );
+
+  const freePlan = planResult.rows[0];
+
+  if (!freePlan) {
+    throw new Error("Free subscription plan not found.");
+  }
+
+  if (!freePlan.active) {
+    throw new Error("Free subscription plan is inactive.");
+  }
+
+  if (Number(freePlan.price) > 0) {
+    throw new Error("The plan marked as free has a price greater than zero.");
+  }
+
   const subscriptionId = crypto.randomUUID();
 
   const now = new Date().toISOString();
@@ -166,34 +230,34 @@ async function createFreeSubscription(tenantId) {
     `
       INSERT INTO subscriptions (
         id,
-        tenantId,
-        planId,
+        "tenantId",
+        "planId",
         status,
         amount,
-        startedAt,
-        expiresAt,
-        autoRenew,
-        createdAt
+        "startedAt",
+        "expiresAt",
+        "autoRenew",
+        "createdAt"
       )
       VALUES (
         $1,
         $2,
-        'plan_free',
+        $3,
         'active',
         0,
-        $3,
+        $4,
         NULL,
         false,
-        $3
+        $4
       )
     `,
-    [subscriptionId, tenantId, now],
+    [subscriptionId, tenantId, freePlan.id, now],
   );
 
   await db.query(
     `
       UPDATE tenants
-      SET subscriptionId = $1
+      SET "subscriptionId" = $1
       WHERE id = $2
     `,
     [subscriptionId, tenantId],
@@ -209,13 +273,25 @@ async function createFreeSubscription(tenantId) {
 async function changeTenantSubscription(tenantId, planId) {
   const db = getDb();
 
+  if (!isValidUUID(planId)) {
+    throw new Error("Invalid subscription plan ID.");
+  }
+
   const planResult = await db.query(
     `
-        SELECT *
-        FROM subscription_plans
-        WHERE id = $1
-        LIMIT 1
-      `,
+      SELECT
+        id,
+        name,
+        slug,
+        price,
+        "durationDays",
+        description,
+        features,
+        active
+      FROM subscription_plans
+      WHERE id = $1
+      LIMIT 1
+    `,
     [planId],
   );
 
@@ -235,11 +311,7 @@ async function changeTenantSubscription(tenantId, planId) {
 
   let expiresAt = null;
 
-  /*
-   * Free = no expiry.
-   * Paid = durationDays from plan.
-   */
-  if (plan.durationDays) {
+  if (Number(plan.price) > 0 && Number(plan.durationDays) > 0) {
     expiresAt = new Date(startedAt);
 
     expiresAt.setDate(expiresAt.getDate() + Number(plan.durationDays));
@@ -250,14 +322,13 @@ async function changeTenantSubscription(tenantId, planId) {
   const expiresAtText = expiresAt ? expiresAt.toISOString() : null;
 
   /*
-   * Previous active subscription
-   * remains in history.
+   * Replace previous active subscription.
    */
   await db.query(
     `
       UPDATE subscriptions
       SET status = 'replaced'
-      WHERE tenantId = $1
+      WHERE "tenantId" = $1
         AND status = 'active'
     `,
     [tenantId],
@@ -270,14 +341,14 @@ async function changeTenantSubscription(tenantId, planId) {
     `
       INSERT INTO subscriptions (
         id,
-        tenantId,
-        planId,
+        "tenantId",
+        "planId",
         status,
         amount,
-        startedAt,
-        expiresAt,
-        autoRenew,
-        createdAt
+        "startedAt",
+        "expiresAt",
+        "autoRenew",
+        "createdAt"
       )
       VALUES (
         $1,
@@ -301,13 +372,10 @@ async function changeTenantSubscription(tenantId, planId) {
     ],
   );
 
-  /*
-   * Update current subscription.
-   */
   await db.query(
     `
       UPDATE tenants
-      SET subscriptionId = $1
+      SET "subscriptionId" = $1
       WHERE id = $2
     `,
     [subscriptionId, tenantId],
@@ -337,7 +405,7 @@ export async function GET(request) {
     const db = getDb();
 
     /* =====================================================
-       CURRENT BUSINESS
+       CURRENT ADMIN
     ===================================================== */
 
     if (action === "me") {
@@ -374,16 +442,18 @@ export async function GET(request) {
           FROM subscriptions
           WHERE status = 'active'
             AND (
-              expiresAt IS NULL
-              OR expiresAt::timestamp > NOW()
+              "expiresAt" IS NULL
+              OR "expiresAt"::timestamp > NOW()
             )
         `),
 
         db.query(`
           SELECT COUNT(*)::integer AS count
           FROM subscriptions s
+
           INNER JOIN subscription_plans p
-            ON p.id = s.planId
+            ON p.id = s."planId"
+
           WHERE s.status = 'active'
             AND p.slug = 'free'
         `),
@@ -392,8 +462,8 @@ export async function GET(request) {
           SELECT COUNT(*)::integer AS count
           FROM subscriptions
           WHERE status = 'active'
-            AND expiresAt IS NOT NULL
-            AND expiresAt::timestamp <= NOW()
+            AND "expiresAt" IS NOT NULL
+            AND "expiresAt"::timestamp <= NOW()
         `),
 
         db.query(`
@@ -402,28 +472,31 @@ export async function GET(request) {
               SUM(amount),
               0
             )::double precision AS total
+
           FROM subscriptions
+
           WHERE status IN (
             'active',
             'replaced'
           )
-            AND amount > 0
+
+          AND amount > 0
         `),
       ]);
 
       return json({
         dashboard: {
-          tenants: tenantsResult.rows[0].count,
+          tenants: Number(tenantsResult.rows[0].count),
 
-          users: usersResult.rows[0].count,
+          users: Number(usersResult.rows[0].count),
 
-          activeSubscriptions: activeResult.rows[0].count,
+          activeSubscriptions: Number(activeResult.rows[0].count),
 
-          freeTenants: freeResult.rows[0].count,
+          freeTenants: Number(freeResult.rows[0].count),
 
-          expiredSubscriptions: expiredResult.rows[0].count,
+          expiredSubscriptions: Number(expiredResult.rows[0].count),
 
-          revenue: revenueResult.rows[0].total,
+          revenue: Number(revenueResult.rows[0].total),
         },
       });
     }
@@ -439,13 +512,15 @@ export async function GET(request) {
             name,
             slug,
             price,
-            durationDays,
+            "durationDays",
             description,
             features,
             active,
-            createdAt
+            "createdAt"
           FROM subscription_plans
-          ORDER BY price ASC
+          ORDER BY
+            price ASC,
+            "createdAt" ASC
         `);
 
       return json({
@@ -467,24 +542,24 @@ export async function GET(request) {
             t.phone,
             t.address,
             t.template,
-            t.subscriptionId,
+            t."subscriptionId",
 
-            s.status AS subscriptionStatus,
-            s.amount AS subscriptionAmount,
-            s.startedAt AS subscriptionStartedAt,
-            s.expiresAt AS subscriptionExpiresAt,
+            s.status AS "subscriptionStatus",
+            s.amount AS "subscriptionAmount",
+            s."startedAt" AS "subscriptionStartedAt",
+            s."expiresAt" AS "subscriptionExpiresAt",
 
-            p.id AS planId,
-            p.name AS planName,
-            p.slug AS planSlug
+            p.id AS "planId",
+            p.name AS "planName",
+            p.slug AS "planSlug"
 
           FROM tenants t
 
           LEFT JOIN subscriptions s
-            ON s.id = t.subscriptionId
+            ON s.id = t."subscriptionId"
 
           LEFT JOIN subscription_plans p
-            ON p.id = s.planId
+            ON p.id = s."planId"
 
           ORDER BY t.name ASC
         `);
@@ -535,10 +610,13 @@ export async function GET(request) {
               id,
               email,
               name,
-              role
+              role,
+              phone,
+              "tenantId"
             FROM users
-            WHERE tenantId = $1
-            ORDER BY name ASC NULLS LAST
+            WHERE "tenantId" = $1
+            ORDER BY
+              name ASC NULLS LAST
           `,
         [tenantId],
       );
@@ -547,13 +625,17 @@ export async function GET(request) {
         `
             SELECT
               s.*,
-              p.name AS planName,
-              p.slug AS planSlug
+              p.name AS "planName",
+              p.slug AS "planSlug"
             FROM subscriptions s
+
             INNER JOIN subscription_plans p
-              ON p.id = s.planId
-            WHERE s.tenantId = $1
-            ORDER BY s.createdAt DESC
+              ON p.id = s."planId"
+
+            WHERE s."tenantId" = $1
+
+            ORDER BY
+              s."createdAt" DESC
           `,
         [tenantId],
       );
@@ -578,15 +660,15 @@ export async function GET(request) {
             u.email,
             u.name,
             u.role,
-            u.tenantId,
+            u."tenantId",
 
-            t.name AS tenantName,
-            t.slug AS tenantSlug
+            t.name AS "tenantName",
+            t.slug AS "tenantSlug"
 
           FROM users u
 
           LEFT JOIN tenants t
-            ON t.id = u.tenantId
+            ON t.id = u."tenantId"
 
           ORDER BY
             u.name ASC NULLS LAST
@@ -605,31 +687,32 @@ export async function GET(request) {
       const result = await db.query(`
           SELECT
             s.id,
-            s.tenantId,
-            s.planId,
+            s."tenantId",
+            s."planId",
             s.status,
             s.amount,
-            s.startedAt,
-            s.expiresAt,
-            s.autoRenew,
+            s."startedAt",
+            s."expiresAt",
+            s."autoRenew",
+            s."createdAt",
 
-            t.name AS tenantName,
-            t.slug AS tenantSlug,
+            t.name AS "tenantName",
+            t.slug AS "tenantSlug",
 
-            p.name AS planName,
-            p.slug AS planSlug,
-            p.price AS planPrice
+            p.name AS "planName",
+            p.slug AS "planSlug",
+            p.price AS "planPrice"
 
           FROM subscriptions s
 
           INNER JOIN tenants t
-            ON t.id = s.tenantId
+            ON t.id = s."tenantId"
 
           INNER JOIN subscription_plans p
-            ON p.id = s.planId
+            ON p.id = s."planId"
 
           ORDER BY
-            s.createdAt DESC
+            s."createdAt" DESC
         `);
 
       return json({
@@ -638,12 +721,66 @@ export async function GET(request) {
     }
 
     /* =====================================================
-       UNKNOWN ACTION
+     SUBSCRIPTION PAYMENT REQUESTS
+    ===================================================== */
+
+    if (action === "subscription-payment-requests") {
+      const result = await db.query(`
+    SELECT
+      spr.id,
+      spr."tenantId",
+      spr."planId",
+
+      spr.amount,
+      spr."upiTransactionId",
+      spr."paymentScreenshot",
+
+      spr.status,
+      spr."adminNote",
+
+      spr."submittedAt",
+      spr."reviewedAt",
+      spr."reviewedBy",
+
+      t.name AS "tenantName",
+      t.slug AS "tenantSlug",
+
+      p.name AS "planName",
+      p.slug AS "planSlug",
+      p.price AS "planPrice",
+      p."durationDays" AS "durationDays",
+      p.description AS "planDescription",
+      p.features AS "planFeatures"
+
+    FROM subscription_payment_requests spr
+
+    INNER JOIN tenants t
+      ON t.id = spr."tenantId"
+
+    INNER JOIN subscription_plans p
+      ON p.id = spr."planId"
+
+    ORDER BY
+      CASE
+        WHEN spr.status = 'pending' THEN 0
+        ELSE 1
+      END,
+      spr."submittedAt" DESC
+  `);
+
+      return json({
+        paymentRequests: result.rows,
+      });
+    }
+
+    /* =====================================================
+       UNKNOWN GET ACTION
     ===================================================== */
 
     return json(
       {
         error: "Unknown platform action.",
+
         availableActions: [
           "me",
           "dashboard",
@@ -652,6 +789,7 @@ export async function GET(request) {
           "tenant",
           "users",
           "subscriptions",
+          "subscription-payment-requests",
         ],
       },
       400,
@@ -689,7 +827,7 @@ export async function POST(request) {
     const db = getDb();
 
     /* =====================================================
-       CREATE PLATFORM BUSINESS
+       CREATE PLATFORM ADMIN
     ===================================================== */
 
     if (action === "create-admin") {
@@ -746,13 +884,156 @@ export async function POST(request) {
     }
 
     /* =====================================================
-       UNKNOWN ACTION
+       CREATE SUBSCRIPTION PLAN
+    ===================================================== */
+
+    if (action === "create-plan") {
+      const { name, slug, price, durationDays, description, features, active } =
+        body;
+
+      if (!name || !String(name).trim()) {
+        return json(
+          {
+            error: "Plan name is required.",
+          },
+          400,
+        );
+      }
+
+      if (!slug || !String(slug).trim()) {
+        return json(
+          {
+            error: "Plan slug is required.",
+          },
+          400,
+        );
+      }
+
+      const cleanName = String(name).trim();
+
+      const cleanSlug = String(slug).trim().toLowerCase();
+
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)) {
+        return json(
+          {
+            error:
+              "Slug can contain lowercase letters, numbers and hyphens only.",
+          },
+          400,
+        );
+      }
+
+      const existing = await db.query(
+        `
+            SELECT id
+            FROM subscription_plans
+            WHERE slug = $1
+            LIMIT 1
+          `,
+        [cleanSlug],
+      );
+
+      if (existing.rows[0]) {
+        return json(
+          {
+            error: "A subscription plan with this slug already exists.",
+          },
+          400,
+        );
+      }
+
+      const numericPrice = Number(price ?? 0);
+
+      const numericDuration = Number(durationDays ?? 0);
+
+      if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+        return json(
+          {
+            error: "Invalid plan price.",
+          },
+          400,
+        );
+      }
+
+      if (!Number.isInteger(numericDuration) || numericDuration < 0) {
+        return json(
+          {
+            error: "Invalid duration.",
+          },
+          400,
+        );
+      }
+
+      const planId = crypto.randomUUID();
+
+      const result = await db.query(
+        `
+            INSERT INTO subscription_plans (
+              id,
+              name,
+              slug,
+              price,
+              "durationDays",
+              description,
+              features,
+              active,
+              "createdAt"
+            )
+            VALUES (
+              $1,
+              $2,
+              $3,
+              $4,
+              $5,
+              $6,
+              $7::jsonb,
+              $8,
+              NOW()::text
+            )
+
+            RETURNING
+              id,
+              name,
+              slug,
+              price,
+              "durationDays",
+              description,
+              features,
+              active,
+              "createdAt"
+          `,
+        [
+          planId,
+          cleanName,
+          cleanSlug,
+          numericPrice,
+          numericDuration,
+          description ? String(description).trim() : null,
+
+          JSON.stringify(Array.isArray(features) ? features : []),
+
+          active !== false,
+        ],
+      );
+
+      return json(
+        {
+          success: true,
+          plan: result.rows[0],
+        },
+        201,
+      );
+    }
+
+    /* =====================================================
+       UNKNOWN POST ACTION
     ===================================================== */
 
     return json(
       {
         error: "Unknown platform POST action.",
-        availableActions: ["create-free-subscription"],
+
+        availableActions: ["create-free-subscription", "create-plan"],
       },
       400,
     );
@@ -789,6 +1070,666 @@ export async function PUT(request) {
     const db = getDb();
 
     /* =====================================================
+   REVIEW SUBSCRIPTION PAYMENT REQUEST
+===================================================== */
+
+    if (action === "review-subscription-payment-request") {
+      const { paymentRequestId, status, rejectionReason } = body;
+
+      if (!paymentRequestId) {
+        return json(
+          {
+            error: "paymentRequestId is required.",
+          },
+          400,
+        );
+      }
+
+      if (!isValidUUID(paymentRequestId)) {
+        return json(
+          {
+            error: "Invalid payment request ID.",
+          },
+          400,
+        );
+      }
+
+      const allowedStatuses = ["approved", "rejected"];
+
+      if (!allowedStatuses.includes(status)) {
+        return json(
+          {
+            error: "Status must be approved or rejected.",
+          },
+          400,
+        );
+      }
+
+      if (status === "rejected" && !String(rejectionReason || "").trim()) {
+        return json(
+          {
+            error: "Rejection reason is required.",
+          },
+          400,
+        );
+      }
+
+      const requestResult = await db.query(
+        `
+      SELECT
+        spr.*,
+        p.name AS "planName",
+        p.slug AS "planSlug",
+        p.price AS "planPrice",
+        p."durationDays" AS "durationDays"
+      FROM subscription_payment_requests spr
+
+      INNER JOIN subscription_plans p
+        ON p.id = spr."planId"
+
+      WHERE spr.id = $1
+
+      LIMIT 1
+    `,
+        [paymentRequestId],
+      );
+
+      const paymentRequest = requestResult.rows[0];
+
+      if (!paymentRequest) {
+        return json(
+          {
+            error: "Payment request not found.",
+          },
+          404,
+        );
+      }
+
+      if (paymentRequest.status !== "pending") {
+        return json(
+          {
+            error: `This payment request has already been ${paymentRequest.status}.`,
+          },
+          400,
+        );
+      }
+
+      /*
+       * Reject payment request.
+       */
+      if (status === "rejected") {
+        const result = await db.query(
+          `
+        UPDATE subscription_payment_requests
+
+        SET
+          status = 'rejected',
+          notes = $1,
+          "updatedAt" = NOW()::text
+
+        WHERE id = $2
+
+        RETURNING *
+      `,
+          [String(rejectionReason).trim(), paymentRequestId],
+        );
+
+        return json({
+          success: true,
+          message: "Payment request rejected.",
+          paymentRequest: result.rows[0],
+        });
+      }
+
+      /*
+       * Approve payment request.
+       *
+       * Create the actual subscription only after
+       * the payment request has been successfully approved.
+       */
+
+      const startedAt = new Date();
+
+      let expiresAt = null;
+
+      if (
+        Number(paymentRequest.planPrice) > 0 &&
+        Number(paymentRequest.durationDays) > 0
+      ) {
+        expiresAt = new Date(startedAt);
+
+        expiresAt.setDate(
+          expiresAt.getDate() + Number(paymentRequest.durationDays),
+        );
+      }
+
+      const subscriptionId = crypto.randomUUID();
+
+      const client = await db.connect();
+
+      try {
+        await client.query("BEGIN");
+
+        /*
+         * Lock payment request so two admins cannot
+         * approve it simultaneously.
+         */
+        const lockedResult = await client.query(
+          `
+        SELECT *
+        FROM subscription_payment_requests
+
+        WHERE id = $1
+
+        FOR UPDATE
+      `,
+          [paymentRequestId],
+        );
+
+        const lockedRequest = lockedResult.rows[0];
+
+        if (!lockedRequest) {
+          throw new Error("Payment request not found.");
+        }
+
+        if (lockedRequest.status !== "pending") {
+          throw new Error(
+            `Payment request has already been ${lockedRequest.status}.`,
+          );
+        }
+
+        /*
+         * Expire the current active subscription.
+         */
+        await client.query(
+          `
+        UPDATE subscriptions
+
+        SET status = 'replaced'
+
+        WHERE "tenantId" = $1
+          AND status = 'active'
+      `,
+          [paymentRequest.tenantId],
+        );
+
+        /*
+         * Create approved subscription.
+         */
+        const subscriptionResult = await client.query(
+          `
+        INSERT INTO subscriptions (
+          id,
+          "tenantId",
+          "planId",
+          status,
+          amount,
+          "startedAt",
+          "expiresAt",
+          "autoRenew",
+          "createdAt"
+        )
+
+        VALUES (
+          $1,
+          $2,
+          $3,
+          'active',
+          $4,
+          $5,
+          $6,
+          false,
+          $5
+        )
+
+        RETURNING *
+      `,
+          [
+            subscriptionId,
+            paymentRequest.tenantId,
+            paymentRequest.planId,
+            Number(paymentRequest.amount || paymentRequest.planPrice || 0),
+            startedAt.toISOString(),
+            expiresAt ? expiresAt.toISOString() : null,
+          ],
+        );
+
+        /*
+         * Update tenant's current subscription.
+         */
+        await client.query(
+          `
+        UPDATE tenants
+
+        SET "subscriptionId" = $1
+
+        WHERE id = $2
+      `,
+          [subscriptionId, paymentRequest.tenantId],
+        );
+
+        /*
+         * Mark payment request approved.
+         */
+        const paymentResult = await client.query(
+          `
+        UPDATE subscription_payment_requests
+
+        SET
+          status = 'approved',
+          "updatedAt" = NOW()::text
+
+        WHERE id = $1
+
+        RETURNING *
+      `,
+          [paymentRequestId],
+        );
+
+        await client.query("COMMIT");
+
+        return json({
+          success: true,
+          message: "Payment approved and subscription activated.",
+          paymentRequest: paymentResult.rows[0],
+          subscription: subscriptionResult.rows[0],
+        });
+      } catch (error) {
+        await client.query("ROLLBACK");
+
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+
+    /* =====================================================
+   APPROVE SUBSCRIPTION PAYMENT REQUEST
+===================================================== */
+
+    if (action === "approve-subscription-payment-request") {
+      const paymentRequestId = body.paymentRequestId || body.requestId;
+
+      if (!paymentRequestId) {
+        return json(
+          {
+            error: "paymentRequestId is required.",
+          },
+          400,
+        );
+      }
+
+      /*
+       * Get payment request.
+       */
+      const requestResult = await db.query(
+        `
+      SELECT
+        spr.id,
+        spr."tenantId",
+        spr."planId",
+        spr.amount,
+        spr.status,
+        spr."upiTransactionId",
+        spr."paymentScreenshot",
+        spr."submittedAt",
+
+        t.name AS "tenantName",
+
+        p.name AS "planName",
+        p.slug AS "planSlug",
+        p.price AS "planPrice",
+        p."durationDays" AS "durationDays",
+        p.active AS "planActive"
+
+      FROM subscription_payment_requests spr
+
+      INNER JOIN tenants t
+        ON t.id = spr."tenantId"
+
+      INNER JOIN subscription_plans p
+        ON p.id = spr."planId"
+
+      WHERE spr.id = $1
+
+      LIMIT 1
+    `,
+        [paymentRequestId],
+      );
+
+      const paymentRequest = requestResult.rows[0];
+
+      if (!paymentRequest) {
+        return json(
+          {
+            error: "Payment request not found.",
+          },
+          404,
+        );
+      }
+
+      /*
+       * Only pending requests can be approved.
+       */
+      if (String(paymentRequest.status || "").toLowerCase() !== "pending") {
+        return json(
+          {
+            error:
+              `This payment request has already been ` +
+              `${paymentRequest.status}.`,
+          },
+          400,
+        );
+      }
+
+      /*
+       * Make sure plan is active.
+       */
+      if (!paymentRequest.planActive) {
+        return json(
+          {
+            error: "The selected subscription plan is inactive.",
+          },
+          400,
+        );
+      }
+
+      /*
+       * Validate amount.
+       *
+       * Payment request amount should match current plan price.
+       */
+      const requestAmount = Number(paymentRequest.amount || 0);
+      const planPrice = Number(paymentRequest.planPrice || 0);
+
+      if (
+        Number.isFinite(planPrice) &&
+        Number.isFinite(requestAmount) &&
+        requestAmount !== planPrice
+      ) {
+        return json(
+          {
+            error:
+              `Payment amount mismatch. ` +
+              `Request: ₹${requestAmount}. ` +
+              `Plan: ₹${planPrice}.`,
+          },
+          400,
+        );
+      }
+
+      /*
+       * Prevent duplicate active subscriptions.
+       */
+      const existingSubscriptionResult = await db.query(
+        `
+      SELECT
+        id,
+        status
+      FROM subscriptions
+      WHERE "tenantId" = $1
+        AND status = 'active'
+      ORDER BY "createdAt" DESC
+      LIMIT 1
+    `,
+        [paymentRequest.tenantId],
+      );
+
+      if (existingSubscriptionResult.rows[0]) {
+        return json(
+          {
+            error: "This business already has an active subscription.",
+          },
+          400,
+        );
+      }
+
+      /*
+       * Create subscription.
+       */
+      const subscriptionId = crypto.randomUUID();
+
+      const startedAt = new Date();
+
+      let expiresAt = null;
+
+      if (Number(paymentRequest.durationDays) > 0) {
+        expiresAt = new Date(startedAt);
+
+        expiresAt.setDate(
+          expiresAt.getDate() + Number(paymentRequest.durationDays),
+        );
+      }
+
+      const startedAtText = startedAt.toISOString();
+
+      const expiresAtText = expiresAt ? expiresAt.toISOString() : null;
+
+      /*
+       * Create subscription.
+       */
+      await db.query(
+        `
+      INSERT INTO subscriptions (
+        id,
+        "tenantId",
+        "planId",
+        status,
+        amount,
+        "startedAt",
+        "expiresAt",
+        "autoRenew",
+        "createdAt"
+      )
+      VALUES (
+        $1,
+        $2,
+        $3,
+        'active',
+        $4,
+        $5,
+        $6,
+        false,
+        $5
+      )
+    `,
+        [
+          subscriptionId,
+          paymentRequest.tenantId,
+          paymentRequest.planId,
+          requestAmount,
+          startedAtText,
+          expiresAtText,
+        ],
+      );
+
+      /*
+       * Update tenant's current subscription.
+       */
+      await db.query(
+        `
+      UPDATE tenants
+      SET "subscriptionId" = $1
+      WHERE id = $2
+    `,
+        [subscriptionId, paymentRequest.tenantId],
+      );
+
+      /*
+       * Mark payment request approved.
+       */
+      await db.query(
+        `
+      UPDATE subscription_payment_requests
+
+      SET
+        status = 'approved',
+        "reviewedAt" = NOW()::text,
+        "reviewedBy" = $1
+
+      WHERE id = $2
+    `,
+        [auth.user.id, paymentRequestId],
+      );
+
+      /*
+       * Return newly created subscription.
+       */
+      const subscriptionResult = await db.query(
+        `
+      SELECT
+        s.id,
+        s."tenantId",
+        s."planId",
+        s.status,
+        s.amount,
+        s."startedAt",
+        s."expiresAt",
+        s."autoRenew",
+        s."createdAt",
+
+        t.name AS "tenantName",
+        t.slug AS "tenantSlug",
+
+        p.name AS "planName",
+        p.slug AS "planSlug",
+        p.price AS "planPrice"
+
+      FROM subscriptions s
+
+      INNER JOIN tenants t
+        ON t.id = s."tenantId"
+
+      INNER JOIN subscription_plans p
+        ON p.id = s."planId"
+
+      WHERE s.id = $1
+
+      LIMIT 1
+    `,
+        [subscriptionId],
+      );
+
+      return json({
+        success: true,
+
+        message: "Payment approved and subscription activated.",
+
+        paymentRequestId,
+
+        subscription: subscriptionResult.rows[0] || null,
+      });
+    }
+
+    /* =====================================================
+   REJECT SUBSCRIPTION PAYMENT REQUEST
+===================================================== */
+
+    if (action === "reject-subscription-payment-request") {
+      const paymentRequestId = body.paymentRequestId || body.requestId;
+
+      if (!paymentRequestId) {
+        return json(
+          {
+            error: "paymentRequestId is required.",
+          },
+          400,
+        );
+      }
+
+      /*
+       * Verify request exists.
+       */
+      const requestResult = await db.query(
+        `
+      SELECT
+        id,
+        "tenantId",
+        "planId",
+        amount,
+        status,
+        "upiTransactionId"
+      FROM subscription_payment_requests
+      WHERE id = $1
+      LIMIT 1
+    `,
+        [paymentRequestId],
+      );
+
+      const paymentRequest = requestResult.rows[0];
+
+      if (!paymentRequest) {
+        return json(
+          {
+            error: "Payment request not found.",
+          },
+          404,
+        );
+      }
+
+      /*
+       * Only pending requests can be rejected.
+       */
+      if (String(paymentRequest.status || "").toLowerCase() !== "pending") {
+        return json(
+          {
+            error:
+              `This payment request has already been ` +
+              `${paymentRequest.status}.`,
+          },
+          400,
+        );
+      }
+
+      /*
+       * Reject payment request.
+       */
+      const result = await db.query(
+        `
+      UPDATE subscription_payment_requests
+
+      SET
+        status = 'rejected',
+        "reviewedAt" = NOW()::text,
+        "reviewedBy" = $1
+
+      WHERE id = $2
+        AND status = 'pending'
+
+      RETURNING
+        id,
+        "tenantId",
+        "planId",
+        amount,
+        "upiTransactionId",
+        status,
+        "submittedAt",
+        "reviewedAt",
+        "reviewedBy"
+    `,
+        [auth.user.id, paymentRequestId],
+      );
+
+      if (!result.rows[0]) {
+        return json(
+          {
+            error:
+              "Payment request could not be rejected. It may have already been reviewed.",
+          },
+          409,
+        );
+      }
+
+      return json({
+        success: true,
+
+        message: "Payment request rejected.",
+
+        paymentRequest: result.rows[0],
+      });
+    }
+
+    /* =====================================================
        CHANGE SUBSCRIPTION
     ===================================================== */
 
@@ -806,6 +1747,15 @@ export async function PUT(request) {
         return json(
           {
             error: "planId is required.",
+          },
+          400,
+        );
+      }
+
+      if (!isValidUUID(planId)) {
+        return json(
+          {
+            error: "Invalid subscription plan ID.",
           },
           400,
         );
@@ -866,7 +1816,7 @@ export async function PUT(request) {
       }
 
       /*
-       * Platform admin must remain tenant-less.
+       * Platform admin.
        */
       if (role === "admin") {
         await db.query(
@@ -874,16 +1824,14 @@ export async function PUT(request) {
             UPDATE users
             SET
               role = 'admin',
-              tenantId = NULL
+              "tenantId" = NULL
             WHERE id = $1
           `,
           [userId],
         );
       } else {
         /*
-         * Owner must belong to a tenant.
-         *
-         * Require tenantId from request.
+         * Owner must belong to tenant.
          */
         if (!tenantId) {
           return json(
@@ -899,7 +1847,7 @@ export async function PUT(request) {
             UPDATE users
             SET
               role = 'owner',
-              tenantId = $1
+              "tenantId" = $1
             WHERE id = $2
           `,
           [tenantId, userId],
@@ -913,7 +1861,8 @@ export async function PUT(request) {
               email,
               name,
               role,
-              tenantId
+              phone,
+              "tenantId"
             FROM users
             WHERE id = $1
             LIMIT 1
@@ -979,8 +1928,11 @@ export async function PUT(request) {
       const result = await db.query(
         `
             UPDATE tenants
+
             SET ${updates.join(", ")}
+
             WHERE id = $${index}
+
             RETURNING *
           `,
         values,
@@ -1006,7 +1958,16 @@ export async function PUT(request) {
     ===================================================== */
 
     if (action === "update-plan") {
-      const { planId, price, description, features, active } = body;
+      const {
+        planId,
+        name,
+        slug,
+        price,
+        durationDays,
+        description,
+        features,
+        active,
+      } = body;
 
       if (!planId) {
         return json(
@@ -1017,48 +1978,28 @@ export async function PUT(request) {
         );
       }
 
-      const result = await db.query(
+      if (!isValidUUID(planId)) {
+        return json(
+          {
+            error: "Invalid subscription plan ID.",
+          },
+          400,
+        );
+      }
+
+      const existingResult = await db.query(
         `
-            UPDATE subscription_plans
-            SET
-              price = COALESCE(
-                $1,
-                price
-              ),
-
-              description = COALESCE(
-                $2,
-                description
-              ),
-
-              features = COALESCE(
-                $3::jsonb,
-                features
-              ),
-
-              active = COALESCE(
-                $4,
-                active
-              )
-
-            WHERE id = $5
-
-            RETURNING *
+            SELECT *
+            FROM subscription_plans
+            WHERE id = $1
+            LIMIT 1
           `,
-        [
-          price !== undefined ? Number(price) : null,
-
-          description !== undefined ? description : null,
-
-          features !== undefined ? JSON.stringify(features) : null,
-
-          active !== undefined ? Boolean(active) : null,
-
-          planId,
-        ],
+        [planId],
       );
 
-      if (!result.rows[0]) {
+      const existingPlan = existingResult.rows[0];
+
+      if (!existingPlan) {
         return json(
           {
             error: "Plan not found.",
@@ -1067,16 +2008,199 @@ export async function PUT(request) {
         );
       }
 
+      /*
+       * Free plan is protected by slug.
+       */
+      if (existingPlan.slug === "free") {
+        if (
+          slug !== undefined &&
+          String(slug).trim().toLowerCase() !== "free"
+        ) {
+          return json(
+            {
+              error: "The Free plan slug cannot be changed.",
+            },
+            400,
+          );
+        }
+
+        if (price !== undefined && Number(price) !== 0) {
+          return json(
+            {
+              error: "The Free plan price must remain 0.",
+            },
+            400,
+          );
+        }
+
+        if (active === false) {
+          return json(
+            {
+              error: "The Free plan cannot be deactivated.",
+            },
+            400,
+          );
+        }
+      }
+
+      if (slug !== undefined) {
+        const cleanSlug = String(slug).trim().toLowerCase();
+
+        const validSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+        if (!validSlug.test(cleanSlug)) {
+          return json(
+            {
+              error:
+                "Slug can contain lowercase letters, numbers and hyphens only.",
+            },
+            400,
+          );
+        }
+
+        const duplicate = await db.query(
+          `
+              SELECT id
+              FROM subscription_plans
+              WHERE slug = $1
+                AND id <> $2
+              LIMIT 1
+            `,
+          [cleanSlug, planId],
+        );
+
+        if (duplicate.rows[0]) {
+          return json(
+            {
+              error: "Another plan already uses this slug.",
+            },
+            400,
+          );
+        }
+      }
+
+      if (
+        price !== undefined &&
+        (!Number.isFinite(Number(price)) || Number(price) < 0)
+      ) {
+        return json(
+          {
+            error: "Price cannot be negative.",
+          },
+          400,
+        );
+      }
+
+      if (
+        durationDays !== undefined &&
+        (!Number.isInteger(Number(durationDays)) || Number(durationDays) < 0)
+      ) {
+        return json(
+          {
+            error: "Duration must be a valid number of days.",
+          },
+          400,
+        );
+      }
+
+      const result = await db.query(
+        `
+            UPDATE subscription_plans
+
+            SET
+              name =
+                COALESCE(
+                  $1,
+                  name
+                ),
+
+              slug =
+                COALESCE(
+                  $2,
+                  slug
+                ),
+
+              price =
+                COALESCE(
+                  $3,
+                  price
+                ),
+
+              "durationDays" =
+                COALESCE(
+                  $4,
+                  "durationDays"
+                ),
+
+              description =
+                COALESCE(
+                  $5,
+                  description
+                ),
+
+              features =
+                COALESCE(
+                  $6::jsonb,
+                  features
+                ),
+
+              active =
+                COALESCE(
+                  $7,
+                  active
+                )
+
+            WHERE id = $8
+
+            RETURNING
+              id,
+              name,
+              slug,
+              price,
+              "durationDays",
+              description,
+              features,
+              active,
+              "createdAt"
+          `,
+        [
+          name !== undefined ? String(name).trim() : null,
+
+          slug !== undefined ? String(slug).trim().toLowerCase() : null,
+
+          price !== undefined ? Number(price) : null,
+
+          durationDays !== undefined ? Number(durationDays) : null,
+
+          description !== undefined ? String(description).trim() : null,
+
+          features !== undefined
+            ? JSON.stringify(Array.isArray(features) ? features : [])
+            : null,
+
+          active !== undefined ? Boolean(active) : null,
+
+          planId,
+        ],
+      );
+
       return json({
         success: true,
         plan: result.rows[0],
       });
     }
 
+    /* =====================================================
+       UNKNOWN PUT ACTION
+    ===================================================== */
+
     return json(
       {
         error: "Unknown platform PUT action.",
+
         availableActions: [
+          "approve-subscription-payment-request",
+          "reject-subscription-payment-request",
           "change-subscription",
           "update-user-role",
           "update-tenant",
@@ -1113,7 +2237,7 @@ export async function DELETE(request) {
 
     const body = await request.json();
 
-    const { action, userId, tenantId } = body;
+    const { action, userId, tenantId, planId } = body;
 
     const db = getDb();
 
@@ -1131,9 +2255,6 @@ export async function DELETE(request) {
         );
       }
 
-      /*
-       * Prevent admin from deleting itself.
-       */
       if (userId === auth.user.id) {
         return json(
           {
@@ -1147,7 +2268,14 @@ export async function DELETE(request) {
         `
             DELETE FROM users
             WHERE id = $1
-            RETURNING id, email, name, role, tenantId
+
+            RETURNING
+              id,
+              email,
+              name,
+              role,
+              phone,
+              "tenantId"
           `,
         [userId],
       );
@@ -1185,7 +2313,11 @@ export async function DELETE(request) {
         `
             DELETE FROM tenants
             WHERE id = $1
-            RETURNING id, slug, name
+
+            RETURNING
+              id,
+              slug,
+              name
           `,
         [tenantId],
       );
@@ -1199,22 +2331,146 @@ export async function DELETE(request) {
         );
       }
 
-      /*
-       * Because categories, products and orders
-       * use ON DELETE CASCADE on tenantId,
-       * their data will also be removed.
-       */
-
       return json({
         success: true,
         tenant: result.rows[0],
       });
     }
 
+    /* =====================================================
+       DELETE SUBSCRIPTION PLAN
+    ===================================================== */
+
+    if (action === "delete-plan") {
+      if (!planId) {
+        return json(
+          {
+            error: "planId is required.",
+          },
+          400,
+        );
+      }
+
+      if (!isValidUUID(planId)) {
+        return json(
+          {
+            error: "Invalid subscription plan ID.",
+          },
+          400,
+        );
+      }
+
+      const planResult = await db.query(
+        `
+            SELECT
+              id,
+              name,
+              slug
+            FROM subscription_plans
+            WHERE id = $1
+            LIMIT 1
+          `,
+        [planId],
+      );
+
+      const plan = planResult.rows[0];
+
+      if (!plan) {
+        return json(
+          {
+            error: "Plan not found.",
+          },
+          404,
+        );
+      }
+
+      if (plan.slug === "free") {
+        return json(
+          {
+            error: "The Free plan cannot be deleted.",
+          },
+          400,
+        );
+      }
+
+      const usageResult = await db.query(
+        `
+            SELECT
+              COUNT(*)::integer AS count
+
+            FROM subscriptions
+
+            WHERE "planId" = $1
+          `,
+        [planId],
+      );
+
+      const usageCount = Number(usageResult.rows[0].count || 0);
+
+      const paymentUsageResult = await db.query(
+        `
+            SELECT
+              COUNT(*)::integer AS count
+
+            FROM subscription_payment_requests
+
+            WHERE "planId" = $1
+          `,
+        [planId],
+      );
+
+      const paymentUsageCount = Number(paymentUsageResult.rows[0].count || 0);
+
+      if (usageCount > 0 || paymentUsageCount > 0) {
+        return json(
+          {
+            error:
+              `Cannot delete "${plan.name}". ` +
+              `${usageCount} subscription record(s) and ` +
+              `${paymentUsageCount} payment request(s) use this plan. ` +
+              `Deactivate the plan instead.`,
+          },
+          400,
+        );
+      }
+
+      const result = await db.query(
+        `
+            DELETE FROM subscription_plans
+            WHERE id = $1
+
+            RETURNING
+              id,
+              name,
+              slug
+          `,
+        [planId],
+      );
+
+      if (!result.rows[0]) {
+        return json(
+          {
+            error: "Plan not found.",
+          },
+          404,
+        );
+      }
+
+      return json({
+        success: true,
+        plan: result.rows[0],
+      });
+    }
+
+    /* =====================================================
+       UNKNOWN DELETE ACTION
+    ===================================================== */
+
     return json(
       {
         error: "Unknown platform DELETE action.",
-        availableActions: ["delete-user", "delete-tenant"],
+
+        availableActions: ["delete-user", "delete-tenant", "delete-plan"],
       },
       400,
     );

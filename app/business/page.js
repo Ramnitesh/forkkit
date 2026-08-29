@@ -17,6 +17,7 @@ import {
   MessageCircle,
   X,
   Sparkles,
+  Crown,
 } from "lucide-react";
 import {
   LineChart,
@@ -153,11 +154,22 @@ ${storefrontUrl}
           </div>
         </Card>
       )}
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Dashboard</h1>
 
-      <h1 className="text-3xl font-bold mb-1">Dashboard</h1>
-      <p className="text-sm text-muted-foreground mb-6">
-        {tenant?.name && `Welcome back, ${tenant.name}`}
-      </p>
+          <p className="text-sm text-muted-foreground">
+            {tenant?.name && `Welcome back, ${tenant.name}`}
+          </p>
+        </div>
+
+        <Link href="/business/subscription">
+          <Button className="bg-gradient-to-r from-orange-500 to-rose-500">
+            <Crown className="mr-2 h-4 w-4" />
+            Upgrade Plan
+          </Button>
+        </Link>
+      </div>
 
       <div className="grid gap-4 md:grid-cols-4 mb-6">
         <Stat

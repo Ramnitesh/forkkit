@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Store,
@@ -11,7 +11,7 @@ import {
   LogOut,
   Menu,
   X,
-  ShieldCheck,
+  UserCircle,
 } from "lucide-react";
 
 const menu = [
@@ -19,26 +19,37 @@ const menu = [
     label: "Dashboard",
     href: "/platform",
     icon: LayoutDashboard,
+    match: (pathname) => pathname === "/platform",
   },
   {
     label: "Stores",
-    href: "/platform?view=tenants",
+    href: "/platform/stores",
     icon: Store,
+    match: (pathname) => pathname.startsWith("/platform/stores"),
   },
   {
     label: "Users",
-    href: "/platform?view=users",
+    href: "/platform/users",
     icon: Users,
+    match: (pathname) => pathname.startsWith("/platform/users"),
   },
   {
     label: "Subscriptions",
-    href: "/platform?view=subscriptions",
+    href: "/platform/subscriptions",
     icon: CreditCard,
+    match: (pathname) => pathname.startsWith("/platform/subscriptions"),
   },
   {
     label: "Plans",
-    href: "/platform?view=plans",
+    href: "/platform/plans",
     icon: Package,
+    match: (pathname) => pathname.startsWith("/platform/plans"),
+  },
+  {
+    label: "My Profile",
+    href: "/platform/profile",
+    icon: UserCircle,
+    match: (pathname) => pathname.startsWith("/platform/profile"),
   },
 ];
 
@@ -49,63 +60,100 @@ export default function PlatformLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [activeView, setActiveView] = useState("");
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setActiveView(params.get("view") || "");
-  }, []);
+    let cancelled = false;
 
-  useEffect(() => {
-    const token = localStorage.getItem("indocia-token");
-    const storedUser = localStorage.getItem("indocia-user");
+    async function verifyAuthentication() {
+      try {
+        const token = localStorage.getItem("indocia-token");
+        const storedUser = localStorage.getItem("indocia-user");
 
-    // No token
-    if (!token) {
-      router.replace("/business/login");
-      return;
-    }
+        /*
+         * =====================================================
+         * TOKEN CHECK
+         * =====================================================
+         */
 
-    // Check stored user
-    let parsedUser = null;
-
-    try {
-      parsedUser = storedUser ? JSON.parse(storedUser) : null;
-    } catch {
-      parsedUser = null;
-    }
-
-    // Only platform admin can access /platform
-    if (!parsedUser || parsedUser.role !== "admin") {
-      localStorage.removeItem("indocia-token");
-      localStorage.removeItem("indocia-user");
-      localStorage.removeItem("indocia-tenant");
-
-      router.replace("/business/login");
-      return;
-    }
-
-    fetch("/api/platform?action=me", {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then(async (res) => {
-        const data = await res.json();
-
-        if (!res.ok) {
-          throw new Error(data.error || "Authentication failed");
+        if (!token) {
+          router.replace("/business/login");
+          return;
         }
 
-        // Verify role from server as well
+        /*
+         * =====================================================
+         * LOCAL USER CHECK
+         * =====================================================
+         */
+
+        let parsedUser = null;
+
+        try {
+          parsedUser = storedUser ? JSON.parse(storedUser) : null;
+        } catch (error) {
+          console.error("Unable to parse stored platform user:", error);
+        }
+
+        /*
+         * Only platform administrators are allowed here.
+         *
+         * IMPORTANT:
+         * Your current platform role is "admin".
+         * Business owners should NOT be allowed to access
+         * /platform.
+         */
+
+        if (!parsedUser || parsedUser.role !== "admin") {
+          localStorage.removeItem("indocia-token");
+          localStorage.removeItem("indocia-user");
+          localStorage.removeItem("indocia-tenant");
+
+          router.replace("/business/login");
+          return;
+        }
+
+        /*
+         * =====================================================
+         * SERVER-SIDE AUTHENTICATION CHECK
+         * =====================================================
+         *
+         * Never rely only on localStorage.
+         */
+
+        const response = await fetch("/api/platform?action=me", {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          cache: "no-store",
+        });
+
+        let data = {};
+
+        try {
+          data = await response.json();
+        } catch {
+          data = {};
+        }
+
+        if (!response.ok) {
+          throw new Error(data.error || "Platform authentication failed");
+        }
+
+        /*
+         * Verify role returned by server.
+         */
+
         if (!data.user || data.user.role !== "admin") {
           throw new Error("Platform administrator access required");
         }
 
+        if (cancelled) return;
+
         setUser(data.user);
-      })
-      .catch((error) => {
+      } catch (error) {
+        if (cancelled) return;
+
         console.error("Platform authentication failed:", error);
 
         localStorage.removeItem("indocia-token");
@@ -113,54 +161,72 @@ export default function PlatformLayout({ children }) {
         localStorage.removeItem("indocia-tenant");
 
         router.replace("/business/login");
-      })
-      .finally(() => {
-        setCheckingAuth(false);
-      });
+      } finally {
+        if (!cancelled) {
+          setCheckingAuth(false);
+        }
+      }
+    }
+
+    verifyAuthentication();
+
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
+
+  /*
+   * =========================================================
+   * LOGOUT
+   * =========================================================
+   */
 
   function logout() {
     localStorage.removeItem("indocia-token");
     localStorage.removeItem("indocia-user");
     localStorage.removeItem("indocia-tenant");
 
+    setUser(null);
+
     router.replace("/business/login");
   }
 
-  function isActive(item) {
-    if (item.label === "Dashboard") {
-      return pathname === "/platform" && !activeView;
-    }
+  /*
+   * =========================================================
+   * NAVIGATION
+   * =========================================================
+   */
 
-    if (item.label === "Stores") {
-      return activeView === "tenants";
-    }
-
-    if (item.label === "Users") {
-      return activeView === "users";
-    }
-
-    if (item.label === "Subscriptions") {
-      return activeView === "subscriptions";
-    }
-
-    if (item.label === "Plans") {
-      return activeView === "plans";
-    }
-
-    return false;
+  function navigate(href) {
+    setMobileOpen(false);
+    router.push(href);
   }
+
+  /*
+   * =========================================================
+   * ACTIVE MENU
+   * =========================================================
+   */
+
+  function isActive(item) {
+    return item.match(pathname);
+  }
+
+  /*
+   * =========================================================
+   * AUTH LOADING
+   * =========================================================
+   */
 
   if (checkingAuth || !user) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-center">
-          <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center mx-auto mb-4">
-            {/* <ShieldCheck className="h-5 w-5 text-white" /> */}
+        <div className="text-center px-6">
+          <div className="h-12 w-12 rounded-xl bg-indigo-600 flex items-center justify-center mx-auto mb-4 overflow-hidden">
             <img
               src="/indocia_logo.png"
               alt="Indocia"
-              className="h-10 w-10 rounded-xl object-cover"
+              className="h-12 w-12 rounded-xl object-cover"
             />
           </div>
 
@@ -174,17 +240,30 @@ export default function PlatformLayout({ children }) {
     );
   }
 
+  /*
+   * =========================================================
+   * PLATFORM LAYOUT
+   * =========================================================
+   */
+
   return (
     <div className="min-h-screen bg-slate-100">
-      {/* Mobile overlay */}
+      {/* =====================================================
+          MOBILE OVERLAY
+      ===================================================== */}
+
       {mobileOpen && (
         <div
           className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
         />
       )}
 
-      {/* Sidebar */}
+      {/* =====================================================
+          SIDEBAR
+      ===================================================== */}
+
       <aside
         className={`
           fixed z-50 inset-y-0 left-0
@@ -195,11 +274,17 @@ export default function PlatformLayout({ children }) {
         `}
       >
         <div className="h-full flex flex-col">
-          {/* Logo */}
+          {/* =================================================
+              LOGO
+          ================================================= */}
+
           <div className="h-20 px-6 flex items-center justify-between border-b border-white/10">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center">
-                {/* <ShieldCheck className="h-5 w-5" /> */}
+            <button
+              type="button"
+              onClick={() => navigate("/platform")}
+              className="flex items-center gap-3 min-w-0"
+            >
+              <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center overflow-hidden shrink-0">
                 <img
                   src="/indocia_logo.png"
                   alt="Indocia"
@@ -207,23 +292,28 @@ export default function PlatformLayout({ children }) {
                 />
               </div>
 
-              <div>
+              <div className="text-left min-w-0">
                 <div className="font-bold text-lg">Indocia</div>
 
                 <div className="text-xs text-slate-400">Platform Admin</div>
               </div>
-            </div>
+            </button>
 
             <button
+              type="button"
               onClick={() => setMobileOpen(false)}
               className="lg:hidden p-2 rounded-lg hover:bg-white/10"
+              aria-label="Close navigation"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          {/* Navigation */}
-          <nav className="flex-1 p-4 space-y-1">
+          {/* =================================================
+              NAVIGATION
+          ================================================= */}
+
+          <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
             {menu.map((item) => {
               const Icon = item.icon;
               const active = isActive(item);
@@ -231,48 +321,65 @@ export default function PlatformLayout({ children }) {
               return (
                 <button
                   key={item.label}
-                  onClick={() => {
-                    const url = item.href;
-
-                    const params = new URLSearchParams(url.split("?")[1] || "");
-
-                    setActiveView(params.get("view") || "");
-
-                    router.push(url);
-                    setMobileOpen(false);
-                  }}
+                  type="button"
+                  onClick={() => navigate(item.href)}
                   className={`
                     w-full flex items-center gap-3
                     px-4 py-3 rounded-xl
                     text-sm font-medium
-                    transition
+                    transition-all duration-200
                     ${
                       active
-                        ? "bg-indigo-600 text-white"
+                        ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/20"
                         : "text-slate-300 hover:bg-white/10 hover:text-white"
                     }
                   `}
                 >
-                  <Icon className="h-5 w-5" />
-                  {item.label}
+                  <Icon className="h-5 w-5 shrink-0" />
+
+                  <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Admin */}
-          <div className="p-4 border-t border-white/10">
-            <div className="rounded-xl bg-white/5 p-3 mb-3">
-              <div className="text-sm font-medium truncate">
-                {user.name || "Platform Admin"}
-              </div>
+          {/* =================================================
+              ADMIN ACCOUNT
+          ================================================= */}
 
-              <div className="text-xs text-slate-400 truncate mt-1">
-                {user.email}
+          <div className="p-4 border-t border-white/10">
+            <button
+              type="button"
+              onClick={() => navigate("/platform/profile")}
+              className={`
+                w-full text-left rounded-xl p-3 mb-3
+                transition
+                ${
+                  pathname.startsWith("/platform/profile")
+                    ? "bg-indigo-600/20"
+                    : "bg-white/5 hover:bg-white/10"
+                }
+              `}
+            >
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-indigo-600/20 flex items-center justify-center shrink-0">
+                  <UserCircle className="h-5 w-5 text-indigo-400" />
+                </div>
+
+                <div className="min-w-0">
+                  <div className="text-sm font-medium truncate text-white">
+                    {user.name || "Platform Admin"}
+                  </div>
+
+                  <div className="text-xs text-slate-400 truncate mt-1">
+                    {user.email || "No email"}
+                  </div>
+                </div>
               </div>
-            </div>
+            </button>
 
             <button
+              type="button"
               onClick={logout}
               className="
                 w-full flex items-center gap-3
@@ -283,28 +390,53 @@ export default function PlatformLayout({ children }) {
                 transition
               "
             >
-              <LogOut className="h-5 w-5" />
-              Logout
+              <LogOut className="h-5 w-5 shrink-0" />
+
+              <span>Logout</span>
             </button>
           </div>
         </div>
       </aside>
 
-      {/* Main */}
+      {/* =====================================================
+          MAIN CONTENT
+      ===================================================== */}
+
       <div className="lg:pl-72">
-        {/* Mobile header */}
-        <header className="lg:hidden h-16 bg-white border-b flex items-center px-4">
+        {/* ===================================================
+            MOBILE HEADER
+        =================================================== */}
+
+        <header className="lg:hidden sticky top-0 z-30 h-16 bg-white border-b border-slate-200 flex items-center px-4">
           <button
+            type="button"
             onClick={() => setMobileOpen(true)}
             className="p-2 rounded-lg hover:bg-slate-100"
+            aria-label="Open navigation"
           >
-            <Menu className="h-6 w-6" />
+            <Menu className="h-6 w-6 text-slate-700" />
           </button>
 
-          <div className="ml-3 font-bold text-slate-900">Indocia Platform</div>
+          <div className="ml-3 flex items-center gap-2 min-w-0">
+            <div className="h-8 w-8 rounded-lg overflow-hidden shrink-0">
+              <img
+                src="/indocia_logo.png"
+                alt="Indocia"
+                className="h-8 w-8 object-cover"
+              />
+            </div>
+
+            <div className="font-bold text-slate-900 truncate">
+              Indocia Platform
+            </div>
+          </div>
         </header>
 
-        {children}
+        {/* ===================================================
+            PAGE CONTENT
+        =================================================== */}
+
+        <main>{children}</main>
       </div>
     </div>
   );

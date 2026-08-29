@@ -1,0 +1,93 @@
+"use client";
+
+import { Eye, MessageCircle, Phone } from "lucide-react";
+
+import StatusBadge from "./StatusBadge";
+import EmptyState from "./EmptyState";
+
+export default function TenantsTable({ tenants, onView }) {
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 border-b">
+            <tr>
+              <th className="text-left px-5 py-4 font-semibold">Store</th>
+
+              <th className="text-left px-5 py-4 font-semibold">Contact</th>
+
+              <th className="text-left px-5 py-4 font-semibold">Plan</th>
+
+              <th className="text-left px-5 py-4 font-semibold">Status</th>
+
+              <th className="text-right px-5 py-4 font-semibold">Action</th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y">
+            {tenants.map((tenant) => (
+              <tr key={tenant.id} className="hover:bg-slate-50">
+                <td className="px-5 py-4">
+                  <div className="font-medium text-slate-900">
+                    {tenant.name || "Unnamed Store"}
+                  </div>
+
+                  <div className="text-xs text-slate-400 mt-1">
+                    /{tenant.slug || "-"}
+                  </div>
+                </td>
+
+                <td className="px-5 py-4">
+                  <div>{tenant.email || "-"}</div>
+
+                  {tenant.whatsappNumber && (
+                    <div className="text-xs text-green-600 flex items-center gap-1 mt-1">
+                      <MessageCircle className="h-3 w-3" />
+                      {tenant.whatsappNumber}
+                    </div>
+                  )}
+
+                  {tenant.phone && (
+                    <div className="text-xs text-slate-400 flex items-center gap-1 mt-1">
+                      <Phone className="h-3 w-3" />
+                      {tenant.phone}
+                    </div>
+                  )}
+                </td>
+
+                <td className="px-5 py-4">
+                  <span
+                    className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${
+                      tenant.planName
+                        ? "bg-indigo-50 text-indigo-700"
+                        : "bg-orange-50 text-orange-700"
+                    }`}
+                  >
+                    {tenant.planName || "Free"}
+                  </span>
+                </td>
+
+                <td className="px-5 py-4">
+                  <StatusBadge status={tenant.subscriptionStatus} />
+                </td>
+
+                <td className="px-5 py-4 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onView(tenant)}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700"
+                  >
+                    <Eye className="h-4 w-4" />
+                    View
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {!tenants.length && <EmptyState text="No stores found." />}
+    </div>
+  );
+}
