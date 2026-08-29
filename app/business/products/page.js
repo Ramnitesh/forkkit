@@ -39,18 +39,138 @@ import {
   Sparkles,
   Upload,
   Loader2,
+  Crown,
+  ArrowUpRight,
 } from "lucide-react";
 
 import { toast } from "sonner";
 
-const MAX_PRODUCT_IMAGES = 5;
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+/* =========================================================
+   PLAN LIMITS
+========================================================= */
+
+const FREE_PRODUCT_LIMIT = 10;
+const PAID_PRODUCT_LIMIT = 100;
+
+const FREE_IMAGE_LIMIT = 1;
+const PAID_IMAGE_LIMIT = 5;
+
+/* =========================================================
+   HELPERS
+========================================================= */
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-// ---------------------------------------------------------
-// Blank product
-// ---------------------------------------------------------
+/* =========================================================
+   GET PLAN PRICE
+========================================================= */
+
+function getPlanPrice(tenant) {
+  if (!tenant) return 0;
+
+  /*
+   * The subscription API returns:
+   *
+   * subscription.planPrice
+   *
+   * We also support the other structures currently
+   * used by the platform for backwards compatibility.
+   */
+
+  const possiblePrices = [
+    tenant?.subscription?.planPrice,
+    tenant?.subscription?.price,
+
+    tenant?.subscriptionPlan?.price,
+    tenant?.subscriptionPlan?.planPrice,
+
+    tenant?.plan?.price,
+    tenant?.plan?.planPrice,
+
+    tenant?.planPrice,
+  ];
+
+  for (const value of possiblePrices) {
+    if (value !== undefined && value !== null && value !== "") {
+      const price = Number(value);
+
+      if (Number.isFinite(price)) {
+        return price;
+      }
+    }
+  }
+
+  return 0;
+}
+
+/* =========================================================
+   GET PLAN SLUG
+========================================================= */
+
+function getPlanSlug(tenant) {
+  if (!tenant) return "";
+
+  return (
+    tenant?.subscription?.planSlug ||
+    tenant?.subscriptionPlan?.slug ||
+    tenant?.plan?.slug ||
+    tenant?.subscriptionPlanSlug ||
+    ""
+  )
+    .toString()
+    .trim()
+    .toLowerCase();
+}
+
+/* =========================================================
+   FREE PLAN CHECK
+========================================================= */
+
+function isFreePlan(tenant) {
+  /*
+   * Prefer plan slug when available.
+   *
+   * This is safer than relying only on price.
+   */
+
+  const planSlug = getPlanSlug(tenant);
+
+  if (planSlug) {
+    return planSlug === "free";
+  }
+
+  /*
+   * Fallback to price.
+   */
+
+  return getPlanPrice(tenant) === 0;
+}
+
+/* =========================================================
+   PRODUCT LIMIT
+========================================================= */
+
+function getProductLimit(tenant) {
+  return isFreePlan(tenant) ? FREE_PRODUCT_LIMIT : PAID_PRODUCT_LIMIT;
+}
+
+/* =========================================================
+   IMAGE LIMIT
+========================================================= */
+
+function getImageLimit(tenant) {
+  return isFreePlan(tenant) ? FREE_IMAGE_LIMIT : PAID_IMAGE_LIMIT;
+}
+
+/* =========================================================
+   CONSTANTS
+========================================================= */
+
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+/* =========================================================
+   BLANK PRODUCT
+========================================================= */
 
 const BLANK = {
   name: "",
@@ -67,9 +187,9 @@ const BLANK = {
   allowCakeMessage: false,
 };
 
-// ---------------------------------------------------------
-// Category schema
-// ---------------------------------------------------------
+/* =========================================================
+   CATEGORY SCHEMA
+========================================================= */
 
 function schemaFor(cat) {
   return {
@@ -82,9 +202,9 @@ function schemaFor(cat) {
   };
 }
 
-// ---------------------------------------------------------
-// Main component
-// ---------------------------------------------------------
+/* =========================================================
+   MAIN COMPONENT
+========================================================= */
 
 function ProductsInner() {
   const params = useSearchParams();
@@ -103,74 +223,200 @@ function ProductsInner() {
   const [f, setF] = useState(BLANK);
 
   const [uploadingImage, setUploadingImage] = useState(false);
+
   const [saving, setSaving] = useState(false);
 
   const [t, setT] = useState(null);
 
-  // Existing Cloudinary images removed from UI.
-  // Deleted only after DB update succeeds.
+  /*
+   * Existing Cloudinary images removed from UI.
+   * Deleted only after DB update succeeds.
+   */
   const [pendingDeletedImages, setPendingDeletedImages] = useState([]);
 
-  // NEW:
-  // Images selected by user but not uploaded yet.
+  /*
+   * Images selected by user but not uploaded yet.
+   */
   const [pendingImageFiles, setPendingImageFiles] = useState([]);
 
-  // Preview URLs for pending files
+  /*
+   * Preview URLs for pending files.
+   */
   const [pendingImagePreviews, setPendingImagePreviews] = useState([]);
 
-  // Product delete confirmation popup
+  /*
+   * Product delete confirmation popup.
+   */
   const [confirmDelete, setConfirmDelete] = useState({
     open: false,
     product: null,
   });
 
-  // ---------------------------------------------------------
-  // Load tenant
-  // ---------------------------------------------------------
+  /* =========================================================
+     PLAN INFORMATION
+  ========================================================= */
+
+  const freePlan = isFreePlan(t);
+
+  const productLimit = getProductLimit(t);
+
+  const imageLimit = getImageLimit(t);
+
+  /*
+   * Free plan limit is GLOBAL across all categories.
+   */
+  const productLimitReached = freePlan && items.length >= FREE_PRODUCT_LIMIT;
+
+  /* =========================================================
+     LOAD BUSINESS + SUBSCRIPTION
+  ========================================================= */
 
   useEffect(() => {
-    const token = localStorage.getItem("indocia-token");
+    const loadBusinessSubscription = async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
 
-    fetch("/api/business/me", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        setT(d.tenant);
-      })
-      .catch(() => {
-        toast.error("Failed to load settings");
-      });
+        if (!token) {
+          toast.error("Authentication required");
+          return;
+        }
+
+        const headers = {
+          Authorization: `Bearer ${token}`,
+        };
+
+        /*
+         * Load business and subscription together.
+         */
+
+        const [meRes, subscriptionRes] = await Promise.all([
+          fetch("/api/business/me", {
+            headers,
+          }),
+
+          fetch("/api/business/subscription?action=overview", {
+            headers,
+          }),
+        ]);
+
+        const meData = await meRes.json();
+
+        const subscriptionData = await subscriptionRes.json();
+
+        if (!meRes.ok) {
+          throw new Error(
+            meData.error || "Failed to load business information.",
+          );
+        }
+
+        if (!subscriptionRes.ok) {
+          throw new Error(
+            subscriptionData.error ||
+              "Failed to load subscription information.",
+          );
+        }
+
+        const tenant = meData.tenant || {};
+
+        const subscription = subscriptionData.subscription || null;
+
+        /*
+         * Normalize subscription data.
+         *
+         * Subscription API returns:
+         *
+         * planId
+         * planName
+         * planSlug
+         * planPrice
+         * durationDays
+         * planDescription
+         * planFeatures
+         */
+
+        const normalizedTenant = {
+          ...tenant,
+
+          subscription,
+
+          subscriptionPlan: subscription
+            ? {
+                id: subscription.planId,
+
+                name: subscription.planName,
+
+                slug: subscription.planSlug,
+
+                price: Number(subscription.planPrice || 0),
+
+                durationDays: subscription.durationDays,
+
+                description: subscription.planDescription,
+
+                features: subscription.planFeatures,
+              }
+            : tenant.subscriptionPlan,
+        };
+
+        /*
+         * Useful during development.
+         */
+
+        console.log("BUSINESS TENANT:", normalizedTenant);
+
+        console.log("CURRENT SUBSCRIPTION:", subscription);
+
+        console.log("PLAN PRICE:", subscription?.planPrice);
+
+        console.log("PLAN SLUG:", subscription?.planSlug);
+
+        setT(normalizedTenant);
+      } catch (error) {
+        console.error("Business subscription load error:", error);
+
+        toast.error(
+          error?.message || "Failed to load subscription information.",
+        );
+      }
+    };
+
+    loadBusinessSubscription();
   }, []);
 
-  // ---------------------------------------------------------
-  // Load products
-  // ---------------------------------------------------------
+  /* =========================================================
+     LOAD PRODUCTS
+  ========================================================= */
 
   const load = async () => {
     setLoading(true);
 
-    const token = localStorage.getItem("indocia-token");
+    try {
+      const token = localStorage.getItem("indocia-token");
 
-    const d = await fetch("/api/business/products", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }).then((r) => r.json());
+      const d = await fetch("/api/business/products", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }).then((r) => r.json());
 
-    setItems(d.products || []);
-    setCats(d.categories || []);
+      setItems(d.products || []);
+      setCats(d.categories || []);
 
-    setLoading(false);
+      return d.categories || [];
+    } catch (error) {
+      console.error("Products load error:", error);
 
-    return d.categories || [];
+      toast.error("Failed to load products");
+
+      return [];
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // ---------------------------------------------------------
-  // Initial load
-  // ---------------------------------------------------------
+  /* =========================================================
+     INITIAL LOAD
+  ========================================================= */
 
   useEffect(() => {
     load().then((loaded) => {
@@ -183,6 +429,11 @@ function ProductsInner() {
       }
 
       if (isNew) {
+        /*
+         * Product-limit check happens inside
+         * openNewInCat().
+         */
+
         openNewInCat(preCat, loaded);
 
         router.replace(
@@ -194,12 +445,12 @@ function ProductsInner() {
       }
     });
 
-    // eslint-disable-next-line
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---------------------------------------------------------
-  // Category template
-  // ---------------------------------------------------------
+  /* =========================================================
+     CATEGORY TEMPLATE
+  ========================================================= */
 
   const applyCategoryTemplate = (categoryId, allCats) => {
     const cat = (allCats || cats).find((c) => c.id === categoryId);
@@ -233,16 +484,63 @@ function ProductsInner() {
     };
   };
 
-  // ---------------------------------------------------------
-  // Create new product
-  // ---------------------------------------------------------
+  /* =========================================================
+     CHECK WHETHER NEW PRODUCT IS ALLOWED
+  ========================================================= */
+
+  const canAddNewProduct = () => {
+    /*
+     * Paid plans are allowed up to the configured
+     * paid limit.
+     */
+
+    if (!freePlan) {
+      if (items.length >= PAID_PRODUCT_LIMIT) {
+        toast.error(`Your plan allows up to ${PAID_PRODUCT_LIMIT} products.`);
+
+        return false;
+      }
+
+      return true;
+    }
+
+    /*
+     * Free plan has a GLOBAL limit of 10 products.
+     */
+
+    if (items.length >= FREE_PRODUCT_LIMIT) {
+      toast.error(`Free plan allows up to ${FREE_PRODUCT_LIMIT} products.`);
+
+      toast.info("Upgrade your plan to add more products.");
+
+      router.push("/business/subscription");
+
+      return false;
+    }
+
+    return true;
+  };
+
+  /* =========================================================
+     CREATE NEW PRODUCT
+  ========================================================= */
 
   const openNewInCat = (categoryId = null, loaded = null) => {
+    /*
+     * Limit applies only when creating.
+     */
+
+    if (!canAddNewProduct()) {
+      return;
+    }
+
+    const availableCats = loaded || cats;
+
     const catId =
       categoryId ||
-      (activeCat !== "all" ? activeCat : (loaded || cats)[0]?.id || "");
+      (activeCat !== "all" ? activeCat : availableCats[0]?.id || "");
 
-    const tpl = applyCategoryTemplate(catId, loaded);
+    const tpl = applyCategoryTemplate(catId, availableCats);
 
     setEditing(null);
 
@@ -261,11 +559,17 @@ function ProductsInner() {
     setOpen(true);
   };
 
-  // ---------------------------------------------------------
-  // Edit product
-  // ---------------------------------------------------------
+  /* =========================================================
+     EDIT PRODUCT
+  ========================================================= */
 
   const openEdit = (p) => {
+    /*
+     * Editing is always allowed.
+     *
+     * Product limits only apply to creating.
+     */
+
     setEditing(p);
 
     setPendingDeletedImages([]);
@@ -315,9 +619,9 @@ function ProductsInner() {
     setOpen(true);
   };
 
-  // ---------------------------------------------------------
-  // Category change
-  // ---------------------------------------------------------
+  /* =========================================================
+     CATEGORY CHANGE
+  ========================================================= */
 
   const onCategoryChange = (newCatId) => {
     const cat = cats.find((c) => c.id === newCatId);
@@ -340,9 +644,9 @@ function ProductsInner() {
     });
   };
 
-  // ---------------------------------------------------------
-  // Get current image count
-  // ---------------------------------------------------------
+  /* =========================================================
+     EXISTING IMAGE COUNT
+  ========================================================= */
 
   const getExistingImageCount = () => {
     return f.images
@@ -351,9 +655,9 @@ function ProductsInner() {
       .filter(Boolean).length;
   };
 
-  // ---------------------------------------------------------
-  // Select images
-  // ---------------------------------------------------------
+  /* =========================================================
+     SELECT IMAGES
+  ========================================================= */
 
   const selectProductImages = (files) => {
     if (!files?.length) {
@@ -366,11 +670,18 @@ function ProductsInner() {
 
     const currentPendingCount = pendingImageFiles.length;
 
-    const availableSlots =
-      MAX_PRODUCT_IMAGES - existingCount - currentPendingCount;
+    const availableSlots = imageLimit - existingCount - currentPendingCount;
 
     if (availableSlots <= 0) {
-      toast.error(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product`);
+      toast.error(
+        `Maximum ${imageLimit} image${
+          imageLimit !== 1 ? "s" : ""
+        } allowed for your plan.`,
+      );
+
+      if (freePlan) {
+        toast.info("Upgrade your plan to add more images per product.");
+      }
 
       return;
     }
@@ -379,7 +690,9 @@ function ProductsInner() {
       toast.error(
         `You can only add ${availableSlots} more image${
           availableSlots !== 1 ? "s" : ""
-        }. Maximum ${MAX_PRODUCT_IMAGES} images allowed.`,
+        }. Maximum ${imageLimit} image${
+          imageLimit !== 1 ? "s" : ""
+        } allowed for your plan.`,
       );
 
       return;
@@ -420,9 +733,9 @@ function ProductsInner() {
     );
   };
 
-  // ---------------------------------------------------------
-  // Remove pending image
-  // ---------------------------------------------------------
+  /* =========================================================
+     REMOVE PENDING IMAGE
+  ========================================================= */
 
   const removePendingImage = (index) => {
     const files = pendingImageFiles.filter((_, i) => i !== index);
@@ -440,9 +753,9 @@ function ProductsInner() {
     });
   };
 
-  // ---------------------------------------------------------
-  // Cleanup preview URLs
-  // ---------------------------------------------------------
+  /* =========================================================
+     CLEANUP PREVIEW URLS
+  ========================================================= */
 
   useEffect(() => {
     return () => {
@@ -452,9 +765,9 @@ function ProductsInner() {
     };
   }, []);
 
-  // ---------------------------------------------------------
-  // Remove existing image
-  // ---------------------------------------------------------
+  /* =========================================================
+     REMOVE EXISTING IMAGE
+  ========================================================= */
 
   const removeProductImage = (index) => {
     const images = f.images
@@ -478,14 +791,13 @@ function ProductsInner() {
 
     setF({
       ...f,
-
       images: images.filter((_, i) => i !== index).join(","),
     });
   };
 
-  // ---------------------------------------------------------
-  // Bulk Cloudinary upload
-  // ---------------------------------------------------------
+  /* =========================================================
+     BULK CLOUDINARY UPLOAD
+  ========================================================= */
 
   const uploadPendingProductImages = async (productId) => {
     if (!pendingImageFiles.length) {
@@ -529,9 +841,9 @@ function ProductsInner() {
     return data.images || [];
   };
 
-  // ---------------------------------------------------------
-  // Delete images from Cloudinary
-  // ---------------------------------------------------------
+  /* =========================================================
+     DELETE CLOUDINARY IMAGES
+  ========================================================= */
 
   const deleteImagesFromCloudinary = async (images) => {
     if (!images?.length) {
@@ -581,9 +893,9 @@ function ProductsInner() {
     }
   };
 
-  // ---------------------------------------------------------
-  // Save product
-  // ---------------------------------------------------------
+  /* =========================================================
+     SAVE PRODUCT
+  ========================================================= */
 
   const save = async () => {
     if (!f.name.trim()) {
@@ -598,15 +910,25 @@ function ProductsInner() {
       return toast.error("Price required");
     }
 
+    /*
+     * Extra client-side safety check.
+     *
+     * Only NEW products are restricted.
+     */
+
+    if (!editing && !canAddNewProduct()) {
+      return;
+    }
+
     const cat = cats.find((c) => c.id === f.categoryId);
 
     const s = schemaFor(cat);
 
     const token = localStorage.getItem("indocia-token");
 
-    // -------------------------------------------------------
-    // Prepare variants
-    // -------------------------------------------------------
+    /* =======================================================
+       PREPARE VARIANTS
+    ======================================================= */
 
     const variants = s.showVariants
       ? (f.variants || [])
@@ -624,9 +946,9 @@ function ProductsInner() {
           .filter((v) => v.name && v.options.length)
       : [];
 
-    // -------------------------------------------------------
-    // Prepare addons
-    // -------------------------------------------------------
+    /* =======================================================
+       PREPARE ADDONS
+    ======================================================= */
 
     const addons = s.showAddons
       ? (f.addons || [])
@@ -638,28 +960,30 @@ function ProductsInner() {
           .filter((a) => a.name)
       : [];
 
-    // -------------------------------------------------------
-    // Existing images
-    // -------------------------------------------------------
+    /* =======================================================
+       EXISTING IMAGES
+    ======================================================= */
 
     const existingImages = f.images
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);
 
-    // -------------------------------------------------------
-    // Safety check
-    // -------------------------------------------------------
+    /* =======================================================
+       IMAGE LIMIT SAFETY CHECK
+    ======================================================= */
 
-    if (existingImages.length + pendingImageFiles.length > MAX_PRODUCT_IMAGES) {
+    if (existingImages.length + pendingImageFiles.length > imageLimit) {
       return toast.error(
-        `Maximum ${MAX_PRODUCT_IMAGES} images allowed per product`,
+        `Maximum ${imageLimit} image${
+          imageLimit !== 1 ? "s" : ""
+        } allowed for your plan.`,
       );
     }
 
-    // -------------------------------------------------------
-    // Product body
-    // -------------------------------------------------------
+    /* =======================================================
+       PRODUCT BODY
+    ======================================================= */
 
     const body = {
       name: f.name.trim(),
@@ -672,12 +996,11 @@ function ProductsInner() {
 
       discountPrice: f.discountPrice ? Number(f.discountPrice) : null,
 
-      // IMPORTANT:
-      // At this stage only existing
-      // Cloudinary URLs are stored.
-      //
-      // Newly selected files are uploaded
-      // AFTER product creation/update.
+      /*
+       * At this stage only existing
+       * Cloudinary URLs are stored.
+       */
+
       images: existingImages,
 
       badges: f.badges
@@ -704,12 +1027,13 @@ function ProductsInner() {
 
     try {
       setSaving(true);
+
       setUploadingImage(pendingImageFiles.length > 0);
 
-      // -----------------------------------------------------
-      // STEP 1
-      // Save product first
-      // -----------------------------------------------------
+      /* =====================================================
+         STEP 1
+         SAVE PRODUCT FIRST
+      ===================================================== */
 
       const res = await fetch(url, {
         method,
@@ -737,10 +1061,10 @@ function ProductsInner() {
         throw new Error("Product saved but product ID was not returned");
       }
 
-      // -----------------------------------------------------
-      // STEP 2
-      // Upload selected images in bulk
-      // -----------------------------------------------------
+      /* =====================================================
+         STEP 2
+         UPLOAD SELECTED IMAGES
+      ===================================================== */
 
       if (pendingImageFiles.length > 0) {
         toast.loading("Uploading product images...", {
@@ -754,13 +1078,13 @@ function ProductsInner() {
 
           const finalImages = [...existingImages, ...uploadedImages].slice(
             0,
-            MAX_PRODUCT_IMAGES,
+            imageLimit,
           );
 
-          // -------------------------------------------------
-          // STEP 3
-          // Save Cloudinary URLs to DB
-          // -------------------------------------------------
+          /* ===============================================
+             STEP 3
+             SAVE CLOUDINARY URLS TO DB
+          =============================================== */
 
           const imageUpdateRes = await fetch(
             `/api/business/products/${productId}`,
@@ -796,11 +1120,10 @@ function ProductsInner() {
         });
       }
 
-      // -----------------------------------------------------
-      // STEP 4
-      // Delete removed Cloudinary images
-      // ONLY after DB save succeeded
-      // -----------------------------------------------------
+      /* =====================================================
+         STEP 4
+         DELETE REMOVED CLOUDINARY IMAGES
+      ===================================================== */
 
       if (editing && pendingDeletedImages.length > 0) {
         const deleted = await deleteImagesFromCloudinary(pendingDeletedImages);
@@ -812,9 +1135,9 @@ function ProductsInner() {
         }
       }
 
-      // -----------------------------------------------------
-      // Cleanup
-      // -----------------------------------------------------
+      /* =====================================================
+         CLEANUP
+      ===================================================== */
 
       setPendingDeletedImages([]);
 
@@ -826,20 +1149,21 @@ function ProductsInner() {
 
       toast.success(editing ? "Product updated" : "Product added");
 
-      load();
+      await load();
     } catch (error) {
       console.error("Product save error:", error);
 
       toast.error(error?.message || "Failed to save product");
     } finally {
       setUploadingImage(false);
+
       setSaving(false);
     }
   };
 
-  // ---------------------------------------------------------
-  // Delete product
-  // ---------------------------------------------------------
+  /* =========================================================
+     DELETE PRODUCT
+  ========================================================= */
 
   const del = (p) => {
     setConfirmDelete({
@@ -863,6 +1187,7 @@ function ProductsInner() {
 
       const res = await fetch(`/api/business/products/${p.id}`, {
         method: "DELETE",
+
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -870,35 +1195,43 @@ function ProductsInner() {
 
       if (!res.ok) {
         const data = await res.json();
+
         return toast.error(data.error || "Failed to delete product");
       }
 
       toast.success("Product deleted");
 
-      if (p.images?.length > 0 && p.id) {
+      if (p.images?.length > 0 && p.id && (t?._id || t?.id)) {
         fetch("/api/business/delete-folder", {
           method: "DELETE",
+
           headers: {
             "Content-Type": "application/json",
+
             Authorization: `Bearer ${token}`,
           },
+
           body: JSON.stringify({
             storefrontId: t._id || t.id,
+
             folder: "products/" + p.id,
           }),
-        });
+        }).catch((error) =>
+          console.error("Delete product folder error:", error),
+        );
       }
 
-      load();
+      await load();
     } catch (error) {
       console.error("Product delete error:", error);
+
       toast.error(error?.message || "Failed to delete product");
     }
   };
 
-  // ---------------------------------------------------------
-  // Filter
-  // ---------------------------------------------------------
+  /* =========================================================
+     FILTER
+  ========================================================= */
 
   const filtered = useMemo(() => {
     let list = items;
@@ -920,15 +1253,15 @@ function ProductsInner() {
     return list;
   }, [items, activeCat, q]);
 
-  // ---------------------------------------------------------
-  // Category count
-  // ---------------------------------------------------------
+  /* =========================================================
+     CATEGORY COUNT
+  ========================================================= */
 
   const countFor = (cid) => items.filter((p) => p.categoryId === cid).length;
 
-  // ---------------------------------------------------------
-  // Variant update
-  // ---------------------------------------------------------
+  /* =========================================================
+     VARIANT UPDATE
+  ========================================================= */
 
   const updateVariantOption = (vi, oi, patch) => {
     const nv = f.variants.map((v, i) =>
@@ -954,9 +1287,9 @@ function ProductsInner() {
     });
   };
 
-  // ---------------------------------------------------------
-  // Addon update
-  // ---------------------------------------------------------
+  /* =========================================================
+     ADDON UPDATE
+  ========================================================= */
 
   const updateAddon = (i, patch) =>
     setF({
@@ -983,12 +1316,16 @@ function ProductsInner() {
 
   const totalImageCount = existingImageCount + pendingImageFiles.length;
 
-  // ---------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------
+  /* =========================================================
+     RENDER
+  ========================================================= */
 
   return (
     <div className="max-w-6xl">
+      {/* =====================================================
+          DELETE CONFIRMATION
+      ===================================================== */}
+
       <ConfirmDialog
         open={confirmDelete.open}
         title="Delete product?"
@@ -1012,7 +1349,9 @@ function ProductsInner() {
         onConfirm={handleDeleteProduct}
       />
 
-      {/* Header */}
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
@@ -1023,13 +1362,79 @@ function ProductsInner() {
           </p>
         </div>
 
-        <Button onClick={() => openNewInCat()}>
-          <Plus className="h-4 w-4 mr-2" />
-          New product
-        </Button>
+        <div className="flex flex-col items-end gap-1">
+          <Button onClick={() => openNewInCat()} disabled={!t || loading}>
+            <Plus className="h-4 w-4 mr-2" />
+            New product
+          </Button>
+
+          {/* Free plan usage */}
+          {freePlan && (
+            <span
+              className={`text-xs ${
+                productLimitReached
+                  ? "text-red-600 font-medium"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {items.length}/{FREE_PRODUCT_LIMIT} products added
+            </span>
+          )}
+
+          {/* Paid plan usage */}
+          {!freePlan && t && (
+            <span className="text-xs text-muted-foreground">
+              {items.length}/{PAID_PRODUCT_LIMIT} products
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* Search */}
+      {/* =====================================================
+          FREE PLAN LIMIT NOTICE
+      ===================================================== */}
+
+      {productLimitReached && (
+        <div className="mb-6 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-rose-50">
+          <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100">
+                <Crown className="h-5 w-5 text-orange-600" />
+              </div>
+
+              <div>
+                <p className="font-semibold text-orange-950">
+                  Free plan limit reached
+                </p>
+
+                <p className="mt-1 text-sm text-orange-800">
+                  Free plan allows up to{" "}
+                  <strong>
+                    {items.length}/{FREE_PRODUCT_LIMIT}
+                  </strong>{" "}
+                  products across all categories and 1 image per product.
+                </p>
+
+                <p className="mt-1 text-xs text-orange-700">
+                  Upgrade your plan to add more products and images.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              onClick={() => router.push("/business/subscription")}
+              className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
+            >
+              Upgrade plan
+              <ArrowUpRight className="ml-2 h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================
+          SEARCH
+      ===================================================== */}
 
       <div className="relative mb-4">
         <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
@@ -1043,7 +1448,9 @@ function ProductsInner() {
         />
       </div>
 
-      {/* No categories */}
+      {/* =====================================================
+          NO CATEGORIES
+      ===================================================== */}
 
       {cats.length === 0 && !loading ? (
         <Card className="p-8 text-center">
@@ -1064,7 +1471,9 @@ function ProductsInner() {
         </Card>
       ) : (
         <>
-          {/* Categories */}
+          {/* =================================================
+              CATEGORIES
+          ================================================= */}
 
           <div className="flex flex-wrap gap-2 mb-6">
             <button
@@ -1102,7 +1511,9 @@ function ProductsInner() {
             </Link>
           </div>
 
-          {/* Product list */}
+          {/* =================================================
+              PRODUCT LIST
+          ================================================= */}
 
           {activeCat === "all" ? (
             <div className="space-y-8">
@@ -1132,6 +1543,7 @@ function ProductsInner() {
                         size="sm"
                         variant="outline"
                         onClick={() => openNewInCat(c.id)}
+                        disabled={!t || loading}
                       >
                         <Plus className="h-3.5 w-3.5 mr-1" />
                         Add
@@ -1195,7 +1607,9 @@ function ProductsInner() {
         </>
       )}
 
-      {/* Dialog */}
+      {/* =====================================================
+          PRODUCT DIALOG
+      ===================================================== */}
 
       <Dialog
         open={open}
@@ -1215,7 +1629,9 @@ function ProductsInner() {
           </DialogHeader>
 
           <div className="space-y-4">
-            {/* Category */}
+            {/* =================================================
+                CATEGORY
+            ================================================= */}
 
             <div>
               <Label>Category *</Label>
@@ -1250,7 +1666,9 @@ function ProductsInner() {
                 ))}
             </div>
 
-            {/* Name */}
+            {/* =================================================
+                NAME
+            ================================================= */}
 
             <div>
               <Label>Name *</Label>
@@ -1268,7 +1686,9 @@ function ProductsInner() {
               />
             </div>
 
-            {/* Description */}
+            {/* =================================================
+                DESCRIPTION
+            ================================================= */}
 
             <div>
               <Label>Description</Label>
@@ -1287,7 +1707,9 @@ function ProductsInner() {
               />
             </div>
 
-            {/* Price */}
+            {/* =================================================
+                PRICE
+            ================================================= */}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -1325,23 +1747,37 @@ function ProductsInner() {
               </div>
             </div>
 
-            {/* Images */}
+            {/* =================================================
+                IMAGES
+            ================================================= */}
 
             <div>
               <div className="flex items-center justify-between">
                 <Label>Product images</Label>
 
                 <span className="text-xs text-muted-foreground">
-                  {totalImageCount}/{MAX_PRODUCT_IMAGES}
+                  {totalImageCount}/{imageLimit}
                 </span>
               </div>
+
+              {freePlan && (
+                <div className="mt-1 text-xs text-amber-600">
+                  Free plan allows 1 image per product.
+                </div>
+              )}
+
+              {!freePlan && (
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Your plan allows up to {PAID_IMAGE_LIMIT} images per product.
+                </div>
+              )}
 
               <div className="mt-2 space-y-3">
                 {/* Upload area */}
 
                 <label
                   className={`flex items-center justify-center border-2 border-dashed rounded-lg p-6 transition ${
-                    uploadingImage || totalImageCount >= MAX_PRODUCT_IMAGES
+                    uploadingImage || totalImageCount >= imageLimit
                       ? "opacity-60 cursor-not-allowed"
                       : "cursor-pointer hover:bg-neutral-50"
                   }`}
@@ -1351,9 +1787,7 @@ function ProductsInner() {
                     accept="image/*"
                     multiple
                     className="hidden"
-                    disabled={
-                      uploadingImage || totalImageCount >= MAX_PRODUCT_IMAGES
-                    }
+                    disabled={uploadingImage || totalImageCount >= imageLimit}
                     onChange={(e) => {
                       selectProductImages(e.target.files);
 
@@ -1367,18 +1801,23 @@ function ProductsInner() {
                     <div className="text-sm font-medium">
                       {uploadingImage
                         ? "Uploading..."
-                        : totalImageCount >= MAX_PRODUCT_IMAGES
-                          ? "Maximum 5 images selected"
+                        : totalImageCount >= imageLimit
+                          ? `Maximum ${imageLimit} image${
+                              imageLimit !== 1 ? "s" : ""
+                            } selected`
                           : "Click to select images"}
                     </div>
 
                     <div className="text-xs text-muted-foreground mt-1">
-                      JPG, PNG, WEBP · Max 5MB each · Maximum 5 images
+                      JPG, PNG, WEBP · Max 5MB each · Maximum {imageLimit} image
+                      {imageLimit !== 1 ? "s" : ""} per product
                     </div>
                   </div>
                 </label>
 
-                {/* Existing Cloudinary images */}
+                {/* =================================================
+                    EXISTING IMAGES
+                ================================================= */}
 
                 {f.images && (
                   <div>
@@ -1423,7 +1862,9 @@ function ProductsInner() {
                   </div>
                 )}
 
-                {/* Pending images */}
+                {/* =================================================
+                    PENDING IMAGES
+                ================================================= */}
 
                 {pendingImageFiles.length > 0 && (
                   <div>
@@ -1465,7 +1906,9 @@ function ProductsInner() {
                   </div>
                 )}
 
-                {/* Pending deleted */}
+                {/* =================================================
+                    PENDING DELETED
+                ================================================= */}
 
                 {pendingDeletedImages.length > 0 && (
                   <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
@@ -1478,7 +1921,9 @@ function ProductsInner() {
               </div>
             </div>
 
-            {/* Badges */}
+            {/* =================================================
+                BADGES
+            ================================================= */}
 
             <div>
               <Label>Badges</Label>
@@ -1496,7 +1941,9 @@ function ProductsInner() {
               />
             </div>
 
-            {/* Diet */}
+            {/* =================================================
+                DIET
+            ================================================= */}
 
             <div>
               <Label>Diet</Label>
@@ -1524,7 +1971,9 @@ function ProductsInner() {
               </div>
             </div>
 
-            {/* Available */}
+            {/* =================================================
+                AVAILABLE
+            ================================================= */}
 
             <div className="flex items-center gap-3">
               <Switch
@@ -1540,7 +1989,9 @@ function ProductsInner() {
               <Label>Available for order</Label>
             </div>
 
-            {/* Cake message */}
+            {/* =================================================
+                CAKE MESSAGE
+            ================================================= */}
 
             {schema.showCakeMessage && (
               <div className="grid grid-cols-1 gap-2">
@@ -1566,7 +2017,9 @@ function ProductsInner() {
               </div>
             )}
 
-            {/* Variants */}
+            {/* =================================================
+                VARIANTS
+            ================================================= */}
 
             {schema.showVariants && (
               <div className="border rounded-lg p-3">
@@ -1624,7 +2077,9 @@ function ProductsInner() {
               </div>
             )}
 
-            {/* Addons */}
+            {/* =================================================
+                ADDONS
+            ================================================= */}
 
             {schema.showAddons && (
               <div className="border rounded-lg p-3">
@@ -1661,7 +2116,9 @@ function ProductsInner() {
               </div>
             )}
 
-            {/* Save */}
+            {/* =================================================
+                SAVE
+            ================================================= */}
 
             <Button
               onClick={save}
@@ -1671,6 +2128,7 @@ function ProductsInner() {
               {saving ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+
                   {uploadingImage
                     ? "Saving & uploading images..."
                     : "Saving..."}
@@ -1688,9 +2146,9 @@ function ProductsInner() {
   );
 }
 
-// ---------------------------------------------------------
-// Product row
-// ---------------------------------------------------------
+/* =========================================================
+   PRODUCT ROW
+========================================================= */
 
 function ProductRow({ p, onEdit, onDelete }) {
   return (
@@ -1714,6 +2172,7 @@ function ProductRow({ p, onEdit, onDelete }) {
           src={p.images?.[0]}
           onError={(e) => (e.currentTarget.style.opacity = "0.3")}
           className="h-14 w-14 rounded-lg object-cover bg-neutral-100 shrink-0"
+          alt={p.name || "Product"}
         />
 
         <div className="flex-1 min-w-0">
@@ -1769,9 +2228,9 @@ function ProductRow({ p, onEdit, onDelete }) {
   );
 }
 
-// ---------------------------------------------------------
-// Page
-// ---------------------------------------------------------
+/* =========================================================
+   PAGE
+========================================================= */
 
 export default function BusinessProducts() {
   return (
