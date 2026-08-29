@@ -58,6 +58,7 @@ export default function SubscriptionPage() {
       setPayments(data.payments || []);
     } catch (error) {
       console.error("Subscription loading error:", error);
+
       setError(error?.message || "Unable to load subscription information.");
     } finally {
       setLoading(false);
@@ -80,28 +81,28 @@ export default function SubscriptionPage() {
     });
   }
 
-  /*
-   * IMPORTANT:
-   *
-   * If there is no subscription record at all,
-   * Indocia treats the business as being on the FREE plan.
-   *
-   * This means:
-   *
-   * subscription === null
-   *        ↓
-   * currentPlanId = "free"
-   *        ↓
-   * plan with id "free" becomes ACTIVE
-   */
-  const currentPlanId = subscription?.planId
-    ? String(subscription.planId)
+  /* =========================================================
+     CURRENT PLAN
+
+     IMPORTANT:
+
+     We identify the Free plan by SLUG, not ID.
+
+     This is important because subscription_plans.id is now
+     UUID and can no longer be assumed to be "free".
+  ========================================================= */
+
+  const currentPlanSlug = subscription?.planSlug
+    ? String(subscription.planSlug).toLowerCase()
     : "free";
 
   const currentPlan =
-    plans.find((plan) => String(plan.id) === currentPlanId) || null;
+    plans.find(
+      (plan) => String(plan.slug || "").toLowerCase() === currentPlanSlug,
+    ) || null;
 
-  const currentPlanName = subscription?.planName || currentPlan?.name || "Free";
+  const currentPlanName =
+    subscription?.planName || currentPlan?.name || "Starter";
 
   const currentPlanDescription =
     subscription?.planDescription ||
@@ -111,6 +112,10 @@ export default function SubscriptionPage() {
   const currentStatus = subscription?.status || "active";
 
   const currentExpiry = subscription?.expiresAt || null;
+
+  /* =========================================================
+     LOADING
+  ========================================================= */
 
   if (loading) {
     return (
@@ -126,11 +131,15 @@ export default function SubscriptionPage() {
     );
   }
 
+  /* =========================================================
+     PAGE
+  ========================================================= */
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      {/* =========================================================
+      {/* =====================================================
           HEADER
-      ========================================================= */}
+      ===================================================== */}
 
       <div className="mb-8">
         <Link
@@ -156,9 +165,9 @@ export default function SubscriptionPage() {
         </div>
       </div>
 
-      {/* =========================================================
+      {/* =====================================================
           ERROR
-      ========================================================= */}
+      ===================================================== */}
 
       {error && (
         <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
@@ -166,10 +175,9 @@ export default function SubscriptionPage() {
         </div>
       )}
 
-      {/* =========================================================
+      {/* =====================================================
           CURRENT PLAN
-          SHOW FREE EVEN WHEN subscription === null
-      ========================================================= */}
+      ===================================================== */}
 
       <div className="relative mb-10 overflow-hidden rounded-2xl border-2 border-green-500 bg-gradient-to-br from-green-50 via-white to-emerald-50 p-6 shadow-sm">
         {/* ACTIVE PLAN LABEL */}
@@ -226,15 +234,17 @@ export default function SubscriptionPage() {
                 </p>
               </>
             ) : (
-              <p className="mt-2 text-xs text-muted-foreground">Free plan</p>
+              <p className="mt-2 text-xs font-semibold text-green-700">
+                Lifetime access
+              </p>
             )}
           </div>
         </div>
       </div>
 
-      {/* =========================================================
+      {/* =====================================================
           PENDING PAYMENT
-      ========================================================= */}
+      ===================================================== */}
 
       {pendingPayment && (
         <div className="mb-8 rounded-2xl border border-orange-200 bg-orange-50 p-5">
@@ -259,9 +269,9 @@ export default function SubscriptionPage() {
         </div>
       )}
 
-      {/* =========================================================
+      {/* =====================================================
           PLANS
-      ========================================================= */}
+      ===================================================== */}
 
       <div className="mb-5">
         <h2 className="text-2xl font-bold">Choose Your Plan</h2>
@@ -284,16 +294,23 @@ export default function SubscriptionPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-3">
           {plans.map((plan) => {
-            /*
-             * If there is no subscription:
-             *
-             * subscription.planId === undefined
-             *
-             * currentPlanId === "free"
-             *
-             * Therefore the FREE plan becomes current.
-             */
-            const isCurrent = String(plan.id) === currentPlanId;
+            /* =================================================
+               ACTIVE PLAN CHECK
+
+               Use slug instead of ID.
+
+               Example:
+
+               Free     → slug = "free"
+               Business → slug = "business"
+               Growth   → slug = "growth"
+            ================================================= */
+
+            const planSlug = String(plan.slug || "").toLowerCase();
+
+            const isCurrent = planSlug === currentPlanSlug;
+
+            const isFree = planSlug === "free";
 
             const features = Array.isArray(plan.features) ? plan.features : [];
 
@@ -306,7 +323,9 @@ export default function SubscriptionPage() {
                     : "hover:-translate-y-1 hover:shadow-md"
                 }`}
               >
-                {/* ACTIVE PLAN BAR */}
+                {/* =================================================
+                    ACTIVE PLAN BAR
+                ================================================= */}
 
                 {isCurrent && (
                   <div className="flex items-center justify-center gap-2 bg-green-600 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white">
@@ -316,11 +335,21 @@ export default function SubscriptionPage() {
                 )}
 
                 <div className="flex flex-1 flex-col p-6">
-                  {/* PLAN NAME */}
+                  {/* =================================================
+                      PLAN NAME
+                  ================================================= */}
 
                   <div className="mb-5">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-xl font-bold">{plan.name}</h3>
+                      <div>
+                        <h3 className="text-xl font-bold">{plan.name}</h3>
+
+                        {isFree && (
+                          <span className="mt-1 inline-block text-xs font-medium text-muted-foreground">
+                            No credit card required
+                          </span>
+                        )}
+                      </div>
 
                       {isCurrent && (
                         <span className="shrink-0 rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
@@ -334,19 +363,29 @@ export default function SubscriptionPage() {
                     </p>
                   </div>
 
-                  {/* PRICE */}
+                  {/* =================================================
+                      PRICE
+                  ================================================= */}
 
                   <div className="mb-6">
                     <span className="text-4xl font-extrabold">
                       ₹{Number(plan.price || 0).toLocaleString("en-IN")}
                     </span>
 
-                    <span className="ml-1 text-sm text-muted-foreground">
-                      / {plan.durationDays || 365} days
-                    </span>
+                    {isFree ? (
+                      <span className="ml-1 text-sm font-medium text-green-600">
+                        / lifetime
+                      </span>
+                    ) : (
+                      <span className="ml-1 text-sm text-muted-foreground">
+                        / {plan.durationDays || 365} days
+                      </span>
+                    )}
                   </div>
 
-                  {/* FEATURES */}
+                  {/* =================================================
+                      FEATURES
+                  ================================================= */}
 
                   <div className="mb-6 flex-1 space-y-3">
                     {features.length > 0 ? (
@@ -373,34 +412,31 @@ export default function SubscriptionPage() {
                     )}
                   </div>
 
-                  {/* ACTIVE PLAN MESSAGE */}
+                  {/* =================================================
+                      ACTIVE PLAN MESSAGE
+                  ================================================= */}
 
                   {isCurrent && (
                     <div className="mb-4 rounded-xl border border-green-200 bg-green-50 p-3">
                       <div className="flex items-center gap-2 text-sm font-semibold text-green-800">
                         <Check className="h-4 w-4" />
 
-                        {subscription
-                          ? "Currently activated"
-                          : "Free plan activated"}
+                        {isFree ? "Free plan is active" : "Currently activated"}
                       </div>
 
-                      {!subscription && (
-                        <p className="mt-1 text-xs text-green-700">
-                          Your business is currently using the free Indocia
-                          plan.
-                        </p>
-                      )}
-
-                      {subscription?.expiresAt && (
-                        <p className="mt-1 text-xs text-green-700">
-                          Valid until {formatDate(subscription.expiresAt)}
-                        </p>
-                      )}
+                      <p className="mt-1 text-xs text-green-700">
+                        {isFree
+                          ? "Your business is currently using the Indocia Starter plan."
+                          : currentExpiry
+                            ? `Valid until ${formatDate(currentExpiry)}`
+                            : "Your subscription is currently active."}
+                      </p>
                     </div>
                   )}
 
-                  {/* BUTTON */}
+                  {/* =================================================
+                      BUTTON
+                  ================================================= */}
 
                   <Link
                     href={
@@ -413,12 +449,14 @@ export default function SubscriptionPage() {
                     className={`block w-full rounded-xl px-4 py-3 text-center text-sm font-semibold transition ${
                       isCurrent
                         ? "pointer-events-none cursor-default border border-green-300 bg-green-100 text-green-700"
-                        : "bg-gradient-to-r from-orange-500 to-rose-500 text-white hover:opacity-90"
+                        : isFree
+                          ? "border border-green-300 bg-green-50 text-green-700 hover:bg-green-100"
+                          : "bg-gradient-to-r from-orange-500 to-rose-500 text-white hover:opacity-90"
                     }`}
                   >
                     {isCurrent
                       ? "✓ Current Plan"
-                      : Number(plan.price) <= 0
+                      : isFree
                         ? "Activate Free Plan"
                         : "Upgrade Plan"}
                   </Link>
@@ -429,9 +467,9 @@ export default function SubscriptionPage() {
         </div>
       )}
 
-      {/* =========================================================
+      {/* =====================================================
           PAYMENT HISTORY
-      ========================================================= */}
+      ===================================================== */}
 
       {payments.length > 0 && (
         <div className="mt-10 rounded-2xl border bg-card p-6">
