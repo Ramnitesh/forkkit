@@ -168,15 +168,15 @@ export default function StorefrontPage() {
   const activeCategory =
     activeCat === "all"
       ? {
-        id: "all",
-        name: "All categories",
-        icon: "🍽️",
-      }
+          id: "all",
+          name: "All categories",
+          icon: "🍽️",
+        }
       : data.categories.find((c) => c.id === activeCat) || {
-        id: "all",
-        name: "All categories",
-        icon: "🍽️",
-      };
+          id: "all",
+          name: "All categories",
+          icon: "🍽️",
+        };
 
   // =========================================================
   // SCROLL TO CATEGORY
@@ -225,18 +225,6 @@ export default function StorefrontPage() {
       catIcon: cIcon || "🍽️",
     });
   };
-
-  const navigateToCart = () => {
-    const orderStorageKey = slug
-      ? `indocia-order-success-${String(slug)}`
-      : null;
-
-    // Remove localStorage
-    if (orderStorageKey) {
-      localStorage.removeItem(orderStorageKey);
-    }
-    getTenantUrl(slug, "/cart");
-  }
 
   return (
     <div
@@ -375,10 +363,10 @@ export default function StorefrontPage() {
                     transition-all duration-300
                     ${
                       dietFilter === "all"
-                      ? "left-1"
-                      : dietFilter === "veg"
-                        ? "left-[41px]"
-                        : "left-[80px]"
+                        ? "left-1"
+                        : dietFilter === "veg"
+                          ? "left-[41px]"
+                          : "left-[80px]"
                     }
                   `}
                 />
@@ -418,8 +406,8 @@ export default function StorefrontPage() {
                       h-5 w-5 stroke-[4]
                       ${
                         dietFilter === "veg"
-                        ? "text-green-500"
-                        : "text-green-200 bg-transparent"
+                          ? "text-green-500"
+                          : "text-green-200 bg-transparent"
                       }
                     `}
                   />
@@ -442,8 +430,8 @@ export default function StorefrontPage() {
                       h-5 w-5 stroke-[4]
                       ${
                         dietFilter === "nonveg"
-                        ? "text-red-500"
-                        : "text-red-200 bg-transparent"
+                          ? "text-red-500"
+                          : "text-red-200 bg-transparent"
                       }
                     `}
                   />
@@ -518,7 +506,7 @@ export default function StorefrontPage() {
               <ChevronDown
                 className={`h-5 w-5 shrink-0 transition-transform ${
                   mobileCategoryOpen ? "rotate-180" : ""
-                  }`}
+                }`}
                 style={{
                   color: t.primaryColor,
                 }}
@@ -578,16 +566,16 @@ export default function StorefrontPage() {
                       transition
                       ${
                         activeCat === "all"
-                        ? "font-semibold"
-                        : "text-slate-700 hover:bg-slate-50"
+                          ? "font-semibold"
+                          : "text-slate-700 hover:bg-slate-50"
                       }
                     `}
                     style={
                       activeCat === "all"
                         ? {
-                          backgroundColor: `${t.primaryColor}12`,
-                          color: t.primaryColor,
-                        }
+                            backgroundColor: `${t.primaryColor}12`,
+                            color: t.primaryColor,
+                          }
                         : {}
                     }
                   >
@@ -624,16 +612,16 @@ export default function StorefrontPage() {
                         transition
                         ${
                           activeCat === c.id
-                          ? "font-semibold"
-                          : "text-slate-700 hover:bg-slate-50"
+                            ? "font-semibold"
+                            : "text-slate-700 hover:bg-slate-50"
                         }
                       `}
                       style={
                         activeCat === c.id
                           ? {
-                            backgroundColor: `${t.primaryColor}12`,
-                            color: t.primaryColor,
-                          }
+                              backgroundColor: `${t.primaryColor}12`,
+                              color: t.primaryColor,
+                            }
                           : {}
                       }
                     >
@@ -669,14 +657,14 @@ export default function StorefrontPage() {
               onClick={() => scrollToCat("all")}
               className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
                 activeCat === "all"
-                ? "text-white shadow"
-                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-                }`}
+                  ? "text-white shadow"
+                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+              }`}
               style={
                 activeCat === "all"
                   ? {
-                    background: t.primaryColor,
-                  }
+                      background: t.primaryColor,
+                    }
                   : {}
               }
             >
@@ -691,14 +679,14 @@ export default function StorefrontPage() {
                 onClick={() => scrollToCat(c.id)}
                 className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
                   activeCat === c.id
-                  ? "text-white shadow"
-                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-                  }`}
+                    ? "text-white shadow"
+                    : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                }`}
                 style={
                   activeCat === c.id
                     ? {
-                      background: t.primaryColor,
-                    }
+                        background: t.primaryColor,
+                      }
                     : {}
                 }
               >
@@ -766,18 +754,18 @@ export default function StorefrontPage() {
                         <Card
                           className={`overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-sm transition-all duration-300 ${
                             !p.available
-                            ? "opacity-75"
-                            : "hover:-translate-y-[4px] hover:shadow-xl"
-                            }`}
+                              ? "opacity-75"
+                              : "hover:-translate-y-[4px] hover:shadow-xl"
+                          }`}
                         >
                           <div className="grid h-full grid-cols-[125px_minmax(0,1fr)] items-center gap-3 p-[10px]">
                             {/* PRODUCT IMAGE */}
                             <div
                               className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 ${
                                 p.available
-                                ? "transition duration-300 hover:scale-[1.03]"
-                                : "cursor-not-allowed"
-                                }`}
+                                  ? "transition duration-300 hover:scale-[1.03]"
+                                  : "cursor-not-allowed"
+                              }`}
                             >
                               <Link
                                 href={getTenantUrl(
@@ -793,7 +781,7 @@ export default function StorefrontPage() {
                                       alt={p.name}
                                       className={`h-full w-full object-cover ${
                                         !p.available ? "grayscale" : ""
-                                        }`}
+                                      }`}
                                       onError={(e) => {
                                         e.currentTarget.style.display = "none";
 
@@ -814,7 +802,7 @@ export default function StorefrontPage() {
                                   <div
                                     className={`image-fallback absolute inset-0 items-center justify-center bg-slate-100 text-4xl text-slate-400 ${
                                       p.images?.[0] ? "hidden" : "flex"
-                                      }`}
+                                    }`}
                                   >
                                     {c.icon}
                                   </div>
@@ -835,9 +823,9 @@ export default function StorefrontPage() {
                                 <SquareDot
                                   className={`h-5 w-5 stroke-[4] ${
                                     displayDiet === "nonveg"
-                                    ? "text-red-500"
-                                    : "text-green-500"
-                                    }`}
+                                      ? "text-red-500"
+                                      : "text-green-500"
+                                  }`}
                                 />
                               </div>
 
@@ -1013,7 +1001,16 @@ export default function StorefrontPage() {
           className="fixed bottom-4 left-4 right-4 z-30 md:left-1/2 md:w-96 md:-translate-x-1/2"
         >
           <Link
-            onClick={navigateToCart}
+            href={getTenantUrl(slug, "/cart")}
+            onClick={() => {
+              const orderStorageKey = slug
+                ? `indocia-order-success-${String(slug)}`
+                : null;
+
+              if (orderStorageKey) {
+                localStorage.removeItem(orderStorageKey);
+              }
+            }}
           >
             <div
               className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 text-white shadow-2xl"
