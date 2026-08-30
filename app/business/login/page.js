@@ -33,6 +33,7 @@ export default function BusinessLogin() {
       localStorage.setItem("indocia-user", JSON.stringify(data.user));
       localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
       toast.success(`Welcome, ${data.user.name}`);
+      setCheckingAuth(true);
       router.replace(data.redirect || "/business");
     } catch (e) {
       toast.error(e.message);
@@ -64,7 +65,7 @@ export default function BusinessLogin() {
       localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
 
       toast.success(`Welcome, ${data.user.name}`);
-
+      setCheckingAuth(true);
       router.replace(data.redirect || "/business");
     } catch (error) {
       toast.error(
