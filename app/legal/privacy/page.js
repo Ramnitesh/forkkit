@@ -12,7 +12,7 @@ export default function PrivacyPage() {
           <Link href="/" className="flex items-center">
             <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg">
               <img
-                src="/indocia.png"
+                src="/indocia.webp"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
         <div className="mb-10">
           <div className="mb-4 inline-flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500/20 to-rose-500/20">
             <img
-              src="/indocia_logo.png"
+              src="/indocia_logo.webp"
               alt="Indocia"
               className="h-10 w-10 rounded-xl object-cover"
             />

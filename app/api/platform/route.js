@@ -1065,7 +1065,11 @@ export async function PUT(request) {
 
     const body = await request.json();
 
-    const { action, tenantId, planId } = body;
+    const { tenantId, planId } = body;
+
+    const url = new URL(request.url);
+
+    const action = body.action || url.searchParams.get("action");
 
     const db = getDb();
 

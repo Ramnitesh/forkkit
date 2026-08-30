@@ -224,7 +224,7 @@ export default function PlatformLayout({ children }) {
         <div className="text-center px-6">
           <div className="h-12 w-12 rounded-xl bg-indigo-600 flex items-center justify-center mx-auto mb-4 overflow-hidden">
             <img
-              src="/indocia_logo.png"
+              src="/indocia_logo.webp"
               alt="Indocia"
               className="h-12 w-12 rounded-xl object-cover"
             />
@@ -286,7 +286,7 @@ export default function PlatformLayout({ children }) {
             >
               <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center overflow-hidden shrink-0">
                 <img
-                  src="/indocia_logo.png"
+                  src="/indocia_logo.webp"
                   alt="Indocia"
                   className="h-10 w-10 rounded-xl object-cover"
                 />
@@ -420,7 +420,7 @@ export default function PlatformLayout({ children }) {
           <div className="ml-3 flex items-center gap-2 min-w-0">
             <div className="h-8 w-8 rounded-lg overflow-hidden shrink-0">
               <img
-                src="/indocia_logo.png"
+                src="/indocia_logo.webp"
                 alt="Indocia"
                 className="h-8 w-8 object-cover"
               />

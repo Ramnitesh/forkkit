@@ -78,7 +78,7 @@ export default function Landing() {
           <Link href="/" className="flex items-center gap-2 font-bold text-lg">
             <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white shadow-lg shadow-rose-500/30">
               <img
-                src="/indocia.png"
+                src="/indocia.webp"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />
@@ -603,7 +603,7 @@ Order ID: 8A2F91
               <Link href="/" className="inline-flex items-center">
                 <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg shadow-rose-500/20">
                   <img
-                    src="/indocia.png"
+                    src="/indocia.webp"
                     alt="Indocia"
                     className="h-12 w-28 rounded-xl object-cover"
                   />

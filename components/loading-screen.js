@@ -35,7 +35,7 @@ export default function LoadingScreen({
             <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-orange-400 via-rose-500 to-fuchsia-500 p-[2px] shadow-xl shadow-rose-500/30">
               <div className="h-full w-full rounded-[22px] bg-slate-950 p-2">
                 <img
-                  src="/indocia_logo.png"
+                  src="/indocia_logo.webp"
                   alt="Indocia"
                   className="h-full w-full rounded-2xl object-cover"
                 />
