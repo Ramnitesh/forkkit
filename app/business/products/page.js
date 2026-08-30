@@ -358,18 +358,6 @@ function ProductsInner() {
             : tenant.subscriptionPlan,
         };
 
-        /*
-         * Useful during development.
-         */
-
-        console.log("BUSINESS TENANT:", normalizedTenant);
-
-        console.log("CURRENT SUBSCRIPTION:", subscription);
-
-        console.log("PLAN PRICE:", subscription?.planPrice);
-
-        console.log("PLAN SLUG:", subscription?.planSlug);
-
         setT(normalizedTenant);
       } catch (error) {
         console.error("Business subscription load error:", error);

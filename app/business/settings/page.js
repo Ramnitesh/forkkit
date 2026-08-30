@@ -549,7 +549,7 @@ export default function BusinessSettings() {
           }`}
         >
           <Settings className="h-4 w-4" />
-          <span>Store settings</span>
+          <span>Store</span>
         </button>
 
         {/* PROFILE */}
@@ -565,7 +565,7 @@ export default function BusinessSettings() {
           }`}
         >
           <User className="h-4 w-4" />
-          <span>My profile</span>
+          <span>Profile</span>
         </button>
       </div>
 

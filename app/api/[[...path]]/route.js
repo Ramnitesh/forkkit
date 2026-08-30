@@ -2803,8 +2803,6 @@ async function route(request, method, segments) {
         .join("/")
         .replace(/\/+/g, "/");
 
-      console.log("Deleting Cloudinary resources by prefix:", prefix);
-
       const result = await deleteFolder(`${prefix}/`);
 
       return json({
