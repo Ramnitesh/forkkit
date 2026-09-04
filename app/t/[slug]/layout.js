@@ -6,8 +6,8 @@ export async function generateMetadata({ params }) {
     : "Indocia";
 
   return {
-    title: `${businessName} — Indocia`,
-    description: `${businessName} — Your shop, online in 60 seconds.`,
+    title: `${businessName} - Indocia`,
+    description: `${businessName} - Your shop, online in 60 seconds.`,
   };
 }
 
