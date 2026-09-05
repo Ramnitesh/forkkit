@@ -1079,129 +1079,6 @@ export default function StorefrontPage() {
           </div>
 
           {/* =====================================================
-          FOOTER
-      ===================================================== */}
-
-          <footer className="border-t bg-white/60 pt-10">
-            <div className="container mx-auto grid gap-6 px-4 text-sm text-muted-foreground md:grid-cols-3">
-              {/* BUSINESS */}
-              <div>
-                <h3 className="text-base font-semibold text-foreground">
-                  {t.name}
-                </h3>
-
-                <p className="mt-2 text-sm">{t.tagline}</p>
-
-                {t.address && (
-                  <p className="mt-3 flex items-center gap-2">
-                    <MapPin className="h-4 w-4" />
-                    {t.address}
-                  </p>
-                )}
-              </div>
-
-              {/* CONTACT */}
-              <div>
-                <h3 className="text-base font-semibold text-foreground">
-                  Contact
-                </h3>
-
-                <div className="mt-3 space-y-2">
-                  {t.whatsappNumber && (
-                    <a
-                      href={`https://wa.me/${t.whatsappNumber}`}
-                      className="flex items-center gap-2 hover:underline"
-                    >
-                      <Phone className="h-4 w-4" />
-                      WhatsApp: {t.whatsappNumber}
-                    </a>
-                  )}
-
-                  {t.phone && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-4 w-4" />
-
-                      <Link href={`tel:+91-${t.phone}`}>+91-{t.phone}</Link>
-                    </div>
-                  )}
-
-                  {t.email && (
-                    <a
-                      href={`mailto:${t.email}`}
-                      className="flex items-center gap-2 hover:underline"
-                    >
-                      <span className="grid h-4 w-4 place-items-center">
-                        📧
-                      </span>
-
-                      {t.email}
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              {/* SOCIAL */}
-              <div>
-                <h3 className="text-base font-semibold text-foreground">
-                  Follow
-                </h3>
-
-                <div className="mt-3 space-y-2">
-                  {t.socialLinks?.instagram && (
-                    <a
-                      href={t.socialLinks.instagram}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 hover:underline"
-                    >
-                      <Instagram className="h-4 w-4" />
-                      Instagram
-                    </a>
-                  )}
-
-                  {t.socialLinks?.facebook && (
-                    <a
-                      href={t.socialLinks.facebook}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 hover:underline"
-                    >
-                      <Facebook className="h-4 w-4" />
-                      Facebook
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* POWERED BY */}
-            <div
-              className="mt-8 border-t border-white/20 px-4 py-5 text-center"
-              style={{
-                backgroundColor: t.primaryColor,
-              }}
-            >
-              <p className="text-xs text-white/80">
-                🇮🇳 Made with <span className="text-red-300">❤️</span> in India
-                <span className="mx-2 text-white/30">·</span>
-                Powered by{" "}
-                <a
-                  href="https://indocia.in"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-white transition-opacity hover:opacity-80"
-                >
-                  Indocia
-                </a>
-              </p>
-
-              <p className="mt-2 text-[10px] text-white/50">
-                © {new Date().getFullYear()} Indocia · All rights reserved
-              </p>
-            </div>
-          </footer>
-
-          {/* =====================================================
           NO SCROLLBAR
       ===================================================== */}
 
@@ -1264,6 +1141,122 @@ export default function StorefrontPage() {
           </Link>
         </motion.div>
       )}
+      {/* =====================================================
+          FOOTER
+      ===================================================== */}
+
+      <footer className="border-t bg-white/60 pt-10">
+        <div className="container mx-auto grid gap-6 px-4 text-sm text-muted-foreground md:grid-cols-3">
+          {/* BUSINESS */}
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              {t.name}
+            </h3>
+
+            <p className="mt-2 text-sm">{t.tagline}</p>
+
+            {t.address && (
+              <p className="mt-3 flex items-center gap-2">
+                <MapPin className="h-4 w-4" />
+                {t.address}
+              </p>
+            )}
+          </div>
+
+          {/* CONTACT */}
+          <div>
+            <h3 className="text-base font-semibold text-foreground">Contact</h3>
+
+            <div className="mt-3 space-y-2">
+              {t.whatsappNumber && (
+                <a
+                  href={`https://wa.me/${t.whatsappNumber}`}
+                  className="flex items-center gap-2 hover:underline"
+                >
+                  <Phone className="h-4 w-4" />
+                  WhatsApp: {t.whatsappNumber}
+                </a>
+              )}
+
+              {t.phone && (
+                <div className="flex items-center gap-2">
+                  <Phone className="h-4 w-4" />
+
+                  <Link href={`tel:+91-${t.phone}`}>+91-{t.phone}</Link>
+                </div>
+              )}
+
+              {t.email && (
+                <a
+                  href={`mailto:${t.email}`}
+                  className="flex items-center gap-2 hover:underline"
+                >
+                  <span className="grid h-4 w-4 place-items-center">📧</span>
+
+                  {t.email}
+                </a>
+              )}
+            </div>
+          </div>
+
+          {/* SOCIAL */}
+          <div>
+            <h3 className="text-base font-semibold text-foreground">Follow</h3>
+
+            <div className="mt-3 space-y-2">
+              {t.socialLinks?.instagram && (
+                <a
+                  href={t.socialLinks.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 hover:underline"
+                >
+                  <Instagram className="h-4 w-4" />
+                  Instagram
+                </a>
+              )}
+
+              {t.socialLinks?.facebook && (
+                <a
+                  href={t.socialLinks.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 hover:underline"
+                >
+                  <Facebook className="h-4 w-4" />
+                  Facebook
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* POWERED BY */}
+        <div
+          className="mt-8 border-t border-white/20 px-4 py-5 text-center"
+          style={{
+            backgroundColor: t.primaryColor,
+          }}
+        >
+          <p className="text-xs text-white/80">
+            🇮🇳 Made with <span className="text-red-300">❤️</span> in India
+            <span className="mx-2 text-white/30">·</span>
+            Powered by{" "}
+            <a
+              href="https://indocia.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-white transition-opacity hover:opacity-80"
+            >
+              Indocia
+            </a>
+          </p>
+
+          <p className="mt-2 text-[10px] text-white/50">
+            © {new Date().getFullYear()} Indocia · All rights reserved
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1380,47 +1380,6 @@ export default function MenuMode({
           dietary requirements.
         </p>
       </div>
-
-      {/* =====================================================
-          SITE FOOTER
-      ===================================================== */}
-
-      <footer
-        className={[
-          "border-t border-[#cdbda5]",
-          "bg-[#e8ddcb]",
-          "px-[clamp(10px,1.5vw,16px)]",
-          "py-[clamp(12px,1.7vw,22px)]",
-          "text-center",
-        ].join(" ")}
-      >
-        <p
-          className={[
-            "font-serif font-bold text-neutral-800",
-            "text-[clamp(12px,1.2vw,16px)]",
-          ].join(" ")}
-        >
-          {t?.name}
-        </p>
-
-        <p
-          className={[
-            "mt-1 text-neutral-500",
-            "text-[clamp(7px,0.65vw,10px)]",
-          ].join(" ")}
-        >
-          🇮🇳 Made with ❤️ in India
-        </p>
-
-        <p
-          className={[
-            "mt-0.5 text-neutral-400",
-            "text-[clamp(6px,0.55vw,8px)]",
-          ].join(" ")}
-        >
-          Powered by Indocia
-        </p>
-      </footer>
     </div>
   );
 }
