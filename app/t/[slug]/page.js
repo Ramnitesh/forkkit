@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
@@ -57,6 +57,7 @@ const getDiscountPercent = (product) => {
 
 export default function StorefrontPage() {
   const { slug } = useParams();
+  const searchParams = useSearchParams();
 
   const [data, setData] = useState(null);
   const [q, setQ] = useState("");
@@ -75,6 +76,23 @@ export default function StorefrontPage() {
   // =========================================================
   // LOAD STOREFRONT
   // =========================================================
+  useEffect(() => {
+    const urlMode = new URLSearchParams(window.location.search).get("mode");
+
+    if (urlMode === "menu") {
+      setStorefrontMode("menu");
+      sessionStorage.setItem("indocia-storefront-mode", "menu");
+      return;
+    }
+
+    const savedMode = sessionStorage.getItem("indocia-storefront-mode");
+
+    if (savedMode === "menu") {
+      setStorefrontMode("menu");
+    } else {
+      setStorefrontMode("web");
+    }
+  }, []);
 
   useEffect(() => {
     if (!slug) return;
@@ -245,9 +263,22 @@ export default function StorefrontPage() {
         {/* MODE SWITCH */}
         <button
           type="button"
-          onClick={() =>
-            setStorefrontMode((prev) => (prev === "web" ? "menu" : "web"))
-          }
+          onClick={() => {
+            const nextMode = storefrontMode === "web" ? "menu" : "web";
+
+            setStorefrontMode(nextMode);
+            sessionStorage.setItem("indocia-storefront-mode", nextMode);
+
+            const url = new URL(window.location.href);
+
+            if (nextMode === "menu") {
+              url.searchParams.set("mode", "menu");
+            } else {
+              url.searchParams.delete("mode");
+            }
+
+            window.history.replaceState({}, "", url.toString());
+          }}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-lg transition-transform hover:scale-105 active:scale-95"
           aria-label={
             storefrontMode === "web" ? "Open menu view" : "Open web view"
@@ -288,6 +319,7 @@ export default function StorefrontPage() {
         <MenuMode
           data={data}
           slug={slug}
+          storefrontMode={storefrontMode}
           q={q}
           setQ={setQ}
           activeCat={activeCat}
@@ -1047,53 +1079,6 @@ export default function StorefrontPage() {
           </div>
 
           {/* =====================================================
-          CART BAR
-      ===================================================== */}
-
-          {totalItems > 0 && (
-            <motion.div
-              initial={{
-                y: 100,
-              }}
-              animate={{
-                y: 0,
-              }}
-              className="fixed bottom-4 left-4 right-4 z-30 md:left-1/2 md:w-96 md:-translate-x-1/2"
-            >
-              <Link
-                href={getTenantUrl(slug, "/cart")}
-                onClick={() => {
-                  const orderStorageKey = slug
-                    ? `indocia-order-success-${String(slug)}`
-                    : null;
-
-                  if (orderStorageKey) {
-                    localStorage.removeItem(orderStorageKey);
-                  }
-                }}
-              >
-                <div
-                  className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 text-white shadow-2xl"
-                  style={{
-                    background: t.primaryColor,
-                  }}
-                >
-                  <div className="flex items-center gap-2">
-                    <ShoppingBag className="h-5 w-5" />
-
-                    <span className="font-semibold">
-                      {totalItems} item
-                      {totalItems !== 1 ? "s" : ""}
-                    </span>
-                  </div>
-
-                  <div className="font-bold">View cart →</div>
-                </div>
-              </Link>
-            </motion.div>
-          )}
-
-          {/* =====================================================
           FOOTER
       ===================================================== */}
 
@@ -1231,6 +1216,53 @@ export default function StorefrontPage() {
         }
       `}</style>
         </>
+      )}
+
+      {/* =====================================================
+          CART BAR
+      ===================================================== */}
+
+      {totalItems > 0 && (
+        <motion.div
+          initial={{
+            y: 100,
+          }}
+          animate={{
+            y: 0,
+          }}
+          className="fixed bottom-4 left-4 right-4 z-30 md:left-1/2 md:w-96 md:-translate-x-1/2"
+        >
+          <Link
+            href={getTenantUrl(slug, "/cart")}
+            onClick={() => {
+              const orderStorageKey = slug
+                ? `indocia-order-success-${String(slug)}`
+                : null;
+
+              if (orderStorageKey) {
+                localStorage.removeItem(orderStorageKey);
+              }
+            }}
+          >
+            <div
+              className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 text-white shadow-2xl"
+              style={{
+                background: t.primaryColor,
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="h-5 w-5" />
+
+                <span className="font-semibold">
+                  {totalItems} item
+                  {totalItems !== 1 ? "s" : ""}
+                </span>
+              </div>
+
+              <div className="font-bold">View cart →</div>
+            </div>
+          </Link>
+        </motion.div>
       )}
     </div>
   );

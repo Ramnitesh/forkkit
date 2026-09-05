@@ -155,10 +155,10 @@ function CategorySection({
             "-translate-y-1/2",
             "w-[72%]",
             "max-w-[240px]",
-            "bg-[#ead9ca]",
             "opacity-90",
           ].join(" ")}
           style={{
+            background: t?.accentColor || "#ead9ca",
             clipPath: "polygon(0 8%, 92% 0, 100% 48%, 91% 90%, 3% 100%)",
           }}
         />
@@ -436,12 +436,10 @@ function CategorySection({
 export default function MenuMode({
   data,
   slug,
+  storefrontMode,
   q,
-  setQ,
-  activeCat,
   setActiveCat,
   dietFilter,
-  setDietFilter,
   items,
   cartCounts,
   quickAdd,
@@ -810,28 +808,6 @@ export default function MenuMode({
   };
 
   /* =========================================================
-     JUMP TO CATEGORY
-  ========================================================= */
-
-  const jumpToCategory = (categoryId) => {
-    const pageIndex = pages.findIndex((page) => {
-      const allCategories = [...(page.left || []), ...(page.right || [])];
-
-      return allCategories.some(
-        (category) => String(category.id) === String(categoryId),
-      );
-    });
-
-    if (pageIndex === -1) {
-      return;
-    }
-
-    setActiveCat(categoryId);
-
-    scrollToPage(pageIndex, true);
-  };
-
-  /* =========================================================
      KEEP PAGE INDEX VALID
   ========================================================= */
 
@@ -1095,13 +1071,28 @@ export default function MenuMode({
                             "gap-[clamp(4px,0.6vw,8px)]",
                           ].join(" ")}
                         >
-                          <div className="h-px flex-1 bg-[#d4c4ae]" />
+                          <div
+                            className="h-px flex-1"
+                            style={{
+                              background: t?.accentColor || "#d4c4ae",
+                            }}
+                          />
 
-                          <span className="text-[clamp(6px,0.6vw,9px)] text-[#b5a38c]">
+                          <span
+                            style={{
+                              color: t?.accentColor || "#d4c4ae",
+                            }}
+                            className="text-[clamp(6px,0.6vw,9px)]"
+                          >
                             ✦
                           </span>
 
-                          <div className="h-px flex-1 bg-[#d4c4ae]" />
+                          <div
+                            className="h-px flex-1"
+                            style={{
+                              background: t?.accentColor || "#d4c4ae",
+                            }}
+                          />
                         </div>
                       </div>
 
@@ -1221,7 +1212,7 @@ export default function MenuMode({
                           "text-[clamp(7px,0.65vw,10px)]",
                         ].join(" ")}
                       >
-                        Made with love ❤️
+                        {t?.tagline || "Made with love ❤️"}
                       </div>
                     </div>
                   </div>
