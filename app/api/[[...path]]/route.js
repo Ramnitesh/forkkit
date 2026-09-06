@@ -2320,7 +2320,8 @@ async function route(request, method, segments) {
           name,
           "primaryColor",
           "accentColor",
-          slug
+          slug,
+          template
         FROM tenants
         WHERE slug=$1
       `,
@@ -2373,6 +2374,7 @@ async function route(request, method, segments) {
           primaryColor: tenant.primaryColor,
           accentColor: tenant.accentColor,
           slug: tenant.slug,
+          template: tenant.template,
         },
       },
       60,
@@ -2514,7 +2516,9 @@ async function route(request, method, segments) {
         ? "Delivery"
         : mode === "dine-in"
           ? "Dine-in"
-          : "Pickup";
+          : mode === "appointment"
+            ? "Appointment"
+            : "Pickup";
 
     const modeIcon =
       mode === "delivery" ? "🚚" : mode === "dine-in" ? "🍽️" : "🏪";

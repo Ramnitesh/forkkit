@@ -366,7 +366,7 @@ export default function ProductDetail() {
                   VEG / NON VEG
               ================================================= */}
 
-              {diet !== "all" && (
+              {diet !== "all" && data?.tenant?.template !== "salon" && (
                 <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-1 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
                   <SquareDot
                     className={`h-5 w-5 stroke-[4] ${

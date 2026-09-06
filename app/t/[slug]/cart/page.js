@@ -30,6 +30,24 @@ import { getCurrentLocation } from "@/lib/utils";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
+const detectServiceType = (item) => {
+  if (item?.serviceType) {
+    return String(item.serviceType).toLowerCase();
+  }
+
+  const text = `${item?.name || ""} ${item?.description || ""}`.toLowerCase();
+
+  if (/\bmen\b|\bmen's\b|\bmens\b|\bgents\b|\bmale\b/.test(text)) {
+    return "men";
+  }
+
+  if (/\bwomen\b|\bwomen's\b|\bwomens\b|\bladies\b|\bfemale\b/.test(text)) {
+    return "women";
+  }
+
+  return "all";
+};
+
 export default function CartPage() {
   const { slug } = useParams();
 
@@ -53,44 +71,82 @@ export default function CartPage() {
   const [placing, setPlacing] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
-
-  // =========================================================
-  // ORDER SUCCESS STATE
-  // =========================================================
-
   const [orderSuccess, setOrderSuccess] = useState(null);
 
-  // =========================================================
-  // STORAGE KEY
-  //
-  // Each tenant gets its own saved order summary.
-  // Example:
-  // indocia-order-success-sodhi
-  // =========================================================
+  const isSalon = tenant?.template === "salon";
+
+  const orderConfig = isSalon
+    ? {
+        modes: ["appointment"],
+        defaultMode: "appointment",
+        labels: {
+          appointment: "Appointment",
+        },
+        icons: {
+          appointment: "📅",
+        },
+        showDelivery: false,
+        showTable: false,
+        showDeliveryFee: false,
+        showAddress: false,
+        submitLabel: "Book appointment via WhatsApp",
+      }
+    : {
+        modes: ["pickup", "delivery", "dine-in"],
+        defaultMode: "pickup",
+        labels: {
+          pickup: "Pickup",
+          delivery: "Delivery",
+          "dine-in": "Dine-in",
+        },
+        icons: {
+          pickup: "🏪",
+          delivery: "🚚",
+          "dine-in": "🍽️",
+        },
+        showDelivery: true,
+        showTable: true,
+        showDeliveryFee: true,
+        showAddress: true,
+        submitLabel: "Place order via WhatsApp",
+      };
 
   const orderStorageKey = slug ? `indocia-order-success-${String(slug)}` : null;
-
-  // =========================================================
-  // LOAD TENANT
-  // =========================================================
 
   useEffect(() => {
     if (!slug) return;
 
-    fetch(`/api/tenant/${slug}`)
-      .then((r) => r.json())
-      .then((d) => setTenantData(d.tenant))
-      .catch(() => {
+    const loadTenant = async () => {
+      try {
+        const response = await fetch(`/api/tenant/${slug}`, {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data?.tenant) {
+          throw new Error(data?.error || "Tenant not found");
+        }
+
+        setTenantData(data.tenant);
+      } catch (error) {
+        console.error("Error fetching tenant data:", error);
         toast.error("Failed to load store");
-      });
+      }
+    };
+
+    loadTenant();
   }, [slug]);
 
-  // =========================================================
-  // RESTORE ORDER SUMMARY AFTER PAGE REFRESH
-  // =========================================================
+  useEffect(() => {
+    if (!tenant) return;
+
+    setMode(orderConfig.defaultMode);
+  }, [tenant]);
 
   useEffect(() => {
-    if (!orderStorageKey) return;
+    if (!orderStorageKey || !tenant) return;
 
     try {
       const saved = localStorage.getItem(orderStorageKey);
@@ -102,8 +158,9 @@ export default function CartPage() {
       if (parsed?.order) {
         setOrderSuccess(parsed);
 
-        // Restore the mode/form that belonged to this order
-        if (parsed.mode) {
+        if (isSalon) {
+          setMode("appointment");
+        } else if (parsed.mode) {
           setMode(parsed.mode);
         }
 
@@ -114,19 +171,11 @@ export default function CartPage() {
     } catch (error) {
       console.error("Failed to restore order summary:", error);
 
-      // Remove corrupted data so it doesn't keep causing errors
       try {
         localStorage.removeItem(orderStorageKey);
       } catch {}
     }
-  }, [orderStorageKey]);
-
-  // =========================================================
-  // SAVE ORDER SUMMARY WHEN IT CHANGES
-  //
-  // This makes sure the summary remains available even after
-  // a browser refresh.
-  // =========================================================
+  }, [orderStorageKey, tenant, isSalon]);
 
   useEffect(() => {
     if (!orderStorageKey || !orderSuccess) return;
@@ -136,26 +185,22 @@ export default function CartPage() {
         orderStorageKey,
         JSON.stringify({
           ...orderSuccess,
-          mode,
+          mode: isSalon ? "appointment" : mode,
           form,
         }),
       );
     } catch (error) {
       console.error("Failed to save order summary:", error);
     }
-  }, [orderSuccess, mode, form, orderStorageKey]);
-
-  // =========================================================
-  // CLEAR SAVED ORDER SUMMARY
-  // =========================================================
+  }, [orderSuccess, mode, form, orderStorageKey, isSalon]);
 
   const clearSavedOrderSummary = () => {
-    if (!orderStorageKey) return;
-
-    try {
-      localStorage.removeItem(orderStorageKey);
-    } catch (error) {
-      console.error("Failed to clear saved order summary:", error);
+    if (orderStorageKey) {
+      try {
+        localStorage.removeItem(orderStorageKey);
+      } catch (error) {
+        console.error("Failed to clear order summary:", error);
+      }
     }
 
     setOrderSuccess(null);
@@ -171,7 +216,7 @@ export default function CartPage() {
       googleMapsUrl: "",
     });
 
-    setMode("pickup");
+    setMode(orderConfig.defaultMode);
   };
 
   const handleGetCurrentLocation = async () => {
@@ -180,11 +225,11 @@ export default function CartPage() {
 
       const location = await getCurrentLocation();
 
-      setForm({
-        ...form,
+      setForm((prev) => ({
+        ...prev,
         address: location.address,
         googleMapsUrl: location.googleMapsUrl,
-      });
+      }));
     } catch (error) {
       console.error("Failed to get current location:", error);
     } finally {
@@ -192,30 +237,16 @@ export default function CartPage() {
     }
   };
 
-  // =========================================================
-  // LOADING
-  // =========================================================
-
   if (!tenant) {
     return <LoadingScreen title="Loading cart..." subtitle="Verifying order" />;
   }
 
-  /*
-   * =========================================================
-   * ORDER SUCCESS / SUMMARY SCREEN
-   * =========================================================
-   */
-
   if (orderSuccess) {
     const order = orderSuccess.order;
 
-    // Use the saved mode/form from the order if available.
-    // This is important after a page refresh.
-    const successMode = orderSuccess.mode || mode;
+    const successMode = isSalon ? "appointment" : orderSuccess.mode || mode;
 
     const successForm = orderSuccess.form || form;
-
-    const orderId = order?.id || order?.orderId || orderSuccess.orderId || null;
 
     const orderItems = order?.items?.length > 0 ? order.items : [];
 
@@ -229,7 +260,9 @@ export default function CartPage() {
 
     const orderDeliveryFee =
       order?.deliveryFee ??
-      (successMode === "delivery" ? tenant.deliveryFee || 0 : 0);
+      (!isSalon && successMode === "delivery"
+        ? Number(tenant.deliveryFee || 0)
+        : 0);
 
     const orderTotal =
       order?.total ?? orderSubtotal + Number(orderDeliveryFee || 0);
@@ -256,14 +289,10 @@ export default function CartPage() {
             }}
           >
             <Card className="overflow-hidden">
-              {/* =================================================
-                  SUCCESS HEADER
-              ================================================= */}
-
               <div
                 className="px-6 py-10 text-center text-white sm:px-10"
                 style={{
-                  background: `linear-gradient(135deg, ${"#0c9a40"}, ${"#48c268"})`,
+                  background: "linear-gradient(135deg, #0c9a40, #48c268)",
                 }}
               >
                 <motion.div
@@ -285,21 +314,22 @@ export default function CartPage() {
                   <CircleCheckBig className="h-11 w-11 text-white" />
                 </motion.div>
 
-                <h1 className="mt-5 text-3xl font-black">Order Created! 🎉</h1>
+                <h1 className="mt-5 text-3xl font-black">
+                  {isSalon ? "Appointment Created! 🎉" : "Order Created! 🎉"}
+                </h1>
 
                 <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/90">
-                  Your order has been created successfully. WhatsApp has been
-                  opened so you can send your order directly to the store.
+                  {isSalon
+                    ? "Your appointment request has been created successfully. WhatsApp has been opened so you can confirm your appointment directly with the salon."
+                    : "Your order has been created successfully. WhatsApp has been opened so you can send your order directly to the store."}
                 </p>
               </div>
 
-              {/* =================================================
-                  ORDER SUMMARY
-              ================================================= */}
-
               <div className="p-5 sm:p-6">
                 <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-bold">Your order</h2>
+                  <h2 className="text-lg font-bold">
+                    {isSalon ? "Your appointment" : "Your order"}
+                  </h2>
 
                   <span
                     className="rounded-full px-3 py-1 text-xs font-semibold"
@@ -308,25 +338,21 @@ export default function CartPage() {
                       color: tenant.primaryColor || "#f97316",
                     }}
                   >
-                    {successMode === "delivery"
-                      ? "🚚 Delivery"
-                      : successMode === "dine-in"
-                        ? "🍽️ Dine-in"
-                        : "🏪 Pickup"}
+                    {isSalon
+                      ? "📅 Appointment"
+                      : successMode === "delivery"
+                        ? "🚚 Delivery"
+                        : successMode === "dine-in"
+                          ? "🍽️ Dine-in"
+                          : "🏪 Pickup"}
                   </span>
                 </div>
-
-                {/* =================================================
-                    ITEMS
-                ================================================= */}
 
                 <div className="space-y-4">
                   {orderItems.length > 0 ? (
                     orderItems.map((item, index) => (
                       <div
-                        key={`${
-                          item.productId || item.name || "item"
-                        }-${index}`}
+                        key={`${item.productId || item.name || "item"}-${index}`}
                         className="flex items-start justify-between gap-4"
                       >
                         <div className="min-w-0">
@@ -346,7 +372,7 @@ export default function CartPage() {
                             </div>
                           )}
 
-                          {item.cakeMessage && (
+                          {item.cakeMessage && !isSalon && (
                             <div className="mt-0.5 text-xs italic text-muted-foreground">
                               “{item.cakeMessage}”
                             </div>
@@ -362,33 +388,35 @@ export default function CartPage() {
                     ))
                   ) : (
                     <div className="rounded-xl bg-slate-50 p-4 text-center text-sm text-muted-foreground">
-                      Your order items have been successfully added.
+                      {isSalon
+                        ? "Your appointment services have been successfully added."
+                        : "Your order items have been successfully added."}
                     </div>
                   )}
                 </div>
 
-                {/* =================================================
-                    TOTALS
-                ================================================= */}
-
                 <div className="mt-6 space-y-2 border-t pt-4 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
+                    <span className="text-muted-foreground">
+                      {isSalon ? "Services" : "Subtotal"}
+                    </span>
 
                     <span>{inr(orderSubtotal)}</span>
                   </div>
 
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      {successMode === "delivery"
-                        ? "Delivery"
-                        : successMode === "dine-in"
-                          ? "Dine-in"
-                          : "Pickup"}
-                    </span>
+                  {!isSalon && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">
+                        {successMode === "delivery"
+                          ? "Delivery"
+                          : successMode === "dine-in"
+                            ? "Dine-in"
+                            : "Pickup"}
+                      </span>
 
-                    <span>{inr(orderDeliveryFee)}</span>
-                  </div>
+                      <span>{inr(orderDeliveryFee)}</span>
+                    </div>
+                  )}
 
                   <div className="flex justify-between border-t pt-3 text-base font-black">
                     <span>Total</span>
@@ -397,14 +425,22 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                {/* =================================================
-                    CUSTOMER / ORDER DETAILS
-                ================================================= */}
-
                 <div className="mt-6 rounded-xl bg-slate-50 p-4">
-                  <h3 className="mb-3 text-sm font-bold">Order details</h3>
+                  <h3 className="mb-3 text-sm font-bold">
+                    {isSalon ? "Appointment details" : "Order details"}
+                  </h3>
 
                   <div className="space-y-2 text-sm">
+                    {successForm.name && (
+                      <div className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Name</span>
+
+                        <span className="max-w-[65%] text-right font-medium">
+                          {successForm.name}
+                        </span>
+                      </div>
+                    )}
+
                     {successForm.phone && (
                       <div className="flex justify-between gap-4">
                         <span className="text-muted-foreground">Phone</span>
@@ -413,31 +449,37 @@ export default function CartPage() {
                       </div>
                     )}
 
-                    {successMode === "delivery" && successForm.address && (
-                      <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Address</span>
+                    {!isSalon &&
+                      successMode === "delivery" &&
+                      successForm.address && (
+                        <div className="flex justify-between gap-4">
+                          <span className="text-muted-foreground">Address</span>
 
-                        <span className="max-w-[65%] text-right font-medium">
-                          {successForm.address}
-                        </span>
-                      </div>
-                    )}
+                          <span className="max-w-[65%] text-right font-medium">
+                            {successForm.address}
+                          </span>
+                        </div>
+                      )}
 
-                    {successMode === "dine-in" && successForm.tableNumber && (
-                      <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          Table number
-                        </span>
+                    {!isSalon &&
+                      successMode === "dine-in" &&
+                      successForm.tableNumber && (
+                        <div className="flex justify-between gap-4">
+                          <span className="text-muted-foreground">
+                            Table number
+                          </span>
 
-                        <span className="font-medium">
-                          {successForm.tableNumber}
-                        </span>
-                      </div>
-                    )}
+                          <span className="font-medium">
+                            {successForm.tableNumber}
+                          </span>
+                        </div>
+                      )}
 
                     {successForm.scheduledAt && (
                       <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Scheduled</span>
+                        <span className="text-muted-foreground">
+                          {isSalon ? "Appointment" : "Scheduled"}
+                        </span>
 
                         <span className="max-w-[65%] text-right font-medium">
                           {new Date(successForm.scheduledAt).toLocaleString(
@@ -459,10 +501,6 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                {/* =================================================
-                    WHATSAPP AGAIN
-                ================================================= */}
-
                 {orderSuccess.whatsappUrl && (
                   <Button
                     onClick={() => {
@@ -481,19 +519,14 @@ export default function CartPage() {
                 )}
 
                 <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">
-                  Please send the WhatsApp message to confirm your order with
-                  the store.
+                  {isSalon
+                    ? "Please send the WhatsApp message to confirm your appointment with the salon."
+                    : "Please send the WhatsApp message to confirm your order with the store."}
                 </p>
-
-                {/* =================================================
-                    CONTINUE SHOPPING
-                ================================================= */}
 
                 <Link
                   href={getTenantUrl(slug, "/")}
-                  onClick={() => {
-                    clearSavedOrderSummary();
-                  }}
+                  onClick={clearSavedOrderSummary}
                   className="mt-4 block"
                 >
                   <Button
@@ -505,19 +538,15 @@ export default function CartPage() {
                     }}
                   >
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Continue shopping
+                    {isSalon ? "Back to salon" : "Continue shopping"}
                   </Button>
                 </Link>
               </div>
             </Card>
 
-            {/* =================================================
-                THANK YOU
-            ================================================= */}
-
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
-                Thank you for ordering from{" "}
+                Thank you for choosing{" "}
                 <span className="font-semibold text-foreground">
                   {tenant.name}
                 </span>{" "}
@@ -530,29 +559,22 @@ export default function CartPage() {
     );
   }
 
-  /*
-   * =========================================================
-   * CART CALCULATIONS
-   * =========================================================
-   */
+  const subtotal = items.reduce(
+    (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0),
+    0,
+  );
 
-  const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0);
-
-  const deliveryFee = mode === "delivery" ? tenant.deliveryFee || 0 : 0;
+  const deliveryFee =
+    !isSalon && mode === "delivery" ? Number(tenant.deliveryFee || 0) : 0;
 
   const total = subtotal + deliveryFee;
 
-  const belowMin = subtotal < (tenant.minOrder || 0) && mode === "delivery";
-
-  /*
-   * =========================================================
-   * PLACE ORDER
-   * =========================================================
-   */
+  const belowMin =
+    !isSalon && mode === "delivery" && subtotal < Number(tenant.minOrder || 0);
 
   const placeOrder = async () => {
     if (!items.length) {
-      return toast.error("Cart is empty");
+      return toast.error(isSalon ? "No services selected" : "Cart is empty");
     }
 
     if (!form.phone) {
@@ -563,12 +585,20 @@ export default function CartPage() {
       return toast.error("Please enter a valid 10 digit phone number");
     }
 
-    if (mode === "delivery" && !form.address) {
+    if (!isSalon && mode === "delivery" && !form.address) {
       return toast.error("Delivery address is required");
     }
 
-    if (mode === "dine-in" && !form.tableNumber) {
+    if (!isSalon && mode === "dine-in" && !form.tableNumber) {
       return toast.error("Table number is required");
+    }
+
+    if (!form.scheduledAt) {
+      return toast.error(
+        isSalon
+          ? "Appointment date and time is required"
+          : "Scheduled date and time is required",
+      );
     }
 
     if (belowMin) {
@@ -578,31 +608,33 @@ export default function CartPage() {
     setPlacing(true);
 
     try {
+      const checkoutMode = isSalon ? "appointment" : mode;
+
       const res = await fetch("/api/checkout", {
         method: "POST",
-
         headers: {
           "Content-Type": "application/json",
         },
-
         body: JSON.stringify({
           tenantSlug: slug,
 
           customer: {
             name: form.name,
             phone: form.phone,
-            address: form.address,
-            tableNumber: mode === "dine-in" ? form.tableNumber : "",
-            googleMapsUrl: form.googleMapsUrl || "",
+            address: isSalon ? "" : form.address,
+            tableNumber: !isSalon && mode === "dine-in" ? form.tableNumber : "",
+            googleMapsUrl: isSalon ? "" : form.googleMapsUrl || "",
           },
 
-          mode,
+          mode: checkoutMode,
 
           scheduledAt: form.scheduledAt,
           occasion: form.occasion,
           notes: form.notes,
 
-          cakeMessage: items.find((i) => i.cakeMessage)?.cakeMessage || null,
+          cakeMessage: isSalon
+            ? null
+            : items.find((i) => i.cakeMessage)?.cakeMessage || null,
 
           items: items.map((i) => ({
             productId: i.productId,
@@ -611,7 +643,11 @@ export default function CartPage() {
             unitPrice: i.unitPrice,
             variantLabel: i.variantLabel,
             addons: i.addons,
-            cakeMessage: i.cakeMessage,
+            cakeMessage: isSalon ? null : i.cakeMessage,
+            diet: isSalon ? undefined : i.diet,
+            serviceType: isSalon
+              ? i.serviceType || detectServiceType(i)
+              : undefined,
           })),
         }),
       });
@@ -621,12 +657,6 @@ export default function CartPage() {
       if (!res.ok) {
         throw new Error(data.error || "Failed to create order");
       }
-
-      /*
-       * =====================================================
-       * BUILD ORDER SUMMARY
-       * =====================================================
-       */
 
       const createdOrder = {
         ...(data.order || {}),
@@ -640,7 +670,10 @@ export default function CartPage() {
             unitPrice: i.unitPrice,
             variantLabel: i.variantLabel,
             addons: i.addons,
-            cakeMessage: i.cakeMessage,
+            cakeMessage: isSalon ? null : i.cakeMessage,
+            serviceType: isSalon
+              ? i.serviceType || detectServiceType(i)
+              : undefined,
           })),
 
         subtotal: data.order?.subtotal ?? subtotal,
@@ -652,16 +685,6 @@ export default function CartPage() {
         id: data.order?.id || data.orderId || data.id || null,
       };
 
-      /*
-       * =====================================================
-       * CREATE COMPLETE SUCCESS OBJECT
-       *
-       * IMPORTANT:
-       * We store mode + form together with the order so that
-       * after refresh the exact same summary can be restored.
-       * =====================================================
-       */
-
       const successData = {
         order: createdOrder,
 
@@ -669,22 +692,12 @@ export default function CartPage() {
 
         whatsappUrl: data.whatsappUrl || null,
 
-        mode,
+        mode: checkoutMode,
 
         form: {
           ...form,
         },
       };
-
-      /*
-       * =====================================================
-       * SAVE TO LOCAL STORAGE FIRST
-       *
-       * This is intentionally done BEFORE setOrderSuccess().
-       * Therefore even if the page refreshes immediately after
-       * order creation, the summary is already persisted.
-       * =====================================================
-       */
 
       if (orderStorageKey) {
         try {
@@ -694,51 +707,30 @@ export default function CartPage() {
         }
       }
 
-      /*
-       * =====================================================
-       * SET SUCCESS STATE
-       * =====================================================
-       */
-
       setOrderSuccess(successData);
-
-      /*
-       * =====================================================
-       * CLEAR CART
-       * =====================================================
-       */
 
       clear();
 
-      toast.success("Order created successfully!");
-
-      /*
-       * =====================================================
-       * OPEN WHATSAPP
-       *
-       * This is intentionally done immediately after the
-       * user's button click so browsers are less likely to
-       * block the popup.
-       * =====================================================
-       */
+      toast.success(
+        isSalon
+          ? "Appointment created successfully!"
+          : "Order created successfully!",
+      );
 
       if (data.whatsappUrl) {
         window.open(data.whatsappUrl, "_blank");
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error(error);
 
-      toast.error(e.message || "Failed to create order");
+      toast.error(
+        error.message ||
+          (isSalon ? "Failed to create appointment" : "Failed to create order"),
+      );
     } finally {
       setPlacing(false);
     }
   };
-
-  /*
-   * =========================================================
-   * EMPTY CART
-   * =========================================================
-   */
 
   return (
     <div
@@ -748,23 +740,25 @@ export default function CartPage() {
       }}
     >
       <div className="container mx-auto max-w-5xl px-4 py-6">
-        {/* BACK */}
-
         <Link
           href={getTenantUrl(slug, "/")}
           className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Continue shopping
+          {isSalon ? "Back to salon" : "Continue shopping"}
         </Link>
 
-        <h1 className="mb-6 text-3xl font-black">Your order</h1>
+        <h1 className="mb-6 text-3xl font-black">
+          {isSalon ? "Book your appointment" : "Your order"}
+        </h1>
 
         {items.length === 0 ? (
           <Card className="p-10 text-center">
             <ShoppingBag className="mx-auto h-12 w-12 text-neutral-300" />
 
-            <p className="mt-4 text-muted-foreground">Your cart is empty</p>
+            <p className="mt-4 text-muted-foreground">
+              {isSalon ? "No services selected" : "Your cart is empty"}
+            </p>
 
             <Link href={getTenantUrl(slug, "/")}>
               <Button
@@ -774,16 +768,12 @@ export default function CartPage() {
                   color: "white",
                 }}
               >
-                Browse menu
+                {isSalon ? "Browse services" : "Browse menu"}
               </Button>
             </Link>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-3">
-            {/* =================================================
-                CART ITEMS
-            ================================================= */}
-
             <div className="space-y-3 md:col-span-2">
               {items.map((i) => (
                 <motion.div
@@ -798,8 +788,6 @@ export default function CartPage() {
                   }}
                 >
                   <Card className="flex gap-4 p-4">
-                    {/* IMAGE */}
-
                     <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-neutral-100">
                       {!i.image || imageError ? (
                         <div className="flex h-full w-full items-center justify-center text-3xl">
@@ -814,7 +802,7 @@ export default function CartPage() {
                         />
                       )}
 
-                      {i.diet && i.diet !== "all" && (
+                      {!isSalon && i.diet && i.diet !== "all" && (
                         <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] font-semibold text-slate-900 shadow-sm">
                           <SquareDot
                             className={`h-4 w-4 stroke-[4] ${
@@ -826,8 +814,6 @@ export default function CartPage() {
                         </div>
                       )}
                     </div>
-
-                    {/* DETAILS */}
 
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold">{i.name}</div>
@@ -844,17 +830,16 @@ export default function CartPage() {
                         </div>
                       )}
 
-                      {i.cakeMessage && (
+                      {i.cakeMessage && !isSalon && (
                         <div className="text-xs italic text-muted-foreground">
                           “{i.cakeMessage}”
                         </div>
                       )}
 
                       <div className="mt-2 flex items-center justify-between">
-                        {/* QTY */}
-
                         <div className="flex items-center gap-2 rounded-full border px-2 py-0.5">
                           <button
+                            type="button"
                             onClick={() => updateQty(i.lineId, i.qty - 1)}
                           >
                             <Minus className="h-3.5 w-3.5" />
@@ -865,6 +850,7 @@ export default function CartPage() {
                           </span>
 
                           <button
+                            type="button"
                             onClick={() => updateQty(i.lineId, i.qty + 1)}
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -872,14 +858,13 @@ export default function CartPage() {
                         </div>
 
                         <div className="font-bold">
-                          {inr(i.unitPrice * i.qty)}
+                          {inr(Number(i.unitPrice || 0) * Number(i.qty || 0))}
                         </div>
                       </div>
                     </div>
 
-                    {/* DELETE */}
-
                     <button
+                      type="button"
                       onClick={() => removeItem(i.lineId)}
                       className="self-start text-neutral-400 transition hover:text-red-500"
                     >
@@ -889,22 +874,21 @@ export default function CartPage() {
                 </motion.div>
               ))}
 
-              {/* =================================================
-                  ORDER DETAILS
-              ================================================= */}
-
               <Card className="mt-6 p-5">
-                <h2 className="mb-4 font-bold">Order details</h2>
-
-                {/* MODE */}
+                <h2 className="mb-4 font-bold">
+                  {isSalon ? "Appointment details" : "Order details"}
+                </h2>
 
                 <div className="mb-4 flex gap-2">
-                  {["pickup", "delivery", "dine-in"].map((m) => (
+                  {orderConfig.modes.map((m) => (
                     <button
                       key={m}
+                      type="button"
                       onClick={() => setMode(m)}
-                      className={`flex-1 rounded-lg border-2 py-2 text-sm font-medium capitalize ${
-                        mode === m ? "text-white" : "bg-white"
+                      className={`flex-1 rounded-lg border-2 py-3 text-sm font-semibold transition ${
+                        mode === m
+                          ? "text-white shadow-sm"
+                          : "border-neutral-200 bg-white text-neutral-700"
                       }`}
                       style={
                         mode === m
@@ -915,25 +899,48 @@ export default function CartPage() {
                           : {}
                       }
                     >
-                      {m === "delivery" ? (
-                        <span className="flex flex-col items-center leading-tight">
-                          <span>🚚 Delivery</span>
+                      <span className="flex items-center justify-center gap-2">
+                        <span>{orderConfig.icons[m]}</span>
 
-                          <span className="text-[10px] opacity-80">
-                            (Contact store)
-                          </span>
+                        <span>{orderConfig.labels[m]}</span>
+                      </span>
+
+                      {isSalon && (
+                        <span
+                          className={`mt-0.5 block text-[10px] ${
+                            mode === m
+                              ? "text-white/80"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          Select your preferred time
                         </span>
-                      ) : m === "dine-in" ? (
-                        "🍽️ Dine-in"
-                      ) : (
-                        "🏪 Pickup"
+                      )}
+
+                      {!isSalon && m === "delivery" && (
+                        <span className="mt-0.5 block text-[10px] opacity-80">
+                          Contact store
+                        </span>
                       )}
                     </button>
                   ))}
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {/* PHONE */}
+                  <div>
+                    <Label>Name</Label>
+
+                    <Input
+                      value={form.name}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          name: e.target.value,
+                        }))
+                      }
+                      placeholder="Your name"
+                    />
+                  </div>
 
                   <div>
                     <Label>Phone*</Label>
@@ -944,10 +951,10 @@ export default function CartPage() {
                         const value = e.target.value.replace(/\D/g, "");
 
                         if (value.length <= 10) {
-                          setForm({
-                            ...form,
+                          setForm((prev) => ({
+                            ...prev,
                             phone: value,
-                          });
+                          }));
                         }
                       }}
                       maxLength={10}
@@ -956,27 +963,30 @@ export default function CartPage() {
                     />
                   </div>
 
-                  {/* SCHEDULE */}
-
                   <ScheduledDateTimeField
-                    fieldTitle="Scheduled date/time"
+                    fieldTitle={
+                      isSalon ? "Appointment date/time" : "Scheduled date/time"
+                    }
                     value={form.scheduledAt}
-                    onChange={(v) => setForm({ ...form, scheduledAt: v })}
+                    onChange={(value) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        scheduledAt: value,
+                      }))
+                    }
                   />
 
-                  {/* TABLE */}
-
-                  {mode === "dine-in" && (
+                  {!isSalon && mode === "dine-in" && (
                     <div>
                       <Label>Table Number*</Label>
 
                       <Input
                         value={form.tableNumber}
                         onChange={(e) =>
-                          setForm({
-                            ...form,
+                          setForm((prev) => ({
+                            ...prev,
                             tableNumber: e.target.value,
-                          })
+                          }))
                         }
                         placeholder="e.g. 5"
                         maxLength={10}
@@ -984,9 +994,7 @@ export default function CartPage() {
                     </div>
                   )}
 
-                  {/* ADDRESS */}
-
-                  {mode === "delivery" && (
+                  {!isSalon && mode === "delivery" && (
                     <div className="sm:col-span-2">
                       <Label>Complete Delivery Address*</Label>
 
@@ -994,10 +1002,10 @@ export default function CartPage() {
                         <Textarea
                           value={form.address}
                           onChange={(e) =>
-                            setForm({
-                              ...form,
+                            setForm((prev) => ({
+                              ...prev,
                               address: e.target.value,
-                            })
+                            }))
                           }
                           rows={3}
                           placeholder="Enter complete address with area, city, state and PIN code"
@@ -1026,54 +1034,58 @@ export default function CartPage() {
                     </div>
                   )}
 
-                  {/* NOTES */}
-
                   <div className="sm:col-span-2">
-                    <Label>Special instructions</Label>
+                    <Label>
+                      {isSalon ? "Additional notes" : "Special instructions"}
+                    </Label>
 
                     <Textarea
                       rows={2}
                       value={form.notes}
                       onChange={(e) =>
-                        setForm({
-                          ...form,
+                        setForm((prev) => ({
+                          ...prev,
                           notes: e.target.value,
-                        })
+                        }))
                       }
                       maxLength={100}
-                      placeholder="Any special instructions..."
+                      placeholder={
+                        isSalon
+                          ? "Any preference or special request..."
+                          : "Any special instructions..."
+                      }
                     />
                   </div>
                 </div>
               </Card>
             </div>
 
-            {/* =================================================
-                SUMMARY
-            ================================================= */}
-
             <div>
               <Card className="sticky top-4 p-5">
-                <h2 className="mb-3 font-bold">Summary</h2>
+                <h2 className="mb-3 font-bold">
+                  {isSalon ? "Appointment summary" : "Summary"}
+                </h2>
 
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span>Subtotal</span>
+                    <span>{isSalon ? "Services" : "Subtotal"}</span>
 
                     <span>{inr(subtotal)}</span>
                   </div>
 
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>
-                      {mode === "delivery"
-                        ? "Delivery"
-                        : mode === "dine-in"
-                          ? "Dine-in"
-                          : "Pickup"}
-                    </span>
+                  {!isSalon && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>
+                        {mode === "delivery"
+                          ? "Delivery"
+                          : mode === "dine-in"
+                            ? "Dine-in"
+                            : "Pickup"}
+                      </span>
 
-                    <span>{inr(deliveryFee)}</span>
-                  </div>
+                      <span>{inr(deliveryFee)}</span>
+                    </div>
+                  )}
 
                   <div className="flex justify-between border-t pt-2 text-base font-bold">
                     <span>Total</span>
@@ -1082,21 +1094,17 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                {/* MINIMUM ORDER */}
-
                 {belowMin && (
                   <div className="mt-3 text-xs text-red-600">
                     Minimum order is {inr(tenant.minOrder)}. Add more items.
                   </div>
                 )}
 
-                {/* PREP TIME */}
-
                 <div className="mt-3 text-xs text-muted-foreground">
-                  Estimated ready in ~{tenant.prepTimeMins} min
+                  {isSalon
+                    ? "Choose your preferred appointment date and time."
+                    : `Estimated ready in ~${tenant.prepTimeMins || 0} min`}
                 </div>
-
-                {/* PLACE ORDER */}
 
                 <Button
                   disabled={placing || belowMin}
@@ -1110,18 +1118,24 @@ export default function CartPage() {
                   {placing ? (
                     <>
                       <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      Creating order...
+
+                      {isSalon
+                        ? "Creating appointment..."
+                        : "Creating order..."}
                     </>
                   ) : (
                     <>
                       <MessageCircle className="mr-2 h-5 w-5" />
-                      Place order via WhatsApp
+
+                      {orderConfig.submitLabel}
                     </>
                   )}
                 </Button>
 
                 <p className="mt-2 text-center text-xs text-muted-foreground">
-                  WhatsApp will open automatically after your order is created.
+                  {isSalon
+                    ? "WhatsApp will open automatically after your appointment request is created."
+                    : "WhatsApp will open automatically after your order is created."}
                 </p>
               </Card>
             </div>

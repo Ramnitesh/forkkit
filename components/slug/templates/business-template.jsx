@@ -166,15 +166,77 @@ export default function BusinessTemplate({
 
   const tenantUrl = (path) => getTenantUrl(slug, path);
 
-  const isOpen = () => {
+  /*
+   * ---------------------------------------------------------
+   * BUSINESS HOURS STATUS
+   * ---------------------------------------------------------
+   */
+
+  const getBusinessStatus = () => {
+    const openTime = t.businessHours?.open;
+    const closeTime = t.businessHours?.close;
+
+    if (!openTime || !closeTime) {
+      return {
+        state: "unknown",
+        label: "Check today's hours",
+      };
+    }
+
+    const now = new Date();
+
+    const [openHour, openMinute] = openTime.split(":").map(Number);
+    const [closeHour, closeMinute] = closeTime.split(":").map(Number);
+
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+    const openingMinutes = openHour * 60 + openMinute;
+
+    const closingMinutes = closeHour * 60 + closeMinute;
+
     /*
-     * Do not assume open/closed from missing information.
-     * Existing businessHours is displayed when available.
+     * Handle businesses that close after midnight.
+     * Example: 6:00 PM - 2:00 AM
      */
-    return null;
+    const isOvernight = closingMinutes <= openingMinutes;
+
+    let isOpenNow;
+
+    if (isOvernight) {
+      isOpenNow =
+        currentMinutes >= openingMinutes || currentMinutes < closingMinutes;
+    } else {
+      isOpenNow =
+        currentMinutes >= openingMinutes && currentMinutes < closingMinutes;
+    }
+
+    if (isOpenNow) {
+      return {
+        state: "open",
+        label: `Open now · Closes at ${closeTime}`,
+      };
+    }
+
+    /*
+     * Opens later today
+     */
+    if (!isOvernight && currentMinutes < openingMinutes) {
+      return {
+        state: "closed",
+        label: `Closed now · Opens at ${openTime}`,
+      };
+    }
+
+    /*
+     * Opens tomorrow
+     */
+    return {
+      state: "closed",
+      label: `Closed now · Opens tomorrow at ${openTime}`,
+    };
   };
 
-  const openState = isOpen();
+  const businessStatus = getBusinessStatus();
 
   return (
     <main
@@ -274,16 +336,24 @@ export default function BusinessTemplate({
               {/* INFO */}
 
               <div className="mt-6 flex flex-wrap gap-2">
-                {openState !== null && (
-                  <span className="rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
-                    {openState ? "Open now" : "Closed"}
+                {businessStatus.state === "open" && (
+                  <span className="inline-flex items-center gap-2 rounded-full bg-green-500/20 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
+                    <span className="h-2 w-2 rounded-full bg-green-400" />
+                    {businessStatus.label}
                   </span>
                 )}
 
-                {t.businessHours?.open && t.businessHours?.close && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
+                {businessStatus.state === "closed" && (
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
+                    <span className="h-2 w-2 rounded-full bg-white/60" />
+                    {businessStatus.label}
+                  </span>
+                )}
+
+                {businessStatus.state === "unknown" && (
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
                     <Clock className="h-3.5 w-3.5" />
-                    {t.businessHours.open} - {t.businessHours.close}
+                    {businessStatus.label}
                   </span>
                 )}
 
@@ -371,11 +441,16 @@ export default function BusinessTemplate({
             </div>
 
             <div className="min-w-0">
-              <h3 className="font-bold">Open & ready</h3>
+              <h3 className="font-bold">
+                {businessStatus.state === "open"
+                  ? "Open now"
+                  : businessStatus.state === "closed"
+                    ? "Closed now"
+                    : "Opening hours"}
+              </h3>
+
               <p className="mt-0.5 text-sm leading-5 text-neutral-500">
-                {t.businessHours?.open && t.businessHours?.close
-                  ? `${t.businessHours.open} - ${t.businessHours.close}`
-                  : "Check with us for today's timings."}
+                {businessStatus.label}
               </p>
             </div>
           </div>

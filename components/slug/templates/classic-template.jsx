@@ -45,6 +45,25 @@ const detectDiet = (product) => {
   return "all";
 };
 
+const detectServiceType = (product) => {
+  if (product.serviceType) {
+    return product.serviceType.toLowerCase();
+  }
+
+  const text =
+    `${product.name || ""} ${product.description || ""}`.toLowerCase();
+
+  if (/\bmen\b|\bmen's\b|\bmens\b|\bgents\b|\bmale\b/.test(text)) {
+    return "men";
+  }
+
+  if (/\bwomen\b|\bwomen's\b|\bwomens\b|\bladies\b|\bfemale\b/.test(text)) {
+    return "women";
+  }
+
+  return "all";
+};
+
 const getDiscountPercent = (product) => {
   if (!product.discountPrice || !product.price) return null;
 
@@ -66,15 +85,34 @@ export default function ClassicTemplate({
   removeItem,
   updateQty,
 }) {
-  const t = data.tenant;
+  const t = data?.tenant || {};
+  const isSalon = t.template === "salon";
+
+  const filterConfig = isSalon
+    ? {
+        first: {
+          value: "men",
+          label: "Men",
+        },
+        second: {
+          value: "women",
+          label: "Women",
+        },
+      }
+    : {
+        first: {
+          value: "veg",
+          label: "Veg",
+        },
+        second: {
+          value: "nonveg",
+          label: "Non-Veg",
+        },
+      };
 
   const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
 
   const catRefs = useRef({});
-
-  /* =========================================================
-     FILTER PRODUCTS
-  ========================================================= */
 
   const filtered = {};
 
@@ -91,24 +129,46 @@ export default function ClassicTemplate({
       return;
     }
 
-    const diet = detectDiet(p);
+    if (isSalon) {
+      const serviceType = detectServiceType(p);
 
-    if (dietFilter === "veg" && diet !== "veg") {
-      return;
-    }
+      if (
+        dietFilter === filterConfig.first.value &&
+        serviceType !== filterConfig.first.value &&
+        serviceType !== "all"
+      ) {
+        return;
+      }
 
-    if (dietFilter === "nonveg" && diet !== "nonveg") {
-      return;
+      if (
+        dietFilter === filterConfig.second.value &&
+        serviceType !== filterConfig.second.value &&
+        serviceType !== "all"
+      ) {
+        return;
+      }
+    } else {
+      const diet = detectDiet(p);
+
+      if (
+        dietFilter === filterConfig.first.value &&
+        diet !== filterConfig.first.value
+      ) {
+        return;
+      }
+
+      if (
+        dietFilter === filterConfig.second.value &&
+        diet !== filterConfig.second.value
+      ) {
+        return;
+      }
     }
 
     if (filtered[p.categoryId]) {
       filtered[p.categoryId].push(p);
     }
   });
-
-  /* =========================================================
-     ACTIVE CATEGORY
-  ========================================================= */
 
   const activeCategory =
     activeCat === "all"
@@ -122,10 +182,6 @@ export default function ClassicTemplate({
           name: "All categories",
           icon: "🍽️",
         };
-
-  /* =========================================================
-     CATEGORY SCROLL
-  ========================================================= */
 
   const scrollToCat = (cid) => {
     setActiveCat(cid);
@@ -150,10 +206,6 @@ export default function ClassicTemplate({
 
   return (
     <>
-      {/* =====================================================
-          HERO
-      ===================================================== */}
-
       <div
         className="relative h-64 w-full md:h-80"
         style={{
@@ -222,12 +274,10 @@ export default function ClassicTemplate({
               </span>
             )}
 
-            {/* DIET FILTER */}
-
             <div className="ml-auto shrink-0">
               <div
                 className="
-                  relative flex h-8 w-[118px]
+                  relative flex h-8 w-[138px]
                   items-center
                   overflow-hidden
                   rounded-full
@@ -240,7 +290,7 @@ export default function ClassicTemplate({
                 <div
                   className={`
                     absolute bottom-1 top-1
-                    w-[36px]
+                    w-[42px]
                     rounded-full
                     bg-white
                     shadow-[0_2px_8px_rgba(0,0,0,0.15)]
@@ -248,9 +298,9 @@ export default function ClassicTemplate({
                     ${
                       dietFilter === "all"
                         ? "left-1"
-                        : dietFilter === "veg"
-                          ? "left-[41px]"
-                          : "left-[80px]"
+                        : dietFilter === filterConfig.first.value
+                          ? "left-[48px]"
+                          : "left-[92px]"
                     }
                   `}
                 />
@@ -272,60 +322,102 @@ export default function ClassicTemplate({
                   All
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setDietFilter("veg")}
-                  className="
-                    relative z-10
-                    flex h-full flex-1
-                    items-center justify-center
-                    active:scale-90
-                  "
-                  aria-label="Vegetarian"
-                >
-                  <SquareDot
-                    className={`
-                      h-5 w-5 stroke-[4]
-                      ${
-                        dietFilter === "veg"
-                          ? "text-green-500"
-                          : "text-green-200"
-                      }
-                    `}
-                  />
-                </button>
+                {isSalon ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setDietFilter(filterConfig.first.value)}
+                      className="
+                        relative z-10
+                        flex h-full flex-1
+                        items-center justify-center
+                        text-[10px] font-semibold
+                        active:scale-90
+                      "
+                      style={{
+                        color:
+                          dietFilter === filterConfig.first.value
+                            ? t.primaryColor
+                            : "#737373",
+                      }}
+                    >
+                      {filterConfig.first.label}
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => setDietFilter("nonveg")}
-                  className="
-                    relative z-10
-                    flex h-full flex-1
-                    items-center justify-center
-                    active:scale-90
-                  "
-                  aria-label="Non-vegetarian"
-                >
-                  <SquareDot
-                    className={`
-                      h-5 w-5 stroke-[4]
-                      ${
-                        dietFilter === "nonveg"
-                          ? "text-red-500"
-                          : "text-red-200"
-                      }
-                    `}
-                  />
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => setDietFilter(filterConfig.second.value)}
+                      className="
+                        relative z-10
+                        flex h-full flex-1
+                        items-center justify-center
+                        text-[10px] font-semibold
+                        active:scale-90
+                      "
+                      style={{
+                        color:
+                          dietFilter === filterConfig.second.value
+                            ? t.primaryColor
+                            : "#737373",
+                      }}
+                    >
+                      {filterConfig.second.label}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setDietFilter(filterConfig.first.value)}
+                      className="
+                        relative z-10
+                        flex h-full flex-1
+                        items-center justify-center
+                        active:scale-90
+                      "
+                      aria-label={filterConfig.first.label}
+                    >
+                      <SquareDot
+                        className={`
+                          h-5 w-5 stroke-[4]
+                          ${
+                            dietFilter === filterConfig.first.value
+                              ? "text-green-500"
+                              : "text-green-200"
+                          }
+                        `}
+                      />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDietFilter(filterConfig.second.value)}
+                      className="
+                        relative z-10
+                        flex h-full flex-1
+                        items-center justify-center
+                        active:scale-90
+                      "
+                      aria-label={filterConfig.second.label}
+                    >
+                      <SquareDot
+                        className={`
+                          h-5 w-5 stroke-[4]
+                          ${
+                            dietFilter === filterConfig.second.value
+                              ? "text-red-500"
+                              : "text-red-200"
+                          }
+                        `}
+                      />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
         </div>
       </div>
-
-      {/* =====================================================
-          SEARCH
-      ===================================================== */}
 
       <div className="container relative z-10 mx-auto -mt-6 px-4">
         <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-xl">
@@ -334,20 +426,14 @@ export default function ClassicTemplate({
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search products..."
+            placeholder={isSalon ? "Search services..." : "Search products..."}
             className="border-0 shadow-none focus-visible:ring-0"
           />
         </div>
       </div>
 
-      {/* =====================================================
-          CATEGORY NAVIGATION
-      ===================================================== */}
-
       <div className="sticky top-0 z-20 mt-6 border-b bg-white/90 backdrop-blur">
         <div className="container mx-auto px-4 py-2">
-          {/* MOBILE */}
-
           <div className="relative md:hidden">
             <button
               type="button"
@@ -506,8 +592,6 @@ export default function ClassicTemplate({
             </AnimatePresence>
           </div>
 
-          {/* DESKTOP */}
-
           <div className="hidden items-center gap-2 overflow-x-auto py-1 no-scrollbar md:flex">
             <button
               type="button"
@@ -554,10 +638,6 @@ export default function ClassicTemplate({
         </div>
       </div>
 
-      {/* =====================================================
-          PRODUCTS
-      ===================================================== */}
-
       <div className="container mx-auto px-4 py-8 pb-32">
         {data.categories.map((c) => {
           if (activeCat !== "all" && activeCat !== c.id) {
@@ -587,8 +667,9 @@ export default function ClassicTemplate({
                 <AnimatePresence>
                   {prods.map((p, i) => {
                     const discountPercent = getDiscountPercent(p);
-
-                    const displayDiet = detectDiet(p);
+                    const displayType = isSalon
+                      ? detectServiceType(p)
+                      : detectDiet(p);
 
                     return (
                       <motion.div
@@ -645,7 +726,6 @@ export default function ClassicTemplate({
 
                                         if (fallback) {
                                           fallback.classList.remove("hidden");
-
                                           fallback.classList.add("flex");
                                         }
                                       }}
@@ -670,24 +750,32 @@ export default function ClassicTemplate({
                                 </div>
                               )}
 
-                              <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
-                                <SquareDot
-                                  className={`h-5 w-5 stroke-[4] ${
-                                    displayDiet === "nonveg"
-                                      ? "text-red-500"
-                                      : "text-green-500"
-                                  }`}
-                                />
-                              </div>
-
-                              {p.badges && p.badges !== "" && p.available && (
-                                <span className="absolute bottom-1 left-1 rounded-full bg-amber-500 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-white shadow-sm">
-                                  {p.badges}
-                                </span>
+                              {isSalon ? (
+                                displayType !== "all" && (
+                                  <div className="absolute left-1 top-1 rounded-full bg-white/90 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
+                                    {displayType === "men" ? "Men" : "Women"}
+                                  </div>
+                                )
+                              ) : (
+                                <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
+                                  <SquareDot
+                                    className={`h-5 w-5 stroke-[4] ${
+                                      displayType === "nonveg"
+                                        ? "text-red-500"
+                                        : "text-green-500"
+                                    }`}
+                                  />
+                                </div>
                               )}
-                            </div>
 
-                            {/* DETAILS */}
+                              {p.badges &&
+                                p.badges.length > 0 &&
+                                p.available && (
+                                  <span className="absolute bottom-1 left-1 rounded-full bg-amber-500 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-white shadow-sm">
+                                    {p.badges}
+                                  </span>
+                                )}
+                            </div>
 
                             <div className="flex h-full flex-col justify-center gap-3">
                               <div>
@@ -834,13 +922,8 @@ export default function ClassicTemplate({
         })}
       </div>
 
-      {/* =====================================================
-          FOOTER
-      ===================================================== */}
-
       <footer className="border-t bg-white/60 pt-10">
         <div className="container mx-auto grid gap-6 px-4 text-sm text-muted-foreground md:grid-cols-3">
-          {/* BUSINESS */}
           <div>
             <h3 className="text-base font-semibold text-foreground">
               {t.name}
@@ -856,7 +939,6 @@ export default function ClassicTemplate({
             )}
           </div>
 
-          {/* CONTACT */}
           <div>
             <h3 className="text-base font-semibold text-foreground">Contact</h3>
 
@@ -874,7 +956,6 @@ export default function ClassicTemplate({
               {t.phone && (
                 <div className="flex items-center gap-2">
                   <Phone className="h-4 w-4" />
-
                   <Link href={`tel:+91-${t.phone}`}>+91-{t.phone}</Link>
                 </div>
               )}
@@ -885,14 +966,12 @@ export default function ClassicTemplate({
                   className="flex items-center gap-2 hover:underline"
                 >
                   <span className="grid h-4 w-4 place-items-center">📧</span>
-
                   {t.email}
                 </a>
               )}
             </div>
           </div>
 
-          {/* SOCIAL */}
           <div>
             <h3 className="text-base font-semibold text-foreground">Follow</h3>
 
@@ -923,8 +1002,10 @@ export default function ClassicTemplate({
             </div>
           </div>
         </div>
+
         <IndociaFooter primaryColor={t.primaryColor} />
       </footer>
+
       <style>{`
         .no-scrollbar::-webkit-scrollbar {
           display: none;

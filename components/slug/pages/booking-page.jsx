@@ -14,6 +14,52 @@ import {
 
 import { getTenantUrl } from "@/lib/navigation";
 
+/* =========================================================
+   TIME HELPERS
+========================================================= */
+
+function timeToMinutes(time) {
+  if (!time) return 0;
+
+  const [hours, minutes] = time.split(":").map(Number);
+
+  return hours * 60 + minutes;
+}
+
+function minutesToTime(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+}
+
+function formatTime(time) {
+  if (!time) return "";
+
+  const [hours, minutes] = time.split(":").map(Number);
+
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+
+  return date.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+/* =========================================================
+   COMPONENT
+========================================================= */
+
 export default function BookingPage({
   data,
   slug,
@@ -21,16 +67,9 @@ export default function BookingPage({
 }) {
   const t = data?.tenant || {};
 
-  const isRestaurant =
-    businessType === "restaurant" ||
-    businessType === "bakery" ||
-    businessType === "tiffin";
-
-  const title = isRestaurant ? "Book a Table" : "Book an Appointment";
-
-  const subtitle = isRestaurant
-    ? "Reserve your table and enjoy your visit."
-    : "Choose a convenient time for your appointment.";
+  /* =======================================================
+     FORM STATE
+  ======================================================= */
 
   const [submitted, setSubmitted] = useState(false);
 
@@ -43,6 +82,32 @@ export default function BookingPage({
     notes: "",
   });
 
+  /* =======================================================
+     BUSINESS TYPE
+  ======================================================= */
+
+  const isRestaurant =
+    businessType === "restaurant" ||
+    businessType === "bakery" ||
+    businessType === "tiffin";
+
+  const title = isRestaurant ? "Book a Table" : "Book an Appointment";
+
+  const subtitle = isRestaurant
+    ? "Reserve your table and enjoy your visit."
+    : "Choose a convenient time for your appointment.";
+
+  /* =======================================================
+     BUSINESS HOURS
+  ======================================================= */
+
+  const openingTime = t.businessHours?.open;
+  const closingTime = t.businessHours?.close;
+
+  /* =======================================================
+     UPDATE FIELD
+  ======================================================= */
+
   function updateField(field, value) {
     setForm((current) => ({
       ...current,
@@ -50,18 +115,79 @@ export default function BookingPage({
     }));
   }
 
+  /* =======================================================
+     GENERATE 15 MINUTE TIME SLOTS
+  ======================================================= */
+
+  function generateTimeSlots(selectedDate) {
+    if (!selectedDate || !openingTime || !closingTime) {
+      return [];
+    }
+
+    const openMinutes = timeToMinutes(openingTime);
+    const closeMinutes = timeToMinutes(closingTime);
+
+    const today = getLocalDateString();
+    const isToday = selectedDate === today;
+
+    let startMinutes = openMinutes;
+
+    /*
+     * If booking is for today:
+     * only show future times.
+     */
+    if (isToday) {
+      const now = new Date();
+
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+      /*
+       * Round current time UP to next 15-minute slot.
+       *
+       * Example:
+       * 10:01 -> 10:15
+       * 10:15 -> 10:15
+       * 10:16 -> 10:30
+       */
+      startMinutes = Math.ceil(currentMinutes / 15) * 15;
+
+      startMinutes = Math.max(startMinutes, openMinutes);
+    }
+
+    const slots = [];
+
+    /*
+     * Do not allow booking exactly at closing time.
+     * Last available slot is 15 minutes before closing.
+     */
+    const lastSlot = closeMinutes - 15;
+
+    for (let minutes = startMinutes; minutes <= lastSlot; minutes += 15) {
+      slots.push(minutesToTime(minutes));
+    }
+
+    return slots;
+  }
+
+  /*
+   * IMPORTANT:
+   * form is now initialized BEFORE this is called.
+   */
+  const timeSlots = generateTimeSlots(form.date);
+
+  /* =======================================================
+     SUBMIT
+  ======================================================= */
+
   function handleSubmit(e) {
     e.preventDefault();
 
-    /*
-     * For now this is frontend-ready.
-     *
-     * Later connect this to:
-     * POST /api/tenant/:slug/bookings
-     */
-
     setSubmitted(true);
   }
+
+  /* =======================================================
+     SUCCESS
+  ======================================================= */
 
   if (submitted) {
     return (
@@ -91,7 +217,7 @@ export default function BookingPage({
 
             <div className="flex justify-between rounded-xl bg-neutral-50 p-3">
               <span className="text-neutral-500">Time</span>
-              <b>{form.time}</b>
+              <b>{formatTime(form.time)}</b>
             </div>
 
             {isRestaurant && (
@@ -115,6 +241,10 @@ export default function BookingPage({
       </main>
     );
   }
+
+  /* =======================================================
+     PAGE
+  ======================================================= */
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-10">
@@ -164,8 +294,8 @@ export default function BookingPage({
                 </div>
 
                 <div className="mt-1 text-sm font-bold">
-                  {t.businessHours?.open && t.businessHours?.close
-                    ? `${t.businessHours.open} - ${t.businessHours.close}`
+                  {openingTime && closingTime
+                    ? `${formatTime(openingTime)} - ${formatTime(closingTime)}`
                     : "Contact us for timings"}
                 </div>
               </div>
@@ -236,8 +366,11 @@ export default function BookingPage({
                 required
                 type="date"
                 value={form.date}
-                onChange={(e) => updateField("date", e.target.value)}
-                min={new Date().toISOString().split("T")[0]}
+                onChange={(e) => {
+                  updateField("date", e.target.value);
+                  updateField("time", "");
+                }}
+                min={getLocalDateString()}
                 className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none focus:border-neutral-400"
               />
             </div>
@@ -247,13 +380,34 @@ export default function BookingPage({
             <div>
               <label className="mb-2 block text-sm font-bold">Time</label>
 
-              <input
+              <select
                 required
-                type="time"
                 value={form.time}
                 onChange={(e) => updateField("time", e.target.value)}
-                className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none focus:border-neutral-400"
-              />
+                disabled={!form.date || timeSlots.length === 0}
+                className="h-12 w-full rounded-xl border border-neutral-200 bg-white px-4 outline-none focus:border-neutral-400 disabled:bg-neutral-100 disabled:text-neutral-400"
+              >
+                <option value="">
+                  {!form.date
+                    ? "Select a date first"
+                    : timeSlots.length === 0
+                      ? "No available times"
+                      : "Select a time"}
+                </option>
+
+                {timeSlots.map((time) => (
+                  <option key={time} value={time}>
+                    {formatTime(time)}
+                  </option>
+                ))}
+              </select>
+
+              {openingTime && closingTime && (
+                <p className="mt-1.5 text-xs text-neutral-500">
+                  Available between {formatTime(openingTime)} and{" "}
+                  {formatTime(closingTime)}
+                </p>
+              )}
             </div>
 
             {/* GUESTS */}
