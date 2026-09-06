@@ -9,7 +9,6 @@ import {
   Gift,
   Crown,
 } from "lucide-react";
-import { motion } from "framer-motion";
 
 function ProgressRow({ label, value, total }) {
   const percentage =
@@ -81,24 +80,13 @@ export default function DashboardView({ dashboard }) {
   return (
     <div>
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {cards.map((card, index) => {
+        {cards.map((card) => {
           const Icon = card.icon;
 
           return (
-            <motion.div
+            <div
               key={card.label}
-              initial={{
-                opacity: 0,
-                y: 15,
-              }}
-              animate={{
-                opacity: 1,
-                y: 0,
-              }}
-              transition={{
-                delay: index * 0.05,
-              }}
-              className="bg-white rounded-2xl border border-slate-200 p-5"
+              className="animate-in fade-in slide-in-from-bottom-2 duration-300 bg-white rounded-2xl border border-slate-200 p-5"
             >
               <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
                 <Icon className="h-5 w-5" />
@@ -109,7 +97,7 @@ export default function DashboardView({ dashboard }) {
               </div>
 
               <div className="text-xs text-slate-500 mt-1">{card.label}</div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

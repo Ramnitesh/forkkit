@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { OAuth2Client } from "google-auth-library";
 import { v4 as uuid } from "uuid";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
@@ -12,20 +11,50 @@ import {
   extractToken,
 } from "@/lib/auth";
 import { buildStarter } from "@/lib/templates";
-import { uploadImage, deleteImage, deleteFolder } from "@/lib/cloudinary";
 import { formatDateTime } from "@/lib/utils";
 
 /* =========================================================
    GOOGLE
 ========================================================= */
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+let googleClientPromise;
+
+function getGoogleClient() {
+  googleClientPromise ??= import("google-auth-library").then(
+    ({ OAuth2Client }) => new OAuth2Client(process.env.GOOGLE_CLIENT_ID),
+  );
+
+  return googleClientPromise;
+}
+
+async function uploadImage(...args) {
+  const cloudinary = await import("@/lib/cloudinary");
+  return cloudinary.uploadImage(...args);
+}
+
+async function deleteImage(...args) {
+  const cloudinary = await import("@/lib/cloudinary");
+  return cloudinary.deleteImage(...args);
+}
+
+async function deleteFolder(...args) {
+  const cloudinary = await import("@/lib/cloudinary");
+  return cloudinary.deleteFolder(...args);
+}
 
 /* =========================================================
    RESPONSE HELPERS
 ========================================================= */
 
 const json = (data, status = 200) => NextResponse.json(data, { status });
+
+const publicJson = (data, maxAge = 60) =>
+  NextResponse.json(data, {
+    status: 200,
+    headers: {
+      "Cache-Control": `public, max-age=${maxAge}, stale-while-revalidate=300`,
+    },
+  });
 
 const err = (msg, status = 400) =>
   NextResponse.json({ error: msg }, { status });
@@ -762,7 +791,9 @@ async function route(request, method, segments) {
       let ticket;
 
       try {
-        ticket = await googleClient.verifyIdToken({
+        ticket = await (
+          await getGoogleClient()
+        ).verifyIdToken({
           idToken: credential,
           audience: process.env.GOOGLE_CLIENT_ID,
         });
@@ -2147,9 +2178,12 @@ async function route(request, method, segments) {
       `,
     );
 
-    return json({
-      tenants,
-    });
+    return publicJson(
+      {
+        tenants,
+      },
+      60,
+    );
   }
 
   /* =======================================================
@@ -2234,11 +2268,14 @@ async function route(request, method, segments) {
       [tenant.id],
     );
 
-    return json({
-      tenant,
-      categories,
-      products,
-    });
+    return publicJson(
+      {
+        tenant,
+        categories,
+        products,
+      },
+      60,
+    );
   }
 
   /* =======================================================
@@ -2306,16 +2343,19 @@ async function route(request, method, segments) {
       return err("product not found", 404);
     }
 
-    return json({
-      product,
+    return publicJson(
+      {
+        product,
 
-      tenant: {
-        name: tenant.name,
-        primaryColor: tenant.primaryColor,
-        accentColor: tenant.accentColor,
-        slug: tenant.slug,
+        tenant: {
+          name: tenant.name,
+          primaryColor: tenant.primaryColor,
+          accentColor: tenant.accentColor,
+          slug: tenant.slug,
+        },
       },
-    });
+      60,
+    );
   }
 
   /* =======================================================

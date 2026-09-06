@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import DownloadMenuQR from "@/components/ui/download-menu-qr";
 import { getTenantUrl } from "@/lib/navigation";
+import { toast } from "sonner";
 import {
   Package,
   ClipboardList,
@@ -19,18 +20,22 @@ import {
   Sparkles,
   Crown,
 } from "lucide-react";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  CartesianGrid,
-} from "recharts";
-import { toast } from "sonner";
+
+const DownloadMenuQR = dynamic(
+  () => import("@/components/ui/download-menu-qr"),
+  {
+    ssr: false,
+    loading: () => <div className="h-10 w-32 rounded-lg bg-neutral-100" />,
+  },
+);
+
+const DashboardCharts = dynamic(
+  () => import("@/components/business/dashboard-charts"),
+  {
+    ssr: false,
+    loading: () => <div className="h-56 rounded-lg bg-neutral-50" />,
+  },
+);
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -50,30 +55,16 @@ export default function BusinessDashboard() {
   useEffect(() => {
     if (params && params.get("welcome")) setShowWelcome(true);
     const t = localStorage.getItem("indocia-token");
-    Promise.all([
-      fetch("/api/business/products", {
-        headers: { Authorization: `Bearer ${t}` },
-      }).then((r) => r.json()),
-      fetch("/api/business/orders", {
-        headers: { Authorization: `Bearer ${t}` },
-      }).then((r) => r.json()),
-      fetch("/api/business/analytics", {
-        headers: { Authorization: `Bearer ${t}` },
-      }).then((r) => r.json()),
-      fetch("/api/business/me", {
-        headers: { Authorization: `Bearer ${t}` },
-      }).then((r) => r.json()),
-    ]).then(([p, o, a, m]) => {
-      setStats({
-        products: (p.products || []).length,
-        orders: (o.orders || []).length,
-        revenue: (o.orders || []).reduce((s, x) => s + x.total, 0),
-        categories: (p.categories || []).length,
+    fetch("/api/business/dashboard", {
+      headers: { Authorization: `Bearer ${t}` },
+    })
+      .then((response) => response.json())
+      .then((dashboard) => {
+        setStats(dashboard.stats || stats);
+        setRecent(dashboard.recentOrders || []);
+        setAnalytics(dashboard.analytics || { days: [], top: [] });
+        setTenant(dashboard.tenant || null);
       });
-      setRecent((o.orders || []).slice(0, 5));
-      setAnalytics(a || { days: [], top: [] });
-      setTenant(m.tenant);
-    });
   }, []);
 
   const Stat = ({ icon: Icon, label, value, color }) => (
@@ -252,71 +243,15 @@ ${storefrontUrl}
           )}
         </Card>
 
-        <Card className="p-5 lg:col-span-2">
-          <h3 className="font-bold mb-1">Last 7 days</h3>
-          <p className="text-xs text-muted-foreground mb-4">
-            Orders & revenue trend
-          </p>
-          {analytics.days.length === 0 || stats.orders === 0 ? (
-            <div className="h-56 flex items-center justify-center text-sm text-muted-foreground">
-              No orders yet. Share your storefront link to start receiving
-              orders.
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={analytics.days}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" fontSize={11} />
-                <YAxis fontSize={11} />
-                <Tooltip
-                  contentStyle={{ fontSize: 12, borderRadius: 8 }}
-                  formatter={(v, name) => (name === "revenue" ? inr(v) : v)}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="orders"
-                  stroke="#f97316"
-                  strokeWidth={2}
-                  dot={{ r: 4 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#059669"
-                  strokeWidth={2}
-                  dot={{ r: 4 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          )}
-        </Card>
+        <DashboardCharts
+          analytics={analytics}
+          hasOrders={stats.orders > 0}
+          type="trend"
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
-          <h3 className="font-bold mb-4">Top products</h3>
-          {analytics.top.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No sales yet.</p>
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart
-                data={analytics.top}
-                layout="vertical"
-                margin={{ left: 20 }}
-              >
-                <XAxis type="number" fontSize={11} />
-                <YAxis
-                  dataKey="name"
-                  type="category"
-                  fontSize={11}
-                  width={100}
-                />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-                <Bar dataKey="qty" fill="#f97316" radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </Card>
+        <DashboardCharts analytics={analytics} type="top" />
 
         <Card className="p-5">
           <h3 className="font-bold mb-4">Recent orders</h3>
@@ -333,11 +268,11 @@ ${storefrontUrl}
                     <div className="font-medium text-sm">
                       {`#${o.id.slice(0, 8).toUpperCase()}`}{" "}
                       <span className="text-xs text-muted-foreground">
-                        · {o.customer.phone}
+                        · {o.customer?.phone}
                       </span>
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {new Date(o.createdat).toLocaleString()}
+                      {new Date(o.createdAt).toLocaleString()}
                     </div>
                   </div>
                   <div>

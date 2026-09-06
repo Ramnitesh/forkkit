@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -769,136 +768,122 @@ export default function BusinessCategories() {
         </Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence>
-            {cats.map((c) => {
-              const count = countFor(c.id);
+          {cats.map((c) => {
+            const count = countFor(c.id);
 
-              const hasTemplate =
-                (c.customVariants?.length || 0) +
-                  (c.customAddons?.length || 0) +
-                  Object.values(c.customFlags || {}).filter(Boolean).length >
-                0;
+            const hasTemplate =
+              (c.customVariants?.length || 0) +
+                (c.customAddons?.length || 0) +
+                Object.values(c.customFlags || {}).filter(Boolean).length >
+              0;
 
-              return (
-                <motion.div
-                  key={c.id}
-                  layout
-                  initial={{
-                    opacity: 0,
-                    y: 8,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-                  exit={{
-                    opacity: 0,
-                    scale: 0.95,
-                  }}
-                >
-                  <Card className="group p-5 transition hover:shadow-md">
-                    {/* =================================================
+            return (
+              <div
+                key={c.id}
+                className="animate-in fade-in slide-in-from-bottom-2 duration-300"
+              >
+                <Card className="group p-5 transition hover:shadow-md">
+                  {/* =================================================
                         CATEGORY HEADER
                     ================================================= */}
 
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-2xl">
-                          {c.icon || "🍽️"}
-                        </div>
-
-                        <div>
-                          <div className="font-bold">{c.name}</div>
-
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Package className="h-3 w-3" />
-                            {count} product
-                            {count !== 1 ? "s" : ""}
-                          </div>
-                        </div>
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-2xl">
+                        {c.icon || "🍽️"}
                       </div>
 
-                      {/* ACTIONS */}
+                      <div>
+                        <div className="font-bold">{c.name}</div>
 
-                      <div className="flex gap-1 opacity-70 transition group-hover:opacity-100">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => openEdit(c)}
-                        >
-                          <Edit className="h-3.5 w-3.5" />
-                        </Button>
-
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => del(c)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                        </Button>
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Package className="h-3 w-3" />
+                          {count} product
+                          {count !== 1 ? "s" : ""}
+                        </div>
                       </div>
                     </div>
 
-                    {/* CUSTOMIZATION BADGES */}
+                    {/* ACTIONS */}
 
-                    {hasTemplate && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {c.customVariants?.map((v, i) => (
-                          <span
-                            key={"v" + i}
-                            className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] text-blue-700"
-                          >
-                            {v.name}: {v.options?.length || 0} opts
-                          </span>
-                        ))}
-
-                        {c.customAddons?.length > 0 && (
-                          <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] text-purple-700">
-                            {c.customAddons.length} add-on
-                            {c.customAddons.length !== 1 ? "s" : ""}
-                          </span>
-                        )}
-
-                        {c.customFlags?.allowCakeMessage && (
-                          <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] text-pink-700">
-                            Custom message
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* CATEGORY ACTIONS */}
-
-                    <div className="mt-4 flex items-center justify-between gap-2">
-                      <Link
-                        href={`/business/products?category=${c.id}`}
-                        className="flex-1"
+                    <div className="flex gap-1 opacity-70 transition group-hover:opacity-100">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEdit(c)}
                       >
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 w-full"
-                        >
-                          <Package className="mr-1.5 h-3 w-3" />
-                          Products
-                        </Button>
-                      </Link>
+                        <Edit className="h-3.5 w-3.5" />
+                      </Button>
 
-                      <Link
-                        href={`/business/products?new=1&category=${c.id}`}
-                        className="flex-1"
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => del(c)}
                       >
-                        <Button size="sm" className="h-8 w-full">
-                          <Plus className="mr-1.5 h-3 w-3" />
-                          Add product
-                        </Button>
-                      </Link>
+                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                      </Button>
                     </div>
-                  </Card>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+                  </div>
+
+                  {/* CUSTOMIZATION BADGES */}
+
+                  {hasTemplate && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {c.customVariants?.map((v, i) => (
+                        <span
+                          key={"v" + i}
+                          className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] text-blue-700"
+                        >
+                          {v.name}: {v.options?.length || 0} opts
+                        </span>
+                      ))}
+
+                      {c.customAddons?.length > 0 && (
+                        <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] text-purple-700">
+                          {c.customAddons.length} add-on
+                          {c.customAddons.length !== 1 ? "s" : ""}
+                        </span>
+                      )}
+
+                      {c.customFlags?.allowCakeMessage && (
+                        <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] text-pink-700">
+                          Custom message
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* CATEGORY ACTIONS */}
+
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <Link
+                      href={`/business/products?category=${c.id}`}
+                      className="flex-1"
+                    >
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full"
+                      >
+                        <Package className="mr-1.5 h-3 w-3" />
+                        Products
+                      </Button>
+                    </Link>
+
+                    <Link
+                      href={`/business/products?new=1&category=${c.id}`}
+                      className="flex-1"
+                    >
+                      <Button size="sm" className="h-8 w-full">
+                        <Plus className="mr-1.5 h-3 w-3" />
+                        Add product
+                      </Button>
+                    </Link>
+                  </div>
+                </Card>
+              </div>
+            );
+          })}
         </div>
       )}
 

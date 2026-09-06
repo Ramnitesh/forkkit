@@ -35,8 +35,18 @@ export default function BusinessLayout({ children }) {
       typeof window !== "undefined"
         ? localStorage.getItem("indocia-token")
         : null;
-    const user = localStorage.getItem("indocia-user");
-    if (!t || (user && JSON.parse(user).role !== "owner")) {
+    const storedUser = localStorage.getItem("indocia-user");
+    let currentUser = null;
+
+    try {
+      currentUser = storedUser ? JSON.parse(storedUser) : null;
+    } catch {
+      localStorage.removeItem("indocia-user");
+    }
+
+    const businessRoles = ["owner", "manager", "super_admin"];
+
+    if (!t || !businessRoles.includes(currentUser?.role)) {
       router.replace("/business/login");
       return;
     } else

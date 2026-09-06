@@ -16,7 +16,7 @@ export default function BusinessLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [checkingAuth, setCheckingAuth] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -83,9 +83,23 @@ export default function BusinessLogin() {
     const token = localStorage.getItem("indocia-token");
 
     if (token) {
-      const user = JSON.parse(localStorage.getItem("indocia-user"));
-      router.replace(user.role == "admin" ? "/platform" : "/business");
-      return;
+      try {
+        const storedUser = localStorage.getItem("indocia-user");
+        const user = storedUser ? JSON.parse(storedUser) : null;
+
+        if (user?.role) {
+          router.replace(user.role === "admin" ? "/platform" : "/business");
+          return;
+        }
+
+        localStorage.removeItem("indocia-token");
+        localStorage.removeItem("indocia-user");
+        localStorage.removeItem("indocia-tenant");
+      } catch {
+        localStorage.removeItem("indocia-token");
+        localStorage.removeItem("indocia-user");
+        localStorage.removeItem("indocia-tenant");
+      }
     }
 
     // No token -> show login page
