@@ -859,7 +859,7 @@ async function route(request, method, segments) {
         return err(slugCheck.error || "Storefront name is already taken", 409);
       }
 
-      const themeCfg = buildStarter(template || "bakery");
+      const themeCfg = buildStarter(template);
 
       if (!themeCfg) {
         return err("Invalid storefront template", 400);
@@ -1103,6 +1103,7 @@ async function route(request, method, segments) {
           id: tenantId,
           slug: cleanSlug,
           name: businessName.trim(),
+          template: template,
           primaryColor: theme.primary,
           accentColor: theme.accent,
         },
@@ -2195,29 +2196,49 @@ async function route(request, method, segments) {
 
     const { rows: tenantRows } = await db.query(
       `
-        SELECT
-          id,
-          slug,
-          name,
-          tagline,
-          logo,
-          banner,
-          "primaryColor",
-          "accentColor",
-          "bgTint",
-          "whatsappNumber",
-          phone,
-          email,
-          address,
-          "businessHours",
-          "deliveryFee",
-          "minOrder",
-          "prepTimeMins",
-          "socialLinks",
-          "seoTitle",
-          "seoDesc"
-        FROM tenants
-        WHERE slug=$1
+          SELECT
+          t.id,
+          t.slug,
+          t.name,
+          t.tagline,
+          t.logo,
+          t.banner,
+          t."primaryColor",
+          t."accentColor",
+          t."bgTint",
+          t."whatsappNumber",
+          t.phone,
+          t.email,
+          t.address,
+          t."businessHours",
+          t."deliveryFee",
+          t."minOrder",
+          t."prepTimeMins",
+          t."socialLinks",
+          t."seoTitle",
+          t."seoDesc",
+          t."template",
+
+          CASE
+            WHEN s.status = 'active'
+              AND sp.active = TRUE
+              AND (
+                s."expiresAt" IS NULL
+                OR s."expiresAt"::timestamptz > NOW()
+              )
+            THEN sp.name
+            ELSE NULL
+          END AS "planName"
+
+        FROM tenants t
+
+        LEFT JOIN subscriptions s
+          ON s."tenantId" = t.id
+
+        LEFT JOIN subscription_plans sp
+          ON sp.id = s."planId"
+
+        WHERE t.slug = $1
       `,
       [slug],
     );

@@ -20,6 +20,7 @@ import {
   ArrowLeft,
   Leaf,
   Loader2,
+  Scissors,
 } from "lucide-react";
 
 const TEMPLATES = [
@@ -32,36 +33,20 @@ const TEMPLATES = [
     tint: "#fdf6ec",
   },
   {
-    id: "home_baker",
-    label: "Home baker",
-    icon: ChefHat,
-    color: "#c2410c",
-    accent: "#fed7aa",
-    tint: "#fff7ed",
-  },
-  {
-    id: "tiffin",
-    label: "Tiffin service",
-    icon: UtensilsCrossed,
-    color: "#065f46",
-    accent: "#a7f3d0",
-    tint: "#ecfdf5",
-  },
-  {
-    id: "cloud_kitchen",
-    label: "Cloud kitchen",
-    icon: Store,
-    color: "#0f766e",
-    accent: "#99f6e4",
-    tint: "#f0fdfa",
-  },
-  {
     id: "restaurant",
     label: "Restaurant",
     icon: Utensils,
     color: "#b91c1c",
     accent: "#fca5a5",
     tint: "#fef2f2",
+  },
+  {
+    id: "salon",
+    label: "Salon",
+    icon: Scissors,
+    color: "#b83de8",
+    accent: "#9a59e0",
+    tint: "#faf5ff",
   },
   {
     id: "fresh_market",
@@ -71,6 +56,30 @@ const TEMPLATES = [
     accent: "#93dfa4",
     tint: "#f0fdf4",
   },
+  // {
+  //   id: "home_baker",
+  //   label: "Home baker",
+  //   icon: ChefHat,
+  //   color: "#c2410c",
+  //   accent: "#fed7aa",
+  //   tint: "#fff7ed",
+  // },
+  // {
+  //   id: "tiffin",
+  //   label: "Tiffin service",
+  //   icon: UtensilsCrossed,
+  //   color: "#065f46",
+  //   accent: "#a7f3d0",
+  //   tint: "#ecfdf5",
+  // },
+  // {
+  //   id: "cloud_kitchen",
+  //   label: "Cloud kitchen",
+  //   icon: Store,
+  //   color: "#0f766e",
+  //   accent: "#99f6e4",
+  //   tint: "#f0fdfa",
+  // },
 ];
 
 const INITIAL_FORM = {
@@ -239,8 +248,6 @@ export default function SignupPage() {
       return;
     }
 
-    setLoading(true);
-
     try {
       const res = await fetch("/api/signup/google", {
         method: "POST",
@@ -397,8 +404,6 @@ export default function SignupPage() {
       }
     } catch (error) {
       console.error("Failed to restore signup draft:", error);
-    } finally {
-      setIsHydrated(true);
     }
   }, []);
 
@@ -507,18 +512,6 @@ export default function SignupPage() {
 
     return true;
   };
-
-  // ============================================================
-  // LOADING SCREEN
-  // ============================================================
-
-  if (!isHydrated) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50 flex items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
-      </div>
-    );
-  }
 
   return (
     <>

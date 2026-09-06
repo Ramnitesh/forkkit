@@ -1,0 +1,840 @@
+"use client";
+
+import Link from "next/link";
+import { motion } from "framer-motion";
+import {
+  ArrowRight,
+  CalendarDays,
+  Clock,
+  Instagram,
+  MapPin,
+  Phone,
+  ShoppingBag,
+  Star,
+  Facebook,
+  ChevronRight,
+} from "lucide-react";
+import { getTenantUrl } from "@/lib/navigation";
+import IndociaFooter from "@/components/slug/indocia-footer";
+
+export default function BusinessTemplate({
+  data,
+  slug,
+  businessType = "restaurant",
+}) {
+  const t = data?.tenant || {};
+  const products = data?.products || [];
+  const categories = data?.categories || [];
+
+  /*
+   * ---------------------------------------------------------
+   * BUSINESS TYPE CONFIG
+   * ---------------------------------------------------------
+   */
+
+  const configs = {
+    restaurant: {
+      eyebrow: "Welcome to",
+      primaryAction: "Order Menu",
+      primaryIcon: ShoppingBag,
+      primaryPath: "/order",
+      secondaryAction: "Book a Table",
+      secondaryIcon: CalendarDays,
+      secondaryPath: "/booking",
+      showcaseTitle: "Our Favourites",
+      showcaseSubtitle: "A few things our guests love",
+      categoryTitle: "Explore Our Menu",
+      categorySubtitle: "Discover something delicious",
+      bookingLabel: "Reserve your table",
+      bookingText:
+        "Planning a special meal? Reserve your table and enjoy your time with us.",
+    },
+
+    bakery: {
+      eyebrow: "Fresh from",
+      primaryAction: "Order Now",
+      primaryIcon: ShoppingBag,
+      primaryPath: "/order",
+      secondaryAction: "Pickup",
+      secondaryIcon: CalendarDays,
+      secondaryPath: "/booking",
+      showcaseTitle: "Fresh Favourites",
+      showcaseSubtitle: "Made fresh for you",
+      categoryTitle: "Explore Our Menu",
+      categorySubtitle: "Find your favourite treats",
+      bookingLabel: "Plan your pickup",
+      bookingText:
+        "Place your order ahead of time and collect it when convenient.",
+    },
+
+    salon: {
+      eyebrow: "Welcome to",
+      primaryAction: "Our Services",
+      primaryIcon: ArrowRight,
+      primaryPath: "/services",
+      secondaryAction: "Book Appointment",
+      secondaryIcon: CalendarDays,
+      secondaryPath: "/booking",
+      showcaseTitle: "Popular Services",
+      showcaseSubtitle: "Look good. Feel even better.",
+      categoryTitle: "Our Services",
+      categorySubtitle: "Explore everything we offer",
+      bookingLabel: "Book your appointment",
+      bookingText:
+        "Choose a convenient time and let our team take care of you.",
+    },
+
+    spa: {
+      eyebrow: "Welcome to",
+      primaryAction: "Our Services",
+      primaryIcon: ArrowRight,
+      primaryPath: "/services",
+      secondaryAction: "Book Appointment",
+      secondaryIcon: CalendarDays,
+      secondaryPath: "/booking",
+      showcaseTitle: "Signature Experiences",
+      showcaseSubtitle: "Relax, refresh and recharge",
+      categoryTitle: "Explore Our Services",
+      categorySubtitle: "Discover our treatments",
+      bookingLabel: "Book your experience",
+      bookingText: "Reserve your preferred time for a relaxing experience.",
+    },
+
+    tiffin: {
+      eyebrow: "Welcome to",
+      primaryAction: "View Menu",
+      primaryIcon: ShoppingBag,
+      primaryPath: "/order",
+      secondaryAction: "Subscribe",
+      secondaryIcon: CalendarDays,
+      secondaryPath: "/booking",
+      showcaseTitle: "Popular Meals",
+      showcaseSubtitle: "Homely food, made fresh",
+      categoryTitle: "Explore Our Menu",
+      categorySubtitle: "Something for every day",
+      bookingLabel: "Plan your meals",
+      bookingText: "Get your meals planned and delivered with ease.",
+    },
+  };
+
+  const config = configs[businessType] || configs.restaurant;
+
+  const PrimaryIcon = config.primaryIcon;
+  const SecondaryIcon = config.secondaryIcon;
+
+  /*
+   * ---------------------------------------------------------
+   * IMAGE COLLECTION
+   *
+   * We use the existing banner + product images.
+   * No new database field is required.
+   * ---------------------------------------------------------
+   */
+
+  const productImages = products
+    .flatMap((p) => (Array.isArray(p.images) ? p.images : []))
+    .filter(Boolean);
+
+  const images = [
+    ...(t.banner ? [t.banner] : []),
+    ...(t.logo ? [t.logo] : []),
+    ...productImages,
+  ].filter(Boolean);
+
+  /*
+   * Remove duplicate images
+   */
+
+  const uniqueImages = [...new Set(images)];
+
+  /*
+   * Featured products
+   *
+   * Only showcase a small number on the home page.
+   * Full menu remains on /order.
+   */
+
+  const featuredProducts = products
+    .filter((p) => p.available !== false && p.images?.length)
+    .slice(0, 8);
+
+  /*
+   * ---------------------------------------------------------
+   * HELPERS
+   * ---------------------------------------------------------
+   */
+
+  const tenantUrl = (path) => getTenantUrl(slug, path);
+
+  const isOpen = () => {
+    /*
+     * Do not assume open/closed from missing information.
+     * Existing businessHours is displayed when available.
+     */
+    return null;
+  };
+
+  const openState = isOpen();
+
+  return (
+    <main
+      className="min-h-screen overflow-hidden"
+      style={{
+        backgroundColor: t.accentColor || "#fafafa",
+      }}
+    >
+      {/* =====================================================
+          HERO
+      ===================================================== */}
+      <section className="relative min-h-[680px] overflow-hidden md:min-h-[760px]">
+        {/* BACKGROUND IMAGE */}
+
+        {t.banner ? (
+          <img
+            src={t.banner}
+            alt={t.name || "Business"}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div
+            className="absolute inset-0"
+            style={{
+              background: "linear-gradient(135deg, #111827, #374151, #111827)",
+            }}
+          />
+        )}
+
+        {/* DARK OVERLAY */}
+
+        <div className="absolute inset-0 bg-black/55" />
+
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />
+
+        {/* TOP NAV */}
+
+        <div className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 py-5 md:px-8">
+          {/* BRAND */}
+
+          <div className="flex min-w-0 items-center gap-3">
+            {t.logo ? (
+              <img
+                src={t.logo}
+                alt={t.name || "Logo"}
+                className="h-12 w-12 rounded-full border-2 border-white/80 object-cover shadow-xl md:h-14 md:w-14"
+              />
+            ) : (
+              <div
+                className="grid h-12 w-12 place-items-center rounded-full text-lg font-black text-white md:h-14 md:w-14"
+                style={{
+                  backgroundColor: t.primaryColor || "#111827",
+                }}
+              >
+                {(t.name || "B").charAt(0).toUpperCase()}
+              </div>
+            )}
+
+            <div className="min-w-0 text-white">
+              <div className="truncate text-lg font-black md:text-xl">
+                {t.name}
+              </div>
+
+              {t.businessHours?.open && t.businessHours?.close && (
+                <div className="flex items-center gap-1 text-xs text-white/75">
+                  <Clock className="h-3.5 w-3.5" />
+                  {t.businessHours.open} - {t.businessHours.close}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* HERO CONTENT */}
+
+        <div className="relative z-10 mx-auto flex min-h-[620px] max-w-7xl items-end px-4 pb-12 md:min-h-[680px] md:px-8 md:pb-16">
+          <div className="max-w-3xl text-white">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+            >
+              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-white/75 md:text-base">
+                {config.eyebrow}
+              </p>
+
+              <h1 className="text-5xl font-black leading-[0.95] tracking-tight md:text-7xl">
+                {t.name}
+              </h1>
+
+              {t.tagline && (
+                <p className="mt-5 max-w-2xl text-lg leading-7 text-white/85 md:text-2xl md:leading-9">
+                  {t.tagline}
+                </p>
+              )}
+
+              {/* INFO */}
+
+              <div className="mt-6 flex flex-wrap gap-2">
+                {openState !== null && (
+                  <span className="rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
+                    {openState ? "Open now" : "Closed"}
+                  </span>
+                )}
+
+                {t.businessHours?.open && t.businessHours?.close && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
+                    <Clock className="h-3.5 w-3.5" />
+                    {t.businessHours.open} - {t.businessHours.close}
+                  </span>
+                )}
+
+                {t.address && (
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
+                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{t.address}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* ACTIONS */}
+
+              <div className="mt-8 grid max-w-xl grid-cols-2 gap-3">
+                <Link href={tenantUrl(config.primaryPath)}>
+                  <motion.div
+                    whileHover={{ y: -3 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="flex min-h-[62px] items-center justify-between rounded-2xl px-5 py-4 font-bold text-white shadow-xl"
+                    style={{
+                      backgroundColor: t.primaryColor || "#111827",
+                    }}
+                  >
+                    <span className="flex items-center gap-2">
+                      <PrimaryIcon className="h-5 w-5" />
+                      {config.primaryAction}
+                    </span>
+
+                    <ChevronRight className="h-5 w-5" />
+                  </motion.div>
+                </Link>
+
+                <Link href={tenantUrl(config.secondaryPath)}>
+                  <motion.div
+                    whileHover={{ y: -3 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="flex min-h-[62px] items-center justify-between rounded-2xl border border-white/30 bg-white/10 px-5 py-4 font-bold text-white shadow-xl backdrop-blur-md"
+                  >
+                    <span className="flex items-center gap-2">
+                      <SecondaryIcon className="h-5 w-5" />
+                      {config.secondaryAction}
+                    </span>
+
+                    <ChevronRight className="h-5 w-5" />
+                  </motion.div>
+                </Link>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+      {/* =====================================================
+          QUICK INTRO
+      ===================================================== */}
+      <section className="relative z-10 -mt-8 px-4">
+        <div className="mx-auto grid max-w-6xl gap-3 rounded-3xl bg-white p-4 shadow-2xl md:grid-cols-3 md:p-5">
+          {/* QUALITY */}
+          <div className="flex items-center gap-4 rounded-2xl bg-neutral-50 p-4">
+            <div
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
+              style={{
+                backgroundColor: t.primaryColor || "#111827",
+              }}
+            >
+              <Star className="h-5 w-5 fill-current" />
+            </div>
+
+            <div className="min-w-0">
+              <h3 className="font-bold">Quality first</h3>
+              <p className="mt-0.5 text-sm leading-5 text-neutral-500">
+                Carefully prepared products and experiences for our customers.
+              </p>
+            </div>
+          </div>
+
+          {/* HOURS */}
+          <div className="flex items-center gap-4 rounded-2xl bg-neutral-50 p-4">
+            <div
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
+              style={{
+                backgroundColor: t.primaryColor || "#111827",
+              }}
+            >
+              <Clock className="h-5 w-5" />
+            </div>
+
+            <div className="min-w-0">
+              <h3 className="font-bold">Open & ready</h3>
+              <p className="mt-0.5 text-sm leading-5 text-neutral-500">
+                {t.businessHours?.open && t.businessHours?.close
+                  ? `${t.businessHours.open} - ${t.businessHours.close}`
+                  : "Check with us for today's timings."}
+              </p>
+            </div>
+          </div>
+
+          {/* LOCATION */}
+          <div className="flex items-center gap-4 rounded-2xl bg-neutral-50 p-4">
+            <div
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
+              style={{
+                backgroundColor: t.primaryColor || "#111827",
+              }}
+            >
+              <MapPin className="h-5 w-5" />
+            </div>
+
+            <div className="min-w-0">
+              <h3 className="font-bold">Visit us</h3>
+              <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-neutral-500">
+                {t.address || "Contact us for location details."}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      {/* =====================================================
+          FEATURED PRODUCTS
+      ===================================================== */}
+      {featuredProducts.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 py-20 md:px-8 md:py-28">
+          <div className="mb-8 flex items-end justify-between gap-4">
+            <div>
+              <p
+                className="text-sm font-bold uppercase tracking-[0.18em]"
+                style={{
+                  color: t.primaryColor || "#111827",
+                }}
+              >
+                {config.showcaseSubtitle}
+              </p>
+
+              <h2 className="mt-2 text-3xl font-black tracking-tight md:text-5xl">
+                {config.showcaseTitle}
+              </h2>
+            </div>
+
+            <Link
+              href={tenantUrl(config.primaryPath)}
+              className="hidden items-center gap-1 text-sm font-bold md:flex"
+              style={{
+                color: t.primaryColor || "#111827",
+              }}
+            >
+              View all
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
+            {featuredProducts.map((product, index) => (
+              <motion.div
+                key={product.id}
+                initial={{
+                  opacity: 0,
+                  y: 20,
+                }}
+                whileInView={{
+                  opacity: 1,
+                  y: 0,
+                }}
+                viewport={{
+                  once: true,
+                  amount: 0.2,
+                }}
+                transition={{
+                  delay: index * 0.05,
+                }}
+              >
+                <Link
+                  href={tenantUrl(`/product/${product.id}`)}
+                  className="group block"
+                >
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-neutral-100">
+                    <img
+                      src={product.images[0]}
+                      alt={product.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+                    />
+
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-4 pt-16">
+                      <h3 className="line-clamp-2 font-bold text-white md:text-lg">
+                        {product.name}
+                      </h3>
+
+                      {product.price && (
+                        <p className="mt-1 text-sm font-semibold text-white/80">
+                          ₹
+                          {Number(
+                            product.discountPrice || product.price,
+                          ).toLocaleString("en-IN")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="mt-6 md:hidden">
+            <Link href={tenantUrl(config.primaryPath)}>
+              <div
+                className="flex items-center justify-center gap-2 rounded-2xl py-4 font-bold text-white"
+                style={{
+                  backgroundColor: t.primaryColor || "#111827",
+                }}
+              >
+                {config.primaryAction}
+                <ArrowRight className="h-4 w-4" />
+              </div>
+            </Link>
+          </div>
+        </section>
+      )}
+      {/* =====================================================
+          CATEGORY SHOWCASE
+      ===================================================== */}
+      {categories.length > 0 && (
+        <section className="bg-white py-20 md:py-28">
+          <div className="mx-auto max-w-7xl px-4 md:px-8">
+            <div className="mb-10 text-center">
+              <p
+                className="text-sm font-bold uppercase tracking-[0.18em]"
+                style={{
+                  color: t.primaryColor || "#111827",
+                }}
+              >
+                {config.categorySubtitle}
+              </p>
+
+              <h2 className="mt-2 text-3xl font-black md:text-5xl">
+                {config.categoryTitle}
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              {categories.slice(0, 8).map((category, index) => {
+                const categoryProducts = products.filter(
+                  (p) => p.categoryId === category.id,
+                );
+
+                const categoryImage = categoryProducts.find(
+                  (p) => p.images?.[0],
+                )?.images?.[0];
+
+                return (
+                  <Link
+                    key={category.id}
+                    href={tenantUrl(
+                      businessType === "salon" || businessType === "spa"
+                        ? "/services"
+                        : "/order",
+                    )}
+                  >
+                    <motion.div
+                      whileHover={{ y: -5 }}
+                      className="group relative aspect-[4/3] overflow-hidden rounded-3xl bg-neutral-100"
+                    >
+                      {categoryImage ? (
+                        <img
+                          src={categoryImage}
+                          alt={category.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-5xl">
+                          {category.icon || "✨"}
+                        </div>
+                      )}
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+
+                      <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
+                        <div className="text-2xl">{category.icon || "✨"}</div>
+
+                        <h3 className="mt-1 font-bold md:text-lg">
+                          {category.name}
+                        </h3>
+
+                        <p className="text-xs text-white/70">
+                          {categoryProducts.length}{" "}
+                          {businessType === "salon" || businessType === "spa"
+                            ? "services"
+                            : "items"}
+                        </p>
+                      </div>
+                    </motion.div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+      {/* =====================================================
+          IMAGE GALLERY
+      ===================================================== */}
+      {uniqueImages.length > 1 && (
+        <section className="mx-auto max-w-7xl px-4 py-20 md:px-8 md:py-28">
+          <div className="mb-10">
+            <p
+              className="text-sm font-bold uppercase tracking-[0.18em]"
+              style={{
+                color: t.primaryColor || "#111827",
+              }}
+            >
+              Take a look
+            </p>
+
+            <h2 className="mt-2 text-3xl font-black md:text-5xl">
+              Experience {t.name}
+            </h2>
+          </div>
+
+          <div className="grid auto-rows-[180px] grid-cols-2 gap-3 md:auto-rows-[240px] md:grid-cols-4 md:gap-5">
+            {uniqueImages.slice(0, 10).map((image, index) => {
+              const featured = index === 0 || index === 5;
+
+              return (
+                <motion.div
+                  key={`${image}-${index}`}
+                  initial={{
+                    opacity: 0,
+                    scale: 0.96,
+                  }}
+                  whileInView={{
+                    opacity: 1,
+                    scale: 1,
+                  }}
+                  viewport={{
+                    once: true,
+                  }}
+                  className={`overflow-hidden rounded-3xl bg-neutral-100 ${
+                    featured ? "col-span-2 row-span-2" : "col-span-1 row-span-1"
+                  }`}
+                >
+                  <img
+                    src={image}
+                    alt={`${t.name || "Business"} gallery ${index + 1}`}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition duration-700 hover:scale-105"
+                  />
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {/* =====================================================
+          BOOKING CTA
+      ===================================================== */}
+      <section
+        className="relative overflow-hidden py-20 text-white md:py-28"
+        style={{
+          backgroundColor: t.primaryColor || "#111827",
+        }}
+      >
+        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+
+        <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-black/20 blur-3xl" />
+
+        <div className="relative mx-auto flex max-w-6xl flex-col items-center justify-between gap-8 px-4 text-center md:flex-row md:px-8 md:text-left">
+          <div className="max-w-2xl">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-white/60">
+              {config.bookingLabel}
+            </p>
+
+            <h2 className="mt-3 text-3xl font-black md:text-5xl">
+              Make your next visit special.
+            </h2>
+
+            <p className="mt-4 max-w-xl text-white/75 md:text-lg">
+              {config.bookingText}
+            </p>
+          </div>
+
+          <Link href={tenantUrl(config.secondaryPath)}>
+            <motion.div
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.98 }}
+              className="flex min-w-[220px] items-center justify-center gap-2 rounded-2xl bg-white px-7 py-4 font-bold shadow-2xl"
+              style={{
+                color: t.primaryColor || "#111827",
+              }}
+            >
+              <CalendarDays className="h-5 w-5" />
+              {config.secondaryAction}
+            </motion.div>
+          </Link>
+        </div>
+      </section>
+      {/* =====================================================
+          CONTACT / LOCATION
+      ===================================================== */}
+      <section className="mx-auto max-w-7xl px-4 py-20 md:px-8 md:py-28">
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* LOCATION */}
+
+          <div className="rounded-3xl bg-white p-7 shadow-sm md:p-10">
+            <div
+              className="grid h-12 w-12 place-items-center rounded-2xl text-white"
+              style={{
+                backgroundColor: t.primaryColor || "#111827",
+              }}
+            >
+              <MapPin className="h-5 w-5" />
+            </div>
+
+            <h3 className="mt-6 text-2xl font-black">Visit us</h3>
+
+            <p className="mt-3 leading-7 text-neutral-500">
+              {t.address || "Contact us for our location."}
+            </p>
+
+            {t.phone && (
+              <Link
+                href={`tel:+91-${t.phone}`}
+                className="mt-5 inline-flex items-center gap-2 font-semibold"
+                style={{
+                  color: t.primaryColor || "#111827",
+                }}
+              >
+                <Phone className="h-4 w-4" />
+                +91-{t.phone}
+              </Link>
+            )}
+          </div>
+
+          {/* HOURS */}
+
+          <div className="rounded-3xl bg-white p-7 shadow-sm md:p-10">
+            <div
+              className="grid h-12 w-12 place-items-center rounded-2xl text-white"
+              style={{
+                backgroundColor: t.primaryColor || "#111827",
+              }}
+            >
+              <Clock className="h-5 w-5" />
+            </div>
+
+            <h3 className="mt-6 text-2xl font-black">Opening hours</h3>
+
+            <div className="mt-5 rounded-2xl bg-neutral-50 p-5">
+              {t.businessHours?.open && t.businessHours?.close ? (
+                <div className="flex items-center justify-between gap-4">
+                  <span className="font-medium text-neutral-600">Today</span>
+
+                  <span className="font-bold">
+                    {t.businessHours.open} - {t.businessHours.close}
+                  </span>
+                </div>
+              ) : (
+                <p className="text-sm text-neutral-500">
+                  Please contact us for today's opening hours.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+      {/* =====================================================
+          FOOTER
+      ===================================================== */}
+      <footer className="border-t bg-white">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-3 md:px-8">
+          <div>
+            <div className="flex items-center gap-3">
+              {t.logo && (
+                <img
+                  src={t.logo}
+                  alt={t.name}
+                  className="h-11 w-11 rounded-full object-cover"
+                />
+              )}
+
+              <div className="font-black">{t.name}</div>
+            </div>
+
+            {t.tagline && (
+              <p className="mt-4 max-w-sm text-sm leading-6 text-neutral-500">
+                {t.tagline}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <h3 className="font-bold">Contact</h3>
+
+            <div className="mt-4 space-y-3 text-sm text-neutral-500">
+              {t.address && (
+                <div className="flex gap-2">
+                  <MapPin className="h-4 w-4 shrink-0" />
+                  <span>{t.address}</span>
+                </div>
+              )}
+
+              {t.phone && (
+                <Link
+                  href={`tel:+91-${t.phone}`}
+                  className="flex items-center gap-2"
+                >
+                  <Phone className="h-4 w-4" />
+                  +91-{t.phone}
+                </Link>
+              )}
+
+              {t.email && (
+                <a
+                  href={`mailto:${t.email}`}
+                  className="flex items-center gap-2"
+                >
+                  <span>📧</span>
+                  {t.email}
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-bold">Follow us</h3>
+
+            <div className="mt-4 flex gap-3">
+              {t.socialLinks?.instagram && (
+                <a
+                  href={t.socialLinks.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="grid h-10 w-10 place-items-center rounded-full bg-neutral-100 transition hover:scale-105"
+                >
+                  <Instagram className="h-4 w-4" />
+                </a>
+              )}
+
+              {t.socialLinks?.facebook && (
+                <a
+                  href={t.socialLinks.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="grid h-10 w-10 place-items-center rounded-full bg-neutral-100 transition hover:scale-105"
+                >
+                  <Facebook className="h-4 w-4" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+        <IndociaFooter primaryColor={t.primaryColor} />
+      </footer>
+    </main>
+  );
+}

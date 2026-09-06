@@ -1,12 +1,14 @@
 "use client";
+
 import { useEffect, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+
 import {
   Star,
   Minus,
@@ -15,205 +17,515 @@ import {
   ShoppingBag,
   SquareDot,
 } from "lucide-react";
+
 import { useCart } from "@/lib/cart-store";
-import { getTenantUrl } from "@/lib/navigation";
 import { toast } from "sonner";
 
-const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const detectDiet = (product) => {
-  if (product.diet) return product.diet;
+  if (product?.diet) return product.diet;
+
   const text =
-    `${product.name || ""} ${product.description || ""}`.toLowerCase();
+    `${product?.name || ""} ${product?.description || ""}`.toLowerCase();
+
   if (
     /non[- ]?veg|nonveg|non veg|chicken|mutton|fish|prawns|prawn|meat/.test(
       text,
     )
-  )
+  ) {
     return "nonveg";
-  if (/veg|vegetarian|vegan|plant-based/.test(text)) return "veg";
+  }
+
+  if (/veg|vegetarian|vegan|plant-based/.test(text)) {
+    return "veg";
+  }
+
   return "all";
 };
 
 export default function ProductDetail() {
-  const { slug, id, cat } = useParams();
-  const searchParams = useSearchParams();
-  const catIcon = searchParams.get("cat");
+  const params = useParams();
   const router = useRouter();
+
+  const slug = params?.slug;
+  const id = params?.id;
+  const cat = params?.cat;
+
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [imgIdx, setImgIdx] = useState(0);
   const [variantIdx, setVariantIdx] = useState({});
   const [selectedAddons, setSelectedAddons] = useState({});
   const [cakeMsg, setCakeMsg] = useState("");
   const [qty, setQty] = useState(1);
-  const [imageError, setImageError] = useState(false);
+
+  const [imageErrors, setImageErrors] = useState({});
+
+  /*
+   * We don't use useSearchParams().
+   *
+   * This prevents the Next.js build/prerender error:
+   *
+   * "useSearchParams() should be wrapped in a suspense boundary"
+   *
+   * If the category icon is passed as ?cat=🍔,
+   * read it directly from window after mount.
+   */
+  const [catIcon, setCatIcon] = useState(cat || "🍽️");
+
   const { addItem, setTenant } = useCart();
 
-  useEffect(() => {
-    fetch(`/api/tenant/${slug}/product/${id}`)
-      .then((r) => r.json())
-      .then((d) => {
-        setData(d);
-        setTenant(slug);
-        const init = {};
-        d.product?.variants?.forEach((v, i) => {
-          const key = v.id || `variant-${i}`;
-          init[key] = 0;
-        });
-        setVariantIdx(init);
-      });
-  }, [slug, id]);
+  /* =========================================================
+     LOAD PRODUCT
+  ========================================================= */
 
-  if (!data?.product) return <div className="p-10 text-center">Loading...</div>;
+  useEffect(() => {
+    if (!slug || !id) return;
+
+    let cancelled = false;
+
+    async function loadProduct() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(`/api/tenant/${slug}/product/${id}`, {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to load product (${response.status})`);
+        }
+
+        const result = await response.json();
+
+        if (cancelled) return;
+
+        if (!result?.product) {
+          throw new Error("Product not found");
+        }
+
+        setData(result);
+
+        if (slug) {
+          setTenant(slug);
+        }
+
+        const initialVariants = {};
+
+        (result.product.variants || []).forEach((variant, index) => {
+          const key = variant.id || `variant-${index}`;
+
+          initialVariants[key] = 0;
+        });
+
+        setVariantIdx(initialVariants);
+      } catch (err) {
+        console.error("PRODUCT DETAIL:", err);
+
+        if (!cancelled) {
+          setError(err?.message || "Unable to load product");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadProduct();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, id, setTenant]);
+
+  /* =========================================================
+     READ ?cat=... WITHOUT useSearchParams
+  ========================================================= */
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+
+      const value = params.get("cat");
+
+      if (value) {
+        setCatIcon(value);
+      }
+    } catch (err) {
+      console.error("Failed to read category icon:", err);
+    }
+  }, []);
+
+  /* =========================================================
+     LOADING
+  ========================================================= */
+
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-neutral-50">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-neutral-200 border-t-neutral-800" />
+
+          <p className="text-sm text-muted-foreground">Loading product...</p>
+        </div>
+      </div>
+    );
+  }
+
+  /* =========================================================
+     ERROR
+  ========================================================= */
+
+  if (error || !data?.product) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-neutral-50 px-4">
+        <div className="text-center">
+          <div className="text-5xl">🍽️</div>
+
+          <h1 className="mt-4 text-xl font-bold">Product not found</h1>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            {error || "This product could not be loaded."}
+          </p>
+
+          <Button type="button" className="mt-5" onClick={() => router.back()}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Go Back
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   const p = data.product;
-  const t = data.tenant;
-  const base = p.discountPrice || p.price;
+  const t = data.tenant || {};
+
+  /* =========================================================
+     PRICING
+  ========================================================= */
+
+  const base = Number(p.discountPrice ?? p.price ?? 0);
+
   let variantDelta = 0;
+
   const variantLabels = [];
-  p.variants?.forEach((v, vi) => {
-    const key = v.id || `variant-${vi}`;
-    const opt = v.options[variantIdx[key] || 0];
-    if (opt) {
-      variantDelta += opt.priceDelta;
-      variantLabels.push(`${v.name}: ${opt.label}`);
+
+  (p.variants || []).forEach((variant, variantIndex) => {
+    const key = variant.id || `variant-${variantIndex}`;
+
+    const options = variant.options || [];
+
+    const selectedIndex = variantIdx[key] ?? 0;
+
+    const selectedOption = options[selectedIndex];
+
+    if (selectedOption) {
+      variantDelta += Number(selectedOption.priceDelta || 0);
+
+      variantLabels.push(`${variant.name}: ${selectedOption.label}`);
     }
   });
-  const addonsPicked = (p.addons || []).filter((a, ai) => {
-    const key = a.id || `addon-${ai}`;
-    return selectedAddons[key];
+
+  /* =========================================================
+     ADDONS
+  ========================================================= */
+
+  const addonsPicked = (p.addons || []).filter((addon, addonIndex) => {
+    const key = addon.id || `addon-${addonIndex}`;
+
+    return !!selectedAddons[key];
   });
-  const addonSum = addonsPicked.reduce((s, a) => s + a.price, 0);
+
+  const addonSum = addonsPicked.reduce(
+    (sum, addon) => sum + Number(addon.price || 0),
+    0,
+  );
+
   const unitPrice = base + variantDelta + addonSum;
+
   const total = unitPrice * qty;
+
+  /* =========================================================
+     DIET
+  ========================================================= */
+
+  const diet = detectDiet(p);
+
+  /* =========================================================
+     ADD TO CART
+  ========================================================= */
 
   const addToCart = () => {
     addItem({
       productId: p.id,
+
       name: p.name,
-      image: p.images?.[0],
+
+      image: p.images?.[0] || null,
+
       qty,
+
       unitPrice,
+
       variantLabel: variantLabels.join(" | ") || null,
-      addons: addonsPicked.map((a) => ({ name: a.name, price: a.price })),
-      cakeMessage: cakeMsg || null,
-      diet: p.diet || "veg",
+
+      addons: addonsPicked.map((addon) => ({
+        name: addon.name,
+        price: Number(addon.price || 0),
+      })),
+
+      cakeMessage: cakeMsg.trim() || null,
+
+      diet,
+
+      catIcon: catIcon || "🍽️",
     });
+
     toast.success(`${p.name} added to cart`);
-    router.push(getTenantUrl(slug, "/"));
+
+    /*
+     * Return to the store menu after adding.
+     *
+     * The actual Back button above uses router.back()
+     * so browser history is preserved.
+     */
+    router.back();
   };
+
+  /* =========================================================
+     IMAGE ERROR
+  ========================================================= */
+
+  const currentImage = p.images?.[imgIdx];
+
+  const currentImageFailed = !!imageErrors[imgIdx];
 
   return (
     <div className="min-h-screen bg-neutral-50">
       <div className="container mx-auto px-4 py-6">
-        <Link
-          href={getTenantUrl(slug, `/`)}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4"
+        {/* =====================================================
+            BACK
+        ===================================================== */}
+
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to menu
-        </Link>
-        <div className="grid md:grid-cols-2 gap-8">
+        </button>
+
+        {/* =====================================================
+            MAIN
+        ===================================================== */}
+
+        <div className="grid gap-8 md:grid-cols-2">
+          {/* ===================================================
+              IMAGE
+          =================================================== */}
+
           <div>
-            <motion.div className="relative aspect-square rounded-2xl overflow-hidden bg-white shadow">
-              {p.images?.[imgIdx] && !imageError ? (
+            <motion.div
+              className="relative aspect-square overflow-hidden rounded-2xl bg-white shadow"
+              initial={{
+                opacity: 0,
+                y: 10,
+              }}
+              animate={{
+                opacity: 1,
+                y: 0,
+              }}
+            >
+              {currentImage && !currentImageFailed ? (
                 <img
-                  src={p.images[imgIdx]}
-                  alt={p.name}
+                  src={currentImage}
+                  alt={p.name || "Product"}
                   className="h-full w-full object-cover"
-                  onError={() => setImageError(true)}
+                  onError={() => {
+                    setImageErrors((previous) => ({
+                      ...previous,
+                      [imgIdx]: true,
+                    }));
+                  }}
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-4xl">
+                <div className="flex h-full w-full items-center justify-center text-5xl">
                   {catIcon || "🍽️"}
                 </div>
               )}
 
-              {/* Veg / Non-Veg */}
-              {p.diet !== "all" && (
-                <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
+              {/* =================================================
+                  VEG / NON VEG
+              ================================================= */}
+
+              {diet !== "all" && (
+                <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-1 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
                   <SquareDot
                     className={`h-5 w-5 stroke-[4] ${
-                      p.diet === "nonveg" ? "text-red-500" : "text-green-500"
+                      diet === "nonveg" ? "text-red-500" : "text-green-500"
                     }`}
                   />
                 </div>
               )}
             </motion.div>
 
+            {/* ===================================================
+                THUMBNAILS
+            =================================================== */}
+
             {p.images?.length > 1 && (
-              <div className="mt-3 flex gap-2">
-                {p.images.map((im, i) => (
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                {p.images.map((image, index) => (
                   <button
-                    key={i}
+                    key={`${image}-${index}`}
+                    type="button"
                     onClick={() => {
-                      setImgIdx(i);
-                      setImageError(false);
+                      setImgIdx(index);
+
+                      setImageErrors((previous) => ({
+                        ...previous,
+                        [index]: false,
+                      }));
                     }}
-                    className={`h-16 w-16 rounded-lg overflow-hidden border-2 ${
-                      imgIdx === i ? "border-black" : "border-transparent"
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
+                      imgIdx === index ? "border-black" : "border-transparent"
                     }`}
                   >
-                    <img
-                      src={im}
-                      alt=""
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
+                    {!imageErrors[index] ? (
+                      <img
+                        src={image}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        onError={() => {
+                          setImageErrors((previous) => ({
+                            ...previous,
+                            [index]: true,
+                          }));
+                        }}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-neutral-100 text-xl">
+                        {catIcon || "🍽️"}
+                      </div>
+                    )}
                   </button>
                 ))}
               </div>
             )}
           </div>
+
+          {/* ===================================================
+              PRODUCT DETAILS
+          =================================================== */}
+
           <div>
-            <div className="flex gap-2 mb-2">
-              {p.badges?.map((b) => (
-                <Badge
-                  key={b}
-                  style={{ background: t.primaryColor, color: "white" }}
-                >
-                  {b}
-                </Badge>
-              ))}
-            </div>
+            {/* =================================================
+                BADGES
+            ================================================= */}
+
+            {p.badges?.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {p.badges.map((badge) => (
+                  <Badge
+                    key={badge}
+                    style={{
+                      background: t.primaryColor || "#111827",
+                      color: "white",
+                    }}
+                  >
+                    {badge}
+                  </Badge>
+                ))}
+              </div>
+            )}
+
+            {/* =================================================
+                NAME
+            ================================================= */}
+
             <h1 className="text-3xl font-black">{p.name}</h1>
+
+            {/* =================================================
+                RATING
+            ================================================= */}
+
             {p.rating && (
               <div className="mt-1 flex items-center gap-1 text-sm">
                 <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" />
                 {p.rating} rating
               </div>
             )}
-            <p className="mt-3 text-muted-foreground">{p.description}</p>
+
+            {/* =================================================
+                DESCRIPTION
+            ================================================= */}
+
+            {p.description && (
+              <p className="mt-3 text-muted-foreground">{p.description}</p>
+            )}
+
+            {/* =================================================
+                BASE PRICE
+            ================================================= */}
+
             <div className="mt-4 text-2xl font-bold">{inr(base)}</div>
 
-            {p.variants?.map((v, vi) => {
-              const key = v.id || `variant-${vi}`;
+            {/* =================================================
+                VARIANTS
+            ================================================= */}
+
+            {(p.variants || []).map((variant, variantIndex) => {
+              const key = variant.id || `variant-${variantIndex}`;
+
+              const options = variant.options || [];
+
               const selectedIndex = variantIdx[key] ?? 0;
+
               return (
                 <div key={key} className="mt-6">
-                  <Label className="text-sm font-semibold">{v.name}</Label>
+                  <Label className="text-sm font-semibold">
+                    {variant.name}
+                  </Label>
+
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {v.options.map((o, i) => (
+                    {options.map((option, optionIndex) => (
                       <button
-                        key={i}
+                        key={option.id || optionIndex}
                         type="button"
                         onClick={() =>
-                          setVariantIdx({ ...variantIdx, [key]: i })
+                          setVariantIdx((previous) => ({
+                            ...previous,
+                            [key]: optionIndex,
+                          }))
                         }
-                        className={`px-4 py-2 rounded-full border-2 text-sm transition ${selectedIndex === i ? "text-white" : "bg-white text-neutral-500"}`}
+                        className={`rounded-full border-2 px-4 py-2 text-sm transition ${
+                          selectedIndex === optionIndex
+                            ? "text-white"
+                            : "bg-white text-neutral-500"
+                        }`}
                         style={
-                          selectedIndex === i
+                          selectedIndex === optionIndex
                             ? {
-                                background: t.primaryColor,
-                                borderColor: t.primaryColor,
+                                background: t.primaryColor || "#111827",
+                                borderColor: t.primaryColor || "#111827",
                               }
-                            : { borderColor: "#D1D5DB" }
+                            : {
+                                borderColor: "#D1D5DB",
+                              }
                         }
                       >
-                        {o.label}
-                        {i > 0 && o.priceDelta
-                          ? ` (+${inr(o.priceDelta)})`
+                        {option.label}
+
+                        {optionIndex > 0 && Number(option.priceDelta || 0) !== 0
+                          ? ` (+${inr(option.priceDelta)})`
                           : ""}
                       </button>
                     ))}
@@ -222,32 +534,40 @@ export default function ProductDetail() {
               );
             })}
 
+            {/* =================================================
+                ADDONS
+            ================================================= */}
+
             {p.addons?.length > 0 && (
               <div className="mt-6">
                 <Label className="text-sm font-semibold">Add-ons</Label>
+
                 <div className="mt-2 space-y-2">
-                  {p.addons.map((a, ai) => {
-                    const key = a.id || `addon-${ai}`;
+                  {p.addons.map((addon, addonIndex) => {
+                    const key = addon.id || `addon-${addonIndex}`;
+
                     return (
                       <label
                         key={key}
-                        className="flex items-center justify-between bg-white rounded-lg border p-3 cursor-pointer hover:border-neutral-400"
+                        className="flex cursor-pointer items-center justify-between rounded-lg border bg-white p-3 hover:border-neutral-400"
                       >
                         <div className="flex items-center gap-2">
                           <input
                             type="checkbox"
                             checked={!!selectedAddons[key]}
-                            onChange={(e) =>
-                              setSelectedAddons({
-                                ...selectedAddons,
-                                [key]: e.target.checked,
-                              })
+                            onChange={(event) =>
+                              setSelectedAddons((previous) => ({
+                                ...previous,
+                                [key]: event.target.checked,
+                              }))
                             }
                           />
-                          <span>{a.name}</span>
+
+                          <span>{addon.name}</span>
                         </div>
+
                         <span className="text-sm font-medium">
-                          +{inr(a.price)}
+                          +{inr(addon.price)}
                         </span>
                       </label>
                     );
@@ -256,43 +576,67 @@ export default function ProductDetail() {
               </div>
             )}
 
+            {/* =================================================
+                CAKE MESSAGE
+            ================================================= */}
+
             {p.allowCakeMessage && (
               <div className="mt-6">
                 <Label className="text-sm font-semibold">
                   Message on cake / card (optional)
                 </Label>
+
                 <Textarea
                   value={cakeMsg}
-                  onChange={(e) => setCakeMsg(e.target.value)}
+                  onChange={(event) => setCakeMsg(event.target.value)}
                   placeholder="e.g. Happy Birthday, Aarav!"
                   maxLength={40}
                   className="mt-2"
                 />
+
+                <div className="mt-1 text-right text-xs text-muted-foreground">
+                  {cakeMsg.length}/40
+                </div>
               </div>
             )}
 
+            {/* =================================================
+                QUANTITY + ADD
+            ================================================= */}
+
             <div className="mt-8 flex items-center gap-4">
-              <div className="flex items-center gap-2 border-2 rounded-full px-2 py-1">
+              <div className="flex items-center gap-2 rounded-full border-2 px-2 py-1">
                 <button
-                  onClick={() => setQty(Math.max(1, qty - 1))}
+                  type="button"
+                  onClick={() =>
+                    setQty((previous) => Math.max(1, previous - 1))
+                  }
                   className="h-8 w-8 rounded-full hover:bg-neutral-100"
                 >
-                  <Minus className="h-4 w-4 mx-auto" />
+                  <Minus className="mx-auto h-4 w-4" />
                 </button>
+
                 <span className="w-6 text-center font-bold">{qty}</span>
+
                 <button
-                  onClick={() => setQty(qty + 1)}
+                  type="button"
+                  onClick={() => setQty((previous) => previous + 1)}
                   className="h-8 w-8 rounded-full hover:bg-neutral-100"
                 >
-                  <Plus className="h-4 w-4 mx-auto" />
+                  <Plus className="mx-auto h-4 w-4" />
                 </button>
               </div>
+
               <Button
-                className="flex-1 h-12 text-base font-semibold"
-                style={{ background: t.primaryColor, color: "white" }}
+                type="button"
+                className="h-12 flex-1 text-base font-semibold"
+                style={{
+                  background: t.primaryColor || "#111827",
+                  color: "white",
+                }}
                 onClick={addToCart}
               >
-                <ShoppingBag className="h-5 w-5 mr-2" />
+                <ShoppingBag className="mr-2 h-5 w-5" />
                 Add to cart — {inr(total)}
               </Button>
             </div>
