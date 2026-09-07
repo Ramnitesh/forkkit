@@ -57,14 +57,14 @@ export default function BusinessTemplate({
       primaryAction: "Order Now",
       primaryIcon: ShoppingBag,
       primaryPath: "/order",
-      secondaryAction: "Pickup",
+      secondaryAction: "Reserve Your Spot",
       secondaryIcon: CalendarDays,
       secondaryPath: "/booking",
       showcaseTitle: "Fresh Favourites",
       showcaseSubtitle: "Made fresh for you",
       categoryTitle: "Explore Our Menu",
       categorySubtitle: "Find your favourite treats",
-      bookingLabel: "Plan your pickup",
+      bookingLabel: "Reserve your spot",
       bookingText:
         "Place your order ahead of time and collect it when convenient.",
       qualityText:

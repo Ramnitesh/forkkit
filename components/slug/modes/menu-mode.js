@@ -461,6 +461,7 @@ export default function MenuMode({
   const wheelResetTimerRef = useRef(null);
 
   const [currentPage, setCurrentPage] = useState(0);
+  const [activeCategory, setActiveCategory] = useState("all");
   const [soundEnabled] = useState(true);
 
   const categories = Array.isArray(data?.categories) ? data.categories : [];
@@ -681,7 +682,7 @@ export default function MenuMode({
       pages[nextPage]?.left?.[0] || pages[nextPage]?.right?.[0];
 
     if (firstCategory) {
-      setActiveCat(firstCategory.id);
+      setActiveCategory(firstCategory.id);
     }
   };
 
@@ -809,7 +810,7 @@ export default function MenuMode({
       const firstCategory = pages[page]?.left?.[0] || pages[page]?.right?.[0];
 
       if (firstCategory) {
-        setActiveCat(firstCategory.id);
+        setActiveCategory(firstCategory.id);
       }
     }
   };
@@ -855,7 +856,7 @@ export default function MenuMode({
     const firstCategory = pages[0]?.left?.[0] || pages[0]?.right?.[0];
 
     if (firstCategory) {
-      setActiveCat(firstCategory.id);
+      setActiveCategory(firstCategory.id);
     }
   }, [q, dietFilter]);
 
