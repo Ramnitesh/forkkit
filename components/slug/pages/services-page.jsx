@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
 
@@ -7,17 +8,62 @@ import { getTenantUrl } from "@/lib/navigation";
 
 export default function ServicesPage({ data, slug, businessType = "salon" }) {
   const t = data?.tenant || {};
-  const products = data?.products || [];
-  const categories = data?.categories || [];
 
-  const services = products.filter((product) => product.available !== false);
+  const products = Array.isArray(data?.products) ? data.products : [];
+  const categories = Array.isArray(data?.categories) ? data.categories : [];
 
-  const title = businessType === "spa" ? "Our Treatments" : "Our Services";
+  const template = String(t?.template || businessType || "salon").toLowerCase();
+
+  const isSalon = template === "salon";
+  const isSpa = template === "spa";
+
+  const isRestaurant =
+    template === "restaurant" ||
+    template === "bakery" ||
+    template === "tiffin" ||
+    template === "cloud_kitchen" ||
+    template === "fresh_market";
+
+  const [selectedCategory, setSelectedCategory] = useState("all");
+
+  const services = useMemo(() => {
+    return products.filter((product) => product.available !== false);
+  }, [products]);
+
+  const filteredServices = useMemo(() => {
+    if (selectedCategory === "all") {
+      return services;
+    }
+
+    return services.filter((service) => {
+      const categoryId =
+        service.categoryId ?? service.category_id ?? service.category?.id ?? "";
+
+      const categoryName =
+        service.categoryName ??
+        service.category?.name ??
+        (typeof service.category === "string" ? service.category : "");
+
+      return (
+        String(categoryId) === String(selectedCategory) ||
+        String(categoryName).toLowerCase() ===
+          String(selectedCategory).toLowerCase()
+      );
+    });
+  }, [services, selectedCategory]);
+
+  const title = isSpa
+    ? "Our Treatments"
+    : isSalon
+      ? "Our Services"
+      : isRestaurant
+        ? "Our Services"
+        : "Our Services";
+
+  const bookingLabel = isSalon || isSpa ? "Book Appointment" : "Book";
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-12">
-      {/* HEADER */}
-
       <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link
@@ -37,12 +83,10 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
             }}
           >
             <CalendarDays className="h-4 w-4" />
-            Book
+            {bookingLabel}
           </Link>
         </div>
       </header>
-
-      {/* INTRO */}
 
       <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
         <p
@@ -63,39 +107,93 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         )}
       </section>
 
-      {/* CATEGORY FILTER */}
-
       {categories.length > 0 && (
         <section className="mx-auto max-w-6xl px-4">
           <div className="flex gap-2 overflow-x-auto pb-5">
-            {categories.map((category) => (
-              <div
-                key={category.id}
-                className="shrink-0 rounded-full bg-white px-5 py-3 text-sm font-bold shadow-sm ring-1 ring-neutral-200"
-              >
-                {category.icon || "✨"} {category.name}
-              </div>
-            ))}
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("all")}
+              className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold transition ${
+                selectedCategory === "all"
+                  ? "text-white shadow-sm"
+                  : "bg-white text-neutral-700 shadow-sm ring-1 ring-neutral-200"
+              }`}
+              style={
+                selectedCategory === "all"
+                  ? {
+                      backgroundColor: t.primaryColor || "#111827",
+                    }
+                  : undefined
+              }
+            >
+              ✨ All
+            </button>
+
+            {categories.map((category) => {
+              const categoryId = String(category.id);
+              const active = selectedCategory === categoryId;
+
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(categoryId)}
+                  className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold transition ${
+                    active
+                      ? "text-white shadow-sm"
+                      : "bg-white text-neutral-700 shadow-sm ring-1 ring-neutral-200"
+                  }`}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: t.primaryColor || "#111827",
+                        }
+                      : undefined
+                  }
+                >
+                  {category.icon || "✨"} {category.name}
+                </button>
+              );
+            })}
           </div>
         </section>
       )}
 
-      {/* SERVICES */}
-
       <section className="mx-auto max-w-6xl px-4">
-        {services.length === 0 ? (
+        {filteredServices.length === 0 ? (
           <div className="rounded-3xl bg-white p-10 text-center">
             <div className="text-4xl">✨</div>
 
-            <h2 className="mt-4 text-xl font-black">Services coming soon</h2>
+            <h2 className="mt-4 text-xl font-black">
+              {selectedCategory === "all"
+                ? isSalon || isSpa
+                  ? "Services coming soon"
+                  : "Items coming soon"
+                : "Nothing in this category"}
+            </h2>
 
             <p className="mt-2 text-sm text-neutral-500">
-              Please contact {t.name} for more information.
+              {selectedCategory === "all"
+                ? `Please contact ${t.name} for more information.`
+                : "Try another category to see more."}
             </p>
+
+            {selectedCategory !== "all" && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("all")}
+                className="mt-5 rounded-xl px-5 py-3 text-sm font-bold text-white"
+                style={{
+                  backgroundColor: t.primaryColor || "#111827",
+                }}
+              >
+                View all
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {services.map((service) => {
+            {filteredServices.map((service) => {
               const image = service.images?.[0];
 
               const price = Number(service.discountPrice ?? service.price ?? 0);
@@ -105,8 +203,6 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                   key={service.id}
                   className="group flex overflow-hidden rounded-3xl bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
                 >
-                  {/* IMAGE */}
-
                   <div className="h-40 w-36 shrink-0 overflow-hidden bg-neutral-100 md:h-48 md:w-44">
                     {image ? (
                       <img
@@ -121,8 +217,6 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                       </div>
                     )}
                   </div>
-
-                  {/* CONTENT */}
 
                   <div className="flex min-w-0 flex-1 flex-col justify-between p-4 md:p-5">
                     <div>
@@ -139,15 +233,18 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                       <div className="font-black">
                         ₹{price.toLocaleString("en-IN")}
                       </div>
-
                       <Link
-                        href={getTenantUrl(slug, "/booking")}
+                        href={`${getTenantUrl(
+                          slug,
+                          "/booking",
+                        )}?serviceId=${encodeURIComponent(service.id)}`}
                         className="flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-white"
                         style={{
                           backgroundColor: t.primaryColor || "#111827",
                         }}
                       >
-                        Book
+                        {bookingLabel}
+
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
@@ -159,8 +256,6 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         )}
       </section>
 
-      {/* BOTTOM CTA */}
-
       <section className="mx-auto max-w-6xl px-4 pt-12">
         <div
           className="rounded-3xl p-7 text-white md:p-10"
@@ -168,10 +263,14 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
             backgroundColor: t.primaryColor || "#111827",
           }}
         >
-          <h2 className="text-2xl font-black md:text-3xl">Ready to book?</h2>
+          <h2 className="text-2xl font-black md:text-3xl">
+            {isSalon || isSpa ? "Ready to book?" : "Ready to visit?"}
+          </h2>
 
           <p className="mt-2 max-w-xl text-sm text-white/70">
-            Choose a convenient time and let our team take care of the rest.
+            {isSalon || isSpa
+              ? "Choose a convenient time and let our team take care of the rest."
+              : "Choose a convenient time for your visit."}
           </p>
 
           <Link
@@ -182,7 +281,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
             }}
           >
             <CalendarDays className="h-4 w-4" />
-            Book Appointment
+            {isSalon || isSpa ? "Book Appointment" : "Book"}
           </Link>
         </div>
       </section>

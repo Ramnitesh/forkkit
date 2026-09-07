@@ -48,6 +48,8 @@ export default function BusinessTemplate({
       bookingLabel: "Reserve your table",
       bookingText:
         "Planning a special meal? Reserve your table and enjoy your time with us.",
+      qualityText:
+        "Thoughtfully prepared dishes and memorable dining experiences for our guests.",
     },
 
     bakery: {
@@ -65,6 +67,8 @@ export default function BusinessTemplate({
       bookingLabel: "Plan your pickup",
       bookingText:
         "Place your order ahead of time and collect it when convenient.",
+      qualityText:
+        "Freshly baked treats made with care, quality ingredients and a whole lot of love.",
     },
 
     salon: {
@@ -82,6 +86,8 @@ export default function BusinessTemplate({
       bookingLabel: "Book your appointment",
       bookingText:
         "Choose a convenient time and let our team take care of you.",
+      qualityText:
+        "Professional beauty services designed to help you look your best and feel confident.",
     },
 
     spa: {
@@ -98,6 +104,8 @@ export default function BusinessTemplate({
       categorySubtitle: "Discover our treatments",
       bookingLabel: "Book your experience",
       bookingText: "Reserve your preferred time for a relaxing experience.",
+      qualityText:
+        "Thoughtfully designed treatments and relaxing experiences to help you unwind and recharge.",
     },
 
     tiffin: {
@@ -114,6 +122,8 @@ export default function BusinessTemplate({
       categorySubtitle: "Something for every day",
       bookingLabel: "Plan your meals",
       bookingText: "Get your meals planned and delivered with ease.",
+      qualityText:
+        "Homestyle meals prepared fresh with wholesome ingredients and the comfort of home.",
     },
   };
 
@@ -422,9 +432,14 @@ export default function BusinessTemplate({
             </div>
 
             <div className="min-w-0">
-              <h3 className="font-bold">Quality first</h3>
+              <h3 className="font-bold">
+                {businessType === "salon" || businessType === "spa"
+                  ? "Beauty & care"
+                  : "Quality first"}
+              </h3>
+
               <p className="mt-0.5 text-sm leading-5 text-neutral-500">
-                Carefully prepared products and experiences for our customers.
+                {config.qualityText}
               </p>
             </div>
           </div>

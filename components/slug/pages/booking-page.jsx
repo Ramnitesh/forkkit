@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,10 +14,6 @@ import {
 } from "lucide-react";
 
 import { getTenantUrl } from "@/lib/navigation";
-
-/* =========================================================
-   TIME HELPERS
-========================================================= */
 
 function timeToMinutes(time) {
   if (!time) return 0;
@@ -56,10 +53,6 @@ function getLocalDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-/* =========================================================
-   COMPONENT
-========================================================= */
-
 export default function BookingPage({
   data,
   slug,
@@ -67,9 +60,72 @@ export default function BookingPage({
 }) {
   const t = data?.tenant || {};
 
-  /* =======================================================
-     FORM STATE
-  ======================================================= */
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const selectedServiceId = searchParams.get("serviceId");
+
+  const products = Array.isArray(data?.products) ? data.products : [];
+
+  const selectedService = products.find(
+    (product) => String(product.id) === String(selectedServiceId),
+  );
+
+  const template = String(
+    t?.template || businessType || "restaurant",
+  ).toLowerCase();
+
+  const isRestaurant =
+    template === "restaurant" ||
+    template === "bakery" ||
+    template === "tiffin" ||
+    template === "cloud_kitchen";
+
+  const isSalon = template === "salon" || template === "spa";
+
+  const isSpa = template === "spa";
+
+  const title = isRestaurant
+    ? "Book a Table"
+    : isSpa
+      ? "Book a Treatment"
+      : "Book an Appointment";
+
+  const subtitle = isRestaurant
+    ? "Reserve your table and enjoy your visit."
+    : isSpa
+      ? "Choose a convenient time for your treatment."
+      : "Choose a convenient time for your appointment.";
+
+  const successType = isRestaurant
+    ? "table booking"
+    : isSpa
+      ? "treatment appointment"
+      : "appointment request";
+
+  const notesLabel = isRestaurant
+    ? "Special Request"
+    : isSpa
+      ? "Treatment Notes"
+      : "Additional Notes";
+
+  const notesPlaceholder = isRestaurant
+    ? "Birthday, anniversary..."
+    : isSpa
+      ? "Anything we should know?"
+      : "Anything we should know?";
+
+  const submitLabel = isRestaurant
+    ? "Request Table"
+    : isSpa
+      ? "Request Treatment"
+      : "Request Appointment";
+
+  const bookingButtonLabel = isRestaurant
+    ? "Book a Table"
+    : isSpa
+      ? "Book Treatment"
+      : "Book Appointment";
 
   const [submitted, setSubmitted] = useState(false);
 
@@ -82,31 +138,8 @@ export default function BookingPage({
     notes: "",
   });
 
-  /* =======================================================
-     BUSINESS TYPE
-  ======================================================= */
-
-  const isRestaurant =
-    businessType === "restaurant" ||
-    businessType === "bakery" ||
-    businessType === "tiffin";
-
-  const title = isRestaurant ? "Book a Table" : "Book an Appointment";
-
-  const subtitle = isRestaurant
-    ? "Reserve your table and enjoy your visit."
-    : "Choose a convenient time for your appointment.";
-
-  /* =======================================================
-     BUSINESS HOURS
-  ======================================================= */
-
   const openingTime = t.businessHours?.open;
   const closingTime = t.businessHours?.close;
-
-  /* =======================================================
-     UPDATE FIELD
-  ======================================================= */
 
   function updateField(field, value) {
     setForm((current) => ({
@@ -114,10 +147,6 @@ export default function BookingPage({
       [field]: value,
     }));
   }
-
-  /* =======================================================
-     GENERATE 15 MINUTE TIME SLOTS
-  ======================================================= */
 
   function generateTimeSlots(selectedDate) {
     if (!selectedDate || !openingTime || !closingTime) {
@@ -132,23 +161,11 @@ export default function BookingPage({
 
     let startMinutes = openMinutes;
 
-    /*
-     * If booking is for today:
-     * only show future times.
-     */
     if (isToday) {
       const now = new Date();
 
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-      /*
-       * Round current time UP to next 15-minute slot.
-       *
-       * Example:
-       * 10:01 -> 10:15
-       * 10:15 -> 10:15
-       * 10:16 -> 10:30
-       */
       startMinutes = Math.ceil(currentMinutes / 15) * 15;
 
       startMinutes = Math.max(startMinutes, openMinutes);
@@ -156,10 +173,6 @@ export default function BookingPage({
 
     const slots = [];
 
-    /*
-     * Do not allow booking exactly at closing time.
-     * Last available slot is 15 minutes before closing.
-     */
     const lastSlot = closeMinutes - 15;
 
     for (let minutes = startMinutes; minutes <= lastSlot; minutes += 15) {
@@ -169,25 +182,13 @@ export default function BookingPage({
     return slots;
   }
 
-  /*
-   * IMPORTANT:
-   * form is now initialized BEFORE this is called.
-   */
   const timeSlots = generateTimeSlots(form.date);
-
-  /* =======================================================
-     SUBMIT
-  ======================================================= */
 
   function handleSubmit(e) {
     e.preventDefault();
 
     setSubmitted(true);
   }
-
-  /* =======================================================
-     SUCCESS
-  ======================================================= */
 
   if (submitted) {
     return (
@@ -205,24 +206,26 @@ export default function BookingPage({
           <h1 className="mt-6 text-2xl font-black">Request received</h1>
 
           <p className="mt-3 text-sm leading-6 text-neutral-500">
-            Thank you, {form.name}. We have received your{" "}
-            {isRestaurant ? "table booking" : "appointment request"}.
+            Thank you, {form.name}. We have received your {successType}.
           </p>
 
           <div className="mt-7 space-y-2 text-left text-sm">
             <div className="flex justify-between rounded-xl bg-neutral-50 p-3">
               <span className="text-neutral-500">Date</span>
+
               <b>{form.date}</b>
             </div>
 
             <div className="flex justify-between rounded-xl bg-neutral-50 p-3">
               <span className="text-neutral-500">Time</span>
+
               <b>{formatTime(form.time)}</b>
             </div>
 
             {isRestaurant && (
               <div className="flex justify-between rounded-xl bg-neutral-50 p-3">
                 <span className="text-neutral-500">Guests</span>
+
                 <b>{form.guests}</b>
               </div>
             )}
@@ -242,30 +245,30 @@ export default function BookingPage({
     );
   }
 
-  /* =======================================================
-     PAGE
-  ======================================================= */
-
   return (
     <main className="min-h-screen bg-neutral-50 pb-10">
-      {/* HEADER */}
-
       <header className="border-b bg-white">
-        <div className="mx-auto flex h-16 max-w-3xl items-center px-4">
-          <Link
-            href={getTenantUrl(slug, "")}
+        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
+          <button
+            type="button"
+            onClick={() => router.back()}
             className="flex items-center gap-2"
           >
             <ArrowLeft className="h-5 w-5" />
+            <span className="text-sm font-black">Back</span>
+          </button>
 
-            <span className="text-sm font-black">{t.name}</span>
-          </Link>
+          <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+            {isRestaurant
+              ? "Table Booking"
+              : isSpa
+                ? "Treatment Booking"
+                : "Appointment"}
+          </span>
         </div>
       </header>
 
       <div className="mx-auto max-w-3xl px-4 py-8 md:py-14">
-        {/* INTRO */}
-
         <div className="mb-8">
           <div
             className="grid h-14 w-14 place-items-center rounded-2xl text-white"
@@ -280,9 +283,6 @@ export default function BookingPage({
 
           <p className="mt-3 text-neutral-500">{subtitle}</p>
         </div>
-
-        {/* BUSINESS INFO */}
-
         <div className="mb-6 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl bg-white p-4 shadow-sm">
             <div className="flex items-start gap-3">
@@ -319,15 +319,54 @@ export default function BookingPage({
           </div>
         </div>
 
-        {/* FORM */}
+        {isSalon && selectedService && (
+          <div className="mb-6 rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+                Selected Service
+              </div>
 
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className="text-sm font-bold transition hover:opacity-70"
+                style={{
+                  color: t.primaryColor || "#111827",
+                }}
+              >
+                Change service
+              </button>
+            </div>
+
+            <div className="mt-3 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-black">{selectedService.name}</h2>
+
+                {selectedService.description && (
+                  <p className="mt-1 text-sm leading-5 text-neutral-500">
+                    {selectedService.description}
+                  </p>
+                )}
+              </div>
+
+              {selectedService.price != null && (
+                <div
+                  className="shrink-0 text-lg font-black"
+                  style={{
+                    color: t.primaryColor || "#111827",
+                  }}
+                >
+                  ₹{selectedService.price}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         <form
           onSubmit={handleSubmit}
           className="rounded-3xl bg-white p-5 shadow-sm md:p-8"
         >
           <div className="grid gap-5 md:grid-cols-2">
-            {/* NAME */}
-
             <div>
               <label className="mb-2 block text-sm font-bold">Your Name</label>
 
@@ -339,8 +378,6 @@ export default function BookingPage({
                 className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none focus:border-neutral-400"
               />
             </div>
-
-            {/* PHONE */}
 
             <div>
               <label className="mb-2 block text-sm font-bold">
@@ -357,8 +394,6 @@ export default function BookingPage({
               />
             </div>
 
-            {/* DATE */}
-
             <div>
               <label className="mb-2 block text-sm font-bold">Date</label>
 
@@ -368,14 +403,13 @@ export default function BookingPage({
                 value={form.date}
                 onChange={(e) => {
                   updateField("date", e.target.value);
+
                   updateField("time", "");
                 }}
                 min={getLocalDateString()}
                 className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none focus:border-neutral-400"
               />
             </div>
-
-            {/* TIME */}
 
             <div>
               <label className="mb-2 block text-sm font-bold">Time</label>
@@ -410,8 +444,6 @@ export default function BookingPage({
               )}
             </div>
 
-            {/* GUESTS */}
-
             {isRestaurant && (
               <div>
                 <label className="mb-2 flex items-center gap-2 text-sm font-bold">
@@ -433,21 +465,15 @@ export default function BookingPage({
               </div>
             )}
 
-            {/* NOTES */}
-
             <div className={isRestaurant ? "" : "md:col-span-2"}>
               <label className="mb-2 block text-sm font-bold">
-                {isRestaurant ? "Special Request" : "Additional Notes"}
+                {notesLabel}
               </label>
 
               <input
                 value={form.notes}
                 onChange={(e) => updateField("notes", e.target.value)}
-                placeholder={
-                  isRestaurant
-                    ? "Birthday, anniversary..."
-                    : "Anything we should know?"
-                }
+                placeholder={notesPlaceholder}
                 className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none focus:border-neutral-400"
               />
             </div>
@@ -461,7 +487,7 @@ export default function BookingPage({
             }}
           >
             <CalendarDays className="h-5 w-5" />
-            {isRestaurant ? "Request Table" : "Request Appointment"}
+            {submitLabel}
           </button>
 
           {t.phone && (

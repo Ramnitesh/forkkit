@@ -102,6 +102,7 @@ const MENU_WHEEL_RESET_MS = 280;
 ========================================================= */
 
 function CategorySection({
+  isSalon,
   category,
   categoryIndex,
   slug,
@@ -217,9 +218,11 @@ function CategorySection({
               {/* PRODUCT HEADER */}
 
               <div className="flex min-w-0 items-start gap-[clamp(3px,0.4vw,6px)]">
-                <div className="pt-[1px]">
-                  <DietSymbol diet={displayDiet} />
-                </div>
+                {!isSalon && (
+                  <div className="pt-[1px]">
+                    <DietSymbol diet={displayDiet} />
+                  </div>
+                )}
 
                 <Link
                   href={productUrl}
@@ -464,6 +467,8 @@ export default function MenuMode({
 
   const products = Array.isArray(data?.products) ? data.products : [];
 
+  const isSalon = t?.template === "salon";
+
   /* =========================================================
      FILTER MENU
   ========================================================= */
@@ -484,14 +489,16 @@ export default function MenuMode({
         return;
       }
 
-      const diet = detectDiet(product);
+      if (!isSalon) {
+        const diet = detectDiet(product);
 
-      if (dietFilter === "veg" && diet !== "veg") {
-        return;
-      }
+        if (dietFilter === "veg" && diet !== "veg") {
+          return;
+        }
 
-      if (dietFilter === "nonveg" && diet !== "nonveg") {
-        return;
+        if (dietFilter === "nonveg" && diet !== "nonveg") {
+          return;
+        }
       }
 
       if (result[product.categoryId]) {
@@ -1119,6 +1126,7 @@ export default function MenuMode({
                           {page.left.map((category, categoryIndex) => (
                             <CategorySection
                               key={category.id}
+                              isSalon={isSalon}
                               category={category}
                               categoryIndex={categoryIndex}
                               slug={slug}
@@ -1143,6 +1151,7 @@ export default function MenuMode({
                           {page.right.map((category, categoryIndex) => (
                             <CategorySection
                               key={category.id}
+                              isSalon={isSalon}
                               category={category}
                               categoryIndex={categoryIndex}
                               slug={slug}
@@ -1334,52 +1343,54 @@ export default function MenuMode({
           DIET LEGEND
       ===================================================== */}
 
-      <div
-        className={[
-          "mx-auto max-w-3xl",
-          "px-[clamp(10px,1.5vw,16px)]",
-          "pb-[clamp(10px,1.4vw,20px)]",
-        ].join(" ")}
-      >
+      {!isSalon && (
         <div
           className={[
-            "flex flex-wrap items-center justify-center",
-            "gap-x-[clamp(8px,1.4vw,15px)]",
-            "gap-y-1",
-            "text-neutral-500",
-            "text-[clamp(6px,0.58vw,9px)]",
+            "mx-auto max-w-3xl",
+            "px-[clamp(10px,1.5vw,16px)]",
+            "pb-[clamp(10px,1.4vw,20px)]",
           ].join(" ")}
         >
-          <span className="flex items-center gap-1">
-            <DietSymbol diet="veg" />
-            Indicates Veg
-          </span>
+          <div
+            className={[
+              "flex flex-wrap items-center justify-center",
+              "gap-x-[clamp(8px,1.4vw,15px)]",
+              "gap-y-1",
+              "text-neutral-500",
+              "text-[clamp(6px,0.58vw,9px)]",
+            ].join(" ")}
+          >
+            <span className="flex items-center gap-1">
+              <DietSymbol diet="veg" />
+              Indicates Veg
+            </span>
 
-          <span className="flex items-center gap-1">
-            <DietSymbol diet="nonveg" />
-            Indicates Non-Veg
-          </span>
+            <span className="flex items-center gap-1">
+              <DietSymbol diet="nonveg" />
+              Indicates Non-Veg
+            </span>
+          </div>
+
+          <p
+            className={[
+              "mt-2 text-center text-neutral-400",
+              "text-[clamp(6px,0.55vw,8px)]",
+            ].join(" ")}
+          >
+            *Government taxes as applicable.
+          </p>
+
+          <p
+            className={[
+              "mt-0.5 text-center text-neutral-400",
+              "text-[clamp(6px,0.55vw,8px)]",
+            ].join(" ")}
+          >
+            *Please alert your server if you have any food allergies or special
+            dietary requirements.
+          </p>
         </div>
-
-        <p
-          className={[
-            "mt-2 text-center text-neutral-400",
-            "text-[clamp(6px,0.55vw,8px)]",
-          ].join(" ")}
-        >
-          *Government taxes as applicable.
-        </p>
-
-        <p
-          className={[
-            "mt-0.5 text-center text-neutral-400",
-            "text-[clamp(6px,0.55vw,8px)]",
-          ].join(" ")}
-        >
-          *Please alert your server if you have any food allergies or special
-          dietary requirements.
-        </p>
-      </div>
+      )}
     </div>
   );
 }

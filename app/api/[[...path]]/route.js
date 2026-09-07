@@ -2196,50 +2196,56 @@ async function route(request, method, segments) {
 
     const { rows: tenantRows } = await db.query(
       `
-          SELECT
-          t.id,
-          t.slug,
-          t.name,
-          t.tagline,
-          t.logo,
-          t.banner,
-          t."primaryColor",
-          t."accentColor",
-          t."bgTint",
-          t."whatsappNumber",
-          t.phone,
-          t.email,
-          t.address,
-          t."businessHours",
-          t."deliveryFee",
-          t."minOrder",
-          t."prepTimeMins",
-          t."socialLinks",
-          t."seoTitle",
-          t."seoDesc",
-          t."template",
+    SELECT
+      t.id,
+      t.slug,
+      t.name,
+      t.tagline,
+      t.logo,
+      t.banner,
+      t."primaryColor",
+      t."accentColor",
+      t."bgTint",
+      t."whatsappNumber",
+      t.phone,
+      t.email,
+      t.address,
+      t."businessHours",
+      t."deliveryFee",
+      t."minOrder",
+      t."prepTimeMins",
+      t."socialLinks",
+      t."seoTitle",
+      t."seoDesc",
+      t."template",
 
-          CASE
-            WHEN s.status = 'active'
-              AND sp.active = TRUE
-              AND (
-                s."expiresAt" IS NULL
-                OR s."expiresAt"::timestamptz > NOW()
-              )
-            THEN sp.name
-            ELSE NULL
-          END AS "planName"
+      CASE
+        WHEN s.status = 'active'
+          AND sp.active = TRUE
+          AND (
+            s."expiresAt" IS NULL
+            OR s."expiresAt"::timestamptz > NOW()
+          )
+        THEN sp.name
+        ELSE 'Starter'
+      END AS "planName"
 
-        FROM tenants t
+    FROM tenants t
 
-        LEFT JOIN subscriptions s
-          ON s."tenantId" = t.id
+    LEFT JOIN LATERAL (
+      SELECT
+        s.*
+      FROM subscriptions s
+      WHERE s."tenantId" = t.id
+      ORDER BY s."createdAt" DESC NULLS LAST
+      LIMIT 1
+    ) s ON TRUE
 
-        LEFT JOIN subscription_plans sp
-          ON sp.id = s."planId"
+    LEFT JOIN subscription_plans sp
+      ON sp.id = s."planId"
 
-        WHERE t.slug = $1
-      `,
+    WHERE t.slug = $1
+  `,
       [slug],
     );
 
