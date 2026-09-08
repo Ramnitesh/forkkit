@@ -607,7 +607,7 @@ function ProductsInner() {
     setF({
       ...BLANK,
       categoryId: catId,
-      diet: salonMode ? "unisex" : "veg",
+      diet: salonMode ? "women" : "veg",
       ...tpl,
     });
 
