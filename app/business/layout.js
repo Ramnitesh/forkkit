@@ -165,10 +165,10 @@ export default function BusinessLayout({ children }) {
             Categories
           </NavItem>
           <NavItem href="/business/products" icon={Package}>
-            Products
+            {tenant?.template === "salon" ? "Services" : "Products"}
           </NavItem>
           <NavItem href="/business/orders" icon={ClipboardList}>
-            Orders
+            {tenant?.template === "salon" ? "Appointments" : "Orders"}
           </NavItem>
           <NavItem href="/business/settings" icon={Settings}>
             Settings

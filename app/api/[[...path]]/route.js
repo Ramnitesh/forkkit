@@ -2812,10 +2812,6 @@ async function route(request, method, segments) {
 
     lines.push("");
 
-    lines.push(`👤 *Customer:* ${normalizedCustomer.name}`);
-
-    lines.push(`📱 *Phone:* ${normalizedCustomer.phone}`);
-
     /* -------------------------------------------------------
       BOOKING TYPE
    ------------------------------------------------------- */

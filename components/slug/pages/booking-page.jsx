@@ -553,7 +553,7 @@ export default function BookingPage({
        *
        * 2026-09-07T19:30:00
        */
-      const scheduledAt = `${form.date}T${form.time}:00`;
+      const scheduledAt = `${form.date}T${form.time}:00+05:30`;
 
       /* ---------------------------------------------------
          CUSTOMER

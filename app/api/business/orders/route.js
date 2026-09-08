@@ -40,8 +40,17 @@ export async function GET(request) {
       `,
       [user.tenantId],
     );
+    const { rows: tenant } = await db.query(
+      `
+        SELECT id, slug, name, template
+        FROM tenants
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [user.tenantId],
+    );
 
-    return json({ orders });
+    return json({ orders, tenant: tenant[0] || null });
   } catch (error) {
     console.error("Business orders error:", error);
     return json({ error: "Failed to load orders" }, 500);
