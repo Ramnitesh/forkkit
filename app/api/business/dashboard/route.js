@@ -31,7 +31,8 @@ async function getTenant(db, tenantId) {
         "prepTimeMins",
         "socialLinks",
         "seoTitle",
-        "seoDesc"
+        "seoDesc",
+        template
       FROM tenants
       WHERE id = $1
       LIMIT 1

@@ -68,15 +68,6 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 function getPlanPrice(tenant) {
   if (!tenant) return 0;
 
-  /*
-   * The subscription API returns:
-   *
-   * subscription.planPrice
-   *
-   * We also support the other structures currently
-   * used by the platform for backwards compatibility.
-   */
-
   const possiblePrices = [
     tenant?.subscription?.planPrice,
     tenant?.subscription?.price,
@@ -127,21 +118,11 @@ function getPlanSlug(tenant) {
 ========================================================= */
 
 function isFreePlan(tenant) {
-  /*
-   * Prefer plan slug when available.
-   *
-   * This is safer than relying only on price.
-   */
-
   const planSlug = getPlanSlug(tenant);
 
   if (planSlug) {
     return planSlug === "free";
   }
-
-  /*
-   * Fallback to price.
-   */
 
   return getPlanPrice(tenant) === 0;
 }
@@ -203,6 +184,30 @@ function schemaFor(cat) {
 }
 
 /* =========================================================
+   GET STORED TENANT
+========================================================= */
+
+function getStoredTenant() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const storageIndociaTenant = localStorage.getItem("indocia-tenant");
+
+    if (!storageIndociaTenant) {
+      return null;
+    }
+
+    return JSON.parse(storageIndociaTenant);
+  } catch (error) {
+    console.error("Failed to parse indocia-tenant:", error);
+
+    return null;
+  }
+}
+
+/* =========================================================
    MAIN COMPONENT
 ========================================================= */
 
@@ -228,29 +233,135 @@ function ProductsInner() {
 
   const [t, setT] = useState(null);
 
-  /*
-   * Existing Cloudinary images removed from UI.
-   * Deleted only after DB update succeeds.
-   */
   const [pendingDeletedImages, setPendingDeletedImages] = useState([]);
 
-  /*
-   * Images selected by user but not uploaded yet.
-   */
   const [pendingImageFiles, setPendingImageFiles] = useState([]);
 
-  /*
-   * Preview URLs for pending files.
-   */
   const [pendingImagePreviews, setPendingImagePreviews] = useState([]);
 
-  /*
-   * Product delete confirmation popup.
-   */
   const [confirmDelete, setConfirmDelete] = useState({
     open: false,
     product: null,
   });
+
+  /* =========================================================
+     SALON DETECTION
+  ========================================================= */
+
+  const isSalon = t?.template === "salon";
+
+  /*
+   * Fallback to localStorage when tenant state has
+   * not yet been populated.
+   */
+  const storedTenant = typeof window !== "undefined" ? getStoredTenant() : null;
+
+  const salonMode = isSalon || storedTenant?.template === "salon";
+
+  /* =========================================================
+     DYNAMIC LABELS
+  ========================================================= */
+
+  const labels = salonMode
+    ? {
+        item: "Service",
+        items: "Services",
+
+        newItem: "New service",
+        addItem: "Add service",
+
+        noItems: "No services",
+        noItemsInCategory: "No services in this category yet.",
+
+        addOne: "Add service",
+
+        search: "Search services...",
+
+        manageCategories: "Manage categories",
+
+        createCategory: "Create a service category first",
+
+        noCategories: "No service categories yet",
+
+        categoryRequired:
+          "You need at least one service category to add services.",
+
+        namePlaceholder: "e.g. Hair Cut, Facial, Hair Colour",
+
+        descriptionPlaceholder: "Short description of the service...",
+
+        availableLabel: "Available for booking",
+
+        categoryTemplate: "Fields below come from the service category",
+
+        standardFields: "Only standard service fields are shown.",
+
+        badgesPlaceholder: "Popular, New, Premium...",
+
+        customMessage: "Customer message",
+
+        variantTitle: "Service variants",
+
+        addonTitle: "Add-ons",
+
+        firstOptionText:
+          "First option uses the base service price and cannot be adjusted.",
+
+        variantDescription:
+          "Option labels are defined in the category. You can tune the per-service price delta above.",
+
+        addonDescription:
+          "Add-on names come from the category. You can override the price above.",
+      }
+    : {
+        item: "Product",
+        items: "Products",
+
+        newItem: "New product",
+        addItem: "Add product",
+
+        noItems: "No products",
+        noItemsInCategory: "No products in this category yet.",
+
+        addOne: "Add product",
+
+        search: "Search products...",
+
+        manageCategories: "Manage categories",
+
+        createCategory: "Create a category first",
+
+        noCategories: "No categories yet",
+
+        categoryRequired: "You need at least one category to add products.",
+
+        namePlaceholder: "e.g. Chocolate Truffle Cake",
+
+        descriptionPlaceholder: "Short mouth-watering description...",
+
+        availableLabel: "Available for order",
+
+        categoryTemplate: "Fields below come from the category template",
+
+        standardFields: "Only standard fields are shown.",
+
+        badgesPlaceholder: "Bestseller, New, Popular...",
+
+        customMessage: "Custom message",
+
+        variantTitle: "Variants (inherited from category)",
+
+        addonTitle: "Add-ons (inherited from category)",
+
+        firstOptionText:
+          "First option uses the base product price and cannot be adjusted.",
+
+        variantDescription:
+          "Option labels are defined in the category. You can tune the per-product price delta above.",
+
+        addonDescription:
+          "Add-on names come from the category. You can override the price above.",
+      };
 
   /* =========================================================
      PLAN INFORMATION
@@ -262,9 +373,6 @@ function ProductsInner() {
 
   const imageLimit = getImageLimit(t);
 
-  /*
-   * Free plan limit is GLOBAL across all categories.
-   */
   const productLimitReached = freePlan && items.length >= FREE_PRODUCT_LIMIT;
 
   /* =========================================================
@@ -284,10 +392,6 @@ function ProductsInner() {
         const headers = {
           Authorization: `Bearer ${token}`,
         };
-
-        /*
-         * Load business and subscription together.
-         */
 
         const [meRes, subscriptionRes] = await Promise.all([
           fetch("/api/business/me", {
@@ -316,23 +420,9 @@ function ProductsInner() {
           );
         }
 
-        const tenant = meData.tenant || {};
+        const tenant = meData.tenant || getStoredTenant() || {};
 
         const subscription = subscriptionData.subscription || null;
-
-        /*
-         * Normalize subscription data.
-         *
-         * Subscription API returns:
-         *
-         * planId
-         * planName
-         * planSlug
-         * planPrice
-         * durationDays
-         * planDescription
-         * planFeatures
-         */
 
         const normalizedTenant = {
           ...tenant,
@@ -359,6 +449,21 @@ function ProductsInner() {
         };
 
         setT(normalizedTenant);
+
+        /*
+         * Keep localStorage tenant synchronized.
+         *
+         * This is important because the salon mode
+         * uses indocia-tenant as the immediate fallback.
+         */
+        try {
+          localStorage.setItem(
+            "indocia-tenant",
+            JSON.stringify(normalizedTenant),
+          );
+        } catch (error) {
+          console.error("Failed to update stored tenant:", error);
+        }
       } catch (error) {
         console.error("Business subscription load error:", error);
 
@@ -388,13 +493,14 @@ function ProductsInner() {
       }).then((r) => r.json());
 
       setItems(d.products || []);
+
       setCats(d.categories || []);
 
       return d.categories || [];
     } catch (error) {
       console.error("Products load error:", error);
 
-      toast.error("Failed to load products");
+      toast.error(`Failed to load ${labels.items.toLowerCase()}`);
 
       return [];
     } finally {
@@ -417,11 +523,6 @@ function ProductsInner() {
       }
 
       if (isNew) {
-        /*
-         * Product-limit check happens inside
-         * openNewInCat().
-         */
-
         openNewInCat(preCat, loaded);
 
         router.replace(
@@ -473,18 +574,15 @@ function ProductsInner() {
   };
 
   /* =========================================================
-     CHECK WHETHER NEW PRODUCT IS ALLOWED
+     CHECK WHETHER NEW ITEM IS ALLOWED
   ========================================================= */
 
   const canAddNewProduct = () => {
-    /*
-     * Paid plans are allowed up to the configured
-     * paid limit.
-     */
-
     if (!freePlan) {
       if (items.length >= PAID_PRODUCT_LIMIT) {
-        toast.error(`Your plan allows up to ${PAID_PRODUCT_LIMIT} products.`);
+        toast.error(
+          `Your plan allows up to ${PAID_PRODUCT_LIMIT} ${labels.items.toLowerCase()}.`,
+        );
 
         return false;
       }
@@ -492,14 +590,12 @@ function ProductsInner() {
       return true;
     }
 
-    /*
-     * Free plan has a GLOBAL limit of 10 products.
-     */
-
     if (items.length >= FREE_PRODUCT_LIMIT) {
-      toast.error(`Free plan allows up to ${FREE_PRODUCT_LIMIT} products.`);
+      toast.error(
+        `Free plan allows up to ${FREE_PRODUCT_LIMIT} ${labels.items.toLowerCase()}.`,
+      );
 
-      toast.info("Upgrade your plan to add more products.");
+      toast.info("Upgrade your plan to add more.");
 
       router.push("/business/subscription");
 
@@ -510,14 +606,10 @@ function ProductsInner() {
   };
 
   /* =========================================================
-     CREATE NEW PRODUCT
+     CREATE NEW ITEM
   ========================================================= */
 
   const openNewInCat = (categoryId = null, loaded = null) => {
-    /*
-     * Limit applies only when creating.
-     */
-
     if (!canAddNewProduct()) {
       return;
     }
@@ -541,6 +633,7 @@ function ProductsInner() {
     setF({
       ...BLANK,
       categoryId: catId,
+      diet: salonMode ? "unisex" : "veg",
       ...tpl,
     });
 
@@ -548,16 +641,10 @@ function ProductsInner() {
   };
 
   /* =========================================================
-     EDIT PRODUCT
+     EDIT ITEM
   ========================================================= */
 
   const openEdit = (p) => {
-    /*
-     * Editing is always allowed.
-     *
-     * Product limits only apply to creating.
-     */
-
     setEditing(p);
 
     setPendingDeletedImages([]);
@@ -583,6 +670,13 @@ function ProductsInner() {
 
       badges: (p.badges || []).join(","),
 
+      /*
+       * Keep database values as veg/nonveg
+       * for compatibility.
+       *
+       * Salon UI simply displays them as
+       * Men/Women.
+       */
       diet: p.diet || "veg",
 
       variants: (p.variants || []).map((v) => ({
@@ -668,7 +762,7 @@ function ProductsInner() {
       );
 
       if (freePlan) {
-        toast.info("Upgrade your plan to add more images per product.");
+        toast.info("Upgrade your plan to add more images per item.");
       }
 
       return;
@@ -882,12 +976,12 @@ function ProductsInner() {
   };
 
   /* =========================================================
-     SAVE PRODUCT
+     SAVE PRODUCT / SERVICE
   ========================================================= */
 
   const save = async () => {
     if (!f.name.trim()) {
-      return toast.error("Product name required");
+      return toast.error(`${labels.item} name required`);
     }
 
     if (!f.categoryId) {
@@ -897,12 +991,6 @@ function ProductsInner() {
     if (!f.price) {
       return toast.error("Price required");
     }
-
-    /*
-     * Extra client-side safety check.
-     *
-     * Only NEW products are restricted.
-     */
 
     if (!editing && !canAddNewProduct()) {
       return;
@@ -984,11 +1072,6 @@ function ProductsInner() {
 
       discountPrice: f.discountPrice ? Number(f.discountPrice) : null,
 
-      /*
-       * At this stage only existing
-       * Cloudinary URLs are stored.
-       */
-
       images: existingImages,
 
       badges: f.badges
@@ -998,13 +1081,23 @@ function ProductsInner() {
 
       available: !!f.available,
 
-      diet: f.diet || "veg",
+      /*
+       * Keep database values unchanged:
+       *
+       * veg     -> restaurant Veg / salon Men
+       * nonveg  -> restaurant Non-veg / salon Women
+       */
+      diet: salonMode ? f.diet || "unisex" : f.diet || "veg",
 
       variants,
 
       addons,
 
-      allowCakeMessage: s.showCakeMessage ? !!f.allowCakeMessage : false,
+      /*
+       * Cake message is restaurant-only.
+       */
+      allowCakeMessage:
+        !salonMode && s.showCakeMessage ? !!f.allowCakeMessage : false,
     };
 
     const url = editing
@@ -1020,7 +1113,7 @@ function ProductsInner() {
 
       /* =====================================================
          STEP 1
-         SAVE PRODUCT FIRST
+         SAVE PRODUCT
       ===================================================== */
 
       const res = await fetch(url, {
@@ -1038,7 +1131,9 @@ function ProductsInner() {
       const d = await res.json();
 
       if (!res.ok) {
-        throw new Error(d.error || "Failed to save product");
+        throw new Error(
+          d.error || `Failed to save ${labels.item.toLowerCase()}`,
+        );
       }
 
       const savedProduct = d.product || d;
@@ -1046,7 +1141,9 @@ function ProductsInner() {
       const productId = editing?.id || savedProduct?.id;
 
       if (!productId) {
-        throw new Error("Product saved but product ID was not returned");
+        throw new Error(
+          `${labels.item} saved but ${labels.item.toLowerCase()} ID was not returned`,
+        );
       }
 
       /* =====================================================
@@ -1055,7 +1152,7 @@ function ProductsInner() {
       ===================================================== */
 
       if (pendingImageFiles.length > 0) {
-        toast.loading("Uploading product images...", {
+        toast.loading(`Uploading ${labels.item.toLowerCase()} images...`, {
           id: "product-image-upload",
         });
 
@@ -1071,7 +1168,7 @@ function ProductsInner() {
 
           /* ===============================================
              STEP 3
-             SAVE CLOUDINARY URLS TO DB
+             SAVE CLOUDINARY URLS
           =============================================== */
 
           const imageUpdateRes = await fetch(
@@ -1118,7 +1215,7 @@ function ProductsInner() {
 
         if (!deleted) {
           toast.warning(
-            "Product saved, but some removed images could not be deleted from Cloudinary",
+            "Saved successfully, but some removed images could not be deleted from Cloudinary",
           );
         }
       }
@@ -1135,13 +1232,17 @@ function ProductsInner() {
 
       setOpen(false);
 
-      toast.success(editing ? "Product updated" : "Product added");
+      toast.success(
+        editing ? `${labels.item} updated` : `${labels.item} added`,
+      );
 
       await load();
     } catch (error) {
       console.error("Product save error:", error);
 
-      toast.error(error?.message || "Failed to save product");
+      toast.error(
+        error?.message || `Failed to save ${labels.item.toLowerCase()}`,
+      );
     } finally {
       setUploadingImage(false);
 
@@ -1150,7 +1251,7 @@ function ProductsInner() {
   };
 
   /* =========================================================
-     DELETE PRODUCT
+     DELETE PRODUCT / SERVICE
   ========================================================= */
 
   const del = (p) => {
@@ -1184,10 +1285,12 @@ function ProductsInner() {
       if (!res.ok) {
         const data = await res.json();
 
-        return toast.error(data.error || "Failed to delete product");
+        return toast.error(
+          data.error || `Failed to delete ${labels.item.toLowerCase()}`,
+        );
       }
 
-      toast.success("Product deleted");
+      toast.success(`${labels.item} deleted`);
 
       if (p.images?.length > 0 && p.id && (t?._id || t?.id)) {
         fetch("/api/business/delete-folder", {
@@ -1213,7 +1316,9 @@ function ProductsInner() {
     } catch (error) {
       console.error("Product delete error:", error);
 
-      toast.error(error?.message || "Failed to delete product");
+      toast.error(
+        error?.message || `Failed to delete ${labels.item.toLowerCase()}`,
+      );
     }
   };
 
@@ -1297,8 +1402,14 @@ function ProductsInner() {
 
   const schema = schemaFor(currentCat);
 
+  /*
+   * Cake message is never considered
+   * an extra for salon.
+   */
   const anyExtra =
-    schema.showVariants || schema.showAddons || schema.showCakeMessage;
+    schema.showVariants ||
+    schema.showAddons ||
+    (!salonMode && schema.showCakeMessage);
 
   const existingImageCount = getExistingImageCount();
 
@@ -1316,7 +1427,7 @@ function ProductsInner() {
 
       <ConfirmDialog
         open={confirmDelete.open}
-        title="Delete product?"
+        title={`Delete ${labels.item.toLowerCase()}?`}
         message={
           <>
             Are you sure you want to delete{" "}
@@ -1343,20 +1454,19 @@ function ProductsInner() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Products</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">{labels.items}</h1>
 
           <p className="text-sm text-muted-foreground">
-            Manage your menu items
+            {salonMode ? "Manage your services" : "Manage your menu items"}
           </p>
         </div>
 
         <div className="flex flex-col items-end gap-1">
           <Button onClick={() => openNewInCat()} disabled={!t || loading}>
             <Plus className="h-4 w-4 mr-2" />
-            New product
+            {labels.newItem}
           </Button>
 
-          {/* Free plan usage */}
           {freePlan && (
             <span
               className={`text-xs ${
@@ -1365,14 +1475,14 @@ function ProductsInner() {
                   : "text-muted-foreground"
               }`}
             >
-              {items.length}/{FREE_PRODUCT_LIMIT} products added
+              {items.length}/{FREE_PRODUCT_LIMIT} {labels.items.toLowerCase()}{" "}
+              added
             </span>
           )}
 
-          {/* Paid plan usage */}
           {!freePlan && t && (
             <span className="text-xs text-muted-foreground">
-              {items.length}/{PAID_PRODUCT_LIMIT} products
+              {items.length}/{PAID_PRODUCT_LIMIT} {labels.items.toLowerCase()}
             </span>
           )}
         </div>
@@ -1400,11 +1510,13 @@ function ProductsInner() {
                   <strong>
                     {items.length}/{FREE_PRODUCT_LIMIT}
                   </strong>{" "}
-                  products across all categories and 1 image per product.
+                  {labels.items.toLowerCase()} across all categories and 1 image
+                  per {labels.item.toLowerCase()}.
                 </p>
 
                 <p className="mt-1 text-xs text-orange-700">
-                  Upgrade your plan to add more products and images.
+                  Upgrade your plan to add more {labels.items.toLowerCase()} and
+                  images.
                 </p>
               </div>
             </div>
@@ -1431,7 +1543,7 @@ function ProductsInner() {
           value={q}
           maxLength={50}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search products..."
+          placeholder={labels.search}
           className="pl-9"
         />
       </div>
@@ -1444,16 +1556,16 @@ function ProductsInner() {
         <Card className="p-8 text-center">
           <FolderTree className="h-10 w-10 mx-auto text-neutral-300" />
 
-          <div className="mt-3 font-medium">No categories yet</div>
+          <div className="mt-3 font-medium">{labels.noCategories}</div>
 
           <p className="text-sm text-muted-foreground mt-1">
-            You need at least one category to add products.
+            {labels.categoryRequired}
           </p>
 
           <Link href="/business/categories">
             <Button className="mt-4">
               <Plus className="h-4 w-4 mr-2" />
-              Create a category first
+              {labels.createCategory}
             </Button>
           </Link>
         </Card>
@@ -1495,7 +1607,7 @@ function ProductsInner() {
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm text-neutral-500 hover:text-neutral-900 border border-dashed"
             >
               <FolderTree className="h-3.5 w-3.5" />
-              Manage categories
+              {labels.manageCategories}
             </Link>
           </div>
 
@@ -1540,12 +1652,12 @@ function ProductsInner() {
 
                     {catProducts.length === 0 ? (
                       <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                        No products in this category yet.{" "}
+                        {labels.noItemsInCategory}{" "}
                         <button
                           onClick={() => openNewInCat(c.id)}
                           className="underline"
                         >
-                          Add one
+                          {labels.addOne}
                         </button>
                       </Card>
                     ) : (
@@ -1557,6 +1669,7 @@ function ProductsInner() {
                               p={p}
                               onEdit={openEdit}
                               onDelete={del}
+                              salonMode={salonMode}
                             />
                           ))}
                         </AnimatePresence>
@@ -1570,12 +1683,12 @@ function ProductsInner() {
             <div className="grid gap-2">
               {filtered.length === 0 ? (
                 <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                  No products.{" "}
+                  {labels.noItems}.{" "}
                   <button
                     onClick={() => openNewInCat(activeCat)}
                     className="underline"
                   >
-                    Add one
+                    {labels.addOne}
                   </button>
                 </Card>
               ) : (
@@ -1586,6 +1699,7 @@ function ProductsInner() {
                       p={p}
                       onEdit={openEdit}
                       onDelete={del}
+                      salonMode={salonMode}
                     />
                   ))}
                 </AnimatePresence>
@@ -1596,7 +1710,7 @@ function ProductsInner() {
       )}
 
       {/* =====================================================
-          PRODUCT DIALOG
+          PRODUCT / SERVICE DIALOG
       ===================================================== */}
 
       <Dialog
@@ -1612,7 +1726,7 @@ function ProductsInner() {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editing ? "Edit product" : "New product"}
+              {editing ? `Edit ${labels.item.toLowerCase()}` : labels.newItem}
             </DialogTitle>
           </DialogHeader>
 
@@ -1644,12 +1758,11 @@ function ProductsInner() {
                 (anyExtra ? (
                   <div className="mt-2 text-xs text-orange-600 bg-orange-50 rounded px-2 py-1 inline-flex items-center gap-1">
                     <Sparkles className="h-3 w-3" />
-                    Fields below come from "{currentCat.name}" template
+                    {labels.categoryTemplate} "{currentCat.name}"
                   </div>
                 ) : (
                   <div className="mt-2 text-xs text-muted-foreground italic">
-                    "{currentCat.name}" has no custom options — only standard
-                    fields are shown.
+                    "{currentCat.name}" {labels.standardFields}
                   </div>
                 ))}
             </div>
@@ -1659,10 +1772,10 @@ function ProductsInner() {
             ================================================= */}
 
             <div>
-              <Label>Name *</Label>
+              <Label>{labels.item} name *</Label>
 
               <Input
-                placeholder="e.g. Chocolate Truffle Cake"
+                placeholder={labels.namePlaceholder}
                 value={f.name}
                 maxLength={50}
                 onChange={(e) =>
@@ -1682,7 +1795,7 @@ function ProductsInner() {
               <Label>Description</Label>
 
               <Textarea
-                placeholder="Short mouth-watering description..."
+                placeholder={labels.descriptionPlaceholder}
                 maxLength={500}
                 value={f.description}
                 onChange={(e) =>
@@ -1741,7 +1854,7 @@ function ProductsInner() {
 
             <div>
               <div className="flex items-center justify-between">
-                <Label>Product images</Label>
+                <Label>{salonMode ? "Service images" : "Product images"}</Label>
 
                 <span className="text-xs text-muted-foreground">
                   {totalImageCount}/{imageLimit}
@@ -1750,13 +1863,14 @@ function ProductsInner() {
 
               {freePlan && (
                 <div className="mt-1 text-xs text-amber-600">
-                  Free plan allows 1 image per product.
+                  Free plan allows 1 image per {labels.item.toLowerCase()}.
                 </div>
               )}
 
               {!freePlan && (
                 <div className="mt-1 text-xs text-muted-foreground">
-                  Your plan allows up to {PAID_IMAGE_LIMIT} images per product.
+                  Your plan allows up to {PAID_IMAGE_LIMIT} images per{" "}
+                  {labels.item.toLowerCase()}.
                 </div>
               )}
 
@@ -1798,14 +1912,13 @@ function ProductsInner() {
 
                     <div className="text-xs text-muted-foreground mt-1">
                       JPG, PNG, WEBP · Max 5MB each · Maximum {imageLimit} image
-                      {imageLimit !== 1 ? "s" : ""} per product
+                      {imageLimit !== 1 ? "s" : ""} per{" "}
+                      {labels.item.toLowerCase()}
                     </div>
                   </div>
                 </label>
 
-                {/* =================================================
-                    EXISTING IMAGES
-                ================================================= */}
+                {/* EXISTING IMAGES */}
 
                 {f.images && (
                   <div>
@@ -1825,7 +1938,7 @@ function ProductsInner() {
                           >
                             <img
                               src={url}
-                              alt={`Product image ${index + 1}`}
+                              alt={`${labels.item} image ${index + 1}`}
                               className="w-full h-full object-cover"
                             />
 
@@ -1850,9 +1963,7 @@ function ProductsInner() {
                   </div>
                 )}
 
-                {/* =================================================
-                    PENDING IMAGES
-                ================================================= */}
+                {/* PENDING IMAGES */}
 
                 {pendingImageFiles.length > 0 && (
                   <div>
@@ -1894,16 +2005,14 @@ function ProductsInner() {
                   </div>
                 )}
 
-                {/* =================================================
-                    PENDING DELETED
-                ================================================= */}
+                {/* PENDING DELETED */}
 
                 {pendingDeletedImages.length > 0 && (
                   <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
                     {pendingDeletedImages.length} image
                     {pendingDeletedImages.length !== 1 ? "s" : ""} marked for
                     deletion. They will be removed from Cloudinary after you
-                    save the product.
+                    save.
                   </div>
                 )}
               </div>
@@ -1917,7 +2026,7 @@ function ProductsInner() {
               <Label>Badges</Label>
 
               <Input
-                placeholder="Bestseller, New, Popular..."
+                placeholder={labels.badgesPlaceholder}
                 value={f.badges}
                 maxLength={15}
                 onChange={(e) =>
@@ -1930,33 +2039,56 @@ function ProductsInner() {
             </div>
 
             {/* =================================================
-                DIET
+                MEN / WOMEN OR VEG / NON-VEG
             ================================================= */}
 
             <div>
-              <Label>Diet</Label>
+              <Label>{salonMode ? "Gender" : "Diet"}</Label>
 
               <div className="mt-2 flex gap-2">
-                {["veg", "nonveg"].map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() =>
-                      setF({
-                        ...f,
-                        diet: option,
-                      })
-                    }
-                    className={`rounded-full px-3 py-2 text-sm font-medium transition ${
-                      f.diet === option
-                        ? "bg-neutral-900 text-white"
-                        : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-                    }`}
-                  >
-                    {option === "veg" ? "Veg" : "Non-veg"}
-                  </button>
-                ))}
+                {(salonMode
+                  ? ["men", "women", "unisex"]
+                  : ["veg", "nonveg"]
+                ).map((option) => {
+                  const selected = f.diet === option;
+
+                  const displayLabel = salonMode
+                    ? option === "men"
+                      ? "Men"
+                      : option === "women"
+                        ? "Women"
+                        : "Unisex"
+                    : option === "veg"
+                      ? "Veg"
+                      : "Non-veg";
+
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() =>
+                        setF({
+                          ...f,
+                          diet: option,
+                        })
+                      }
+                      className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                        selected
+                          ? "bg-neutral-900 text-white"
+                          : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                      }`}
+                    >
+                      {displayLabel}
+                    </button>
+                  );
+                })}
               </div>
+
+              {salonMode && (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Select whether this service is intended for men or women.
+                </p>
+              )}
             </div>
 
             {/* =================================================
@@ -1974,14 +2106,15 @@ function ProductsInner() {
                 }
               />
 
-              <Label>Available for order</Label>
+              <Label>{labels.availableLabel}</Label>
             </div>
 
             {/* =================================================
                 CAKE MESSAGE
+                RESTAURANT ONLY
             ================================================= */}
 
-            {schema.showCakeMessage && (
+            {!salonMode && schema.showCakeMessage && (
               <div className="grid grid-cols-1 gap-2">
                 <label className="flex items-center gap-3 border rounded-lg p-3 cursor-pointer hover:bg-neutral-50">
                   <Switch
@@ -2011,9 +2144,7 @@ function ProductsInner() {
 
             {schema.showVariants && (
               <div className="border rounded-lg p-3">
-                <Label className="text-sm">
-                  Variants (inherited from category)
-                </Label>
+                <Label className="text-sm">{labels.variantTitle}</Label>
 
                 <div className="space-y-2 mt-2">
                   {(f.variants || []).map((v, vi) => (
@@ -2049,18 +2180,12 @@ function ProductsInner() {
                           </div>
                         ))}
                       </div>
-
-                      <div className="text-xs text-muted-foreground mt-1">
-                        First option uses the base product price and cannot be
-                        adjusted.
-                      </div>
                     </Card>
                   ))}
                 </div>
 
                 <p className="text-xs text-muted-foreground mt-2">
-                  Option labels are defined in the category. You can tune the
-                  per-product price delta above.
+                  {labels.variantDescription}
                 </p>
               </div>
             )}
@@ -2071,9 +2196,7 @@ function ProductsInner() {
 
             {schema.showAddons && (
               <div className="border rounded-lg p-3">
-                <Label className="text-sm">
-                  Add-ons (inherited from category)
-                </Label>
+                <Label className="text-sm">{labels.addonTitle}</Label>
 
                 <div className="space-y-1.5 mt-2">
                   {(f.addons || []).map((a, i) => (
@@ -2098,8 +2221,7 @@ function ProductsInner() {
                 </div>
 
                 <p className="text-xs text-muted-foreground mt-2">
-                  Add-on names come from the category. You can override the
-                  price above.
+                  {labels.addonDescription}
                 </p>
               </div>
             )}
@@ -2118,13 +2240,13 @@ function ProductsInner() {
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
 
                   {uploadingImage
-                    ? "Saving & uploading images..."
+                    ? `Saving & uploading images...`
                     : "Saving..."}
                 </>
               ) : editing ? (
-                "Save changes"
+                `Save changes`
               ) : (
-                "Add product"
+                labels.addItem
               )}
             </Button>
           </div>
@@ -2135,10 +2257,10 @@ function ProductsInner() {
 }
 
 /* =========================================================
-   PRODUCT ROW
+   PRODUCT / SERVICE ROW
 ========================================================= */
 
-function ProductRow({ p, onEdit, onDelete }) {
+function ProductRow({ p, onEdit, onDelete, salonMode }) {
   return (
     <motion.div
       layout
@@ -2160,7 +2282,7 @@ function ProductRow({ p, onEdit, onDelete }) {
           src={p.images?.[0]}
           onError={(e) => (e.currentTarget.style.opacity = "0.3")}
           className="h-14 w-14 rounded-lg object-cover bg-neutral-100 shrink-0"
-          alt={p.name || "Product"}
+          alt={p.name || (salonMode ? "Service" : "Product")}
         />
 
         <div className="flex-1 min-w-0">

@@ -313,7 +313,8 @@ async function getTenantById(db, tenantId) {
         "prepTimeMins",
         "socialLinks",
         "seoTitle",
-        "seoDesc"
+        "seoDesc",
+        template
       FROM tenants
       WHERE id = $1
       LIMIT 1
@@ -734,6 +735,7 @@ async function route(request, method, segments) {
         whatsappNumber: cleanBusinessWhatsapp,
         primaryColor: theme.primary,
         accentColor: theme.accent,
+        template: template || "bakery",
       },
     });
   }

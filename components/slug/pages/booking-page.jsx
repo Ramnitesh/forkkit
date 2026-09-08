@@ -1067,7 +1067,7 @@ export default function BookingPage({
                   {!form.date
                     ? "Select a date first"
                     : timeSlots.length === 0
-                      ? "No available times"
+                      ? "Closed for the selected date"
                       : "Select a time"}
                 </option>
 

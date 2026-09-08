@@ -24,11 +24,16 @@ import {
   Trash2,
   FolderTree,
   Package,
+  Scissors,
   X,
   Sparkles,
   Loader2,
   Crown,
   ArrowUpRight,
+  Clock3,
+  Gem,
+  Heart,
+  UserRound,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -39,6 +44,9 @@ import { toast } from "sonner";
 
 const FREE_CATEGORY_LIMIT = 3;
 
+/*
+ * Common icons for both food businesses and salons.
+ */
 const COMMON_ICONS = [
   "🎂",
   "🥐",
@@ -48,39 +56,76 @@ const COMMON_ICONS = [
   "🍳",
   "🥪",
   "🧋",
-  "💐",
+
+  "💇",
+  "💆",
+  "💅",
+  "✂️",
+  "🪮",
+  "🧖",
+  "💄",
+  "👰",
+  "💍",
+  "✨",
+  "❤️",
+  "🌸",
   "🌷",
   "🌹",
-  "🪴",
+  "🪷",
+  "💐",
+
   "🎁",
   "🎓",
-  "✨",
   "🍛",
   "🍝",
   "🍽️",
   "🍕",
   "🍢",
-  "🍰",
-  "💻",
-  "🪑",
-  "🏢",
-  "🎫",
   "🥤",
   "🌯",
   "🥗",
   "🍔",
   "🌮",
-  "🥟",
-  "🥩",
-  "🍤",
-  "🍣",
 ];
 
-const FLAG_DEFS = [
+const COMMON_SALON_ICONS = [
+  "💇",
+  "💆",
+  "💅",
+  "✂️",
+  "🪮",
+  "🧖",
+  "💄",
+  "👰",
+  "💍",
+  "✨",
+  "❤️",
+  "🌸",
+  "🌷",
+  "🌹",
+  "🪷",
+  "💐",
+  "👩",
+  "👨",
+  "🧴",
+  "🧖‍♀️",
+  "🧖‍♂️",
+  "⭐",
+];
+
+const RESTAURANT_FLAG_DEFS = [
   {
     key: "allowCakeMessage",
     label: "Custom message",
     hint: "Let customers add a personal message (e.g. on a cake or card)",
+  },
+];
+
+const SALON_FLAG_DEFS = [
+  {
+    key: "allowCustomerNote",
+    label: "Customer note",
+    hint: "Let customers add a note or special request while booking",
   },
 ];
 
@@ -103,6 +148,7 @@ export default function BusinessCategories() {
   const [products, setProducts] = useState([]);
 
   const [subscription, setSubscription] = useState(null);
+  const [tenant, setTenant] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -116,6 +162,185 @@ export default function BusinessCategories() {
     open: false,
     category: null,
   });
+
+  /* =========================================================
+     TEMPLATE
+  ========================================================= */
+
+  const storageIndociaTenant = localStorage.getItem("indocia-tenant");
+  const parseTenant = storageIndociaTenant
+    ? JSON.parse(storageIndociaTenant)
+    : null;
+  const isSalon = parseTenant?.template === "salon";
+
+  const categoryIconList = isSalon ? COMMON_SALON_ICONS : COMMON_ICONS;
+
+  const flagDefs = isSalon ? SALON_FLAG_DEFS : RESTAURANT_FLAG_DEFS;
+
+  /* =========================================================
+     DYNAMIC LABELS
+  ========================================================= */
+
+  const labels = isSalon
+    ? {
+        pageTitle: "Categories",
+
+        pageDescription:
+          "Group your services and define shared options for each service category",
+
+        newButton: "New category",
+
+        createFirst: "Create first service category",
+
+        noCategories: "No service categories yet",
+
+        noCategoriesDescription:
+          "Create categories such as Hair, Facial, Nails, Spa, Bridal, or Hair Care.",
+
+        countSingular: "service",
+
+        countPlural: "services",
+
+        productsButton: "Services",
+
+        addProductButton: "Add service",
+
+        deleteDescription: "service(s). Delete or move them first.",
+
+        customizationTitle: "Service options",
+
+        customizationDescription:
+          "These options will be pre-filled when you add a new service to this category. You can still customize each service individually.",
+
+        variantsLabel: "Service options",
+
+        variantsDescription: "Examples: Duration, Style, Package, Hair Length",
+
+        variantNamePlaceholder: "Option name (e.g. Duration, Style)",
+
+        variantOptionPlaceholder: "Option value (e.g. 30 min, 60 min)",
+
+        noVariants:
+          "No service options — services in this category will not offer choices.",
+
+        addonsLabel: "Extras",
+
+        addonButton: "Add extra",
+
+        addonPlaceholder: "Extra name (e.g. Hair Wash, Serum, Head Massage)",
+
+        noAddons:
+          "No extras — services in this category won't have additional options.",
+
+        namePlaceholder: "e.g. Hair, Facial, Nails, Spa",
+
+        iconDefault: "💇",
+
+        dialogNew: "New service category",
+
+        dialogEdit: "Edit service category",
+
+        saveNew: "Add service category",
+
+        saveEdit: "Save changes",
+
+        deleteTitle: "Delete service category?",
+
+        deleteMessage:
+          "Are you sure you want to delete this service category? This action cannot be undone.",
+
+        productLoadError: "Failed to load services",
+
+        productSaveSuccess: "Service category added",
+
+        productUpdateSuccess: "Service category updated",
+
+        limitTitle: "Free plan service category limit reached",
+
+        limitDescription:
+          "You have used all 3 service categories included with your Free plan.",
+
+        limitUpgrade: "Upgrade your plan to create more service categories.",
+      }
+    : {
+        pageTitle: "Categories",
+
+        pageDescription:
+          "Group your menu and define which options products in each category will offer",
+
+        newButton: "New category",
+
+        createFirst: "Create first category",
+
+        noCategories: "No categories yet",
+
+        noCategoriesDescription:
+          "Categories group products and define shared customization options.",
+
+        countSingular: "product",
+
+        countPlural: "products",
+
+        productsButton: "Products",
+
+        addProductButton: "Add product",
+
+        deleteDescription: "product(s). Delete or move them first.",
+
+        customizationTitle: "Product customization template",
+
+        customizationDescription:
+          "These options will be pre-filled when you add a new product to this category. You can still tweak per product.",
+
+        variantsLabel: "Variants (size, style, etc.)",
+
+        variantsDescription: "",
+
+        variantNamePlaceholder: "Variant name (e.g. Size, Duration)",
+
+        variantOptionPlaceholder: "Option label (e.g. 1 kg)",
+
+        noVariants:
+          "No variants — products in this category will not offer size/style choices.",
+
+        addonsLabel: "Add-ons",
+
+        addonButton: "Add-on",
+
+        addonPlaceholder: "Add-on name (e.g. Candles, Extra shot)",
+
+        noAddons: "No add-ons — products in this category won't have extras.",
+
+        namePlaceholder: "e.g. Cakes, Bouquets, Meeting Rooms",
+
+        iconDefault: "🍽️",
+
+        dialogNew: "New category",
+
+        dialogEdit: "Edit category",
+
+        saveNew: "Add category",
+
+        saveEdit: "Save changes",
+
+        deleteTitle: "Delete category?",
+
+        deleteMessage:
+          "Are you sure you want to delete this category? This action cannot be undone.",
+
+        productLoadError: "Failed to load products",
+
+        productSaveSuccess: "Category added",
+
+        productUpdateSuccess: "Category updated",
+
+        limitTitle: "Free plan category limit reached",
+
+        limitDescription:
+          "You have used all 3 categories included with your Free plan.",
+
+        limitUpgrade: "Upgrade your plan to create more categories.",
+      };
 
   /* =========================================================
      LOAD DATA
@@ -154,6 +379,7 @@ export default function BusinessCategories() {
         ]);
 
       const categoryData = await categoryResponse.json();
+
       const productData = await productResponse.json();
 
       let subscriptionData = {};
@@ -169,24 +395,24 @@ export default function BusinessCategories() {
       }
 
       if (!productResponse.ok) {
-        throw new Error(productData?.error || "Failed to load products");
+        throw new Error(productData?.error || labels.productLoadError);
       }
 
       setCats(categoryData.categories || []);
+
       setProducts(productData.products || []);
 
       /*
-       * Expected response:
-       *
-       * {
-       *   subscription: {
-       *     planSlug: "free"
-       *   }
-       * }
-       *
-       * Some APIs may return the subscription directly,
-       * so support both formats.
+       * Support tenant information from any of the
+       * existing responses.
        */
+      const detectedTenant =
+        categoryData?.tenant ||
+        productData?.tenant ||
+        subscriptionData?.tenant ||
+        null;
+
+      setTenant(detectedTenant);
 
       setSubscription(
         subscriptionData?.subscription || subscriptionData || null,
@@ -208,21 +434,6 @@ export default function BusinessCategories() {
      SUBSCRIPTION / LIMIT
   ========================================================= */
 
-  /*
-   * IMPORTANT:
-   *
-   * The category restriction applies ONLY to the Free plan.
-   *
-   * Free:
-   *   Maximum 3 categories
-   *
-   * Basic:
-   *   No category restriction here
-   *
-   * Pro:
-   *   No category restriction here
-   */
-
   const planPrice = Number(
     subscription?.planPrice ??
       subscription?.price ??
@@ -241,9 +452,8 @@ export default function BusinessCategories() {
 
   const openNew = () => {
     if (isFreePlan && cats.length >= FREE_CATEGORY_LIMIT) {
-      toast.error("Free plan category limit reached", {
-        description:
-          "The Free plan includes up to 3 categories. Upgrade your plan to add more.",
+      toast.error(labels.limitTitle, {
+        description: `${labels.limitDescription} ` + labels.limitUpgrade,
       });
 
       router.push("/business/subscription");
@@ -255,7 +465,7 @@ export default function BusinessCategories() {
 
     setF({
       name: "",
-      icon: "🍽️",
+      icon: isSalon ? "💇" : "🍽️",
       customVariants: [],
       customAddons: [],
       customFlags: {},
@@ -273,7 +483,8 @@ export default function BusinessCategories() {
 
     setF({
       name: c.name || "",
-      icon: c.icon || "🍽️",
+
+      icon: c.icon || (isSalon ? "💇" : "🍽️"),
 
       customVariants: (c.customVariants || []).map((v) => ({
         name: v.name || "",
@@ -301,36 +512,22 @@ export default function BusinessCategories() {
     if (saving) return;
 
     if (!f.name.trim()) {
-      toast.error("Category name is required");
-      return;
-    }
-
-    // Only block NEW category creation.
-    // Editing existing categories is allowed.
-    if (!editing && isFreePlan && cats.length >= FREE_CATEGORY_LIMIT) {
-      toast.error("Free plan category limit reached", {
-        description:
-          "The Free plan includes up to 3 categories. Upgrade your plan to add more.",
-      });
-
-      setOpen(false);
-      router.push("/business/subscription");
+      toast.error(
+        isSalon
+          ? "Service category name is required"
+          : "Category name is required",
+      );
 
       return;
     }
 
     /*
-     * IMPORTANT:
-     *
-     * Only block creation of NEW categories.
-     *
-     * Editing an existing category is always allowed.
+     * Only block NEW category creation.
+     * Editing existing categories is always allowed.
      */
-
     if (!editing && isFreePlan && cats.length >= FREE_CATEGORY_LIMIT) {
-      toast.error("Free plan category limit reached", {
-        description:
-          "The Free plan includes up to 3 categories. Upgrade your plan to add more.",
+      toast.error(labels.limitTitle, {
+        description: `${labels.limitDescription} ` + labels.limitUpgrade,
       });
 
       setOpen(false);
@@ -375,8 +572,7 @@ export default function BusinessCategories() {
     };
 
     /*
-     * Diet is a product-level property,
-     * not a category flag.
+     * Diet is product-level.
      */
     delete cleanFlags.diet;
 
@@ -396,13 +592,14 @@ export default function BusinessCategories() {
 
         headers: {
           "Content-Type": "application/json",
+
           Authorization: `Bearer ${token}`,
         },
 
         body: JSON.stringify({
           name: f.name.trim(),
 
-          icon: f.icon || "🍽️",
+          icon: f.icon || (isSalon ? "💇" : "🍽️"),
 
           customVariants,
 
@@ -415,24 +612,19 @@ export default function BusinessCategories() {
       const data = await res.json();
 
       /* =====================================================
-         SERVER-SIDE LIMIT RESPONSE
+         SERVER-SIDE LIMIT
       ===================================================== */
 
       if (!res.ok) {
-        /*
-         * The API should return 403 when the Free plan
-         * has reached its category limit.
-         */
-
         if (
           res.status === 403 &&
           (data?.error === "CATEGORY_LIMIT_REACHED" ||
             data?.code === "CATEGORY_LIMIT_REACHED")
         ) {
-          toast.error("Free plan category limit reached", {
+          toast.error(labels.limitTitle, {
             description:
               data?.message ||
-              "The Free plan includes up to 3 categories. Upgrade your plan to add more.",
+              `${labels.limitDescription} ${labels.limitUpgrade}`,
           });
 
           setOpen(false);
@@ -447,7 +639,9 @@ export default function BusinessCategories() {
         );
       }
 
-      toast.success(editing ? "Category updated" : "Category added");
+      toast.success(
+        editing ? labels.productUpdateSuccess : labels.productSaveSuccess,
+      );
 
       setOpen(false);
 
@@ -492,7 +686,7 @@ export default function BusinessCategories() {
         return toast.error(data?.error || "Delete failed");
       }
 
-      toast.success("Category deleted");
+      toast.success(isSalon ? "Service category deleted" : "Category deleted");
 
       await load();
     } catch (error) {
@@ -511,7 +705,9 @@ export default function BusinessCategories() {
 
     if (count > 0) {
       return toast.error(
-        `"${c.name}" has ${count} product(s). Delete or move them first.`,
+        `"${c.name}" has ${count} ${
+          isSalon ? "service(s)" : "product(s)"
+        }. ${labels.deleteDescription}`,
       );
     }
 
@@ -522,7 +718,7 @@ export default function BusinessCategories() {
   };
 
   /* =========================================================
-     PRODUCT COUNT
+     PRODUCT / SERVICE COUNT
   ========================================================= */
 
   const countFor = (cid) => products.filter((p) => p.categoryId === cid).length;
@@ -532,6 +728,10 @@ export default function BusinessCategories() {
   ========================================================= */
 
   const addVariant = () => {
+    /*
+     * Keep the existing behavior:
+     * only one variant group per category.
+     */
     if ((f.customVariants || []).length > 0) {
       return;
     }
@@ -654,18 +854,26 @@ export default function BusinessCategories() {
     <div>
       {/* =====================================================
           DELETE CONFIRMATION
-      ===================================================== */}
+      ====================================================== */}
 
       <ConfirmDialog
         open={confirmDelete.open}
-        title="Delete category?"
+        title={labels.deleteTitle}
         message={
           <>
-            Are you sure you want to delete{" "}
-            <span className="font-semibold text-red-600">
-              "{confirmDelete.category?.name}"
-            </span>
-            ? This action cannot be undone.
+            {isSalon
+              ? `Are you sure you want to delete this service category? `
+              : `Are you sure you want to delete `}
+            {isSalon ? (
+              <>This action cannot be undone.</>
+            ) : (
+              <>
+                <span className="font-semibold text-red-600">
+                  "{confirmDelete.category?.name}"
+                </span>
+                ? This action cannot be undone.
+              </>
+            )}
           </>
         }
         confirmText="Delete"
@@ -681,31 +889,34 @@ export default function BusinessCategories() {
 
       {/* =====================================================
           HEADER
-      ===================================================== */}
+      ====================================================== */}
 
       <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Categories</h1>
+        <div className="flex items-start gap-3">
+          {isSalon && (
+            <div className="mt-1 hidden h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-pink-100 to-purple-100 text-purple-600 sm:flex">
+              <Scissors className="h-5 w-5" />
+            </div>
+          )}
 
-          <p className="text-sm text-muted-foreground">
-            Group your menu and define which options products in each category
-            will offer
-          </p>
+          <div>
+            <h1 className="text-3xl font-bold">{labels.pageTitle}</h1>
+
+            <p className="text-sm text-muted-foreground">
+              {labels.pageDescription}
+            </p>
+          </div>
         </div>
 
         <Button onClick={openNew}>
           <Plus className="mr-2 h-4 w-4" />
-          New category
+          {labels.newButton}
         </Button>
       </div>
 
       {/* =====================================================
           FREE PLAN LIMIT NOTICE
-
-          ONLY SHOWN WHEN:
-          - Current plan is Free
-          - 3 or more categories exist
-      ===================================================== */}
+      ====================================================== */}
 
       {!loading && isFreePlan && hasReachedCategoryLimit && (
         <div className="mb-6 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-rose-50">
@@ -717,16 +928,15 @@ export default function BusinessCategories() {
 
               <div>
                 <p className="font-semibold text-orange-950">
-                  Free plan limit reached
+                  {labels.limitTitle}
                 </p>
 
                 <p className="mt-1 text-sm text-orange-800">
-                  You have used all <strong>{FREE_CATEGORY_LIMIT}</strong>{" "}
-                  categories included with your Free plan.
+                  {labels.limitDescription}
                 </p>
 
                 <p className="mt-1 text-xs text-orange-700">
-                  Upgrade your plan to create more categories.
+                  {labels.limitUpgrade}
                 </p>
               </div>
             </div>
@@ -744,7 +954,7 @@ export default function BusinessCategories() {
 
       {/* =====================================================
           CONTENT
-      ===================================================== */}
+      ====================================================== */}
 
       {loading ? (
         <Card className="p-10 text-center text-muted-foreground">
@@ -753,17 +963,21 @@ export default function BusinessCategories() {
         </Card>
       ) : cats.length === 0 ? (
         <Card className="p-10 text-center">
-          <FolderTree className="mx-auto h-12 w-12 text-neutral-300" />
+          {isSalon ? (
+            <Scissors className="mx-auto h-12 w-12 text-neutral-300" />
+          ) : (
+            <FolderTree className="mx-auto h-12 w-12 text-neutral-300" />
+          )}
 
-          <div className="mt-3 font-medium">No categories yet</div>
+          <div className="mt-3 font-medium">{labels.noCategories}</div>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            Categories group products and define shared customization options.
+            {labels.noCategoriesDescription}
           </p>
 
           <Button onClick={openNew} className="mt-4">
             <Plus className="mr-2 h-4 w-4" />
-            Create first category
+            {labels.createFirst}
           </Button>
         </Card>
       ) : (
@@ -784,22 +998,32 @@ export default function BusinessCategories() {
               >
                 <Card className="group p-5 transition hover:shadow-md">
                   {/* =================================================
-                        CATEGORY HEADER
-                    ================================================= */}
+                      CATEGORY HEADER
+                  ================================================= */}
 
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-2xl">
-                        {c.icon || "🍽️"}
+                      <div
+                        className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${
+                          isSalon ? "bg-pink-50" : "bg-neutral-100"
+                        }`}
+                      >
+                        {c.icon || (isSalon ? "💇" : "🍽️")}
                       </div>
 
                       <div>
                         <div className="font-bold">{c.name}</div>
 
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Package className="h-3 w-3" />
-                          {count} product
-                          {count !== 1 ? "s" : ""}
+                          {isSalon ? (
+                            <Scissors className="h-3 w-3" />
+                          ) : (
+                            <Package className="h-3 w-3" />
+                          )}
+                          {count}{" "}
+                          {count === 1
+                            ? labels.countSingular
+                            : labels.countPlural}
                         </div>
                       </div>
                     </div>
@@ -825,27 +1049,39 @@ export default function BusinessCategories() {
                     </div>
                   </div>
 
-                  {/* CUSTOMIZATION BADGES */}
+                  {/* =================================================
+                      CUSTOMIZATION BADGES
+                  ================================================= */}
 
                   {hasTemplate && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {c.customVariants?.map((v, i) => (
                         <span
                           key={"v" + i}
-                          className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] text-blue-700"
+                          className={`rounded-full px-2 py-0.5 text-[10px] ${
+                            isSalon
+                              ? "bg-purple-50 text-purple-700"
+                              : "bg-blue-50 text-blue-700"
+                          }`}
                         >
-                          {v.name}: {v.options?.length || 0} opts
+                          {v.name}: {v.options?.length || 0} options
                         </span>
                       ))}
 
                       {c.customAddons?.length > 0 && (
-                        <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] text-purple-700">
-                          {c.customAddons.length} add-on
+                        <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] text-pink-700">
+                          {c.customAddons.length} {isSalon ? "extra" : "add-on"}
                           {c.customAddons.length !== 1 ? "s" : ""}
                         </span>
                       )}
 
-                      {c.customFlags?.allowCakeMessage && (
+                      {isSalon && c.customFlags?.allowCustomerNote && (
+                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700">
+                          Customer note
+                        </span>
+                      )}
+
+                      {!isSalon && c.customFlags?.allowCakeMessage && (
                         <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] text-pink-700">
                           Custom message
                         </span>
@@ -853,7 +1089,9 @@ export default function BusinessCategories() {
                     </div>
                   )}
 
-                  {/* CATEGORY ACTIONS */}
+                  {/* =================================================
+                      CATEGORY ACTIONS
+                  ================================================= */}
 
                   <div className="mt-4 flex items-center justify-between gap-2">
                     <Link
@@ -865,8 +1103,13 @@ export default function BusinessCategories() {
                         variant="outline"
                         className="h-8 w-full"
                       >
-                        <Package className="mr-1.5 h-3 w-3" />
-                        Products
+                        {isSalon ? (
+                          <Scissors className="mr-1.5 h-3 w-3" />
+                        ) : (
+                          <Package className="mr-1.5 h-3 w-3" />
+                        )}
+
+                        {labels.productsButton}
                       </Button>
                     </Link>
 
@@ -876,7 +1119,8 @@ export default function BusinessCategories() {
                     >
                       <Button size="sm" className="h-8 w-full">
                         <Plus className="mr-1.5 h-3 w-3" />
-                        Add product
+
+                        {labels.addProductButton}
                       </Button>
                     </Link>
                   </div>
@@ -889,25 +1133,29 @@ export default function BusinessCategories() {
 
       {/* =====================================================
           CATEGORY DIALOG
-      ===================================================== */}
+      ====================================================== */}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {editing ? "Edit category" : "New category"}
+            <DialogTitle className="flex items-center gap-2">
+              {isSalon && <Scissors className="h-4 w-4 text-purple-500" />}
+
+              {editing ? labels.dialogEdit : labels.dialogNew}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-5">
-            {/* BASICS */}
+            {/* =================================================
+                BASICS
+            ================================================== */}
 
             <div className="grid grid-cols-[1fr,auto] gap-3">
               <div>
-                <Label>Name *</Label>
+                <Label>{isSalon ? "Service category name *" : "Name *"}</Label>
 
                 <Input
-                  placeholder="e.g. Cakes, Bouquets, Meeting Rooms"
+                  placeholder={labels.namePlaceholder}
                   value={f.name}
                   onChange={(e) =>
                     setF({
@@ -937,10 +1185,12 @@ export default function BusinessCategories() {
               </div>
             </div>
 
-            {/* ICONS */}
+            {/* =================================================
+                ICONS
+            ================================================== */}
 
             <div className="flex flex-wrap gap-1">
-              {COMMON_ICONS.map((i) => (
+              {categoryIconList.map((i) => (
                 <button
                   key={i}
                   type="button"
@@ -961,26 +1211,33 @@ export default function BusinessCategories() {
               ))}
             </div>
 
-            {/* CUSTOMIZATION TEMPLATE */}
+            {/* =================================================
+                CUSTOMIZATION TEMPLATE
+            ================================================== */}
 
             <div className="rounded-xl border bg-gradient-to-br from-amber-50/50 to-rose-50/30 p-4">
               <div className="mb-1 flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-orange-500" />
+                {isSalon ? (
+                  <Sparkles className="h-4 w-4 text-purple-500" />
+                ) : (
+                  <Sparkles className="h-4 w-4 text-orange-500" />
+                )}
 
                 <div className="text-sm font-semibold">
-                  Product customization template
+                  {labels.customizationTitle}
                 </div>
               </div>
 
               <p className="mb-4 text-xs text-muted-foreground">
-                These options will be pre-filled when you add a new product to
-                this category. You can still tweak per product.
+                {labels.customizationDescription}
               </p>
 
-              {/* BOOLEAN FLAGS */}
+              {/* =================================================
+                  BOOLEAN FLAGS
+              ================================================== */}
 
               <div className="mb-5 space-y-2">
-                {FLAG_DEFS.map((fd) => (
+                {flagDefs.map((fd) => (
                   <label
                     key={fd.key}
                     className="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-white"
@@ -1010,13 +1267,22 @@ export default function BusinessCategories() {
                 ))}
               </div>
 
-              {/* VARIANTS */}
+              {/* =================================================
+                  VARIANTS / SERVICE OPTIONS
+              ================================================== */}
 
               <div className="mb-5">
                 <div className="mb-2 flex items-center justify-between">
-                  <Label className="text-sm">
-                    Variants (size, style, etc.)
-                  </Label>
+                  <div>
+                    <Label className="text-sm">{labels.variantsLabel}</Label>
+
+                    {isSalon && (
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {labels.variantsDescription ||
+                          "Examples: Duration, Style, Package, Hair Length"}
+                      </p>
+                    )}
+                  </div>
 
                   {(f.customVariants || []).length === 0 && (
                     <Button
@@ -1026,7 +1292,8 @@ export default function BusinessCategories() {
                       className="h-7"
                     >
                       <Plus className="mr-1 h-3 w-3" />
-                      Add variant
+
+                      {isSalon ? "Add option" : "Add variant"}
                     </Button>
                   )}
                 </div>
@@ -1036,7 +1303,7 @@ export default function BusinessCategories() {
                     <Card key={vi} className="bg-white p-3">
                       <div className="mb-2 flex items-center gap-2">
                         <Input
-                          placeholder="Variant name (e.g. Size, Duration)"
+                          placeholder={labels.variantNamePlaceholder}
                           value={v.name}
                           maxLength={30}
                           onChange={(e) =>
@@ -1061,7 +1328,7 @@ export default function BusinessCategories() {
                         {v.options.map((o, oi) => (
                           <div key={oi} className="flex items-center gap-2">
                             <Input
-                              placeholder="Option label (e.g. 1 kg)"
+                              placeholder={labels.variantOptionPlaceholder}
                               value={o.label}
                               maxLength={30}
                               onChange={(e) =>
@@ -1098,18 +1365,19 @@ export default function BusinessCategories() {
 
                   {(f.customVariants || []).length === 0 && (
                     <p className="text-xs italic text-muted-foreground">
-                      No variants — products in this category will not offer
-                      size/style choices.
+                      {labels.noVariants}
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* ADDONS */}
+              {/* =================================================
+                  ADDONS / EXTRAS
+              ================================================== */}
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <Label className="text-sm">Add-ons</Label>
+                  <Label className="text-sm">{labels.addonsLabel}</Label>
 
                   <Button
                     size="sm"
@@ -1118,7 +1386,8 @@ export default function BusinessCategories() {
                     className="h-7"
                   >
                     <Plus className="mr-1 h-3 w-3" />
-                    Add-on
+
+                    {labels.addonButton}
                   </Button>
                 </div>
 
@@ -1126,7 +1395,7 @@ export default function BusinessCategories() {
                   {(f.customAddons || []).map((a, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <Input
-                        placeholder="Add-on name (e.g. Candles, Extra shot)"
+                        placeholder={labels.addonPlaceholder}
                         value={a.name}
                         maxLength={30}
                         onChange={(e) =>
@@ -1150,14 +1419,16 @@ export default function BusinessCategories() {
 
                   {(f.customAddons || []).length === 0 && (
                     <p className="text-xs italic text-muted-foreground">
-                      No add-ons — products in this category won't have extras.
+                      {labels.noAddons}
                     </p>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* SAVE */}
+            {/* =================================================
+                SAVE
+            ================================================== */}
 
             <Button onClick={save} disabled={saving} className="h-11 w-full">
               {saving ? (
@@ -1166,9 +1437,9 @@ export default function BusinessCategories() {
                   Saving...
                 </>
               ) : editing ? (
-                "Save changes"
+                labels.saveEdit
               ) : (
-                "Add category"
+                labels.saveNew
               )}
             </Button>
           </div>
