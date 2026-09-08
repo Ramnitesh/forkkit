@@ -9,17 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 
-import {
-  Star,
-  Minus,
-  Plus,
-  ArrowLeft,
-  ShoppingBag,
-  SquareDot,
-} from "lucide-react";
+import { Star, Minus, Plus, ArrowLeft, ShoppingBag } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
 import { toast } from "sonner";
+import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -368,11 +362,7 @@ export default function ProductDetail() {
 
               {diet !== "all" && data?.tenant?.template !== "salon" && (
                 <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-1 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
-                  <SquareDot
-                    className={`h-5 w-5 stroke-[4] ${
-                      diet === "nonveg" ? "text-red-500" : "text-green-500"
-                    }`}
-                  />
+                  <DietSymbol diet={diet} />
                 </div>
               )}
             </motion.div>

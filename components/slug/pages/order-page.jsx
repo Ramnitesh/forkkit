@@ -6,22 +6,19 @@ import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import {
   Search,
-  Clock,
-  MapPin,
-  Phone,
   Plus,
   Minus,
   ChevronDown,
   Check,
-  SquareDot,
-  ShoppingBag,
   ChevronRight,
   ArrowLeft,
+  CalendarDays,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -242,6 +239,10 @@ export default function OrderPage({
       removeItem?.(item.lineId);
     }
   };
+  const title = "Our Products";
+
+  const bookingLabel =
+    t?.template === "bakery" ? "Reserve Spot" : "Reserve Table";
 
   /* =========================================================
      RENDER
@@ -252,166 +253,55 @@ export default function OrderPage({
       {/* =====================================================
           HERO
       ===================================================== */}
+      <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+          <Link
+            href={getTenantUrl(slug, "")}
+            className="flex items-center gap-2"
+          >
+            <ArrowLeft className="h-5 w-5" />
 
-      <div
-        className="relative h-64 w-full md:h-80"
-        style={{
-          backgroundImage: t.banner ? `url(${t.banner})` : undefined,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundColor: "#171717",
-        }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
-        <div className="absolute left-0 right-0 top-3 z-10">
-          <div className="container mx-auto px-4">
-            <div className="flex items-center gap-3">
-              {/* BRAND */}
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                {t.logo && (
-                  <img
-                    src={t.logo}
-                    alt={t.name || "Logo"}
-                    className="
-              h-11 w-11
-              shrink-0
-              rounded-full
-              border-2
-              border-white
-              object-cover
-              shadow-lg"
-                  />
-                )}
+            <span className="text-sm font-black">{t.name}</span>
+          </Link>
 
-                <div className="min-w-0">
-                  <h1
-                    className="
-              truncate
-              text-xl
-              font-black
-              leading-tight
-              drop-shadow
-              md:text-2xl
-            "
-                    style={{
-                      color: t.primaryColor || "#ffffff",
-                    }}
-                  >
-                    {t.name}
-                  </h1>
-
-                  {t.tagline && (
-                    <p className="truncate text-xs text-white/90">
-                      {t.tagline.length > 50
-                        ? `${t.tagline.slice(0, 50)}...`
-                        : t.tagline}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* CART */}
-
-              <Link
-                href={getTenantUrl(slug, "/cart")}
-                className="relative shrink-0"
-              >
-                <div className="grid h-10 w-10 place-items-center rounded-full bg-white/90 shadow-lg backdrop-blur">
-                  <ShoppingBag className="h-5 w-5 text-neutral-900" />
-
-                  {cartCount > 0 && (
-                    <span
-                      className="
-                absolute
-                -right-1
-                -top-1
-                grid
-                h-5
-                min-w-5
-                place-items-center
-                rounded-full
-                px-1
-                text-[10px]
-                font-black
-                text-white
-              "
-                      style={{
-                        backgroundColor: t.primaryColor || "#111827",
-                      }}
-                    >
-                      {cartCount}
-                    </span>
-                  )}
-                </div>
-              </Link>
-            </div>
-
-            {/* BACK — SMALL HORIZONTAL ROW BELOW BRAND */}
-
-            <div className="mt-2">
-              <button
-                type="button"
-                onClick={() => router.back()}
-                className="
-          inline-flex
-          h-7
-          items-center
-          gap-1
-          rounded-full
-          bg-black/35
-          px-2.5
-          text-[11px]
-          font-semibold
-          text-white
-          backdrop-blur-md
-          transition
-          hover:bg-black/50
-        "
-              >
-                <ArrowLeft className="h-3 w-3" />
-                <span>Back</span>
-              </button>
-            </div>
-          </div>
+          <Link
+            href={getTenantUrl(slug, "/booking")}
+            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white"
+            style={{
+              backgroundColor: t.primaryColor || "#111827",
+            }}
+          >
+            <CalendarDays className="h-4 w-4" />
+            {bookingLabel}
+          </Link>
         </div>
+      </header>
 
-        {/* =====================================================
-      BUSINESS INFO — SAME WIDTH AS SEARCH
-  ===================================================== */}
+      <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
+        <div className="mt-2 mb-2 flex items-end justify-between gap-2">
+          <div>
+            <p
+              className="text-sm font-bold uppercase tracking-[0.18em]"
+              style={{
+                color: t.primaryColor || "#111827",
+              }}
+            >
+              {t.name}
+            </p>
 
-        <div className="absolute bottom-6 left-0 right-0 text-white">
-          <div className="container mx-auto px-4">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {t.businessHours?.open && t.businessHours?.close && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 backdrop-blur">
-                  <Clock className="h-3 w-3 shrink-0" />
-                  {t.businessHours.open}-{t.businessHours.close}
-                </span>
-              )}
+            <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">
+              {title}
+            </h1>
 
-              {t.phone && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 backdrop-blur">
-                  <Phone className="h-3 w-3 shrink-0" />
-
-                  <a href={`tel:+91-${t.phone}`}>+91-{t.phone}</a>
-                </span>
-              )}
-            </div>
-
-            <div className="mt-2 mb-2 flex items-end justify-between gap-2">
-              {t.address && (
-                <span className="inline-flex max-w-[calc(100%-125px)] items-start gap-1 rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur">
-                  <MapPin className="mt-[2px] h-3 w-3 shrink-0" />
-
-                  <span className="break-words">{t.address}</span>
-                </span>
-              )}
-
-              {/* DIET FILTER */}
-
-              <div className="ml-auto shrink-0">
-                <div
-                  className="
+            {t.tagline && (
+              <p className="mt-4 max-w-2xl text-lg text-neutral-500">
+                {t.tagline}
+              </p>
+            )}
+          </div>
+          <div className="ml-auto shrink-0">
+            <div
+              className="
               relative
               flex
               h-8
@@ -425,9 +315,9 @@ export default function OrderPage({
               p-1
               shadow-inner
             "
-                >
-                  <div
-                    className="
+            >
+              <div
+                className="
                 absolute
                 bottom-1
                 top-1
@@ -438,20 +328,20 @@ export default function OrderPage({
                 transition-all
                 duration-300
               "
-                    style={{
-                      left:
-                        dietFilter === "all"
-                          ? "4px"
-                          : dietFilter === "veg"
-                            ? "41px"
-                            : "80px",
-                    }}
-                  />
+                style={{
+                  left:
+                    dietFilter === "all"
+                      ? "4px"
+                      : dietFilter === "veg"
+                        ? "41px"
+                        : "80px",
+                }}
+              />
 
-                  <button
-                    type="button"
-                    onClick={() => setDietFilter("all")}
-                    className="
+              <button
+                type="button"
+                onClick={() => setDietFilter("all")}
+                className="
                 relative
                 z-10
                 flex
@@ -463,20 +353,20 @@ export default function OrderPage({
                 font-semibold
                 active:scale-90
               "
-                    style={{
-                      color:
-                        dietFilter === "all"
-                          ? t.primaryColor || "#111827"
-                          : "#737373",
-                    }}
-                  >
-                    All
-                  </button>
+                style={{
+                  color:
+                    dietFilter === "all"
+                      ? t.primaryColor || "#111827"
+                      : "#737373",
+                }}
+              >
+                All
+              </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setDietFilter("veg")}
-                    className="
+              <button
+                type="button"
+                onClick={() => setDietFilter("veg")}
+                className="
                 relative
                 z-10
                 flex
@@ -486,21 +376,15 @@ export default function OrderPage({
                 justify-center
                 active:scale-90
               "
-                    aria-label="Vegetarian"
-                  >
-                    <SquareDot
-                      className={`h-5 w-5 stroke-[4] ${
-                        dietFilter === "veg"
-                          ? "text-green-500"
-                          : "text-green-200"
-                      }`}
-                    />
-                  </button>
+                aria-label="Vegetarian"
+              >
+                <DietSymbol diet="veg" />
+              </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setDietFilter("nonveg")}
-                    className="
+              <button
+                type="button"
+                onClick={() => setDietFilter("nonveg")}
+                className="
                 relative
                 z-10
                 flex
@@ -510,28 +394,20 @@ export default function OrderPage({
                 justify-center
                 active:scale-90
               "
-                    aria-label="Non-vegetarian"
-                  >
-                    <SquareDot
-                      className={`h-5 w-5 stroke-[4] ${
-                        dietFilter === "nonveg"
-                          ? "text-red-500"
-                          : "text-red-200"
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
+                aria-label="Non-vegetarian"
+              >
+                <DietSymbol diet="nonveg" />
+              </button>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* =====================================================
           SEARCH
       ===================================================== */}
 
-      <div className="container relative z-10 mx-auto -mt-6 px-4">
+      <div className="container relative z-10 max-w-6xl -mt-6 px-4">
         <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-xl">
           <Search className="ml-2 h-5 w-5 text-neutral-400" />
 
@@ -550,7 +426,7 @@ export default function OrderPage({
 
       {categories.length > 0 && (
         <div className="sticky top-0 z-20 mt-6 border-b bg-white/90 backdrop-blur">
-          <div className="container mx-auto px-4 py-2">
+          <div className="container max-w-6xl px-4 py-2">
             {/* =================================================
                 MOBILE
             ================================================= */}
@@ -746,7 +622,7 @@ export default function OrderPage({
           PRODUCTS
       ===================================================== */}
 
-      <div className="container mx-auto px-4 py-8 pb-32">
+      <div className="container max-w-6xl px-4 py-8 pb-32">
         {products.length === 0 ? (
           <div className="rounded-3xl bg-white px-6 py-16 text-center shadow-sm">
             <div className="text-4xl">🍽️</div>
@@ -917,13 +793,7 @@ export default function OrderPage({
                                   {/* DIET */}
 
                                   <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
-                                    <SquareDot
-                                      className={`h-5 w-5 stroke-[4] ${
-                                        displayDiet === "nonveg"
-                                          ? "text-red-500"
-                                          : "text-green-500"
-                                      }`}
-                                    />
+                                    <DietSymbol diet={displayDiet} />
                                   </div>
 
                                   {/* BADGE */}

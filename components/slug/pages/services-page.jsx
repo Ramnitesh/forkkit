@@ -17,13 +17,6 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
   const isSalon = template === "salon";
   const isSpa = template === "spa";
 
-  const isRestaurant =
-    template === "restaurant" ||
-    template === "bakery" ||
-    template === "tiffin" ||
-    template === "cloud_kitchen" ||
-    template === "fresh_market";
-
   const [selectedCategory, setSelectedCategory] = useState("all");
 
   const services = useMemo(() => {
@@ -52,13 +45,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
     });
   }, [services, selectedCategory]);
 
-  const title = isSpa
-    ? "Our Treatments"
-    : isSalon
-      ? "Our Services"
-      : isRestaurant
-        ? "Our Services"
-        : "Our Services";
+  const title = "Our Services";
 
   const bookingLabel = isSalon || isSpa ? "Book Appointment" : "Book";
 

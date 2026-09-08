@@ -219,7 +219,7 @@ export default function StorefrontPage() {
       <div className="fixed right-4 top-4 z-[100] flex items-center gap-2">
         {/* MODE SWITCH */}
 
-        <button
+        {/* <button
           type="button"
           onClick={() => {
             const nextMode = storefrontMode === "web" ? "menu" : "web";
@@ -244,7 +244,7 @@ export default function StorefrontPage() {
           }
         >
           {storefrontMode === "web" ? "📖" : "🌐"}
-        </button>
+        </button> */}
 
         {/* CART */}
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -14,7 +14,6 @@ import {
   CircleCheckBig,
   ExternalLink,
   MapPin,
-  SquareDot,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +26,7 @@ import LoadingScreen from "@/components/loading-screen";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { getCurrentLocation } from "@/lib/utils";
+import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -50,6 +50,7 @@ const detectServiceType = (item) => {
 
 export default function CartPage() {
   const { slug } = useParams();
+  const router = useRouter();
 
   const [tenant, setTenantData] = useState(null);
 
@@ -525,7 +526,7 @@ export default function CartPage() {
                 </p>
 
                 <Link
-                  href={getTenantUrl(slug, "/")}
+                  href={() => router.back()}
                   onClick={clearSavedOrderSummary}
                   className="mt-4 block"
                 >
@@ -804,13 +805,7 @@ export default function CartPage() {
 
                       {!isSalon && i.diet && i.diet !== "all" && (
                         <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] font-semibold text-slate-900 shadow-sm">
-                          <SquareDot
-                            className={`h-4 w-4 stroke-[4] ${
-                              i.diet === "nonveg"
-                                ? "text-red-500"
-                                : "text-green-500"
-                            }`}
-                          />
+                          <DietSymbol diet={i.diet} />
                         </div>
                       )}
                     </div>

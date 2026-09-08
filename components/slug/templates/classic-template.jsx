@@ -18,9 +18,9 @@ import {
   Minus,
   ChevronDown,
   Check,
-  SquareDot,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
+import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -377,16 +377,7 @@ export default function ClassicTemplate({
                       "
                       aria-label={filterConfig.first.label}
                     >
-                      <SquareDot
-                        className={`
-                          h-5 w-5 stroke-[4]
-                          ${
-                            dietFilter === filterConfig.first.value
-                              ? "text-green-500"
-                              : "text-green-200"
-                          }
-                        `}
-                      />
+                      <DietSymbol diet={filterConfig.first.value} />
                     </button>
 
                     <button
@@ -400,16 +391,7 @@ export default function ClassicTemplate({
                       "
                       aria-label={filterConfig.second.label}
                     >
-                      <SquareDot
-                        className={`
-                          h-5 w-5 stroke-[4]
-                          ${
-                            dietFilter === filterConfig.second.value
-                              ? "text-red-500"
-                              : "text-red-200"
-                          }
-                        `}
-                      />
+                      <DietSymbol diet={filterConfig.second.value} />
                     </button>
                   </>
                 )}
@@ -758,13 +740,7 @@ export default function ClassicTemplate({
                                 )
                               ) : (
                                 <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
-                                  <SquareDot
-                                    className={`h-5 w-5 stroke-[4] ${
-                                      displayType === "nonveg"
-                                        ? "text-red-500"
-                                        : "text-green-500"
-                                    }`}
-                                  />
+                                  <DietSymbol diet={displayType} />
                                 </div>
                               )}
 
