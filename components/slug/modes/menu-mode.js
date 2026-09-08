@@ -14,27 +14,6 @@ import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-const detectDiet = (product) => {
-  if (product?.diet) return product.diet;
-
-  const text =
-    `${product?.name || ""} ${product?.description || ""}`.toLowerCase();
-
-  if (
-    /non[- ]?veg|nonveg|non veg|chicken|mutton|fish|prawns|prawn|meat|egg/.test(
-      text,
-    )
-  ) {
-    return "nonveg";
-  }
-
-  if (/veg|vegetarian|vegan|plant-based/.test(text)) {
-    return "veg";
-  }
-
-  return "all";
-};
-
 const getDiscountPercent = (product) => {
   if (!product?.discountPrice || !product?.price) {
     return null;
@@ -144,8 +123,6 @@ function CategorySection({
         {products.map((p) => {
           const discountPercent = getDiscountPercent(p);
 
-          const displayDiet = detectDiet(p);
-
           const qty = cartCounts?.[p.id] || 0;
 
           const requiresCustomization = Boolean(
@@ -177,7 +154,7 @@ function CategorySection({
               <div className="flex min-w-0 items-start gap-[clamp(3px,0.4vw,6px)]">
                 {!isSalon && (
                   <div className="pt-[1px]">
-                    <DietSymbol diet={displayDiet} />
+                    <DietSymbol diet={p?.diet || "veg"} />
                   </div>
                 )}
 
@@ -448,7 +425,7 @@ export default function MenuMode({
       }
 
       if (!isSalon) {
-        const diet = detectDiet(product);
+        const diet = product.diet || "veg";
 
         if (dietFilter === "veg" && diet !== "veg") {
           return;

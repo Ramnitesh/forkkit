@@ -25,31 +25,6 @@ import { getTenantUrl } from "@/lib/navigation";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 /* =========================================================
-   DIET DETECTION
-========================================================= */
-
-const detectDiet = (product) => {
-  if (product.diet) return product.diet;
-
-  const text =
-    `${product.name || ""} ${product.description || ""}`.toLowerCase();
-
-  if (
-    /non[- ]?veg|nonveg|non veg|chicken|mutton|fish|prawns|prawn|meat/.test(
-      text,
-    )
-  ) {
-    return "nonveg";
-  }
-
-  if (/veg|vegetarian|vegan|plant-based/.test(text)) {
-    return "veg";
-  }
-
-  return "all";
-};
-
-/* =========================================================
    DISCOUNT
 ========================================================= */
 
@@ -145,7 +120,7 @@ export default function OrderPage({
       return;
     }
 
-    const diet = detectDiet(product);
+    const diet = product.diet || "veg";
 
     if (dietFilter === "veg" && diet !== "veg") {
       return;
@@ -669,8 +644,6 @@ export default function OrderPage({
                       {categoryProducts.map((product, index) => {
                         const discountPercent = getDiscountPercent(product);
 
-                        const displayDiet = detectDiet(product);
-
                         /*
                          * Quantity comes from
                          * the same cartCounts
@@ -793,7 +766,7 @@ export default function OrderPage({
                                   {/* DIET */}
 
                                   <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
-                                    <DietSymbol diet={displayDiet} />
+                                    <DietSymbol diet={product.diet || "veg"} />
                                   </div>
 
                                   {/* BADGE */}

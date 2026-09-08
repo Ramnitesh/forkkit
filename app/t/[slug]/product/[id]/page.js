@@ -17,27 +17,6 @@ import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-const detectDiet = (product) => {
-  if (product?.diet) return product.diet;
-
-  const text =
-    `${product?.name || ""} ${product?.description || ""}`.toLowerCase();
-
-  if (
-    /non[- ]?veg|nonveg|non veg|chicken|mutton|fish|prawns|prawn|meat/.test(
-      text,
-    )
-  ) {
-    return "nonveg";
-  }
-
-  if (/veg|vegetarian|vegan|plant-based/.test(text)) {
-    return "veg";
-  }
-
-  return "all";
-};
-
 export default function ProductDetail() {
   const params = useParams();
   const router = useRouter();
@@ -250,7 +229,7 @@ export default function ProductDetail() {
      DIET
   ========================================================= */
 
-  const diet = detectDiet(p);
+  const diet = p?.diet || "veg";
 
   /* =========================================================
      ADD TO CART

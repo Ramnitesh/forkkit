@@ -33,28 +33,6 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 /* =========================================================
    HELPERS
 ========================================================= */
-
-const detectDiet = (product) => {
-  if (product.diet) return product.diet;
-
-  const text =
-    `${product.name || ""} ${product.description || ""}`.toLowerCase();
-
-  if (
-    /non[- ]?veg|nonveg|non veg|chicken|mutton|fish|prawns|prawn|meat/.test(
-      text,
-    )
-  ) {
-    return "nonveg";
-  }
-
-  if (/veg|vegetarian|vegan|plant-based/.test(text)) {
-    return "veg";
-  }
-
-  return "all";
-};
-
 const getDiscountPercent = (product) => {
   if (!product.discountPrice || !product.price) {
     return null;
@@ -498,7 +476,7 @@ export default function RestaurantTemplate({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {popularProducts.map((p) => {
               const discountPercent = getDiscountPercent(p);
-              const displayDiet = detectDiet(p);
+              const displayDiet = p?.diet || "veg";
 
               return (
                 <PopularProduct
@@ -1157,7 +1135,7 @@ function RestaurantProductCard({
   updateQty,
 }) {
   const discountPercent = getDiscountPercent(product);
-  const diet = detectDiet(product);
+  const diet = product?.diet || "veg";
 
   const needsCustomization =
     product.variants?.length || product.addons?.length || product.isEggOption;

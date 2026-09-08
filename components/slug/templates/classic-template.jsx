@@ -24,27 +24,6 @@ import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
-const detectDiet = (product) => {
-  if (product.diet) return product.diet;
-
-  const text =
-    `${product.name || ""} ${product.description || ""}`.toLowerCase();
-
-  if (
-    /non[- ]?veg|nonveg|non veg|chicken|mutton|fish|prawns|prawn|meat/.test(
-      text,
-    )
-  ) {
-    return "nonveg";
-  }
-
-  if (/veg|vegetarian|vegan|plant-based/.test(text)) {
-    return "veg";
-  }
-
-  return "all";
-};
-
 const detectServiceType = (product) => {
   if (product.serviceType) {
     return product.serviceType.toLowerCase();
@@ -148,7 +127,7 @@ export default function ClassicTemplate({
         return;
       }
     } else {
-      const diet = detectDiet(p);
+      const diet = p?.diet || "veg";
 
       if (
         dietFilter === filterConfig.first.value &&
@@ -651,7 +630,7 @@ export default function ClassicTemplate({
                     const discountPercent = getDiscountPercent(p);
                     const displayType = isSalon
                       ? detectServiceType(p)
-                      : detectDiet(p);
+                      : p?.diet || "veg";
 
                     return (
                       <motion.div
