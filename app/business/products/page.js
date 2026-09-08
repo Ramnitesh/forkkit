@@ -49,8 +49,8 @@ import { toast } from "sonner";
    PLAN LIMITS
 ========================================================= */
 
-const FREE_PRODUCT_LIMIT = 10;
-const PAID_PRODUCT_LIMIT = 100;
+const FREE_PRODUCT_LIMIT = 20;
+const PAID_PRODUCT_LIMIT = 250;
 
 const FREE_IMAGE_LIMIT = 1;
 const PAID_IMAGE_LIMIT = 5;
@@ -184,30 +184,6 @@ function schemaFor(cat) {
 }
 
 /* =========================================================
-   GET STORED TENANT
-========================================================= */
-
-function getStoredTenant() {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  try {
-    const storageIndociaTenant = localStorage.getItem("indocia-tenant");
-
-    if (!storageIndociaTenant) {
-      return null;
-    }
-
-    return JSON.parse(storageIndociaTenant);
-  } catch (error) {
-    console.error("Failed to parse indocia-tenant:", error);
-
-    return null;
-  }
-}
-
-/* =========================================================
    MAIN COMPONENT
 ========================================================= */
 
@@ -254,9 +230,7 @@ function ProductsInner() {
    * Fallback to localStorage when tenant state has
    * not yet been populated.
    */
-  const storedTenant = typeof window !== "undefined" ? getStoredTenant() : null;
-
-  const salonMode = isSalon || storedTenant?.template === "salon";
+  const salonMode = isSalon;
 
   /* =========================================================
      DYNAMIC LABELS
@@ -420,7 +394,7 @@ function ProductsInner() {
           );
         }
 
-        const tenant = meData.tenant || getStoredTenant() || {};
+        const tenant = meData.tenant || {};
 
         const subscription = subscriptionData.subscription || null;
 

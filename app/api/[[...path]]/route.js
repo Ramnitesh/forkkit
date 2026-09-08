@@ -1331,7 +1331,7 @@ async function route(request, method, segments) {
      BUSINESS ME
   ======================================================= */
 
-  if (path === "/business/me" && method === "GET") {
+  if (path === "/business/mee" && method === "GET") {
     const { user, error } = await requireAuth(request);
 
     if (error) return error;
