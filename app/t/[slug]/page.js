@@ -63,10 +63,12 @@ export default function StorefrontPage() {
   useEffect(() => {
     const urlMode = new URLSearchParams(window.location.search).get("mode");
 
-    if (urlMode === "menu") {
-      setStorefrontMode("menu");
+    if (urlMode) {
+      setStorefrontMode(urlMode);
       // sessionStorage.setItem("indocia-storefront-mode", "menu");
       return;
+    } else {
+      setStorefrontMode("web");
     }
 
     // const savedMode = sessionStorage.getItem("indocia-storefront-mode");
