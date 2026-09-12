@@ -22,6 +22,7 @@ import {
   X,
   Sparkles,
   Crown,
+  Megaphone,
 } from "lucide-react";
 
 const DownloadMenuQR = dynamic(
@@ -264,12 +265,21 @@ ${storefrontUrl}
           </p>
         </div>
 
-        <Link href="/business/subscription">
-          <Button className="bg-gradient-to-r from-orange-500 to-rose-500">
-            <Crown className="mr-2 h-4 w-4" />
-            Upgrade Plan
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/business/marketing">
+            <Button variant="outline">
+              <Megaphone className="mr-2 h-4 w-4" />
+              Create Advertisement
+            </Button>
+          </Link>
+
+          <Link href="/business/subscription">
+            <Button className="bg-gradient-to-r from-orange-500 to-rose-500">
+              <Crown className="mr-2 h-4 w-4" />
+              Upgrade Plan
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* =====================================================

@@ -4,24 +4,61 @@ import { CheckCircle2, Pencil, Plus, Trash2, XCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 
-import EmptyState from "./EmptyState";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { platformApi } from "./platformApi";
 
 export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
   const [deleting, setDeleting] = useState(null);
   const [updating, setUpdating] = useState(null);
 
-  async function deletePlan(plan) {
+  const [confirmDelete, setConfirmDelete] = useState({
+    open: false,
+    plan: null,
+  });
+
+  const [alertDialog, setAlertDialog] = useState({
+    open: false,
+    title: "",
+    message: "",
+  });
+
+  function closeConfirmDelete() {
+    setConfirmDelete({
+      open: false,
+      plan: null,
+    });
+  }
+
+  function closeAlertDialog() {
+    setAlertDialog({
+      open: false,
+      title: "",
+      message: "",
+    });
+  }
+
+  function deletePlan(plan) {
     if (plan.id === "plan_free" || plan.slug === "free") {
-      alert("The Free plan cannot be deleted.");
+      setAlertDialog({
+        open: true,
+        title: "Delete Plan",
+        message: "The Free plan cannot be deleted.",
+      });
       return;
     }
 
-    const confirmed = window.confirm(
-      `Delete "${plan.name}"?\n\nThis plan can only be deleted if no subscription is using it.`,
-    );
+    setConfirmDelete({
+      open: true,
+      plan,
+    });
+  }
 
-    if (!confirmed) return;
+  async function handleConfirmDelete() {
+    const plan = confirmDelete.plan;
+
+    if (!plan) return;
+
+    closeConfirmDelete();
 
     try {
       setDeleting(plan.id);
@@ -29,6 +66,7 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
       await platformApi("delete-plan", {
         method: "DELETE",
         body: {
+          action: "delete-plan",
           planId: plan.id,
         },
       });
@@ -37,7 +75,11 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
     } catch (error) {
       console.error("Delete plan error:", error);
 
-      alert(error?.message || "Failed to delete plan.");
+      setAlertDialog({
+        open: true,
+        title: "Delete Plan",
+        message: error?.message || "Failed to delete plan.",
+      });
     } finally {
       setDeleting(null);
     }
@@ -63,7 +105,11 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
     } catch (error) {
       console.error("Update plan error:", error);
 
-      alert(error?.message || "Failed to update plan.");
+      setAlertDialog({
+        open: true,
+        title: "Update Plan",
+        message: error?.message || "Failed to update plan.",
+      });
     } finally {
       setUpdating(null);
     }
@@ -93,19 +139,27 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
       </div>
 
       {plans.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl">
-          <EmptyState text="No subscription plans found." />
-
-          <div className="pb-10 flex justify-center">
-            <button
-              type="button"
-              onClick={onAdd}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium"
-            >
-              <Plus className="h-4 w-4" />
-              Create your first plan
-            </button>
+        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
+          <div className="mx-auto h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center">
+            <Plus className="h-5 w-5 text-slate-400" />
           </div>
+
+          <h3 className="mt-4 text-base font-semibold text-slate-900">
+            No subscription plans found
+          </h3>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Create your first subscription plan to get started.
+          </p>
+
+          <button
+            type="button"
+            onClick={onAdd}
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            Create your first plan
+          </button>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -230,6 +284,36 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDelete.open}
+        title="Delete Plan"
+        message={
+          <>
+            Are you sure you want to delete{" "}
+            <span className="font-semibold text-red-600">
+              "{confirmDelete.plan?.name}"
+            </span>
+            ? This plan can only be deleted if no subscription is using it.
+            <br />
+            <span className="font-medium">This action cannot be undone.</span>
+          </>
+        }
+        confirmText="Delete"
+        cancelText="Cancel"
+        onCancel={closeConfirmDelete}
+        onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmDialog
+        open={alertDialog.open}
+        title={alertDialog.title}
+        message={alertDialog.message}
+        confirmText="OK"
+        cancelText=""
+        onCancel={closeAlertDialog}
+        onConfirm={closeAlertDialog}
+      />
     </div>
   );
 }
