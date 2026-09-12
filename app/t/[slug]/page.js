@@ -65,17 +65,17 @@ export default function StorefrontPage() {
 
     if (urlMode === "menu") {
       setStorefrontMode("menu");
-      sessionStorage.setItem("indocia-storefront-mode", "menu");
+      // sessionStorage.setItem("indocia-storefront-mode", "menu");
       return;
     }
 
-    const savedMode = sessionStorage.getItem("indocia-storefront-mode");
+    // const savedMode = sessionStorage.getItem("indocia-storefront-mode");
 
-    if (savedMode === "menu") {
-      setStorefrontMode("menu");
-    } else {
-      setStorefrontMode("web");
-    }
+    // if (savedMode === "menu") {
+    //   setStorefrontMode("menu");
+    // } else {
+    //   setStorefrontMode("web");
+    // }
   }, []);
 
   /* =========================================================

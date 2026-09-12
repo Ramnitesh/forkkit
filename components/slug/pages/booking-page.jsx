@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -408,6 +408,8 @@ export default function BookingPage({
 
   const [orderId, setOrderId] = useState("");
 
+  const FORM_STORAGE_KEY = `indocia-booking-form-${slug}`;
+
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -417,6 +419,45 @@ export default function BookingPage({
     address: "",
     notes: "",
   });
+
+  const [formLoaded, setFormLoaded] = useState(false);
+
+  /* =======================================================
+   RESTORE SAVED FORM
+======================================================= */
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(FORM_STORAGE_KEY);
+
+      if (saved) {
+        const parsed = JSON.parse(saved);
+
+        setForm((current) => ({
+          ...current,
+          ...parsed,
+        }));
+      }
+    } catch (error) {
+      console.error("Failed to restore booking form:", error);
+    } finally {
+      setFormLoaded(true);
+    }
+  }, [FORM_STORAGE_KEY]);
+
+  /* =======================================================
+   SAVE FORM WHILE USER IS TYPING
+======================================================= */
+
+  useEffect(() => {
+    if (!formLoaded) return;
+
+    try {
+      sessionStorage.setItem(FORM_STORAGE_KEY, JSON.stringify(form));
+    } catch (error) {
+      console.error("Failed to save booking form:", error);
+    }
+  }, [form, formLoaded, FORM_STORAGE_KEY]);
 
   /* =======================================================
      BUSINESS HOURS
@@ -659,6 +700,12 @@ export default function BookingPage({
       --------------------------------------------------- */
 
       setSubmitted(true);
+
+      try {
+        sessionStorage.removeItem(FORM_STORAGE_KEY);
+      } catch (error) {
+        console.error("Failed to clear booking form:", error);
+      }
 
       /*
        * Automatically open WhatsApp,

@@ -3,6 +3,7 @@
 import ClassicTemplate from "./classic-template";
 import BusinessTemplate from "./business-template";
 import MenuMode from "@/components/slug/modes/menu-mode";
+import ThaliMode from "@/components/slug/modes/thali-mode";
 
 export default function TemplateRenderer({
   data,
@@ -18,6 +19,15 @@ export default function TemplateRenderer({
         storefrontMode={storefrontMode}
         {...props}
         t={data.tenant}
+      />
+    );
+  } else if (storefrontMode === "thali") {
+    return (
+      <ThaliMode
+        data={data}
+        slug={slug}
+        storefrontMode={storefrontMode}
+        {...props}
       />
     );
   }
