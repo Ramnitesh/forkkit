@@ -30,6 +30,22 @@ const OCCASIONS = [
       "Celebrate this auspicious occasion with us and enjoy our special offer!",
   },
   {
+    id: "navratri",
+    label: "Navratri",
+    emoji: "💃",
+    greeting: "Happy Navratri!",
+    defaultMessage:
+      "Celebrate this auspicious occasion with us and enjoy our special offer!",
+  },
+  {
+    id: "dussehra",
+    label: "Dussehra",
+    emoji: "🏹",
+    greeting: "Happy Dussehra!",
+    defaultMessage:
+      "Celebrate this auspicious occasion with us and enjoy our special offer!",
+  },
+  {
     id: "diwali",
     label: "Diwali",
     emoji: "🪔",
@@ -37,12 +53,12 @@ const OCCASIONS = [
     defaultMessage: "Light up your Diwali with our special festive offer!",
   },
   {
-    id: "eid",
-    label: "Eid",
-    emoji: "🌙",
-    greeting: "Eid Mubarak!",
+    id: "holi",
+    label: "Holi",
+    emoji: "🌈",
+    greeting: "Happy Holi!",
     defaultMessage:
-      "Celebrate Eid with your loved ones and enjoy our special offer!",
+      "Celebrate Holi with your loved ones and enjoy our special offer!",
   },
   {
     id: "christmas",
