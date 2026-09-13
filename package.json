@@ -75,6 +75,9 @@
     "zod": "3.25.67",
     "zustand": "4.5.5"
   },
+  "engines": {
+    "node": "22.23.2"
+  },
   "devDependencies": {
     "autoprefixer": "10.4.19",
     "globals": "16.2.0",
