@@ -513,141 +513,305 @@ ${storefrontUrl}
             previewRefs.current[campaign.id] = element;
           }
         }}
-        className={`relative mx-auto w-full max-w-[520px] overflow-hidden rounded-[28px] bg-white shadow-xl ${
+        className={`relative mx-auto w-full overflow-hidden bg-white shadow-xl ${
           hidden ? "pointer-events-none absolute -left-[99999px] top-0" : ""
         }`}
+        style={{
+          maxWidth: "520px",
+          aspectRatio: "4 / 5",
+          borderRadius: "clamp(16px, 5.4vw, 28px)",
+          boxSizing: "border-box",
+          fontFamily: "Arial, Helvetica, sans-serif",
+        }}
       >
+        {/* TOP GRADIENT */}
         <div
-          className="absolute inset-x-0 top-0 h-2"
+          className="absolute inset-x-0 top-0"
           style={{
+            height: "1.2%",
             background: `linear-gradient(90deg, ${primaryColor}, ${accentColor})`,
           }}
         />
 
+        {/* BACKGROUND DECORATIONS */}
         <div
-          className="absolute -right-24 -top-24 h-56 w-56 rounded-full opacity-10"
+          className="absolute rounded-full opacity-10"
           style={{
+            right: "-18%",
+            top: "-14%",
+            width: "52%",
+            aspectRatio: "1",
             backgroundColor: accentColor,
           }}
         />
 
         <div
-          className="absolute -bottom-28 -left-28 h-64 w-64 rounded-full opacity-10"
+          className="absolute rounded-full opacity-10"
           style={{
+            left: "-22%",
+            bottom: "-17%",
+            width: "60%",
+            aspectRatio: "1",
             backgroundColor: primaryColor,
           }}
         />
 
-        <div className="relative px-7 pb-8 pt-9">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
+        {/* CONTENT */}
+        <div
+          className="relative flex h-full w-full flex-col"
+          style={{
+            paddingLeft: "7%",
+            paddingRight: "7%",
+            paddingTop: "7%",
+            paddingBottom: "5%",
+            boxSizing: "border-box",
+          }}
+        >
+          {/* HEADER */}
+          <div
+            className="flex shrink-0 items-center justify-between"
+            style={{
+              gap: "3%",
+            }}
+          >
+            <div
+              className="flex min-w-0 items-center"
+              style={{
+                gap: "3%",
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
               {logo ? (
                 <img
                   src={logo}
                   alt={businessName}
                   crossOrigin="anonymous"
-                  className="h-14 w-14 rounded-2xl object-cover"
+                  className="shrink-0 object-cover"
+                  style={{
+                    width: "13%",
+                    aspectRatio: "1",
+                    borderRadius: "clamp(8px, 3vw, 18px)",
+                  }}
                 />
               ) : (
                 <div
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white"
+                  className="flex shrink-0 items-center justify-center font-bold text-white"
                   style={{
+                    width: "13%",
+                    aspectRatio: "1",
+                    borderRadius: "clamp(8px, 3vw, 18px)",
                     backgroundColor: primaryColor,
+                    fontSize: "clamp(16px, 5vw, 30px)",
                   }}
                 >
                   {businessName.charAt(0).toUpperCase()}
                 </div>
               )}
 
-              <div className="min-w-0">
-                <div className="truncate text-base font-bold text-slate-900">
+              <div
+                className="min-w-0"
+                style={{
+                  flex: 1,
+                }}
+              >
+                <div
+                  className="truncate font-bold text-slate-900"
+                  style={{
+                    fontSize: "clamp(12px, 3.1vw, 20px)",
+                    lineHeight: "1.15",
+                  }}
+                >
                   {businessName}
                 </div>
 
-                <div className="text-xs text-slate-400">
-                  Special Advertisement
+                <div
+                  className="text-slate-400"
+                  style={{
+                    marginTop: "2%",
+                    fontSize: "clamp(7px, 2vw, 12px)",
+                    lineHeight: "1.2",
+                  }}
+                >
+                  Special offer for you!
                 </div>
               </div>
             </div>
 
             <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-xl"
+              className="flex shrink-0 items-center justify-center rounded-full"
               style={{
+                width: "11%",
+                aspectRatio: "1",
                 backgroundColor: `${accentColor}18`,
+                fontSize: "clamp(14px, 4vw, 25px)",
               }}
             >
               {emoji}
             </div>
           </div>
 
-          <div className="mt-8 text-center">
+          {/* MAIN MESSAGE */}
+          <div
+            className="shrink-0 text-center"
+            style={{
+              marginTop: "7%",
+            }}
+          >
             <div
-              className="text-xs font-bold uppercase tracking-[0.2em]"
+              className="font-bold uppercase"
               style={{
                 color: accentColor,
+                fontSize: "clamp(7px, 1.9vw, 12px)",
+                lineHeight: "1.2",
+                letterSpacing: "0.2em",
               }}
             >
               {title}
             </div>
 
             <h2
-              className="mt-3 text-2xl font-black leading-tight sm:text-3xl"
+              className="font-black"
               style={{
+                marginTop: "2.5%",
+                marginBottom: 0,
                 color: primaryColor,
+                fontSize: "clamp(20px, 6.3vw, 34px)",
+                lineHeight: "1.04",
+                letterSpacing: "-0.025em",
+                overflowWrap: "break-word",
+                wordBreak: "break-word",
               }}
             >
               {greeting}
             </h2>
 
-            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-500">
+            <p
+              className="mx-auto text-slate-500"
+              style={{
+                marginTop: "3%",
+                marginBottom: 0,
+                maxWidth: "96%",
+                fontSize: "clamp(9px, 2.8vw, 15px)",
+                lineHeight: "1.35",
+                overflowWrap: "break-word",
+                wordBreak: "break-word",
+              }}
+            >
               {campaign.message}
             </p>
           </div>
 
+          {/* OFFER */}
           <div
-            className="relative mt-7 overflow-hidden rounded-2xl px-5 py-6 text-center"
+            className="relative shrink-0 overflow-hidden text-center"
             style={{
+              marginTop: "6%",
+              borderRadius: "clamp(12px, 4vw, 22px)",
+              paddingLeft: "5%",
+              paddingRight: "5%",
+              paddingTop: "5%",
+              paddingBottom: "5%",
               background: `linear-gradient(135deg, ${primaryColor}, ${accentColor})`,
+              boxSizing: "border-box",
             }}
           >
-            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/75">
+            <div
+              className="font-bold uppercase text-white/75"
+              style={{
+                fontSize: "clamp(6px, 1.8vw, 10px)",
+                lineHeight: "1.2",
+                letterSpacing: "0.2em",
+              }}
+            >
               Special Offer
             </div>
 
-            <div className="mt-2 text-4xl font-black text-white sm:text-5xl">
+            <div
+              className="font-black text-white"
+              style={{
+                marginTop: "2%",
+                fontSize: "clamp(26px, 8vw, 42px)",
+                lineHeight: "0.95",
+                overflowWrap: "break-word",
+                wordBreak: "break-word",
+              }}
+            >
               {campaign.offer}
             </div>
           </div>
 
+          {/* VALID UNTIL */}
           {campaign.validUntil && (
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-slate-500">
-              <CalendarDays className="h-4 w-4" />
+            <div
+              className="flex shrink-0 items-center justify-center text-slate-500"
+              style={{
+                marginTop: "3.5%",
+                gap: "1.5%",
+                fontSize: "clamp(7px, 2vw, 11px)",
+                lineHeight: "1.25",
+              }}
+            >
+              <CalendarDays
+                style={{
+                  width: "clamp(11px, 3vw, 16px)",
+                  height: "clamp(11px, 3vw, 16px)",
+                  flexShrink: 0,
+                }}
+              />
 
               <span>Valid until {formatValidDate(campaign.validUntil)}</span>
             </div>
           )}
 
+          {/* ORDER ONLINE */}
           <div
-            className="mt-6 rounded-2xl px-5 py-4"
+            className="shrink-0 rounded-2xl"
             style={{
+              marginTop: "4%",
+              paddingLeft: "5%",
+              paddingRight: "5%",
+              paddingTop: "3.5%",
+              paddingBottom: "3.5%",
               backgroundColor: `${primaryColor}08`,
+              boxSizing: "border-box",
             }}
           >
-            <div className="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+            <div
+              className="text-center font-bold uppercase text-slate-400"
+              style={{
+                fontSize: "clamp(6px, 1.7vw, 10px)",
+                lineHeight: "1.2",
+                letterSpacing: "0.18em",
+              }}
+            >
               Order Online
             </div>
 
             <div
-              className="mt-2 break-all text-center text-xs font-bold"
+              className="mt-1 text-center font-bold"
               style={{
                 color: primaryColor,
+                fontSize: "clamp(8px, 2.2vw, 12px)",
+                lineHeight: "1.25",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
               }}
             >
               {storefrontUrl}
             </div>
           </div>
 
-          <div className="mt-5 text-center text-xs font-medium text-slate-400">
+          {/* FOOTER */}
+          <div
+            className="shrink-0 text-center font-medium text-slate-400"
+            style={{
+              marginTop: "auto",
+              paddingTop: "3%",
+              fontSize: "clamp(6px, 1.8vw, 10px)",
+              lineHeight: "1.2",
+            }}
+          >
             Share this offer with your friends and family
           </div>
         </div>
