@@ -12,19 +12,41 @@ import {
 } from "@/lib/auth";
 import { buildStarter } from "@/lib/templates";
 import { formatDateTime } from "@/lib/utils";
+import { toE164 } from "@/lib/supabase";
 
-/* =========================================================
-   GOOGLE
-========================================================= */
+async function verifyPhoneAccessToken(accessToken, expectedPhone) {
+  if (!accessToken) throw new Error("Phone verification is required");
 
-let googleClientPromise;
+  const supabaseUrl = process.env.SUPABASE_URL;
 
-function getGoogleClient() {
-  googleClientPromise ??= import("google-auth-library").then(
-    ({ OAuth2Client }) => new OAuth2Client(process.env.GOOGLE_CLIENT_ID),
-  );
+  if (!supabaseUrl)
+    throw new Error("Supabase authentication is not configured");
 
-  return googleClientPromise;
+  const supabaseKey =
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY;
+  const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: {
+      apikey: supabaseKey,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  const user = await response.json();
+
+  if (!response.ok || !user.phone) {
+    throw new Error("Invalid phone verification");
+  }
+
+  const expectedE164 = toE164(expectedPhone);
+
+  console.log(expectedE164, user.phone, `+${user.phone}`);
+
+  if (user.phone !== expectedE164 && `+${user.phone}` !== expectedE164) {
+    throw new Error("Phone verification does not match");
+  }
+
+  return user;
 }
 
 async function uploadImage(...args) {
@@ -741,15 +763,15 @@ async function route(request, method, segments) {
   }
 
   /* =======================================================
-     GOOGLE SIGNUP
+    PHONE SIGNUP
   ======================================================= */
 
-  if (path === "/signup/google" && method === "POST") {
+  if (path === "/signup/phone" && method === "POST") {
     try {
       const body = await request.json();
 
       const {
-        credential,
+        accessToken,
         template,
         businessName,
         slug,
@@ -759,10 +781,6 @@ async function route(request, method, segments) {
         phone,
         address,
       } = body;
-
-      if (!credential) {
-        return err("Google credential is required", 400);
-      }
 
       if (!ownerName?.trim()) {
         return err("Your name is required", 400);
@@ -786,61 +804,22 @@ async function route(request, method, segments) {
         return err("WhatsApp number must be 10 digits", 400);
       }
 
-      if (!process.env.GOOGLE_CLIENT_ID) {
-        return err("Google authentication is not configured", 500);
-      }
+      const cleanPhone = String(phone || "").replace(/\D/g, "");
 
-      let ticket;
+      if (cleanPhone.length !== 10) {
+        return err("Phone number must be 10 digits", 400);
+      }
 
       try {
-        ticket = await (
-          await getGoogleClient()
-        ).verifyIdToken({
-          idToken: credential,
-          audience: process.env.GOOGLE_CLIENT_ID,
-        });
-      } catch (googleError) {
-        console.error("Google ID token verification failed:", googleError);
-
-        return err("Invalid Google credential", 401);
-      }
-
-      const googleUser = ticket.getPayload();
-
-      if (!googleUser) {
-        return err("Unable to read Google account", 401);
-      }
-
-      const googleId = googleUser.sub;
-
-      const email = String(googleUser.email || "")
-        .toLowerCase()
-        .trim();
-
-      if (!googleId || !email) {
-        return err("Invalid Google account", 401);
-      }
-
-      if (!googleUser.email_verified) {
-        return err("Google email is not verified", 401);
-      }
-
-      const { rows: existingUsers } = await db.query(
-        `
-          SELECT id
-          FROM users
-          WHERE LOWER(email) = $1
-          LIMIT 1
-        `,
-        [email],
-      );
-
-      if (existingUsers.length) {
+        await verifyPhoneAccessToken(accessToken, cleanPhone);
+      } catch (verificationError) {
         return err(
-          "An account already exists with this Google email. Please sign in.",
-          409,
+          verificationError.message || "Phone verification failed",
+          401,
         );
       }
+
+      const email = null;
 
       const cleanSlug = normalizeSlug(slug);
 
@@ -1066,18 +1045,26 @@ async function route(request, method, segments) {
               "passwordHash",
               name,
               role,
-              "googleId"
+              phone
             )
             VALUES ($1,$2,$3,$4,$5,$6,$7)
           `,
-          [userId, tenantId, email, null, ownerName.trim(), "owner", googleId],
+          [
+            userId,
+            tenantId,
+            email,
+            null,
+            ownerName.trim(),
+            "owner",
+            cleanPhone,
+          ],
         );
 
         await db.query("COMMIT");
       } catch (databaseError) {
         await db.query("ROLLBACK");
 
-        console.error("Google signup database error:", databaseError);
+        console.error("Phone signup database error:", databaseError);
 
         throw databaseError;
       }
@@ -1111,9 +1098,9 @@ async function route(request, method, segments) {
         },
       });
     } catch (error) {
-      console.error("Google signup error:", error);
+      console.error("Phone signup error:", error);
 
-      return err(error?.message || "Google signup failed", 500);
+      return err(error?.message || "Signup failed", 500);
     }
   }
 
@@ -1122,14 +1109,17 @@ async function route(request, method, segments) {
   ======================================================= */
 
   if (path === "/business/login" && method === "POST") {
-    const { email, password } = await request.json();
+    const { phone, accessToken } = await request.json();
+    const cleanPhone = String(phone || "").replace(/\D/g, "");
 
-    const cleanEmail = String(email || "")
-      .toLowerCase()
-      .trim();
+    if (cleanPhone.length !== 10 || !accessToken) {
+      return err("Verified phone number is required", 400);
+    }
 
-    if (!cleanEmail || !password) {
-      return err("Email and password are required", 400);
+    try {
+      await verifyPhoneAccessToken(accessToken, cleanPhone);
+    } catch (verificationError) {
+      return err(verificationError.message || "Phone verification failed", 401);
     }
 
     const { rows: userRows } = await db.query(
@@ -1137,25 +1127,20 @@ async function route(request, method, segments) {
         SELECT
           id,
           "tenantId",
-          email,
           "passwordHash",
           name,
           phone,
           role
         FROM users
-        WHERE email = $1
+        WHERE phone = $1
         LIMIT 1
       `,
-      [cleanEmail],
+      [cleanPhone],
     );
 
     const user = userRows[0];
 
-    if (
-      !user ||
-      !user.passwordHash ||
-      !verifyPassword(password, user.passwordHash)
-    ) {
+    if (!user) {
       return err("Invalid credentials", 401);
     }
 
@@ -1163,7 +1148,7 @@ async function route(request, method, segments) {
       userId: user.id,
       tenantId: user.tenantId,
       role: user.role,
-      email: user.email,
+      email: user.email || "",
       name: user.name,
       phone: user.phone || "",
     });
@@ -1215,116 +1200,6 @@ async function route(request, method, segments) {
 
       redirect: "/business",
     });
-  }
-
-  /* =======================================================
-     BUSINESS GOOGLE LOGIN
-  ======================================================= */
-
-  if (path === "/business/auth/google" && method === "POST") {
-    try {
-      const { credential } = await request.json();
-
-      if (!credential) {
-        return err("Google credential is required", 400);
-      }
-
-      if (!process.env.GOOGLE_CLIENT_ID) {
-        return err("Google authentication is not configured", 500);
-      }
-
-      const response = await fetch(
-        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(
-          credential,
-        )}`,
-      );
-
-      if (!response.ok) {
-        return err("Invalid Google credential", 401);
-      }
-
-      const googleUser = await response.json();
-
-      if (googleUser.aud !== process.env.GOOGLE_CLIENT_ID) {
-        return err("Invalid Google client", 401);
-      }
-
-      const email = String(googleUser.email || "")
-        .toLowerCase()
-        .trim();
-
-      if (!email) {
-        return err("Google account email not available", 401);
-      }
-
-      if (googleUser.email_verified !== "true") {
-        return err("Google email is not verified", 401);
-      }
-
-      const { rows: userRows } = await db.query(
-        `
-          SELECT
-            id,
-            "tenantId",
-            email,
-            name,
-            phone,
-            role
-          FROM users
-          WHERE email = $1
-          LIMIT 1
-        `,
-        [email],
-      );
-
-      const user = userRows[0];
-
-      if (!user) {
-        return err("No business account exists for this Google email", 403);
-      }
-
-      if (!BUSINESS_ADMIN_ROLES.includes(user.role)) {
-        return err("You do not have business access", 403);
-      }
-
-      const tenant = await getTenantById(db, user.tenantId);
-
-      if (!tenant) {
-        return err("Tenant not found", 404);
-      }
-
-      const token = signToken({
-        userId: user.id,
-        tenantId: user.tenantId,
-        role: user.role,
-        email: user.email,
-        name: user.name,
-        phone: user.phone || "",
-      });
-
-      return json({
-        token,
-
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          phone: user.phone || "",
-          role: user.role,
-          tenantId: user.tenantId,
-        },
-
-        business: tenant,
-
-        tenant,
-
-        redirect: "/business",
-      });
-    } catch (error) {
-      console.error("Google business login error:", error);
-
-      return err("Google login failed", 500);
-    }
   }
 
   /* =======================================================

@@ -119,13 +119,7 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
-            Subscription Plans
-          </h2>
-
-          <p className="text-sm text-slate-500 mt-1">
-            Create and manage plans available to your businesses.
-          </p>
+          <h2 className="text-lg font-bold text-slate-900">Manage Plans</h2>
         </div>
 
         <button

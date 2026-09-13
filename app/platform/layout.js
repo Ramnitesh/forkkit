@@ -8,6 +8,7 @@ import {
   Users,
   CreditCard,
   Package,
+  FileSpreadsheet,
   LogOut,
   Menu,
   X,
@@ -44,6 +45,12 @@ const menu = [
     href: "/platform/plans",
     icon: Package,
     match: (pathname) => pathname.startsWith("/platform/plans"),
+  },
+  {
+    label: "Bulk Data",
+    href: "/platform/bulk-data",
+    icon: FileSpreadsheet,
+    match: (pathname) => pathname.startsWith("/platform/bulk-data"),
   },
   {
     label: "My Profile",

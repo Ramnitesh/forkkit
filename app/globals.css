@@ -135,14 +135,3 @@ code {
     @apply bg-background text-foreground;
   }
 }
-
-#google-login,
-#google-login > div,
-#google-login > div > div,
-#google-login > div > div > div,
-#google-login iframe {
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-  box-sizing: border-box !important;
-}

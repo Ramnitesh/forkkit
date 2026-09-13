@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Script from "next/script";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +21,7 @@ import {
   Loader2,
   Scissors,
 } from "lucide-react";
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 
 const TEMPLATES = [
   {
@@ -102,6 +102,9 @@ export default function SignupPage() {
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpPhone, setOtpPhone] = useState("");
 
   const [slugChecking, setSlugChecking] = useState(false);
   const [slugAvailable, setSlugAvailable] = useState(null);
@@ -214,13 +217,14 @@ export default function SignupPage() {
   };
 
   // ============================================================
-  // GOOGLE SIGNUP
+  // PHONE OTP SIGNUP
   // ============================================================
 
-  const handleGoogleSignup = async (credential) => {
+  const handlePhoneSignup = async () => {
     const currentForm = formRef.current;
 
     const cleanWhatsapp = currentForm.whatsappNumber.replace(/\D/g, "");
+    const cleanPhone = currentForm.phone.replace(/\D/g, "");
 
     if (!currentForm.ownerName.trim()) {
       toast.error("Please enter your name");
@@ -229,6 +233,11 @@ export default function SignupPage() {
 
     if (cleanWhatsapp.length !== 10) {
       toast.error("Please enter a valid 10-digit WhatsApp number");
+      return;
+    }
+
+    if (cleanPhone.length !== 10) {
+      toast.error("Please enter a valid 10-digit phone number");
       return;
     }
 
@@ -248,21 +257,34 @@ export default function SignupPage() {
       return;
     }
 
+    setLoading(true);
+
     try {
-      const res = await fetch("/api/signup/google", {
+      if (!otpSent) {
+        await requestLoginOtp(cleanPhone);
+        setOtpSent(true);
+        setOtpPhone(cleanPhone);
+        setOtp("");
+        toast.success("OTP sent to your phone");
+        return;
+      }
+
+      const accessToken = await verifyLoginOtp(cleanPhone, otp);
+
+      const res = await fetch("/api/signup/phone", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          credential,
+          accessToken,
           template: currentForm.template,
           businessName: currentForm.businessName,
           slug: currentForm.slug,
           tagline: currentForm.tagline,
           ownerName: currentForm.ownerName,
           whatsappNumber: cleanWhatsapp,
-          phone: currentForm.phone,
+          phone: cleanPhone,
           address: currentForm.address,
         }),
       });
@@ -286,10 +308,32 @@ export default function SignupPage() {
 
       router.replace("/business?welcome=1");
     } catch (error) {
-      console.error("Google signup error:", error);
+      console.error("Phone signup error:", error);
 
+      toast.error(error instanceof Error ? error.message : "Signup failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resendSignupOtp = async () => {
+    const cleanPhone = formRef.current.phone.replace(/\D/g, "");
+
+    if (cleanPhone.length !== 10) {
+      toast.error("Please enter a valid 10-digit phone number");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await requestLoginOtp(cleanPhone);
+      setOtpPhone(cleanPhone);
+      setOtp("");
+      toast.success("A new OTP was sent");
+    } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Google signup failed",
+        error instanceof Error ? error.message : "Unable to resend OTP",
       );
     } finally {
       setLoading(false);
@@ -297,81 +341,13 @@ export default function SignupPage() {
   };
 
   // ============================================================
-  // GOOGLE BUTTON ENABLE CONDITION
+  // PHONE OTP BUTTON ENABLE CONDITION
   // ============================================================
 
-  const canGoogleSignup = f.ownerName.trim().length > 0 && !loading;
-
-  // ============================================================
-  // GOOGLE INITIALIZATION
-  //
-  // IMPORTANT:
-  // Runs whenever step changes to 3.
-  // This fixes the button not appearing until refresh.
-  // ============================================================
-
-  useEffect(() => {
-    if (step !== 3) return;
-
-    let timer = null;
-    let interval = null;
-
-    const initializeGoogle = () => {
-      if (!window.google) return;
-
-      const container = document.getElementById("google-signup");
-
-      if (!container) return;
-
-      // Prevent duplicate Google buttons
-      container.innerHTML = "";
-
-      window.google.accounts.id.initialize({
-        client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
-
-        callback: (response) => {
-          handleGoogleSignup(response.credential);
-        },
-      });
-
-      window.google.accounts.id.renderButton(container, {
-        theme: "outline",
-        size: "large",
-        width: 400,
-        text: "continue_with",
-        shape: "rectangular",
-      });
-    };
-
-    // Give React time to mount Step 3
-    timer = setTimeout(() => {
-      if (window.google) {
-        initializeGoogle();
-        return;
-      }
-
-      // Google script not loaded yet
-      interval = setInterval(() => {
-        if (window.google) {
-          clearInterval(interval);
-
-          setTimeout(() => {
-            initializeGoogle();
-          }, 50);
-        }
-      }, 100);
-    }, 50);
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-
-      if (interval) {
-        clearInterval(interval);
-      }
-    };
-  }, [step]);
+  const canPhoneSignup =
+    f.ownerName.trim().length > 0 &&
+    f.phone.replace(/\D/g, "").length === 10 &&
+    !loading;
 
   // ============================================================
   // RESTORE SAVED FORM AFTER REFRESH
@@ -515,11 +491,6 @@ export default function SignupPage() {
 
   return (
     <>
-      <Script
-        src="https://accounts.google.com/gsi/client"
-        strategy="afterInteractive"
-      />
-
       <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50 p-4">
         <div className="container mx-auto max-w-2xl py-8">
           {/* =====================================================
@@ -824,7 +795,7 @@ export default function SignupPage() {
                   <h2 className="text-xl font-bold mb-1">Your details</h2>
 
                   <p className="text-sm text-muted-foreground mb-5">
-                    Enter your details to continue with Google.
+                    Verify your mobile number to create your storefront.
                   </p>
 
                   <div className="space-y-4">
@@ -841,25 +812,39 @@ export default function SignupPage() {
                       />
                     </div>
 
-                    {/* PHONE */}
-
                     <div>
-                      <Label>
-                        Phone{" "}
-                        <span className="text-muted-foreground">
-                          (optional)
-                        </span>
-                      </Label>
-
+                      <Label>Phone number *</Label>
                       <Input
+                        type="tel"
                         placeholder="9876543210"
                         value={f.phone}
                         maxLength={10}
-                        onChange={(e) =>
-                          set("phone", e.target.value.replace(/\D/g, ""))
-                        }
+                        onChange={(e) => {
+                          const nextPhone = e.target.value.replace(/\D/g, "");
+                          set("phone", nextPhone);
+                          if (otpSent && nextPhone !== otpPhone) {
+                            setOtpSent(false);
+                            setOtp("");
+                          }
+                        }}
+                        required
                       />
                     </div>
+
+                    {otpSent && (
+                      <div>
+                        <Label>OTP</Label>
+                        <Input
+                          inputMode="numeric"
+                          placeholder="123456"
+                          value={otp}
+                          maxLength={6}
+                          onChange={(e) =>
+                            setOtp(e.target.value.replace(/\D/g, ""))
+                          }
+                        />
+                      </div>
+                    )}
                   </div>
                 </motion.div>
               )}
@@ -904,18 +889,54 @@ export default function SignupPage() {
 
               {/* =================================================
                   STEP 3
-                  GOOGLE BUTTON
+                  PHONE OTP BUTTON
               ================================================== */}
 
               {step === 3 && (
                 <div
                   className={`relative flex justify-end ${
-                    !canGoogleSignup ? "opacity-40" : ""
+                    !canPhoneSignup ? "opacity-40" : ""
                   }`}
                 >
-                  <div id="google-signup" />
+                  <Button
+                    type="button"
+                    disabled={!canPhoneSignup}
+                    onClick={handlePhoneSignup}
+                  >
+                    {loading
+                      ? "Please wait..."
+                      : otpSent
+                        ? "Verify and create storefront"
+                        : "Send OTP"}
+                  </Button>
 
-                  {!canGoogleSignup && (
+                  {otpSent && (
+                    <div className="absolute top-full right-0 mt-2 flex gap-3 text-xs">
+                      <button
+                        type="button"
+                        className="text-muted-foreground underline"
+                        onClick={() => {
+                          setOtpSent(false);
+                          setOtp("");
+                        }}
+                        disabled={loading}
+                      >
+                        Change number
+                      </button>
+                      <button
+                        type="button"
+                        className="text-primary underline"
+                        onClick={resendSignupOtp}
+                        disabled={
+                          loading || f.phone.replace(/\D/g, "").length !== 10
+                        }
+                      >
+                        Resend OTP
+                      </button>
+                    </div>
+                  )}
+
+                  {!canPhoneSignup && (
                     <div className="absolute inset-0 z-10 cursor-not-allowed" />
                   )}
                 </div>
