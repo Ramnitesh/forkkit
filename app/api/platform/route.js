@@ -24,6 +24,85 @@ function isValidUUID(value) {
   );
 }
 
+function normalizeText(value) {
+  return String(value ?? "").trim();
+}
+
+function normalizeName(value) {
+  return normalizeText(value).toLowerCase();
+}
+
+function parseOptionalNumber(value) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  const cleaned = String(value).replace(/[^0-9.+\-]/g, "");
+
+  if (!cleaned || cleaned === "." || cleaned === "-") {
+    return null;
+  }
+
+  const parsed = Number(cleaned);
+
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseBooleanField(value) {
+  if (typeof value === "boolean") {
+    return value;
+  }
+
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const text = String(value).trim().toLowerCase();
+
+  if (["true", "1", "yes", "y"].includes(text)) {
+    return true;
+  }
+
+  if (["false", "0", "no", "n"].includes(text)) {
+    return false;
+  }
+
+  return null;
+}
+
+function parseDiet(value) {
+  const normalized = normalizeText(value).toLowerCase();
+
+  if (!normalized) {
+    return null;
+  }
+
+  if (["veg", "nonveg"].includes(normalized)) {
+    return normalized;
+  }
+
+  return null;
+}
+
+function parseBadges(value) {
+  if (Array.isArray(value)) {
+    return value.map((entry) => normalizeText(entry)).filter(Boolean);
+  }
+
+  if (!value && value !== 0) {
+    return [];
+  }
+
+  return String(value)
+    .split(/[|,;\n]/)
+    .map((entry) => normalizeText(entry))
+    .filter(Boolean);
+}
+
 /* =========================================================
    GET AUTHENTICATED USER
 ========================================================= */
@@ -650,6 +729,91 @@ export async function GET(request) {
     }
 
     /* =====================================================
+       BULK DATA STATE
+    ===================================================== */
+
+    if (action === "bulk-data") {
+      const tenantId = url.searchParams.get("tenantId");
+
+      if (!tenantId) {
+        return json(
+          {
+            error: "tenantId is required.",
+          },
+          400,
+        );
+      }
+
+      const tenantResult = await db.query(
+        `
+          SELECT
+            id,
+            name,
+            slug,
+            email,
+            phone,
+            address,
+            template
+          FROM tenants
+          WHERE id = $1
+          LIMIT 1
+        `,
+        [tenantId],
+      );
+
+      const tenant = tenantResult.rows[0];
+
+      if (!tenant) {
+        return json(
+          {
+            error: "Tenant not found.",
+          },
+          404,
+        );
+      }
+
+      const categoriesResult = await db.query(
+        `
+          SELECT
+            id,
+            name,
+            "orderIndex" AS "order",
+            icon
+          FROM categories
+          WHERE "tenantId" = $1
+          ORDER BY "orderIndex" ASC, name ASC
+        `,
+        [tenantId],
+      );
+
+      const productsResult = await db.query(
+        `
+          SELECT
+            p.id,
+            p.name,
+            p.price,
+            p."discountPrice",
+            p.available,
+            p.diet,
+            p."categoryId",
+            c.name AS "categoryName"
+          FROM products p
+          LEFT JOIN categories c
+            ON c.id = p."categoryId"
+          WHERE p."tenantId" = $1
+          ORDER BY p.name ASC
+        `,
+        [tenantId],
+      );
+
+      return json({
+        tenant,
+        categories: categoriesResult.rows,
+        products: productsResult.rows,
+      });
+    }
+
+    /* =====================================================
        USERS
     ===================================================== */
 
@@ -787,6 +951,7 @@ export async function GET(request) {
           "plans",
           "tenants",
           "tenant",
+          "bulk-data",
           "users",
           "subscriptions",
           "subscription-payment-requests",
@@ -838,6 +1003,336 @@ export async function POST(request) {
         },
         400,
       );
+    }
+
+    /* =====================================================
+       BULK DATA IMPORT
+    ===================================================== */
+
+    if (action === "bulk-data") {
+      const { tenantId, categories = [], products = [] } = body || {};
+
+      if (!tenantId) {
+        return json(
+          {
+            error: "tenantId is required.",
+          },
+          400,
+        );
+      }
+
+      const tenantResult = await db.query(
+        `
+          SELECT id, name
+          FROM tenants
+          WHERE id = $1
+          LIMIT 1
+        `,
+        [tenantId],
+      );
+
+      if (!tenantResult.rows[0]) {
+        return json(
+          {
+            error: "Tenant not found.",
+          },
+          404,
+        );
+      }
+
+      const client = await db.connect();
+
+      try {
+        await client.query("BEGIN");
+
+        const existingCategoriesResult = await client.query(
+          `
+            SELECT id, name, "orderIndex", icon
+            FROM categories
+            WHERE "tenantId" = $1
+          `,
+          [tenantId],
+        );
+
+        const existingCategories = existingCategoriesResult.rows;
+        const categoryMap = new Map(
+          existingCategories.map((category) => [
+            normalizeName(category.name),
+            category,
+          ]),
+        );
+
+        const categoryCreates = [];
+        const normalizedIncomingKeys = new Set();
+
+        for (const category of Array.isArray(categories) ? categories : []) {
+          const name = normalizeText(category?.name);
+
+          if (!name) {
+            continue;
+          }
+
+          const key = normalizeName(name);
+
+          if (normalizedIncomingKeys.has(key)) {
+            continue;
+          }
+
+          normalizedIncomingKeys.add(key);
+
+          if (!categoryMap.has(key)) {
+            const orderValue = parseOptionalNumber(category?.order ?? 0);
+            const nextOrder = Number.isFinite(orderValue)
+              ? orderValue
+              : categoryCreates.length + existingCategories.length + 1;
+
+            categoryCreates.push({
+              id: crypto.randomUUID(),
+              tenantId,
+              name,
+              orderIndex: Number.isFinite(nextOrder) ? nextOrder : 1,
+              icon: normalizeText(category?.icon || ""),
+            });
+
+            categoryMap.set(key, {
+              id: categoryCreates[categoryCreates.length - 1].id,
+              name,
+              tenantId,
+            });
+          }
+        }
+
+        for (const category of categoryCreates) {
+          await client.query(
+            `
+              INSERT INTO categories (
+                id,
+                "tenantId",
+                name,
+                "orderIndex",
+                icon
+              )
+              VALUES ($1, $2, $3, $4, $5)
+            `,
+            [
+              category.id,
+              category.tenantId,
+              category.name,
+              category.orderIndex,
+              category.icon || null,
+            ],
+          );
+        }
+
+        const finalCategoriesResult = await client.query(
+          `
+            SELECT id, name, "orderIndex" AS "order", icon
+            FROM categories
+            WHERE "tenantId" = $1
+          `,
+          [tenantId],
+        );
+
+        const finalCategoryMap = new Map(
+          finalCategoriesResult.rows.map((category) => [
+            normalizeName(category.name),
+            category,
+          ]),
+        );
+
+        const validProducts = [];
+        const skippedProducts = [];
+
+        const existingProductKeys = new Set(
+          (
+            await client.query(
+              `
+                SELECT LOWER(TRIM(name)) AS key, "categoryId"
+                FROM products
+                WHERE "tenantId" = $1
+              `,
+              [tenantId],
+            )
+          ).rows.map((row) => `${row.categoryid || ""}|${row.key}`),
+        );
+
+        for (const product of Array.isArray(products) ? products : []) {
+          const productCategory = normalizeText(product?.category);
+          const productName = normalizeText(product?.name);
+          const productPrice = parseOptionalNumber(product?.price);
+
+          if (!productCategory) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason: "Category is required.",
+            });
+            continue;
+          }
+
+          if (!productName) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason: "Product name is required.",
+            });
+            continue;
+          }
+
+          if (productPrice === null || !Number.isFinite(productPrice)) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason: "Price must be numeric.",
+            });
+            continue;
+          }
+
+          const categoryRecord = finalCategoryMap.get(
+            normalizeName(productCategory),
+          );
+
+          if (!categoryRecord) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason:
+                "Category not found in the selected tenant or uploaded sheet.",
+            });
+            continue;
+          }
+
+          const discountPrice = parseOptionalNumber(product?.discountPrice);
+
+          if (
+            discountPrice !== null &&
+            (!Number.isFinite(discountPrice) || discountPrice > productPrice)
+          ) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason: "Discount price cannot be greater than price.",
+            });
+            continue;
+          }
+
+          const dietValue = parseDiet(product?.diet);
+
+          if (
+            product?.diet !== undefined &&
+            product?.diet !== null &&
+            product?.diet !== "" &&
+            !dietValue
+          ) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason: "Diet must be one of: veg or nonveg.",
+            });
+            continue;
+          }
+
+          const available = parseBooleanField(product?.available);
+
+          if (
+            product?.available !== undefined &&
+            product?.available !== null &&
+            product?.available !== "" &&
+            available === null
+          ) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason: "Available must be true or false.",
+            });
+            continue;
+          }
+
+          const productKey = `${categoryRecord.id}|${normalizeName(productName)}`;
+
+          if (existingProductKeys.has(productKey)) {
+            skippedProducts.push({
+              row: product?.row ?? null,
+              product,
+              reason: "Existing product skipped.",
+            });
+            continue;
+          }
+
+          validProducts.push({
+            id: crypto.randomUUID(),
+            tenantId,
+            categoryId: categoryRecord.id,
+            name: productName,
+            description: normalizeText(product?.description || ""),
+            price: productPrice,
+            discountPrice: discountPrice ?? null,
+            badges: parseBadges(product?.badges || []),
+            available: available ?? true,
+            diet: dietValue || "veg",
+          });
+
+          existingProductKeys.add(productKey);
+        }
+
+        for (const product of validProducts) {
+          await client.query(
+            `
+              INSERT INTO products (
+                id,
+                "tenantId",
+                "categoryId",
+                name,
+                description,
+                images,
+                price,
+                "discountPrice",
+                rating,
+                badges,
+                available,
+                diet,
+                "allowCakeMessage",
+                variants,
+                addons
+              )
+              VALUES (
+                $1, $2, $3, $4, $5, '[]'::jsonb, $6, $7, NULL, $8::jsonb, $9, $10, false, '[]'::jsonb, '[]'::jsonb
+              )
+            `,
+            [
+              product.id,
+              product.tenantId,
+              product.categoryId,
+              product.name,
+              product.description,
+              product.price,
+              product.discountPrice,
+              JSON.stringify(product.badges || []),
+              product.available,
+              product.diet,
+            ],
+          );
+        }
+
+        await client.query("COMMIT");
+
+        return json({
+          success: true,
+          summary: {
+            categoriesCreated: categoryCreates.length,
+            categoriesExisting: existingCategories.length,
+            productsCreated: validProducts.length,
+            productsSkipped: skippedProducts.length,
+            errors: skippedProducts.length,
+          },
+          skipped: skippedProducts,
+        });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     }
 
     /* =====================================================
@@ -1033,7 +1528,11 @@ export async function POST(request) {
       {
         error: "Unknown platform POST action.",
 
-        availableActions: ["create-free-subscription", "create-plan"],
+        availableActions: [
+          "bulk-data",
+          "create-free-subscription",
+          "create-plan",
+        ],
       },
       400,
     );

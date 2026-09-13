@@ -12,6 +12,7 @@
     "postbuild": "npm run seed"
   },
   "dependencies": {
+    "@hexatech-dev/shared": "github:hexatech-dev/hexatech-shared#v0.5.3",
     "@hookform/resolvers": "5.1.1",
     "@radix-ui/react-accordion": "1.2.11",
     "@radix-ui/react-alert-dialog": "1.1.14",
@@ -41,6 +42,7 @@
     "@radix-ui/react-toggle-group": "1.1.10",
     "@radix-ui/react-tooltip": "1.2.7",
     "@tanstack/react-table": "8.21.3",
+    "@supabase/supabase-js": "^2.101.0",
     "class-variance-authority": "0.7.1",
     "cloudinary": "^2.10.0",
     "clsx": "2.1.1",
@@ -50,7 +52,6 @@
     "dotenv": "^17.4.2",
     "embla-carousel-react": "8.6.0",
     "framer-motion": "11.18.0",
-    "google-auth-library": "^11.0.2",
     "html-to-image": "^1.11.13",
     "input-otp": "1.4.2",
     "lucide-react": "0.516.0",
@@ -70,6 +71,7 @@
     "tailwindcss-animate": "1.0.7",
     "uuid": "11.1.1",
     "vaul": "1.1.2",
+    "xlsx": "^0.18.5",
     "zod": "3.25.67",
     "zustand": "4.5.5"
   },
