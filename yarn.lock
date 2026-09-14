@@ -44,9 +44,9 @@
   resolved "https://registry.npmjs.org/@floating-ui/utils/-/utils-0.2.12.tgz"
   integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
-"@hexatech-dev/shared@github:hexatech-dev/hexatech-shared#v0.5.3":
+"@hexatech-dev/shared@git+https://github.com/hexatech-dev/hexatech-shared.git#v0.5.3":
   version "0.5.3"
-  resolved "git+ssh://git@github.com/hexatech-dev/hexatech-shared.git#6d64b8a427579b6afb2b34f55446e4e8667369ba"
+  resolved "https://github.com/hexatech-dev/hexatech-shared.git#6d64b8a427579b6afb2b34f55446e4e8667369ba"
 
 "@hookform/resolvers@5.1.1":
   version "5.1.1"
