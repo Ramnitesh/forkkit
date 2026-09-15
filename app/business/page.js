@@ -518,35 +518,48 @@ ${storefrontUrl}
           ) : (
             <div className="space-y-2">
               {recent.map((o) => (
-                <div
+                <Link
                   key={o.id}
-                  className="flex items-center justify-between border-b py-2 last:border-0"
+                  href={`/business/orders?id=${encodeURIComponent(o.id)}`}
+                  className="block"
                 >
-                  <div>
-                    <div className="text-sm font-medium">
-                      #{o.id?.slice(0, 8).toUpperCase()}{" "}
-                      <span className="text-xs text-muted-foreground">
-                        · {o.customer?.phone}
-                      </span>
+                  <div className="flex items-center justify-between rounded-lg border-b py-3 px-2 transition hover:bg-muted/50 last:border-0">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium">
+                        #{o.id?.slice(0, 8).toUpperCase()}{" "}
+                        <span className="text-xs text-muted-foreground">
+                          · {o.customer?.phone}
+                        </span>
+                      </div>
+
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {o.customer?.name || "Unknown customer"}
+                      </div>
+
+                      <div className="text-xs text-muted-foreground">
+                        {o.createdAt
+                          ? new Date(o.createdAt).toLocaleString()
+                          : ""}
+                      </div>
                     </div>
 
-                    <div className="text-xs text-muted-foreground">
-                      {o.createdAt
-                        ? new Date(o.createdAt).toLocaleString()
-                        : ""}
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div>
+                        <div className="text-right text-sm font-bold">
+                          {inr(o.total)}
+                        </div>
+
+                        <div className="text-right text-xs text-muted-foreground capitalize">
+                          {isSalon
+                            ? o.service || o.mode || "Appointment"
+                            : o.mode || "Order"}
+                        </div>
+                      </div>
+
+                      <ExternalLink className="h-4 w-4 text-muted-foreground" />
                     </div>
                   </div>
-
-                  <div>
-                    <div className="text-right text-sm font-bold">
-                      {inr(o.total)}
-                    </div>
-
-                    <div className="text-right text-xs text-muted-foreground">
-                      {isSalon ? o.service || o.mode || "Appointment" : o.mode}
-                    </div>
-                  </div>
-                </div>
+                </Link>
               ))}
             </div>
           )}

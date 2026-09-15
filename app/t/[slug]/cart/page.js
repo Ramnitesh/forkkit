@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -14,6 +14,12 @@ import {
   CircleCheckBig,
   ExternalLink,
   MapPin,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Check,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,7 +27,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { BusinessHoursDateTimeField } from "@/components/ui/datetime-picker";
 import LoadingScreen from "@/components/loading-screen";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
@@ -47,6 +52,442 @@ const detectServiceType = (item) => {
 
   return "all";
 };
+
+function SimpleDateTimePicker({
+  value,
+  openingTime = "09:00",
+  closingTime = "21:00",
+  onChange,
+  isSalon = false,
+}) {
+  const [date, setDate] = useState(value?.split("T")[0] || "");
+  const [time, setTime] = useState(
+    value?.includes("T") ? value.split("T")[1] : "",
+  );
+
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [showTimes, setShowTimes] = useState(false);
+
+  const calendarRef = useRef(null);
+  const timeRef = useRef(null);
+
+  const today = new Date();
+  const todayString = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  const selectedDate = date ? new Date(`${date}T00:00:00`) : null;
+
+  const [viewDate, setViewDate] = useState(selectedDate || new Date());
+
+  useEffect(() => {
+    if (!value) return;
+
+    const nextDate = value.split("T")[0];
+    const nextTime = value.includes("T") ? value.split("T")[1] : "";
+
+    setDate(nextDate);
+    setTime(nextTime);
+
+    if (nextDate) {
+      setViewDate(new Date(`${nextDate}T00:00:00`));
+    }
+  }, [value]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (calendarRef.current && !calendarRef.current.contains(event.target)) {
+        setShowCalendar(false);
+      }
+
+      if (timeRef.current && !timeRef.current.contains(event.target)) {
+        setShowTimes(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const formatDate = (dateValue) => {
+    if (!dateValue) return "Select date";
+
+    return new Date(`${dateValue}T00:00:00`).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const formatTime = (timeValue) => {
+    if (!timeValue) return "Select time";
+
+    const [hours, minutes] = timeValue.split(":").map(Number);
+
+    const period = hours >= 12 ? "PM" : "AM";
+    const displayHour = hours % 12 || 12;
+
+    return `${displayHour}:${String(minutes).padStart(2, "0")} ${period}`;
+  };
+
+  const toMinutes = (timeValue) => {
+    const [hours, minutes] = String(timeValue || "00:00")
+      .split(":")
+      .map(Number);
+
+    return hours * 60 + minutes;
+  };
+
+  const slots = [];
+
+  const startMinutes = toMinutes(openingTime);
+  const endMinutes = toMinutes(closingTime);
+
+  for (let current = startMinutes; current < endMinutes; current += 15) {
+    const hours = Math.floor(current / 60);
+    const minutes = current % 60;
+
+    slots.push(
+      `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`,
+    );
+  }
+
+  const availableSlots =
+    date === todayString
+      ? slots.filter((slot) => {
+          const now = new Date();
+
+          const currentMinutes =
+            now.getHours() * 60 + Math.ceil(now.getMinutes() / 15) * 15;
+
+          return toMinutes(slot) >= currentMinutes;
+        })
+      : slots;
+
+  const handleSelectDate = (selected) => {
+    const year = selected.getFullYear();
+
+    const month = String(selected.getMonth() + 1).padStart(2, "0");
+
+    const day = String(selected.getDate()).padStart(2, "0");
+
+    const newDate = `${year}-${month}-${day}`;
+
+    setDate(newDate);
+    setShowCalendar(false);
+
+    if (time) {
+      onChange(`${newDate}T${time}`);
+    } else {
+      onChange(newDate);
+    }
+  };
+
+  const handleSelectTime = (selectedTime) => {
+    setTime(selectedTime);
+    setShowTimes(false);
+
+    if (date) {
+      onChange(`${date}T${selectedTime}`);
+    }
+  };
+
+  const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+
+  const monthEnd = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0);
+
+  const startDay = monthStart.getDay();
+  const daysInMonth = monthEnd.getDate();
+
+  const calendarDays = [];
+
+  for (let i = 0; i < startDay; i++) {
+    calendarDays.push(null);
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    calendarDays.push(
+      new Date(viewDate.getFullYear(), viewDate.getMonth(), day),
+    );
+  }
+
+  const isSameDay = (a, b) => {
+    if (!a || !b) return false;
+
+    return (
+      a.getFullYear() === b.getFullYear() &&
+      a.getMonth() === b.getMonth() &&
+      a.getDate() === b.getDate()
+    );
+  };
+
+  const canGoPrevious =
+    viewDate.getFullYear() > today.getFullYear() ||
+    (viewDate.getFullYear() === today.getFullYear() &&
+      viewDate.getMonth() > today.getMonth());
+
+  const changeMonth = (offset) => {
+    setViewDate(
+      new Date(viewDate.getFullYear(), viewDate.getMonth() + offset, 1),
+    );
+  };
+
+  return (
+    <div className="sm:col-span-2">
+      {" "}
+      <Label>
+        {isSalon ? "Appointment date & time" : "Scheduled date & time"}{" "}
+      </Label>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        {/* DATE */}
+        <div ref={calendarRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setShowCalendar((prev) => !prev);
+              setShowTimes(false);
+            }}
+            className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
+              showCalendar
+                ? "border-neutral-900 ring-4 ring-neutral-100"
+                : "border-neutral-200 bg-white hover:border-neutral-400"
+            }`}
+          >
+            <div className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100">
+              <CalendarDays className="h-4 w-4 text-neutral-700" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                Date
+              </div>
+
+              <div
+                className={`mt-0.5 text-sm font-bold ${
+                  date ? "text-neutral-900" : "text-neutral-400"
+                }`}
+              >
+                {formatDate(date)}
+              </div>
+            </div>
+
+            <ChevronDown
+              className={`h-4 w-4 text-neutral-400 transition-transform ${
+                showCalendar ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {showCalendar && (
+            <div className="absolute left-0 top-full z-50 mt-2 w-full min-w-[320px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl">
+              {/* Calendar header */}
+              <div className="mb-4 flex items-center justify-between">
+                <button
+                  type="button"
+                  disabled={!canGoPrevious}
+                  onClick={() => changeMonth(-1)}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                    canGoPrevious
+                      ? "hover:bg-neutral-100"
+                      : "cursor-not-allowed text-neutral-300"
+                  }`}
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+
+                <div className="text-sm font-black text-neutral-900">
+                  {viewDate.toLocaleDateString("en-IN", {
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => changeMonth(1)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-neutral-100"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Week names */}
+              <div className="mb-2 grid grid-cols-7">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+                  (day) => (
+                    <div
+                      key={day}
+                      className="py-2 text-center text-[10px] font-bold uppercase text-neutral-400"
+                    >
+                      {day}
+                    </div>
+                  ),
+                )}
+              </div>
+
+              {/* Calendar dates */}
+              <div className="grid grid-cols-7 gap-1">
+                {calendarDays.map((calendarDate, index) => {
+                  if (!calendarDate) {
+                    return <div key={`empty-${index}`} />;
+                  }
+
+                  const isPast =
+                    calendarDate.setHours(0, 0, 0, 0) <
+                    new Date(
+                      today.getFullYear(),
+                      today.getMonth(),
+                      today.getDate(),
+                    ).getTime();
+
+                  const selected = isSameDay(calendarDate, selectedDate);
+
+                  const isToday = isSameDay(calendarDate, today);
+
+                  return (
+                    <button
+                      key={calendarDate.toISOString()}
+                      type="button"
+                      disabled={isPast}
+                      onClick={() => handleSelectDate(calendarDate)}
+                      className={`relative flex aspect-square items-center justify-center rounded-xl text-sm font-semibold transition-all ${
+                        selected
+                          ? "bg-neutral-900 text-white shadow-md"
+                          : isToday
+                            ? "bg-neutral-100 text-neutral-900"
+                            : isPast
+                              ? "cursor-not-allowed text-neutral-300"
+                              : "text-neutral-700 hover:bg-neutral-100"
+                      }`}
+                    >
+                      {calendarDate.getDate()}
+
+                      {isToday && !selected && (
+                        <span className="absolute bottom-1 h-1 w-1 rounded-full bg-neutral-500" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setViewDate(new Date());
+                  handleSelectDate(new Date());
+                }}
+                className="mt-4 w-full rounded-xl border border-neutral-200 py-2.5 text-xs font-bold text-neutral-700 transition hover:bg-neutral-50"
+              >
+                Today
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* TIME */}
+        <div ref={timeRef} className="relative">
+          <button
+            type="button"
+            disabled={!date}
+            onClick={() => {
+              if (!date) return;
+
+              setShowTimes((prev) => !prev);
+              setShowCalendar(false);
+            }}
+            className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
+              showTimes
+                ? "border-neutral-900 ring-4 ring-neutral-100"
+                : "border-neutral-200 bg-white hover:border-neutral-400"
+            } ${!date ? "cursor-not-allowed opacity-50" : ""}`}
+          >
+            <div className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100">
+              <Clock3 className="h-4 w-4 text-neutral-700" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                Time
+              </div>
+
+              <div
+                className={`mt-0.5 text-sm font-bold ${
+                  time ? "text-neutral-900" : "text-neutral-400"
+                }`}
+              >
+                {formatTime(time)}
+              </div>
+            </div>
+
+            <ChevronDown
+              className={`h-4 w-4 text-neutral-400 transition-transform ${
+                showTimes ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {showTimes && (
+            <div className="absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
+              <div className="border-b px-4 py-3">
+                <div className="text-sm font-bold text-neutral-900">
+                  Select a time
+                </div>
+
+                <div className="mt-0.5 text-xs text-neutral-400">
+                  Available during business hours
+                </div>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto p-2">
+                <div className="grid grid-cols-2 gap-1">
+                  {availableSlots.map((slot) => {
+                    const selected = time === slot;
+
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => handleSelectTime(slot)}
+                        className={`flex items-center justify-between rounded-xl px-3 py-3 text-sm font-semibold transition ${
+                          selected
+                            ? "bg-neutral-900 text-white shadow-sm"
+                            : "text-neutral-700 hover:bg-neutral-100"
+                        }`}
+                      >
+                        {formatTime(slot)}
+
+                        {selected && <Check className="h-4 w-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {!availableSlots.length && (
+                  <div className="px-4 py-8 text-center">
+                    <Clock3 className="mx-auto h-6 w-6 text-neutral-300" />
+
+                    <p className="mt-2 text-sm font-medium text-neutral-500">
+                      No time slots available today
+                    </p>
+
+                    <p className="mt-1 text-xs text-neutral-400">
+                      Please select another date
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function CartPage() {
   const { slug } = useParams();
@@ -957,13 +1398,11 @@ export default function CartPage() {
                     />
                   </div>
 
-                  <BusinessHoursDateTimeField
-                    fieldTitle={
-                      isSalon ? "Appointment date/time" : "Scheduled date/time"
-                    }
+                  <SimpleDateTimePicker
+                    isSalon={isSalon}
                     value={form.scheduledAt}
-                    openingTime={tenant.businessHours?.open}
-                    closingTime={tenant.businessHours?.close}
+                    openingTime={tenant.businessHours?.open || "09:00"}
+                    closingTime={tenant.businessHours?.close || "21:00"}
                     onChange={(value) =>
                       setForm((prev) => ({
                         ...prev,

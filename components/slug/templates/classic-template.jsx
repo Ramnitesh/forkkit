@@ -201,8 +201,8 @@ export default function ClassicTemplate({
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
 
         <div className="absolute left-4 right-4 top-4 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-row gap-2">
-            <div className="flex shrink-0 gap-3">
+          <div className="flex min-w-0 flex-row items-center gap-2">
+            <div className="flex shrink-0 items-center gap-3">
               {t.logo && (
                 <img
                   src={t.logo}
@@ -213,12 +213,7 @@ export default function ClassicTemplate({
             </div>
 
             <div className="min-w-0">
-              <h1
-                className="text-3xl font-black drop-shadow md:text-4xl"
-                style={{
-                  color: t.primaryColor,
-                }}
-              >
+              <h1 className="text-3xl font-black text-white drop-shadow md:text-4xl">
                 {t.name}
               </h1>
 

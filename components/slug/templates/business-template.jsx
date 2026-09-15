@@ -367,7 +367,7 @@ export default function BusinessTemplate({
                 {t.address && (
                   <a
                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      t.address || "",
+                      t.name && t.address ? `${t.name}, ${t.address}` : "",
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -799,7 +799,7 @@ export default function BusinessTemplate({
           <div className="rounded-3xl bg-white p-7 shadow-sm md:p-10">
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                t.address || "",
+                t.name && t.address ? `${t.name}, ${t.address}` : "",
               )}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -856,7 +856,7 @@ export default function BusinessTemplate({
 
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                t.address || "",
+                t.name && t.address ? `${t.name}, ${t.address}` : "",
               )}`}
               target="_blank"
               rel="noopener noreferrer"

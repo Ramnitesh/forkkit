@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { toast } from "sonner";
 import Link from "next/link";
+
 import {
   ArrowLeft,
   CalendarDays,
@@ -14,13 +14,21 @@ import {
   MapPin,
   MessageCircle,
   ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ShoppingBag,
 } from "lucide-react";
 
+import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
+import { color } from "framer-motion";
 
-/* =========================================================
-   TIME HELPERS
-========================================================= */
+function handleServiceChange() {
+  // Form is already being saved automatically in sessionStorage.
+  // Keep the current booking data and go to the services page.
+  router.push(`${getTenantUrl(slug)}/services`);
+}
 
 function timeToMinutes(time) {
   if (!time) return 0;
@@ -30,11 +38,14 @@ function timeToMinutes(time) {
   return hours * 60 + minutes;
 }
 
-function minutesToTime(minutes) {
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
+function minutesToTime(totalMinutes) {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
 
-  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(
+    2,
+    "0",
+  )}`;
 }
 
 function formatTime(time) {
@@ -49,1189 +60,1631 @@ function formatTime(time) {
   return date.toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
   });
 }
 
 function getLocalDateString(date = new Date()) {
   const year = date.getFullYear();
-
   const month = String(date.getMonth() + 1).padStart(2, "0");
-
   const day = String(date.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
 }
 
-/* =========================================================
-   BOOKING CONFIGURATION
-========================================================= */
+function parseLocalDate(dateString) {
+  if (!dateString) return null;
+
+  return new Date(`${dateString}T00:00:00`);
+}
+
+function formatDateNumber(dateString) {
+  const date = parseLocalDate(dateString);
+
+  return date ? date.getDate() : "";
+}
+
+function formatDateMonth(dateString) {
+  const date = parseLocalDate(dateString);
+
+  if (!date) return "";
+
+  return date.toLocaleDateString("en-IN", {
+    month: "short",
+  });
+}
+
+function formatDateWeekday(dateString) {
+  const date = parseLocalDate(dateString);
+
+  if (!date) return "";
+
+  return date.toLocaleDateString("en-IN", {
+    weekday: "short",
+  });
+}
+
+function getDateLabel(dateString) {
+  const today = getLocalDateString();
+
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+
+  const tomorrow = getLocalDateString(tomorrowDate);
+
+  if (dateString === today) return "Today";
+  if (dateString === tomorrow) return "Tomorrow";
+
+  return formatDateWeekday(dateString);
+}
+
+function getBookingDates(days = 30) {
+  const dates = [];
+  const today = new Date();
+
+  for (let i = 0; i < days; i++) {
+    const date = new Date(today);
+
+    date.setDate(today.getDate() + i);
+
+    dates.push(getLocalDateString(date));
+  }
+
+  return dates;
+}
+
+function getTimeSlotGroup(time) {
+  const minutes = timeToMinutes(time);
+
+  if (minutes < 12 * 60) return "Morning";
+  if (minutes < 17 * 60) return "Afternoon";
+
+  return "Evening";
+}
+
+function getMonthDays(date) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+
+  const daysInMonth = lastDay.getDate();
+
+  // Monday = 0, Sunday = 6
+  const firstDayIndex = (firstDay.getDay() + 6) % 7;
+
+  const days = [];
+
+  for (let i = 0; i < firstDayIndex; i++) {
+    days.push(null);
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    days.push(new Date(year, month, day));
+  }
+
+  return days;
+}
+
+function formatMonthYear(date) {
+  return date.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+const PERIODS = [
+  {
+    id: "Morning",
+    label: "Morning",
+    subLabel: "Before 12 PM",
+  },
+  {
+    id: "Afternoon",
+    label: "Afternoon",
+    subLabel: "12 PM – 5 PM",
+  },
+  {
+    id: "Evening",
+    label: "Evening",
+    subLabel: "After 5 PM",
+  },
+];
 
 const bookingConfigs = {
   restaurant: {
-    headerLabel: "Table Booking",
-
     title: "Book a Table",
-
-    subtitle: "Reserve your table and enjoy your time with us.",
-
-    successType: "table booking",
-
-    successTitle: "Table Request Received! 🎉",
-
-    successMessage:
-      "Your table booking request has been created successfully. WhatsApp has been opened so you can confirm your booking directly with the restaurant.",
-
-    notesLabel: "Special Request",
-
-    notesPlaceholder: "Birthday, anniversary, window seat...",
-
-    submitLabel: "Request Table",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your table booking with the restaurant.",
-
-    mode: "table-booking",
-
+    subtitle: "Reserve your table in advance",
     bookingType: "table",
-
+    guestsLabel: "Guests",
     showGuests: true,
-
-    showService: false,
-
     showAddress: false,
   },
 
   cafe: {
-    headerLabel: "Spot Reservation",
-
-    title: "Reserve a Spot",
-
-    subtitle: "Choose a convenient time and we'll have a spot ready for you.",
-
-    successType: "spot reservation",
-
-    successTitle: "Spot Reserved! 🎉",
-
-    successMessage:
-      "Your reservation request has been created successfully. WhatsApp has been opened so you can confirm your reservation directly with the cafe.",
-
-    notesLabel: "Special Request",
-
-    notesPlaceholder: "Window seat, quiet corner, celebration...",
-
-    submitLabel: "Reserve My Spot",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your reservation with the cafe.",
-
-    mode: "spot-reservation",
-
-    bookingType: "spot",
-
+    title: "Book a Table",
+    subtitle: "Reserve your spot in advance",
+    bookingType: "table",
+    guestsLabel: "Guests",
     showGuests: true,
-
-    showService: false,
-
     showAddress: false,
   },
 
   bakery: {
-    headerLabel: "Spot Reservation",
-
-    title: "Reserve a Spot",
-
-    subtitle: "Choose a convenient time and we'll have a spot ready for you.",
-
-    successType: "spot reservation",
-
-    successTitle: "Spot Reserved! 🎉",
-
-    successMessage:
-      "Your reservation request has been created successfully. WhatsApp has been opened so you can confirm your reservation directly with the bakery.",
-
-    notesLabel: "Special Request",
-
-    notesPlaceholder: "Window seat, quiet corner, celebration...",
-
-    submitLabel: "Reserve My Spot",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your reservation with the bakery.",
-
-    mode: "spot-reservation",
-
-    bookingType: "spot",
-
+    title: "Book a Visit",
+    subtitle: "Choose a convenient time to visit us",
+    bookingType: "visit",
+    guestsLabel: "People",
     showGuests: true,
-
-    showService: false,
-
     showAddress: false,
   },
 
   salon: {
-    headerLabel: "Appointment",
-
     title: "Book an Appointment",
-
-    subtitle: "Choose a convenient time and let our team take care of you.",
-
-    successType: "appointment request",
-
-    successTitle: "Appointment Created! 🎉",
-
-    successMessage:
-      "Your appointment request has been created successfully. WhatsApp has been opened so you can confirm your appointment directly with the salon.",
-
-    notesLabel: "Additional Notes",
-
-    notesPlaceholder: "Anything we should know?",
-
-    submitLabel: "Request Appointment",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your appointment with the salon.",
-
-    mode: "appointment",
-
+    subtitle: "Choose a convenient time for your appointment",
     bookingType: "appointment",
-
+    guestsLabel: "People",
     showGuests: false,
-
-    showService: true,
-
     showAddress: false,
   },
 
   spa: {
-    headerLabel: "Appointment",
-
     title: "Book an Appointment",
-
-    subtitle:
-      "Choose a convenient time for a relaxing experience with our team.",
-
-    successType: "appointment request",
-
-    successTitle: "Appointment Created! 🎉",
-
-    successMessage:
-      "Your appointment request has been created successfully. WhatsApp has been opened so you can confirm your appointment directly with the spa.",
-
-    notesLabel: "Treatment Notes",
-
-    notesPlaceholder: "Anything we should know about your treatment?",
-
-    submitLabel: "Book Appointment",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your appointment with the spa.",
-
-    mode: "appointment",
-
+    subtitle: "Choose a convenient time for your appointment",
     bookingType: "appointment",
-
+    guestsLabel: "People",
     showGuests: false,
-
-    showService: true,
-
     showAddress: false,
   },
 
   tiffin: {
-    headerLabel: "Meal Planning",
-
-    title: "Plan Your Meals",
-
-    subtitle: "Choose when you'd like your meals to start.",
-
-    successType: "meal request",
-
-    successTitle: "Meal Plan Request Received! 🎉",
-
-    successMessage:
-      "Your meal planning request has been created successfully. WhatsApp has been opened so you can confirm your meal plan directly with the tiffin service.",
-
-    notesLabel: "Meal Notes",
-
-    notesPlaceholder: "Any dietary or delivery instructions?",
-
-    submitLabel: "Plan My Meals",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your meal plan with the tiffin service.",
-
-    mode: "meal-planning",
-
-    bookingType: "meal",
-
+    title: "Book Delivery",
+    subtitle: "Choose your preferred delivery time",
+    bookingType: "delivery",
+    guestsLabel: "People",
     showGuests: false,
-
-    showService: false,
-
     showAddress: true,
   },
 
   cloud_kitchen: {
-    headerLabel: "Order Scheduling",
-
-    title: "Schedule Your Order",
-
-    subtitle: "Choose a convenient time for your order.",
-
-    successType: "scheduled order",
-
-    successTitle: "Order Scheduled! 🎉",
-
-    successMessage:
-      "Your scheduled order request has been created successfully. WhatsApp has been opened so you can confirm your order directly with the kitchen.",
-
-    notesLabel: "Order Notes",
-
-    notesPlaceholder: "Any special instructions?",
-
-    submitLabel: "Schedule Order",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your scheduled order with the kitchen.",
-
-    mode: "scheduled-order",
-
-    bookingType: "scheduled_order",
-
+    title: "Book Delivery",
+    subtitle: "Choose your preferred delivery time",
+    bookingType: "delivery",
+    guestsLabel: "People",
     showGuests: false,
-
-    showService: false,
-
     showAddress: true,
-  },
-
-  default: {
-    headerLabel: "Booking",
-
-    title: "Make a Booking",
-
-    subtitle: "Choose a convenient date and time.",
-
-    successType: "booking request",
-
-    successTitle: "Request Received! 🎉",
-
-    successMessage:
-      "Your request has been created successfully. WhatsApp has been opened so you can confirm it directly with the business.",
-
-    notesLabel: "Additional Notes",
-
-    notesPlaceholder: "Anything we should know?",
-
-    submitLabel: "Submit Request",
-
-    whatsappMessage:
-      "Please send the WhatsApp message to confirm your request.",
-
-    mode: "booking",
-
-    bookingType: "table",
-
-    showGuests: false,
-
-    showService: false,
-
-    showAddress: false,
   },
 };
 
-/* =========================================================
-   COMPONENT
-========================================================= */
-
-export default function BookingPage({
-  data,
-  slug,
-  businessType = "restaurant",
-}) {
-  const t = data?.tenant || {};
-
+export default function BookingPage({ data }) {
   const searchParams = useSearchParams();
-
   const router = useRouter();
 
-  /* =======================================================
-     TEMPLATE
-  ======================================================= */
+  const t = data?.tenant || {};
 
-  const template = String(
-    t?.template || businessType || "restaurant",
-  ).toLowerCase();
+  const template = t.template || "restaurant";
 
-  const bookingConfig = bookingConfigs[template] || bookingConfigs.default;
+  const config = bookingConfigs[template] || bookingConfigs.restaurant;
 
-  const {
-    headerLabel,
-    title,
-    subtitle,
-    successType,
-    successTitle,
-    successMessage,
-    notesLabel,
-    notesPlaceholder,
-    submitLabel,
-    whatsappMessage,
-    bookingType,
-    showGuests,
-    showService,
-    showAddress,
-  } = bookingConfig;
+  const slug = t.slug || data?.slug || "";
 
-  /* =======================================================
-     SELECTED SERVICE
-  ======================================================= */
+  const serviceId = searchParams.get("serviceId");
 
-  const selectedServiceId = searchParams.get("serviceId");
+  const selectedService = useMemo(() => {
+    if (!serviceId) return null;
 
-  const products = Array.isArray(data?.products) ? data.products : [];
+    return (
+      (data?.products || []).find(
+        (product) => String(product.id) === String(serviceId),
+      ) || null
+    );
+  }, [data?.products, serviceId]);
 
-  const selectedService = products.find(
-    (product) => String(product.id) === String(selectedServiceId),
-  );
+  const bookingDates = useMemo(() => getBookingDates(30), []);
 
-  /* =======================================================
-     STATE
-  ======================================================= */
+  const today = getLocalDateString();
+
+  const [dateWindowStart, setDateWindowStart] = useState(0);
 
   const [submitted, setSubmitted] = useState(false);
-
   const [placing, setPlacing] = useState(false);
 
   const [whatsappUrl, setWhatsappUrl] = useState("");
-
   const [orderId, setOrderId] = useState("");
 
-  const FORM_STORAGE_KEY = `indocia-booking-form-${slug}`;
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
 
-  const [form, setForm] = useState({
-    name: "",
-    phone: "",
-    date: "",
-    time: "",
-    guests: "2",
-    address: "",
-    notes: "",
-  });
+  const [date, setDate] = useState(today);
+  const [time, setTime] = useState("");
+
+  const [guests, setGuests] = useState("2");
+  const [address, setAddress] = useState("");
+  const [notes, setNotes] = useState("");
 
   const [formLoaded, setFormLoaded] = useState(false);
 
-  /* =======================================================
-   RESTORE SAVED FORM
-======================================================= */
+  const [activePeriod, setActivePeriod] = useState("Morning");
 
+  const [showMoreTimes, setShowMoreTimes] = useState(false);
+  const [timeConfirmed, setTimeConfirmed] = useState(false);
+
+  // Custom calendar
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const initialDate = new Date();
+
+    return new Date(initialDate.getFullYear(), initialDate.getMonth(), 1);
+  });
+
+  const storageKey = `indocia-booking-form-${slug}`;
+
+  /*
+   * Restore incomplete booking form.
+   */
   useEffect(() => {
+    if (!slug) {
+      setFormLoaded(true);
+      return;
+    }
+
     try {
-      const saved = sessionStorage.getItem(FORM_STORAGE_KEY);
+      const saved = sessionStorage.getItem(storageKey);
 
       if (saved) {
         const parsed = JSON.parse(saved);
 
-        setForm((current) => ({
-          ...current,
-          ...parsed,
-        }));
+        if (parsed.name !== undefined) {
+          setName(parsed.name);
+        }
+
+        if (parsed.phone !== undefined) {
+          setPhone(parsed.phone);
+        }
+
+        if (parsed.date !== undefined) {
+          setDate(parsed.date);
+        }
+
+        if (parsed.time !== undefined) {
+          setTime(parsed.time);
+
+          if (parsed.time) {
+            setTimeConfirmed(true);
+          }
+        }
+
+        if (parsed.guests !== undefined) {
+          setGuests(parsed.guests);
+        }
+
+        if (parsed.address !== undefined) {
+          setAddress(parsed.address);
+        }
+
+        if (parsed.notes !== undefined) {
+          setNotes(parsed.notes);
+        }
+
+        if (parsed.activePeriod !== undefined) {
+          setActivePeriod(parsed.activePeriod);
+        }
+
+        if (parsed.date) {
+          setCalendarMonth(new Date(`${parsed.date}T00:00:00`));
+        }
       }
-    } catch (error) {
-      console.error("Failed to restore booking form:", error);
-    } finally {
-      setFormLoaded(true);
+    } catch {
+      // Ignore invalid session data.
     }
-  }, [FORM_STORAGE_KEY]);
 
-  /* =======================================================
-   SAVE FORM WHILE USER IS TYPING
-======================================================= */
+    setFormLoaded(true);
+  }, [slug, storageKey]);
 
+  /*
+   * Save incomplete booking form.
+   */
   useEffect(() => {
-    if (!formLoaded) return;
+    if (!formLoaded || !slug || submitted) return;
 
     try {
-      sessionStorage.setItem(FORM_STORAGE_KEY, JSON.stringify(form));
-    } catch (error) {
-      console.error("Failed to save booking form:", error);
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          name,
+          phone,
+          date,
+          time,
+          guests,
+          address,
+          notes,
+          activePeriod,
+        }),
+      );
+    } catch {
+      // Ignore storage errors.
     }
-  }, [form, formLoaded, FORM_STORAGE_KEY]);
+  }, [
+    formLoaded,
+    slug,
+    submitted,
+    storageKey,
+    name,
+    phone,
+    date,
+    time,
+    guests,
+    address,
+    notes,
+    activePeriod,
+  ]);
 
-  /* =======================================================
-     BUSINESS HOURS
-  ======================================================= */
+  /*
+   * Center selected date inside the 5-card date window.
+   */
+  useEffect(() => {
+    if (!date) return;
 
-  const openingTime = t?.businessHours?.open;
+    const index = bookingDates.indexOf(date);
 
-  const closingTime = t?.businessHours?.close;
+    if (index === -1) return;
 
-  /* =======================================================
-     UPDATE FIELD
-  ======================================================= */
+    const nextStart = Math.min(
+      Math.max(index - 2, 0),
+      Math.max(bookingDates.length - 5, 0),
+    );
 
-  function updateField(field, value) {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
+    setDateWindowStart(nextStart);
+  }, [date, bookingDates]);
 
-  /* =======================================================
-     GENERATE TIME SLOTS
-  ======================================================= */
+  /*
+   * Business hours.
+   */
+  const openTime = t?.businessHours?.open || "09:00";
+  const closeTime = t?.businessHours?.close || "21:00";
 
-  function generateTimeSlots(selectedDate) {
-    if (!selectedDate || !openingTime || !closingTime) {
-      return [];
-    }
+  /*
+   * Generate 15-minute slots.
+   */
+  const timeSlots = useMemo(() => {
+    if (!date) return [];
 
-    const openMinutes = timeToMinutes(openingTime);
-
-    const closeMinutes = timeToMinutes(closingTime);
-
-    const today = getLocalDateString();
-
-    const isToday = selectedDate === today;
+    const openMinutes = timeToMinutes(openTime);
+    const closeMinutes = timeToMinutes(closeTime);
 
     let startMinutes = openMinutes;
 
-    if (isToday) {
+    /*
+     * For today, hide past slots.
+     */
+    if (date === today) {
       const now = new Date();
 
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-      startMinutes = Math.ceil(currentMinutes / 15) * 15;
+      const roundedMinutes = Math.ceil(currentMinutes / 15) * 15;
 
-      startMinutes = Math.max(startMinutes, openMinutes);
+      startMinutes = Math.max(startMinutes, roundedMinutes);
+    }
+
+    /*
+     * Last appointment can start 15 minutes before closing.
+     */
+    const lastSlot = closeMinutes - 15;
+
+    if (startMinutes > lastSlot) {
+      return [];
     }
 
     const slots = [];
-
-    const lastSlot = closeMinutes - 15;
 
     for (let minutes = startMinutes; minutes <= lastSlot; minutes += 15) {
       slots.push(minutesToTime(minutes));
     }
 
     return slots;
+  }, [date, openTime, closeTime, today]);
+
+  /*
+   * Group slots by time period.
+   */
+  const groupedTimeSlots = useMemo(() => {
+    return {
+      Morning: timeSlots.filter((slot) => getTimeSlotGroup(slot) === "Morning"),
+
+      Afternoon: timeSlots.filter(
+        (slot) => getTimeSlotGroup(slot) === "Afternoon",
+      ),
+
+      Evening: timeSlots.filter((slot) => getTimeSlotGroup(slot) === "Evening"),
+    };
+  }, [timeSlots]);
+
+  /*
+   * Automatically switch to an available period.
+   */
+  useEffect(() => {
+    if (!timeSlots.length) return;
+
+    const currentPeriodSlots = groupedTimeSlots[activePeriod] || [];
+
+    if (currentPeriodSlots.length > 0) return;
+
+    const firstAvailablePeriod = PERIODS.find(
+      (period) => groupedTimeSlots[period.id]?.length > 0,
+    );
+
+    if (firstAvailablePeriod) {
+      setActivePeriod(firstAvailablePeriod.id);
+    }
+  }, [timeSlots, groupedTimeSlots, activePeriod]);
+
+  /*
+   * Keep period synchronized with selected time.
+   */
+  useEffect(() => {
+    if (!time) return;
+
+    setActivePeriod(getTimeSlotGroup(time));
+  }, [time]);
+
+  const visibleDates = bookingDates.slice(dateWindowStart, dateWindowStart + 5);
+
+  const currentPeriodSlots = groupedTimeSlots[activePeriod] || [];
+
+  /*
+   * Don't show a huge list of 15-minute slots.
+   *
+   * First 9 slots are shown.
+   * User can expand the selected period.
+   */
+  const visibleTimeSlots = showMoreTimes
+    ? currentPeriodSlots
+    : currentPeriodSlots.slice(0, 9);
+
+  const canGoPreviousDates = dateWindowStart > 0;
+
+  const canGoNextDates = dateWindowStart + 5 < bookingDates.length;
+
+  /*
+   * Custom calendar month dates.
+   */
+  const calendarDays = useMemo(
+    () => getMonthDays(calendarMonth),
+    [calendarMonth],
+  );
+
+  const calendarMonthFirstDate = new Date(
+    calendarMonth.getFullYear(),
+    calendarMonth.getMonth(),
+    1,
+  );
+
+  const calendarMonthLastDate = new Date(
+    calendarMonth.getFullYear(),
+    calendarMonth.getMonth() + 1,
+    0,
+  );
+
+  const minimumCalendarMonth = new Date(
+    new Date().getFullYear(),
+    new Date().getMonth(),
+    1,
+  );
+
+  const maximumBookingDate = parseLocalDate(
+    bookingDates[bookingDates.length - 1],
+  );
+
+  const maximumCalendarMonth = new Date(
+    maximumBookingDate.getFullYear(),
+    maximumBookingDate.getMonth(),
+    1,
+  );
+
+  const canGoPreviousCalendarMonth =
+    calendarMonthFirstDate >= minimumCalendarMonth;
+
+  const canGoNextCalendarMonth = calendarMonthFirstDate < maximumCalendarMonth;
+
+  function selectDate(selectedDate) {
+    setDate(selectedDate);
+    setTime("");
+    setTimeConfirmed(false);
+    setShowMoreTimes(false);
+
+    const selectedIndex = bookingDates.indexOf(selectedDate);
+
+    if (selectedIndex !== -1) {
+      const nextStart = Math.min(
+        Math.max(selectedIndex - 2, 0),
+        Math.max(bookingDates.length - 5, 0),
+      );
+
+      setDateWindowStart(nextStart);
+    }
+
+    setCalendarMonth(new Date(`${selectedDate}T00:00:00`));
   }
 
-  const timeSlots = generateTimeSlots(form.date);
+  function selectTime(selectedTime) {
+    setTime(selectedTime);
+    setTimeConfirmed(true);
+    setShowMoreTimes(false);
+  }
 
-  /* =======================================================
-     SUBMIT BOOKING
-  ======================================================= */
+  function moveDateWindow(direction) {
+    setDateWindowStart((current) => {
+      const next = current + direction * 5;
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+      return Math.min(Math.max(next, 0), Math.max(bookingDates.length - 5, 0));
+    });
+  }
 
-    if (placing) return;
+  function handleCalendarDateSelect(day) {
+    if (!day) return;
 
-    /* -----------------------------------------------------
-       VALIDATION
-    ----------------------------------------------------- */
+    const selectedDate = getLocalDateString(day);
 
-    if (!form.name.trim()) {
+    if (selectedDate < today) return;
+
+    if (!bookingDates.includes(selectedDate)) {
+      return;
+    }
+
+    selectDate(selectedDate);
+    setShowDatePicker(false);
+  }
+
+  function moveCalendarMonth(direction) {
+    setCalendarMonth((current) => {
+      const next = new Date(current);
+
+      next.setMonth(next.getMonth() + direction);
+
+      return next;
+    });
+  }
+
+  function clearSavedForm() {
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  function validateForm() {
+    if (!name.trim()) {
       toast.error("Please enter your name.");
-      return;
+      return false;
     }
 
-    if (!form.phone) {
-      toast.error("Phone number is required.");
-      return;
+    if (!phone.trim()) {
+      toast.error("Please enter your phone number.");
+      return false;
     }
 
-    if (!/^\d{10}$/.test(form.phone)) {
-      toast.error("Please enter a valid 10 digit phone number.");
-      return;
+    const cleanPhone = phone.replace(/\D/g, "");
+
+    if (cleanPhone.length < 10) {
+      toast.error("Please enter a valid phone number.");
+      return false;
     }
 
-    if (!form.date) {
+    if (!date) {
       toast.error("Please select a date.");
-      return;
+      return false;
     }
 
-    if (!form.time) {
+    if (!time) {
       toast.error("Please select a time.");
-      return;
+      return false;
     }
 
-    if (showGuests) {
-      const guests = Number(form.guests || 0);
+    if (config.showGuests && (!guests || Number(guests) < 1)) {
+      toast.error(
+        `Please select the number of ${config.guestsLabel.toLowerCase()}.`,
+      );
 
-      if (!Number.isInteger(guests) || guests < 1) {
-        toast.error("Please select the number of guests.");
-        return;
-      }
+      return false;
     }
 
-    if (showAddress && !form.address.trim()) {
-      toast.error("Please enter your address.");
-      return;
+    if (config.showAddress && !address.trim()) {
+      toast.error("Please enter your delivery address.");
+      return false;
     }
 
-    /*
-     * Salon / Spa booking requires a service.
-     */
-    if (showService && !selectedService) {
+    if ((template === "salon" || template === "spa") && !selectedService) {
       toast.error("Please select a service first.");
-      return;
+      return false;
     }
 
-    /* -----------------------------------------------------
-       START
-    ----------------------------------------------------- */
+    return true;
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!validateForm()) return;
 
     setPlacing(true);
 
     try {
-      /*
-       * Keep the selected local date/time.
-       *
-       * Example:
-       *
-       * 2026-09-07T19:30:00
-       */
-      const scheduledAt = `${form.date}T${form.time}:00+05:30`;
+      const payload = {
+        tenantSlug: slug,
 
-      /* ---------------------------------------------------
-         CUSTOMER
-      --------------------------------------------------- */
+        customer: {
+          name: name.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+        },
 
-      const customer = {
-        name: form.name.trim(),
+        bookingType: config.bookingType,
 
-        phone: form.phone,
+        scheduledAt: `${date}T${time}:00`,
 
-        /*
-         * Restaurant / Cafe / Bakery
-         */
-        guests: showGuests ? Number(form.guests || 1) : null,
+        guests: config.showGuests ? Number(guests) : undefined,
 
-        /*
-         * Tiffin / Cloud Kitchen
-         */
-        address: showAddress ? form.address.trim() : "",
+        notes: notes.trim(),
 
-        /*
-         * Booking does not require a table number.
-         */
-        tableNumber: "",
+        occasion: "",
 
-        googleMapsUrl: "",
+        service: selectedService
+          ? {
+              id: selectedService.id,
+
+              name: selectedService.name || selectedService.title || "Service",
+
+              price:
+                selectedService.discountPrice || selectedService.price || 0,
+
+              duration:
+                selectedService.duration ||
+                selectedService.durationMinutes ||
+                null,
+            }
+          : null,
       };
 
-      /* ---------------------------------------------------
-         SELECTED SERVICE
-      --------------------------------------------------- */
-
-      const service = selectedService
-        ? {
-            id: selectedService.id,
-
-            name: selectedService.name,
-
-            price: Number(selectedService.price || 0),
-
-            serviceType: selectedService.serviceType || null,
-          }
-        : null;
-
-      /* ---------------------------------------------------
-         BOOKING API
-      --------------------------------------------------- */
-
-      const res = await fetch("/api/booking", {
+      const response = await fetch("/api/booking", {
         method: "POST",
 
         headers: {
           "Content-Type": "application/json",
         },
 
-        body: JSON.stringify({
-          tenantSlug: slug,
-
-          customer,
-
-          bookingType,
-
-          scheduledAt,
-
-          notes: form.notes.trim(),
-
-          occasion: "",
-
-          service,
-        }),
+        body: JSON.stringify(payload),
       });
 
-      /* ---------------------------------------------------
-         RESPONSE
-      --------------------------------------------------- */
+      const result = await response.json();
 
-      const result = await res.json();
-
-      if (!res.ok) {
-        throw new Error(result?.error || "Failed to create booking");
+      if (!response.ok) {
+        throw new Error(
+          result?.error || result?.message || "Unable to place booking.",
+        );
       }
 
-      /* ---------------------------------------------------
-         BOOKING ID
-      --------------------------------------------------- */
-
-      const createdBookingId =
-        result?.bookingId || result?.orderId || result?.id || "";
-
-      setOrderId(createdBookingId);
-
-      /* ---------------------------------------------------
-         WHATSAPP
-      --------------------------------------------------- */
-
-      const returnedWhatsappUrl =
+      const whatsapp =
         result?.whatsappUrl || result?.whatsappURL || result?.whatsapp || "";
 
-      setWhatsappUrl(returnedWhatsappUrl);
+      const bookingReference =
+        result?.bookingId || result?.orderId || result?.id || "";
 
-      /* ---------------------------------------------------
-         SUCCESS
-      --------------------------------------------------- */
-
+      setWhatsappUrl(whatsapp);
+      setOrderId(bookingReference);
       setSubmitted(true);
 
-      try {
-        sessionStorage.removeItem(FORM_STORAGE_KEY);
-      } catch (error) {
-        console.error("Failed to clear booking form:", error);
-      }
+      clearSavedForm();
 
-      /*
-       * Automatically open WhatsApp,
-       * same behavior as CartPage.
-       */
-      if (returnedWhatsappUrl) {
-        window.open(returnedWhatsappUrl, "_blank", "noopener,noreferrer");
+      if (whatsapp) {
+        window.open(whatsapp, "_blank", "noopener,noreferrer");
       }
     } catch (error) {
-      console.error("Booking creation failed:", error);
+      console.error(error);
 
       toast.error(
-        error?.message || "Failed to create booking. Please try again.",
+        error?.message || "Unable to place booking. Please try again.",
       );
     } finally {
       setPlacing(false);
     }
   }
 
-  /* =======================================================
-     SUCCESS SCREEN
-  ======================================================= */
+  function handleBack() {
+    router.back();
+  }
 
   if (submitted) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
-        <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-xl">
-          {/* SUCCESS ICON */}
+      <main className="min-h-screen bg-neutral-50 px-4 py-6">
+        <div className="mx-auto flex min-h-[85vh] max-w-lg items-center justify-center">
+          <div className="w-full rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col items-center text-center">
+              <div
+                className="mb-5 flex h-16 w-16 items-center justify-center rounded-full"
+                style={{
+                  backgroundColor: `${t.primaryColor || "#111827"}15`,
+                  color: t.primaryColor || "#111827",
+                }}
+              >
+                <CheckCircle2 size={34} />
+              </div>
 
-          <div
-            className="mx-auto grid h-16 w-16 place-items-center rounded-full text-white"
-            style={{
-              backgroundColor: t.primaryColor || "#111827",
-            }}
-          >
-            <CheckCircle2 className="h-8 w-8" />
-          </div>
+              <h1 className="text-2xl font-bold text-neutral-900">
+                Booking Confirmed
+              </h1>
 
-          {/* TITLE */}
-
-          <h1 className="mt-6 text-2xl font-black">{successTitle}</h1>
-
-          {/* MESSAGE */}
-
-          <p className="mt-3 text-sm leading-6 text-neutral-500">
-            {successMessage}
-          </p>
-
-          {/* SUMMARY */}
-
-          <div className="mt-7 space-y-2 text-left text-sm">
-            {/* DATE */}
-
-            <div className="flex justify-between rounded-xl bg-neutral-50 p-3">
-              <span className="text-neutral-500">Date</span>
-
-              <b>{form.date}</b>
+              <p className="mt-2 text-sm text-neutral-500">
+                Your booking request has been received.
+              </p>
             </div>
 
-            {/* TIME */}
+            <div className="mt-7 space-y-3 rounded-2xl bg-neutral-50 p-4">
+              <div className="flex items-start gap-3">
+                <CalendarDays
+                  size={18}
+                  className="mt-0.5 shrink-0 text-neutral-500"
+                />
 
-            <div className="flex justify-between rounded-xl bg-neutral-50 p-3">
-              <span className="text-neutral-500">Time</span>
+                <div>
+                  <p className="text-xs text-neutral-500">Date</p>
 
-              <b>{formatTime(form.time)}</b>
+                  <p className="text-sm font-medium text-neutral-900">
+                    {parseLocalDate(date)?.toLocaleDateString("en-IN", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Clock size={18} className="mt-0.5 shrink-0 text-neutral-500" />
+
+                <div>
+                  <p className="text-xs text-neutral-500">Time</p>
+
+                  <p className="text-sm font-medium text-neutral-900">
+                    {formatTime(time)}
+                  </p>
+                </div>
+              </div>
+
+              {config.showGuests && (
+                <div className="flex items-start gap-3">
+                  <Users
+                    size={18}
+                    className="mt-0.5 shrink-0 text-neutral-500"
+                  />
+
+                  <div>
+                    <p className="text-xs text-neutral-500">
+                      {config.guestsLabel}
+                    </p>
+
+                    <p className="text-sm font-medium text-neutral-900">
+                      {guests}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {selectedService && (
+                <div className="flex items-start gap-3">
+                  <CheckCircle2
+                    size={18}
+                    className="mt-0.5 shrink-0 text-neutral-500"
+                  />
+
+                  <div>
+                    <p className="text-xs text-neutral-500">Service</p>
+
+                    <p className="text-sm font-medium text-neutral-900">
+                      {selectedService.name ||
+                        selectedService.title ||
+                        "Service"}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {address && (
+                <div className="flex items-start gap-3">
+                  <MapPin
+                    size={18}
+                    className="mt-0.5 shrink-0 text-neutral-500"
+                  />
+
+                  <div>
+                    <p className="text-xs text-neutral-500">Address</p>
+
+                    <p className="text-sm font-medium text-neutral-900">
+                      {address}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* GUESTS */}
-
-            {showGuests && (
-              <div className="flex justify-between rounded-xl bg-neutral-50 p-3">
-                <span className="text-neutral-500">Guests</span>
-
-                <b>{form.guests}</b>
-              </div>
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-semibold text-white transition hover:opacity-90"
+                style={{
+                  backgroundColor: "#25D366",
+                }}
+              >
+                <MessageCircle size={19} />
+                Continue on WhatsApp
+                <ExternalLink size={16} />
+              </a>
             )}
 
-            {/* SERVICE */}
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <Link
+                href={getTenantUrl(slug)}
+                className="flex flex-1 items-center justify-center rounded-xl border border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
+              >
+                Back to {t.name || "Home"}
+              </Link>
 
-            {showService && selectedService && (
-              <div className="flex justify-between gap-4 rounded-xl bg-neutral-50 p-3">
-                <span className="text-neutral-500">Service</span>
+              {t.phone && (
+                <a
+                  href={`tel:${t.phone}`}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
+                >
+                  <Phone size={17} />
+                  Call
+                </a>
+              )}
+            </div>
 
-                <b className="max-w-[60%] text-right">{selectedService.name}</b>
-              </div>
-            )}
-
-            {/* ADDRESS */}
-
-            {showAddress && form.address && (
-              <div className="flex justify-between gap-4 rounded-xl bg-neutral-50 p-3">
-                <span className="text-neutral-500">Address</span>
-
-                <b className="max-w-[60%] text-right">{form.address}</b>
-              </div>
+            {orderId && (
+              <p className="mt-5 text-center text-xs text-neutral-400">
+                Reference: {orderId}
+              </p>
             )}
           </div>
-
-          {/* WHATSAPP */}
-
-          {whatsappUrl && (
-            <button
-              type="button"
-              onClick={() =>
-                window.open(whatsappUrl, "_blank", "noopener,noreferrer")
-              }
-              className="mt-6 flex h-12 w-full items-center justify-center rounded-2xl font-bold text-white"
-              style={{
-                backgroundColor: "#25D366",
-              }}
-            >
-              <MessageCircle className="mr-2 h-5 w-5" />
-              Open WhatsApp Again
-              <ExternalLink className="ml-2 h-4 w-4" />
-            </button>
-          )}
-
-          <p className="mt-3 text-center text-xs leading-5 text-neutral-500">
-            {whatsappMessage}
-          </p>
-
-          {/* HOME */}
-
-          <Link
-            href={getTenantUrl(slug, "")}
-            className="mt-5 block rounded-2xl py-4 font-bold text-white"
-            style={{
-              backgroundColor: t.primaryColor || "#111827",
-            }}
-          >
-            Back to {t.name}
-          </Link>
-
-          {/* REFERENCE */}
-
-          {orderId && (
-            <p className="mt-3 text-[11px] text-neutral-400">
-              Reference: {orderId}
-            </p>
-          )}
         </div>
       </main>
     );
   }
 
-  /* =======================================================
-     MAIN PAGE
-  ======================================================= */
-
   return (
     <main className="min-h-screen bg-neutral-50 pb-10">
-      {/* ===================================================
-          HEADER
-      =================================================== */}
-
-      <header className="border-b bg-white">
-        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
-          {/* BACK */}
-
+      <div className="mx-auto w-full max-w-2xl px-4 pt-4 sm:px-6">
+        {/* Header */}
+        <div className="mb-5 flex items-center gap-3">
           <button
             type="button"
-            onClick={() => router.back()}
-            className="flex items-center gap-2 transition hover:opacity-70"
+            onClick={handleBack}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-700 transition hover:bg-neutral-100"
+            aria-label="Go back"
           >
-            <ArrowLeft className="h-5 w-5" />
-
-            <span className="text-sm font-black">Back</span>
+            <ArrowLeft size={19} />
           </button>
 
-          {/* HEADER LABEL */}
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-neutral-500">
+              {t.name || "Business"}
+            </p>
 
-          <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-            {headerLabel}
-          </span>
-        </div>
-      </header>
-
-      {/* ===================================================
-          CONTENT
-      =================================================== */}
-
-      <div className="mx-auto max-w-3xl px-4 py-8 md:py-14">
-        {/* =================================================
-            INTRO
-        ================================================= */}
-
-        <div className="mb-8">
-          <div
-            className="grid h-14 w-14 place-items-center rounded-2xl text-white"
-            style={{
-              backgroundColor: t.primaryColor || "#111827",
-            }}
-          >
-            <CalendarDays className="h-6 w-6" />
-          </div>
-
-          <h1 className="mt-6 text-4xl font-black tracking-tight">{title}</h1>
-
-          <p className="mt-3 text-neutral-500">{subtitle}</p>
-        </div>
-
-        {/* =================================================
-            BUSINESS INFORMATION
-        ================================================= */}
-
-        <div className="mb-6 grid gap-3 sm:grid-cols-2">
-          {/* HOURS */}
-
-          <div className="rounded-2xl bg-white p-4 shadow-sm">
-            <div className="flex items-start gap-3">
-              <Clock className="mt-0.5 h-5 w-5 text-neutral-400" />
-
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                  Opening Hours
-                </div>
-
-                <div className="mt-1 text-sm font-bold">
-                  {openingTime && closingTime
-                    ? `${formatTime(openingTime)} - ${formatTime(closingTime)}`
-                    : "Contact us for timings"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* LOCATION */}
-
-          <div className="rounded-2xl bg-white p-4 shadow-sm">
-            <div className="flex items-start gap-3">
-              <MapPin className="mt-0.5 h-5 w-5 text-neutral-400" />
-
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                  Location
-                </div>
-
-                <div className="mt-1 line-clamp-2 text-sm font-bold">
-                  {t.address || "Contact us for location"}
-                </div>
-              </div>
-            </div>
+            <h1 className="truncate text-xl font-bold text-neutral-900">
+              {config.title}
+            </h1>
           </div>
         </div>
 
-        {/* =================================================
-            SELECTED SERVICE
-        ================================================= */}
+        {/* Intro */}
+        <div className="mb-5 rounded-2xl border border-neutral-200 bg-white p-4">
+          <p className="text-sm text-neutral-500">{config.subtitle}</p>
 
-        {showService && (
-          <div className="mb-6 rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
-            {selectedService ? (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                    Selected Service
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => router.back()}
-                    className="text-sm font-bold transition hover:opacity-70"
-                    style={{
-                      color: t.primaryColor || "#111827",
-                    }}
-                  >
-                    Change service
-                  </button>
-                </div>
-
-                <div className="mt-3 flex items-start justify-between gap-4">
-                  <div>
-                    <h2 className="text-lg font-black">
-                      {selectedService.name}
-                    </h2>
-
-                    {selectedService.description && (
-                      <p className="mt-1 text-sm leading-5 text-neutral-500">
-                        {selectedService.description}
+          {(template === "salon" || template === "spa") && (
+            <div className="mt-3">
+              {selectedService ? (
+                <div
+                  className="rounded-xl px-3.5 py-3"
+                  style={{
+                    backgroundColor: `${t.primaryColor || "#111827"}0D`,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-neutral-500">
+                        Selected service
                       </p>
-                    )}
-                  </div>
 
-                  {selectedService.price != null && (
-                    <div
-                      className="shrink-0 text-lg font-black"
+                      <p className="mt-0.5 truncate text-sm font-semibold text-neutral-900">
+                        {selectedService.name ||
+                          selectedService.title ||
+                          "Service"}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleServiceChange}
+                      className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition hover:bg-white"
                       style={{
                         color: t.primaryColor || "#111827",
                       }}
                     >
-                      ₹{Number(selectedService.price).toLocaleString("en-IN")}
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                    Service
+                      Change
+                    </button>
                   </div>
 
-                  <h2 className="mt-1 text-lg font-black">Select a service</h2>
-
-                  <p className="mt-1 text-sm text-neutral-500">
-                    Choose the service you want to book.
-                  </p>
+                  {(selectedService.discountPrice || selectedService.price) && (
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">
+                      ₹{selectedService.discountPrice || selectedService.price}
+                    </p>
+                  )}
                 </div>
-
-                <Link
-                  href={getTenantUrl(slug, "/services")}
-                  className="shrink-0 rounded-xl px-4 py-3 text-sm font-black text-white transition hover:opacity-90"
+              ) : (
+                <div
+                  className="rounded-xl border border-dashed px-3.5 py-3"
                   style={{
-                    backgroundColor: t.primaryColor || "#111827",
+                    borderColor: `${t.primaryColor || "#111827"}40`,
+                    backgroundColor: `${t.primaryColor || "#111827"}05`,
                   }}
                 >
-                  Select Service
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                        style={{
+                          backgroundColor: `${t.primaryColor || "#111827"}12`,
+                          color: t.primaryColor || "#111827",
+                        }}
+                      >
+                        <ShoppingBag size={17} />
+                      </div>
 
-        {/* =================================================
-            FORM
-        ================================================= */}
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-neutral-900">
+                          Select a service
+                        </p>
 
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-3xl bg-white p-5 shadow-sm md:p-8"
-        >
-          <div className="grid gap-5 md:grid-cols-2">
-            {/* NAME */}
+                        <p className="mt-0.5 text-[11px] text-neutral-500">
+                          Choose a service before booking
+                        </p>
+                      </div>
+                    </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-bold">Your Name</label>
-
-              <input
-                required
-                value={form.name}
-                onChange={(e) => updateField("name", e.target.value)}
-                placeholder="Enter your name"
-                className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none transition focus:border-neutral-400"
-              />
-            </div>
-
-            {/* PHONE */}
-
-            <div>
-              <label className="mb-2 block text-sm font-bold">
-                Phone Number
-              </label>
-
-              <input
-                required
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={form.phone}
-                onChange={(e) => {
-                  const value = e.target.value.replace(/\D/g, "");
-
-                  if (value.length <= 10) {
-                    updateField("phone", value);
-                  }
-                }}
-                placeholder="9876543210"
-                className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none transition focus:border-neutral-400"
-              />
-            </div>
-
-            {/* DATE */}
-
-            <div>
-              <label className="mb-2 block text-sm font-bold">Date</label>
-
-              <input
-                required
-                type="date"
-                value={form.date}
-                onChange={(e) => {
-                  setForm((current) => ({
-                    ...current,
-                    date: e.target.value,
-                    time: "",
-                  }));
-                }}
-                min={getLocalDateString()}
-                className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none transition focus:border-neutral-400"
-              />
-            </div>
-
-            {/* TIME */}
-
-            <div>
-              <label className="mb-2 block text-sm font-bold">Time</label>
-
-              <select
-                required
-                value={form.time}
-                onChange={(e) => updateField("time", e.target.value)}
-                disabled={!form.date || timeSlots.length === 0}
-                className="h-12 w-full rounded-xl border border-neutral-200 bg-white px-4 outline-none transition focus:border-neutral-400 disabled:bg-neutral-100 disabled:text-neutral-400"
-              >
-                <option value="">
-                  {!form.date
-                    ? "Select a date first"
-                    : timeSlots.length === 0
-                      ? "Closed for the selected date"
-                      : "Select a time"}
-                </option>
-
-                {timeSlots.map((time) => (
-                  <option key={time} value={time}>
-                    {formatTime(time)}
-                  </option>
-                ))}
-              </select>
-
-              {openingTime && closingTime && (
-                <p className="mt-1.5 text-xs text-neutral-500">
-                  Available between {formatTime(openingTime)} and{" "}
-                  {formatTime(closingTime)}
-                </p>
+                    <button
+                      type="button"
+                      onClick={handleServiceChange}
+                      className="shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white transition hover:opacity-90"
+                      style={{
+                        backgroundColor: t.primaryColor || "#111827",
+                      }}
+                    >
+                      Select Service
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
+          )}
 
-            {/* GUESTS */}
+          {/* Existing selected service display for non-salon templates */}
+          {selectedService && template !== "salon" && template !== "spa" && (
+            <div
+              className="mt-3 rounded-xl px-3.5 py-3"
+              style={{
+                backgroundColor: `${t.primaryColor || "#111827"}0D`,
+              }}
+            >
+              <p className="text-xs text-neutral-500">Selected service</p>
 
-            {showGuests && (
+              <div className="mt-0.5 flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-neutral-900">
+                  {selectedService.name || selectedService.title || "Service"}
+                </p>
+
+                {(selectedService.discountPrice || selectedService.price) && (
+                  <p className="text-sm font-semibold text-neutral-900">
+                    ₹{selectedService.discountPrice || selectedService.price}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* DATE */}
+          <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <label className="mb-2 flex items-center gap-2 text-sm font-bold">
-                  <Users className="h-4 w-4" />
-                  Number of Guests
+                <h2 className="text-sm font-bold text-neutral-900">
+                  Choose date
+                </h2>
+
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Select a convenient day
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowDatePicker((prev) => !prev)}
+              >
+                <CalendarDays size={19} style={{ color: t.primaryColor }} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => moveDateWindow(-1)}
+                disabled={!canGoPreviousDates}
+                className="flex h-10 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-30"
+                aria-label="Previous dates"
+              >
+                <ChevronLeft size={17} />
+              </button>
+
+              <div className="grid flex-1 grid-cols-5 gap-1.5 sm:gap-2">
+                {visibleDates.map((dateItem) => {
+                  const selected = dateItem === date;
+
+                  return (
+                    <button
+                      key={dateItem}
+                      type="button"
+                      onClick={() => selectDate(dateItem)}
+                      className={`relative flex min-w-0 flex-col items-center rounded-xl border px-1 py-2.5 transition ${
+                        selected
+                          ? "border-transparent text-white shadow-sm"
+                          : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
+                      }`}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: t.primaryColor || "#111827",
+                            }
+                          : undefined
+                      }
+                    >
+                      <span
+                        className={`text-[10px] font-medium ${
+                          selected ? "text-white/80" : "text-neutral-400"
+                        }`}
+                      >
+                        {getDateLabel(dateItem)}
+                      </span>
+
+                      <span className="mt-0.5 text-lg font-bold leading-tight">
+                        {formatDateNumber(dateItem)}
+                      </span>
+
+                      <span
+                        className={`text-[10px] ${
+                          selected ? "text-white/80" : "text-neutral-400"
+                        }`}
+                      >
+                        {formatDateMonth(dateItem)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => moveDateWindow(1)}
+                disabled={!canGoNextDates}
+                className="flex h-10 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-30"
+                aria-label="Next dates"
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+
+            {/* Custom date picker */}
+            <div className="relative mt-3">
+              {showDatePicker && (
+                <div className="absolute left-0 right-0 z-50 mt-2 rounded-2xl border border-neutral-200 bg-white p-4 shadow-xl">
+                  {/* Calendar header */}
+                  <div className="mb-4 flex items-center justify-between">
+                    <button
+                      type="button"
+                      disabled={!canGoPreviousCalendarMonth}
+                      onClick={() => moveCalendarMonth(-1)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-25"
+                      aria-label="Previous month"
+                    >
+                      <ChevronLeft size={17} />
+                    </button>
+
+                    <div className="text-center">
+                      <p className="text-sm font-bold text-neutral-900">
+                        {formatMonthYear(calendarMonth)}
+                      </p>
+
+                      <p className="mt-0.5 text-[10px] text-neutral-400">
+                        Select a date
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!canGoNextCalendarMonth}
+                      onClick={() => moveCalendarMonth(1)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-25"
+                      aria-label="Next month"
+                    >
+                      <ChevronRight size={17} />
+                    </button>
+                  </div>
+
+                  {/* Weekdays */}
+                  <div className="mb-2 grid grid-cols-7">
+                    {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
+                      <div
+                        key={`${day}-${index}`}
+                        className="py-1 text-center text-[10px] font-semibold text-neutral-400"
+                      >
+                        {day}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Calendar days */}
+                  <div className="grid grid-cols-7 gap-1">
+                    {calendarDays.map((day, index) => {
+                      if (!day) {
+                        return <div key={`empty-${index}`} className="h-10" />;
+                      }
+
+                      const dayString = getLocalDateString(day);
+
+                      const isPast = dayString < today;
+
+                      const isSelected = dayString === date;
+
+                      const isToday = dayString === today;
+
+                      const isAvailable = bookingDates.includes(dayString);
+
+                      const disabled = isPast || !isAvailable;
+
+                      return (
+                        <button
+                          key={dayString}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => handleCalendarDateSelect(day)}
+                          className={`relative flex h-10 items-center justify-center rounded-xl text-xs font-semibold transition ${
+                            disabled
+                              ? "cursor-not-allowed text-neutral-200"
+                              : isSelected
+                                ? "text-white shadow-sm"
+                                : "text-neutral-700 hover:bg-neutral-100"
+                          }`}
+                          style={
+                            isSelected
+                              ? {
+                                  backgroundColor: t.primaryColor || "#111827",
+                                }
+                              : undefined
+                          }
+                        >
+                          {day.getDate()}
+
+                          {isToday && !isSelected && (
+                            <span
+                              className="absolute bottom-1 h-1 w-1 rounded-full"
+                              style={{
+                                backgroundColor: t.primaryColor || "#111827",
+                              }}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Calendar actions */}
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3">
+                    <button
+                      type="button"
+                      disabled={date === today}
+                      onClick={() => {
+                        selectDate(today);
+
+                        setShowDatePicker(false);
+
+                        setCalendarMonth(
+                          new Date(
+                            new Date().getFullYear(),
+                            new Date().getMonth(),
+                            1,
+                          ),
+                        );
+                      }}
+                      className="rounded-xl py-2 text-xs font-semibold transition hover:bg-neutral-50 disabled:text-neutral-300"
+                      style={
+                        date !== today
+                          ? {
+                              color: t.primaryColor || "#111827",
+                            }
+                          : undefined
+                      }
+                    >
+                      Go to Today
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowDatePicker(false)}
+                      className="rounded-xl py-2 text-xs font-semibold text-neutral-500 transition hover:bg-neutral-50 hover:text-neutral-800"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* TIME */}
+          <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-neutral-900">
+                  Choose time
+                </h2>
+
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Available every 15 minutes
+                </p>
+              </div>
+
+              <Clock size={19} className="text-neutral-400" />
+            </div>
+
+            {!date ? (
+              <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                Select a date first.
+              </div>
+            ) : time && timeConfirmed ? (
+              <div
+                className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5"
+                style={{
+                  borderColor: t.primaryColor || "#111827",
+
+                  backgroundColor: `${t.primaryColor || "#111827"}08`,
+                }}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                    style={{
+                      backgroundColor: t.primaryColor || "#111827",
+                    }}
+                  >
+                    <Clock size={18} />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-neutral-500">
+                      Selected time
+                    </p>
+
+                    <p className="text-base font-bold text-neutral-900">
+                      {formatTime(time)}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimeConfirmed(false);
+
+                    setShowMoreTimes(false);
+                  }}
+                  className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-neutral-600 hover:bg-white"
+                >
+                  Change
+                </button>
+              </div>
+            ) : timeSlots.length === 0 ? (
+              <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center">
+                <Clock size={22} className="mx-auto text-neutral-400" />
+
+                <p className="mt-2 text-sm font-medium text-neutral-700">
+                  No times available
+                </p>
+
+                <p className="mt-1 text-xs text-neutral-500">
+                  Please choose another date.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Period selector */}
+                <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-100 p-1">
+                  {PERIODS.map((period) => {
+                    const count = groupedTimeSlots[period.id]?.length || 0;
+
+                    const selected = activePeriod === period.id;
+
+                    const disabled = count === 0;
+
+                    return (
+                      <button
+                        key={period.id}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          setActivePeriod(period.id);
+
+                          setShowMoreTimes(false);
+                        }}
+                        className={`rounded-lg px-2 py-2.5 text-center transition ${
+                          selected ? "bg-white shadow-sm" : "hover:bg-white/70"
+                        } ${disabled ? "cursor-not-allowed opacity-35" : ""}`}
+                      >
+                        <span
+                          className={`block text-xs font-semibold ${
+                            selected ? "text-neutral-900" : "text-neutral-600"
+                          }`}
+                        >
+                          {period.label}
+                        </span>
+
+                        <span className="mt-0.5 block text-[9px] text-neutral-400">
+                          {count > 0 ? `${count} slots` : "Unavailable"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {currentPeriodSlots.length === 0 ? (
+                  <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                    No times available in the {activePeriod.toLowerCase()}.
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-4">
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-semibold text-neutral-700">
+                          Available times
+                        </p>
+
+                        <p className="text-[11px] text-neutral-400">
+                          {currentPeriodSlots.length} options
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                        {visibleTimeSlots.map((slot) => {
+                          const selected = time === slot;
+
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => selectTime(slot)}
+                              className={`rounded-xl border px-2 py-2.5 text-sm font-medium transition ${
+                                selected
+                                  ? "text-white shadow-sm"
+                                  : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50"
+                              }`}
+                              style={
+                                selected
+                                  ? {
+                                      backgroundColor:
+                                        t.primaryColor || "#111827",
+
+                                      borderColor: t.primaryColor || "#111827",
+                                    }
+                                  : undefined
+                              }
+                            >
+                              {formatTime(slot)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {currentPeriodSlots.length > 9 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowMoreTimes((current) => !current)}
+                        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 px-3 py-2.5 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-50"
+                      >
+                        {showMoreTimes
+                          ? "Show fewer times"
+                          : `More ${activePeriod.toLowerCase()} times`}
+
+                        <ChevronDown
+                          size={14}
+                          className={`transition ${
+                            showMoreTimes ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* CUSTOMER DETAILS */}
+          <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
+            <div className="mb-4">
+              <h2 className="text-sm font-bold text-neutral-900">
+                Your details
+              </h2>
+
+              <p className="mt-0.5 text-xs text-neutral-500">
+                We’ll use these details for your booking.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {/* Name */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                  Name
                 </label>
 
-                <select
-                  value={form.guests}
-                  onChange={(e) => updateField("guests", e.target.value)}
-                  className="h-12 w-full rounded-xl border border-neutral-200 bg-white px-4 outline-none transition focus:border-neutral-400"
-                >
-                  {Array.from(
-                    {
-                      length: 12,
-                    },
-                    (_, i) => i + 1,
-                  ).map((number) => (
-                    <option key={number} value={number}>
-                      {number} {number === 1 ? "Guest" : "Guests"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* ADDRESS */}
-
-            {showAddress && (
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-sm font-bold">Address</label>
-
-                <textarea
-                  required
-                  rows={3}
-                  value={form.address}
-                  onChange={(e) => updateField("address", e.target.value)}
-                  placeholder="Enter your complete address"
-                  className="w-full rounded-xl border border-neutral-200 px-4 py-3 outline-none transition focus:border-neutral-400"
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Enter your name"
+                  autoComplete="name"
+                  className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
                 />
               </div>
-            )}
 
-            {/* NOTES */}
+              {/* Phone */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                  Phone number
+                </label>
 
-            <div className={showGuests ? "" : "md:col-span-2"}>
-              <label className="mb-2 block text-sm font-bold">
-                {notesLabel}
-              </label>
+                <div className="relative">
+                  <Phone
+                    size={17}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                  />
 
-              <input
-                value={form.notes}
-                onChange={(e) => updateField("notes", e.target.value)}
-                placeholder={notesPlaceholder}
-                className="h-12 w-full rounded-xl border border-neutral-200 px-4 outline-none transition focus:border-neutral-400"
-              />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    value={phone}
+                    maxLength={10}
+                    onChange={(e) => {
+                      const nextPhone = e.target.value.replace(/\D/g, "");
+
+                      setPhone(nextPhone);
+                    }}
+                    placeholder="10-digit mobile number"
+                    autoComplete="tel"
+                    className="w-full rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-3.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
+                  />
+                </div>
+              </div>
+
+              {/* Guests */}
+              {config.showGuests && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                    {config.guestsLabel}
+                  </label>
+
+                  <div className="relative">
+                    <Users
+                      size={17}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                    />
+
+                    <select
+                      value={guests}
+                      onChange={(event) => setGuests(event.target.value)}
+                      className="w-full appearance-none rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-10 text-sm text-neutral-900 outline-none transition focus:border-neutral-400"
+                    >
+                      {Array.from({ length: 20 }, (_, index) => index + 1).map(
+                        (value) => (
+                          <option key={value} value={value}>
+                            {value}{" "}
+                            {value === 1
+                              ? config.guestsLabel.replace(/s$/, "")
+                              : config.guestsLabel}
+                          </option>
+                        ),
+                      )}
+                    </select>
+
+                    <ChevronDown
+                      size={16}
+                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Address */}
+              {config.showAddress && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                    Delivery address
+                  </label>
+
+                  <div className="relative">
+                    <MapPin
+                      size={17}
+                      className="absolute left-3.5 top-3.5 text-neutral-400"
+                    />
+
+                    <textarea
+                      value={address}
+                      onChange={(event) => setAddress(event.target.value)}
+                      placeholder="Enter your delivery address"
+                      rows={3}
+                      className="w-full resize-none rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-3.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Notes */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                  Notes{" "}
+                  <span className="font-normal text-neutral-400">
+                    (optional)
+                  </span>
+                </label>
+
+                <textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Anything we should know?"
+                  rows={3}
+                  className="w-full resize-none rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
+                />
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* =================================================
-              SUBMIT
-          ================================================= */}
-
+          {/* SUBMIT */}
           <button
             type="submit"
             disabled={placing}
-            className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-2xl font-black text-white shadow-lg transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-70"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             style={{
               backgroundColor: t.primaryColor || "#111827",
             }}
           >
             {placing ? (
               <>
-                <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                Creating request...
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                Confirming...
               </>
             ) : (
               <>
-                <MessageCircle className="h-5 w-5" />
-
-                {submitLabel}
+                <CalendarDays size={18} />
+                Confirm Booking
               </>
             )}
           </button>
 
-          {/* PHONE */}
-
-          {t.phone && (
-            <a
-              href={`tel:+91-${t.phone}`}
-              className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-neutral-500 transition hover:text-neutral-800"
-            >
-              <Phone className="h-4 w-4" />
-              Prefer calling? +91-
-              {t.phone}
-            </a>
-          )}
+          <p className="pb-2 text-center text-[11px] leading-relaxed text-neutral-400">
+            By continuing, you agree to share your booking details with{" "}
+            {t.name || "this business"} for booking confirmation.
+          </p>
         </form>
       </div>
     </main>
