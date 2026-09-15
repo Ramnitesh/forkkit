@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 
 /* =========================================================
    HELPERS
@@ -402,7 +403,7 @@ export default function MenuMode({
 
   const products = Array.isArray(data?.products) ? data.products : [];
 
-  const isSalon = t?.template === "salon";
+  const isSalon = isServiceTemplate(t?.template);
 
   /* =========================================================
      FILTER MENU
@@ -424,14 +425,20 @@ export default function MenuMode({
         return;
       }
 
-      if (!isSalon) {
-        const diet = product.diet || "veg";
+      if (isSalon) {
+        const serviceType = normalizeProductType(product.diet, t?.template);
 
-        if (dietFilter === "veg" && diet !== "veg") {
+        if (
+          ["men", "women"].includes(dietFilter) &&
+          serviceType !== dietFilter &&
+          serviceType !== "unisex"
+        ) {
           return;
         }
+      } else {
+        const diet = normalizeProductType(product.diet, t?.template);
 
-        if (dietFilter === "nonveg" && diet !== "nonveg") {
+        if (["veg", "nonveg"].includes(dietFilter) && diet !== dietFilter) {
           return;
         }
       }

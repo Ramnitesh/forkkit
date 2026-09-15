@@ -3,6 +3,7 @@ import crypto from "crypto";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
+import { normalizeProductType, isServiceTemplate } from "@/lib/product-types";
 
 /* =========================================================
    HELPERS
@@ -74,14 +75,21 @@ function parseBooleanField(value) {
   return null;
 }
 
-function parseDiet(value) {
+function parseDiet(value, template) {
   const normalized = normalizeText(value).toLowerCase();
 
   if (!normalized) {
     return null;
   }
 
-  if (["veg", "nonveg"].includes(normalized)) {
+  if (
+    isServiceTemplate(template) &&
+    ["men", "women", "unisex"].includes(normalized)
+  ) {
+    return normalized;
+  }
+
+  if (!isServiceTemplate(template) && ["veg", "nonveg"].includes(normalized)) {
     return normalized;
   }
 
@@ -1023,7 +1031,7 @@ export async function POST(request) {
 
       const tenantResult = await db.query(
         `
-          SELECT id, name
+          SELECT id, name, template
           FROM tenants
           WHERE id = $1
           LIMIT 1
@@ -1039,6 +1047,8 @@ export async function POST(request) {
           404,
         );
       }
+
+      const tenant = tenantResult.rows[0];
 
       const client = await db.connect();
 
@@ -1216,7 +1226,7 @@ export async function POST(request) {
             continue;
           }
 
-          const dietValue = parseDiet(product?.diet);
+          const dietValue = parseDiet(product?.diet, tenant.template);
 
           if (
             product?.diet !== undefined &&
@@ -1227,7 +1237,9 @@ export async function POST(request) {
             skippedProducts.push({
               row: product?.row ?? null,
               product,
-              reason: "Diet must be one of: veg or nonveg.",
+              reason: isServiceTemplate(tenant.template)
+                ? "Gender must be one of: men, women or unisex."
+                : "Diet must be one of: veg or nonveg.",
             });
             continue;
           }
@@ -1269,7 +1281,7 @@ export async function POST(request) {
             discountPrice: discountPrice ?? null,
             badges: parseBadges(product?.badges || []),
             available: available ?? true,
-            diet: dietValue || "veg",
+            diet: normalizeProductType(dietValue, tenant.template),
           });
 
           existingProductKeys.add(productKey);

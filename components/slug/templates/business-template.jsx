@@ -13,6 +13,7 @@ import {
   Star,
   Facebook,
   ChevronRight,
+  Truck,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import IndociaFooter from "@/components/slug/indocia-footer";
@@ -48,8 +49,7 @@ export default function BusinessTemplate({
       bookingLabel: "Reserve your table",
       bookingText:
         "Planning a special meal? Reserve your table and enjoy your time with us.",
-      qualityText:
-        "Thoughtfully prepared dishes and memorable dining experiences for our guests.",
+      qualityText: "Thoughtfully prepared dishes and memorable experiences.",
     },
 
     bakery: {
@@ -67,8 +67,7 @@ export default function BusinessTemplate({
       bookingLabel: "Reserve your spot",
       bookingText:
         "Place your order ahead of time and collect it when convenient.",
-      qualityText:
-        "Freshly baked treats made with care, quality ingredients and a whole lot of love.",
+      qualityText: "Freshly baked with quality ingredients and care.",
     },
 
     salon: {
@@ -86,8 +85,7 @@ export default function BusinessTemplate({
       bookingLabel: "Book your appointment",
       bookingText:
         "Choose a convenient time and let our team take care of you.",
-      qualityText:
-        "Professional beauty services designed to help you look your best and feel confident.",
+      qualityText: "Professional beauty services to help you feel confident.",
     },
 
     spa: {
@@ -104,8 +102,7 @@ export default function BusinessTemplate({
       categorySubtitle: "Discover our treatments",
       bookingLabel: "Book your experience",
       bookingText: "Reserve your preferred time for a relaxing experience.",
-      qualityText:
-        "Thoughtfully designed treatments and relaxing experiences to help you unwind and recharge.",
+      qualityText: "Relaxing treatments designed to help you recharge.",
     },
 
     tiffin: {
@@ -122,8 +119,7 @@ export default function BusinessTemplate({
       categorySubtitle: "Something for every day",
       bookingLabel: "Plan your meals",
       bookingText: "Get your meals planned and delivered with ease.",
-      qualityText:
-        "Homestyle meals prepared fresh with wholesome ingredients and the comfort of home.",
+      qualityText: "Fresh, wholesome meals with the comfort of home.",
     },
   };
 
@@ -368,10 +364,19 @@ export default function BusinessTemplate({
                 )}
 
                 {t.address && (
-                  <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
-                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{t.address}</span>
-                  </span>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      t.address || "",
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block cursor-pointer"
+                  >
+                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{t.address}</span>
+                    </span>
+                  </a>
                 )}
               </div>
 
@@ -434,8 +439,8 @@ export default function BusinessTemplate({
             <div className="min-w-0">
               <h3 className="font-bold">
                 {businessType === "salon" || businessType === "spa"
-                  ? "Beauty & care"
-                  : "Quality first"}
+                  ? "Professional Care"
+                  : "Quality First"}
               </h3>
 
               <p className="mt-0.5 text-sm leading-5 text-neutral-500">
@@ -444,7 +449,7 @@ export default function BusinessTemplate({
             </div>
           </div>
 
-          {/* HOURS */}
+          {/* EASY ORDERING / BOOKING */}
           <div className="flex items-center gap-4 rounded-2xl bg-neutral-50 p-4">
             <div
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
@@ -452,25 +457,29 @@ export default function BusinessTemplate({
                 backgroundColor: t.primaryColor || "#111827",
               }}
             >
-              <Clock className="h-5 w-5" />
+              {businessType === "salon" || businessType === "spa" ? (
+                <CalendarDays className="h-5 w-5" />
+              ) : (
+                <ShoppingBag className="h-5 w-5" />
+              )}
             </div>
 
             <div className="min-w-0">
               <h3 className="font-bold">
-                {businessStatus.state === "open"
-                  ? "Open now"
-                  : businessStatus.state === "closed"
-                    ? "Closed now"
-                    : "Opening hours"}
+                {businessType === "salon" || businessType === "spa"
+                  ? "Easy Booking"
+                  : "Easy Ordering"}
               </h3>
 
               <p className="mt-0.5 text-sm leading-5 text-neutral-500">
-                {businessStatus.label}
+                {businessType === "salon" || businessType === "spa"
+                  ? "Book your appointment in just a few clicks."
+                  : "Order your favourites quickly and easily."}
               </p>
             </div>
           </div>
 
-          {/* LOCATION */}
+          {/* SERVICE / DELIVERY */}
           <div className="flex items-center gap-4 rounded-2xl bg-neutral-50 p-4">
             <div
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
@@ -478,13 +487,24 @@ export default function BusinessTemplate({
                 backgroundColor: t.primaryColor || "#111827",
               }}
             >
-              <MapPin className="h-5 w-5" />
+              {businessType === "salon" || businessType === "spa" ? (
+                <Heart className="h-5 w-5" />
+              ) : (
+                <Truck className="h-5 w-5" />
+              )}
             </div>
 
             <div className="min-w-0">
-              <h3 className="font-bold">Visit us</h3>
-              <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-neutral-500">
-                {t.address || "Contact us for location details."}
+              <h3 className="font-bold">
+                {businessType === "salon" || businessType === "spa"
+                  ? "Personalized Service"
+                  : "Delivery Partner"}
+              </h3>
+
+              <p className="mt-0.5 text-sm leading-5 text-neutral-500">
+                {businessType === "salon" || businessType === "spa"
+                  ? "Care and service tailored to your needs."
+                  : "Convenient delivery to your doorstep."}
               </p>
             </div>
           </div>
@@ -784,13 +804,20 @@ export default function BusinessTemplate({
             >
               <MapPin className="h-5 w-5" />
             </div>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                t.address || "",
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block cursor-pointer"
+            >
+              <h3 className="mt-6 text-2xl font-black">Visit us</h3>
 
-            <h3 className="mt-6 text-2xl font-black">Visit us</h3>
-
-            <p className="mt-3 leading-7 text-neutral-500">
-              {t.address || "Contact us for our location."}
-            </p>
-
+              <p className="mt-3 leading-7 text-neutral-500 hover:text-neutral-700">
+                {t.address || "Contact us for our location."}
+              </p>
+            </a>
             {t.phone && (
               <Link
                 href={`tel:+91-${t.phone}`}

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -67,6 +68,7 @@ export default function OrderPage({
   updateQty,
 }) {
   const t = data?.tenant || {};
+  const isSalon = isServiceTemplate(t.template);
   const categories = data?.categories || [];
   const products = data?.products || [];
 
@@ -120,13 +122,22 @@ export default function OrderPage({
       return;
     }
 
-    const diet = product.diet || "veg";
+    const productType = normalizeProductType(product.diet, t.template);
 
-    if (dietFilter === "veg" && diet !== "veg") {
+    if (
+      isSalon &&
+      ["men", "women"].includes(dietFilter) &&
+      productType !== dietFilter &&
+      productType !== "unisex"
+    ) {
       return;
     }
 
-    if (dietFilter === "nonveg" && diet !== "nonveg") {
+    if (
+      !isSalon &&
+      ["veg", "nonveg"].includes(dietFilter) &&
+      productType !== dietFilter
+    ) {
       return;
     }
 
@@ -307,7 +318,7 @@ export default function OrderPage({
                   left:
                     dietFilter === "all"
                       ? "4px"
-                      : dietFilter === "veg"
+                      : dietFilter === (isSalon ? "men" : "veg")
                         ? "41px"
                         : "80px",
                 }}
@@ -338,41 +349,43 @@ export default function OrderPage({
                 All
               </button>
 
-              <button
-                type="button"
-                onClick={() => setDietFilter("veg")}
-                className="
-                relative
-                z-10
-                flex
-                h-full
-                flex-1
-                items-center
-                justify-center
-                active:scale-90
-              "
-                aria-label="Vegetarian"
-              >
-                <DietSymbol diet="veg" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDietFilter("nonveg")}
-                className="
-                relative
-                z-10
-                flex
-                h-full
-                flex-1
-                items-center
-                justify-center
-                active:scale-90
-              "
-                aria-label="Non-vegetarian"
-              >
-                <DietSymbol diet="nonveg" />
-              </button>
+              {isSalon ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setDietFilter("men")}
+                    className="relative z-10 flex h-full flex-1 items-center justify-center text-[11px] font-semibold active:scale-90"
+                  >
+                    Men
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDietFilter("women")}
+                    className="relative z-10 flex h-full flex-1 items-center justify-center text-[11px] font-semibold active:scale-90"
+                  >
+                    Women
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setDietFilter("veg")}
+                    className="relative z-10 flex h-full flex-1 items-center justify-center active:scale-90"
+                    aria-label="Vegetarian"
+                  >
+                    <DietSymbol diet="veg" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDietFilter("nonveg")}
+                    className="relative z-10 flex h-full flex-1 items-center justify-center active:scale-90"
+                    aria-label="Non-vegetarian"
+                  >
+                    <DietSymbol diet="nonveg" />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

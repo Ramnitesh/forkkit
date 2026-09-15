@@ -11,8 +11,10 @@ import {
   extractToken,
 } from "@/lib/auth";
 import { buildStarter } from "@/lib/templates";
+import { createStarterCatalog } from "@/lib/catalog";
 import { formatDateTime } from "@/lib/utils";
 import { toE164 } from "@/lib/supabase";
+import { normalizeProductType } from "@/lib/product-types";
 
 async function verifyPhoneAccessToken(accessToken, expectedPhone) {
   if (!accessToken) throw new Error("Phone verification is required");
@@ -573,124 +575,7 @@ async function route(request, method, segments) {
         ],
       );
 
-      /* CATEGORIES */
-
-      const catDocs = (themeCfg.categories || []).map((category, index) => ({
-        id: uuid(),
-        tenantId,
-        name: category.name,
-        orderIndex: index + 1,
-        icon: category.icon,
-      }));
-
-      for (const category of catDocs) {
-        await db.query(
-          `
-            INSERT INTO categories (
-              id,
-              "tenantId",
-              name,
-              "orderIndex",
-              icon,
-              "customVariants",
-              "customAddons",
-              "customFlags"
-            )
-            VALUES (
-              $1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb
-            )
-          `,
-          [
-            category.id,
-            category.tenantId,
-            category.name,
-            category.orderIndex,
-            category.icon,
-            JSON.stringify([]),
-            JSON.stringify([]),
-            JSON.stringify({}),
-          ],
-        );
-      }
-
-      const catIdByName = Object.fromEntries(
-        catDocs.map((category) => [category.name, category.id]),
-      );
-
-      /* PRODUCTS */
-
-      const prodDocs = (themeCfg.products || [])
-        .map((product) => ({
-          id: uuid(),
-          tenantId,
-          categoryId: catIdByName[product.cat],
-          name: product.name,
-          description: product.description || "",
-          images: product.images || [],
-          price: product.price,
-          discountPrice: product.discountPrice || null,
-          rating: product.rating || null,
-          badges: product.badges || [],
-          available: true,
-          diet: product.diet || "veg",
-          allowCakeMessage: !!product.allowCakeMessage,
-          variants: (product.variants || []).map((variant) => ({
-            id: uuid(),
-            name: variant.name,
-            options: variant.options,
-          })),
-          addons: (product.addons || []).map((addon) => ({
-            id: uuid(),
-            name: addon.name,
-            price: addon.price,
-          })),
-        }))
-        .filter((product) => product.categoryId);
-
-      for (const product of prodDocs) {
-        await db.query(
-          `
-            INSERT INTO products (
-              id,
-              "tenantId",
-              "categoryId",
-              name,
-              description,
-              images,
-              price,
-              "discountPrice",
-              rating,
-              badges,
-              available,
-              diet,
-              "allowCakeMessage",
-              variants,
-              addons
-            )
-            VALUES (
-              $1,$2,$3,$4,$5,$6,$7,$8,
-              $9,$10,$11,$12,$13,$14,$15
-            )
-          `,
-          [
-            product.id,
-            product.tenantId,
-            product.categoryId,
-            product.name,
-            product.description,
-            jsonValue(product.images),
-            product.price,
-            product.discountPrice,
-            product.rating,
-            jsonValue(product.badges),
-            product.available,
-            product.diet,
-            product.allowCakeMessage,
-            jsonValue(product.variants),
-            jsonValue(product.addons),
-          ],
-        );
-      }
+      await createStarterCatalog(db, tenantId, template || "bakery");
 
       /* USER */
 
@@ -921,120 +806,7 @@ async function route(request, method, segments) {
           ],
         );
 
-        const catDocs = (themeCfg.categories || []).map((category, index) => ({
-          id: uuid(),
-          tenantId,
-          name: category.name,
-          orderIndex: index + 1,
-          icon: category.icon,
-        }));
-
-        for (const category of catDocs) {
-          await db.query(
-            `
-              INSERT INTO categories (
-                id,
-                "tenantId",
-                name,
-                "orderIndex",
-                icon,
-                "customVariants",
-                "customAddons",
-                "customFlags"
-              )
-              VALUES (
-                $1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb
-              )
-            `,
-            [
-              category.id,
-              category.tenantId,
-              category.name,
-              category.orderIndex,
-              category.icon,
-              JSON.stringify([]),
-              JSON.stringify([]),
-              JSON.stringify({}),
-            ],
-          );
-        }
-
-        const catIdByName = Object.fromEntries(
-          catDocs.map((category) => [category.name, category.id]),
-        );
-
-        const prodDocs = (themeCfg.products || [])
-          .map((product) => ({
-            id: uuid(),
-            tenantId,
-            categoryId: catIdByName[product.cat],
-            name: product.name,
-            description: product.description || "",
-            images: product.images || [],
-            price: product.price,
-            discountPrice: product.discountPrice || null,
-            rating: product.rating || null,
-            badges: product.badges || [],
-            available: true,
-            diet: product.diet || "veg",
-            allowCakeMessage: !!product.allowCakeMessage,
-            variants: (product.variants || []).map((variant) => ({
-              id: uuid(),
-              name: variant.name,
-              options: variant.options,
-            })),
-            addons: (product.addons || []).map((addon) => ({
-              id: uuid(),
-              name: addon.name,
-              price: addon.price,
-            })),
-          }))
-          .filter((product) => product.categoryId);
-
-        for (const product of prodDocs) {
-          await db.query(
-            `
-              INSERT INTO products (
-                id,
-                "tenantId",
-                "categoryId",
-                name,
-                description,
-                images,
-                price,
-                "discountPrice",
-                rating,
-                badges,
-                available,
-                diet,
-                "allowCakeMessage",
-                variants,
-                addons
-              )
-              VALUES (
-                $1,$2,$3,$4,$5,$6,$7,$8,
-                $9,$10,$11,$12,$13,$14,$15
-              )
-            `,
-            [
-              product.id,
-              product.tenantId,
-              product.categoryId,
-              product.name,
-              product.description,
-              jsonValue(product.images),
-              product.price,
-              product.discountPrice,
-              product.rating,
-              jsonValue(product.badges),
-              product.available,
-              product.diet,
-              product.allowCakeMessage,
-              jsonValue(product.variants),
-              jsonValue(product.addons),
-            ],
-          );
-        }
+        await createStarterCatalog(db, tenantId, template || "bakery");
 
         await db.query(
           `
@@ -1479,6 +1251,15 @@ async function route(request, method, segments) {
       return err("Product name is required", 400);
     }
 
+    const { rows: tenantRows } = await db.query(
+      `SELECT template FROM tenants WHERE id = $1 LIMIT 1`,
+      [user.tenantId],
+    );
+
+    if (!tenantRows[0]) {
+      return err("Tenant not found", 404);
+    }
+
     const product = {
       id: uuid(),
       tenantId: user.tenantId,
@@ -1491,7 +1272,7 @@ async function route(request, method, segments) {
       rating: body.rating ?? null,
       badges: body.badges || [],
       available: body.available !== false,
-      diet: body.diet || "veg",
+      diet: normalizeProductType(body.diet, tenantRows[0].template),
       allowCakeMessage: !!body.allowCakeMessage,
       variants: body.variants || [],
       addons: body.addons || [],
@@ -1563,6 +1344,19 @@ async function route(request, method, segments) {
 
     if (method === "PUT") {
       const body = await request.json();
+
+      const { rows: tenantRows } = await db.query(
+        `SELECT template FROM tenants WHERE id = $1 LIMIT 1`,
+        [user.tenantId],
+      );
+
+      if (!tenantRows[0]) {
+        return err("Tenant not found", 404);
+      }
+
+      if (Object.prototype.hasOwnProperty.call(body, "diet")) {
+        body.diet = normalizeProductType(body.diet, tenantRows[0].template);
+      }
 
       const allowed = [
         "categoryId",

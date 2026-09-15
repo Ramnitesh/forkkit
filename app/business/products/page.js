@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 
 import { toast } from "sonner";
+import { isServiceTemplate } from "@/lib/product-types";
 
 /* =========================================================
    PLAN LIMITS
@@ -224,7 +225,7 @@ function ProductsInner() {
      SALON DETECTION
   ========================================================= */
 
-  const isSalon = t?.template === "salon";
+  const isSalon = isServiceTemplate(t?.template);
 
   /*
    * Fallback to localStorage when tenant state has

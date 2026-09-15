@@ -31,7 +31,7 @@ export async function platformApi(action, options = {}) {
     throw new Error("Authentication token not found.");
   }
 
-  const { method = "GET", body, query = {}, signal } = options;
+  const { method = "GET", body, query = {}, signal, path } = options;
 
   const params = new URLSearchParams();
 
@@ -45,7 +45,7 @@ export async function platformApi(action, options = {}) {
     }
   });
 
-  const url = `/api/platform?${params.toString()}`;
+  const url = path || `/api/platform?${params.toString()}`;
 
   const headers = {
     Authorization: `Bearer ${token}`,

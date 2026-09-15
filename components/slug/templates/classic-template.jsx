@@ -21,10 +21,15 @@ import {
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
 const detectServiceType = (product) => {
+  if (["men", "women", "unisex"].includes(product?.diet?.toLowerCase())) {
+    return product.diet.toLowerCase();
+  }
+
   if (product.serviceType) {
     return product.serviceType.toLowerCase();
   }
@@ -40,7 +45,7 @@ const detectServiceType = (product) => {
     return "women";
   }
 
-  return "all";
+  return "unisex";
 };
 
 const getDiscountPercent = (product) => {
@@ -65,7 +70,7 @@ export default function ClassicTemplate({
   updateQty,
 }) {
   const t = data?.tenant || {};
-  const isSalon = t.template === "salon";
+  const isSalon = isServiceTemplate(t.template);
 
   const filterConfig = isSalon
     ? {
@@ -114,7 +119,7 @@ export default function ClassicTemplate({
       if (
         dietFilter === filterConfig.first.value &&
         serviceType !== filterConfig.first.value &&
-        serviceType !== "all"
+        serviceType !== "unisex"
       ) {
         return;
       }
@@ -122,12 +127,12 @@ export default function ClassicTemplate({
       if (
         dietFilter === filterConfig.second.value &&
         serviceType !== filterConfig.second.value &&
-        serviceType !== "all"
+        serviceType !== "unisex"
       ) {
         return;
       }
     } else {
-      const diet = p?.diet || "veg";
+      const diet = normalizeProductType(p?.diet, t.template);
 
       if (
         dietFilter === filterConfig.first.value &&
@@ -714,7 +719,11 @@ export default function ClassicTemplate({
                               {isSalon ? (
                                 displayType !== "all" && (
                                   <div className="absolute left-1 top-1 rounded-full bg-white/90 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
-                                    {displayType === "men" ? "Men" : "Women"}
+                                    {displayType === "men"
+                                      ? "Men"
+                                      : displayType === "women"
+                                        ? "Women"
+                                        : "Unisex"}
                                   </div>
                                 )
                               ) : (
