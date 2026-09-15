@@ -181,7 +181,7 @@ function isReservedSlug(slug) {
   return RESERVED_SLUGS.includes(slug);
 }
 
-async function checkSlug(db, slug) {
+async function checkSlug(db, slug, currentTenantId = null) {
   const normalizedSlug = normalizeSlug(slug);
 
   if (!normalizedSlug) {
@@ -213,9 +213,10 @@ async function checkSlug(db, slug) {
       SELECT id
       FROM tenants
       WHERE slug = $1
+        AND ($2::text IS NULL OR id <> $2)
       LIMIT 1
     `,
-    [normalizedSlug],
+    [normalizedSlug, currentTenantId],
   );
 
   if (rows.length) {
@@ -388,9 +389,10 @@ async function route(request, method, segments) {
     const { searchParams } = new URL(request.url);
 
     const slug = searchParams.get("slug") || "";
+    const currentTenantId = searchParams.get("tenantId") || null;
 
     try {
-      const result = await checkSlug(db, slug);
+      const result = await checkSlug(db, slug, currentTenantId);
 
       return json(result);
     } catch (error) {
@@ -1051,8 +1053,8 @@ async function route(request, method, segments) {
       return err("Name is required", 400);
     }
 
-    if (phone !== undefined && phone && phone.length !== 10) {
-      return err("Phone number must be 10 digits", 400);
+    if (phone !== undefined && phone.length !== 10) {
+      return err("Personal phone must be 10 digits", 400);
     }
 
     const setParts = [];
@@ -1119,6 +1121,16 @@ async function route(request, method, segments) {
 
     const body = await request.json();
 
+    if (Object.prototype.hasOwnProperty.call(body, "slug")) {
+      const slugCheck = await checkSlug(db, body.slug, user.tenantId);
+
+      if (!slugCheck.available) {
+        return err(slugCheck.error || "Storefront name is not available", 409);
+      }
+
+      body.slug = slugCheck.slug;
+    }
+
     const updateBody = {
       ...body,
     };
@@ -1130,6 +1142,7 @@ async function route(request, method, segments) {
     }
 
     const allowed = [
+      "slug",
       "name",
       "tagline",
       "logo",

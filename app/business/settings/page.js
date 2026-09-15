@@ -18,6 +18,8 @@ export default function BusinessSettings() {
 
   const [savingBusiness, setSavingBusiness] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [slugChecking, setSlugChecking] = useState(false);
+  const [slugAvailable, setSlugAvailable] = useState(null);
 
   const [activeTab, setActiveTab] = useState("business");
 
@@ -50,6 +52,7 @@ export default function BusinessSettings() {
 
         setT(data.tenant || null);
         setUser(data.user || null);
+        setSlugAvailable(true);
       } catch (error) {
         console.error("Load settings error:", error);
 
@@ -94,6 +97,43 @@ export default function BusinessSettings() {
       ...(prev || {}),
       [key]: value,
     }));
+  };
+
+  const checkStorefrontSlug = async () => {
+    const slug = String(t?.slug || "").trim();
+
+    if (!slug) {
+      setSlugAvailable(false);
+      toast.error("Storefront name is required");
+      return false;
+    }
+
+    setSlugChecking(true);
+
+    try {
+      const params = new URLSearchParams({
+        slug,
+        tenantId: t?.id || "",
+      });
+      const response = await fetch(`/api/check-slug?${params.toString()}`);
+      const data = await response.json().catch(() => ({}));
+
+      setSlugAvailable(response.ok && data.available === true);
+
+      if (!response.ok || !data.available) {
+        toast.error(data.error || "Storefront name is not available");
+        return false;
+      }
+
+      toast.success("Storefront name is available");
+      return true;
+    } catch (error) {
+      setSlugAvailable(false);
+      toast.error("Unable to check storefront name");
+      return false;
+    } finally {
+      setSlugChecking(false);
+    }
   };
 
   // =========================================================
@@ -306,12 +346,16 @@ export default function BusinessSettings() {
       return false;
     }
 
-    if (user.phone?.trim()) {
-      if (!/^\d{10}$/.test(user.phone.trim())) {
-        toast.error("Personal phone must contain exactly 10 digits");
-        setActiveTab("profile");
-        return false;
-      }
+    if (!user.phone?.trim()) {
+      toast.error("Personal phone is required");
+      setActiveTab("profile");
+      return false;
+    }
+
+    if (!/^\d{10}$/.test(user.phone.trim())) {
+      toast.error("Personal phone must contain exactly 10 digits");
+      setActiveTab("profile");
+      return false;
     }
 
     return true;
@@ -330,6 +374,11 @@ export default function BusinessSettings() {
       return;
     }
 
+    if (!(await checkStorefrontSlug())) {
+      setActiveTab("store");
+      return;
+    }
+
     try {
       setSavingBusiness(true);
 
@@ -342,6 +391,7 @@ export default function BusinessSettings() {
 
       // Only tenant/business fields are sent here.
       const businessData = {
+        slug: t.slug?.trim() || "",
         name: t.name?.trim() || "",
         tagline: t.tagline?.trim() || "",
 
@@ -640,6 +690,10 @@ export default function BusinessSettings() {
 
                     if (value.length <= 10) {
                       setBusinessField("whatsappNumber", value);
+
+                      if (t.phone === t.whatsappNumber) {
+                        setBusinessField("phone", value);
+                      }
                     }
                   }}
                   placeholder="9812345678"
@@ -662,7 +716,7 @@ export default function BusinessSettings() {
                 <Input
                   type="tel"
                   maxLength={10}
-                  disabled={isBusy}
+                  disabled={isBusy || t.phone === t.whatsappNumber}
                   value={t.phone || ""}
                   onChange={(e) => {
                     const value = e.target.value.replace(/\D/g, "");
@@ -678,6 +732,22 @@ export default function BusinessSettings() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   Customer-facing business phone.
                 </p>
+
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={t.phone === t.whatsappNumber}
+                    disabled={isBusy || !t.whatsappNumber}
+                    onChange={(event) => {
+                      if (event.target.checked) {
+                        setBusinessField("phone", t.whatsappNumber);
+                      } else {
+                        setBusinessField("phone", "");
+                      }
+                    }}
+                  />
+                  Business phone is same as WhatsApp number
+                </label>
               </div>
 
               {/* BUSINESS EMAIL */}
@@ -870,6 +940,56 @@ export default function BusinessSettings() {
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {/* STOREFRONT SLUG */}
+
+              <div className="md:col-span-2">
+                <Label>
+                  Storefront name
+                  <Required />
+                </Label>
+
+                <div className="mt-1.5 flex gap-2">
+                  <Input
+                    value={t.slug || ""}
+                    maxLength={40}
+                    disabled={isBusy}
+                    onChange={(e) => {
+                      const value = e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9-]/g, "")
+                        .replace(/-+/g, "-")
+                        .replace(/^-|-$/g, "");
+                      setBusinessField("slug", value);
+                      setSlugAvailable(null);
+                    }}
+                    placeholder="your-store-name"
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isBusy || slugChecking || !t.slug?.trim()}
+                    onClick={checkStorefrontSlug}
+                  >
+                    {slugChecking ? "Checking..." : "Check availability"}
+                  </Button>
+                </div>
+
+                {slugAvailable === true && (
+                  <p className="mt-1 text-xs text-emerald-600">
+                    Storefront name is available.
+                  </p>
+                )}
+                {slugAvailable === false && (
+                  <p className="mt-1 text-xs text-red-600">
+                    Storefront name is not available.
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Lowercase letters, numbers and hyphens only.
+                </p>
+              </div>
+
               {/* PRIMARY COLOR */}
 
               <div>
@@ -980,30 +1100,6 @@ export default function BusinessSettings() {
                 />
               </div>
 
-              {/* PREP TIME */}
-
-              <div>
-                <Label>Prep time (mins)</Label>
-
-                <Input
-                  type="number"
-                  min={0}
-                  max={999}
-                  value={t.prepTimeMins ?? 0}
-                  disabled={isBusy}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
-
-                    if (value < 0 || value > 999) {
-                      return;
-                    }
-
-                    setBusinessField("prepTimeMins", value);
-                  }}
-                  className="mt-1.5"
-                />
-              </div>
-
               {/* OPENING */}
 
               <div>
@@ -1046,6 +1142,30 @@ export default function BusinessSettings() {
                       close: e.target.value,
                     })
                   }
+                  className="mt-1.5"
+                />
+              </div>
+
+              {/* Avg time for preparation and service */}
+
+              <div>
+                <Label>Avg time (mins)</Label>
+
+                <Input
+                  type="number"
+                  min={0}
+                  max={999}
+                  value={t.prepTimeMins ?? 0}
+                  disabled={isBusy}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+
+                    if (value < 0 || value > 999) {
+                      return;
+                    }
+
+                    setBusinessField("prepTimeMins", value);
+                  }}
                   className="mt-1.5"
                 />
               </div>
@@ -1110,7 +1230,10 @@ export default function BusinessSettings() {
                 {/* PERSONAL PHONE */}
 
                 <div>
-                  <Label>Personal phone</Label>
+                  <Label>
+                    Personal phone
+                    <Required />
+                  </Label>
 
                   <Input
                     type="tel"
@@ -1129,7 +1252,7 @@ export default function BusinessSettings() {
                   />
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Optional. 10 digits only.
+                    Your personal contact number. 10 digits only.
                   </p>
                 </div>
               </div>
