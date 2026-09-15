@@ -493,7 +493,7 @@ export default function ClassicTemplate({
                     }
                   >
                     <span className="flex items-center gap-3">
-                      <span className="text-lg">🍽️</span>
+                      <span className="text-lg">{isSalon ? "✂️" : "🍽️"}</span>
                       <span>All categories</span>
                     </span>
 
