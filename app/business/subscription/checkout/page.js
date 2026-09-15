@@ -24,6 +24,11 @@ export default function CheckoutPage() {
   const [success, setSuccess] = useState("");
 
   const [upiTransactionId, setUpiTransactionId] = useState("");
+  const [paymentScreenshot, setPaymentScreenshot] = useState("");
+  const [paymentScreenshotName, setPaymentScreenshotName] = useState("");
+  const [referralCode, setReferralCode] = useState("");
+  const [referral, setReferral] = useState(null);
+  const [referralLoading, setReferralLoading] = useState(false);
 
   const [upiQrCode, setUpiQrCode] = useState("");
 
@@ -38,7 +43,7 @@ export default function CheckoutPage() {
         const upiUrl =
           `upi://pay?pa=${encodeURIComponent(indocia_UPI_ID)}` +
           `&pn=${encodeURIComponent(indocia_UPI_NAME || "Indocia")}` +
-          `&am=${encodeURIComponent(plan.price)}` +
+          `&am=${encodeURIComponent(referral?.amount ?? plan.price)}` +
           `&cu=INR`;
 
         const qr = await QRCode.toDataURL(upiUrl, {
@@ -55,7 +60,7 @@ export default function CheckoutPage() {
     }
 
     generateUpiQr();
-  }, [indocia_UPI_ID, indocia_UPI_NAME, plan?.price]);
+  }, [indocia_UPI_ID, indocia_UPI_NAME, plan?.price, referral?.amount]);
 
   /* =========================================================
      LOAD SELECTED PLAN
@@ -156,11 +161,8 @@ export default function CheckoutPage() {
 
       const isFreePlan = price <= 0;
 
-      /*
-       * UTR is required ONLY for paid plans.
-       */
-      if (!isFreePlan && !upiTransactionId.trim()) {
-        setError("Please enter your UPI transaction ID / UTR.");
+      if (!isFreePlan && !upiTransactionId.trim() && !paymentScreenshot) {
+        setError("Add a UTR / transaction ID or upload payment evidence.");
         return;
       }
 
@@ -188,6 +190,8 @@ export default function CheckoutPage() {
             ? {}
             : {
                 upiTransactionId: upiTransactionId.trim(),
+                referralCode: referralCode.trim(),
+                paymentScreenshot,
               }),
         }),
       });
@@ -218,6 +222,74 @@ export default function CheckoutPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function applyReferralCode() {
+    const code = referralCode.trim();
+
+    if (!code) {
+      setReferral(null);
+      return;
+    }
+
+    try {
+      setReferralLoading(true);
+      setError("");
+
+      const response = await fetch(
+        `/api/business/subscription?action=validate-referral&planId=${encodeURIComponent(planId)}&code=${encodeURIComponent(code)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("indocia-token")}`,
+          },
+          cache: "no-store",
+        },
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.error || "Invalid referral code.");
+      }
+
+      setReferral(data.discount);
+    } catch (err) {
+      setReferral(null);
+      setError(err?.message || "Unable to apply referral code.");
+    } finally {
+      setReferralLoading(false);
+    }
+  }
+
+  function handlePaymentScreenshot(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please upload a payment screenshot image.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Payment evidence must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      setPaymentScreenshot(String(reader.result || ""));
+      setPaymentScreenshotName(file.name);
+      setError("");
+    };
+
+    reader.onerror = () => {
+      setError("Unable to read the payment screenshot.");
+    };
+
+    reader.readAsDataURL(file);
   }
 
   /* =========================================================
@@ -294,6 +366,8 @@ export default function CheckoutPage() {
 
   const durationDays =
     Number(plan.durationDays || 0) > 0 ? Number(plan.durationDays) : 365;
+
+  const payableAmount = referral?.amount ?? price;
 
   /* =========================================================
      UI
@@ -413,8 +487,47 @@ export default function CheckoutPage() {
             <>
               <div className="rounded-xl border bg-muted/30 p-5">
                 <p className="text-sm font-medium">
-                  Pay ₹{price.toLocaleString("en-IN")} using UPI
+                  Pay ₹{payableAmount.toLocaleString("en-IN")} using UPI
                 </p>
+
+                <div className="mt-4 space-y-2">
+                  <label
+                    htmlFor="referral-code"
+                    className="text-sm font-medium"
+                  >
+                    Referral code
+                  </label>
+
+                  <div className="flex gap-2">
+                    <input
+                      id="referral-code"
+                      value={referralCode}
+                      onChange={(event) => {
+                        setReferralCode(event.target.value.toUpperCase());
+                        setReferral(null);
+                      }}
+                      placeholder="Enter code"
+                      className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={applyReferralCode}
+                      disabled={referralLoading}
+                      className="rounded-md bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
+                    >
+                      {referralLoading ? "Checking..." : "Apply"}
+                    </button>
+                  </div>
+
+                  {referral && (
+                    <p className="text-sm font-medium text-green-600">
+                      Discount applied: ₹
+                      {Number(referral.discountAmount).toLocaleString("en-IN")}.
+                      Pay ₹{Number(referral.amount).toLocaleString("en-IN")}.
+                    </p>
+                  )}
+                </div>
 
                 {/* UPI QR CODE */}
 
@@ -429,7 +542,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <p className="mt-3 text-center text-sm font-medium">
-                      Scan to pay ₹{price.toLocaleString("en-IN")}
+                      Scan to pay ₹{payableAmount.toLocaleString("en-IN")}
                     </p>
 
                     <p className="mt-1 text-center text-xs text-muted-foreground">
@@ -438,41 +551,32 @@ export default function CheckoutPage() {
                   </div>
                 )}
 
-                {/* UPI DETAILS */}
-
-                <div className="mt-5 rounded-lg bg-background p-4">
-                  <p className="text-xs text-muted-foreground">UPI ID</p>
-
-                  <div className="mt-1 flex items-center justify-between gap-3">
-                    <strong className="break-all text-lg">
-                      {indocia_UPI_ID || "UPI ID not configured"}
-                    </strong>
-
-                    {indocia_UPI_ID && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(indocia_UPI_ID);
-                        }}
-                        className="shrink-0 rounded-lg border p-2 hover:bg-muted"
-                        title="Copy UPI ID"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-
-                  {indocia_UPI_NAME && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {indocia_UPI_NAME}
-                    </p>
-                  )}
-                </div>
-
                 <p className="mt-4 text-xs text-muted-foreground">
-                  Scan the QR code or pay using the UPI ID above. After
-                  completing the payment, enter the UTR / transaction ID below.
-                  Your payment will be manually verified.
+                  After completing the payment, add the UTR / transaction ID or
+                  upload a payment screenshot. Your payment will be manually
+                  verified.
+                </p>
+              </div>
+
+              {/* PAYMENT EVIDENCE */}
+
+              <div className="mt-5">
+                <label className="mb-2 block text-sm font-medium">
+                  Payment evidence
+                </label>
+
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePaymentScreenshot}
+                  className="block w-full rounded-xl border bg-background px-4 py-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm"
+                />
+
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Upload a screenshot of the successful payment, up to 5 MB.
+                  {paymentScreenshotName
+                    ? ` Selected: ${paymentScreenshotName}`
+                    : ""}
                 </p>
               </div>
 
@@ -480,7 +584,10 @@ export default function CheckoutPage() {
 
               <div className="mt-5">
                 <label className="mb-2 block text-sm font-medium">
-                  UPI Transaction ID / UTR
+                  UPI Transaction ID / UTR{" "}
+                  <span className="text-muted-foreground">
+                    (optional if screenshot is uploaded)
+                  </span>
                 </label>
 
                 <input

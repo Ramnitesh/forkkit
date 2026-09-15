@@ -1912,7 +1912,19 @@ async function route(request, method, segments) {
           )
         THEN sp.name
         ELSE 'Starter'
-      END AS "planName"
+      END AS "planName",
+
+      CASE
+        WHEN s.status = 'active'
+          AND sp.active = TRUE
+          AND (
+            s."expiresAt" IS NULL
+            OR s."expiresAt"::timestamptz > NOW()
+          )
+          AND COALESCE(sp.price, 0) > 0
+        THEN TRUE
+        ELSE FALSE
+      END AS "isPaidPlan"
 
     FROM tenants t
 

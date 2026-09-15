@@ -30,10 +30,6 @@ import {
   Loader2,
   Crown,
   ArrowUpRight,
-  Clock3,
-  Gem,
-  Heart,
-  UserRound,
 } from "lucide-react";
 
 import { toast } from "sonner";

@@ -615,6 +615,25 @@ export async function GET(request) {
       });
     }
 
+    if (action === "referral-codes") {
+      const result = await db.query(`
+        SELECT
+          id,
+          code,
+          "discountType" AS "discountType",
+          "discountValue" AS "discountValue",
+          "maxUses" AS "maxUses",
+          "usedCount" AS "usedCount",
+          active,
+          "expiresAt" AS "expiresAt",
+          "createdAt" AS "createdAt"
+        FROM referral_codes
+        ORDER BY "createdAt" DESC
+      `);
+
+      return json({ referralCodes: result.rows });
+    }
+
     /* =====================================================
        TENANTS
     ===================================================== */
@@ -1530,6 +1549,100 @@ export async function POST(request) {
         },
         201,
       );
+    }
+
+    if (action === "create-referral-code") {
+      const {
+        code,
+        discountType = "percent",
+        discountValue,
+        maxUses,
+        expiresAt,
+        active = true,
+      } = body;
+      const normalizedCode = String(code || "")
+        .trim()
+        .toUpperCase();
+      const numericValue = Number(discountValue);
+      const numericMaxUses =
+        maxUses === "" || maxUses === null || maxUses === undefined
+          ? null
+          : Number(maxUses);
+
+      if (!/^[A-Z0-9_-]{3,40}$/.test(normalizedCode)) {
+        return json(
+          { error: "Code must be 3-40 letters, numbers, _ or -." },
+          400,
+        );
+      }
+
+      if (!["percent", "fixed"].includes(discountType)) {
+        return json({ error: "Discount type must be percent or fixed." }, 400);
+      }
+
+      if (
+        !Number.isFinite(numericValue) ||
+        numericValue <= 0 ||
+        (discountType === "percent" && numericValue > 100)
+      ) {
+        return json({ error: "Invalid discount value." }, 400);
+      }
+
+      if (
+        numericMaxUses !== null &&
+        (!Number.isInteger(numericMaxUses) || numericMaxUses < 1)
+      ) {
+        return json(
+          { error: "Max uses must be a positive whole number." },
+          400,
+        );
+      }
+
+      try {
+        const result = await db.query(
+          `
+            INSERT INTO referral_codes (
+              id, code, "discountType", "discountValue", "maxUses", active, "expiresAt", "createdAt"
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW()::text)
+            RETURNING *
+          `,
+          [
+            crypto.randomUUID(),
+            normalizedCode,
+            discountType,
+            numericValue,
+            numericMaxUses,
+            active !== false,
+            expiresAt || null,
+          ],
+        );
+
+        return json({ success: true, referralCode: result.rows[0] }, 201);
+      } catch (error) {
+        if (error?.code === "23505") {
+          return json({ error: "Referral code already exists." }, 400);
+        }
+
+        throw error;
+      }
+    }
+
+    if (action === "toggle-referral-code") {
+      const result = await db.query(
+        `
+          UPDATE referral_codes
+          SET active = $1
+          WHERE id = $2
+          RETURNING *
+        `,
+        [body.active === true, body.id],
+      );
+
+      if (!result.rows[0])
+        return json({ error: "Referral code not found." }, 404);
+
+      return json({ success: true, referralCode: result.rows[0] });
     }
 
     /* =====================================================

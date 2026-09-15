@@ -8,6 +8,7 @@ import {
   Users,
   CreditCard,
   Package,
+  TicketPercent,
   FileSpreadsheet,
   LogOut,
   Menu,
@@ -45,6 +46,12 @@ const menu = [
     href: "/platform/plans",
     icon: Package,
     match: (pathname) => pathname.startsWith("/platform/plans"),
+  },
+  {
+    label: "Referral Codes",
+    href: "/platform/referrals",
+    icon: TicketPercent,
+    match: (pathname) => pathname.startsWith("/platform/referrals"),
   },
   {
     label: "Bulk Data",

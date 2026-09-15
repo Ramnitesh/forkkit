@@ -13,6 +13,7 @@ import {
   Star,
   Facebook,
   ChevronRight,
+  Heart,
   Truck,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";

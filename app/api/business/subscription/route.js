@@ -296,6 +296,51 @@ async function getPlan(planId) {
   return result.rows[0] || null;
 }
 
+async function getReferralDiscount(code, planPrice, db = getDb()) {
+  const normalizedCode = String(code || "")
+    .trim()
+    .toUpperCase();
+
+  if (!normalizedCode) return null;
+
+  const result = await db.query(
+    `
+      SELECT
+        code,
+        "discountType" AS "discountType",
+        "discountValue" AS "discountValue",
+        "maxUses" AS "maxUses",
+        "usedCount" AS "usedCount",
+        "expiresAt" AS "expiresAt"
+      FROM referral_codes
+      WHERE code = $1
+        AND active = true
+        AND ("expiresAt" IS NULL OR "expiresAt"::timestamptz > NOW())
+        AND ("maxUses" IS NULL OR "usedCount" < "maxUses")
+      LIMIT 1
+    `,
+    [normalizedCode],
+  );
+
+  const referral = result.rows[0];
+  if (!referral) return null;
+
+  const baseAmount = Number(planPrice || 0);
+  const value = Number(referral.discountValue || 0);
+  const discountAmount =
+    referral.discountType === "fixed"
+      ? Math.min(value, baseAmount)
+      : Math.min(baseAmount, (baseAmount * Math.min(value, 100)) / 100);
+
+  return {
+    code: referral.code,
+    discountType: referral.discountType,
+    discountValue: value,
+    discountAmount: Math.round(discountAmount * 100) / 100,
+    amount: Math.max(0, Math.round((baseAmount - discountAmount) * 100) / 100),
+  };
+}
+
 /* =========================================================
    ACTIVATE PLAN
 ========================================================= */
@@ -442,6 +487,24 @@ export async function GET(request) {
       });
     }
 
+    if (action === "validate-referral") {
+      const code = url.searchParams.get("code");
+      const planId = url.searchParams.get("planId");
+      const plan = await getPlan(planId);
+
+      if (!plan || !plan.active) {
+        return json({ error: "Subscription plan not found." }, 404);
+      }
+
+      const discount = await getReferralDiscount(code, plan.price);
+
+      if (!discount) {
+        return json({ error: "Invalid or expired referral code." }, 400);
+      }
+
+      return json({ planPrice: Number(plan.price), discount });
+    }
+
     /* =====================================================
        UNKNOWN ACTION
     ===================================================== */
@@ -504,6 +567,7 @@ export async function POST(request) {
       upiTransactionId,
       paymentScreenshot,
       paymentRequestId,
+      referralCode,
     } = body;
 
     if (!action) {
@@ -649,10 +713,15 @@ export async function POST(request) {
          PAID PLAN
       =================================================== */
 
-      if (!upiTransactionId || !String(upiTransactionId).trim()) {
+      const cleanPaymentScreenshot =
+        paymentScreenshot && String(paymentScreenshot).trim()
+          ? String(paymentScreenshot).trim()
+          : "";
+
+      if (!String(upiTransactionId || "").trim() && !cleanPaymentScreenshot) {
         return json(
           {
-            error: "UPI transaction ID / UTR is required.",
+            error: "Add a UTR / transaction ID or upload payment evidence.",
           },
           400,
         );
@@ -701,35 +770,36 @@ export async function POST(request) {
          DUPLICATE UTR
       =================================================== */
 
-      const duplicateTransaction = await db.query(
-        `
-            SELECT
-              id,
-              "tenantId" AS "tenantId",
-              "planId" AS "planId",
-              amount,
-              status,
-              "submittedAt" AS "submittedAt"
+      if (cleanTransactionId) {
+        const duplicateTransaction = await db.query(
+          `
+              SELECT
+                id,
+                "tenantId" AS "tenantId",
+                "planId" AS "planId",
+                amount,
+                status,
+                "submittedAt" AS "submittedAt"
 
-            FROM subscription_payment_requests
+              FROM subscription_payment_requests
 
-            WHERE LOWER("upiTransactionId") =
-                  LOWER($1)
+              WHERE LOWER("upiTransactionId") = LOWER($1)
 
-            LIMIT 1
-          `,
-        [cleanTransactionId],
-      );
-
-      if (duplicateTransaction.rows[0]) {
-        return json(
-          {
-            error: "This UPI transaction ID has already been submitted.",
-
-            paymentRequest: duplicateTransaction.rows[0],
-          },
-          400,
+              LIMIT 1
+            `,
+          [cleanTransactionId],
         );
+
+        if (duplicateTransaction.rows[0]) {
+          return json(
+            {
+              error: "This UPI transaction ID has already been submitted.",
+
+              paymentRequest: duplicateTransaction.rows[0],
+            },
+            400,
+          );
+        }
       }
 
       /* ===================================================
@@ -747,14 +817,21 @@ export async function POST(request) {
         );
       }
 
+      const referral = referralCode
+        ? await getReferralDiscount(referralCode, amount, db)
+        : null;
+
+      if (referralCode && !referral) {
+        return json({ error: "Invalid or expired referral code." }, 400);
+      }
+
+      const finalAmount = referral?.amount ?? amount;
+
       /* ===================================================
          PAYMENT SCREENSHOT
       =================================================== */
 
-      const screenshot =
-        paymentScreenshot && String(paymentScreenshot).trim()
-          ? String(paymentScreenshot).trim()
-          : null;
+      const screenshot = cleanPaymentScreenshot || null;
 
       /* ===================================================
          CREATE PAYMENT REQUEST
@@ -771,6 +848,8 @@ export async function POST(request) {
             "tenantId",
             "planId",
             amount,
+            "referralCode",
+            "discountAmount",
             "upiTransactionId",
             "paymentScreenshot",
             status,
@@ -787,9 +866,11 @@ export async function POST(request) {
             $4,
             $5,
             $6,
+            $7,
+            $8,
             'pending',
             NULL,
-            $7,
+            $9,
             NULL,
             NULL
           )
@@ -810,12 +891,21 @@ export async function POST(request) {
           paymentRequestIdValue,
           tenantId,
           plan.id,
-          amount,
+          finalAmount,
+          referral?.code || null,
+          referral?.discountAmount || 0,
           cleanTransactionId,
           screenshot,
           submittedAt,
         ],
       );
+
+      if (referral) {
+        await db.query(
+          `UPDATE referral_codes SET "usedCount" = "usedCount" + 1 WHERE code = $1`,
+          [referral.code],
+        );
+      }
 
       return json(
         {
@@ -829,6 +919,8 @@ export async function POST(request) {
 
             planName: plan.name,
             planSlug: plan.slug,
+            originalAmount: amount,
+            discountAmount: referral?.discountAmount || 0,
           },
         },
         201,

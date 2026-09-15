@@ -856,7 +856,7 @@ export default function DownloadMenuQR({ storefrontUrl, tenant }) {
       >
         <Download className="mr-2 h-4 w-4" />
 
-        {loading ? "Generating..." : "Download Menu QR"}
+        {loading ? "Generating..." : "Download QR"}
       </Button>
     </div>
   );
