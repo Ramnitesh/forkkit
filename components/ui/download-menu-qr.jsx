@@ -223,7 +223,7 @@ const drawStyledQRCode = ({
    GENERATE MENU POSTER
 ========================================================= */
 
-const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
+const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
   const canvas = document.createElement("canvas");
 
   const ctx = canvas.getContext("2d");
@@ -237,7 +237,10 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   ------------------------------------------------------- */
 
   const W = 1080;
-  const H = 1080;
+
+  // Review poster is slightly taller than menu poster
+  // to accommodate the review content.
+  const H = purpose === "review" ? 1250 : 1200;
 
   canvas.width = W;
   canvas.height = H;
@@ -252,7 +255,219 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
   const backgroundColor = tenant?.backgroundColor || "#FFFFFF";
 
-  const qrColor = primaryColor;
+  /*
+   * Review QR = ALWAYS BLACK
+   *
+   * Normal menu QR = tenant primary color
+   */
+  const qrColor = purpose === "review" ? "#000000" : primaryColor;
+
+  /* =======================================================
+     GOOGLE REVIEW POSTER
+  ======================================================= */
+
+  if (purpose === "review") {
+    const reviewW = 1080;
+    const reviewH = 1250;
+
+    canvas.width = reviewW;
+    canvas.height = reviewH;
+
+    const centerX = reviewW / 2;
+
+    /* =======================================================
+     BACKGROUND
+  ======================================================= */
+
+    ctx.fillStyle = "#efefef";
+    ctx.fillRect(0, 0, reviewW, reviewH);
+
+    /* =======================================================
+     CARD
+  ======================================================= */
+
+    const cardX = 70;
+    const cardY = 70;
+    const cardW = reviewW - cardX * 2;
+    const cardH = reviewH - 120;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#d9d9d9";
+    ctx.lineWidth = 6;
+
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 42);
+
+    ctx.fill();
+    ctx.stroke();
+
+    /* =======================================================
+     QR CODE
+
+     IMPORTANT:
+     Use NORMAL SQUARE QR modules.
+     Do NOT use drawStyledQRCode().
+  ======================================================= */
+
+    const qrSize = 560;
+    const qrX = centerX - qrSize / 2;
+    const qrY = 150;
+
+    // White quiet zone
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(qrX - 25, qrY - 25, qrSize + 50, qrSize + 50);
+
+    const qr = QRCode.create(storefrontUrl, {
+      errorCorrectionLevel: "H",
+    });
+
+    const moduleCount = qr.modules.size;
+    const modules = qr.modules.data;
+
+    // Keep modules perfectly square
+    const cellSize = qrSize / moduleCount;
+
+    ctx.fillStyle = "#222222";
+
+    for (let row = 0; row < moduleCount; row++) {
+      for (let col = 0; col < moduleCount; col++) {
+        const index = row * moduleCount + col;
+
+        if (!modules[index]) continue;
+
+        const x = Math.round(qrX + col * cellSize);
+        const y = Math.round(qrY + row * cellSize);
+
+        const nextX = Math.round(qrX + (col + 1) * cellSize);
+
+        const nextY = Math.round(qrY + (row + 1) * cellSize);
+
+        // EXACT SQUARE MODULE
+        ctx.fillRect(x, y, nextX - x, nextY - y);
+      }
+    }
+
+    /* =======================================================
+     STARS
+  ======================================================= */
+
+    const star = (cx, cy, outer, inner) => {
+      ctx.beginPath();
+
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI / 5) * i - Math.PI / 2;
+
+        const radius = i % 2 === 0 ? outer : inner;
+
+        const x = cx + Math.cos(angle) * radius;
+
+        const y = cy + Math.sin(angle) * radius;
+
+        if (i === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    ctx.fillStyle = "#f6b700";
+
+    const starY = 755;
+
+    [-240, -120, 0, 120, 240].forEach((offset) => {
+      star(centerX + offset, starY, 38, 19);
+    });
+
+    /* =======================================================
+     TEXT
+  ======================================================= */
+
+    ctx.fillStyle = "#1a1a1a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.font = "italic 44px Georgia";
+
+    ctx.fillText("Scan to review us on", centerX, 825);
+
+    /* =======================================================
+     GOOGLE
+  ======================================================= */
+
+    const googleFontSize = 145;
+
+    ctx.font = `900 ${googleFontSize}px Arial`;
+
+    const googleLetters = [
+      {
+        char: "G",
+        color: "#4285F4",
+      },
+      {
+        char: "o",
+        color: "#EA4335",
+      },
+      {
+        char: "o",
+        color: "#FBBC05",
+      },
+      {
+        char: "g",
+        color: "#4285F4",
+      },
+      {
+        char: "l",
+        color: "#34A853",
+      },
+      {
+        char: "e",
+        color: "#EA4335",
+      },
+    ];
+
+    const letterSpacing = 4;
+
+    const letterWidths = googleLetters.map(
+      ({ char }) => ctx.measureText(char).width,
+    );
+
+    const totalGoogleWidth =
+      letterWidths.reduce((sum, width) => sum + width, 0) +
+      letterSpacing * (googleLetters.length - 1);
+
+    let currentX = centerX - totalGoogleWidth / 2;
+
+    ctx.textAlign = "left";
+
+    googleLetters.forEach(({ char, color }, index) => {
+      ctx.fillStyle = color;
+
+      ctx.fillText(char, currentX, 935);
+
+      currentX += letterWidths[index] + letterSpacing;
+    });
+
+    /* =======================================================
+     FOOTER
+  ======================================================= */
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#5d5d5d";
+
+    ctx.font = "italic 32px Georgia";
+
+    ctx.fillText("Thank you for your feedback ❤️", centerX, 1080);
+
+    return canvas.toDataURL("image/png");
+  }
+
+  /* =======================================================
+     NORMAL MENU POSTER
+  ======================================================= */
 
   /* -------------------------------------------------------
      Background
@@ -351,14 +566,21 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   };
 
   sparkle(150, 710, 20);
+
   sparkle(930, 710, 18);
+
   sparkle(250, 1010, 12);
 
   /* =======================================================
      QR CODE
   ======================================================= */
 
-  const qrSize = 640;
+  /*
+   * Reduced from 640 to 600
+   * to reduce vertical empty space.
+   */
+
+  const qrSize = 600;
 
   const qrX = (W - qrSize) / 2;
 
@@ -403,16 +625,14 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
     ctx.beginPath();
 
-    /*
-     * Horizontal
-     */
+    /* Horizontal */
+
     ctx.moveTo(x, y);
 
     ctx.lineTo(x + cornerSize * horizontalDirection, y);
 
-    /*
-     * Vertical
-     */
+    /* Vertical */
+
     ctx.moveTo(x, y);
 
     ctx.lineTo(x, y + cornerSize * verticalDirection);
@@ -421,15 +641,19 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   };
 
   /* Top Left */
+
   drawCorner(frameX + 5, frameY + 5, 1, 1);
 
   /* Top Right */
+
   drawCorner(frameX + frameSize - 5, frameY + 5, -1, 1);
 
   /* Bottom Left */
+
   drawCorner(frameX + 5, frameY + frameSize - 5, 1, -1);
 
   /* Bottom Right */
+
   drawCorner(frameX + frameSize - 5, frameY + frameSize - 5, -1, -1);
 
   /* =======================================================
@@ -440,31 +664,12 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
   const centerY = qrY + qrSize / 2;
 
-  /*
-   * Actual blue logo diameter.
-   */
   const logoSize = 130;
 
   const logoRadius = logoSize / 2;
 
-  /*
-   * White safety gap around the logo.
-   *
-   * Increase this if you want even more separation.
-   */
   const logoGap = 14;
 
-  /*
-   * QR dots have a radius of roughly:
-   *
-   * cellSize * 0.43
-   *
-   * We add an additional safety margin so
-   * the dots cannot visually touch the logo.
-   *
-   * The QR module count is usually around 29-41,
-   * so this gives us a comfortable gap.
-   */
   const estimatedCellSize = qrSize / (41 + 8);
 
   const dotSafety = estimatedCellSize * 0.5;
@@ -477,16 +682,19 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
   drawStyledQRCode({
     ctx,
+
     value: storefrontUrl,
+
     x: qrX,
+
     y: qrY,
+
     size: qrSize,
-    color: qrColor,
+
+    color: primaryColor,
+
     background: "#FFFFFF",
 
-    /*
-     * Reserve circular area for logo.
-     */
     centerLogo: {
       x: centerX,
       y: centerY,
@@ -498,13 +706,6 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
      CENTER LOGO WHITE BUFFER
   ======================================================= */
 
-  /*
-   * This is important.
-   *
-   * We draw a white circle slightly larger than
-   * the actual logo. This guarantees a clean
-   * white separation between QR dots and logo.
-   */
   const whiteBufferRadius = logoRadius + logoGap;
 
   ctx.fillStyle = "#FFFFFF";
@@ -528,7 +729,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   ctx.fill();
 
   /* =======================================================
-     TENANT LOGO / NAME
+     TENANT LOGO
   ======================================================= */
 
   let logoLoaded = false;
@@ -540,6 +741,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
       /*
        * Must be set BEFORE src.
        */
+
       logoImage.crossOrigin = "anonymous";
 
       await new Promise((resolve, reject) => {
@@ -568,9 +770,10 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
       const logoY = centerY - drawHeight / 2;
 
       /*
-       * Clip the tenant image into the
-       * circular center logo.
+       * Clip tenant image
+       * into circular logo.
        */
+
       ctx.save();
 
       ctx.beginPath();
@@ -634,8 +837,13 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
   const slug = tenant?.slug;
 
+  /*
+   * QR frame ends around 890.
+   * Keep slug close to it.
+   */
+
   if (slug) {
-    ctx.fillStyle = primaryColor;
+    ctx.fillStyle = backgroundColor;
 
     ctx.font = "bold 38px Arial";
 
@@ -643,7 +851,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
     ctx.textBaseline = "top";
 
-    ctx.fillText(`/${slug}`, W / 2, 910);
+    ctx.fillText(`/${slug}`, W / 2, 900);
   }
 
   /* =======================================================
@@ -653,7 +861,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
   const storeName = tenant?.name;
 
   if (storeName) {
-    ctx.fillStyle = primaryColor;
+    ctx.fillStyle = backgroundColor;
 
     ctx.font = "bold 32px Arial";
 
@@ -661,7 +869,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
     ctx.textBaseline = "top";
 
-    ctx.fillText(storeName, W / 2, 955);
+    ctx.fillText(storeName, W / 2, 950);
   }
 
   /* =======================================================
@@ -676,15 +884,11 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
 
   ctx.font = "bold 28px Arial";
 
-  ctx.fillText(
-    storefrontUrl?.replace(/^https?:\/\/?/, "") || "Menu",
-    W / 2,
-    990,
-  );
+  ctx.fillText("Scan to explore our menu", W / 2, 1010);
 
   ctx.font = "20px Arial";
 
-  ctx.fillText("Fresh • Delicious • Made with ❤️", W / 2, 1030);
+  ctx.fillText("Fresh • Delicious • Made with ❤️", W / 2, 1050);
 
   /* =======================================================
      RETURN PNG
@@ -697,7 +901,11 @@ const generateMenuPoster = async ({ storefrontUrl, tenant }) => {
    COMPONENT
 ========================================================= */
 
-export default function DownloadMenuQR({ storefrontUrl, tenant }) {
+export default function DownloadMenuQR({
+  storefrontUrl,
+  tenant,
+  purpose = "menu",
+}) {
   const [posterUrl, setPosterUrl] = useState("");
 
   const [loading, setLoading] = useState(false);
@@ -722,6 +930,7 @@ export default function DownloadMenuQR({ storefrontUrl, tenant }) {
         const result = await generateMenuPoster({
           storefrontUrl,
           tenant,
+          purpose,
         });
 
         if (!cancelled) {
@@ -745,7 +954,7 @@ export default function DownloadMenuQR({ storefrontUrl, tenant }) {
     return () => {
       cancelled = true;
     };
-  }, [storefrontUrl, tenant]);
+  }, [storefrontUrl, tenant, purpose]);
 
   /* -------------------------------------------------------
      Download
@@ -762,7 +971,7 @@ export default function DownloadMenuQR({ storefrontUrl, tenant }) {
       ? tenant.name.replace(/[^a-z0-9]/gi, "-").toLowerCase()
       : "menu";
 
-    link.download = `${safeName}-menu-qr.png`;
+    link.download = `${safeName}-${purpose === "review" ? "google-review" : "menu"}-qr.png`;
 
     link.href = posterUrl;
 
@@ -814,7 +1023,7 @@ export default function DownloadMenuQR({ storefrontUrl, tenant }) {
           >
             <img
               src={posterUrl}
-              alt={`QR menu for ${tenant?.name || "store"}`}
+              alt={`QR ${purpose === "review" ? "for Google reviews" : "menu"} for ${tenant?.name || "store"}`}
               className="
                 block
                 h-auto

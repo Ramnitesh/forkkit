@@ -2305,8 +2305,7 @@ async function route(request, method, segments) {
     const message = lines.join("\n");
 
     const whatsappUrl =
-      `https://wa.me/${tenant.whatsappNumber}` +
-      `?text=${encodeURIComponent(message)}`;
+      `https://wa.me/+91-` + `?text=${encodeURIComponent(message)}`;
 
     return json({
       orderId,

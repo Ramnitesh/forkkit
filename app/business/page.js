@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getTenantUrl } from "@/lib/navigation";
 import { toast } from "sonner";
 
@@ -23,6 +24,7 @@ import {
   Sparkles,
   Crown,
   Megaphone,
+  Star,
 } from "lucide-react";
 
 const DownloadMenuQR = dynamic(
@@ -61,6 +63,11 @@ export default function BusinessDashboard() {
 
   const [tenant, setTenant] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [showGoogleReview, setShowGoogleReview] = useState(false);
+  const [googleReviewUrl, setGoogleReviewUrl] = useState(
+    "https://maps.app.goo.gl/TRa8LcUgQzieY7EfA",
+  );
+  const [generatedGoogleReviewUrl, setGeneratedGoogleReviewUrl] = useState("");
 
   useEffect(() => {
     if (params && params.get("welcome")) {
@@ -266,6 +273,10 @@ ${storefrontUrl}
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setShowGoogleReview(true)}>
+            <Star className="mr-2 h-4 w-4 fill-yellow-400 text-yellow-500" />
+            Google Reviews
+          </Button>
           <Link href="/business/marketing">
             <Button variant="outline">
               <Megaphone className="mr-2 h-4 w-4" />
@@ -281,6 +292,97 @@ ${storefrontUrl}
           </Link>
         </div>
       </div>
+      {/* GOOGLE REVIEW QR POPUP */}
+      {showGoogleReview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setShowGoogleReview(false)}
+        >
+          <div
+            className="relative max-h-[95vh] w-full max-w-md overflow-auto rounded-3xl bg-white p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close */}
+            <button
+              type="button"
+              onClick={() => setShowGoogleReview(false)}
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-500 shadow hover:text-neutral-900"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {/* Header */}
+            <div className="mb-3 pr-10">
+              <h2 className="text-lg font-bold">Get More Google Reviews</h2>
+
+              <p className="text-sm text-muted-foreground">
+                Enter your Google review link to create a QR code for customers.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="google-review-url"
+                className="text-sm font-medium"
+              >
+                Google review link
+              </label>
+              <Input
+                id="google-review-url"
+                type="url"
+                value={googleReviewUrl}
+                onChange={(event) => setGoogleReviewUrl(event.target.value)}
+                placeholder="https://maps.app.goo.gl/..."
+              />
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => {
+                  try {
+                    const url = new URL(googleReviewUrl.trim());
+
+                    if (!/^https?:$/.test(url.protocol)) {
+                      throw new Error("Invalid review URL");
+                    }
+
+                    setGeneratedGoogleReviewUrl(url.toString());
+                  } catch {
+                    toast.error("Enter a valid Google review link");
+                  }
+                }}
+              >
+                Generate review QR
+              </Button>
+            </div>
+
+            {generatedGoogleReviewUrl && (
+              <div className="mt-4">
+                <DownloadMenuQR
+                  storefrontUrl={generatedGoogleReviewUrl}
+                  tenant={tenant}
+                  purpose="review"
+                />
+              </div>
+            )}
+
+            {/* Bottom info */}
+            <div className="mt-4 rounded-xl bg-neutral-50 p-3 text-center">
+              <p className="text-xs text-muted-foreground">
+                Place this QR code at your counter, reception, billing desk, or
+                share it with customers.
+              </p>
+            </div>
+
+            <Button
+              className="mt-3 w-full"
+              variant="outline"
+              onClick={() => setShowGoogleReview(false)}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* =====================================================
           STATS
