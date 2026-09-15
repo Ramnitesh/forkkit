@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -11,33 +11,129 @@ import { toast } from "sonner";
 import { LogIn } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 
+const OTP_LENGTH = 6;
+const OTP_EXPIRY_SECONDS = 60;
+
 export default function BusinessLogin() {
   const router = useRouter();
+
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [phoneLocked, setPhoneLocked] = useState(false);
+
   const [otpPhone, setOtpPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(false);
 
+  const [timeLeft, setTimeLeft] = useState(0);
+
+  const otpRefs = useRef([]);
+
+  // --------------------------------------------------
+  // FORMAT TIMER
+  // --------------------------------------------------
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60)
+      .toString()
+      .padStart(2, "0");
+
+    const secs = (seconds % 60).toString().padStart(2, "0");
+
+    return `${mins}:${secs}`;
+  };
+
+  // --------------------------------------------------
+  // START OTP TIMER
+  // --------------------------------------------------
+  const startOtpTimer = () => {
+    setTimeLeft(OTP_EXPIRY_SECONDS);
+  };
+
+  // --------------------------------------------------
+  // OTP COUNTDOWN
+  // --------------------------------------------------
+  useEffect(() => {
+    if (!otpSent || timeLeft <= 0) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setTimeLeft((current) => {
+        if (current <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+
+        return current - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [otpSent, timeLeft]);
+
+  // --------------------------------------------------
+  // SEND OTP
+  // --------------------------------------------------
   const submit = async (e) => {
     e.preventDefault();
+
+    if (phone.length !== 10) {
+      toast.error("Please enter a valid 10-digit mobile number");
+      return;
+    }
+
     setLoading(true);
+
     try {
+      /*
+       * IMPORTANT:
+       * requestLoginOtp() should first check whether the
+       * number exists in your system.
+       *
+       * If it doesn't exist, it should throw:
+       * "This number is not registered. Please sign up."
+       */
       await requestLoginOtp(phone);
+
       setOtpSent(true);
+      setPhoneLocked(true);
       setOtpPhone(phone);
       setCode("");
+      startOtpTimer();
+
       toast.success("OTP sent to your phone");
-    } catch (e) {
-      toast.error(e.message);
+
+      // Focus first OTP box
+      setTimeout(() => {
+        otpRefs.current[0]?.focus();
+      }, 100);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Unable to send OTP";
+
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   };
 
+  // --------------------------------------------------
+  // VERIFY OTP
+  // --------------------------------------------------
   const verifyOtp = async (e) => {
     e.preventDefault();
+
+    if (timeLeft <= 0) {
+      toast.error("OTP has expired. Please request a new OTP.");
+      return;
+    }
+
+    if (code.length !== OTP_LENGTH) {
+      toast.error("Please enter the complete 6-digit OTP");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -45,8 +141,13 @@ export default function BusinessLogin() {
 
       const res = await fetch("/api/business/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, accessToken }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone,
+          accessToken,
+        }),
       });
 
       const data = await res.json();
@@ -61,7 +162,9 @@ export default function BusinessLogin() {
       localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
 
       toast.success(`Welcome, ${data.user.name}`);
+
       setCheckingAuth(true);
+
       router.replace(data.redirect || "/business");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Login failed");
@@ -70,14 +173,168 @@ export default function BusinessLogin() {
     }
   };
 
+  // --------------------------------------------------
+  // OTP INPUT
+  // --------------------------------------------------
+  const handleOtpChange = (index, value) => {
+    const digit = value.replace(/\D/g, "").slice(-1);
+
+    const digits = code.split("");
+
+    // Make sure array has 6 positions
+    while (digits.length < OTP_LENGTH) {
+      digits.push("");
+    }
+
+    digits[index] = digit;
+
+    const nextCode = digits.join("").slice(0, OTP_LENGTH);
+
+    setCode(nextCode);
+
+    // Move to next box
+    if (digit && index < OTP_LENGTH - 1) {
+      otpRefs.current[index + 1]?.focus();
+    }
+
+    // Auto verify when 6 digits entered
+    if (nextCode.length === OTP_LENGTH && timeLeft > 0) {
+      // Don't submit immediately if loading
+      setTimeout(() => {
+        document.getElementById("business-login-form")?.requestSubmit();
+      }, 100);
+    }
+  };
+
+  // --------------------------------------------------
+  // OTP BACKSPACE
+  // --------------------------------------------------
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === "Backspace") {
+      if (!code[index] && index > 0) {
+        otpRefs.current[index - 1]?.focus();
+      }
+    }
+
+    if (e.key === "ArrowLeft" && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+
+    if (e.key === "ArrowRight" && index < OTP_LENGTH - 1) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  // --------------------------------------------------
+  // PASTE OTP
+  // --------------------------------------------------
+  const handleOtpPaste = (e) => {
+    e.preventDefault();
+
+    const pasted = e.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, OTP_LENGTH);
+
+    if (!pasted) return;
+
+    setCode(pasted);
+
+    const focusIndex = Math.min(pasted.length, OTP_LENGTH - 1);
+
+    otpRefs.current[focusIndex]?.focus();
+
+    if (pasted.length === OTP_LENGTH && timeLeft > 0) {
+      setTimeout(() => {
+        document.getElementById("business-login-form")?.requestSubmit();
+      }, 100);
+    }
+  };
+
+  // --------------------------------------------------
+  // WEB OTP API
+  // Automatically reads SMS OTP where supported
+  // --------------------------------------------------
+  useEffect(() => {
+    if (!otpSent || !phoneLocked || timeLeft <= 0) {
+      return;
+    }
+
+    if (typeof window === "undefined" || !("OTPCredential" in window)) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const readOtp = async () => {
+      try {
+        const abortController = new AbortController();
+
+        // Store controller so cleanup can abort it
+        window.__indociaOtpAbortController = abortController;
+
+        const credential = await navigator.credentials.get({
+          otp: {
+            transport: ["sms"],
+          },
+          signal: abortController.signal,
+        });
+
+        if (!cancelled && credential?.code) {
+          const otp = credential.code.replace(/\D/g, "").slice(0, OTP_LENGTH);
+
+          setCode(otp);
+
+          setTimeout(() => {
+            otpRefs.current[Math.min(otp.length, OTP_LENGTH - 1)]?.focus();
+          }, 50);
+
+          if (otp.length === OTP_LENGTH && timeLeft > 0) {
+            setTimeout(() => {
+              document.getElementById("business-login-form")?.requestSubmit();
+            }, 200);
+          }
+        }
+      } catch {
+        // Web OTP is optional.
+        // User can still enter OTP manually.
+      }
+    };
+
+    readOtp();
+
+    return () => {
+      cancelled = true;
+
+      try {
+        window.__indociaOtpAbortController?.abort();
+      } catch {}
+    };
+  }, [otpSent, phoneLocked, timeLeft > 0]);
+
+  // --------------------------------------------------
+  // RESEND OTP
+  // --------------------------------------------------
   const resendOtp = async () => {
+    if (phone.length !== 10) {
+      toast.error("Please enter a valid 10-digit mobile number");
+      return;
+    }
+
     setLoading(true);
 
     try {
       await requestLoginOtp(phone);
+
       setOtpPhone(phone);
       setCode("");
+      startOtpTimer();
+
       toast.success("A new OTP was sent");
+
+      setTimeout(() => {
+        otpRefs.current[0]?.focus();
+      }, 100);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Unable to resend OTP",
@@ -87,19 +344,36 @@ export default function BusinessLogin() {
     }
   };
 
+  // --------------------------------------------------
+  // CHANGE NUMBER
+  // --------------------------------------------------
+  const changeNumber = () => {
+    setPhoneLocked(false);
+    setOtpSent(false);
+    setCode("");
+    setTimeLeft(0);
+
+    setTimeout(() => {
+      document.getElementById("business-phone")?.focus();
+    }, 100);
+  };
+
+  // --------------------------------------------------
+  // CHECK AUTH
+  // --------------------------------------------------
   useEffect(() => {
-    // --------------------------------------------------
-    // CHECK IF USER IS ALREADY LOGGED IN
-    // --------------------------------------------------
     const token = localStorage.getItem("indocia-token");
 
     if (token) {
       try {
         const storedUser = localStorage.getItem("indocia-user");
+
         const user = storedUser ? JSON.parse(storedUser) : null;
 
         if (user?.role) {
           router.replace(user.role === "admin" ? "/platform" : "/business");
+
+          setCheckingAuth(true);
           return;
         }
 
@@ -113,12 +387,11 @@ export default function BusinessLogin() {
       }
     }
 
-    // No token -> show login page
     setCheckingAuth(false);
-  }, []);
+  }, [router]);
 
   // --------------------------------------------------
-  // DON'T SHOW LOGIN PAGE WHILE CHECKING AUTH
+  // LOADING
   // --------------------------------------------------
   if (checkingAuth) {
     return (
@@ -130,91 +403,179 @@ export default function BusinessLogin() {
   }
 
   return (
-    <>
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 to-rose-50 p-4">
-        <Card className="w-full max-w-md p-8 shadow-xl">
-          <Link href="/" className="text-xs text-muted-foreground">
-            ← Back home
-          </Link>
-          <div className="mt-4 mb-6 text-center">
-            <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-xl font-black shadow-lg">
-              <img
-                src="/indocia.webp"
-                alt="Indocia"
-                className="h-12 w-28 rounded-xl object-cover"
-              />
-            </div>
-            <h1 className="mt-3 text-2xl font-bold">Indocia Owner</h1>
-            <p className="text-sm text-muted-foreground">
-              Sign in to manage your storefront
-            </p>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 to-rose-50 p-4">
+      <Card className="w-full max-w-md p-8 shadow-xl">
+        <Link href="/" className="text-xs text-muted-foreground">
+          ← Back home
+        </Link>
+
+        <div className="mt-4 mb-6 text-center">
+          <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-xl font-black shadow-lg">
+            <img
+              src="/indocia.webp"
+              alt="Indocia"
+              className="h-12 w-28 rounded-xl object-cover"
+            />
           </div>
-          <form onSubmit={otpSent ? verifyOtp : submit} className="space-y-4">
-            <div>
-              <Label>Mobile number</Label>
-              <Input
-                type="tel"
-                value={phone}
-                maxLength={10}
-                onChange={(e) => {
-                  const nextPhone = e.target.value.replace(/\D/g, "");
-                  setPhone(nextPhone);
-                  if (otpSent && nextPhone !== otpPhone) {
-                    setOtpSent(false);
-                    setCode("");
+
+          <h1 className="mt-3 text-2xl font-bold">Indocia Owner</h1>
+
+          <p className="text-sm text-muted-foreground">
+            Sign in to manage your storefront
+          </p>
+        </div>
+
+        <form
+          id="business-login-form"
+          onSubmit={otpSent ? verifyOtp : submit}
+          className="space-y-5"
+        >
+          {/* PHONE */}
+          <div>
+            <Label htmlFor="business-phone">Mobile number</Label>
+
+            <Input
+              id="business-phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              value={phone}
+              maxLength={10}
+              disabled={phoneLocked || loading}
+              onChange={(e) => {
+                const nextPhone = e.target.value.replace(/\D/g, "");
+
+                setPhone(nextPhone);
+              }}
+              placeholder="Enter 10-digit mobile number"
+              required
+            />
+          </div>
+
+          {/* OTP */}
+          {otpSent && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>Enter OTP</Label>
+
+                <span
+                  className={
+                    timeLeft > 0
+                      ? "text-sm font-medium text-muted-foreground"
+                      : "text-sm font-medium text-destructive"
                   }
-                }}
-                required
-              />
-            </div>
-            {otpSent && (
-              <div>
-                <Label>OTP</Label>
-                <Input
-                  inputMode="numeric"
-                  value={code}
-                  maxLength={6}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  required
-                />
+                >
+                  {timeLeft > 0
+                    ? `Expires in ${formatTime(timeLeft)}`
+                    : "OTP expired"}
+                </span>
               </div>
+
+              {/* 6 OTP BOXES */}
+              <div
+                className="flex justify-center gap-2 sm:gap-3"
+                onPaste={handleOtpPaste}
+              >
+                {Array.from({
+                  length: OTP_LENGTH,
+                }).map((_, index) => (
+                  <Input
+                    key={index}
+                    ref={(element) => {
+                      otpRefs.current[index] = element;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete={index === 0 ? "one-time-code" : "off"}
+                    maxLength={1}
+                    value={code[index] || ""}
+                    disabled={loading}
+                    onChange={(e) => handleOtpChange(index, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                    className="h-12 w-11 text-center text-lg font-semibold sm:h-14 sm:w-12"
+                    aria-label={`OTP digit ${index + 1}`}
+                  />
+                ))}
+              </div>
+
+              <p className="text-center text-xs text-muted-foreground">
+                Enter the 6-digit code sent to{" "}
+                <span className="font-medium">+91 {otpPhone}</span>
+              </p>
+            </div>
+          )}
+
+          {/* MAIN BUTTON */}
+          <Button
+            type="submit"
+            disabled={loading || (otpSent && code.length !== OTP_LENGTH)}
+            className="w-full"
+          >
+            {loading ? (
+              "Please wait..."
+            ) : (
+              <>
+                <LogIn className="h-4 w-4 mr-2" />
+
+                {otpSent ? "Verify and sign in" : "Send OTP"}
+              </>
             )}
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? (
-                "Please wait..."
-              ) : (
-                <>
-                  <LogIn className="h-4 w-4 mr-2" />
-                  {otpSent ? "Verify and sign in" : "Send OTP"}
-                </>
-              )}
-            </Button>
-            {otpSent && (
-              <div className="flex items-center justify-between text-xs">
+          </Button>
+
+          {/* OTP ACTIONS */}
+          {otpSent && (
+            <div className="flex items-center justify-between text-xs">
+              {/* ONLY SHOW WHEN NUMBER IS LOCKED */}
+              {phoneLocked && (
                 <button
                   type="button"
                   className="text-muted-foreground underline"
-                  onClick={() => {
-                    setOtpSent(false);
-                    setCode("");
-                  }}
+                  onClick={changeNumber}
                   disabled={loading}
                 >
                   Change number
                 </button>
-                <button
-                  type="button"
-                  className="text-primary underline"
-                  onClick={resendOtp}
-                  disabled={loading || phone.length !== 10}
-                >
-                  Resend OTP
-                </button>
-              </div>
-            )}
-          </form>
-        </Card>
-      </div>
-    </>
+              )}
+
+              <button
+                type="button"
+                className={`text-primary underline ${
+                  !phoneLocked ? "ml-auto" : ""
+                }`}
+                onClick={resendOtp}
+                disabled={loading || timeLeft > 0}
+              >
+                {timeLeft > 0
+                  ? `Resend OTP in ${formatTime(timeLeft)}`
+                  : "Resend OTP"}
+              </button>
+            </div>
+          )}
+
+          {/* EXPIRED MESSAGE */}
+          {otpSent && timeLeft <= 0 && (
+            <p className="text-center text-xs text-destructive">
+              Your OTP has expired. Please request a new OTP.
+            </p>
+          )}
+
+          {/* SIGN UP */}
+          <div className="pt-2 text-center">
+            <p className="text-sm text-muted-foreground">
+              Don't have an account?
+            </p>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2 w-full"
+              onClick={() => router.push("/signup")}
+            >
+              Sign up
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
   );
 }

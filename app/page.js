@@ -32,16 +32,16 @@ export default function Landing() {
         const text = await r.text();
         try {
           const d = JSON.parse(text);
-          const excludedSlugs = [
-            "classic",
+          const includeSlugs = [
             "sunrisecafe",
             "royalbakery",
             "21stbakeryhouse",
+            "rootzunisexsalon",
           ];
 
           setTenants(
-            (d.tenants || []).filter(
-              (tenant) => !excludedSlugs.includes(tenant.slug),
+            (d.tenants || []).filter((tenant) =>
+              includeSlugs.includes(tenant.slug),
             ),
           );
         } catch (e) {

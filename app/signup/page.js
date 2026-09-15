@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 
+const OTP_EXPIRY_SECONDS = 60;
+
 const TEMPLATES = [
   {
     id: "bakery",
@@ -105,6 +107,9 @@ export default function SignupPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
   const [otpPhone, setOtpPhone] = useState("");
+  const [timeLeft, setTimeLeft] = useState(0);
+
+  const otpRefs = useRef([]);
 
   const [slugChecking, setSlugChecking] = useState(false);
   const [slugAvailable, setSlugAvailable] = useState(null);
@@ -216,6 +221,144 @@ export default function SignupPage() {
     }
   };
 
+  const startOtpTimer = () => {
+    setTimeLeft(OTP_EXPIRY_SECONDS);
+  };
+
+  useEffect(() => {
+    if (!otpSent || timeLeft <= 0) return;
+
+    const timer = setInterval(() => {
+      setTimeLeft((current) => {
+        if (current <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+
+        return current - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [otpSent, timeLeft]);
+
+  // ============================================================
+  // OTP INPUT
+  // ============================================================
+
+  const handleOtpChange = (index, value) => {
+    const digitsOnly = value.replace(/\D/g, "");
+
+    if (!digitsOnly) {
+      const digits = otp.split("");
+
+      while (digits.length < 6) {
+        digits.push("");
+      }
+
+      digits[index] = "";
+
+      setOtp(digits.join("").slice(0, 6));
+      return;
+    }
+
+    // Handle pasted/multi-digit input
+    if (digitsOnly.length > 1) {
+      const pasted = digitsOnly.slice(0, 6);
+
+      setOtp(pasted);
+
+      const focusIndex = Math.min(pasted.length, 5);
+
+      setTimeout(() => {
+        otpRefs.current[focusIndex]?.focus();
+      }, 50);
+
+      if (pasted.length === 6) {
+        setTimeout(() => {
+          document.getElementById("signup-phone-otp-form")?.requestSubmit();
+        }, 150);
+      }
+
+      return;
+    }
+
+    const digit = digitsOnly.slice(-1);
+
+    const digits = otp.split("");
+
+    while (digits.length < 6) {
+      digits.push("");
+    }
+
+    digits[index] = digit;
+
+    const nextOtp = digits.join("").slice(0, 6);
+
+    setOtp(nextOtp);
+
+    // Move to next box
+    if (digit && index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+
+    // Auto verify
+    if (nextOtp.length === 6) {
+      setTimeout(() => {
+        document.getElementById("signup-phone-otp-form")?.requestSubmit();
+      }, 150);
+    }
+  };
+
+  // ============================================================
+  // OTP KEYBOARD
+  // ============================================================
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === "Backspace") {
+      if (!otp[index] && index > 0) {
+        otpRefs.current[index - 1]?.focus();
+      }
+    }
+
+    if (e.key === "ArrowLeft" && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+
+    if (e.key === "ArrowRight" && index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  // ============================================================
+  // OTP PASTE
+  // ============================================================
+
+  const handleOtpPaste = (e) => {
+    e.preventDefault();
+
+    const pasted = e.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, 6);
+
+    if (!pasted) return;
+
+    setOtp(pasted);
+
+    const focusIndex = Math.min(pasted.length, 5);
+
+    setTimeout(() => {
+      otpRefs.current[focusIndex]?.focus();
+    }, 50);
+
+    if (pasted.length === 6) {
+      setTimeout(() => {
+        document.getElementById("signup-phone-otp-form")?.requestSubmit();
+      }, 150);
+    }
+  };
+
   // ============================================================
   // PHONE OTP SIGNUP
   // ============================================================
@@ -261,10 +404,11 @@ export default function SignupPage() {
 
     try {
       if (!otpSent) {
-        await requestLoginOtp(cleanPhone);
+        await requestLoginOtp(cleanPhone, { requireUserExists: false });
         setOtpSent(true);
         setOtpPhone(cleanPhone);
         setOtp("");
+        startOtpTimer();
         toast.success("OTP sent to your phone");
         return;
       }
@@ -327,9 +471,10 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      await requestLoginOtp(cleanPhone);
+      await requestLoginOtp(cleanPhone, { requireUserExists: false });
       setOtpPhone(cleanPhone);
       setOtp("");
+      startOtpTimer();
       toast.success("A new OTP was sent");
     } catch (error) {
       toast.error(
@@ -462,6 +607,68 @@ export default function SignupPage() {
       clearTimeout(timer);
     };
   }, [isHydrated]);
+
+  // ============================================================
+  // WEB OTP API
+  // Automatically reads SMS OTP where supported
+  // ============================================================
+
+  useEffect(() => {
+    if (!otpSent) {
+      return;
+    }
+
+    if (typeof window === "undefined" || !("OTPCredential" in window)) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const abortController = new AbortController();
+
+    const readOtp = async () => {
+      try {
+        const credential = await navigator.credentials.get({
+          otp: {
+            transport: ["sms"],
+          },
+          signal: abortController.signal,
+        });
+
+        if (cancelled || !credential?.code) {
+          return;
+        }
+
+        const receivedOtp = credential.code.replace(/\D/g, "").slice(0, 6);
+
+        if (!receivedOtp) {
+          return;
+        }
+
+        setOtp(receivedOtp);
+
+        setTimeout(() => {
+          otpRefs.current[Math.min(receivedOtp.length, 5)]?.focus();
+        }, 50);
+
+        if (receivedOtp.length === 6) {
+          setTimeout(() => {
+            document.getElementById("signup-phone-otp-form")?.requestSubmit();
+          }, 200);
+        }
+      } catch {
+        // Web OTP is optional.
+        // Manual OTP entry will still work.
+      }
+    };
+
+    readOtp();
+
+    return () => {
+      cancelled = true;
+      abortController.abort();
+    };
+  }, [otpSent]);
 
   // ============================================================
   // NEXT VALIDATION
@@ -832,17 +1039,48 @@ export default function SignupPage() {
                     </div>
 
                     {otpSent && (
-                      <div>
-                        <Label>OTP</Label>
-                        <Input
-                          inputMode="numeric"
-                          placeholder="123456"
-                          value={otp}
-                          maxLength={6}
-                          onChange={(e) =>
-                            setOtp(e.target.value.replace(/\D/g, ""))
-                          }
-                        />
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <Label>Enter OTP</Label>
+
+                          <span className="text-sm font-medium text-muted-foreground">
+                            6-digit code
+                          </span>
+                        </div>
+
+                        <div
+                          id="signup-phone-otp-form"
+                          className="flex justify-center gap-2 sm:gap-3"
+                          onPaste={handleOtpPaste}
+                        >
+                          {Array.from({ length: 6 }).map((_, index) => (
+                            <Input
+                              key={index}
+                              ref={(element) => {
+                                otpRefs.current[index] = element;
+                              }}
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete={
+                                index === 0 ? "one-time-code" : "off"
+                              }
+                              maxLength={1}
+                              value={otp[index] || ""}
+                              disabled={loading}
+                              onChange={(e) =>
+                                handleOtpChange(index, e.target.value)
+                              }
+                              onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                              className="h-12 w-11 text-center text-lg font-semibold sm:h-14 sm:w-12"
+                              aria-label={`OTP digit ${index + 1}`}
+                            />
+                          ))}
+                        </div>
+
+                        <p className="text-center text-xs text-muted-foreground">
+                          Enter the 6-digit code sent to{" "}
+                          <span className="font-medium">+91 {otpPhone}</span>
+                        </p>
                       </div>
                     )}
                   </div>

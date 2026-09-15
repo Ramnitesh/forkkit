@@ -159,12 +159,12 @@ export default function ClassicTemplate({
       ? {
           id: "all",
           name: "All categories",
-          icon: "🍽️",
+          icon: isSalon ? "✂️" : "🍽️",
         }
       : data.categories.find((c) => c.id === activeCat) || {
           id: "all",
           name: "All categories",
-          icon: "🍽️",
+          icon: isSalon ? "✂️" : "🍽️",
         };
 
   const scrollToCat = (cid) => {
