@@ -2109,7 +2109,8 @@ async function route(request, method, segments) {
           name,
           "deliveryFee",
           "minOrder",
-          "whatsappNumber"
+          "whatsappNumber",
+          template
         FROM tenants
         WHERE slug=$1
       `,
@@ -2182,8 +2183,13 @@ async function route(request, method, segments) {
     );
 
     const lines = [];
+    const isSalon = tenant.template === "salon";
 
-    lines.push(`🎉 *New Order #${orderId.slice(0, 8).toUpperCase()}*`);
+    lines.push(
+      isSalon
+        ? `📅 *New Appointment #${orderId.slice(0, 8).toUpperCase()}*`
+        : `🎉 *New Order #${orderId.slice(0, 8).toUpperCase()}*`,
+    );
 
     lines.push("");
 
@@ -2210,10 +2216,17 @@ async function route(request, method, segments) {
             ? "Appointment"
             : "Pickup";
 
-    const modeIcon =
-      mode === "delivery" ? "🚚" : mode === "dine-in" ? "🍽️" : "🏪";
+    const modeIcon = isSalon
+      ? "💆"
+      : mode === "delivery"
+        ? "🚚"
+        : mode === "dine-in"
+          ? "🍽️"
+          : "🏪";
 
-    lines.push(`${modeIcon} *Mode:* ${modeLabel}`);
+    lines.push(
+      `${modeIcon} *${isSalon ? "Booking" : "Mode"}:* ${isSalon ? "Appointment" : modeLabel}`,
+    );
 
     if (scheduledAt) {
       lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAt)}`);
@@ -2224,7 +2237,7 @@ async function route(request, method, segments) {
     }
 
     lines.push("");
-    lines.push("🍽️ *Items:*");
+    lines.push(isSalon ? "💆 *Services:*" : "🍽️ *Items:*");
 
     for (const item of items) {
       const options = [];
@@ -2256,7 +2269,11 @@ async function route(request, method, segments) {
 
     lines.push("");
 
-    lines.push(`🧾 Subtotal: ₹${subtotal.toLocaleString("en-IN")}`);
+    lines.push(
+      isSalon
+        ? `🧾 Services total: ₹${subtotal.toLocaleString("en-IN")}`
+        : `🧾 Subtotal: ₹${subtotal.toLocaleString("en-IN")}`,
+    );
 
     if (deliveryFee) {
       lines.push(`🚚 Delivery: ₹${deliveryFee.toLocaleString("en-IN")}`);

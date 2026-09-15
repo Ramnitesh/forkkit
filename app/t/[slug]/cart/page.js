@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { ScheduledDateTimeField } from "@/components/ui/datetime-picker";
+import { BusinessHoursDateTimeField } from "@/components/ui/datetime-picker";
 import LoadingScreen from "@/components/loading-screen";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
@@ -525,23 +525,22 @@ export default function CartPage() {
                     : "Please send the WhatsApp message to confirm your order with the store."}
                 </p>
 
-                <Link
-                  href={() => router.back()}
-                  onClick={clearSavedOrderSummary}
-                  className="mt-4 block"
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    clearSavedOrderSummary();
+                    router.back();
+                  }}
+                  className="mt-4 w-full"
+                  style={{
+                    borderColor: tenant.primaryColor,
+                    color: tenant.primaryColor,
+                  }}
                 >
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    style={{
-                      borderColor: tenant.primaryColor,
-                      color: tenant.primaryColor,
-                    }}
-                  >
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    {isSalon ? "Back to salon" : "Continue shopping"}
-                  </Button>
-                </Link>
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  {isSalon ? "Back to salon" : "Continue shopping"}
+                </Button>
               </div>
             </Card>
 
@@ -594,7 +593,7 @@ export default function CartPage() {
       return toast.error("Table number is required");
     }
 
-    if (!form.scheduledAt) {
+    if (!form.scheduledAt || !form.scheduledAt.includes("T")) {
       return toast.error(
         isSalon
           ? "Appointment date and time is required"
@@ -958,11 +957,13 @@ export default function CartPage() {
                     />
                   </div>
 
-                  <ScheduledDateTimeField
+                  <BusinessHoursDateTimeField
                     fieldTitle={
                       isSalon ? "Appointment date/time" : "Scheduled date/time"
                     }
                     value={form.scheduledAt}
+                    openingTime={tenant.businessHours?.open}
+                    closingTime={tenant.businessHours?.close}
                     onChange={(value) =>
                       setForm((prev) => ({
                         ...prev,

@@ -340,3 +340,126 @@ export function ScheduledDateTimeField({ fieldTitle, value, onChange }) {
     </div>
   );
 }
+
+function timeToMinutes(time) {
+  if (!time) return 0;
+
+  const [hours, minutes] = time.split(":").map(Number);
+
+  return hours * 60 + minutes;
+}
+
+function minutesToTime(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+}
+
+function formatTimeSlot(time) {
+  const [hours, minutes] = time.split(":").map(Number);
+  const date = new Date();
+
+  date.setHours(hours, minutes, 0, 0);
+
+  return date.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+export function BusinessHoursDateTimeField({
+  fieldTitle,
+  value,
+  onChange,
+  openingTime,
+  closingTime,
+}) {
+  const [date, time = ""] = value ? value.slice(0, 16).split("T") : ["", ""];
+  const today = getLocalDateString();
+
+  const timeSlots = [];
+  if (openingTime && closingTime && date) {
+    const openMinutes = timeToMinutes(openingTime);
+    const closeMinutes = timeToMinutes(closingTime);
+    let startMinutes = openMinutes;
+
+    if (date === today) {
+      const now = new Date();
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      startMinutes = Math.max(Math.ceil(currentMinutes / 15) * 15, openMinutes);
+    }
+
+    for (
+      let minutes = startMinutes;
+      minutes <= closeMinutes - 15;
+      minutes += 15
+    ) {
+      timeSlots.push(minutesToTime(minutes));
+    }
+  }
+
+  const update = (nextDate, nextTime) => {
+    onChange(
+      nextDate
+        ? nextTime
+          ? `${nextDate}T${nextTime}:00+05:30`
+          : nextDate
+        : "",
+    );
+  };
+
+  return (
+    <div className="space-y-3 sm:col-span-2">
+      <div>
+        <label className="text-sm font-medium">{fieldTitle}</label>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <input
+            required
+            type="date"
+            value={date}
+            min={today}
+            onChange={(event) => update(event.target.value, "")}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+          />
+
+          <select
+            required
+            value={time}
+            onChange={(event) => update(date, event.target.value)}
+            disabled={!date || timeSlots.length === 0}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:bg-muted disabled:text-muted-foreground"
+          >
+            <option value="">
+              {!date
+                ? "Select a date first"
+                : timeSlots.length === 0
+                  ? "Closed for the selected date"
+                  : "Select a time"}
+            </option>
+            {timeSlots.map((slot) => (
+              <option key={slot} value={slot}>
+                {formatTimeSlot(slot)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {openingTime && closingTime && (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Available between {formatTimeSlot(openingTime)} and{" "}
+            {formatTimeSlot(closingTime)}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
