@@ -797,14 +797,6 @@ export default function BusinessTemplate({
           {/* LOCATION */}
 
           <div className="rounded-3xl bg-white p-7 shadow-sm md:p-10">
-            <div
-              className="grid h-12 w-12 place-items-center rounded-2xl text-white"
-              style={{
-                backgroundColor: t.primaryColor || "#111827",
-              }}
-            >
-              <MapPin className="h-5 w-5" />
-            </div>
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                 t.address || "",
@@ -813,7 +805,16 @@ export default function BusinessTemplate({
               rel="noopener noreferrer"
               className="block cursor-pointer"
             >
-              <h3 className="mt-6 text-2xl font-black">Visit us</h3>
+              <div
+                className="grid h-12 w-12 place-items-center rounded-2xl text-white"
+                style={{
+                  backgroundColor: t.primaryColor || "#111827",
+                }}
+              >
+                <MapPin className="h-5 w-5" />
+              </div>
+
+              <h3 className="mt-6 text-2xl font-black">Get Direction</h3>
 
               <p className="mt-3 leading-7 text-neutral-500 hover:text-neutral-700">
                 {t.address || "Contact us for our location."}
@@ -833,7 +834,7 @@ export default function BusinessTemplate({
             )}
           </div>
 
-          {/* HOURS */}
+          {/* GOOGLE RATING */}
 
           <div className="rounded-3xl bg-white p-7 shadow-sm md:p-10">
             <div
@@ -842,26 +843,28 @@ export default function BusinessTemplate({
                 backgroundColor: t.primaryColor || "#111827",
               }}
             >
-              <Clock className="h-5 w-5" />
+              <Star className="h-5 w-5 fill-current" />
             </div>
 
-            <h3 className="mt-6 text-2xl font-black">Opening hours</h3>
+            <h3 className="mt-6 text-2xl font-black">Google rating</h3>
 
             <div className="mt-5 rounded-2xl bg-neutral-50 p-5">
-              {t.businessHours?.open && t.businessHours?.close ? (
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-medium text-neutral-600">Today</span>
-
-                  <span className="font-bold">
-                    {t.businessHours.open} - {t.businessHours.close}
-                  </span>
-                </div>
-              ) : (
-                <p className="text-sm text-neutral-500">
-                  Please contact us for today's opening hours.
-                </p>
-              )}
+              <p className="text-sm text-neutral-500">
+                See what our customers say on Google.
+              </p>
             </div>
+
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                t.address || "",
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex font-semibold"
+              style={{ color: t.primaryColor || "#111827" }}
+            >
+              Rate us on Google
+            </a>
           </div>
         </div>
       </section>
