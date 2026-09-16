@@ -64,9 +64,7 @@ export default function BusinessDashboard() {
   const [tenant, setTenant] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [showGoogleReview, setShowGoogleReview] = useState(false);
-  const [googleReviewUrl, setGoogleReviewUrl] = useState(
-    "https://maps.app.goo.gl/TRa8LcUgQzieY7EfA",
-  );
+  const [googleReviewUrl, setGoogleReviewUrl] = useState("");
   const [generatedGoogleReviewUrl, setGeneratedGoogleReviewUrl] = useState("");
 
   useEffect(() => {
@@ -102,6 +100,13 @@ export default function BusinessDashboard() {
         );
 
         setTenant(dashboard.tenant || null);
+        setGoogleReviewUrl(
+          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+            tenant.name && tenant.address
+              ? `${tenant.name}, ${tenant.address}`
+              : "",
+          )}`,
+        );
       })
       .catch((error) => {
         console.error("Dashboard loading error:", error);

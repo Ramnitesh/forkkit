@@ -15,20 +15,11 @@ const drawStyledQRCode = ({
   x,
   y,
   size,
-  color = "#0788C9",
+  color = "#222222",
   background = "#FFFFFF",
-
-  /*
-   * Optional center logo exclusion zone.
-   *
-   * The QR modules inside this circular area
-   * will NOT be drawn.
-   */
   centerLogo = null,
 }) => {
-  if (!value) {
-    return;
-  }
+  if (!value) return;
 
   const qr = QRCode.create(value, {
     errorCorrectionLevel: "H",
@@ -37,29 +28,16 @@ const drawStyledQRCode = ({
   const moduleCount = qr.modules.size;
   const modules = qr.modules.data;
 
-  /*
-   * QR quiet zone
-   */
   const quietZone = 4;
-
   const totalModules = moduleCount + quietZone * 2;
-
   const cellSize = size / totalModules;
 
   const qrX = x + quietZone * cellSize;
   const qrY = y + quietZone * cellSize;
 
-  /* -------------------------------------------------------
-     Background
-  ------------------------------------------------------- */
-
   ctx.fillStyle = background;
 
   ctx.fillRect(x, y, size, size);
-
-  /* -------------------------------------------------------
-     Helpers
-  ------------------------------------------------------- */
 
   const isDark = (row, col) => {
     if (row < 0 || row >= moduleCount || col < 0 || col >= moduleCount) {
@@ -70,17 +48,14 @@ const drawStyledQRCode = ({
   };
 
   const isFinderArea = (row, col) => {
-    // Top-left
     if (row < 7 && col < 7) {
       return true;
     }
 
-    // Top-right
     if (row < 7 && col >= moduleCount - 7) {
       return true;
     }
 
-    // Bottom-left
     if (row >= moduleCount - 7 && col < 7) {
       return true;
     }
@@ -88,37 +63,18 @@ const drawStyledQRCode = ({
     return false;
   };
 
-  /* =======================================================
-     CENTER LOGO EXCLUSION
-  ======================================================= */
-
   const isInsideCenterLogo = (centerX, centerY) => {
-    if (!centerLogo) {
-      return false;
-    }
+    if (!centerLogo) return false;
 
     const dx = centerX - centerLogo.x;
     const dy = centerY - centerLogo.y;
 
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    /*
-     * Keep QR dots completely away from the logo.
-     *
-     * The radius supplied here already includes:
-     *
-     * logo radius
-     * + white safety gap
-     * + QR dot radius
-     *
-     * This prevents dots from touching the logo.
-     */
-    return distance <= centerLogo.radius;
+    return Math.sqrt(dx * dx + dy * dy) <= centerLogo.radius;
   };
 
-  /* -------------------------------------------------------
-     Draw normal QR modules
-  ------------------------------------------------------- */
+  /* =======================================================
+     QR MODULES
+  ======================================================= */
 
   ctx.fillStyle = color;
 
@@ -128,9 +84,6 @@ const drawStyledQRCode = ({
         continue;
       }
 
-      /*
-       * Finder patterns are drawn separately.
-       */
       if (isFinderArea(row, col)) {
         continue;
       }
@@ -139,23 +92,11 @@ const drawStyledQRCode = ({
 
       const centerY = qrY + row * cellSize + cellSize / 2;
 
-      /*
-       * IMPORTANT:
-       *
-       * Skip QR modules around the center logo.
-       *
-       * This creates a real empty circular area
-       * instead of simply drawing the logo over the QR.
-       */
       if (isInsideCenterLogo(centerX, centerY)) {
         continue;
       }
 
-      /*
-       * Slightly smaller circles create
-       * the dotted QR appearance.
-       */
-      const radius = cellSize * 0.43;
+      const radius = cellSize * 0.42;
 
       ctx.beginPath();
 
@@ -166,7 +107,7 @@ const drawStyledQRCode = ({
   }
 
   /* =======================================================
-     FINDER PATTERN
+     FINDER PATTERNS
   ======================================================= */
 
   const drawFinderPattern = (moduleX, moduleY) => {
@@ -174,9 +115,6 @@ const drawStyledQRCode = ({
 
     const centerY = qrY + (moduleY + 3.5) * cellSize;
 
-    /*
-     * Outer dark circle
-     */
     ctx.fillStyle = color;
 
     ctx.beginPath();
@@ -185,9 +123,6 @@ const drawStyledQRCode = ({
 
     ctx.fill();
 
-    /*
-     * White middle circle
-     */
     ctx.fillStyle = background;
 
     ctx.beginPath();
@@ -196,9 +131,6 @@ const drawStyledQRCode = ({
 
     ctx.fill();
 
-    /*
-     * Dark center circle
-     */
     ctx.fillStyle = color;
 
     ctx.beginPath();
@@ -207,10 +139,6 @@ const drawStyledQRCode = ({
 
     ctx.fill();
   };
-
-  /* -------------------------------------------------------
-     Finder positions
-  ------------------------------------------------------- */
 
   drawFinderPattern(0, 0);
 
@@ -232,22 +160,17 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     throw new Error("Canvas is not supported");
   }
 
-  /* -------------------------------------------------------
-     Canvas
-  ------------------------------------------------------- */
-
   const W = 1080;
 
-  // Review poster is slightly taller than menu poster
-  // to accommodate the review content.
-  const H = purpose === "review" ? 1250 : 1200;
+  /*
+   * Review poster is intentionally shorter now.
+   * This removes the excessive blank space below
+   * the Google logo.
+   */
+  const H = purpose === "review" ? 1120 : 1200;
 
   canvas.width = W;
   canvas.height = H;
-
-  /* -------------------------------------------------------
-     Theme colors
-  ------------------------------------------------------- */
 
   const primaryColor = tenant?.primaryColor || "#0788C9";
 
@@ -255,101 +178,420 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   const backgroundColor = tenant?.backgroundColor || "#FFFFFF";
 
-  /*
-   * Review QR = ALWAYS BLACK
-   *
-   * Normal menu QR = tenant primary color
-   */
-  const qrColor = purpose === "review" ? "#000000" : primaryColor;
-
   /* =======================================================
      GOOGLE REVIEW POSTER
   ======================================================= */
 
   if (purpose === "review") {
     const reviewW = 1080;
-    const reviewH = 1250;
+    const reviewH = 1120;
 
     canvas.width = reviewW;
     canvas.height = reviewH;
 
     const centerX = reviewW / 2;
 
-    /* =======================================================
-     BACKGROUND
-  ======================================================= */
+    /* =====================================================
+       REVIEW COLORS
+    ===================================================== */
 
-    ctx.fillStyle = "#efefef";
+    const warmBackground = "#F7F0E5";
+
+    const cardBackground = "#FFFDF8";
+
+    const warmBorder = "#E5D5BF";
+
+    const darkText = "#29251F";
+
+    const mutedText = "#756E64";
+
+    const amber = "#E4A928";
+
+    const softOrange = "#E98B4A";
+
+    const qrColor = "#29251F";
+
+    const googleBlue = "#4285F4";
+
+    const googleRed = "#EA4335";
+
+    const googleYellow = "#FBBC05";
+
+    const googleGreen = "#34A853";
+
+    /* =====================================================
+       BACKGROUND
+    ===================================================== */
+
+    ctx.fillStyle = warmBackground;
+
     ctx.fillRect(0, 0, reviewW, reviewH);
 
-    /* =======================================================
-     CARD
-  ======================================================= */
+    /* =====================================================
+       SUBTLE SUNRISE DECORATION
+    ===================================================== */
 
-    const cardX = 70;
-    const cardY = 70;
-    const cardW = reviewW - cardX * 2;
-    const cardH = reviewH - 120;
+    ctx.save();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#d9d9d9";
-    ctx.lineWidth = 6;
+    ctx.globalAlpha = 0.045;
+
+    ctx.fillStyle = softOrange;
 
     ctx.beginPath();
+
+    ctx.arc(reviewW - 90, 90, 180, 0, Math.PI * 2);
+
+    ctx.fill();
+
+    ctx.fillStyle = amber;
+
+    ctx.beginPath();
+
+    ctx.arc(80, reviewH - 70, 160, 0, Math.PI * 2);
+
+    ctx.fill();
+
+    ctx.restore();
+
+    /* =====================================================
+       CARD
+    ===================================================== */
+
+    /*
+     * Reduced outer frame height and balanced margins.
+     */
+    const cardX = 60;
+    const cardY = 35;
+
+    const cardW = reviewW - cardX * 2;
+
+    const cardH = reviewH - cardY * 2;
+
+    ctx.fillStyle = cardBackground;
+
+    ctx.strokeStyle = warmBorder;
+
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+
     ctx.roundRect(cardX, cardY, cardW, cardH, 42);
 
     ctx.fill();
     ctx.stroke();
 
-    /* =======================================================
-     QR CODE
+    /* =====================================================
+       INNER BORDER
+    ===================================================== */
 
-     IMPORTANT:
-     Use NORMAL SQUARE QR modules.
-     Do NOT use drawStyledQRCode().
-  ======================================================= */
+    ctx.strokeStyle = amber;
 
-    const qrSize = 560;
-    const qrX = centerX - qrSize / 2;
-    const qrY = 150;
+    ctx.globalAlpha = 0.16;
 
-    // White quiet zone
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(qrX - 25, qrY - 25, qrSize + 50, qrSize + 50);
+    ctx.lineWidth = 2;
 
-    const qr = QRCode.create(storefrontUrl, {
-      errorCorrectionLevel: "H",
-    });
+    ctx.beginPath();
 
-    const moduleCount = qr.modules.size;
-    const modules = qr.modules.data;
+    ctx.roundRect(cardX + 17, cardY + 17, cardW - 34, cardH - 34, 31);
 
-    // Keep modules perfectly square
-    const cellSize = qrSize / moduleCount;
+    ctx.stroke();
 
-    ctx.fillStyle = "#222222";
+    ctx.globalAlpha = 1;
 
-    for (let row = 0; row < moduleCount; row++) {
-      for (let col = 0; col < moduleCount; col++) {
-        const index = row * moduleCount + col;
+    /* =====================================================
+       TEXT METRICS
+    ===================================================== */
 
-        if (!modules[index]) continue;
+    const getTextMetrics = (text, font) => {
+      ctx.font = font;
 
-        const x = Math.round(qrX + col * cellSize);
-        const y = Math.round(qrY + row * cellSize);
+      const metrics = ctx.measureText(text);
 
-        const nextX = Math.round(qrX + (col + 1) * cellSize);
+      const fontSize = parseInt(font, 10) || 30;
 
-        const nextY = Math.round(qrY + (row + 1) * cellSize);
+      const ascent = metrics.actualBoundingBoxAscent || fontSize * 0.78;
 
-        // EXACT SQUARE MODULE
-        ctx.fillRect(x, y, nextX - x, nextY - y);
+      const descent = metrics.actualBoundingBoxDescent || fontSize * 0.22;
+
+      return {
+        width: metrics.width,
+        height: ascent + descent,
+        ascent,
+        descent,
+      };
+    };
+
+    const drawCenteredText = ({ text, font, fillStyle, top }) => {
+      const metrics = getTextMetrics(text, font);
+
+      ctx.font = font;
+
+      ctx.fillStyle = fillStyle;
+
+      ctx.textAlign = "center";
+
+      ctx.textBaseline = "alphabetic";
+
+      ctx.fillText(text, centerX, top + metrics.ascent);
+
+      return {
+        top,
+        bottom: top + metrics.height,
+        height: metrics.height,
+      };
+    };
+
+    /* =====================================================
+       CONTENT STACK
+    ===================================================== */
+
+    /*
+     * The complete content stack is kept together and
+     * centered vertically inside the card.
+     *
+     * This is the important change:
+     * instead of starting at a fixed top and leaving
+     * unused space at the bottom, the stack is positioned
+     * from its total visual height.
+     */
+
+    const tenantName = tenant?.name || "Our Business";
+
+    let tenantFontSize = 56;
+
+    while (tenantFontSize > 30) {
+      ctx.font = `700 ${tenantFontSize}px Arial`;
+
+      if (ctx.measureText(tenantName).width <= cardW - 100) {
+        break;
       }
+
+      tenantFontSize--;
     }
 
-    /* =======================================================
-     STARS
-  ======================================================= */
+    /*
+     * Approximate visual stack height.
+     *
+     * Header
+     * + accent
+     * + headline
+     * + QR panel
+     * + stars
+     * + CTA
+     * + Google logo
+     */
+    const businessHeight = tenantFontSize * 0.82;
+
+    const accentHeight = 5;
+
+    const headlineHeight = 30 * 0.9;
+
+    const qrPanelHeight = 455 + 25 * 2;
+
+    const starsHeight = 56;
+
+    const enjoyedHeight = 34 * 0.9;
+
+    const feedbackHeight = 27 * 0.9;
+
+    const scanHeight = 28 * 0.9;
+
+    const googleHeight = 64 * 0.9;
+
+    const stackHeight =
+      businessHeight +
+      14 +
+      accentHeight +
+      24 +
+      headlineHeight +
+      27 +
+      qrPanelHeight +
+      34 +
+      starsHeight +
+      25 +
+      enjoyedHeight +
+      8 +
+      feedbackHeight +
+      23 +
+      scanHeight +
+      10 +
+      googleHeight;
+
+    /*
+     * Equal vertical breathing room.
+     *
+     * Slightly more visual weight is given to the bottom
+     * by using a very small optical adjustment.
+     */
+    const availableHeight = cardH - 80;
+
+    const verticalOffset = Math.max(0, (availableHeight - stackHeight) / 2);
+
+    let currentTop = cardY + 40 + verticalOffset;
+
+    /* =====================================================
+       BUSINESS NAME
+    ===================================================== */
+
+    const businessItem = drawCenteredText({
+      text: tenantName,
+      font: `700 ${tenantFontSize}px Arial`,
+      fillStyle: darkText,
+      top: currentTop,
+    });
+
+    currentTop = businessItem.bottom + 14;
+
+    /* =====================================================
+       BRAND ACCENT
+    ===================================================== */
+
+    ctx.fillStyle = amber;
+
+    ctx.beginPath();
+
+    ctx.roundRect(centerX - 36, currentTop, 72, 5, 3);
+
+    ctx.fill();
+
+    currentTop += 5 + 24;
+
+    /* =====================================================
+       HEADLINE
+    ===================================================== */
+
+    const headlineItem = drawCenteredText({
+      text: "We'd love your feedback",
+      font: "600 30px Arial",
+      fillStyle: darkText,
+      top: currentTop,
+    });
+
+    currentTop = headlineItem.bottom + 27;
+
+    /* =====================================================
+       QR PANEL
+    ===================================================== */
+
+    const qrSize = 455;
+
+    const qrX = centerX - qrSize / 2;
+
+    const qrY = currentTop;
+
+    const qrPadding = 25;
+
+    /*
+     * QR shadow
+     */
+
+    ctx.save();
+
+    ctx.shadowColor = "rgba(70, 50, 30, 0.12)";
+
+    ctx.shadowBlur = 22;
+
+    ctx.shadowOffsetY = 7;
+
+    ctx.fillStyle = "#FFFFFF";
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+      qrX - qrPadding,
+      qrY - qrPadding,
+      qrSize + qrPadding * 2,
+      qrSize + qrPadding * 2,
+      24,
+    );
+
+    ctx.fill();
+
+    ctx.restore();
+
+    /* =====================================================
+       QR CODE
+    ===================================================== */
+
+    const qrCenterX = qrX + qrSize / 2;
+
+    const qrCenterY = qrY + qrSize / 2;
+
+    drawStyledQRCode({
+      ctx,
+      value: storefrontUrl,
+      x: qrX,
+      y: qrY,
+      size: qrSize,
+      color: qrColor,
+      background: "#FFFFFF",
+      centerLogo: {
+        x: qrCenterX,
+        y: qrCenterY,
+        radius: 45,
+      },
+    });
+
+    /* =====================================================
+       GOOGLE G CENTER BADGE
+    ===================================================== */
+
+    ctx.fillStyle = "#FFFFFF";
+
+    ctx.beginPath();
+
+    ctx.arc(qrCenterX, qrCenterY, 47, 0, Math.PI * 2);
+
+    ctx.fill();
+
+    ctx.save();
+
+    ctx.font = "900 45px Arial";
+
+    ctx.textAlign = "center";
+
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = googleBlue;
+
+    ctx.fillText("G", qrCenterX, qrCenterY);
+
+    ctx.strokeStyle = googleRed;
+
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+
+    ctx.arc(qrCenterX, qrCenterY, 22, -0.65, 0.15);
+
+    ctx.stroke();
+
+    ctx.strokeStyle = googleYellow;
+
+    ctx.beginPath();
+
+    ctx.arc(qrCenterX, qrCenterY, 22, 0.15, 0.95);
+
+    ctx.stroke();
+
+    ctx.strokeStyle = googleGreen;
+
+    ctx.beginPath();
+
+    ctx.arc(qrCenterX, qrCenterY, 22, 0.95, 1.65);
+
+    ctx.stroke();
+
+    ctx.restore();
+
+    /*
+     * Reduced space below QR panel.
+     */
+    currentTop = qrY + qrSize + qrPadding + 28;
+
+    /* =====================================================
+       STARS
+    ===================================================== */
 
     const star = (cx, cy, outer, inner) => {
       ctx.beginPath();
@@ -371,96 +613,139 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
       }
 
       ctx.closePath();
+
       ctx.fill();
     };
 
-    ctx.fillStyle = "#f6b700";
+    const starOuter = 28;
+    const starInner = 13;
+    const starSpacing = 82;
 
-    const starY = 755;
+    const starY = currentTop + starOuter;
 
-    [-240, -120, 0, 120, 240].forEach((offset) => {
-      star(centerX + offset, starY, 38, 19);
+    ctx.fillStyle = amber;
+
+    for (let i = 0; i < 5; i++) {
+      const offset = (i - 2) * starSpacing;
+
+      star(centerX + offset, starY, starOuter, starInner);
+    }
+
+    currentTop = starY + starOuter + 21;
+
+    /* =====================================================
+       MAIN CTA
+    ===================================================== */
+
+    const enjoyedItem = drawCenteredText({
+      text: "Enjoyed your visit?",
+      font: "700 34px Arial",
+      fillStyle: darkText,
+      top: currentTop,
     });
 
-    /* =======================================================
-     TEXT
-  ======================================================= */
+    currentTop = enjoyedItem.bottom + 7;
 
-    ctx.fillStyle = "#1a1a1a";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    /* =====================================================
+       SUPPORTING CTA
+    ===================================================== */
 
-    ctx.font = "italic 44px Georgia";
+    const feedbackItem = drawCenteredText({
+      text: "Let us know how we did!",
+      font: "400 27px Arial",
+      fillStyle: mutedText,
+      top: currentTop,
+    });
 
-    ctx.fillText("Scan to review us on", centerX, 825);
+    currentTop = feedbackItem.bottom + 20;
 
-    /* =======================================================
-     GOOGLE
-  ======================================================= */
+    /* =====================================================
+       SCAN INSTRUCTION
+    ===================================================== */
 
-    const googleFontSize = 145;
+    const scanItem = drawCenteredText({
+      text: "Scan to review on Google",
+      font: "700 28px Arial",
+      fillStyle: primaryColor === "#0788C9" ? amber : primaryColor,
+      top: currentTop,
+    });
 
-    ctx.font = `900 ${googleFontSize}px Arial`;
+    currentTop = scanItem.bottom + 8;
+
+    /* =====================================================
+       GOOGLE WORDMARK
+    ===================================================== */
+
+    const googleFontSize = 64;
+
+    const googleFont = `700 ${googleFontSize}px Arial`;
 
     const googleLetters = [
       {
         char: "G",
-        color: "#4285F4",
+        color: googleBlue,
       },
       {
         char: "o",
-        color: "#EA4335",
+        color: googleRed,
       },
       {
         char: "o",
-        color: "#FBBC05",
+        color: googleYellow,
       },
       {
         char: "g",
-        color: "#4285F4",
+        color: googleBlue,
       },
       {
         char: "l",
-        color: "#34A853",
+        color: googleGreen,
       },
       {
         char: "e",
-        color: "#EA4335",
+        color: googleRed,
       },
     ];
 
-    const letterSpacing = 4;
+    ctx.font = googleFont;
 
-    const letterWidths = googleLetters.map(
+    const googleWidths = googleLetters.map(
       ({ char }) => ctx.measureText(char).width,
     );
 
-    const totalGoogleWidth =
-      letterWidths.reduce((sum, width) => sum + width, 0) +
-      letterSpacing * (googleLetters.length - 1);
+    const googleSpacing = 1;
 
-    let currentX = centerX - totalGoogleWidth / 2;
+    const totalGoogleWidth =
+      googleWidths.reduce((sum, width) => sum + width, 0) +
+      googleSpacing * (googleLetters.length - 1);
+
+    const googleMetrics = getTextMetrics("Google", googleFont);
+
+    let googleX = centerX - totalGoogleWidth / 2;
 
     ctx.textAlign = "left";
 
+    ctx.textBaseline = "alphabetic";
+
     googleLetters.forEach(({ char, color }, index) => {
+      ctx.font = googleFont;
+
       ctx.fillStyle = color;
 
-      ctx.fillText(char, currentX, 935);
+      ctx.fillText(char, googleX, currentTop + googleMetrics.ascent);
 
-      currentX += letterWidths[index] + letterSpacing;
+      googleX += googleWidths[index] + googleSpacing;
     });
 
-    /* =======================================================
-     FOOTER
-  ======================================================= */
+    currentTop += googleMetrics.height;
 
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#5d5d5d";
-
-    ctx.font = "italic 32px Georgia";
-
-    ctx.fillText("Thank you for your feedback ❤️", centerX, 1080);
+    /*
+     * IMPORTANT:
+     * No bottom accent line.
+     *
+     * The card itself now ends naturally after the
+     * Google logo with a much smaller bottom margin.
+     */
 
     return canvas.toDataURL("image/png");
   }
@@ -469,17 +754,13 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
      NORMAL MENU POSTER
   ======================================================= */
 
-  /* -------------------------------------------------------
-     Background
-  ------------------------------------------------------- */
-
   ctx.fillStyle = backgroundColor;
 
   ctx.fillRect(0, 0, W, H);
 
-  /* -------------------------------------------------------
-     Grid
-  ------------------------------------------------------- */
+  /* =====================================================
+     BACKGROUND GRID
+  ===================================================== */
 
   ctx.strokeStyle = primaryColor;
 
@@ -491,7 +772,6 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.beginPath();
 
     ctx.moveTo(x, 0);
-
     ctx.lineTo(x, H);
 
     ctx.stroke();
@@ -501,7 +781,6 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.beginPath();
 
     ctx.moveTo(0, y);
-
     ctx.lineTo(W, y);
 
     ctx.stroke();
@@ -509,17 +788,17 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.globalAlpha = 1;
 
-  /* -------------------------------------------------------
-     Bottom section
-  ------------------------------------------------------- */
+  /* =====================================================
+     BOTTOM SECTION
+  ===================================================== */
 
   ctx.fillStyle = primaryColor;
 
   ctx.fillRect(0, 700, W, H - 700);
 
-  /* -------------------------------------------------------
-     Header
-  ------------------------------------------------------- */
+  /* =====================================================
+     HEADER
+  ===================================================== */
 
   ctx.textAlign = "center";
 
@@ -535,9 +814,9 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.fillText("for the Menu", W / 2, 160);
 
-  /* -------------------------------------------------------
-     Sparkle
-  ------------------------------------------------------- */
+  /* =====================================================
+     SPARKLES
+  ===================================================== */
 
   const sparkle = (x, y, size) => {
     ctx.fillStyle = secondaryColor;
@@ -571,32 +850,23 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   sparkle(250, 1010, 12);
 
-  /* =======================================================
-     QR CODE
-  ======================================================= */
+  /* =====================================================
+     MENU QR
+  ===================================================== */
 
-  /*
-   * Reduced from 640 to 600
-   * to reduce vertical empty space.
-   */
+  const menuQrSize = 600;
 
-  const qrSize = 600;
+  const menuQrX = (W - menuQrSize) / 2;
 
-  const qrX = (W - qrSize) / 2;
-
-  const qrY = 250;
-
-  /* -------------------------------------------------------
-     QR Frame
-  ------------------------------------------------------- */
+  const menuQrY = 250;
 
   const framePadding = 20;
 
-  const frameX = qrX - framePadding;
+  const frameX = menuQrX - framePadding;
 
-  const frameY = qrY - framePadding;
+  const frameY = menuQrY - framePadding;
 
-  const frameSize = qrSize + framePadding * 2;
+  const frameSize = menuQrSize + framePadding * 2;
 
   ctx.fillStyle = backgroundColor;
 
@@ -606,12 +876,11 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.fill();
 
-  /* -------------------------------------------------------
-     L Shape Corners
-  ------------------------------------------------------- */
+  /* =====================================================
+     QR CORNERS
+  ===================================================== */
 
   const cornerSize = 55;
-
   const cornerLineWidth = 10;
 
   const drawCorner = (x, y, horizontalDirection, verticalDirection) => {
@@ -625,13 +894,9 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
     ctx.beginPath();
 
-    /* Horizontal */
-
     ctx.moveTo(x, y);
 
     ctx.lineTo(x + cornerSize * horizontalDirection, y);
-
-    /* Vertical */
 
     ctx.moveTo(x, y);
 
@@ -640,61 +905,41 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.stroke();
   };
 
-  /* Top Left */
-
   drawCorner(frameX + 5, frameY + 5, 1, 1);
-
-  /* Top Right */
 
   drawCorner(frameX + frameSize - 5, frameY + 5, -1, 1);
 
-  /* Bottom Left */
-
   drawCorner(frameX + 5, frameY + frameSize - 5, 1, -1);
-
-  /* Bottom Right */
 
   drawCorner(frameX + frameSize - 5, frameY + frameSize - 5, -1, -1);
 
-  /* =======================================================
-     CENTER LOGO POSITION
-  ======================================================= */
+  /* =====================================================
+     CENTER LOGO
+  ===================================================== */
 
   const centerX = W / 2;
 
-  const centerY = qrY + qrSize / 2;
+  const centerY = menuQrY + menuQrSize / 2;
 
   const logoSize = 130;
-
   const logoRadius = logoSize / 2;
 
   const logoGap = 14;
 
-  const estimatedCellSize = qrSize / (41 + 8);
+  const estimatedCellSize = menuQrSize / (41 + 8);
 
   const dotSafety = estimatedCellSize * 0.5;
 
   const centerExclusionRadius = logoRadius + logoGap + dotSafety;
 
-  /* =======================================================
-     DRAW STYLED QR
-  ======================================================= */
-
   drawStyledQRCode({
     ctx,
-
     value: storefrontUrl,
-
-    x: qrX,
-
-    y: qrY,
-
-    size: qrSize,
-
+    x: menuQrX,
+    y: menuQrY,
+    size: menuQrSize,
     color: primaryColor,
-
     background: "#FFFFFF",
-
     centerLogo: {
       x: centerX,
       y: centerY,
@@ -702,9 +947,9 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     },
   });
 
-  /* =======================================================
-     CENTER LOGO WHITE BUFFER
-  ======================================================= */
+  /* =====================================================
+     LOGO BUFFER
+  ===================================================== */
 
   const whiteBufferRadius = logoRadius + logoGap;
 
@@ -716,9 +961,9 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.fill();
 
-  /* =======================================================
-     CENTER LOGO CIRCLE
-  ======================================================= */
+  /* =====================================================
+     LOGO CIRCLE
+  ===================================================== */
 
   ctx.fillStyle = primaryColor;
 
@@ -728,19 +973,15 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.fill();
 
-  /* =======================================================
+  /* =====================================================
      TENANT LOGO
-  ======================================================= */
+  ===================================================== */
 
   let logoLoaded = false;
 
   if (tenant?.logo) {
     try {
       const logoImage = new Image();
-
-      /*
-       * Must be set BEFORE src.
-       */
 
       logoImage.crossOrigin = "anonymous";
 
@@ -769,11 +1010,6 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
       const logoY = centerY - drawHeight / 2;
 
-      /*
-       * Clip tenant image
-       * into circular logo.
-       */
-
       ctx.save();
 
       ctx.beginPath();
@@ -797,9 +1033,9 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     }
   }
 
-  /* =======================================================
-     FALLBACK TENANT NAME
-  ======================================================= */
+  /* =====================================================
+     FALLBACK LOGO
+  ===================================================== */
 
   if (!logoLoaded) {
     const tenantName = tenant?.name || "MENU";
@@ -831,16 +1067,11 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.fillText("ONLINE", centerX, centerY + 20);
   }
 
-  /* =======================================================
-     STOREFRONT SLUG
-  ======================================================= */
+  /* =====================================================
+     SLUG
+  ===================================================== */
 
   const slug = tenant?.slug;
-
-  /*
-   * QR frame ends around 890.
-   * Keep slug close to it.
-   */
 
   if (slug) {
     ctx.fillStyle = backgroundColor;
@@ -854,9 +1085,9 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.fillText(`/${slug}`, W / 2, 900);
   }
 
-  /* =======================================================
-     STOREFRONT NAME
-  ======================================================= */
+  /* =====================================================
+     STORE NAME
+  ===================================================== */
 
   const storeName = tenant?.name;
 
@@ -872,9 +1103,9 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
     ctx.fillText(storeName, W / 2, 950);
   }
 
-  /* =======================================================
-     FOOTER
-  ======================================================= */
+  /* =====================================================
+     MENU FOOTER
+  ===================================================== */
 
   ctx.fillStyle = backgroundColor;
 
@@ -889,10 +1120,6 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
   ctx.font = "20px Arial";
 
   ctx.fillText("Fresh • Delicious • Made with ❤️", W / 2, 1050);
-
-  /* =======================================================
-     RETURN PNG
-  ======================================================= */
 
   return canvas.toDataURL("image/png");
 };
@@ -910,14 +1137,13 @@ export default function DownloadMenuQR({
 
   const [loading, setLoading] = useState(false);
 
-  /* -------------------------------------------------------
-     Generate Poster
-  ------------------------------------------------------- */
+  /* =======================================================
+     GENERATE POSTER
+  ======================================================= */
 
   useEffect(() => {
     if (!storefrontUrl) {
       setPosterUrl("");
-
       return;
     }
 
@@ -956,14 +1182,12 @@ export default function DownloadMenuQR({
     };
   }, [storefrontUrl, tenant, purpose]);
 
-  /* -------------------------------------------------------
-     Download
-  ------------------------------------------------------- */
+  /* =======================================================
+     DOWNLOAD
+  ======================================================= */
 
   const handleDownload = () => {
-    if (!posterUrl) {
-      return;
-    }
+    if (!posterUrl) return;
 
     const link = document.createElement("a");
 
@@ -971,7 +1195,9 @@ export default function DownloadMenuQR({
       ? tenant.name.replace(/[^a-z0-9]/gi, "-").toLowerCase()
       : "menu";
 
-    link.download = `${safeName}-${purpose === "review" ? "google-review" : "menu"}-qr.png`;
+    link.download = `${safeName}-${
+      purpose === "review" ? "google-review" : "menu"
+    }-qr.png`;
 
     link.href = posterUrl;
 
@@ -982,14 +1208,12 @@ export default function DownloadMenuQR({
     document.body.removeChild(link);
   };
 
-  /* -------------------------------------------------------
+  /* =======================================================
      UI
-  ------------------------------------------------------- */
+  ======================================================= */
 
   return (
     <div className="space-y-4">
-      {/* Poster Preview */}
-
       <div className="flex justify-center">
         {loading ? (
           <div
@@ -1023,7 +1247,9 @@ export default function DownloadMenuQR({
           >
             <img
               src={posterUrl}
-              alt={`QR ${purpose === "review" ? "for Google reviews" : "menu"} for ${tenant?.name || "store"}`}
+              alt={`QR ${
+                purpose === "review" ? "for Google reviews" : "menu"
+              } for ${tenant?.name || "store"}`}
               className="
                 block
                 h-auto
@@ -1051,8 +1277,6 @@ export default function DownloadMenuQR({
           </div>
         )}
       </div>
-
-      {/* Download Button */}
 
       <Button
         type="button"

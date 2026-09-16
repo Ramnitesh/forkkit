@@ -50,7 +50,7 @@ import { isServiceTemplate } from "@/lib/product-types";
    PLAN LIMITS
 ========================================================= */
 
-const FREE_PRODUCT_LIMIT = 20;
+const FREE_PRODUCT_LIMIT = 10;
 const PAID_PRODUCT_LIMIT = 250;
 
 const FREE_IMAGE_LIMIT = 1;
