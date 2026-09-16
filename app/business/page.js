@@ -102,8 +102,8 @@ export default function BusinessDashboard() {
         setTenant(dashboard.tenant || null);
         setGoogleReviewUrl(
           `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-            tenant.name && tenant.address
-              ? `${tenant.name}, ${tenant.address}`
+            dashboard.tenant?.name && dashboard.tenant?.address
+              ? `${dashboard.tenant?.name}, ${dashboard.tenant?.address}`
               : "",
           )}`,
         );
