@@ -923,6 +923,8 @@ export async function GET(request) {
       spr."planId",
 
       spr.amount,
+      spr."referralCode",
+      spr."discountAmount",
       spr."upiTransactionId",
       spr."paymentScreenshot",
 
@@ -1997,6 +1999,8 @@ export async function PUT(request) {
         spr."tenantId",
         spr."planId",
         spr.amount,
+        spr."referralCode",
+        spr."discountAmount",
         spr.status,
         spr."upiTransactionId",
         spr."paymentScreenshot",
@@ -2065,22 +2069,28 @@ export async function PUT(request) {
       /*
        * Validate amount.
        *
-       * Payment request amount should match current plan price.
+       * Payment request amount should match the plan price after the
+       * referral discount captured when the request was submitted.
        */
       const requestAmount = Number(paymentRequest.amount || 0);
       const planPrice = Number(paymentRequest.planPrice || 0);
+      const discountAmount = Number(paymentRequest.discountAmount || 0);
+      const expectedAmount = Math.max(
+        0,
+        Math.round((planPrice - discountAmount) * 100) / 100,
+      );
 
       if (
         Number.isFinite(planPrice) &&
         Number.isFinite(requestAmount) &&
-        requestAmount !== planPrice
+        requestAmount !== expectedAmount
       ) {
         return json(
           {
             error:
               `Payment amount mismatch. ` +
               `Request: ₹${requestAmount}. ` +
-              `Plan: ₹${planPrice}.`,
+              `Plan: ₹${expectedAmount}.`,
           },
           400,
         );

@@ -70,14 +70,29 @@ export default function SubscriptionPaymentRequests({ requests = [], onView }) {
                     <div className="font-medium text-slate-800">
                       {request.planName || request.planSlug || "—"}
                     </div>
+
+                    {request.referralCode && (
+                      <div className="mt-1 text-xs text-emerald-700">
+                        Referral: {request.referralCode}
+                      </div>
+                    )}
                   </td>
 
                   {/* Amount */}
 
                   <td className="px-5 py-4">
-                    <span className="font-semibold">
+                    <div className="font-semibold">
                       ₹{Number(request.amount || 0).toLocaleString("en-IN")}
-                    </span>
+                    </div>
+
+                    {request.referralCode && (
+                      <div className="mt-1 text-xs text-slate-500">
+                        Discount: ₹
+                        {Number(request.discountAmount || 0).toLocaleString(
+                          "en-IN",
+                        )}
+                      </div>
+                    )}
                   </td>
 
                   {/* UTR */}

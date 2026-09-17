@@ -630,6 +630,28 @@ function PaymentRequestModal({ request, onClose, onRefresh }) {
                 />
 
                 <Info
+                  label="Original Plan Price"
+                  value={
+                    request?.planPrice !== undefined &&
+                    request?.planPrice !== null
+                      ? `₹${Number(request.planPrice).toLocaleString("en-IN")}`
+                      : null
+                  }
+                />
+
+                <Info label="Referral Code" value={request?.referralCode} />
+
+                <Info
+                  label="Referral Discount"
+                  value={
+                    request?.discountAmount !== undefined &&
+                    request?.discountAmount !== null
+                      ? `₹${Number(request.discountAmount).toLocaleString("en-IN")}`
+                      : null
+                  }
+                />
+
+                <Info
                   label="Duration"
                   value={
                     request?.durationDays
