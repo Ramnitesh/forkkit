@@ -1040,7 +1040,7 @@ export default function BookingPage({ data }) {
                     <button
                       type="button"
                       onClick={() =>
-                        router.push(`${getTenantUrl(slug)}/services`)
+                        router.push(getTenantUrl(slug, "/services"))
                       }
                       className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition hover:bg-white"
                       style={{
@@ -1091,7 +1091,7 @@ export default function BookingPage({ data }) {
                     <button
                       type="button"
                       onClick={() =>
-                        router.push(`${getTenantUrl(slug)}/services`)
+                        router.push(getTenantUrl(slug, "/services"))
                       }
                       className="shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white transition hover:opacity-90"
                       style={{
