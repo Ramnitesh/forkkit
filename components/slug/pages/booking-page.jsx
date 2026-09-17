@@ -1516,16 +1516,20 @@ export default function BookingPage({ data }) {
                                   ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-300"
                                   : selected
                                     ? "text-white shadow-sm"
-                                    : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50"
+                                    : "bg-white text-neutral-700 hover:bg-neutral-50"
                               }`}
                               style={
-                                selected
-                                  ? {
-                                      backgroundColor:
-                                        t.primaryColor || "#111827",
+                                unavailable
+                                  ? undefined
+                                  : {
                                       borderColor: t.primaryColor || "#111827",
+                                      ...(selected
+                                        ? {
+                                            backgroundColor:
+                                              t.primaryColor || "#111827",
+                                          }
+                                        : {}),
                                     }
-                                  : undefined
                               }
                             >
                               <span className="block">{formatTime(slot)}</span>
@@ -1536,8 +1540,13 @@ export default function BookingPage({ data }) {
                                     ? "text-neutral-400"
                                     : selected
                                       ? "text-white/70"
-                                      : "text-neutral-400"
+                                      : ""
                                 }`}
+                                style={
+                                  !unavailable && !selected
+                                    ? { color: t.primaryColor || "#111827" }
+                                    : undefined
+                                }
                               >
                                 {unavailable ? "Not available" : "Available"}
                               </span>
