@@ -27,23 +27,12 @@ export default function Landing() {
   const rotY = useTransform(mx, [-0.5, 0.5], [-12, 12]);
 
   useEffect(() => {
-    fetch("/api/tenants")
+    fetch("/api/public/demo-tenants")
       .then(async (r) => {
         const text = await r.text();
         try {
           const d = JSON.parse(text);
-          const includeSlugs = [
-            "sunrisecafe",
-            "royalbakery",
-            "21stbakeryhouse",
-            "rootzunisexsalon",
-          ];
-
-          setTenants(
-            (d.tenants || []).filter((tenant) =>
-              includeSlugs.includes(tenant.slug),
-            ),
-          );
+          setTenants(d.tenants || []);
         } catch (e) {
           console.error("TENANTS JSON ERROR:", e);
         }

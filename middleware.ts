@@ -1,24 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export function middleware(request: NextRequest) {
+export function middleware(request: any) {
   const hostname = request.headers.get("host") || "";
   const host = hostname.split(":")[0];
 
   const baseDomain = "indocia.in";
 
-  // sunrisecafe.indocia.in
   if (host.endsWith(`.${baseDomain}`)) {
     const subdomain = host.replace(`.${baseDomain}`, "");
 
-    // Ignore www
     if (subdomain && subdomain !== "www") {
+      const pathname = request.nextUrl.pathname;
+
+      // These must stay at the tenant subdomain root.
+      const isPwaResource =
+        pathname === "/manifest.webmanifest" ||
+        pathname === "/sw.js" ||
+        pathname === "/icon" ||
+        pathname === "/icon-192" ||
+        pathname === "/icon-512";
+
+      if (isPwaResource) {
+        return NextResponse.next();
+      }
+
       const url = request.nextUrl.clone();
 
-      // Internally rewrite:
-      // sunrisecafe.indocia.in
-      //          ↓
-      // /t/sunrisecafe
-      url.pathname = `/t/${subdomain}${url.pathname}`;
+      url.pathname = `/t/${subdomain}${pathname}`;
 
       return NextResponse.rewrite(url);
     }

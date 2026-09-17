@@ -38,6 +38,8 @@ export async function generateMetadata({ params }) {
         shortcut: icon,
         apple: icon,
       },
+      manifest: "/manifest.webmanifest",
+      themeColor: tenant?.primaryColor || "#111827",
     };
   } catch (error) {
     console.error("Tenant metadata error:", error);
@@ -50,6 +52,8 @@ export async function generateMetadata({ params }) {
         shortcut: icon,
         apple: icon,
       },
+      manifest: "/manifest.webmanifest",
+      themeColor: "#111827",
     };
   }
 }

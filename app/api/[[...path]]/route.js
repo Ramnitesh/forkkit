@@ -1830,6 +1830,37 @@ async function route(request, method, segments) {
     });
   }
 
+  if (path === "/public/demo-tenants" && method === "GET") {
+    const demoSlugs = [
+      "sunrisecafe",
+      "royalbakery",
+      "whatacut",
+      "rootzunisexsalon",
+    ];
+
+    const { rows: tenants } = await db.query(
+      `
+      SELECT
+        slug,
+        name,
+        tagline,
+        logo,
+        banner
+      FROM tenants
+      WHERE slug = ANY($1::text[])
+      ORDER BY slug
+    `,
+      [demoSlugs],
+    );
+
+    return publicJson(
+      {
+        tenants,
+      },
+      60,
+    );
+  }
+
   /* =======================================================
      TENANTS
   ======================================================= */
@@ -2407,23 +2438,7 @@ async function route(request, method, segments) {
       return err("invalid phone number", 400);
     }
 
-    /*
-     * bookingType examples:
-     *
-     * table
-     * spot
-     * appointment
-     * meal
-     * scheduled_order
-     */
-
-    const allowedBookingTypes = [
-      "table",
-      "spot",
-      "appointment",
-      "meal",
-      "scheduled_order",
-    ];
+    const allowedBookingTypes = ["table", "spot", "appointment", "delivery"];
 
     if (bookingType && !allowedBookingTypes.includes(bookingType)) {
       return err("invalid booking type", 400);

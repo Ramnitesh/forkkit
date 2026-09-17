@@ -194,24 +194,17 @@ const bookingConfigs = {
     showAddress: false,
   },
 
-  cafe: {
-    title: "Book a Table",
-    subtitle: "Reserve your spot in advance",
-    bookingType: "table",
-    guestsLabel: "Guests",
-    showGuests: true,
-    showAddress: false,
-  },
-
+  // bakery and cafe
   bakery: {
-    title: "Book a Visit",
-    subtitle: "Choose a convenient time to visit us",
-    bookingType: "visit",
+    title: "Reserve a Spot",
+    subtitle: "Reserve your spot in advance",
+    bookingType: "spot",
     guestsLabel: "People",
     showGuests: true,
     showAddress: false,
   },
 
+  // salon and spa
   salon: {
     title: "Book an Appointment",
     subtitle: "Choose a convenient time for your appointment",
@@ -221,15 +214,7 @@ const bookingConfigs = {
     showAddress: false,
   },
 
-  spa: {
-    title: "Book an Appointment",
-    subtitle: "Choose a convenient time for your appointment",
-    bookingType: "appointment",
-    guestsLabel: "People",
-    showGuests: false,
-    showAddress: false,
-  },
-
+  // tiffin and thali
   tiffin: {
     title: "Book Delivery",
     subtitle: "Choose your preferred delivery time",

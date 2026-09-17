@@ -1,18 +1,19 @@
 import "./globals.css";
 import { Providers } from "./providers";
 import { Toaster } from "sonner";
+import { PWARegister } from "@/components/pwa-register";
 
 export const metadata = {
   title: "Indocia - Your shop, online in 60 seconds",
   description:
     "Beautiful storefronts for bakeries, florists, cafés, tiffin services and coworking spaces. Customers order via WhatsApp.",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
-        <link rel="icon" type="image/webp" href="/favicon.webp" />
         <script
           dangerouslySetInnerHTML={{
             __html:
@@ -20,8 +21,12 @@ export default function RootLayout({ children }) {
           }}
         />
       </head>
+
       <body>
+        <PWARegister />
+
         <Providers>{children}</Providers>
+
         <Toaster position="top-center" richColors />
       </body>
     </html>

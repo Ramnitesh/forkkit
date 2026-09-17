@@ -20,6 +20,7 @@ import {
   Clock3,
   Check,
   ChevronDown,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import LoadingScreen from "@/components/loading-screen";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { getCurrentLocation } from "@/lib/utils";
@@ -68,10 +68,14 @@ function SimpleDateTimePicker({
   const [showCalendar, setShowCalendar] = useState(false);
   const [showTimes, setShowTimes] = useState(false);
 
+  const [calendarPosition, setCalendarPosition] = useState("below");
+  const [timePosition, setTimePosition] = useState("below");
+
   const calendarRef = useRef(null);
   const timeRef = useRef(null);
 
   const today = new Date();
+
   const todayString = [
     today.getFullYear(),
     String(today.getMonth() + 1).padStart(2, "0"),
@@ -96,6 +100,10 @@ function SimpleDateTimePicker({
     }
   }, [value]);
 
+  /* =======================================================
+     OUTSIDE CLICK
+  ======================================================= */
+
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (calendarRef.current && !calendarRef.current.contains(event.target)) {
@@ -113,6 +121,93 @@ function SimpleDateTimePicker({
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
+
+  /* =======================================================
+     POPUP POSITIONING
+  ======================================================= */
+
+  const calculatePopupPosition = (ref, popupHeight) => {
+    if (!ref?.current || typeof window === "undefined") {
+      return "below";
+    }
+
+    const rect = ref.current.getBoundingClientRect();
+
+    const spaceAbove = rect.top;
+    const spaceBelow = window.innerHeight - rect.bottom;
+
+    /*
+     * Add a little safety margin so the popup does not touch
+     * the very edge of the viewport.
+     */
+    const safetySpace = 16;
+
+    /*
+     * Prefer below when there is enough room.
+     *
+     * If there isn't enough room below but there is enough
+     * room above, open above.
+     *
+     * Otherwise choose whichever side has more space.
+     */
+    if (spaceBelow >= popupHeight + safetySpace) {
+      return "below";
+    }
+
+    if (spaceAbove >= popupHeight + safetySpace) {
+      return "above";
+    }
+
+    return spaceAbove > spaceBelow ? "above" : "below";
+  };
+
+  const openCalendar = () => {
+    const position = calculatePopupPosition(calendarRef, 380);
+
+    setCalendarPosition(position);
+    setShowCalendar((prev) => !prev);
+    setShowTimes(false);
+  };
+
+  const openTimes = () => {
+    if (!date) return;
+
+    const position = calculatePopupPosition(timeRef, 330);
+
+    setTimePosition(position);
+    setShowTimes((prev) => !prev);
+    setShowCalendar(false);
+  };
+
+  /*
+   * Recalculate when the viewport changes.
+   * This helps with mobile browser address bars and rotation.
+   */
+  useEffect(() => {
+    if (!showCalendar && !showTimes) return;
+
+    const updatePosition = () => {
+      if (showCalendar) {
+        setCalendarPosition(calculatePopupPosition(calendarRef, 380));
+      }
+
+      if (showTimes) {
+        setTimePosition(calculatePopupPosition(timeRef, 330));
+      }
+    };
+
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [showCalendar, showTimes]);
+
+  /* =======================================================
+     FORMATTERS
+  ======================================================= */
 
   const formatDate = (dateValue) => {
     if (!dateValue) return "Select date";
@@ -143,6 +238,10 @@ function SimpleDateTimePicker({
     return hours * 60 + minutes;
   };
 
+  /* =======================================================
+     TIME SLOTS
+  ======================================================= */
+
   const slots = [];
 
   const startMinutes = toMinutes(openingTime);
@@ -169,6 +268,10 @@ function SimpleDateTimePicker({
         })
       : slots;
 
+  /* =======================================================
+     DATE SELECTION
+  ======================================================= */
+
   const handleSelectDate = (selected) => {
     const year = selected.getFullYear();
 
@@ -188,6 +291,10 @@ function SimpleDateTimePicker({
     }
   };
 
+  /* =======================================================
+     TIME SELECTION
+  ======================================================= */
+
   const handleSelectTime = (selectedTime) => {
     setTime(selectedTime);
     setShowTimes(false);
@@ -196,6 +303,10 @@ function SimpleDateTimePicker({
       onChange(`${date}T${selectedTime}`);
     }
   };
+
+  /* =======================================================
+     CALENDAR
+  ======================================================= */
 
   const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
 
@@ -239,19 +350,19 @@ function SimpleDateTimePicker({
 
   return (
     <div className="sm:col-span-2">
-      {" "}
       <Label>
-        {isSalon ? "Appointment date & time" : "Scheduled date & time"}{" "}
+        {isSalon ? "Appointment date & time" : "Scheduled date & time"}
       </Label>
+
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        {/* DATE */}
+        {/* =================================================
+            DATE
+        ================================================= */}
+
         <div ref={calendarRef} className="relative">
           <button
             type="button"
-            onClick={() => {
-              setShowCalendar((prev) => !prev);
-              setShowTimes(false);
-            }}
+            onClick={openCalendar}
             className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
               showCalendar
                 ? "border-neutral-900 ring-4 ring-neutral-100"
@@ -284,7 +395,13 @@ function SimpleDateTimePicker({
           </button>
 
           {showCalendar && (
-            <div className="absolute left-0 top-full z-50 mt-2 w-full min-w-[320px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl">
+            <div
+              className={`absolute left-0 z-50 w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl ${
+                calendarPosition === "above"
+                  ? "bottom-full mb-2"
+                  : "top-full mt-2"
+              }`}
+            >
               {/* Calendar header */}
               <div className="mb-4 flex items-center justify-between">
                 <button
@@ -337,13 +454,19 @@ function SimpleDateTimePicker({
                     return <div key={`empty-${index}`} />;
                   }
 
-                  const isPast =
-                    calendarDate.setHours(0, 0, 0, 0) <
-                    new Date(
-                      today.getFullYear(),
-                      today.getMonth(),
-                      today.getDate(),
-                    ).getTime();
+                  const dateOnly = new Date(
+                    calendarDate.getFullYear(),
+                    calendarDate.getMonth(),
+                    calendarDate.getDate(),
+                  );
+
+                  const todayOnly = new Date(
+                    today.getFullYear(),
+                    today.getMonth(),
+                    today.getDate(),
+                  );
+
+                  const isPast = dateOnly.getTime() < todayOnly.getTime();
 
                   const selected = isSameDay(calendarDate, selectedDate);
 
@@ -389,17 +512,15 @@ function SimpleDateTimePicker({
           )}
         </div>
 
-        {/* TIME */}
+        {/* =================================================
+            TIME
+        ================================================= */}
+
         <div ref={timeRef} className="relative">
           <button
             type="button"
             disabled={!date}
-            onClick={() => {
-              if (!date) return;
-
-              setShowTimes((prev) => !prev);
-              setShowCalendar(false);
-            }}
+            onClick={openTimes}
             className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
               showTimes
                 ? "border-neutral-900 ring-4 ring-neutral-100"
@@ -432,7 +553,11 @@ function SimpleDateTimePicker({
           </button>
 
           {showTimes && (
-            <div className="absolute left-0 top-full z-50 mt-2 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
+            <div
+              className={`absolute left-0 z-50 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl ${
+                timePosition === "above" ? "bottom-full mb-2" : "top-full mt-2"
+              }`}
+            >
               <div className="border-b px-4 py-3">
                 <div className="text-sm font-bold text-neutral-900">
                   Select a time
@@ -443,7 +568,7 @@ function SimpleDateTimePicker({
                 </div>
               </div>
 
-              <div className="max-h-72 overflow-y-auto p-2">
+              <div className="max-h-[min(18rem,60vh)] overflow-y-auto p-2">
                 <div className="grid grid-cols-2 gap-1">
                   {availableSlots.map((slot) => {
                     const selected = time === slot;
@@ -564,13 +689,10 @@ export default function CartPage() {
           method: "GET",
           cache: "no-store",
         });
-
         const data = await response.json();
-
         if (!response.ok || !data?.tenant) {
           throw new Error(data?.error || "Tenant not found");
         }
-
         setTenantData(data.tenant);
       } catch (error) {
         console.error("Error fetching tenant data:", error);
@@ -678,10 +800,6 @@ export default function CartPage() {
       setLoadingLocation(false);
     }
   };
-
-  if (!tenant) {
-    return <LoadingScreen title="Loading cart..." subtitle="Verifying order" />;
-  }
 
   if (orderSuccess) {
     const order = orderSuccess.order;
@@ -1006,14 +1124,23 @@ export default function CartPage() {
   );
 
   const deliveryFee =
-    !isSalon && mode === "delivery" ? Number(tenant.deliveryFee || 0) : 0;
+    tenant && !isSalon && mode === "delivery"
+      ? Number(tenant.deliveryFee || 0)
+      : 0;
 
   const total = subtotal + deliveryFee;
 
   const belowMin =
-    !isSalon && mode === "delivery" && subtotal < Number(tenant.minOrder || 0);
+    tenant &&
+    !isSalon &&
+    mode === "delivery" &&
+    subtotal < Number(tenant.minOrder || 0);
 
   const placeOrder = async () => {
+    if (!tenant) {
+      return toast.error("Please wait while the store is loading");
+    }
+
     if (!items.length) {
       return toast.error(isSalon ? "No services selected" : "Cart is empty");
     }
@@ -1177,18 +1304,20 @@ export default function CartPage() {
     <div
       className="min-h-screen"
       style={{
-        background: tenant.bgTint || "#fafafa",
+        background: tenant?.bgTint || "#fafafa",
       }}
     >
       <div className="container mx-auto max-w-5xl px-4 py-6">
+        {/* Tenant-independent */}
         <Link
-          href={getTenantUrl(slug, "/")}
+          href={slug ? getTenantUrl(slug, "/") : "/"}
           className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           {isSalon ? "Back to salon" : "Continue shopping"}
         </Link>
 
+        {/* Tenant-independent heading */}
         <h1 className="mb-6 text-3xl font-black">
           {isSalon ? "Book your appointment" : "Your order"}
         </h1>
@@ -1201,11 +1330,12 @@ export default function CartPage() {
               {isSalon ? "No services selected" : "Your cart is empty"}
             </p>
 
-            <Link href={getTenantUrl(slug, "/")}>
+            <Link href={slug ? getTenantUrl(slug, "/") : "/"}>
               <Button
                 className="mt-4"
+                disabled={!tenant}
                 style={{
-                  background: tenant.primaryColor,
+                  background: tenant?.primaryColor || "#111827",
                   color: "white",
                 }}
               >
@@ -1215,6 +1345,7 @@ export default function CartPage() {
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-3">
+            {/* CART ITEMS - does not depend on tenant */}
             <div className="space-y-3 md:col-span-2">
               {items.map((i) => (
                 <motion.div
@@ -1309,192 +1440,211 @@ export default function CartPage() {
                 </motion.div>
               ))}
 
-              <Card className="mt-6 p-5">
-                <h2 className="mb-4 font-bold">
-                  {isSalon ? "Appointment details" : "Order details"}
-                </h2>
+              {/* TENANT DEPENDENT DETAILS */}
+              {!tenant ? (
+                <Card className="flex min-h-[240px] items-center justify-center p-5">
+                  <div className="text-center">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100">
+                      <Loader2 className="h-5 w-5 animate-spin text-neutral-600" />
+                    </div>
 
-                <div className="mb-4 flex gap-2">
-                  {orderConfig.modes.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setMode(m)}
-                      className={`flex-1 rounded-lg border-2 py-3 text-sm font-semibold transition ${
-                        mode === m
-                          ? "text-white shadow-sm"
-                          : "border-neutral-200 bg-white text-neutral-700"
-                      }`}
-                      style={
-                        mode === m
-                          ? {
-                              background: tenant.primaryColor,
-                              borderColor: tenant.primaryColor,
-                            }
-                          : {}
-                      }
-                    >
-                      <span className="flex items-center justify-center gap-2">
-                        <span>{orderConfig.icons[m]}</span>
+                    <div className="mt-4 text-base font-bold text-neutral-900">
+                      Getting things ready…
+                    </div>
 
-                        <span>{orderConfig.labels[m]}</span>
-                      </span>
-
-                      {isSalon && (
-                        <span
-                          className={`mt-0.5 block text-[10px] ${
-                            mode === m
-                              ? "text-white/80"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          Select your preferred time
-                        </span>
-                      )}
-
-                      {!isSalon && m === "delivery" && (
-                        <span className="mt-0.5 block text-[10px] opacity-80">
-                          Contact store
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <Label>Name</Label>
-
-                    <Input
-                      value={form.name}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          name: e.target.value,
-                        }))
-                      }
-                      placeholder="Your name"
-                    />
+                    <div className="mt-1 text-sm text-neutral-500">
+                      Loved by you, gathered by us.
+                    </div>
                   </div>
+                </Card>
+              ) : (
+                <Card className="mt-6 p-5">
+                  <h2 className="mb-4 font-bold">
+                    {isSalon ? "Appointment details" : "Order details"}
+                  </h2>
 
-                  <div>
-                    <Label>Phone*</Label>
-
-                    <Input
-                      value={form.phone}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, "");
-
-                        if (value.length <= 10) {
-                          setForm((prev) => ({
-                            ...prev,
-                            phone: value,
-                          }));
+                  <div className="mb-4 flex gap-2">
+                    {orderConfig.modes.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setMode(m)}
+                        className={`flex-1 rounded-lg border-2 py-3 text-sm font-semibold transition ${
+                          mode === m
+                            ? "text-white shadow-sm"
+                            : "border-neutral-200 bg-white text-neutral-700"
+                        }`}
+                        style={
+                          mode === m
+                            ? {
+                                background: tenant.primaryColor,
+                                borderColor: tenant.primaryColor,
+                              }
+                            : {}
                         }
-                      }}
-                      maxLength={10}
-                      type="tel"
-                      placeholder="9876543210"
-                    />
+                      >
+                        <span className="flex items-center justify-center gap-2">
+                          <span>{orderConfig.icons[m]}</span>
+                          <span>{orderConfig.labels[m]}</span>
+                        </span>
+
+                        {isSalon && (
+                          <span
+                            className={`mt-0.5 block text-[10px] ${
+                              mode === m
+                                ? "text-white/80"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            Select your preferred time
+                          </span>
+                        )}
+
+                        {!isSalon && m === "delivery" && (
+                          <span className="mt-0.5 block text-[10px] opacity-80">
+                            Contact store
+                          </span>
+                        )}
+                      </button>
+                    ))}
                   </div>
 
-                  <SimpleDateTimePicker
-                    isSalon={isSalon}
-                    value={form.scheduledAt}
-                    openingTime={tenant.businessHours?.open || "09:00"}
-                    closingTime={tenant.businessHours?.close || "21:00"}
-                    onChange={(value) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        scheduledAt: value,
-                      }))
-                    }
-                  />
-
-                  {!isSalon && mode === "dine-in" && (
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <Label>Table Number*</Label>
+                      <Label>Name</Label>
 
                       <Input
-                        value={form.tableNumber}
+                        value={form.name}
                         onChange={(e) =>
                           setForm((prev) => ({
                             ...prev,
-                            tableNumber: e.target.value,
+                            name: e.target.value,
                           }))
                         }
-                        placeholder="e.g. 5"
-                        maxLength={10}
+                        placeholder="Your name"
                       />
                     </div>
-                  )}
 
-                  {!isSalon && mode === "delivery" && (
-                    <div className="sm:col-span-2">
-                      <Label>Complete Delivery Address*</Label>
+                    <div>
+                      <Label>Phone*</Label>
 
-                      <div className="mt-2 space-y-2">
-                        <Textarea
-                          value={form.address}
+                      <Input
+                        value={form.phone}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/\D/g, "");
+
+                          if (value.length <= 10) {
+                            setForm((prev) => ({
+                              ...prev,
+                              phone: value,
+                            }));
+                          }
+                        }}
+                        maxLength={10}
+                        type="tel"
+                        placeholder="9876543210"
+                      />
+                    </div>
+
+                    <SimpleDateTimePicker
+                      isSalon={isSalon}
+                      value={form.scheduledAt}
+                      openingTime={tenant.businessHours?.open || "09:00"}
+                      closingTime={tenant.businessHours?.close || "21:00"}
+                      onChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          scheduledAt: value,
+                        }))
+                      }
+                    />
+
+                    {!isSalon && mode === "dine-in" && (
+                      <div>
+                        <Label>Table Number*</Label>
+
+                        <Input
+                          value={form.tableNumber}
                           onChange={(e) =>
                             setForm((prev) => ({
                               ...prev,
-                              address: e.target.value,
+                              tableNumber: e.target.value,
                             }))
                           }
-                          rows={3}
-                          placeholder="Enter complete address with area, city, state and PIN code"
+                          placeholder="e.g. 5"
+                          maxLength={10}
                         />
-
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={handleGetCurrentLocation}
-                          disabled={loadingLocation}
-                          className="w-full sm:w-auto"
-                        >
-                          {loadingLocation ? (
-                            <>
-                              <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                              Getting location...
-                            </>
-                          ) : (
-                            <>
-                              <MapPin className="mr-2 h-4 w-4" />
-                              Use Current Location
-                            </>
-                          )}
-                        </Button>
                       </div>
+                    )}
+
+                    {!isSalon && mode === "delivery" && (
+                      <div className="sm:col-span-2">
+                        <Label>Complete Delivery Address*</Label>
+
+                        <div className="mt-2 space-y-2">
+                          <Textarea
+                            value={form.address}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                address: e.target.value,
+                              }))
+                            }
+                            rows={3}
+                            placeholder="Enter complete address with area, city, state and PIN code"
+                          />
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleGetCurrentLocation}
+                            disabled={loadingLocation}
+                            className="w-full sm:w-auto"
+                          >
+                            {loadingLocation ? (
+                              <>
+                                <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                Getting location...
+                              </>
+                            ) : (
+                              <>
+                                <MapPin className="mr-2 h-4 w-4" />
+                                Use Current Location
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="sm:col-span-2">
+                      <Label>
+                        {isSalon ? "Additional notes" : "Special instructions"}
+                      </Label>
+
+                      <Textarea
+                        rows={2}
+                        value={form.notes}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            notes: e.target.value,
+                          }))
+                        }
+                        maxLength={100}
+                        placeholder={
+                          isSalon
+                            ? "Any preference or special request..."
+                            : "Any special instructions..."
+                        }
+                      />
                     </div>
-                  )}
-
-                  <div className="sm:col-span-2">
-                    <Label>
-                      {isSalon ? "Additional notes" : "Special instructions"}
-                    </Label>
-
-                    <Textarea
-                      rows={2}
-                      value={form.notes}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          notes: e.target.value,
-                        }))
-                      }
-                      maxLength={100}
-                      placeholder={
-                        isSalon
-                          ? "Any preference or special request..."
-                          : "Any special instructions..."
-                      }
-                    />
                   </div>
-                </div>
-              </Card>
+                </Card>
+              )}
             </div>
 
+            {/* SUMMARY */}
             <div>
               <Card className="sticky top-4 p-5">
                 <h2 className="mb-3 font-bold">
@@ -1536,21 +1686,28 @@ export default function CartPage() {
                 )}
 
                 <div className="mt-3 text-xs text-muted-foreground">
-                  {isSalon
-                    ? "Choose your preferred appointment date and time."
-                    : `Estimated ready in ~${tenant.prepTimeMins || 0} min`}
+                  {!tenant
+                    ? "Getting things ready…"
+                    : isSalon
+                      ? "Choose your preferred appointment date and time."
+                      : `Estimated ready in ~${tenant.prepTimeMins || 0} min`}
                 </div>
 
                 <Button
-                  disabled={placing || belowMin}
+                  disabled={placing || belowMin || !tenant}
                   onClick={placeOrder}
                   className="mt-4 h-12 w-full font-semibold"
                   style={{
-                    background: "#25D366",
+                    background: tenant?.primaryColor || "#25D366",
                     color: "white",
                   }}
                 >
-                  {placing ? (
+                  {!tenant ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      Getting things ready…
+                    </>
+                  ) : placing ? (
                     <>
                       <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
 
