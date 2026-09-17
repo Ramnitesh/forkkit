@@ -2333,6 +2333,43 @@ async function route(request, method, segments) {
     } = body;
 
     /* -------------------------------------------------------
+    CHECK BOOKING AVAILABILITY
+    ------------------------------------------------------- */
+
+    const scheduledDate = new Date(scheduledAt);
+
+    if (Number.isNaN(scheduledDate.getTime())) {
+      return err("invalid scheduledAt", 400);
+    }
+
+    /*
+     * Current capacity:
+     * 1 booking per 15-minute slot.
+     */
+    const slotStart = scheduledDate;
+    const slotEnd = new Date(scheduledDate.getTime() + 15 * 60 * 1000);
+
+    const { rows: overlappingBookings } = await db.query(
+      `
+    SELECT id
+    FROM orders
+    WHERE "tenantId"=$1
+      AND mode='booking'
+      AND "scheduledAt" >= $2
+      AND "scheduledAt" < $3
+    LIMIT 1
+  `,
+      [tenant.id, slotStart.toISOString(), slotEnd.toISOString()],
+    );
+
+    if (overlappingBookings.length > 0) {
+      return err(
+        "This time slot is no longer available. Please choose another time.",
+        409,
+      );
+    }
+
+    /* -------------------------------------------------------
       VALIDATION
    ------------------------------------------------------- */
 
@@ -2686,6 +2723,91 @@ async function route(request, method, segments) {
 
       booking: true,
     });
+  }
+
+  /* =======================================================
+  BOOKING AVAILABILITY
+  ======================================================= */
+
+  if (path === "/booking/availability" && method === "GET") {
+    try {
+      const { searchParams } = new URL(request.url);
+      const tenantSlug = searchParams.get("tenantSlug");
+      const date = searchParams.get("date");
+
+      if (!tenantSlug || !date) {
+        return err("tenantSlug and date are required", 400);
+      }
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return err("invalid date", 400);
+      }
+
+      /* GET TENANT */
+      const { rows: tenantRows } = await db.query(
+        `
+        SELECT id
+        FROM tenants
+        WHERE slug=$1
+        LIMIT 1
+      `,
+        [tenantSlug],
+      );
+
+      const tenant = tenantRows[0];
+
+      if (!tenant) {
+        return err("tenant not found", 404);
+      }
+
+      /*
+      Get all bookings for this tenant on this date.
+
+      Your booking POST stores:
+        mode = "booking"
+        scheduledAt = requested date/time
+    */
+
+      const { rows: bookings } = await db.query(
+        `
+        SELECT
+          id,
+          "scheduledAt"
+        FROM orders
+        WHERE "tenantId"=$1
+          AND mode='booking'
+          AND "scheduledAt" IS NOT NULL
+          AND DATE("scheduledAt")=$2::date
+        ORDER BY "scheduledAt" ASC
+      `,
+        [tenant.id, date],
+      );
+
+      const bookedSlots = [];
+
+      for (const booking of bookings) {
+        if (!booking.scheduledAt) continue;
+
+        const scheduled = new Date(booking.scheduledAt);
+
+        if (Number.isNaN(scheduled.getTime())) continue;
+
+        const hours = String(scheduled.getHours()).padStart(2, "0");
+        const minutes = String(scheduled.getMinutes()).padStart(2, "0");
+
+        bookedSlots.push(`${hours}:${minutes}`);
+      }
+
+      return json({
+        date,
+        capacity: 1,
+        bookedSlots: [...new Set(bookedSlots)],
+      });
+    } catch (error) {
+      console.error("BOOKING AVAILABILITY ERROR:", error);
+
+      return err(error?.message || "Unable to load booking availability", 500);
+    }
   }
 
   /* =======================================================

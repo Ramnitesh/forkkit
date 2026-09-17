@@ -22,13 +22,6 @@ import {
 
 import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
-import { color } from "framer-motion";
-
-function handleServiceChange() {
-  // Form is already being saved automatically in sessionStorage.
-  // Keep the current booking data and go to the services page.
-  router.push(`${getTenantUrl(slug)}/services`);
-}
 
 function timeToMinutes(time) {
   if (!time) return 0;
@@ -317,7 +310,76 @@ export default function BookingPage({ data }) {
     return new Date(initialDate.getFullYear(), initialDate.getMonth(), 1);
   });
 
+  const [bookedSlots, setBookedSlots] = useState([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+
   const storageKey = `indocia-booking-form-${slug}`;
+
+  useEffect(() => {
+    if (!slug || !date) return;
+
+    let cancelled = false;
+
+    async function loadAvailability() {
+      setAvailabilityLoading(true);
+
+      try {
+        const response = await fetch(
+          `/api/booking/availability?tenantSlug=${encodeURIComponent(
+            slug,
+          )}&date=${encodeURIComponent(date)}`,
+          {
+            method: "GET",
+            cache: "no-store",
+          },
+        );
+
+        const text = await response.text();
+
+        let result = {};
+
+        if (text) {
+          try {
+            result = JSON.parse(text);
+          } catch (parseError) {
+            console.error("Availability API returned invalid JSON:", text);
+
+            throw new Error(
+              `Availability API returned invalid response (${response.status})`,
+            );
+          }
+        }
+
+        if (!response.ok) {
+          throw new Error(
+            result?.error ||
+              result?.message ||
+              `Unable to load availability (${response.status})`,
+          );
+        }
+
+        if (!cancelled) {
+          setBookedSlots(result?.bookedSlots || []);
+        }
+      } catch (error) {
+        console.error("Availability loading error:", error);
+
+        if (!cancelled) {
+          setBookedSlots([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setAvailabilityLoading(false);
+        }
+      }
+    }
+
+    loadAvailability();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, date]);
 
   /*
    * Restore incomplete booking form.
@@ -418,24 +480,6 @@ export default function BookingPage({ data }) {
     notes,
     activePeriod,
   ]);
-
-  /*
-   * Center selected date inside the 5-card date window.
-   */
-  useEffect(() => {
-    if (!date) return;
-
-    const index = bookingDates.indexOf(date);
-
-    if (index === -1) return;
-
-    const nextStart = Math.min(
-      Math.max(index - 2, 0),
-      Math.max(bookingDates.length - 5, 0),
-    );
-
-    setDateWindowStart(nextStart);
-  }, [date, bookingDates]);
 
   /*
    * Business hours.
@@ -592,17 +636,6 @@ export default function BookingPage({ data }) {
     setTime("");
     setTimeConfirmed(false);
     setShowMoreTimes(false);
-
-    const selectedIndex = bookingDates.indexOf(selectedDate);
-
-    if (selectedIndex !== -1) {
-      const nextStart = Math.min(
-        Math.max(selectedIndex - 2, 0),
-        Math.max(bookingDates.length - 5, 0),
-      );
-
-      setDateWindowStart(nextStart);
-    }
 
     setCalendarMonth(new Date(`${selectedDate}T00:00:00`));
   }
@@ -1006,7 +1039,9 @@ export default function BookingPage({ data }) {
 
                     <button
                       type="button"
-                      onClick={handleServiceChange}
+                      onClick={() =>
+                        router.push(`${getTenantUrl(slug)}/services`)
+                      }
                       className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition hover:bg-white"
                       style={{
                         color: t.primaryColor || "#111827",
@@ -1055,7 +1090,9 @@ export default function BookingPage({ data }) {
 
                     <button
                       type="button"
-                      onClick={handleServiceChange}
+                      onClick={() =>
+                        router.push(`${getTenantUrl(slug)}/services`)
+                      }
                       className="shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white transition hover:opacity-90"
                       style={{
                         backgroundColor: t.primaryColor || "#111827",
@@ -1465,30 +1502,45 @@ export default function BookingPage({ data }) {
 
                       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                         {visibleTimeSlots.map((slot) => {
+                          const unavailable = bookedSlots.includes(slot);
                           const selected = time === slot;
 
                           return (
                             <button
                               key={slot}
                               type="button"
+                              disabled={unavailable || availabilityLoading}
                               onClick={() => selectTime(slot)}
-                              className={`rounded-xl border px-2 py-2.5 text-sm font-medium transition ${
-                                selected
-                                  ? "text-white shadow-sm"
-                                  : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50"
+                              className={`relative rounded-xl border px-2 py-2.5 text-sm font-medium transition ${
+                                unavailable
+                                  ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-300"
+                                  : selected
+                                    ? "text-white shadow-sm"
+                                    : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50"
                               }`}
                               style={
                                 selected
                                   ? {
                                       backgroundColor:
                                         t.primaryColor || "#111827",
-
                                       borderColor: t.primaryColor || "#111827",
                                     }
                                   : undefined
                               }
                             >
-                              {formatTime(slot)}
+                              <span className="block">{formatTime(slot)}</span>
+
+                              <span
+                                className={`mt-0.5 block text-[9px] ${
+                                  unavailable
+                                    ? "text-neutral-400"
+                                    : selected
+                                      ? "text-white/70"
+                                      : "text-neutral-400"
+                                }`}
+                              >
+                                {unavailable ? "Not available" : "Available"}
+                              </span>
                             </button>
                           );
                         })}
