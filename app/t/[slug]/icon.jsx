@@ -8,6 +8,36 @@ export const size = {
 
 export const contentType = "image/png";
 
+function getIconImageUrl(logo) {
+  if (!logo) return "";
+
+  try {
+    const url = new URL(logo);
+
+    if (!url.hostname.endsWith("cloudinary.com")) {
+      return logo;
+    }
+
+    const uploadMarker = "/upload/";
+    const uploadIndex = url.pathname.indexOf(uploadMarker);
+
+    if (uploadIndex === -1) {
+      return logo;
+    }
+
+    url.pathname = `${url.pathname.slice(
+      0,
+      uploadIndex + uploadMarker.length,
+    )}f_png,w_128,h_128,c_fill/${url.pathname.slice(
+      uploadIndex + uploadMarker.length,
+    )}`;
+
+    return url.toString();
+  } catch {
+    return logo;
+  }
+}
+
 export default async function TenantIcon({ params }) {
   const { slug } = await params;
 
@@ -36,7 +66,7 @@ export default async function TenantIcon({ params }) {
     console.error("Tenant favicon error:", error);
   }
 
-  const logo = tenant?.logo || "";
+  const logo = getIconImageUrl(tenant?.logo || "");
 
   const primaryColor = tenant?.primaryColor || "#111827";
 
