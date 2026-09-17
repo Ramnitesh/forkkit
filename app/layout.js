@@ -8,9 +8,9 @@ export const metadata = {
   description:
     "Beautiful storefronts for bakeries, florists, cafés, tiffin services and coworking spaces. Customers order via WhatsApp.",
   icons: {
-    icon: "/icon?v=20260918",
-    shortcut: "/icon?v=20260918",
-    apple: "/icon?v=20260918",
+    icon: "/favicon.webp?v=20260918",
+    shortcut: "/favicon.webp?v=20260918",
+    apple: "/favicon.webp?v=20260918",
   },
   manifest: "/manifest.webmanifest",
 };
