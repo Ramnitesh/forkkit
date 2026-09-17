@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+  let icon = `/t/${encodeURIComponent(slug)}/icon`;
 
   try {
     const requestHeaders = await headers();
@@ -22,12 +23,21 @@ export async function generateMetadata({ params }) {
     const businessName = tenant?.name || "Indocia";
     const tagline = tenant?.tagline || `Made with love`;
     const isPaidPlan = tenant?.isPaidPlan === true;
+    const hostname = host.split(":")[0];
+    const isTenantSubdomain =
+      hostname.endsWith(".indocia.in") && hostname !== "www.indocia.in";
+    icon = isTenantSubdomain ? "/icon" : `/t/${encodeURIComponent(slug)}/icon`;
 
     return {
       title: isPaidPlan
         ? `${businessName} - ${tagline}`
         : `${businessName} - Indocia`,
       description: tagline,
+      icons: {
+        icon,
+        shortcut: icon,
+        apple: icon,
+      },
     };
   } catch (error) {
     console.error("Tenant metadata error:", error);
@@ -35,6 +45,11 @@ export async function generateMetadata({ params }) {
     return {
       title: `Indocia`,
       description: `Your shop, online in 60 seconds.`,
+      icons: {
+        icon,
+        shortcut: icon,
+        apple: icon,
+      },
     };
   }
 }

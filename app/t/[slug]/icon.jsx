@@ -40,7 +40,7 @@ export default async function TenantIcon({ params }) {
 
   const primaryColor = tenant?.primaryColor || "#111827";
 
-  const businessName = tenant?.name || "B";
+  const businessName = tenant?.name || slug || "I";
 
   const fallbackLetter = businessName.charAt(0).toUpperCase();
 
