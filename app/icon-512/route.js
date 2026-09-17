@@ -1,6 +1,36 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 
+function getIconImageUrl(logo) {
+  if (!logo) return "";
+
+  try {
+    const url = new URL(logo);
+
+    if (!url.hostname.endsWith("cloudinary.com")) {
+      return logo;
+    }
+
+    const uploadMarker = "/upload/";
+    const uploadIndex = url.pathname.indexOf(uploadMarker);
+
+    if (uploadIndex === -1) {
+      return logo;
+    }
+
+    url.pathname = `${url.pathname.slice(
+      0,
+      uploadIndex + uploadMarker.length,
+    )}f_png,w_512,h_512,c_fill/${url.pathname.slice(
+      uploadIndex + uploadMarker.length,
+    )}`;
+
+    return url.toString();
+  } catch {
+    return logo;
+  }
+}
+
 export async function GET() {
   const requestHeaders = await headers();
 
@@ -31,7 +61,7 @@ export async function GET() {
     }
   }
 
-  const logo = tenant?.logo || "";
+  const logo = getIconImageUrl(tenant?.logo || "");
 
   const primaryColor = tenant?.primaryColor || "#111827";
 
