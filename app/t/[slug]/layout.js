@@ -3,10 +3,6 @@ import { headers } from "next/headers";
 export async function generateMetadata({ params }) {
   const { slug } = await params;
 
-  const fallbackName = slug
-    ? slug.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
-    : "Indocia";
-
   try {
     const requestHeaders = await headers();
     const host = requestHeaders.get("host");
@@ -23,21 +19,22 @@ export async function generateMetadata({ params }) {
 
     const data = await response.json();
     const tenant = data?.tenant;
-    const businessName = tenant?.name || fallbackName;
-    const tagline =
-      tenant?.tagline || `${businessName} - Your shop, online in 60 seconds.`;
+    const businessName = tenant?.name || "Indocia";
+    const tagline = tenant?.tagline || `Made with love`;
     const isPaidPlan = tenant?.isPaidPlan === true;
 
     return {
-      title: isPaidPlan ? businessName : `${businessName} - Indocia`,
+      title: isPaidPlan
+        ? `${businessName} - ${tagline}`
+        : `${businessName} - Indocia`,
       description: tagline,
     };
   } catch (error) {
     console.error("Tenant metadata error:", error);
 
     return {
-      title: `${fallbackName} - Indocia`,
-      description: `${fallbackName} - Your shop, online in 60 seconds.`,
+      title: `Indocia`,
+      description: `Your shop, online in 60 seconds.`,
     };
   }
 }

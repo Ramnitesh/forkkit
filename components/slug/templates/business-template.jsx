@@ -875,22 +875,34 @@ export default function BusinessTemplate({
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-3 md:px-8">
           <div>
             <div className="flex items-center gap-3">
-              {t.logo && (
+              {t.logo ? (
                 <img
                   src={t.logo}
                   alt={t.name}
                   className="h-11 w-11 rounded-full object-cover"
                 />
+              ) : (
+                <div
+                  className="grid h-12 w-12 place-items-center rounded-full text-lg font-black text-white md:h-14 md:w-14"
+                  style={{
+                    backgroundColor: t.primaryColor || "#111827",
+                  }}
+                >
+                  {(t.name || "B").charAt(0).toUpperCase()}
+                </div>
               )}
+              <div className="min-w-0">
+                <div className="truncate text-lg font-black md:text-xl">
+                  {t.name}
+                </div>
 
-              <div className="font-black">{t.name}</div>
+                {t.tagline && (
+                  <p className="max-w-sm text-sm leading-6 text-neutral-500">
+                    {t.tagline}
+                  </p>
+                )}
+              </div>
             </div>
-
-            {t.tagline && (
-              <p className="mt-4 max-w-sm text-sm leading-6 text-neutral-500">
-                {t.tagline}
-              </p>
-            )}
           </div>
 
           <div>
