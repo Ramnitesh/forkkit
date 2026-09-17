@@ -2,7 +2,8 @@ import { headers } from "next/headers";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  let icon = `/t/${encodeURIComponent(slug)}/icon`;
+  const iconVersion = "v=20260918";
+  let icon = `/t/${encodeURIComponent(slug)}/icon?${iconVersion}`;
 
   try {
     const requestHeaders = await headers();
@@ -26,7 +27,9 @@ export async function generateMetadata({ params }) {
     const hostname = host.split(":")[0];
     const isTenantSubdomain =
       hostname.endsWith(".indocia.in") && hostname !== "www.indocia.in";
-    icon = isTenantSubdomain ? "/icon" : `/t/${encodeURIComponent(slug)}/icon`;
+    icon = isTenantSubdomain
+      ? `/icon?${iconVersion}`
+      : `/t/${encodeURIComponent(slug)}/icon?${iconVersion}`;
 
     return {
       title: isPaidPlan

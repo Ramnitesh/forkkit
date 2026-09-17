@@ -41,9 +41,14 @@ export async function GET() {
 
   const isTenantSubdomain = Boolean(slug);
 
-  const icon192 = isTenantSubdomain ? "/icon-192" : "/favicon.webp";
+  const iconVersion = "v=20260918";
+  const icon192 = isTenantSubdomain
+    ? `/icon-192?${iconVersion}`
+    : `/favicon.webp?${iconVersion}`;
 
-  const icon512 = isTenantSubdomain ? "/icon-512" : "/favicon.webp";
+  const icon512 = isTenantSubdomain
+    ? `/icon-512?${iconVersion}`
+    : `/favicon.webp?${iconVersion}`;
 
   return new Response(
     JSON.stringify({

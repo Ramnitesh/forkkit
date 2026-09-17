@@ -111,6 +111,11 @@ export async function GET() {
     {
       width: 128,
       height: 128,
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        Pragma: "no-cache",
+        Expires: "0",
+      },
     },
   );
 }
