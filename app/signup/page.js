@@ -1048,9 +1048,13 @@ export default function SignupPage() {
                           </span>
                         </div>
 
-                        <div
+                        <form
                           id="signup-phone-otp-form"
                           className="flex justify-center gap-2 sm:gap-3"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            handlePhoneSignup();
+                          }}
                           onPaste={handleOtpPaste}
                         >
                           {Array.from({ length: 6 }).map((_, index) => (
@@ -1075,7 +1079,7 @@ export default function SignupPage() {
                               aria-label={`OTP digit ${index + 1}`}
                             />
                           ))}
-                        </div>
+                        </form>
 
                         <p className="text-center text-xs text-muted-foreground">
                           Enter the 6-digit code sent to{" "}

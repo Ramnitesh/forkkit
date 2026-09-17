@@ -2333,6 +2333,32 @@ async function route(request, method, segments) {
     } = body;
 
     /* -------------------------------------------------------
+      GET TENANT
+   ------------------------------------------------------- */
+
+    const { rows: tenantRows } = await db.query(
+      `
+       SELECT
+         id,
+         name,
+         "whatsappNumber"
+       FROM tenants
+       WHERE slug=$1
+     `,
+      [tenantSlug],
+    );
+
+    const tenant = tenantRows[0];
+
+    if (!tenant) {
+      return err("tenant not found", 404);
+    }
+
+    if (!tenant.whatsappNumber) {
+      return err("business WhatsApp number is not configured", 400);
+    }
+
+    /* -------------------------------------------------------
     CHECK BOOKING AVAILABILITY
     ------------------------------------------------------- */
 
@@ -2401,32 +2427,6 @@ async function route(request, method, segments) {
 
     if (bookingType && !allowedBookingTypes.includes(bookingType)) {
       return err("invalid booking type", 400);
-    }
-
-    /* -------------------------------------------------------
-      GET TENANT
-   ------------------------------------------------------- */
-
-    const { rows: tenantRows } = await db.query(
-      `
-       SELECT
-         id,
-         name,
-         "whatsappNumber"
-       FROM tenants
-       WHERE slug=$1
-     `,
-      [tenantSlug],
-    );
-
-    const tenant = tenantRows[0];
-
-    if (!tenant) {
-      return err("tenant not found", 404);
-    }
-
-    if (!tenant.whatsappNumber) {
-      return err("business WhatsApp number is not configured", 400);
     }
 
     /* -------------------------------------------------------
