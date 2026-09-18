@@ -1831,12 +1831,32 @@ async function route(request, method, segments) {
   }
 
   if (path === "/public/demo-tenants" && method === "GET") {
-    const demoSlugs = [
-      "sunrisecafe",
-      "royalbakery",
-      "whatacut",
-      "rootzunisexsalon",
-    ];
+    const { searchParams } = new URL(request.url);
+    const industry = searchParams.get("industry");
+
+    const industryTemplates = {
+      general: [
+        "sunrisecafe",
+        "royalbakery",
+        "whatacut",
+        "rootzunisexsalon",
+        "classic",
+      ],
+
+      restaurant: ["sunrisecafe"],
+
+      bakery: ["royalbakery"],
+
+      salon: ["whatacut", "rootzunisexsalon", "classic", "wannacut"],
+
+      hotel: [],
+      boutique: [],
+      tiffin: [],
+      florist: [],
+      cafe: ["sunrisecafe"],
+    };
+
+    const templates = industry ? industryTemplates[industry] : [];
 
     const { rows: tenants } = await db.query(
       `
@@ -1850,7 +1870,7 @@ async function route(request, method, segments) {
       WHERE slug = ANY($1::text[])
       ORDER BY slug
     `,
-      [demoSlugs],
+      [templates],
     );
 
     return publicJson(

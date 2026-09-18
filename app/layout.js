@@ -6,7 +6,7 @@ import { PWARegister } from "@/components/pwa-register";
 export const metadata = {
   title: "Indocia - Your business, online in 60 seconds",
   description:
-    "Beautiful storefronts for bakeries, florists, cafés, tiffin services and coworking spaces. Customers order via WhatsApp.",
+    "Beautiful websites for bakeries, florists, cafés, tiffin services and coworking spaces. Customers order via WhatsApp.",
   icons: {
     icon: "/favicon.webp?v=20260918",
     shortcut: "/favicon.webp?v=20260918",

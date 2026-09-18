@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -99,10 +99,20 @@ const INITIAL_FORM = {
 const DRAFT_KEY = "indocia-signup-draft";
 const STEP_KEY = "indocia-signup-step";
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
-  const [step, setStep] = useState(1);
+  const industryFromUrl = searchParams.get("industry");
+  const fromUrl = searchParams.get("from");
+
+  const validIndustryFromUrl = TEMPLATES.some(
+    (template) => template.id === industryFromUrl,
+  );
+
+  const isIndustrySignup = validIndustryFromUrl;
+
+  const [step, setStep] = useState(validIndustryFromUrl ? 2 : 1);
   const [loading, setLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
@@ -117,9 +127,16 @@ export default function SignupPage() {
 
   const slugAvailableRef = useRef(null);
 
-  const [f, setF] = useState(INITIAL_FORM);
+  const [f, setF] = useState(() => ({
+    ...INITIAL_FORM,
+    ...(validIndustryFromUrl
+      ? {
+          template: industryFromUrl,
+        }
+      : {}),
+  }));
 
-  const formRef = useRef(INITIAL_FORM);
+  const formRef = useRef(f);
 
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -215,7 +232,7 @@ export default function SignupPage() {
       console.error("Slug check error:", e);
 
       setSlugAvailable(false);
-      setSlugError("Unable to check storefront name");
+      setSlugError("Unable to check business name");
     } finally {
       setSlugChecking(false);
     }
@@ -390,13 +407,13 @@ export default function SignupPage() {
     }
 
     if (!currentForm.slug || currentForm.slug.length < 3) {
-      toast.error("Please choose a valid storefront name");
+      toast.error("Please choose a valid business name");
       return;
     }
 
     // IMPORTANT: use ref, not stale state
     if (slugAvailableRef.current !== true) {
-      toast.error("Please choose an available storefront name");
+      toast.error("Please choose an available business name");
       return;
     }
 
@@ -448,7 +465,7 @@ export default function SignupPage() {
 
       localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
 
-      toast.success("Storefront created 🎉");
+      toast.success("Business created 🎉");
 
       router.replace("/business?welcome=1");
     } catch (error) {
@@ -501,22 +518,45 @@ export default function SignupPage() {
   useEffect(() => {
     try {
       const savedDraft = localStorage.getItem(DRAFT_KEY);
-
       const savedStep = localStorage.getItem(STEP_KEY);
 
+      let restoredForm = {
+        ...INITIAL_FORM,
+      };
+
       if (savedDraft) {
-        const parsed = JSON.parse(savedDraft);
+        try {
+          const parsed = JSON.parse(savedDraft);
 
-        const restoredForm = {
-          ...INITIAL_FORM,
-          ...parsed,
-        };
-
-        setF(restoredForm);
-        formRef.current = restoredForm;
+          restoredForm = {
+            ...INITIAL_FORM,
+            ...parsed,
+          };
+        } catch (error) {
+          console.error("Failed to parse signup draft:", error);
+        }
       }
 
-      if (savedStep) {
+      /*
+       * IMPORTANT:
+       * If industry is provided in the URL, it always wins over
+       * anything stored in localStorage.
+       */
+      if (validIndustryFromUrl) {
+        restoredForm.template = industryFromUrl;
+      }
+
+      setF(restoredForm);
+      formRef.current = restoredForm;
+
+      /*
+       * Industry signup always starts at Step 2.
+       *
+       * Normal signup continues restoring the saved step.
+       */
+      if (validIndustryFromUrl) {
+        setStep(2);
+      } else if (savedStep) {
         const parsedStep = Number(savedStep);
 
         if (parsedStep >= 1 && parsedStep <= 3) {
@@ -525,8 +565,10 @@ export default function SignupPage() {
       }
     } catch (error) {
       console.error("Failed to restore signup draft:", error);
+    } finally {
+      setIsHydrated(true);
     }
-  }, []);
+  }, [industryFromUrl, validIndustryFromUrl]);
 
   // ============================================================
   // SAVE FORM AUTOMATICALLY
@@ -594,7 +636,7 @@ export default function SignupPage() {
         console.error("Slug check error:", error);
 
         setSlugAvailable(false);
-        setSlugError("Unable to check storefront name");
+        setSlugError("Unable to check business name");
       } finally {
         if (!cancelled) {
           setSlugChecking(false);
@@ -704,12 +746,13 @@ export default function SignupPage() {
               BACK HOME
           ====================================================== */}
 
-          <Link
-            href="/"
+          <button
+            type="button"
+            onClick={() => router.back()}
             className="text-xs text-muted-foreground hover:underline"
           >
             ← Back home
-          </Link>
+          </button>
 
           {/* =====================================================
               HEADER
@@ -724,7 +767,7 @@ export default function SignupPage() {
               />
             </div>
 
-            <h1 className="mt-3 text-3xl font-black">Create your storefront</h1>
+            <h1 className="mt-3 text-3xl font-black">Create your business</h1>
 
             <p className="text-sm text-muted-foreground">Step {step} of 3</p>
           </div>
@@ -841,7 +884,7 @@ export default function SignupPage() {
                   <h2 className="text-xl font-bold mb-1">Business details</h2>
 
                   <p className="text-sm text-muted-foreground mb-5">
-                    This will appear on your storefront.
+                    This will appear on your business.
                   </p>
 
                   <div className="space-y-4">
@@ -861,7 +904,7 @@ export default function SignupPage() {
                     {/* SLUG */}
 
                     <div>
-                      <Label>Storefront name *</Label>
+                      <Label>Business name *</Label>
 
                       <div className="flex items-center gap-0">
                         <div className="flex h-10 items-center rounded-l-md border border-r-0 bg-muted px-3 text-sm text-muted-foreground">
@@ -889,13 +932,13 @@ export default function SignupPage() {
                           </span>
                         ) : slugAvailable === true ? (
                           <span className="text-green-600">
-                            ✓ This storefront name is available
+                            ✓ This subdomain name is available
                           </span>
                         ) : slugAvailable === false ? (
                           <span className="text-red-600">{slugError}</span>
                         ) : (
                           <span className="text-muted-foreground">
-                            Choose a unique name for your storefront URL.
+                            Choose a unique subdomain for your business URL.
                           </span>
                         )}
                       </div>
@@ -968,7 +1011,7 @@ export default function SignupPage() {
                     />
 
                     <div>
-                      Your storefront will be at{" "}
+                      Your business will be at{" "}
                       <b>
                         https://
                         {f.slug || "your-shop"}
@@ -1002,7 +1045,7 @@ export default function SignupPage() {
                   <h2 className="text-xl font-bold mb-1">Your details</h2>
 
                   <p className="text-sm text-muted-foreground mb-5">
-                    Verify your mobile number to create your storefront.
+                    Verify your mobile number to create your business.
                   </p>
 
                   <div className="space-y-4">
@@ -1148,7 +1191,7 @@ export default function SignupPage() {
                     {loading
                       ? "Please wait..."
                       : otpSent
-                        ? "Verify and create storefront"
+                        ? "Verify and create business"
                         : "Send OTP"}
                   </Button>
 
@@ -1165,6 +1208,7 @@ export default function SignupPage() {
                       >
                         Change number
                       </button>
+
                       <button
                         type="button"
                         className="text-primary underline"
@@ -1199,5 +1243,13 @@ export default function SignupPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={null}>
+      <SignupForm />
+    </Suspense>
   );
 }
