@@ -48,7 +48,7 @@ export default function LoadingScreen({
             <div className="text-xl font-bold tracking-tight">Indocia</div>
 
             <div className="mt-1 text-sm text-slate-400">
-              Your shop, online in 60 seconds
+              Your business, online in 60 seconds
             </div>
           </div>
 

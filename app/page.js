@@ -157,7 +157,7 @@ export default function Landing() {
               </h1>
               <p className="mt-6 text-lg text-white/70 max-w-lg">
                 Beautiful storefronts for bakeries, florists, tiffin services,
-                cafés and coworking spaces. Customers browse and customize —
+                cafés and coworking spaces. Customers browse and customize -
                 orders arrive on your WhatsApp.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">

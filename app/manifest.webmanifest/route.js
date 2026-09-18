@@ -35,7 +35,7 @@ export async function GET() {
 
   const businessName = tenant?.name || "Indocia";
 
-  const description = tenant?.tagline || "Your shop, online in 60 seconds.";
+  const description = tenant?.tagline || "Your business, online in 60 seconds.";
 
   const primaryColor = tenant?.primaryColor || "#111827";
 

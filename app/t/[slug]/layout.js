@@ -346,7 +346,7 @@ export async function generateMetadata({ params }) {
     return {
       title: "Indocia",
 
-      description: "Your shop, online in 60 seconds.",
+      description: "Your business, online in 60 seconds.",
 
       robots: {
         index: false,
