@@ -955,7 +955,7 @@ function SignupForm() {
                       </Label>
 
                       <Input
-                        placeholder="9876543210"
+                        placeholder="Enter whatsApp number"
                         value={f.whatsappNumber}
                         maxLength={10}
                         onChange={(e) =>
@@ -1066,7 +1066,7 @@ function SignupForm() {
                       <Label>Phone number *</Label>
                       <Input
                         type="tel"
-                        placeholder="9876543210"
+                        placeholder="Enter phone number"
                         value={f.phone}
                         maxLength={10}
                         onChange={(e) => {

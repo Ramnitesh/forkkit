@@ -696,7 +696,7 @@ export default function BusinessSettings() {
                       }
                     }
                   }}
-                  placeholder="9812345678"
+                  placeholder="Enter whatsApp number"
                   className="mt-1.5"
                 />
 
@@ -725,7 +725,7 @@ export default function BusinessSettings() {
                       setBusinessField("phone", value);
                     }
                   }}
-                  placeholder="9812345678"
+                  placeholder="Enter whatsApp number"
                   className="mt-1.5"
                 />
 
@@ -1247,7 +1247,7 @@ export default function BusinessSettings() {
                         setUserField("phone", value);
                       }
                     }}
-                    placeholder="9812345678"
+                    placeholder="Enter whatsApp number"
                     className="mt-1.5"
                   />
 

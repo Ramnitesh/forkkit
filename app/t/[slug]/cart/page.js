@@ -1542,7 +1542,7 @@ export default function CartPage() {
                         }}
                         maxLength={10}
                         type="tel"
-                        placeholder="9876543210"
+                        placeholder="Enter phone number"
                       />
                     </div>
 
