@@ -74,6 +74,24 @@ export default function BusinessTemplate({
       qualityText: "Freshly baked with quality ingredients and care.",
     },
 
+    cafe: {
+      eyebrow: "Welcome to",
+      primaryAction: "Order Menu",
+      primaryIcon: ShoppingBag,
+      primaryPath: "/order",
+      secondaryAction: "Reserve Your Spot",
+      secondaryIcon: CalendarDays,
+      secondaryPath: "/booking",
+      showcaseTitle: "Our Favourites",
+      showcaseSubtitle: "A few things our guests love",
+      categoryTitle: "Explore Our Menu",
+      categorySubtitle: "Discover something delicious",
+      bookingLabel: "Reserve your spot",
+      bookingText:
+        "Plan your visit and reserve your spot in advance.",
+      qualityText: "Thoughtfully prepared dishes and memorable experiences.",
+    },
+
     salon: {
       eyebrow: "Welcome to",
       primaryAction: "Our Services",

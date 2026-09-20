@@ -25,7 +25,11 @@ import {
   Crown,
   Megaphone,
   Star,
+  AlertTriangle,
+  RotateCcw,
+  Settings2,
 } from "lucide-react";
+import { useTenantStore } from "@/lib/tenant-store";
 
 const DownloadMenuQR = dynamic(
   () => import("@/components/ui/download-menu-qr"),
@@ -51,7 +55,7 @@ export default function BusinessDashboard() {
   const [stats, setStats] = useState({
     products: 0,
     orders: 0,
-    revenue: 0,
+    revenue: { today: 0, week: 0, all: 0 },
     categories: 0,
   });
 
@@ -62,6 +66,9 @@ export default function BusinessDashboard() {
   });
 
   const [tenant, setTenant] = useState(null);
+  const [subscription, setSubscription] = useState(null);
+  const [revenuePeriod, setRevenuePeriod] = useState("today");
+  const [hideExpiredBanner, setHideExpiredBanner] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [showGoogleReview, setShowGoogleReview] = useState(false);
   const [googleReviewUrl, setGoogleReviewUrl] = useState("");
@@ -85,7 +92,7 @@ export default function BusinessDashboard() {
           dashboard.stats || {
             products: 0,
             orders: 0,
-            revenue: 0,
+            revenue: { today: 0, week: 0, all: 0 },
             categories: 0,
           },
         );
@@ -100,6 +107,10 @@ export default function BusinessDashboard() {
         );
 
         setTenant(dashboard.tenant || null);
+        setSubscription(dashboard.subscription || null);
+
+        // Push the tenant into the central store for all business pages.
+        useTenantStore.getState().setTenant(dashboard.tenant || null);
         setGoogleReviewUrl(
           `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
             dashboard.tenant?.name && dashboard.tenant?.address
@@ -141,6 +152,28 @@ export default function BusinessDashboard() {
 
     openStorefront: isSalon ? "Open salon" : "Open storefront",
   };
+
+  /* =========================================================
+     SUBSCRIPTION / PLAN CTA + REVENUE PERIOD
+  ========================================================= */
+
+  const plan = subscription || {};
+
+  const planIsExpired = Boolean(plan.isExpired);
+  const planIsFree = Boolean(plan.isFree || plan.planSlug === "free");
+
+  const revenueByPeriod = (period) =>
+    typeof stats.revenue === "object" && stats.revenue !== null
+      ? Number(stats.revenue?.[period] || 0)
+      : Number(stats.revenue || 0);
+
+  const revenuePeriods = [
+    { key: "today", label: "Today" },
+    { key: "week", label: "7 days" },
+    { key: "all", label: "All time" },
+  ];
+
+  const revenueValue = inr(revenueByPeriod(revenuePeriod));
 
   const Stat = ({ icon: Icon, label, value, color }) => (
     <Card className="p-5">
@@ -290,13 +323,76 @@ ${storefrontUrl}
           </Link>
 
           <Link href="/business/subscription">
-            <Button className="bg-gradient-to-r from-orange-500 to-rose-500">
-              <Crown className="mr-2 h-4 w-4" />
-              Upgrade Plan
-            </Button>
+            {planIsExpired ? (
+              <Button className="bg-gradient-to-r from-red-500 to-orange-500">
+                <RotateCcw className="mr-2 h-4 w-4" />
+                Renew Plan
+              </Button>
+            ) : planIsFree ? (
+              <Button className="bg-gradient-to-r from-orange-500 to-rose-500">
+                <Crown className="mr-2 h-4 w-4" />
+                Upgrade Plan
+              </Button>
+            ) : (
+              <Button variant="outline">
+                <Settings2 className="mr-2 h-4 w-4" />
+                Manage Plan
+              </Button>
+            )}
           </Link>
         </div>
       </div>
+
+      {/* =====================================================
+          PLAN EXPIRED NOTICE
+      ====================================================== */}
+
+      {planIsExpired && !hideExpiredBanner && (
+        <Card className="relative mb-6 border-red-200 bg-red-50 p-5">
+          <button
+            type="button"
+            onClick={() => setHideExpiredBanner(true)}
+            className="absolute right-3 top-3 text-red-400 hover:text-red-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-500 text-white">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+
+            <div className="min-w-0">
+              <div className="text-lg font-bold text-red-900">
+                Your plan has expired
+              </div>
+
+              <p className="mt-1 text-sm text-red-700">
+                Your {plan.planName || "paid"} plan expired
+                {plan.expiresAt
+                  ? ` on ${new Date(plan.expiresAt).toLocaleString()}`
+                  : ""}
+                . Renew now to keep your storefront and all features active.
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href="/business/subscription">
+                  <Button size="sm" className="bg-red-600 hover:bg-red-700">
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    Renew Plan
+                  </Button>
+                </Link>
+
+                <Link href="/business/subscription">
+                  <Button size="sm" variant="outline">
+                    View plans
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
       {/* GOOGLE REVIEW QR POPUP */}
       {showGoogleReview && (
         <div
@@ -408,12 +504,35 @@ ${storefrontUrl}
           color="bg-orange-500"
         />
 
-        <Stat
-          icon={IndianRupee}
-          label="Revenue"
-          value={inr(stats.revenue)}
-          color="bg-green-500"
-        />
+        <Card className="p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500">
+              <IndianRupee className="h-5 w-5 text-white" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="text-xs text-muted-foreground">Revenue</div>
+              <div className="text-2xl font-bold">{revenueValue}</div>
+            </div>
+          </div>
+
+          <div className="mt-3 flex gap-1 rounded-lg bg-muted/60 p-1">
+            {revenuePeriods.map((period) => (
+              <button
+                key={period.key}
+                type="button"
+                onClick={() => setRevenuePeriod(period.key)}
+                className={`flex-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+                  revenuePeriod === period.key
+                    ? "bg-white text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {period.label}
+              </button>
+            ))}
+          </div>
+        </Card>
 
         <Stat
           icon={Users}

@@ -1,16 +1,9 @@
-import { NextResponse } from "next/server";
 import crypto from "crypto";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
 
-/* =========================================================
-   HELPERS
-========================================================= */
-
-function json(data, status = 200) {
-  return NextResponse.json(data, { status });
-}
+import { json } from "@/api/_lib/helpers";
 
 /* =========================================================
    GET AUTHENTICATED BUSINESS USER

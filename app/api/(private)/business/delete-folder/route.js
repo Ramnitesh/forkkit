@@ -1,0 +1,68 @@
+import { getDb, ensureSchema } from "@/lib/mongodb";
+
+import { json, err } from "@/api/_lib/helpers";
+import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { deleteFolder } from "@/api/_lib/media";
+
+/** DELETE /api/business/delete-folder — delete a Cloudinary folder. */
+export async function DELETE(request) {
+  const db = getDb();
+
+  await ensureSchema();
+
+  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+
+  if (error) return error;
+
+  try {
+    const body = await request.json();
+
+    const storefrontId = body.storefrontId;
+
+    const folder = String(body.folder || "").trim();
+
+    if (!storefrontId) {
+      return err("Storefront ID is required", 400);
+    }
+
+    if (!folder) {
+      return err("Cloudinary folder is required", 400);
+    }
+
+    if (String(storefrontId) !== String(user.tenantId)) {
+      return err("Unauthorized storefront", 403);
+    }
+
+    /*
+     * Only allow folders belonging
+     * to the authenticated storefront.
+     */
+
+    const safeFolder = folder.replace(/^\/+/, "").replace(/\/+$/, "");
+
+    if (safeFolder.includes("..")) {
+      return err("Invalid Cloudinary folder", 400);
+    }
+
+    const prefix = [
+      "indocia",
+      process.env.NODE_ENV || "development",
+      String(storefrontId),
+      safeFolder,
+    ]
+      .join("/")
+      .replace(/\/+/g, "/");
+
+    const result = await deleteFolder(`${prefix}/`);
+
+    return json({
+      success: true,
+      message: "Cloudinary folder deleted",
+      result,
+    });
+  } catch (error) {
+    console.error("Cloudinary folder deletion error:", error);
+
+    return err(error?.message || "Failed to delete Cloudinary folder", 500);
+  }
+}

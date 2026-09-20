@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Loader2, Store, Settings, User } from "lucide-react";
+import { isServiceTemplate } from "@/lib/product-types";
+import { getTemplateLabel } from "@/lib/templates";
 
 const Required = () => <span className="ml-1 text-red-500">*</span>;
 
@@ -22,6 +24,9 @@ export default function BusinessSettings() {
   const [slugAvailable, setSlugAvailable] = useState(null);
 
   const [activeTab, setActiveTab] = useState("business");
+
+  // Delivery details (fee / minimum order) only apply to non-salon businesses.
+  const isSalon = t?.template ? isServiceTemplate(t.template) : false;
 
   // =========================================================
   // LOAD BUSINESS + USER
@@ -638,6 +643,22 @@ export default function BusinessSettings() {
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {/* BUSINESS TYPE (read-only) */}
+
+              <div className="md:col-span-2">
+                <Label>Business type</Label>
+
+                <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
+                  <Store className="h-4 w-4 text-slate-400" />
+                  {getTemplateLabel(t?.template)}
+                </div>
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This is set when your store is created. Contact the platform
+                  team to change it.
+                </p>
+              </div>
+
               {/* BUSINESS NAME */}
 
               <div>
@@ -1048,53 +1069,67 @@ export default function BusinessSettings() {
                 </div>
               </div>
 
-              {/* DELIVERY FEE */}
+              {!isSalon && (
+                <>
+                  {/* DELIVERY DETAILS (non-salon only) */}
 
-              <div>
-                <Label>Delivery fee (₹)</Label>
+                  <div className="md:col-span-2 mt-2 border-t border-border pt-4">
+                    <h3 className="text-sm font-semibold">Delivery details</h3>
 
-                <Input
-                  type="number"
-                  min={0}
-                  max={99999}
-                  value={t.deliveryFee ?? 0}
-                  disabled={isBusy}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Delivery fee and minimum order for delivery orders.
+                    </p>
+                  </div>
 
-                    if (value < 0 || value > 99999) {
-                      return;
-                    }
+                  {/* DELIVERY FEE */}
 
-                    setBusinessField("deliveryFee", value);
-                  }}
-                  className="mt-1.5"
-                />
-              </div>
+                  <div>
+                    <Label>Delivery fee (₹)</Label>
 
-              {/* MINIMUM ORDER */}
+                    <Input
+                      type="number"
+                      min={0}
+                      max={99999}
+                      value={t.deliveryFee ?? 0}
+                      disabled={isBusy}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
 
-              <div>
-                <Label>Minimum order (₹)</Label>
+                        if (value < 0 || value > 99999) {
+                          return;
+                        }
 
-                <Input
-                  type="number"
-                  min={0}
-                  max={99999}
-                  value={t.minOrder ?? 0}
-                  disabled={isBusy}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
+                        setBusinessField("deliveryFee", value);
+                      }}
+                      className="mt-1.5"
+                    />
+                  </div>
 
-                    if (value < 0 || value > 99999) {
-                      return;
-                    }
+                  {/* MINIMUM ORDER */}
 
-                    setBusinessField("minOrder", value);
-                  }}
-                  className="mt-1.5"
-                />
-              </div>
+                  <div>
+                    <Label>Minimum order (₹)</Label>
+
+                    <Input
+                      type="number"
+                      min={0}
+                      max={99999}
+                      value={t.minOrder ?? 0}
+                      disabled={isBusy}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+
+                        if (value < 0 || value > 99999) {
+                          return;
+                        }
+
+                        setBusinessField("minOrder", value);
+                      }}
+                      className="mt-1.5"
+                    />
+                  </div>
+                </>
+              )}
 
               {/* OPENING */}
 

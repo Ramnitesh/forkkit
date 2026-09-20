@@ -8,6 +8,7 @@ import LoadingState from "@/components/platform/ui/LoadingState";
 import TenantsTable from "@/components/platform/ui/TenantsTable";
 import TenantModal from "@/components/platform/ui/TenantModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
+import { getTemplateLabel } from "@/lib/templates";
 
 export default function PlatformTenantsPage() {
   const [tenants, setTenants] = useState([]);
@@ -61,7 +62,8 @@ export default function PlatformTenantsPage() {
         tenant.whatsappNumber?.toString().toLowerCase().includes(q) ||
         tenant.phone?.toString().toLowerCase().includes(q) ||
         tenant.planName?.toLowerCase().includes(q) ||
-        tenant.subscriptionStatus?.toLowerCase().includes(q)
+        tenant.subscriptionStatus?.toLowerCase().includes(q) ||
+        getTemplateLabel(tenant.template)?.toLowerCase().includes(q)
       );
     });
   }, [tenants, search]);

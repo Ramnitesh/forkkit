@@ -1,0 +1,264 @@
+import { ensureSchema, getDb } from "@/lib/mongodb";
+
+import { json, err } from "@/api/_lib/helpers";
+import { requireAuth } from "@/api/_lib/auth";
+import { getTenantById } from "@/api/_lib/tenant";
+
+/** Only "completed" orders/bookings count towards revenue figures. */
+const REVENUE_STATUSES = ["completed"];
+
+function buildAnalytics(orders) {
+  const now = new Date();
+  const days = [];
+  const dayTotals = Array.from({ length: 7 }, () => ({
+    orders: 0,
+    revenue: 0,
+  }));
+  const productTotals = {};
+
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+
+  for (const order of orders) {
+    const createdAt = order.createdAt ? new Date(order.createdAt) : null;
+
+    if (createdAt) {
+      const ageInDays = Math.floor(
+        (today.getTime() - createdAt.getTime()) / (24 * 60 * 60 * 1000),
+      );
+
+      if (ageInDays >= 0 && ageInDays < 7) {
+        dayTotals[6 - ageInDays].orders += 1;
+
+        // Revenue only counts completed orders/bookings.
+        if (REVENUE_STATUSES.includes(String(order.status || "").toLowerCase())) {
+          dayTotals[6 - ageInDays].revenue += Number(order.total || 0);
+        }
+      }
+    }
+
+    if (!Array.isArray(order.items)) {
+      continue;
+    }
+
+    for (const item of order.items) {
+      if (!item?.name) {
+        continue;
+      }
+
+      const quantity = Number(item.qty || 0);
+      productTotals[item.name] = (productTotals[item.name] || 0) + quantity;
+    }
+  }
+
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const start = new Date(now);
+    start.setDate(start.getDate() - offset);
+    start.setHours(0, 0, 0, 0);
+
+    const month = String(start.getMonth() + 1).padStart(2, "0");
+    const day = String(start.getDate()).padStart(2, "0");
+    const totals = dayTotals[6 - offset];
+
+    days.push({
+      date: `${month}-${day}`,
+      orders: totals.orders,
+      revenue: totals.revenue,
+    });
+  }
+
+  const top = Object.entries(productTotals)
+    .sort((first, second) => second[1] - first[1])
+    .slice(0, 5)
+    .map(([name, qty]) => ({ name, qty }));
+
+  return { days, top };
+}
+
+/** GET /api/business/dashboard — stats, recent orders and 7-day analytics. */
+export async function GET(request) {
+  const { user, error } = await requireAuth(request);
+
+  if (error) return error;
+
+  const db = getDb();
+
+  try {
+    await ensureSchema();
+
+    const analyticsSince = new Date(
+      Date.now() - 7 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const weekStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const [
+      userResult,
+      tenant,
+      productStats,
+      orderStats,
+      revenueBuckets,
+      recentOrders,
+      analyticsOrders,
+      subscriptionRows,
+    ] = await Promise.all([
+      db.query(
+        `
+            SELECT id, "tenantId", email, name, phone, role
+            FROM users
+            WHERE id = $1
+            LIMIT 1
+          `,
+        [user.userId],
+      ),
+      getTenantById(db, user.tenantId),
+      db.query(
+        `
+            SELECT
+              (SELECT COUNT(*)::int FROM products WHERE "tenantId" = $1) AS products,
+              (SELECT COUNT(*)::int FROM categories WHERE "tenantId" = $1) AS categories
+          `,
+        [user.tenantId],
+      ),
+      db.query(
+        `
+            SELECT COUNT(*)::int AS orders
+            FROM orders
+            WHERE "tenantId" = $1
+          `,
+        [user.tenantId],
+      ),
+      db.query(
+        `
+            SELECT
+              COALESCE(SUM(CASE WHEN "createdAt" >= $2 THEN total END), 0)::float AS "today",
+              COALESCE(SUM(CASE WHEN "createdAt" >= $3 THEN total END), 0)::float AS "week",
+              COALESCE(SUM(total), 0)::float AS "all"
+            FROM orders
+            WHERE "tenantId" = $1
+              AND status = ANY($4)
+          `,
+        [
+          user.tenantId,
+          todayStart.toISOString(),
+          weekStart.toISOString(),
+          REVENUE_STATUSES,
+        ],
+      ),
+      db.query(
+        `
+            SELECT id, customer, mode, total, status, "createdAt"
+            FROM orders
+            WHERE "tenantId" = $1
+            ORDER BY "createdAt" DESC
+            LIMIT 5
+          `,
+        [user.tenantId],
+      ),
+      db.query(
+        `
+            SELECT items, total, status, "createdAt"
+            FROM orders
+            WHERE "tenantId" = $1
+              AND "createdAt" >= $2
+            ORDER BY "createdAt" DESC
+          `,
+        [user.tenantId, analyticsSince],
+      ),
+      db.query(
+        `
+            SELECT
+              s.id,
+              s.status,
+              s.amount,
+              s."startedAt" AS "startedAt",
+              s."expiresAt" AS "expiresAt",
+              s."autoRenew" AS "autoRenew",
+              p.name AS "planName",
+              p.slug AS "planSlug",
+              p.price AS "planPrice"
+            FROM subscriptions s
+            INNER JOIN subscription_plans p
+              ON p.id = s."planId"
+            WHERE s."tenantId" = $1
+            ORDER BY s."createdAt" DESC
+            LIMIT 1
+          `,
+        [user.tenantId],
+      ),
+    ]);
+
+    const loggedInUser = userResult.rows[0];
+
+    if (!loggedInUser || !tenant) {
+      return err("Business not found", 404);
+    }
+
+    const stats = productStats.rows[0] || {};
+    const totals = orderStats.rows[0] || {}; // orders count stays a total
+    const revenue = revenueBuckets.rows[0] || {};
+    const analytics = buildAnalytics(analyticsOrders.rows);
+
+    /* ---------------------------------------------------------
+       SUBSCRIPTION SUMMARY (for plan-aware CTA + expiry notice)
+    --------------------------------------------------------- */
+    const subscriptionRow = subscriptionRows.rows[0] || null;
+
+    let subscription = {
+      planName: "Starter",
+      planSlug: "free",
+      status: "active",
+      amount: 0,
+      startedAt: null,
+      expiresAt: null,
+      autoRenew: false,
+      isFree: true,
+      isExpired: false,
+    };
+
+    if (subscriptionRow) {
+      const planSlug = String(subscriptionRow.planSlug || "free").toLowerCase();
+      const expiresAt = subscriptionRow.expiresAt || null;
+      const expired =
+        planSlug !== "free" &&
+        expiresAt &&
+        new Date(expiresAt).getTime() < Date.now();
+
+      subscription = {
+        planName: subscriptionRow.planName || "Starter",
+        planSlug,
+        status: subscriptionRow.status || "active",
+        amount: Number(subscriptionRow.amount || 0),
+        startedAt: subscriptionRow.startedAt || null,
+        expiresAt,
+        autoRenew: Boolean(subscriptionRow.autoRenew),
+        isFree: Number(subscriptionRow.planPrice || 0) <= 0,
+        isExpired: Boolean(expired),
+      };
+    }
+
+    return json({
+      user: loggedInUser,
+      tenant,
+      stats: {
+        products: Number(stats.products || 0),
+        categories: Number(stats.categories || 0),
+        orders: Number(totals.orders || 0),
+        revenue: {
+          today: Number(revenue.today || 0),
+          week: Number(revenue.week || 0),
+          all: Number(revenue.all || 0),
+        },
+      },
+      recentOrders: recentOrders.rows,
+      analytics,
+      subscription,
+    });
+  } catch (error) {
+    console.error("Business dashboard error:", error);
+    return err("Failed to load dashboard", 500);
+  }
+}

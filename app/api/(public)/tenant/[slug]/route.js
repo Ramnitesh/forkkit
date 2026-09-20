@@ -1,0 +1,68 @@
+import { getDb, ensureSchema } from "@/lib/mongodb";
+
+import { publicJson, err } from "@/api/_lib/helpers";
+import { getPublicTenantBySlug } from "@/api/_lib/tenant";
+
+/** GET /api/tenant/:slug — public storefront with categories + products. */
+export async function GET(request, { params }) {
+  const db = getDb();
+
+  await ensureSchema();
+
+  const { slug } = await params;
+
+  const tenant = await getPublicTenantBySlug(db, slug);
+
+  if (!tenant) {
+    return err("tenant not found", 404);
+  }
+
+  const { rows: categories } = await db.query(
+    `
+      SELECT
+        id,
+        "tenantId",
+        name,
+        "orderIndex" AS "order",
+        icon,
+        "customFlags"
+      FROM categories
+      WHERE "tenantId"=$1
+      ORDER BY "orderIndex"
+    `,
+    [tenant.id],
+  );
+
+  const { rows: products } = await db.query(
+    `
+      SELECT
+        id,
+        "tenantId",
+        "categoryId",
+        name,
+        description,
+        images,
+        price,
+        "discountPrice",
+        rating,
+        badges,
+        available,
+        diet,
+        "allowCakeMessage",
+        variants,
+        addons
+      FROM products
+      WHERE "tenantId"=$1
+    `,
+    [tenant.id],
+  );
+
+  return publicJson(
+    {
+      tenant,
+      categories,
+      products,
+    },
+    60,
+  );
+}

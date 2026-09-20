@@ -16,6 +16,8 @@ import {
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
 import { getTenantUrl } from "@/lib/navigation";
+import { useTenantStore } from "@/lib/tenant-store";
+import { isServiceTemplate } from "@/lib/product-types";
 
 export default function BusinessLayout({ children }) {
   const router = useRouter();
@@ -61,6 +63,7 @@ export default function BusinessLayout({ children }) {
         const d = await r.json();
         setUser(d.user);
         setTenant(d.tenant);
+        useTenantStore.getState().setTenant(d.tenant);
         setReady(true);
       });
   }, [pathname]);
@@ -165,10 +168,10 @@ export default function BusinessLayout({ children }) {
             Categories
           </NavItem>
           <NavItem href="/business/products" icon={Package}>
-            {tenant?.template === "salon" ? "Services" : "Products"}
+            {isServiceTemplate(tenant?.template) ? "Services" : "Products"}
           </NavItem>
           <NavItem href="/business/orders" icon={ClipboardList}>
-            {tenant?.template === "salon" ? "Appointments" : "Orders"}
+            {isServiceTemplate(tenant?.template) ? "Appointments" : "Orders"}
           </NavItem>
           <NavItem href="/business/settings" icon={Settings}>
             Settings

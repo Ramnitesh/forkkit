@@ -205,6 +205,15 @@ const bookingConfigs = {
     showAddress: false,
   },
 
+  cafe: {
+    title: "Reserve a Spot",
+    subtitle: "Reserve your spot in advance",
+    bookingType: "spot",
+    guestsLabel: "People",
+    showGuests: true,
+    showAddress: false,
+  },
+
   // salon and spa
   salon: {
     title: "Book an Appointment",
@@ -474,7 +483,13 @@ export default function BookingPage({ data }) {
   const closeTime = t?.businessHours?.close || "21:00";
 
   /*
-   * Generate 15-minute slots.
+   * Slots are spaced by the tenant's average preparation/service time
+   * (prepTimeMins) — clamped to a sane 15–120 minute window.
+   */
+  const slotStep = Math.min(120, Math.max(15, Number(t.prepTimeMins) || 15));
+
+  /*
+   * Generate time slots based on the tenant's average prep time.
    */
   const timeSlots = useMemo(() => {
     if (!date) return [];
@@ -492,15 +507,15 @@ export default function BookingPage({ data }) {
 
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-      const roundedMinutes = Math.ceil(currentMinutes / 15) * 15;
+      const roundedMinutes = Math.ceil(currentMinutes / slotStep) * slotStep;
 
       startMinutes = Math.max(startMinutes, roundedMinutes);
     }
 
     /*
-     * Last appointment can start 15 minutes before closing.
+     * Last appointment can start `slotStep` minutes before closing.
      */
-    const lastSlot = closeMinutes - 15;
+    const lastSlot = closeMinutes - slotStep;
 
     if (startMinutes > lastSlot) {
       return [];
@@ -508,12 +523,16 @@ export default function BookingPage({ data }) {
 
     const slots = [];
 
-    for (let minutes = startMinutes; minutes <= lastSlot; minutes += 15) {
+    for (
+      let minutes = startMinutes;
+      minutes <= lastSlot;
+      minutes += slotStep
+    ) {
       slots.push(minutesToTime(minutes));
     }
 
     return slots;
-  }, [date, openTime, closeTime, today]);
+  }, [date, openTime, closeTime, today, slotStep]);
 
   /*
    * Group slots by time period.
@@ -1370,7 +1389,7 @@ export default function BookingPage({ data }) {
                 </h2>
 
                 <p className="mt-0.5 text-xs text-neutral-500">
-                  Available every 15 minutes
+                  Available every {slotStep} minutes
                 </p>
               </div>
 

@@ -1,10 +1,9 @@
-import { NextResponse } from "next/server";
 import crypto from "crypto";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
 
-const json = (data, status = 200) => NextResponse.json(data, { status });
+import { json } from "@/api/_lib/helpers";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 

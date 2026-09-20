@@ -57,6 +57,7 @@ function SimpleDateTimePicker({
   value,
   openingTime = "09:00",
   closingTime = "21:00",
+  stepMinutes = 15,
   onChange,
   isSalon = false,
 }) {
@@ -247,7 +248,11 @@ function SimpleDateTimePicker({
   const startMinutes = toMinutes(openingTime);
   const endMinutes = toMinutes(closingTime);
 
-  for (let current = startMinutes; current < endMinutes; current += 15) {
+  for (
+    let current = startMinutes;
+    current < endMinutes;
+    current += stepMinutes
+  ) {
     const hours = Math.floor(current / 60);
     const minutes = current % 60;
 
@@ -262,7 +267,8 @@ function SimpleDateTimePicker({
           const now = new Date();
 
           const currentMinutes =
-            now.getHours() * 60 + Math.ceil(now.getMinutes() / 15) * 15;
+            now.getHours() * 60 +
+            Math.ceil(now.getMinutes() / stepMinutes) * stepMinutes;
 
           return toMinutes(slot) >= currentMinutes;
         })
@@ -1553,6 +1559,10 @@ export default function CartPage() {
                       value={form.scheduledAt}
                       openingTime={tenant.businessHours?.open || "09:00"}
                       closingTime={tenant.businessHours?.close || "21:00"}
+                      stepMinutes={Math.min(
+                        120,
+                        Math.max(15, Number(tenant.prepTimeMins) || 15),
+                      )}
                       onChange={(value) =>
                         setForm((prev) => ({
                           ...prev,

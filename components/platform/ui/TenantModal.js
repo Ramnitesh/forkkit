@@ -154,7 +154,10 @@ export default function TenantModal({ tenantId, onClose }) {
 
             <Info label="Address" value={data?.tenant?.address} />
 
-            <Info label="Template" value={data?.tenant?.template} />
+            <Info
+              label="Business Type"
+              value={businessTypeLabel(data?.tenant?.template)}
+            />
 
             <Info label="Owner Name" value={data?.tenant?.ownerName} />
 

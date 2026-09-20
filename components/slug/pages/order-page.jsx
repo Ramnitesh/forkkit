@@ -231,7 +231,9 @@ export default function OrderPage({
   const title = "Our Products";
 
   const bookingLabel =
-    t?.template === "bakery" ? "Reserve Spot" : "Reserve Table";
+    t?.template === "bakery" || t?.template === "cafe"
+      ? "Reserve Spot"
+      : "Reserve Table";
 
   /* =========================================================
      RENDER

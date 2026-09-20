@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +39,7 @@ import {
   Check,
   CreditCard,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -293,6 +294,7 @@ export default function BusinessOrders() {
   const [filter, setFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [calendarMonth, setCalendarMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -494,9 +496,15 @@ export default function BusinessOrders() {
   // LOAD ORDERS
   // ============================================================
 
-  useEffect(() => {
-    const loadOrders = async () => {
+  const loadOrders = useCallback(
+    async (showLoader = true) => {
       try {
+        if (showLoader) {
+          setLoading(true);
+        } else {
+          setRefreshing(true);
+        }
+
         const token = localStorage.getItem("indocia-token");
 
         const res = await fetch("/api/business/orders", {
@@ -517,11 +525,15 @@ export default function BusinessOrders() {
         console.error("Orders loading error:", error);
       } finally {
         setLoading(false);
+        setRefreshing(false);
       }
-    };
+    },
+    [],
+  );
 
+  useEffect(() => {
     loadOrders();
-  }, []);
+  }, [loadOrders]);
 
   // ============================================================
   // CLOSE DETAILS
@@ -1841,14 +1853,28 @@ export default function BusinessOrders() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateDialog}
-          className="bg-gradient-to-r from-orange-500 to-rose-500"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {recordCaps.isService ? "New appointment" : "New order"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => loadOrders(false)}
+            disabled={refreshing}
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
+
+          <Button
+            type="button"
+            onClick={openCreateDialog}
+            className="bg-gradient-to-r from-orange-500 to-rose-500"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {recordCaps.isService ? "New appointment" : "New order"}
+          </Button>
+        </div>
       </div>
 
       {/* FILTER */}

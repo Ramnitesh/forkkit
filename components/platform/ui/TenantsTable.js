@@ -4,6 +4,7 @@ import { Eye, MessageCircle, Phone } from "lucide-react";
 
 import StatusBadge from "./StatusBadge";
 import EmptyState from "./EmptyState";
+import { getTemplateLabel } from "@/lib/templates";
 
 export default function TenantsTable({ tenants, onView }) {
   return (
@@ -13,6 +14,8 @@ export default function TenantsTable({ tenants, onView }) {
           <thead className="bg-slate-50 border-b">
             <tr>
               <th className="text-left px-5 py-4 font-semibold">Store</th>
+
+              <th className="text-left px-5 py-4 font-semibold">Type</th>
 
               <th className="text-left px-5 py-4 font-semibold">Contact</th>
 
@@ -35,6 +38,12 @@ export default function TenantsTable({ tenants, onView }) {
                   <div className="text-xs text-slate-400 mt-1">
                     /{tenant.slug || "-"}
                   </div>
+                </td>
+
+                <td className="px-5 py-4">
+                  <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                    {getTemplateLabel(tenant.template)}
+                  </span>
                 </td>
 
                 <td className="px-5 py-4">

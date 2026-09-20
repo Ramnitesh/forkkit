@@ -6,7 +6,8 @@
       "@/*": ["./*"],
       "@/components/*": ["./components/*"],
       "@/lib/*": ["./lib/*"],
-      "@/app/*": ["./app/*"]
+      "@/app/*": ["./app/*"],
+      "@/api/*": ["./app/api/*"]
     }
   },
   "exclude": ["node_modules", ".next"]

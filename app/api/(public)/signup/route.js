@@ -1,0 +1,256 @@
+import { v4 as uuid } from "uuid";
+
+import { getDb, ensureSchema } from "@/lib/mongodb";
+import { buildStarter } from "@/lib/templates";
+import { createStarterCatalog } from "@/lib/catalog";
+import { hashPassword, signToken } from "@/lib/auth";
+
+import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { checkSlug, normalizeSlug } from "@/api/_lib/slug";
+
+/** POST /api/signup — email-based storefront signup. */
+export async function POST(request) {
+  const db = getDb();
+
+  await ensureSchema();
+
+  const body = await request.json();
+
+  const {
+    template,
+    businessName,
+    slug: requestedSlug,
+    tagline,
+
+    // USER
+    ownerName,
+    ownerEmail,
+    ownerPhone,
+    password,
+
+    // BUSINESS
+    businessWhatsapp,
+    businessPhone,
+    businessEmail,
+    address,
+  } = body;
+
+  if (
+    !businessName?.trim() ||
+    !ownerName?.trim() ||
+    !ownerEmail?.trim() ||
+    !password ||
+    !businessWhatsapp
+  ) {
+    return err("Missing required fields", 400);
+  }
+
+  if (password.length < 6) {
+    return err("Password must be at least 6 characters", 400);
+  }
+
+  const cleanOwnerEmail = String(ownerEmail).toLowerCase().trim();
+
+  const cleanBusinessEmail = String(businessEmail || ownerEmail)
+    .toLowerCase()
+    .trim();
+
+  const cleanOwnerPhone = String(ownerPhone || "").replace(/\D/g, "");
+
+  const cleanBusinessWhatsapp = String(businessWhatsapp).replace(/\D/g, "");
+
+  const cleanBusinessPhone = String(businessPhone || "").replace(/\D/g, "");
+
+  if (cleanBusinessWhatsapp.length !== 10) {
+    return err("Business WhatsApp number must be 10 digits", 400);
+  }
+
+  /* USER EMAIL */
+
+  const { rows: existingUserRows } = await db.query(
+    `
+        SELECT id
+        FROM users
+        WHERE email = $1
+        LIMIT 1
+      `,
+    [cleanOwnerEmail],
+  );
+
+  if (existingUserRows.length) {
+    return err("Email already registered", 409);
+  }
+
+  /* SLUG */
+
+  const generatedSlug =
+    normalizeSlug(requestedSlug) || normalizeSlug(businessName);
+
+  if (!generatedSlug) {
+    return err("Unable to generate storefront name", 400);
+  }
+
+  const slugCheck = await checkSlug(db, generatedSlug);
+
+  if (!slugCheck.available) {
+    return err(slugCheck.error || "Storefront name is not available", 409);
+  }
+
+  const slug = generatedSlug;
+
+  /* TEMPLATE */
+
+  const themeCfg = buildStarter(template || "bakery");
+
+  if (!themeCfg) {
+    return err("Invalid storefront template", 400);
+  }
+
+  const theme = {
+    primary: themeCfg.theme.primaryColor,
+    accent: themeCfg.theme.accentColor,
+    tint: themeCfg.theme.bgTint,
+    banner: themeCfg.theme.banner,
+  };
+
+  const tenantId = uuid();
+  const userId = uuid();
+
+  await db.query("BEGIN");
+
+  try {
+    /* TENANT */
+
+    await db.query(
+      `
+        INSERT INTO tenants (
+          id,
+          slug,
+          name,
+          tagline,
+          template,
+          logo,
+          banner,
+          "primaryColor",
+          "accentColor",
+          "bgTint",
+          "whatsappNumber",
+          phone,
+          email,
+          address,
+          "businessHours",
+          "deliveryFee",
+          "minOrder",
+          "prepTimeMins",
+          "socialLinks",
+          "seoTitle",
+          "seoDesc"
+        )
+        VALUES (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+          $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
+        )
+      `,
+      [
+        tenantId,
+        slug,
+        businessName.trim(),
+        tagline?.trim() || "Made with love",
+        template || "bakery",
+        "",
+        theme.banner,
+        theme.primary,
+        theme.accent,
+        theme.tint,
+        cleanBusinessWhatsapp,
+        cleanBusinessPhone,
+        cleanBusinessEmail,
+        address?.trim() || "",
+        jsonValue({
+          open: "09:00",
+          close: "21:00",
+          days: "Mon-Sun",
+        }),
+        40,
+        199,
+        30,
+        jsonValue({
+          instagram: "",
+          facebook: "",
+        }),
+        businessName.trim(),
+        tagline?.trim() || `Order from ${businessName.trim()}`,
+      ],
+    );
+
+    await createStarterCatalog(db, tenantId, template || "bakery");
+
+    /* USER */
+
+    await db.query(
+      `
+        INSERT INTO users (
+          id,
+          "tenantId",
+          email,
+          "passwordHash",
+          name,
+          phone,
+          role
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7)
+      `,
+      [
+        userId,
+        tenantId,
+        cleanOwnerEmail,
+        hashPassword(password),
+        ownerName.trim(),
+        cleanOwnerPhone,
+        "owner",
+      ],
+    );
+
+    await db.query("COMMIT");
+  } catch (databaseError) {
+    await db.query("ROLLBACK");
+
+    console.error("Signup database error:", databaseError);
+
+    return err(databaseError?.message || "Signup failed", 500);
+  }
+
+  const token = signToken({
+    userId,
+    tenantId,
+    role: "owner",
+    email: cleanOwnerEmail,
+    name: ownerName.trim(),
+    phone: cleanOwnerPhone,
+  });
+
+  return json({
+    token,
+
+    user: {
+      id: userId,
+      name: ownerName.trim(),
+      email: cleanOwnerEmail,
+      phone: cleanOwnerPhone,
+      role: "owner",
+      tenantId,
+    },
+
+    tenant: {
+      id: tenantId,
+      slug,
+      name: businessName.trim(),
+      email: cleanBusinessEmail,
+      phone: cleanBusinessPhone,
+      whatsappNumber: cleanBusinessWhatsapp,
+      primaryColor: theme.primary,
+      accentColor: theme.accent,
+      template: template || "bakery",
+    },
+  });
+}
