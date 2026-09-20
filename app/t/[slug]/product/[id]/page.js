@@ -14,7 +14,7 @@ import { Star, Minus, Plus, ArrowLeft, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-store";
 import { toast } from "sonner";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
-import { getReadableTextColor } from "@/lib/utils";
+import { getReadableTextColor, getReadableColor } from "@/lib/utils";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -407,8 +407,8 @@ export default function ProductDetail() {
                   <Badge
                     key={badge}
                     style={{
-                      background: t.primaryColor || "#111827",
-                      color: t.accentColor,
+                      background: t.primaryColor,
+                      color: getReadableColor(t.primaryColor),
                     }}
                   >
                     {badge}
@@ -478,16 +478,15 @@ export default function ProductDetail() {
                         }
                         className={`rounded-full border-2 px-4 py-2 text-sm transition ${
                           selectedIndex === optionIndex
-                            ? "text-white"
+                            ? getReadableColor(t.primaryColor)
                             : "bg-white text-neutral-500"
                         }`}
                         style={
                           selectedIndex === optionIndex
                             ? {
-                                background: getReadableTextColor(
-                                  t.primaryColor || "#111827",
-                                ),
+                                background: t.primaryColor || "#111827",
                                 borderColor: t.primaryColor || "#111827",
+                                color: getReadableColor(t.primaryColor),
                               }
                             : {
                                 borderColor: "#D1D5DB",
@@ -603,8 +602,8 @@ export default function ProductDetail() {
                 type="button"
                 className="h-12 flex-1 text-base font-semibold"
                 style={{
-                  background: t.primaryColor || "#111827",
-                  color: t.accentColor,
+                  background: t.primaryColor,
+                  color: getReadableColor(t.primaryColor),
                 }}
                 onClick={addToCart}
               >

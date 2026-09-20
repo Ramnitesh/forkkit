@@ -30,7 +30,11 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
-import { getCurrentLocation, getReadableTextColor } from "@/lib/utils";
+import {
+  getCurrentLocation,
+  getReadableTextColor,
+  getReadableColor,
+} from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -1342,7 +1346,7 @@ export default function CartPage() {
                 disabled={!tenant}
                 style={{
                   background: tenant?.primaryColor || "#111827",
-                  color: tenant?.accentColor,
+                  color: getReadableColor(tenant?.primaryColor),
                 }}
               >
                 {isSalon ? "Browse services" : "Browse menu"}
@@ -1477,16 +1481,15 @@ export default function CartPage() {
                         onClick={() => setMode(m)}
                         className={`flex-1 rounded-lg border-2 py-3 text-sm font-semibold transition ${
                           mode === m
-                            ? "text-white shadow-sm"
+                            ? "shadow-sm"
                             : "border-neutral-200 bg-white text-neutral-700"
                         }`}
                         style={
                           mode === m
                             ? {
-                                background: getReadableTextColor(
-                                  tenant.primaryColor,
-                                ),
+                                background: tenant.primaryColor,
                                 borderColor: tenant.primaryColor,
+                                color: getReadableColor(tenant.primaryColor),
                               }
                             : {}
                         }
@@ -1500,7 +1503,7 @@ export default function CartPage() {
                           <span
                             className={`mt-0.5 block text-[10px] ${
                               mode === m
-                                ? "text-white/80"
+                                ? getReadableTextColor(tenant.primaryColor)
                                 : "text-muted-foreground"
                             }`}
                           >
@@ -1710,10 +1713,8 @@ export default function CartPage() {
                   onClick={placeOrder}
                   className="mt-4 h-12 w-full font-semibold"
                   style={{
-                    background: getReadableTextColor(
-                      tenant?.primaryColor || "#25D366",
-                    ),
-                    color: "white",
+                    background: tenant?.primaryColor,
+                    color: getReadableColor(tenant?.primaryColor),
                   }}
                 >
                   {!tenant ? (

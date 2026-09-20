@@ -321,7 +321,7 @@ export default function ClassicTemplate({
                       style={{
                         color:
                           dietFilter === filterConfig.first.value
-                            ? t.primaryColor
+                            ? getReadableTextColor(t.primaryColor)
                             : "#737373",
                       }}
                     >
@@ -341,7 +341,7 @@ export default function ClassicTemplate({
                       style={{
                         color:
                           dietFilter === filterConfig.second.value
-                            ? t.primaryColor
+                            ? getReadableTextColor(t.primaryColor)
                             : "#737373",
                       }}
                     >
@@ -409,17 +409,15 @@ export default function ClassicTemplate({
                 items-center justify-between
                 rounded-xl
                 border
-                bg-white
                 px-4 py-3
                 text-sm
                 font-semibold
                 shadow-sm
               "
               style={{
-                borderColor: mobileCategoryOpen
-                  ? getReadableTextColor(t.primaryColor)
-                  : "#e5e7eb",
-                color: getReadableTextColor(t.accentColor, t.primaryColor),
+                backgroundColor: t.primaryColor,
+                borderColor: t.primaryColor,
+                color: getReadableColor(t.primaryColor),
               }}
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -428,7 +426,7 @@ export default function ClassicTemplate({
                 <span
                   className="truncate"
                   style={{
-                    color: t.primaryColor,
+                    color: getReadableColor(t.primaryColor),
                   }}
                 >
                   {activeCategory.name}
@@ -440,7 +438,7 @@ export default function ClassicTemplate({
                   mobileCategoryOpen ? "rotate-180" : ""
                 }`}
                 style={{
-                  color: t.primaryColor,
+                  color: getReadableColor(t.primaryColor),
                 }}
               />
             </button>
@@ -471,10 +469,10 @@ export default function ClassicTemplate({
                     overflow-y-auto
                     rounded-2xl
                     border
-                    bg-white
                     p-2
                     shadow-2xl
                   "
+                  style={{ backgroundColor: t.primaryColor }}
                 >
                   <button
                     type="button"
@@ -495,7 +493,7 @@ export default function ClassicTemplate({
                       activeCat === "all"
                         ? {
                             backgroundColor: `${t.primaryColor}12`,
-                            color: t.primaryColor,
+                            color: getReadableColor(t.primaryColor),
                           }
                         : {}
                     }
@@ -509,7 +507,7 @@ export default function ClassicTemplate({
                       <Check
                         className="h-4 w-4"
                         style={{
-                          color: t.primaryColor,
+                          color: getReadableColor(t.primaryColor),
                         }}
                       />
                     )}
@@ -536,7 +534,7 @@ export default function ClassicTemplate({
                         activeCat === c.id
                           ? {
                               backgroundColor: `${t.primaryColor}12`,
-                              color: t.primaryColor,
+                              color: getReadableColor(t.primaryColor),
                             }
                           : {}
                       }
@@ -550,7 +548,7 @@ export default function ClassicTemplate({
                         <Check
                           className="h-4 w-4"
                           style={{
-                            color: t.primaryColor,
+                            color: getReadableColor(t.primaryColor),
                           }}
                         />
                       )}
@@ -574,7 +572,7 @@ export default function ClassicTemplate({
                 activeCat === "all"
                   ? {
                       background: t.primaryColor,
-                      color: t.accentColor,
+                      color: getReadableColor(t.primaryColor),
                     }
                   : {}
               }
@@ -596,7 +594,7 @@ export default function ClassicTemplate({
                   activeCat === c.id
                     ? {
                         background: t.primaryColor,
-                        color: t.accentColor,
+                        color: getReadableColor(t.primaryColor),
                       }
                     : {}
                 }
