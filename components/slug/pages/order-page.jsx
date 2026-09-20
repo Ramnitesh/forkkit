@@ -23,6 +23,7 @@ import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 import { getReadableColor } from "@/lib/utils";
 
 import { getTenantUrl } from "@/lib/navigation";
+import { supportsBookings } from "@/lib/business-capabilities";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -70,6 +71,7 @@ export default function OrderPage({
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
+  const canBook = supportsBookings(t.template);
   const categories = data?.categories || [];
   const products = data?.products || [];
 
@@ -251,16 +253,18 @@ export default function OrderPage({
             <span className="text-sm font-black">{t.name}</span>
           </Link>
 
-          <Link
-            href={getTenantUrl(slug, "/booking")}
-            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white"
-            style={{
-              backgroundColor: t.primaryColor || "#111827",
-            }}
-          >
-            <CalendarDays className="h-4 w-4" />
-            {bookingLabel}
-          </Link>
+          {canBook && (
+            <Link
+              href={getTenantUrl(slug, "/booking")}
+              className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white"
+              style={{
+                backgroundColor: t.primaryColor || "#111827",
+              }}
+            >
+              <CalendarDays className="h-4 w-4" />
+              {bookingLabel}
+            </Link>
+          )}
         </div>
       </header>
 

@@ -20,6 +20,7 @@ import {
 import { getTenantUrl } from "@/lib/navigation";
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { supportsBookings } from "@/lib/business-capabilities";
 
 export default function BusinessTemplate({
   data,
@@ -127,6 +128,13 @@ export default function BusinessTemplate({
   };
 
   const config = configs[businessType] || configs.restaurant;
+
+  /*
+   * Only templates with a booking flow (restaurant, cafe, salon, spa) expose
+   * the Reserve/Book actions and booking CTA. Order-only types (bakery,
+   * tiffin, cloud_kitchen, fresh_market) show order actions only.
+   */
+  const canBook = supportsBookings(businessType);
 
   const PrimaryIcon = config.primaryIcon;
   const SecondaryIcon = config.secondaryIcon;
@@ -385,7 +393,9 @@ export default function BusinessTemplate({
 
               {/* ACTIONS */}
 
-              <div className="mt-8 grid max-w-xl grid-cols-2 gap-3">
+              <div
+                className={`mt-8 grid max-w-xl gap-3 ${canBook ? "grid-cols-2" : "grid-cols-1"}`}
+              >
                 <Link href={tenantUrl(config.primaryPath)}>
                   <motion.div
                     whileHover={{ y: -3 }}
@@ -405,20 +415,22 @@ export default function BusinessTemplate({
                   </motion.div>
                 </Link>
 
-                <Link href={tenantUrl(config.secondaryPath)}>
-                  <motion.div
-                    whileHover={{ y: -3 }}
-                    whileTap={{ scale: 0.98 }}
-                    className="flex min-h-[62px] items-center justify-between rounded-2xl border border-white/30 bg-white/10 px-5 py-4 font-bold text-white shadow-xl backdrop-blur-md"
-                  >
-                    <span className="flex items-center gap-2">
-                      <SecondaryIcon className="h-5 w-5" />
-                      {config.secondaryAction}
-                    </span>
+                {canBook && (
+                  <Link href={tenantUrl(config.secondaryPath)}>
+                    <motion.div
+                      whileHover={{ y: -3 }}
+                      whileTap={{ scale: 0.98 }}
+                      className="flex min-h-[62px] items-center justify-between rounded-2xl border border-white/30 bg-white/10 px-5 py-4 font-bold text-white shadow-xl backdrop-blur-md"
+                    >
+                      <span className="flex items-center gap-2">
+                        <SecondaryIcon className="h-5 w-5" />
+                        {config.secondaryAction}
+                      </span>
 
-                    <ChevronRight className="h-5 w-5" />
-                  </motion.div>
-                </Link>
+                      <ChevronRight className="h-5 w-5" />
+                    </motion.div>
+                  </Link>
+                )}
               </div>
             </motion.div>
           </div>
@@ -759,14 +771,15 @@ export default function BusinessTemplate({
         </section>
       )}
       {/* =====================================================
-          BOOKING CTA
+          BOOKING CTA (restaurant / cafe / salon / spa only)
       ===================================================== */}
-      <section
-        className="relative overflow-hidden py-20 text-white md:py-28"
-        style={{
-          backgroundColor: t.primaryColor || "#111827",
-        }}
-      >
+      {canBook && (
+        <section
+          className="relative overflow-hidden py-20 text-white md:py-28"
+          style={{
+            backgroundColor: t.primaryColor || "#111827",
+          }}
+        >
         <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
 
         <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-black/20 blur-3xl" />
@@ -810,7 +823,8 @@ export default function BusinessTemplate({
             </motion.div>
           </Link>
         </div>
-      </section>
+        </section>
+      )}
       {/* =====================================================
           CONTACT / LOCATION
       ===================================================== */}

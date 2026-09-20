@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 
 import BookingPage from "@/components/slug/pages/booking-page";
+import { supportsBookings } from "@/lib/business-capabilities";
+import { getTenantUrl } from "@/lib/navigation";
 
 export default function BookingRoute() {
   const params = useParams();
@@ -54,7 +57,33 @@ export default function BookingRoute() {
     );
   }
 
-  const businessType = data?.tenant?.businessType || "restaurant";
+  const template = String(data?.tenant?.template || "restaurant").toLowerCase();
 
-  return <BookingPage data={data} slug={slug} businessType={businessType} />;
+  if (!supportsBookings(template)) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-neutral-50 px-4">
+        <div className="text-center">
+          <div className="text-6xl">📅</div>
+
+          <h1 className="mt-4 text-2xl font-bold">
+            Booking not available
+          </h1>
+
+          <p className="mt-2 text-muted-foreground">
+            {data?.tenant?.name || "This business"} doesn&apos;t take online
+            bookings. You can still place an order.
+          </p>
+
+          <Link
+            href={getTenantUrl(slug, "")}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-6 py-3 font-bold text-white transition hover:opacity-90"
+          >
+            ← Back to store
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return <BookingPage data={data} slug={slug} businessType={template} />;
 }

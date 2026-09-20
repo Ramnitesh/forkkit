@@ -5,7 +5,24 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
 import { formatDateTime } from "@/lib/utils";
+import { isServiceTemplate } from "@/lib/product-types";
+import {
+  getRecordCapabilities,
+  supportsDelivery,
+} from "@/lib/business-capabilities";
+import ServiceProductPicker from "@/components/business/ServiceProductPicker";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import {
   ArrowLeft,
   CalendarDays,
@@ -14,11 +31,14 @@ import {
   ChevronDown,
   Clock,
   MapPin,
-  Phone,
   ShoppingBag,
   User,
   X,
+  Plus,
   AlertTriangle,
+  Check,
+  CreditCard,
+  Loader2,
 } from "lucide-react";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -30,6 +50,30 @@ const DEFAULT_DURATION_MINUTES = 30;
 // ============================================================
 
 const pad = (n) => String(n).padStart(2, "0");
+
+const toLocalValue = (date) => {
+  if (!date) return "";
+
+  const d = new Date(date);
+
+  if (Number.isNaN(d.getTime())) {
+    return "";
+  }
+
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const fromLocalValue = (value) => {
+  if (!value) return "";
+
+  const d = new Date(value);
+
+  if (Number.isNaN(d.getTime())) {
+    return "";
+  }
+
+  return d.toISOString();
+};
 
 const getDateKey = (date) => {
   const d = new Date(date);
@@ -259,6 +303,176 @@ export default function BusinessOrders() {
   );
 
   // ============================================================
+  // EDIT DRAFT STATE (items / status / payment)
+  // ============================================================
+
+  const [draftItems, setDraftItems] = useState([]);
+  const [draftStatus, setDraftStatus] = useState("");
+  const [draftPaymentType, setDraftPaymentType] = useState("");
+  const [draftPaymentAmount, setDraftPaymentAmount] = useState(0);
+  const [draftPaymentStatus, setDraftPaymentStatus] = useState("unpaid");
+  const [orderSaving, setOrderSaving] = useState(false);
+
+  // Editable customer + schedule
+  const [draftCustomer, setDraftCustomer] = useState({
+    name: "",
+    phone: "",
+    address: "",
+  });
+  const [draftScheduledAt, setDraftScheduledAt] = useState("");
+
+  // Catalog search picker (edit view / create view)
+  const [catalogProducts, setCatalogProducts] = useState([]);
+  const [catalogCategories, setCatalogCategories] = useState([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTarget, setPickerTarget] = useState("edit");
+
+  // Create-new-record form
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    customer: { name: "", phone: "", address: "" },
+    mode: "pickup",
+    scheduledAt: "",
+    notes: "",
+    items: [],
+  });
+
+  useEffect(() => {
+    if (!selectedOrder) return;
+
+    const customerData = selectedOrder.customer || {};
+
+    setDraftItems(
+      Array.isArray(selectedOrder.items)
+        ? selectedOrder.items.map((item) => ({ ...item }))
+        : [],
+    );
+    setDraftStatus(selectedOrder.status || "pending");
+    setDraftPaymentType(selectedOrder.paymentType || "");
+    setDraftPaymentAmount(Number(selectedOrder.paymentAmount || 0));
+    setDraftPaymentStatus(selectedOrder.paymentStatus || "unpaid");
+    setDraftCustomer({
+      name: customerData.name || "",
+      phone: customerData.phone || "",
+      address: customerData.address || "",
+      tableNumber: customerData.tableNumber || "",
+      googleMapsUrl: customerData.googleMapsUrl || "",
+    });
+    setDraftScheduledAt(
+      selectedOrder.scheduledAt ? toLocalValue(selectedOrder.scheduledAt) : "",
+    );
+  }, [selectedOrder]);
+
+  // Load the tenant's catalog once for the searchable item picker.
+  useEffect(() => {
+    const loadCatalog = async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const res = await fetch("/api/business/products", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Unable to load catalog");
+        }
+
+        setCatalogProducts(data.products || []);
+        setCatalogCategories(data.categories || []);
+      } catch (error) {
+        console.error("Catalog loading error:", error);
+      }
+    };
+
+    loadCatalog();
+  }, []);
+
+  const updateDraftItem = (index, key, value) => {
+    setDraftItems((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
+    );
+  };
+
+  const removeDraftItem = (index) => {
+    setDraftItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const addDraftItemFromCatalog = (product) => {
+    setDraftItems((prev) => [
+      ...prev,
+      {
+        name: product.name,
+        unitPrice: Number(product.discountPrice ?? product.price) || 0,
+        qty: 1,
+        catalogId: product.id,
+      },
+    ]);
+  };
+
+  const saveOrderChanges = async () => {
+    if (!selectedOrder || orderSaving) return;
+
+    setOrderSaving(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          items: draftItems.map((item) => ({
+            ...item,
+            name: String(item.name || "").trim(),
+            qty: Math.max(1, Number(item.qty) || 1),
+            unitPrice: Math.max(0, Number(item.unitPrice) || 0),
+          })),
+          customer: {
+            ...draftCustomer,
+            name: String(draftCustomer.name || "").trim(),
+            phone: String(draftCustomer.phone || "").trim(),
+          },
+          scheduledAt: fromLocalValue(draftScheduledAt),
+          status: draftStatus,
+          paymentType: draftPaymentType,
+          paymentAmount: Number(draftPaymentAmount) || 0,
+          paymentStatus: draftPaymentStatus,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update record");
+      }
+
+      const updatedOrder = data.order;
+
+      setOrders((prev) =>
+        prev.map((order) =>
+          order.id === updatedOrder?.id ? updatedOrder : order,
+        ),
+      );
+
+      setSelectedOrder(updatedOrder);
+      toast.success("Record updated");
+    } catch (error) {
+      console.error("Order update error:", error);
+      toast.error(error.message || "Failed to update record");
+    } finally {
+      setOrderSaving(false);
+    }
+  };
+
+  // ============================================================
   // OPEN RECORD FROM URL
   // ============================================================
 
@@ -322,12 +536,40 @@ export default function BusinessOrders() {
   // TYPE DETECTION
   // ============================================================
 
+  /**
+   * Classify a record as "order" or "booking".
+   *
+   * The `mode` field is authoritative:
+   *   - "booking"     → reservation/appointment created via /api/booking
+   *                     (table, spot, appointment or scheduled-delivery booking)
+   *   - "appointment" → salon/spa appointment (cart checkout or manual entry)
+   *   - "pickup" / "delivery" / "dine-in"
+   *                   → customer order from checkout. These may carry a
+   *                     scheduledAt (their pickup/delivery slot) but are still
+   *                     ORDERS, so they must appear in the Orders list and NOT
+   *                     pollute Bookings / the calendar.
+   * Records without a known mode fall back to scheduledAt presence.
+   */
   const getRecordType = (order) => {
+    const recordMode = String(order?.mode || "").toLowerCase();
+
     if (
-      order?.mode === "booking" ||
-      order?.mode === "appointment" ||
-      order?.scheduledAt
+      recordMode === "booking" ||
+      recordMode === "appointment" ||
+      recordMode === "reservation"
     ) {
+      return "booking";
+    }
+
+    if (
+      recordMode === "pickup" ||
+      recordMode === "delivery" ||
+      recordMode === "dine-in"
+    ) {
+      return "order";
+    }
+
+    if (order?.scheduledAt) {
       return "booking";
     }
 
@@ -346,10 +588,152 @@ export default function BusinessOrders() {
     (order) => getRecordType(order) === "booking",
   ).length;
 
-  const isSalon = tenantTemplate === "salon";
+  const isSalon = isServiceTemplate(tenantTemplate);
+  const recordCaps = getRecordCapabilities(tenantTemplate);
 
   const orderLabel = isSalon ? "Service Orders" : "Orders";
   const bookingLabel = isSalon ? "Appointments" : "Bookings";
+
+  // Default the visible filter to the record type this business supports.
+  useEffect(() => {
+    if (!tenantTemplate) return;
+
+    setFilter((prev) => {
+      if (prev === "all") {
+        if (!recordCaps.hasOrders) return "booking";
+        if (!recordCaps.hasBookings) return "order";
+      }
+
+      return prev;
+    });
+  }, [tenantTemplate, recordCaps.hasOrders, recordCaps.hasBookings]);
+
+  // ============================================================
+  // CREATE NEW ORDER / APPOINTMENT
+  // ============================================================
+
+  const openCreateDialog = () => {
+    setCreateForm({
+      customer: { name: "", phone: "", address: "" },
+      mode: recordCaps.isService ? "appointment" : "pickup",
+      scheduledAt: "",
+      notes: "",
+      items: [],
+    });
+
+    setCreateOpen(true);
+  };
+
+  const updateCreateItem = (index, key, value) => {
+    setCreateForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, i) =>
+        i === index ? { ...item, [key]: value } : item,
+      ),
+    }));
+  };
+
+  const removeCreateItem = (index) => {
+    setCreateForm((prev) => ({
+      ...prev,
+      items: prev.items.filter((_, i) => i !== index),
+    }));
+  };
+
+  const addCreateItemFromCatalog = (product) => {
+    setCreateForm((prev) => ({
+      ...prev,
+      items: [
+        ...prev.items,
+        {
+          name: product.name,
+          unitPrice: Number(product.discountPrice ?? product.price) || 0,
+          qty: 1,
+          catalogId: product.id,
+        },
+      ],
+    }));
+  };
+
+  const submitCreateOrder = async () => {
+    if (creating) return;
+
+    const customerName = String(createForm.customer.name || "").trim();
+
+    if (!customerName) {
+      toast.error("Customer name is required");
+      return;
+    }
+
+    try {
+      setCreating(true);
+
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch("/api/business/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          customer: {
+            name: customerName,
+            phone: String(createForm.customer.phone || "").trim(),
+            address: String(createForm.customer.address || "").trim(),
+          },
+          mode: createForm.mode || "pickup",
+          scheduledAt: fromLocalValue(createForm.scheduledAt),
+          notes: createForm.notes,
+          items: createForm.items.map((item) => ({
+            ...item,
+            name: String(item.name || "").trim(),
+            qty: Math.max(1, Number(item.qty) || 1),
+            unitPrice: Math.max(0, Number(item.unitPrice) || 0),
+          })),
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to create record");
+      }
+
+      setCreateOpen(false);
+      toast.success(
+        recordCaps.isService ? "Appointment created" : "Order created",
+      );
+
+      // Refresh the list and open the newly created record.
+      const listRes = await fetch("/api/business/orders", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const listData = await listRes.json();
+
+      if (listRes.ok) {
+        setOrders(listData.orders || []);
+
+        const created = (listData.orders || []).find(
+          (order) => String(order.id) === String(data.order?.id),
+        );
+
+        if (created) {
+          openOrder(created);
+        }
+      } else {
+        router.replace("/business/orders");
+      }
+    } catch (error) {
+      console.error("Create order error:", error);
+      toast.error(error.message || "Failed to create record");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   // ============================================================
   // TYPE LABEL
@@ -522,8 +906,20 @@ export default function BusinessOrders() {
 
   if (selectedOrder) {
     const o = selectedOrder;
-    const customer = o.customer || {};
     const type = getRecordType(o);
+
+    const draftSubtotal =
+      draftItems.length > 0
+        ? draftItems.reduce(
+            (sum, item) =>
+              sum + (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
+            0,
+          )
+        : Number(o.subtotal || 0);
+
+    const showDeliveryFee = supportsDelivery(tenantTemplate);
+    const draftTotal =
+      draftSubtotal + (showDeliveryFee ? Number(o.deliveryFee || 0) : 0);
 
     return (
       <div className="space-y-6">
@@ -569,22 +965,36 @@ export default function BusinessOrders() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <div className="text-xs text-muted-foreground">Name</div>
-              <div className="font-medium">
-                {customer.name || "Not provided"}
-              </div>
+              <div className="mb-1 text-xs text-muted-foreground">Name</div>
+
+              <Input
+                value={draftCustomer.name || ""}
+                onChange={(e) =>
+                  setDraftCustomer((prev) => ({
+                    ...prev,
+                    name: e.target.value,
+                  }))
+                }
+                placeholder="Customer name"
+              />
             </div>
 
             <div>
-              <div className="text-xs text-muted-foreground">Phone</div>
+              <div className="mb-1 text-xs text-muted-foreground">Phone</div>
 
-              <div className="flex items-center gap-2 font-medium">
-                <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                {customer.phone || "Not provided"}
-              </div>
+              <Input
+                value={draftCustomer.phone || ""}
+                onChange={(e) =>
+                  setDraftCustomer((prev) => ({
+                    ...prev,
+                    phone: e.target.value,
+                  }))
+                }
+                placeholder="Mobile number"
+              />
             </div>
 
-            {customer.address && (
+            {draftCustomer.address && (
               <div className="sm:col-span-2">
                 <div className="text-xs text-muted-foreground">Address</div>
 
@@ -592,7 +1002,7 @@ export default function BusinessOrders() {
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 
                   <span className="whitespace-pre-line">
-                    {customer.address}
+                    {draftCustomer.address}
                   </span>
                 </div>
               </div>
@@ -631,9 +1041,24 @@ export default function BusinessOrders() {
             <div>
               <div className="text-xs text-muted-foreground">Status</div>
 
-              <Badge variant="outline" className="mt-1">
-                {o.status || "pending"}
-              </Badge>
+              <select
+                value={draftStatus}
+                onChange={(e) => setDraftStatus(e.target.value)}
+                className="mt-1 rounded-md border bg-background px-2 py-1 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
+              >
+                {[
+                  "pending",
+                  "confirmed",
+                  "preparing",
+                  "ready",
+                  "completed",
+                  "cancelled",
+                ].map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -664,10 +1089,12 @@ export default function BusinessOrders() {
               <div>
                 <div className="text-xs text-muted-foreground">Scheduled</div>
 
-                <div className="flex items-center gap-2 font-medium">
-                  <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                  {formatDateTime(o.scheduledAt)}
-                </div>
+                <input
+                  type="datetime-local"
+                  value={draftScheduledAt}
+                  onChange={(e) => setDraftScheduledAt(e.target.value)}
+                  className="mt-1 rounded-md border bg-background px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-ring"
+                />
               </div>
             )}
 
@@ -741,14 +1168,19 @@ export default function BusinessOrders() {
           </h2>
 
           <div className="space-y-4">
-            {Array.isArray(o.items) && o.items.length > 0 ? (
-              o.items.map((item, index) => (
+            {draftItems.length > 0 ? (
+              draftItems.map((item, index) => (
                 <div key={index} className="rounded-lg border p-4">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="grid gap-3 sm:grid-cols-[1fr_70px_110px_auto_36px] sm:items-center">
                     <div className="min-w-0">
-                      <div className="font-semibold">
-                        {item.qty || 1} × {item.name}
-                      </div>
+                      <Input
+                        value={item.name || ""}
+                        onChange={(e) =>
+                          updateDraftItem(index, "name", e.target.value)
+                        }
+                        placeholder="Item / service name"
+                        className="font-medium"
+                      />
 
                       {item.variantLabel && (
                         <div className="mt-1 text-sm text-muted-foreground">
@@ -763,9 +1195,60 @@ export default function BusinessOrders() {
                       )}
                     </div>
 
-                    <div className="whitespace-nowrap font-semibold">
-                      {inr(getItemTotal(item))}
+                    <div>
+                      <div className="mb-1 text-xs text-muted-foreground">
+                        Qty
+                      </div>
+
+                      <Input
+                        type="number"
+                        min={1}
+                        value={item.qty || 1}
+                        onChange={(e) =>
+                          updateDraftItem(
+                            index,
+                            "qty",
+                            Number(e.target.value) || 1,
+                          )
+                        }
+                      />
                     </div>
+
+                    <div>
+                      <div className="mb-1 text-xs text-muted-foreground">
+                        Price (₹)
+                      </div>
+
+                      <Input
+                        type="number"
+                        min={0}
+                        value={item.unitPrice ?? 0}
+                        onChange={(e) =>
+                          updateDraftItem(
+                            index,
+                            "unitPrice",
+                            Number(e.target.value) || 0,
+                          )
+                        }
+                      />
+                    </div>
+
+                    <div className="whitespace-nowrap font-semibold">
+                      {inr(
+                        (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
+                      )}
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeDraftItem(index)}
+                      aria-label="Remove item"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
                   </div>
 
                   {Array.isArray(item.addons) && item.addons.length > 0 && (
@@ -794,6 +1277,21 @@ export default function BusinessOrders() {
                 No items found.
               </div>
             )}
+          </div>
+
+          <div className="mt-4 border-t pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setPickerTarget("edit");
+                setPickerOpen(true);
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add {isSalon ? "service" : "product"}
+            </Button>
           </div>
         </Card>
 
@@ -829,29 +1327,116 @@ export default function BusinessOrders() {
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Subtotal</span>
-              <span>{inr(o.subtotal)}</span>
+              <span>{inr(draftSubtotal)}</span>
             </div>
 
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Delivery fee</span>
-              <span>{inr(o.deliveryFee)}</span>
-            </div>
+            {showDeliveryFee && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Delivery fee</span>
+                <span>{inr(o.deliveryFee)}</span>
+              </div>
+            )}
 
             <div className="flex justify-between border-t pt-3 text-lg font-bold">
               <span>Total</span>
-              <span>{inr(o.total)}</span>
+              <span>{inr(draftTotal)}</span>
+            </div>
+          </div>
+        </Card>
+
+        {/* PAYMENT DETAILS (editable) */}
+
+        <Card className="p-5">
+          <h2 className="mb-4 flex items-center gap-2 font-semibold">
+            <CreditCard className="h-4 w-4" />
+            Payment details
+          </h2>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">
+                Payment type
+              </div>
+
+              <select
+                value={draftPaymentType}
+                onChange={(e) => setDraftPaymentType(e.target.value)}
+                className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">Not set</option>
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">
+                Amount paid (₹)
+              </div>
+
+              <Input
+                type="number"
+                min={0}
+                value={draftPaymentAmount}
+                onChange={(e) =>
+                  setDraftPaymentAmount(Number(e.target.value) || 0)
+                }
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">
+                Payment status
+              </div>
+
+              <select
+                value={draftPaymentStatus}
+                onChange={(e) => setDraftPaymentStatus(e.target.value)}
+                className="w-full rounded-md border bg-background px-2 py-2 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="unpaid">Unpaid</option>
+                <option value="pending">Pending</option>
+                <option value="paid">Paid</option>
+              </select>
             </div>
           </div>
         </Card>
 
         {/* CLOSE */}
 
-        <div className="flex justify-center pb-6">
+        <div className="flex flex-wrap justify-center gap-2 pb-6">
           <Button variant="outline" onClick={closeOrderDetails}>
             <X className="mr-2 h-4 w-4" />
             Back to {isSalon ? "appointments" : "orders"}
           </Button>
+
+          <Button
+            onClick={saveOrderChanges}
+            disabled={orderSaving}
+            className="bg-gradient-to-r from-orange-500 to-rose-500"
+          >
+            {orderSaving ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Check className="mr-2 h-4 w-4" />
+            )}
+
+            {orderSaving ? "Saving..." : "Save changes"}
+          </Button>
         </div>
+
+        {/* SEARCHABLE CATALOG PICKER (edit view) */}
+
+        <ServiceProductPicker
+          open={pickerOpen && pickerTarget === "edit"}
+          onOpenChange={setPickerOpen}
+          products={catalogProducts}
+          categories={catalogCategories}
+          title={`Add ${isSalon ? "service" : "product"}`}
+          onSelect={addDraftItemFromCatalog}
+        />
       </div>
     );
   }
@@ -1244,55 +1829,76 @@ export default function BusinessOrders() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold">
-            {isSalon ? "Appointments & Orders" : "Orders & Bookings"}
+            {recordCaps.hasOrders && recordCaps.hasBookings
+              ? "Orders & Appointments"
+              : recordCaps.isService
+                ? "Appointments"
+                : "Orders"}
           </h1>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage all customer orders and bookings
+            Manage all customer orders and appointments
           </p>
         </div>
+
+        <Button
+          type="button"
+          onClick={openCreateDialog}
+          className="bg-gradient-to-r from-orange-500 to-rose-500"
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {recordCaps.isService ? "New appointment" : "New order"}
+        </Button>
       </div>
 
       {/* FILTER */}
 
       <div className="mb-6 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant={filter === "all" ? "default" : "outline"}
-          onClick={() => setFilter("all")}
-        >
-          All
-          <span className="ml-1.5 text-xs opacity-70">{orders.length}</span>
-        </Button>
+        {recordCaps.hasOrders && recordCaps.hasBookings && (
+          <Button
+            type="button"
+            variant={filter === "all" ? "default" : "outline"}
+            onClick={() => setFilter("all")}
+          >
+            All
+            <span className="ml-1.5 text-xs opacity-70">{orders.length}</span>
+          </Button>
+        )}
 
-        <Button
-          type="button"
-          variant={filter === "order" ? "default" : "outline"}
-          onClick={() => setFilter("order")}
-        >
-          <ShoppingBag className="mr-2 h-4 w-4" />
-          {orderLabel}
-          <span className="ml-1.5 text-xs opacity-70">{orderCount}</span>
-        </Button>
+        {recordCaps.hasOrders && (
+          <Button
+            type="button"
+            variant={filter === "order" ? "default" : "outline"}
+            onClick={() => setFilter("order")}
+          >
+            <ShoppingBag className="mr-2 h-4 w-4" />
+            {orderLabel}
+            <span className="ml-1.5 text-xs opacity-70">{orderCount}</span>
+          </Button>
+        )}
 
-        <Button
-          type="button"
-          variant={filter === "booking" ? "default" : "outline"}
-          onClick={() => setFilter("booking")}
-        >
-          <CalendarDays className="mr-2 h-4 w-4" />
-          {bookingLabel}
-          <span className="ml-1.5 text-xs opacity-70">{bookingCount}</span>
-        </Button>
+        {recordCaps.hasBookings && (
+          <Button
+            type="button"
+            variant={filter === "booking" ? "default" : "outline"}
+            onClick={() => setFilter("booking")}
+          >
+            <CalendarDays className="mr-2 h-4 w-4" />
+            {bookingLabel}
+            <span className="ml-1.5 text-xs opacity-70">{bookingCount}</span>
+          </Button>
+        )}
 
-        <Button
-          type="button"
-          variant={filter === "calendar" ? "default" : "outline"}
-          onClick={() => setFilter("calendar")}
-        >
-          <CalendarDays className="mr-2 h-4 w-4" />
-          Calendar
-        </Button>
+        {recordCaps.hasBookings && (
+          <Button
+            type="button"
+            variant={filter === "calendar" ? "default" : "outline"}
+            onClick={() => setFilter("calendar")}
+          >
+            <CalendarDays className="mr-2 h-4 w-4" />
+            Calendar
+          </Button>
+        )}
       </div>
 
       {/* EMPTY */}
@@ -1425,6 +2031,268 @@ export default function BusinessOrders() {
           })}
         </div>
       )}
+
+      {/* CREATE ORDER / APPOINTMENT DIALOG */}
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {recordCaps.isService ? "New appointment" : "New order"}
+            </DialogTitle>
+
+            <DialogDescription>
+              Record an offline {recordCaps.isService ? "appointment" : "order"}{" "}
+              with your customer.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* CUSTOMER */}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <div className="mb-1 text-xs text-muted-foreground">Name *</div>
+
+                <Input
+                  value={createForm.customer.name}
+                  onChange={(e) =>
+                    setCreateForm((prev) => ({
+                      ...prev,
+                      customer: { ...prev.customer, name: e.target.value },
+                    }))
+                  }
+                  placeholder="Customer name"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 text-xs text-muted-foreground">Phone</div>
+
+                <Input
+                  value={createForm.customer.phone}
+                  onChange={(e) =>
+                    setCreateForm((prev) => ({
+                      ...prev,
+                      customer: { ...prev.customer, phone: e.target.value },
+                    }))
+                  }
+                  placeholder="Mobile number"
+                />
+              </div>
+            </div>
+
+            {/* MODE + SCHEDULE */}
+
+            {!recordCaps.isService && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <div className="mb-1 text-xs text-muted-foreground">Mode</div>
+
+                  <select
+                    value={createForm.mode}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        mode: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-md border bg-background px-2 py-2 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    {[
+                      ["pickup", "Pickup"],
+                      ["delivery", "Delivery"],
+                      ["dine-in", "Dine-in"],
+                    ].map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="mb-1 text-xs text-muted-foreground">
+                    Schedule (optional)
+                  </div>
+
+                  <input
+                    type="datetime-local"
+                    value={createForm.scheduledAt}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        scheduledAt: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+              </div>
+            )}
+
+            {recordCaps.isService && (
+              <div>
+                <div className="mb-1 text-xs text-muted-foreground">
+                  Appointment time
+                </div>
+
+                <input
+                  type="datetime-local"
+                  value={createForm.scheduledAt}
+                  onChange={(e) =>
+                    setCreateForm((prev) => ({
+                      ...prev,
+                      scheduledAt: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+            )}
+
+            {/* ITEMS */}
+
+            <div>
+              <div className="mb-2 text-xs font-medium text-muted-foreground">
+                Items
+              </div>
+
+              <div className="space-y-2">
+                {createForm.items.length === 0 && (
+                  <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+                    No items yet. Use "Add item" to search the catalog.
+                  </div>
+                )}
+
+                {createForm.items.map((item, index) => (
+                  <div key={index} className="rounded-lg border p-3">
+                    <div className="grid grid-cols-[1fr_56px_76px_32px] items-center gap-2">
+                      <Input
+                        value={item.name || ""}
+                        onChange={(e) =>
+                          updateCreateItem(index, "name", e.target.value)
+                        }
+                        placeholder="Item name"
+                        className="font-medium"
+                      />
+
+                      <Input
+                        type="number"
+                        min={1}
+                        value={item.qty || 1}
+                        onChange={(e) =>
+                          updateCreateItem(
+                            index,
+                            "qty",
+                            Number(e.target.value) || 1,
+                          )
+                        }
+                        placeholder="Qty"
+                      />
+
+                      <Input
+                        type="number"
+                        min={0}
+                        value={item.unitPrice ?? 0}
+                        onChange={(e) =>
+                          updateCreateItem(
+                            index,
+                            "unitPrice",
+                            Number(e.target.value) || 0,
+                          )
+                        }
+                        placeholder="Price"
+                      />
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeCreateItem(index)}
+                        aria-label="Remove item"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => {
+                  setPickerTarget("create");
+                  setPickerOpen(true);
+                }}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Add {recordCaps.isService ? "service" : "product"}
+              </Button>
+            </div>
+
+            {/* NOTES */}
+
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">Notes</div>
+
+              <Textarea
+                value={createForm.notes}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({
+                    ...prev,
+                    notes: e.target.value,
+                  }))
+                }
+                placeholder="Optional notes"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCreateOpen(false)}
+              disabled={creating}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              onClick={submitCreateOrder}
+              disabled={creating}
+              className="bg-gradient-to-r from-orange-500 to-rose-500"
+            >
+              {creating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="mr-2 h-4 w-4" />
+              )}
+
+              {creating
+                ? "Creating..."
+                : recordCaps.isService
+                  ? "Create appointment"
+                  : "Create order"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* SEARCHABLE CATALOG PICKER (create view) */}
+
+      <ServiceProductPicker
+        open={pickerOpen && pickerTarget === "create"}
+        onOpenChange={setPickerOpen}
+        products={catalogProducts}
+        categories={catalogCategories}
+        title={`Add ${recordCaps.isService ? "service" : "product"}`}
+        onSelect={addCreateItemFromCatalog}
+      />
     </div>
   );
 }
