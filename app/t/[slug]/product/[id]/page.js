@@ -14,6 +14,7 @@ import { Star, Minus, Plus, ArrowLeft, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-store";
 import { toast } from "sonner";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { getReadableTextColor } from "@/lib/utils";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -407,7 +408,7 @@ export default function ProductDetail() {
                     key={badge}
                     style={{
                       background: t.primaryColor || "#111827",
-                      color: "white",
+                      color: t.accentColor,
                     }}
                   >
                     {badge}
@@ -426,12 +427,12 @@ export default function ProductDetail() {
                 RATING
             ================================================= */}
 
-            {p.rating && (
+            {/* {p.rating && (
               <div className="mt-1 flex items-center gap-1 text-sm">
                 <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" />
                 {p.rating} rating
               </div>
-            )}
+            )} */}
 
             {/* =================================================
                 DESCRIPTION
@@ -483,7 +484,9 @@ export default function ProductDetail() {
                         style={
                           selectedIndex === optionIndex
                             ? {
-                                background: t.primaryColor || "#111827",
+                                background: getReadableTextColor(
+                                  t.primaryColor || "#111827",
+                                ),
                                 borderColor: t.primaryColor || "#111827",
                               }
                             : {
@@ -601,7 +604,7 @@ export default function ProductDetail() {
                 className="h-12 flex-1 text-base font-semibold"
                 style={{
                   background: t.primaryColor || "#111827",
-                  color: "white",
+                  color: t.accentColor,
                 }}
                 onClick={addToCart}
               >

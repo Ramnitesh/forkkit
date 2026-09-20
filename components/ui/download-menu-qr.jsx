@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getReadableTextColor } from "@/lib/utils";
 
 /* =========================================================
    DRAW STYLED QR CODE
@@ -172,7 +173,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
   canvas.width = W;
   canvas.height = H;
 
-  const primaryColor = tenant?.primaryColor || "#0788C9";
+  const primaryColor = getReadableTextColor(tenant?.primaryColor) || "#0788C9";
 
   const secondaryColor = tenant?.accentColor || "#C99A5B";
 

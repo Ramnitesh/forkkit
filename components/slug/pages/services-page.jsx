@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
 
 import { getTenantUrl } from "@/lib/navigation";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 export default function ServicesPage({ data, slug, businessType = "salon" }) {
   const t = data?.tenant || {};
@@ -66,7 +67,9 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
             href={getTenantUrl(slug, "/booking")}
             className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white"
             style={{
-              backgroundColor: t.primaryColor || "#111827",
+              backgroundColor: getReadableTextColor(
+                t.primaryColor || "#111827",
+              ),
             }}
           >
             <CalendarDays className="h-4 w-4" />
@@ -79,7 +82,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         <p
           className="text-sm font-bold uppercase tracking-[0.18em]"
           style={{
-            color: t.primaryColor || "#111827",
+            color: getReadableTextColor(t.primaryColor || "#111827"),
           }}
         >
           {t.name}
@@ -108,7 +111,9 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
               style={
                 selectedCategory === "all"
                   ? {
-                      backgroundColor: t.primaryColor || "#111827",
+                      backgroundColor: getReadableTextColor(
+                        t.primaryColor || "#111827",
+                      ),
                     }
                   : undefined
               }
@@ -133,7 +138,9 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                   style={
                     active
                       ? {
-                          backgroundColor: t.primaryColor || "#111827",
+                          backgroundColor: getReadableTextColor(
+                            t.primaryColor || "#111827",
+                          ),
                         }
                       : undefined
                   }
@@ -227,7 +234,9 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                         )}?serviceId=${encodeURIComponent(service.id)}`}
                         className="flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-white"
                         style={{
-                          backgroundColor: t.primaryColor || "#111827",
+                          backgroundColor: getReadableTextColor(
+                            t.primaryColor || "#111827",
+                          ),
                         }}
                       >
                         {bookingLabel}
@@ -247,7 +256,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         <div
           className="rounded-3xl p-7 text-white md:p-10"
           style={{
-            backgroundColor: t.primaryColor || "#111827",
+            backgroundColor: getReadableTextColor(t.primaryColor || "#111827"),
           }}
         >
           <h2 className="text-2xl font-black md:text-3xl">
@@ -264,7 +273,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
             href={getTenantUrl(slug, "/booking")}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold"
             style={{
-              color: t.primaryColor || "#111827",
+              color: getReadableTextColor(t.primaryColor || "#111827"),
             }}
           >
             <CalendarDays className="h-4 w-4" />

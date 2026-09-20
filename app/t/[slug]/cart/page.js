@@ -30,7 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
-import { getCurrentLocation } from "@/lib/utils";
+import { getCurrentLocation, getReadableTextColor } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -656,7 +656,7 @@ export default function CartPage() {
         showTable: false,
         showDeliveryFee: false,
         showAddress: false,
-        submitLabel: "Book appointment via WhatsApp",
+        submitLabel: "Book via WhatsApp",
       }
     : {
         modes: ["pickup", "delivery", "dine-in"],
@@ -1336,7 +1336,7 @@ export default function CartPage() {
                 disabled={!tenant}
                 style={{
                   background: tenant?.primaryColor || "#111827",
-                  color: "white",
+                  color: tenant?.accentColor,
                 }}
               >
                 {isSalon ? "Browse services" : "Browse menu"}
@@ -1477,7 +1477,9 @@ export default function CartPage() {
                         style={
                           mode === m
                             ? {
-                                background: tenant.primaryColor,
+                                background: getReadableTextColor(
+                                  tenant.primaryColor,
+                                ),
                                 borderColor: tenant.primaryColor,
                               }
                             : {}
@@ -1698,7 +1700,9 @@ export default function CartPage() {
                   onClick={placeOrder}
                   className="mt-4 h-12 w-full font-semibold"
                   style={{
-                    background: tenant?.primaryColor || "#25D366",
+                    background: getReadableTextColor(
+                      tenant?.primaryColor || "#25D366",
+                    ),
                     color: "white",
                   }}
                 >

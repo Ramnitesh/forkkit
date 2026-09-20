@@ -259,14 +259,11 @@ export default function BusinessSettings() {
       return false;
     }
 
-    // BUSINESS EMAIL
-    if (!t.businessEmail?.trim()) {
-      toast.error("Business email is required");
-      setActiveTab("business");
-      return false;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.businessEmail.trim())) {
+    if (
+      t.businessEmail &&
+      t.businessEmail.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.businessEmail.trim())
+    ) {
       toast.error("Please enter a valid business email");
       setActiveTab("business");
       return false;
@@ -483,6 +480,8 @@ export default function BusinessSettings() {
         name: (user.name || user.ownerName || "").trim(),
 
         phone: (user.phone || "").trim(),
+
+        email: (user.email || "").trim(),
       };
 
       /*
@@ -753,10 +752,7 @@ export default function BusinessSettings() {
               {/* BUSINESS EMAIL */}
 
               <div>
-                <Label>
-                  Business email
-                  <Required />
-                </Label>
+                <Label>Business email</Label>
 
                 <Input
                   type="email"
@@ -1207,26 +1203,6 @@ export default function BusinessSettings() {
                   />
                 </div>
 
-                {/* LOGIN EMAIL */}
-
-                <div>
-                  <Label>
-                    Login email
-                    <Required />
-                  </Label>
-
-                  <Input
-                    type="email"
-                    value={user.email || ""}
-                    disabled
-                    className="mt-1.5 bg-slate-50"
-                  />
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Your Indocia login email. It cannot be changed here.
-                  </p>
-                </div>
-
                 {/* PERSONAL PHONE */}
 
                 <div>
@@ -1254,6 +1230,24 @@ export default function BusinessSettings() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     Your personal contact number. 10 digits only.
                   </p>
+                </div>
+
+                {/* LOGIN EMAIL */}
+
+                <div>
+                  <Label>Login email</Label>
+
+                  <Input
+                    type="email"
+                    value={user.email || ""}
+                    onChange={(e) => {
+                      setUserField("email", e.target.value);
+                    }}
+                    placeholder="Enter your email id"
+                    className="mt-1.5 bg-slate-50"
+                  />
+
+                  <p className="mt-1 text-xs text-muted-foreground"></p>
                 </div>
               </div>
             ) : (

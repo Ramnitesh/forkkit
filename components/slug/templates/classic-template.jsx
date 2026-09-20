@@ -18,10 +18,12 @@ import {
   Minus,
   ChevronDown,
   Check,
+  MessageCircleMore,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -295,7 +297,10 @@ export default function ClassicTemplate({
                     active:scale-90
                   "
                   style={{
-                    color: dietFilter === "all" ? t.primaryColor : "#737373",
+                    color:
+                      dietFilter === "all"
+                        ? getReadableTextColor(t.primaryColor)
+                        : "#737373",
                   }}
                 >
                   All
@@ -411,7 +416,10 @@ export default function ClassicTemplate({
                 shadow-sm
               "
               style={{
-                borderColor: mobileCategoryOpen ? t.primaryColor : "#e5e7eb",
+                borderColor: mobileCategoryOpen
+                  ? getReadableTextColor(t.primaryColor)
+                  : "#e5e7eb",
+                color: getReadableTextColor(t.accentColor, t.primaryColor),
               }}
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -560,12 +568,13 @@ export default function ClassicTemplate({
               className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
                 activeCat === "all"
                   ? "text-white shadow"
-                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                  : "bg-neutral-300 text-neutral-700 hover:bg-neutral-200"
               }`}
               style={
                 activeCat === "all"
                   ? {
                       background: t.primaryColor,
+                      color: t.accentColor,
                     }
                   : {}
               }
@@ -580,13 +589,14 @@ export default function ClassicTemplate({
                 onClick={() => scrollToCat(c.id)}
                 className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
                   activeCat === c.id
-                    ? "text-white shadow"
-                    : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                    ? "shadow"
+                    : "bg-neutral-300 text-neutral-700 hover:bg-neutral-200"
                 }`}
                 style={
                   activeCat === c.id
                     ? {
                         background: t.primaryColor,
+                        color: t.accentColor,
                       }
                     : {}
                 }
@@ -619,7 +629,12 @@ export default function ClassicTemplate({
               }}
               className="mb-10 scroll-mt-24"
             >
-              <h2 className="mb-4 flex items-center gap-2 text-2xl font-bold">
+              <h2
+                className="mb-4 flex items-center gap-2 text-2xl font-bold"
+                style={{
+                  color: getReadableColor(t.accentColor),
+                }}
+              >
                 <span>{c.icon}</span>
                 {c.name}
               </h2>
@@ -795,7 +810,9 @@ export default function ClassicTemplate({
                                         size="sm"
                                         style={{
                                           background: t.primaryColor,
-                                          color: "white",
+                                          color: getReadableColor(
+                                            t.primaryColor,
+                                          ),
                                         }}
                                       >
                                         Customize →
@@ -845,6 +862,9 @@ export default function ClassicTemplate({
                                             className="flex h-full w-1/3 items-center justify-center text-white"
                                             style={{
                                               background: t.primaryColor,
+                                              color: getReadableColor(
+                                                t.primaryColor,
+                                              ),
                                             }}
                                           >
                                             <Plus className="h-4 w-4" />
@@ -857,7 +877,9 @@ export default function ClassicTemplate({
                                           onClick={() => quickAdd(p, c.icon)}
                                           style={{
                                             background: t.primaryColor,
-                                            color: "white",
+                                            color: getReadableColor(
+                                              t.primaryColor,
+                                            ),
                                           }}
                                         >
                                           <Plus className="mr-1 h-4 w-4" />
@@ -907,7 +929,7 @@ export default function ClassicTemplate({
                   href={`https://wa.me/${t.whatsappNumber}`}
                   className="flex items-center gap-2 hover:underline"
                 >
-                  <Phone className="h-4 w-4" />
+                  <MessageCircleMore className="h-4 w-4" />
                   WhatsApp: {t.whatsappNumber}
                 </a>
               )}

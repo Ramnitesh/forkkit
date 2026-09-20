@@ -22,6 +22,7 @@ import {
 
 import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
+import { getReadableTextColor } from "@/lib/utils";
 
 function timeToMinutes(time) {
   if (!time) return 0;
@@ -1029,7 +1030,9 @@ export default function BookingPage({ data }) {
                       }
                       className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition hover:bg-white"
                       style={{
-                        color: t.primaryColor || "#111827",
+                        color: getReadableTextColor(
+                          t.primaryColor || "#111827",
+                        ),
                       }}
                     >
                       Change
@@ -1134,7 +1137,10 @@ export default function BookingPage({ data }) {
                 type="button"
                 onClick={() => setShowDatePicker((prev) => !prev)}
               >
-                <CalendarDays size={19} style={{ color: t.primaryColor }} />
+                <CalendarDays
+                  size={19}
+                  style={{ color: getReadableTextColor(t.primaryColor) }}
+                />
               </button>
             </div>
 
@@ -1166,7 +1172,9 @@ export default function BookingPage({ data }) {
                       style={
                         selected
                           ? {
-                              backgroundColor: t.primaryColor || "#111827",
+                              backgroundColor: getReadableTextColor(
+                                t.primaryColor || "#111827",
+                              ),
                             }
                           : undefined
                       }
@@ -1377,16 +1385,20 @@ export default function BookingPage({ data }) {
               <div
                 className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5"
                 style={{
-                  borderColor: t.primaryColor || "#111827",
+                  borderColor: getReadableTextColor(
+                    t.primaryColor || "#111827",
+                  ),
 
-                  backgroundColor: `${t.primaryColor || "#111827"}08`,
+                  backgroundColor: `${getReadableTextColor(t.primaryColor || "#111827")}08`,
                 }}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <div
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
                     style={{
-                      backgroundColor: t.primaryColor || "#111827",
+                      backgroundColor: getReadableTextColor(
+                        t.primaryColor || "#111827",
+                      ),
                     }}
                   >
                     <Clock size={18} />
@@ -1507,11 +1519,15 @@ export default function BookingPage({ data }) {
                                 unavailable
                                   ? undefined
                                   : {
-                                      borderColor: t.primaryColor || "#111827",
+                                      borderColor: getReadableTextColor(
+                                        t.primaryColor || "#111827",
+                                      ),
                                       ...(selected
                                         ? {
                                             backgroundColor:
-                                              t.primaryColor || "#111827",
+                                              getReadableTextColor(
+                                                t.primaryColor || "#111827",
+                                              ),
                                           }
                                         : {}),
                                     }
@@ -1529,7 +1545,11 @@ export default function BookingPage({ data }) {
                                 }`}
                                 style={
                                   !unavailable && !selected
-                                    ? { color: t.primaryColor || "#111827" }
+                                    ? {
+                                        color: getReadableTextColor(
+                                          t.primaryColor || "#111827",
+                                        ),
+                                      }
                                     : undefined
                                 }
                               >
@@ -1711,7 +1731,9 @@ export default function BookingPage({ data }) {
             disabled={placing}
             className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             style={{
-              backgroundColor: t.primaryColor || "#111827",
+              backgroundColor: getReadableTextColor(
+                t.primaryColor || "#111827",
+              ),
             }}
           >
             {placing ? (

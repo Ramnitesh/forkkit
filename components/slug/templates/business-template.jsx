@@ -15,9 +15,11 @@ import {
   ChevronRight,
   Heart,
   Truck,
+  MessageCircleMore,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import IndociaFooter from "@/components/slug/indocia-footer";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 export default function BusinessTemplate({
   data,
@@ -249,7 +251,7 @@ export default function BusinessTemplate({
     <main
       className="min-h-screen overflow-hidden"
       style={{
-        backgroundColor: t.accentColor || "#fafafa",
+        backgroundColor: `${t.accentColor || "#fafafa"}`,
       }}
     >
       {/* =====================================================
@@ -391,6 +393,7 @@ export default function BusinessTemplate({
                     className="flex min-h-[62px] items-center justify-between rounded-2xl px-5 py-4 font-bold text-white shadow-xl"
                     style={{
                       backgroundColor: t.primaryColor || "#111827",
+                      color: getReadableColor(t.primaryColor),
                     }}
                   >
                     <span className="flex items-center gap-2">
@@ -432,6 +435,7 @@ export default function BusinessTemplate({
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
               style={{
                 backgroundColor: t.primaryColor || "#111827",
+                color: getReadableColor(t.primaryColor),
               }}
             >
               <Star className="h-5 w-5 fill-current" />
@@ -456,6 +460,7 @@ export default function BusinessTemplate({
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
               style={{
                 backgroundColor: t.primaryColor || "#111827",
+                color: getReadableColor(t.primaryColor),
               }}
             >
               {businessType === "salon" || businessType === "spa" ? (
@@ -486,6 +491,7 @@ export default function BusinessTemplate({
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
               style={{
                 backgroundColor: t.primaryColor || "#111827",
+                color: getReadableColor(t.primaryColor),
               }}
             >
               {businessType === "salon" || businessType === "spa" ? (
@@ -527,7 +533,10 @@ export default function BusinessTemplate({
                 {config.showcaseSubtitle}
               </p>
 
-              <h2 className="mt-2 text-3xl font-black tracking-tight md:text-5xl">
+              <h2
+                className="mt-2 text-3xl font-black tracking-tight md:text-5xl"
+                style={{ color: getReadableColor(t.accentColor) }}
+              >
                 {config.showcaseTitle}
               </h2>
             </div>
@@ -621,7 +630,7 @@ export default function BusinessTemplate({
               <p
                 className="text-sm font-bold uppercase tracking-[0.18em]"
                 style={{
-                  color: t.primaryColor || "#111827",
+                  color: getReadableColor(t.primaryColor),
                 }}
               >
                 {config.categorySubtitle}
@@ -707,7 +716,10 @@ export default function BusinessTemplate({
               Take a look
             </p>
 
-            <h2 className="mt-2 text-3xl font-black md:text-5xl">
+            <h2
+              className="mt-2 text-3xl font-black md:text-5xl"
+              style={{ color: getReadableColor(t.accentColor) }}
+            >
               Experience {t.name}
             </h2>
           </div>
@@ -761,15 +773,24 @@ export default function BusinessTemplate({
 
         <div className="relative mx-auto flex max-w-6xl flex-col items-center justify-between gap-8 px-4 text-center md:flex-row md:px-8 md:text-left">
           <div className="max-w-2xl">
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-white/60">
+            <p
+              className="text-sm font-bold uppercase tracking-[0.18em] text-white/60"
+              style={{ color: getReadableColor(t.primaryColor) }}
+            >
               {config.bookingLabel}
             </p>
 
-            <h2 className="mt-3 text-3xl font-black md:text-5xl">
+            <h2
+              className="mt-3 text-3xl font-black md:text-5xl"
+              style={{ color: getReadableColor(t.primaryColor) }}
+            >
               Make your next visit special.
             </h2>
 
-            <p className="mt-4 max-w-xl text-white/75 md:text-lg">
+            <p
+              className="mt-4 max-w-xl text-white/75 md:text-lg"
+              style={{ color: getReadableColor(t.primaryColor) }}
+            >
               {config.bookingText}
             </p>
           </div>
@@ -780,6 +801,7 @@ export default function BusinessTemplate({
               whileTap={{ scale: 0.98 }}
               className="flex min-w-[220px] items-center justify-center gap-2 rounded-2xl bg-white px-7 py-4 font-bold shadow-2xl"
               style={{
+                background: t.accentColor,
                 color: t.primaryColor || "#111827",
               }}
             >
@@ -809,6 +831,7 @@ export default function BusinessTemplate({
                 className="grid h-12 w-12 place-items-center rounded-2xl text-white"
                 style={{
                   backgroundColor: t.primaryColor || "#111827",
+                  color: t.accentColor,
                 }}
               >
                 <MapPin className="h-5 w-5" />
@@ -825,7 +848,10 @@ export default function BusinessTemplate({
                 href={`tel:+91-${t.phone}`}
                 className="mt-5 inline-flex items-center gap-2 font-semibold"
                 style={{
-                  color: t.primaryColor || "#111827",
+                  color:
+                    t.primaryColor == "#ffffff"
+                      ? t.accentColor
+                      : t.primaryColor || "#111827",
                 }}
               >
                 <Phone className="h-4 w-4" />
@@ -841,6 +867,7 @@ export default function BusinessTemplate({
               className="grid h-12 w-12 place-items-center rounded-2xl text-white"
               style={{
                 backgroundColor: t.primaryColor || "#111827",
+                color: t.accentColor,
               }}
             >
               <Star className="h-5 w-5 fill-current" />
@@ -861,7 +888,12 @@ export default function BusinessTemplate({
               target="_blank"
               rel="noopener noreferrer"
               className="mt-5 inline-flex font-semibold"
-              style={{ color: t.primaryColor || "#111827" }}
+              style={{
+                color:
+                  t.primaryColor == "#ffffff"
+                    ? t.accentColor
+                    : t.primaryColor || "#111827",
+              }}
             >
               Rate us on Google
             </a>
@@ -916,6 +948,15 @@ export default function BusinessTemplate({
                 </div>
               )}
 
+              {t.whatsappNumber && (
+                <Link
+                  href={`https://wa.me/${t.whatsappNumber}`}
+                  className="flex items-center gap-2"
+                >
+                  <MessageCircleMore className="h-4 w-4" />
+                  +91-{t.whatsappNumber}
+                </Link>
+              )}
               {t.phone && (
                 <Link
                   href={`tel:+91-${t.phone}`}
@@ -925,7 +966,6 @@ export default function BusinessTemplate({
                   +91-{t.phone}
                 </Link>
               )}
-
               {t.email && (
                 <a
                   href={`mailto:${t.email}`}
@@ -966,7 +1006,7 @@ export default function BusinessTemplate({
             </div>
           </div>
         </div>
-        <IndociaFooter primaryColor={t.primaryColor} />
+        <IndociaFooter primaryColor={getReadableTextColor(t.primaryColor)} />
       </footer>
     </main>
   );

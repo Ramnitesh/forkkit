@@ -1049,6 +1049,9 @@ async function route(request, method, segments) {
         ? String(body.phone || "").replace(/\D/g, "")
         : undefined;
 
+    const email =
+      body.email !== undefined ? String(body.email || "").trim() : undefined;
+
     if (name !== undefined && !name) {
       return err("Name is required", 400);
     }
@@ -1069,6 +1072,11 @@ async function route(request, method, segments) {
     if (phone !== undefined) {
       setParts.push(`"phone"=$${index++}`);
       values.push(phone);
+    }
+
+    if (email !== undefined) {
+      setParts.push(`"email"=$${index++}`);
+      values.push(email);
     }
 
     if (!setParts.length) {

@@ -1,28 +1,43 @@
 "use client";
 
+import { getReadableColor } from "@/lib/utils";
+
 export default function IndociaFooter({ primaryColor }) {
   return (
     <div
       className="mt-8 border-t border-white/20 px-4 py-5 text-center"
       style={{
         backgroundColor: primaryColor || "#111827",
+        color: getReadableColor(primaryColor),
       }}
     >
-      <p className="text-xs text-white/80">
+      <p
+        className="text-xs text-white/80"
+        style={{ color: getReadableColor(primaryColor) }}
+      >
         🇮🇳 Made with <span className="text-red-300">❤️</span> in India
-        <span className="mx-2 text-white/30">·</span>
+        <span
+          className="mx-2 text-white/30"
+          style={{ color: getReadableColor(primaryColor) }}
+        >
+          ·
+        </span>
         Powered by{" "}
         <a
           href="https://indocia.in"
           target="_blank"
           rel="noopener noreferrer"
           className="font-semibold text-white transition-opacity hover:opacity-80"
+          style={{ color: getReadableColor(primaryColor) }}
         >
           Indocia
         </a>
       </p>
 
-      <p className="mt-2 text-[10px] text-white/50">
+      <p
+        className="mt-2 text-[10px] text-white/50"
+        style={{ color: getReadableColor(primaryColor) }}
+      >
         © {new Date().getFullYear()} Indocia · All rights reserved
       </p>
     </div>

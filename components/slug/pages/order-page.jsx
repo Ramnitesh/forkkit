@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
+import { getReadableColor } from "@/lib/utils";
 
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -1013,19 +1014,42 @@ export default function OrderPage({
                 className="mx-auto flex max-w-2xl items-center justify-between rounded-2xl px-5 py-4 text-white shadow-2xl"
                 style={{
                   backgroundColor: t.primaryColor || "#111827",
+                  color: getReadableColor(t.primaryColor),
                 }}
               >
                 <div>
-                  <div className="text-sm font-bold">
+                  <div
+                    className="text-sm font-bold"
+                    style={{
+                      color: getReadableColor(t.primaryColor),
+                    }}
+                  >
                     {cartCount} {cartCount === 1 ? "item" : "items"}
                   </div>
 
-                  <div className="text-xs text-white/70">{inr(cartTotal)}</div>
+                  <div
+                    className="text-xs text-white/70"
+                    style={{
+                      color: getReadableColor(t.primaryColor),
+                    }}
+                  >
+                    {inr(cartTotal)}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2 font-black">
+                <div
+                  className="flex items-center gap-2 font-black"
+                  style={{
+                    color: getReadableColor(t.primaryColor),
+                  }}
+                >
                   View Cart
-                  <ChevronRight className="h-5 w-5" />
+                  <ChevronRight
+                    className="h-5 w-5"
+                    style={{
+                      color: getReadableColor(t.primaryColor),
+                    }}
+                  />
                 </div>
               </div>
             </Link>

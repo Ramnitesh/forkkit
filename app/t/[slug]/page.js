@@ -13,6 +13,7 @@ import { ShoppingBag, MapPin, Phone, Instagram, Facebook } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { getReadableColor } from "@/lib/utils";
 
 /* =========================================================
    PAGE
@@ -255,6 +256,7 @@ export default function StorefrontPage() {
             <ShoppingBag
               className="h-5 w-5"
               style={{
+                background: t.accentColor,
                 color: t.primaryColor,
               }}
             />
@@ -264,6 +266,7 @@ export default function StorefrontPage() {
                 className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white"
                 style={{
                   background: t.primaryColor,
+                  color: t.accentColor,
                 }}
               >
                 {totalItems}
@@ -334,6 +337,7 @@ export default function StorefrontPage() {
               className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 text-white shadow-2xl"
               style={{
                 background: t.primaryColor,
+                color: getReadableColor(t.primaryColor),
               }}
             >
               <div className="flex items-center gap-2">

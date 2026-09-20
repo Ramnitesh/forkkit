@@ -865,7 +865,7 @@ ${storefrontUrl}
               <div
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm"
                 style={{
-                  backgroundColor: primaryColor,
+                  backgroundColor: "#000000",
                 }}
               >
                 <Megaphone className="h-5 w-5" />
@@ -889,7 +889,7 @@ ${storefrontUrl}
             onClick={openCreate}
             className="inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
             style={{
-              backgroundColor: primaryColor,
+              backgroundColor: "#000000",
             }}
           >
             <Plus className="mr-2 h-4 w-4" />
@@ -903,8 +903,8 @@ ${storefrontUrl}
               <div
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
                 style={{
-                  backgroundColor: `${accentColor}18`,
-                  color: accentColor,
+                  backgroundColor: "#d0c8c8",
+                  color: "#000000",
                 }}
               >
                 <ExternalLink className="h-4 w-4" />
@@ -918,7 +918,7 @@ ${storefrontUrl}
                 <div
                   className="truncate text-sm font-semibold"
                   style={{
-                    color: primaryColor,
+                    color: "#000000",
                   }}
                 >
                   {storefrontUrl}
@@ -965,7 +965,7 @@ ${storefrontUrl}
               onClick={openCreate}
               className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white"
               style={{
-                backgroundColor: primaryColor,
+                backgroundColor: "#000000",
               }}
             >
               <Plus className="mr-2 h-4 w-4" />
