@@ -12,7 +12,7 @@ import {
 } from "@/lib/auth";
 import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatDate } from "@/lib/utils";
 import { toE164 } from "@/lib/supabase";
 import { normalizeProductType } from "@/lib/product-types";
 
@@ -2300,7 +2300,7 @@ async function route(request, method, segments) {
     );
 
     if (scheduledAt) {
-      lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAt)}`);
+      lines.push(`🕐 *Scheduled:* ${formatDate(scheduledAt)}`);
     }
 
     if (occasion) {
@@ -2642,7 +2642,7 @@ async function route(request, method, segments) {
       DATE / TIME
    ------------------------------------------------------- */
 
-    lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAt)}`);
+    lines.push(`🕐 *Scheduled:* ${formatDate(scheduledAt)}`);
 
     /* -------------------------------------------------------
       GUESTS
