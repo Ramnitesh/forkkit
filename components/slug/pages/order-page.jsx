@@ -884,7 +884,9 @@ export default function OrderPage({
                                             style={{
                                               background:
                                                 t.primaryColor || "#111827",
-                                              color: "white",
+                                              color: getReadableColor(
+                                                t.primaryColor || "#111827",
+                                              ),
                                             }}
                                           >
                                             Customize →
@@ -902,6 +904,9 @@ export default function OrderPage({
                                           style={{
                                             borderColor:
                                               t.primaryColor || "#111827",
+                                            color: getReadableColor(
+                                              t.primaryColor || "#111827",
+                                            ),
                                           }}
                                         >
                                           {/* MINUS */}
@@ -933,6 +938,9 @@ export default function OrderPage({
                                             style={{
                                               background:
                                                 t.primaryColor || "#111827",
+                                              color: getReadableColor(
+                                                t.primaryColor || "#111827",
+                                              ),
                                             }}
                                           >
                                             <Plus className="h-4 w-4" />
@@ -950,7 +958,9 @@ export default function OrderPage({
                                           style={{
                                             background:
                                               t.primaryColor || "#111827",
-                                            color: "white",
+                                            color: getReadableColor(
+                                              t.primaryColor || "#111827",
+                                            ),
                                           }}
                                         >
                                           <Plus className="mr-1 h-4 w-4" />
