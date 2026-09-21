@@ -28,7 +28,32 @@ import {
   Info,
 } from "lucide-react";
 
+import {
+  getDayShifts,
+  getDayHoursDetail,
+} from "@/lib/business-hours";
+import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
+import TodayHours from "@/components/slug/common/today-hours";
+
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+const formatTodayHours = (businessHours) => {
+  const todayShifts = getDayShifts(businessHours, new Date());
+
+  if (!todayShifts.length) return "Closed today";
+
+  return todayShifts
+    .map((shift) => `${shift.open} - ${shift.close}`)
+    .join(" · ");
+};
+
+const toMinutesSafe = (time) => {
+  const [hours, minutes] = String(time || "")
+    .split(":")
+    .map(Number);
+
+  return (hours || 0) * 60 + (minutes || 0);
+};
 
 /* =========================================================
    HELPERS
@@ -109,10 +134,34 @@ export default function RestaurantTemplate({
      OPENING HOURS
   ======================================================= */
 
-  const openingHours =
-    t.businessHours?.open && t.businessHours?.close
-      ? `${t.businessHours.open} - ${t.businessHours.close}`
-      : "Opening hours unavailable";
+  /*
+   * Today's color-coded segments (shifts, break, second shift) reused at
+   * the three hours display spots below.
+   */
+  const todayDetail = useMemo(
+    () => getDayHoursDetail(t?.businessHours, new Date()),
+    [t?.businessHours],
+  );
+
+  const openingHours = t?.businessHours
+    ? formatTodayHours(t.businessHours)
+    : "Opening hours unavailable";
+
+  /*
+   * Open/closed right now, across every shift of today (main shift split
+   * around breaks plus an optional second shift).
+   */
+  const isStoreOpenNow = useMemo(() => {
+    const now = new Date();
+
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+    return getDayShifts(t?.businessHours, now).some(
+      (shift) =>
+        currentMinutes >= toMinutesSafe(shift.open) &&
+        currentMinutes < toMinutesSafe(shift.close),
+    );
+  }, [t?.businessHours]);
 
   /* =======================================================
      RESTAURANT ACTION
@@ -236,18 +285,33 @@ export default function RestaurantTemplate({
                   <span className="font-semibold">4.8</span>
                 </span>
 
-                {/* OPEN */}
+                {/* OPEN/CLOSED -> WEEKLY HOURS POPUP */}
 
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-3 py-1.5 font-semibold">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                  Open Now
-                </span>
+                <WeeklyHoursPopup businessHours={t.businessHours}>
+                  <button
+                    type="button"
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold backdrop-blur-md transition-opacity hover:opacity-85 ${
+                      isStoreOpenNow
+                        ? "bg-emerald-500/90"
+                        : "bg-white/15 text-white"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isStoreOpenNow ? "bg-white" : "bg-white/60"
+                      }`}
+                    />
+                    {isStoreOpenNow ? "Open Now" : "Closed"}
+
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                </WeeklyHoursPopup>
 
                 {/* HOURS */}
 
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 backdrop-blur-md">
                   <Clock className="h-3.5 w-3.5" />
-                  {openingHours}
+                  <TodayHours businessHours={t.businessHours} />
                 </span>
               </div>
 
@@ -369,9 +433,12 @@ export default function RestaurantTemplate({
               Hours
             </p>
 
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {openingHours}
-            </p>
+            <div className="mt-1 text-sm font-bold text-slate-900">
+              <TodayHours
+                businessHours={t.businessHours}
+                variant="light"
+              />
+            </div>
           </div>
 
           <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
@@ -850,9 +917,12 @@ export default function RestaurantTemplate({
                       Opening hours
                     </p>
 
-                    <p className="mt-1 text-sm font-medium text-slate-800">
-                      {openingHours}
-                    </p>
+                    <div className="mt-1 text-sm font-medium text-slate-800">
+                      <TodayHours
+                        businessHours={t.businessHours}
+                        variant="light"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableTextColor } from "@/lib/utils";
+import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
 
 function timeToMinutes(time) {
   if (!time) return 0;
@@ -477,10 +478,28 @@ export default function BookingPage({ data }) {
   ]);
 
   /*
-   * Business hours.
+   * Bookable shifts for the selected date, resolved from per-day hours
+   * (main shift split around an optional break, plus an optional second
+   * shift). Closed days yield no shifts and therefore no slots.
    */
-  const openTime = t?.businessHours?.open || "09:00";
-  const closeTime = t?.businessHours?.close || "21:00";
+  const selectedDayShifts = useMemo(
+    () => getDayShifts(t?.businessHours, date || today),
+    [t?.businessHours, date, today],
+  );
+
+  /*
+   * True when the selected date is explicitly marked closed (vs simply
+   * having no slots left today). Drives the closed-day message.
+   */
+  const isDayClosed = useMemo(() => {
+    if (!date || !t?.businessHours) return false;
+
+    const day = t.businessHours[getDayKey(date)];
+
+    return Boolean(day && typeof day === "object" && day.closed === true);
+  }, [date, t?.businessHours]);
+
+  const closedDayKey = date ? getDayKey(date) : null;
 
   /*
    * Slots are spaced by the tenant's average preparation/service time
@@ -489,50 +508,47 @@ export default function BookingPage({ data }) {
   const slotStep = Math.min(120, Math.max(15, Number(t.prepTimeMins) || 15));
 
   /*
-   * Generate time slots based on the tenant's average prep time.
+   * Generate time slots across every shift of the selected day.
    */
   const timeSlots = useMemo(() => {
     if (!date) return [];
 
-    const openMinutes = timeToMinutes(openTime);
-    const closeMinutes = timeToMinutes(closeTime);
-
-    let startMinutes = openMinutes;
-
     /*
      * For today, hide past slots.
      */
+    let minimumMinutes = 0;
+
     if (date === today) {
       const now = new Date();
 
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-      const roundedMinutes = Math.ceil(currentMinutes / slotStep) * slotStep;
-
-      startMinutes = Math.max(startMinutes, roundedMinutes);
-    }
-
-    /*
-     * Last appointment can start `slotStep` minutes before closing.
-     */
-    const lastSlot = closeMinutes - slotStep;
-
-    if (startMinutes > lastSlot) {
-      return [];
+      minimumMinutes = Math.ceil(currentMinutes / slotStep) * slotStep;
     }
 
     const slots = [];
 
-    for (
-      let minutes = startMinutes;
-      minutes <= lastSlot;
-      minutes += slotStep
-    ) {
-      slots.push(minutesToTime(minutes));
+    for (const shift of selectedDayShifts) {
+      const openMinutes = timeToMinutes(shift.open);
+
+      const closeMinutes = timeToMinutes(shift.close);
+
+      /*
+       * Last appointment can start `slotStep` minutes before closing.
+       */
+      const lastSlot = closeMinutes - slotStep;
+
+      for (
+        let minutes = Math.max(openMinutes, minimumMinutes);
+        minutes <= lastSlot;
+        minutes += slotStep
+      ) {
+        slots.push(minutesToTime(minutes));
+      }
     }
 
     return slots;
-  }, [date, openTime, closeTime, today, slotStep]);
+  }, [date, today, slotStep, selectedDayShifts]);
 
   /*
    * Group slots by time period.
@@ -1297,7 +1313,9 @@ export default function BookingPage({ data }) {
 
                       const isToday = dayString === today;
 
-                      const isAvailable = bookingDates.includes(dayString);
+                      const isAvailable =
+                        bookingDates.includes(dayString) &&
+                        getDayShifts(t?.businessHours, dayString).length > 0;
 
                       const disabled = isPast || !isAvailable;
 
@@ -1451,11 +1469,15 @@ export default function BookingPage({ data }) {
                 <Clock size={22} className="mx-auto text-neutral-400" />
 
                 <p className="mt-2 text-sm font-medium text-neutral-700">
-                  No times available
+                  {isDayClosed
+                    ? `Closed on ${WEEK_DAYS.find((d) => d.key === closedDayKey)?.label || "this day"}`
+                    : "No times available"}
                 </p>
 
                 <p className="mt-1 text-xs text-neutral-500">
-                  Please choose another date.
+                  {isDayClosed
+                    ? `We're closed every ${WEEK_DAYS.find((d) => d.key === closedDayKey)?.label || "day"}. Please pick another date.`
+                    : "Please choose another date."}
                 </p>
               </div>
             ) : (

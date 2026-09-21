@@ -24,6 +24,8 @@ import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
+import TodayHours from "@/components/slug/common/today-hours";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -230,10 +232,15 @@ export default function ClassicTemplate({
 
         <div className="absolute bottom-8 left-4 right-4 text-white">
           <div className="flex items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 backdrop-blur">
-              <Clock className="h-3 w-3 shrink-0" />
-              {t.businessHours?.open}-{t.businessHours?.close}
-            </span>
+            <WeeklyHoursPopup businessHours={t.businessHours}>
+              <button
+                type="button"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 backdrop-blur transition-opacity hover:opacity-85"
+              >
+                <Clock className="h-3 w-3 shrink-0" />
+                <TodayHours businessHours={t.businessHours} />
+              </button>
+            </WeeklyHoursPopup>
 
             {t.phone && (
               <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 backdrop-blur">

@@ -21,6 +21,21 @@ import { getTenantUrl } from "@/lib/navigation";
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { supportsBookings } from "@/lib/business-capabilities";
+import {
+  getDayShifts,
+  getDayHoursDetail,
+  formatTimeShort,
+} from "@/lib/business-hours";
+
+const toMinutes = (time) => {
+  const [hours, minutes] = String(time || "")
+    .split(":")
+    .map(Number);
+
+  return (hours || 0) * 60 + (minutes || 0);
+};
+import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
+import TodayHours from "@/components/slug/common/today-hours";
 
 export default function BusinessTemplate({
   data,
@@ -87,8 +102,7 @@ export default function BusinessTemplate({
       categoryTitle: "Explore Our Menu",
       categorySubtitle: "Discover something delicious",
       bookingLabel: "Reserve your spot",
-      bookingText:
-        "Plan your visit and reserve your spot in advance.",
+      bookingText: "Plan your visit and reserve your spot in advance.",
       qualityText: "Thoughtfully prepared dishes and memorable experiences.",
     },
 
@@ -208,66 +222,77 @@ export default function BusinessTemplate({
    */
 
   const getBusinessStatus = () => {
-    const openTime = t.businessHours?.open;
-    const closeTime = t.businessHours?.close;
-
-    if (!openTime || !closeTime) {
-      return {
-        state: "unknown",
-        label: "Check today's hours",
-      };
-    }
-
     const now = new Date();
-
-    const [openHour, openMinute] = openTime.split(":").map(Number);
-    const [closeHour, closeMinute] = closeTime.split(":").map(Number);
 
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-    const openingMinutes = openHour * 60 + openMinute;
-
-    const closingMinutes = closeHour * 60 + closeMinute;
-
     /*
-     * Handle businesses that close after midnight.
-     * Example: 6:00 PM - 2:00 AM
+     * Resolve today's typed segments (shift / break / second shift) from
+     * per-day business hours, falling back to the legacy flat shape.
      */
-    const isOvernight = closingMinutes <= openingMinutes;
+    const detail = getDayHoursDetail(t.businessHours, now);
 
-    let isOpenNow;
-
-    if (isOvernight) {
-      isOpenNow =
-        currentMinutes >= openingMinutes || currentMinutes < closingMinutes;
-    } else {
-      isOpenNow =
-        currentMinutes >= openingMinutes && currentMinutes < closingMinutes;
-    }
-
-    if (isOpenNow) {
-      return {
-        state: "open",
-        label: `Open now · Closes at ${closeTime}`,
-      };
-    }
-
-    /*
-     * Opens later today
-     */
-    if (!isOvernight && currentMinutes < openingMinutes) {
+    if (detail.closed || !detail.segments.length) {
       return {
         state: "closed",
-        label: `Closed now · Opens at ${openTime}`,
+        label: "Closed today",
+      };
+    }
+
+    const segments = detail.segments;
+
+    /*
+     * Inside a break? Show when service resumes.
+     */
+    const activeBreak = segments.find(
+      (segment) =>
+        segment.type === "break" &&
+        currentMinutes >= toMinutes(segment.open) &&
+        currentMinutes < toMinutes(segment.close),
+    );
+
+    if (activeBreak) {
+      return {
+        state: "break",
+        label: `Break time · Reopens at ${formatTimeShort(activeBreak.close)}`,
       };
     }
 
     /*
-     * Opens tomorrow
+     * Inside any open shift (including the second shift)?
+     */
+    const activeShift = segments.find(
+      (segment) =>
+        segment.type !== "break" &&
+        currentMinutes >= toMinutes(segment.open) &&
+        currentMinutes < toMinutes(segment.close),
+    );
+
+    if (activeShift) {
+      return {
+        state: "open",
+        label: `Open now · Closes at ${formatTimeShort(activeShift.close)}`,
+      };
+    }
+
+    /*
+     * Before the first shift opens today.
+     */
+    const firstSegment = segments[0];
+
+    if (currentMinutes < toMinutes(firstSegment.open)) {
+      return {
+        state: "closed",
+        label: `Closed now · Opens at ${formatTimeShort(firstSegment.open)}`,
+      };
+    }
+
+    /*
+     * After everything closed — opens tomorrow with the first shift.
      */
     return {
       state: "closed",
-      label: `Closed now · Opens tomorrow at ${openTime}`,
+      label: `Closed now · Opens tomorrow at ${formatTimeShort(firstSegment.open)}`,
     };
   };
 
@@ -335,12 +360,10 @@ export default function BusinessTemplate({
                 {t.name}
               </div>
 
-              {t.businessHours?.open && t.businessHours?.close && (
-                <div className="flex items-center gap-1 text-xs text-white/75">
-                  <Clock className="h-3.5 w-3.5" />
-                  {t.businessHours.open} - {t.businessHours.close}
-                </div>
-              )}
+              <TodayHours
+                businessHours={t.businessHours}
+                className="text-white/75"
+              />
             </div>
           </div>
         </div>
@@ -371,26 +394,32 @@ export default function BusinessTemplate({
               {/* INFO */}
 
               <div className="mt-6 flex flex-wrap gap-2">
-                {businessStatus.state === "open" && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-green-500/20 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
-                    <span className="h-2 w-2 rounded-full bg-green-400" />
+                {/* Clickable open/closed status -> weekly hours popup */}
+                <WeeklyHoursPopup businessHours={t.businessHours}>
+                  <button
+                    type="button"
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold backdrop-blur transition-opacity hover:opacity-85 ${
+                      businessStatus.state === "open"
+                        ? "bg-green-500/20 text-white"
+                        : businessStatus.state === "break"
+                          ? "bg-amber-500/25 text-white"
+                          : "bg-white/15 text-white"
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        businessStatus.state === "open"
+                          ? "bg-green-400"
+                          : businessStatus.state === "break"
+                            ? "bg-amber-400"
+                            : "bg-white/60"
+                      }`}
+                    />
                     {businessStatus.label}
-                  </span>
-                )}
 
-                {businessStatus.state === "closed" && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
-                    <span className="h-2 w-2 rounded-full bg-white/60" />
-                    {businessStatus.label}
-                  </span>
-                )}
-
-                {businessStatus.state === "unknown" && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
-                    <Clock className="h-3.5 w-3.5" />
-                    {businessStatus.label}
-                  </span>
-                )}
+                    <ChevronRight className="h-3.5 w-3.5 -rotate-90" />
+                  </button>
+                </WeeklyHoursPopup>
 
                 {t.address && (
                   <a
@@ -798,49 +827,49 @@ export default function BusinessTemplate({
             backgroundColor: t.primaryColor || "#111827",
           }}
         >
-        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+          <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
 
-        <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-black/20 blur-3xl" />
+          <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-black/20 blur-3xl" />
 
-        <div className="relative mx-auto flex max-w-6xl flex-col items-center justify-between gap-8 px-4 text-center md:flex-row md:px-8 md:text-left">
-          <div className="max-w-2xl">
-            <p
-              className="text-sm font-bold uppercase tracking-[0.18em] text-white/60"
-              style={{ color: getReadableColor(t.primaryColor) }}
-            >
-              {config.bookingLabel}
-            </p>
+          <div className="relative mx-auto flex max-w-6xl flex-col items-center justify-between gap-8 px-4 text-center md:flex-row md:px-8 md:text-left">
+            <div className="max-w-2xl">
+              <p
+                className="text-sm font-bold uppercase tracking-[0.18em] text-white/60"
+                style={{ color: getReadableColor(t.primaryColor) }}
+              >
+                {config.bookingLabel}
+              </p>
 
-            <h2
-              className="mt-3 text-3xl font-black md:text-5xl"
-              style={{ color: getReadableColor(t.primaryColor) }}
-            >
-              Make your next visit special.
-            </h2>
+              <h2
+                className="mt-3 text-3xl font-black md:text-5xl"
+                style={{ color: getReadableColor(t.primaryColor) }}
+              >
+                Make your next visit special.
+              </h2>
 
-            <p
-              className="mt-4 max-w-xl text-white/75 md:text-lg"
-              style={{ color: getReadableColor(t.primaryColor) }}
-            >
-              {config.bookingText}
-            </p>
+              <p
+                className="mt-4 max-w-xl text-white/75 md:text-lg"
+                style={{ color: getReadableColor(t.primaryColor) }}
+              >
+                {config.bookingText}
+              </p>
+            </div>
+
+            <Link href={tenantUrl(config.secondaryPath)}>
+              <motion.div
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.98 }}
+                className="flex min-w-[220px] items-center justify-center gap-2 rounded-2xl bg-white px-7 py-4 font-bold shadow-2xl"
+                style={{
+                  background: t.accentColor,
+                  color: t.primaryColor || "#111827",
+                }}
+              >
+                <CalendarDays className="h-5 w-5" />
+                {config.secondaryAction}
+              </motion.div>
+            </Link>
           </div>
-
-          <Link href={tenantUrl(config.secondaryPath)}>
-            <motion.div
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.98 }}
-              className="flex min-w-[220px] items-center justify-center gap-2 rounded-2xl bg-white px-7 py-4 font-bold shadow-2xl"
-              style={{
-                background: t.accentColor,
-                color: t.primaryColor || "#111827",
-              }}
-            >
-              <CalendarDays className="h-5 w-5" />
-              {config.secondaryAction}
-            </motion.div>
-          </Link>
-        </div>
         </section>
       )}
       {/* =====================================================

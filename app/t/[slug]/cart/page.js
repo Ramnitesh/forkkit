@@ -31,6 +31,15 @@ import { Card } from "@/components/ui/card";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
 import {
+  getDayShifts,
+  getDayKey,
+  WEEK_DAYS,
+} from "@/lib/business-hours";
+
+const DAY_LABELS = Object.fromEntries(
+  WEEK_DAYS.map(({ key, label }) => [key, label]),
+);
+import {
   getCurrentLocation,
   getReadableTextColor,
   getReadableColor,
@@ -59,8 +68,7 @@ const detectServiceType = (item) => {
 
 function SimpleDateTimePicker({
   value,
-  openingTime = "09:00",
-  closingTime = "21:00",
+  businessHours,
   stepMinutes = 15,
   onChange,
   isSalon = false,
@@ -247,22 +255,38 @@ function SimpleDateTimePicker({
      TIME SLOTS
   ======================================================= */
 
+  /*
+   * Resolve the shifts for the selected date from per-day business hours
+   * (main shift split around an optional break, plus an optional second
+   * shift). Closed days get no slots.
+   */
+  const dayShifts = useMemo(
+    () => getDayShifts(businessHours, date || todayString),
+    [businessHours, date, todayString],
+  );
+
   const slots = [];
 
-  const startMinutes = toMinutes(openingTime);
-  const endMinutes = toMinutes(closingTime);
+  if (dayShifts.length) {
+    for (const shift of dayShifts) {
+      const startMinutes = toMinutes(shift.open);
+      const endMinutes = toMinutes(shift.close);
 
-  for (
-    let current = startMinutes;
-    current < endMinutes;
-    current += stepMinutes
-  ) {
-    const hours = Math.floor(current / 60);
-    const minutes = current % 60;
+      for (
+        let current = startMinutes;
+        current < endMinutes;
+        current += stepMinutes
+      ) {
+        const hours = Math.floor(current / 60);
+        const minutes = current % 60;
 
-    slots.push(
-      `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`,
-    );
+        slots.push(
+          `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`,
+        );
+      }
+    }
+
+    slots.sort();
   }
 
   const availableSlots =
@@ -277,6 +301,18 @@ function SimpleDateTimePicker({
           return toMinutes(slot) >= currentMinutes;
         })
       : slots;
+
+  /*
+   * True when the picked date is explicitly marked closed — drives the
+   * closed-store message in the time popup.
+   */
+  const isClosedDaySelected = useMemo(() => {
+    if (!date || !businessHours) return false;
+
+    const day = businessHours[getDayKey(date)];
+
+    return Boolean(day && typeof day === "object" && day.closed === true);
+  }, [date, businessHours]);
 
   /* =======================================================
      DATE SELECTION
@@ -482,18 +518,33 @@ function SimpleDateTimePicker({
 
                   const isToday = isSameDay(calendarDate, today);
 
+                  /*
+                   * Days the store is closed can't be picked. "todayString"
+                   * keeps the picker stable across renders.
+                   */
+                  const dateKey = [
+                    calendarDate.getFullYear(),
+                    String(calendarDate.getMonth() + 1).padStart(2, "0"),
+                    String(calendarDate.getDate()).padStart(2, "0"),
+                  ].join("-");
+
+                  const isClosedDay =
+                    !getDayShifts(businessHours, dateKey).length;
+
+                  const disabled = isPast || isClosedDay;
+
                   return (
                     <button
                       key={calendarDate.toISOString()}
                       type="button"
-                      disabled={isPast}
+                      disabled={disabled}
                       onClick={() => handleSelectDate(calendarDate)}
                       className={`relative flex aspect-square items-center justify-center rounded-xl text-sm font-semibold transition-all ${
                         selected
                           ? "bg-neutral-900 text-white shadow-md"
                           : isToday
                             ? "bg-neutral-100 text-neutral-900"
-                            : isPast
+                            : disabled
                               ? "cursor-not-allowed text-neutral-300"
                               : "text-neutral-700 hover:bg-neutral-100"
                       }`}
@@ -607,11 +658,15 @@ function SimpleDateTimePicker({
                     <Clock3 className="mx-auto h-6 w-6 text-neutral-300" />
 
                     <p className="mt-2 text-sm font-medium text-neutral-500">
-                      No time slots available today
+                      {isClosedDaySelected
+                        ? "Store is closed on this day"
+                        : "No time slots available"}
                     </p>
 
                     <p className="mt-1 text-xs text-neutral-400">
-                      Please select another date
+                      {isClosedDaySelected
+                        ? `We're closed every ${DAY_LABELS[getDayKey(date)] || "this day"}. Please pick another date.`
+                        : "Please select another date"}
                     </p>
                   </div>
                 )}
@@ -1560,8 +1615,7 @@ export default function CartPage() {
                     <SimpleDateTimePicker
                       isSalon={isSalon}
                       value={form.scheduledAt}
-                      openingTime={tenant.businessHours?.open || "09:00"}
-                      closingTime={tenant.businessHours?.close || "21:00"}
+                      businessHours={tenant.businessHours}
                       stepMinutes={Math.min(
                         120,
                         Math.max(15, Number(tenant.prepTimeMins) || 15),

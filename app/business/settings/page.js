@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,8 +9,17 @@ import { toast } from "sonner";
 import { Loader2, Store, Settings, User } from "lucide-react";
 import { isServiceTemplate } from "@/lib/product-types";
 import { getTemplateLabel } from "@/lib/templates";
+import { normalizeBusinessHours, WEEK_DAYS } from "@/lib/business-hours";
 
 const Required = () => <span className="ml-1 text-red-500">*</span>;
+
+const toMinutesOfDay = (time) => {
+  const [hours, minutes] = String(time || "")
+    .split(":")
+    .map(Number);
+
+  return (hours || 0) * 60 + (minutes || 0);
+};
 
 export default function BusinessSettings() {
   const [t, setT] = useState(null);
@@ -25,8 +34,20 @@ export default function BusinessSettings() {
 
   const [activeTab, setActiveTab] = useState("business");
 
+  // Weekday currently selected in the compact hours tab bar.
+  const [activeDay, setActiveDay] = useState("monday");
+
   // Delivery details (fee / minimum order) only apply to non-salon businesses.
   const isSalon = t?.template ? isServiceTemplate(t.template) : false;
+
+  /*
+   * Per-day business hours normalized for display. Legacy flat
+   * `businessHours` data is seeded into every weekday automatically.
+   */
+  const normalizedHours = useMemo(
+    () => normalizeBusinessHours(t?.businessHours),
+    [t?.businessHours],
+  );
 
   // =========================================================
   // LOAD BUSINESS + USER
@@ -77,6 +98,72 @@ export default function BusinessSettings() {
       ...(prev || {}),
       [key]: value,
     }));
+  };
+
+  /*
+   * Patch a single weekday's raw businessHours entry. Days that only exist
+   * via the legacy flat seed are written back first so partial edits don't
+   * drop their open/close values.
+   */
+  const updateDayHours = (key, patch) => {
+    const normalized = normalizedHours[key] || {};
+
+    const raw = t?.businessHours?.[key];
+
+    const seed =
+      raw && typeof raw === "object"
+        ? raw
+        : normalized.open || normalized.close
+          ? { open: normalized.open, close: normalized.close }
+          : {};
+
+    setBusinessField("businessHours", {
+      ...(t?.businessHours || {}),
+      [key]: {
+        ...seed,
+        ...patch,
+      },
+    });
+  };
+
+  /*
+   * Copy the selected day's schedule (shift, break, extra shift or closed)
+   * onto every weekday.
+   */
+  const applyHoursToAllDays = () => {
+    const source = normalizedHours[activeDay];
+
+    if (!source) return;
+
+    const template = source.closed
+      ? { closed: true }
+      : {
+          open: source.open,
+          close: source.close,
+          ...(source.break?.start && source.break?.end
+            ? { break: { start: source.break.start, end: source.break.end } }
+            : {}),
+          ...(source.shift2?.open && source.shift2?.close
+            ? {
+                shift2: {
+                  open: source.shift2.open,
+                  close: source.shift2.close,
+                },
+              }
+            : {}),
+        };
+
+    const next = {};
+
+    for (const { key } of WEEK_DAYS) {
+      next[key] = { ...template };
+    }
+
+    setBusinessField("businessHours", next);
+
+    toast.success(
+      `${WEEK_DAYS.find((d) => d.key === activeDay)?.label || "Schedule"} applied to all days`,
+    );
   };
 
   // =========================================================
@@ -308,16 +395,106 @@ export default function BusinessSettings() {
       return false;
     }
 
-    if (!t.businessHours?.open) {
-      toast.error("Opening time is required");
+    const hours = normalizeBusinessHours(t.businessHours);
+
+    // Validate that at least one weekday has hours.
+    const hasAnyOpenDay = WEEK_DAYS.some(({ key }) => {
+      const day = hours[key];
+
+      return day && !day.closed && day.open && day.close;
+    });
+
+    if (!hasAnyOpenDay) {
+      toast.error("Opening time is required for at least one weekday");
       setActiveTab("store");
       return false;
     }
 
-    if (!t.businessHours?.close) {
-      toast.error("Closing time is required");
-      setActiveTab("store");
-      return false;
+    // Validate every open day: shift, break and second shift.
+    for (const { key, label } of WEEK_DAYS) {
+      const day = hours[key];
+
+      if (!day || day.closed) continue;
+
+      if (!day.open || !day.close) {
+        toast.error(`Please set both opening and closing time for ${label}`);
+        setActiveDay(key);
+        setActiveTab("store");
+        return false;
+      }
+
+      if (toMinutesOfDay(day.close) <= toMinutesOfDay(day.open)) {
+        toast.error(`${label}: Closing time must be after opening time`);
+        setActiveDay(key);
+        setActiveTab("store");
+        return false;
+      }
+
+      const breakStart = day.break?.start;
+      const breakEnd = day.break?.end;
+
+      // Break is optional; when partially set it must be completed.
+      if ((breakStart && !breakEnd) || (!breakStart && breakEnd)) {
+        toast.error(`${label}: Please set both break start and end time`);
+        setActiveDay(key);
+        setActiveTab("store");
+        return false;
+      }
+
+      if (breakStart && breakEnd) {
+        if (toMinutesOfDay(breakEnd) <= toMinutesOfDay(breakStart)) {
+          toast.error(`${label}: Break end must be after break start`);
+          setActiveDay(key);
+          setActiveTab("store");
+          return false;
+        }
+
+        /*
+         * Break may touch the shift edges (e.g. break ending exactly at
+         * closing time) but must not start before opening or end after
+         * closing.
+         */
+        if (
+          toMinutesOfDay(breakStart) < toMinutesOfDay(day.open) ||
+          toMinutesOfDay(breakEnd) > toMinutesOfDay(day.close)
+        ) {
+          toast.error(`${label}: Break must be within the opening hours`);
+          setActiveDay(key);
+          setActiveTab("store");
+          return false;
+        }
+      }
+
+      const secondOpen = day.shift2?.open;
+      const secondClose = day.shift2?.close;
+
+      // Second shift is optional; when partially set it must be completed.
+      if ((secondOpen && !secondClose) || (!secondOpen && secondClose)) {
+        toast.error(
+          `${label}: Please set both second shift start and end time`,
+        );
+        setActiveDay(key);
+        setActiveTab("store");
+        return false;
+      }
+
+      if (secondOpen && secondClose) {
+        if (toMinutesOfDay(secondClose) <= toMinutesOfDay(secondOpen)) {
+          toast.error(`${label}: Second shift end must be after its start`);
+          setActiveDay(key);
+          setActiveTab("store");
+          return false;
+        }
+
+        if (toMinutesOfDay(secondOpen) < toMinutesOfDay(day.close)) {
+          toast.error(
+            `${label}: Second shift must start after the first shift ends`,
+          );
+          setActiveDay(key);
+          setActiveTab("store");
+          return false;
+        }
+      }
     }
 
     return true;
@@ -422,9 +599,35 @@ export default function BusinessSettings() {
 
         prepTimeMins: Number(t.prepTimeMins ?? 0),
 
-        businessHours: {
-          ...(t.businessHours || {}),
-        },
+        /*
+         * Persist normalized per-day hours (shift, break, second shift and
+         * closed flag) so the storefront can resolve each weekday's
+         * schedule reliably.
+         */
+        businessHours: WEEK_DAYS.reduce((acc, { key }) => {
+          const day = normalizedHours[key];
+
+          if (!day) return acc;
+
+          if (day.closed) {
+            acc[key] = { closed: true };
+
+            return acc;
+          }
+
+          acc[key] = {
+            open: day.open,
+            close: day.close,
+            ...(day.break?.start && day.break?.end
+              ? { break: { start: day.break.start, end: day.break.end } }
+              : {}),
+            ...(day.shift2?.open && day.shift2?.close
+              ? { shift2: { open: day.shift2.open, close: day.shift2.close } }
+              : {}),
+          };
+
+          return acc;
+        }, {}),
       };
 
       const res = await fetch("/api/business/tenant", {
@@ -958,7 +1161,6 @@ export default function BusinessSettings() {
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {/* STOREFRONT SLUG */}
-
               <div className="md:col-span-2">
                 <Label>
                   Storefront name
@@ -1006,9 +1208,7 @@ export default function BusinessSettings() {
                   Lowercase letters, numbers and hyphens only.
                 </p>
               </div>
-
               {/* PRIMARY COLOR */}
-
               <div>
                 <Label>
                   Primary color
@@ -1037,9 +1237,7 @@ export default function BusinessSettings() {
                   />
                 </div>
               </div>
-
               {/* ACCENT COLOR */}
-
               <div>
                 <Label>
                   Accent color
@@ -1068,7 +1266,6 @@ export default function BusinessSettings() {
                   />
                 </div>
               </div>
-
               {!isSalon && (
                 <>
                   {/* DELIVERY DETAILS (non-salon only) */}
@@ -1130,55 +1327,263 @@ export default function BusinessSettings() {
                   </div>
                 </>
               )}
+              {/* WEEKDAY HOURS */}
+              <div className="md:col-span-2 mt-2 border-t border-border pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold">Weekly hours</h3>
 
-              {/* OPENING */}
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Pick a day to edit its shift, break and second shift.
+                    </p>
+                  </div>
 
-              <div>
-                <Label>
-                  Hours open
-                  <Required />
-                </Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={applyHoursToAllDays}
+                  >
+                    Apply to all days
+                  </Button>
+                </div>
 
-                <Input
-                  type="time"
-                  step="60"
-                  value={t.businessHours?.open || ""}
-                  disabled={isBusy}
-                  onChange={(e) =>
-                    setBusinessField("businessHours", {
-                      ...(t.businessHours || {}),
-                      open: e.target.value,
-                    })
-                  }
-                  className="mt-1.5"
-                />
+                {/* DAY TABS */}
+                <div className="mt-3 grid grid-cols-7 gap-1 rounded-xl bg-slate-100 p-1">
+                  {WEEK_DAYS.map(({ key, short }) => {
+                    const day = normalizedHours[key] || {};
+
+                    const isActive = activeDay === key;
+
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setActiveDay(key)}
+                        title={
+                          day.closed
+                            ? "Closed"
+                            : `${day.open || "?"} - ${day.close || "?"}`
+                        }
+                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${
+                          isActive
+                            ? "bg-white text-slate-900 shadow-sm"
+                            : "text-slate-500 hover:text-slate-900"
+                        }`}
+                      >
+                        <span>{short}</span>
+
+                        <span
+                          className={`mt-1 h-1.5 w-1.5 rounded-full ${
+                            day.closed
+                              ? "bg-red-400"
+                              : day.open && day.close
+                                ? "bg-emerald-500"
+                                : "bg-slate-300"
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* SELECTED DAY EDITOR */}
+                {(() => {
+                  const day = normalizedHours[activeDay] || {};
+
+                  const updateDay = (patch) => updateDayHours(activeDay, patch);
+
+                  return (
+                    <div className="mt-3 space-y-3 rounded-xl border bg-slate-50 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <Label className="text-sm font-semibold">
+                          {WEEK_DAYS.find((d) => d.key === activeDay)?.label}
+                        </Label>
+
+                        <label className="flex items-center gap-2 text-xs text-slate-600">
+                          <input
+                            type="checkbox"
+                            checked={!day.closed}
+                            disabled={isBusy}
+                            onChange={(event) =>
+                              updateDay({ closed: !event.target.checked })
+                            }
+                          />
+                          Open
+                        </label>
+                      </div>
+
+                      {day.closed ? (
+                        <p className="text-xs text-muted-foreground">
+                          This day is marked closed.
+                        </p>
+                      ) : (
+                        <>
+                          {/* SHIFT 1 */}
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <Label className="text-xs">Opens at</Label>
+
+                              <Input
+                                type="time"
+                                step="60"
+                                value={day.open || ""}
+                                disabled={isBusy}
+                                onChange={(e) =>
+                                  updateDay({ open: e.target.value })
+                                }
+                                className="mt-1"
+                              />
+                            </div>
+
+                            <div>
+                              <Label className="text-xs">Closes at</Label>
+
+                              <Input
+                                type="time"
+                                step="60"
+                                value={day.close || ""}
+                                disabled={isBusy}
+                                onChange={(e) =>
+                                  updateDay({ close: e.target.value })
+                                }
+                                className="mt-1"
+                              />
+                            </div>
+                          </div>
+
+                          {/* BREAK */}
+                          <div className="rounded-lg border bg-white p-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <Label className="text-xs font-medium">
+                                Break hours
+                              </Label>
+
+                              {day.break?.start && day.break?.end && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => updateDay({ break: null })}
+                                  className="text-xs font-medium text-red-500 hover:underline"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="mt-2 grid grid-cols-2 gap-3">
+                              <Input
+                                type="time"
+                                step="60"
+                                value={day.break?.start || ""}
+                                disabled={isBusy}
+                                onChange={(e) =>
+                                  updateDay({
+                                    break: {
+                                      ...(day.break || {}),
+                                      start: e.target.value,
+                                    },
+                                  })
+                                }
+                              />
+
+                              <Input
+                                type="time"
+                                step="60"
+                                value={day.break?.end || ""}
+                                disabled={isBusy}
+                                onChange={(e) =>
+                                  updateDay({
+                                    break: {
+                                      ...(day.break || {}),
+                                      end: e.target.value,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+
+                            <p className="mt-1.5 text-[11px] text-muted-foreground">
+                              Optional break inside the shift — customers can't
+                              book during it.
+                            </p>
+                          </div>
+
+                          {/* SECOND SHIFT */}
+                          <div className="rounded-lg border bg-white p-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <Label className="text-xs font-medium">
+                                Second shift
+                              </Label>
+
+                              {day.shift2 ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => updateDay({ shift2: null })}
+                                  className="text-xs font-medium text-red-500 hover:underline"
+                                >
+                                  Remove
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    updateDay({
+                                      shift2: { open: "", close: "" },
+                                    })
+                                  }
+                                  className="text-xs font-medium text-primary hover:underline"
+                                >
+                                  + Add shift
+                                </button>
+                              )}
+                            </div>
+
+                            {day.shift2 && (
+                              <div className="mt-2 grid grid-cols-2 gap-3">
+                                <Input
+                                  type="time"
+                                  step="60"
+                                  value={day.shift2.open || ""}
+                                  disabled={isBusy}
+                                  onChange={(e) =>
+                                    updateDay({
+                                      shift2: {
+                                        ...(day.shift2 || {}),
+                                        open: e.target.value,
+                                      },
+                                    })
+                                  }
+                                />
+
+                                <Input
+                                  type="time"
+                                  step="60"
+                                  value={day.shift2.close || ""}
+                                  disabled={isBusy}
+                                  onChange={(e) =>
+                                    updateDay({
+                                      shift2: {
+                                        ...(day.shift2 || {}),
+                                        close: e.target.value,
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
-
-              {/* CLOSING */}
-
-              <div>
-                <Label>
-                  Hours close
-                  <Required />
-                </Label>
-
-                <Input
-                  type="time"
-                  step="60"
-                  value={t.businessHours?.close || ""}
-                  disabled={isBusy}
-                  onChange={(e) =>
-                    setBusinessField("businessHours", {
-                      ...(t.businessHours || {}),
-                      close: e.target.value,
-                    })
-                  }
-                  className="mt-1.5"
-                />
-              </div>
-
               {/* Avg time for preparation and service */}
-
               <div>
                 <Label>Avg time (mins)</Label>
 
