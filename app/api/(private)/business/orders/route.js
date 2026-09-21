@@ -5,6 +5,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 import { supportsDelivery } from "@/lib/business-capabilities";
+import { getEffectiveTenantSubscription } from "@/lib/subscription";
 
 const ORDER_PROJECTION = `
   SELECT
@@ -85,7 +86,29 @@ export async function GET(request) {
       [user.tenantId],
     );
 
-    return json({ orders, tenant: tenant[0] || null });
+    const effectiveSubscription = await getEffectiveTenantSubscription(
+      user.tenantId,
+    );
+
+    const planSlug = String(
+      effectiveSubscription?.planSlug || "free",
+    ).toLowerCase();
+
+    const isFreePlan = Boolean(
+      effectiveSubscription?.isFree ||
+        planSlug === "free" ||
+        Number(effectiveSubscription?.planPrice || 0) <= 0,
+    );
+
+    return json({
+      orders,
+      tenant: tenant[0] || null,
+      subscription: {
+        planName: effectiveSubscription?.planName || "Free",
+        planSlug,
+        isFreePlan,
+      },
+    });
   } catch (error) {
     console.error("Business orders error:", error);
     return json({ error: "Failed to load orders" }, 500);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import {
   AlertTriangle,
   Check,
   CreditCard,
+  Crown,
   Loader2,
   RefreshCw,
 } from "lucide-react";
@@ -290,6 +292,7 @@ export default function BusinessOrders() {
   const searchParams = useSearchParams();
 
   const [orders, setOrders] = useState([]);
+  const [subscription, setSubscription] = useState(null);
   const [tenantTemplate, setTenantTemplate] = useState(null);
   const [filter, setFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -521,6 +524,7 @@ export default function BusinessOrders() {
 
         setOrders(data.orders || []);
         setTenantTemplate(data.tenant?.template || null);
+        setSubscription(data.subscription || null);
       } catch (error) {
         console.error("Orders loading error:", error);
       } finally {
@@ -1930,13 +1934,35 @@ export default function BusinessOrders() {
       {/* EMPTY */}
 
       {filteredOrders.length === 0 ? (
-        <Card className="p-8 text-center text-muted-foreground">
-          {filter === "all"
-            ? "No records yet."
-            : filter === "booking"
-              ? `No ${bookingLabel.toLowerCase()} yet.`
-              : `No ${orderLabel.toLowerCase()} yet.`}
-        </Card>
+        subscription?.isFreePlan ? (
+          <Card className="p-8 text-center">
+            <Crown className="mx-auto mb-3 h-6 w-6 text-primary" />
+
+            <p className="font-medium text-foreground">
+              Upgrade your plan to get bookings from customers.
+            </p>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Online bookings will then appear right here, in your Orders &
+              Appointments page.
+            </p>
+
+            <Link href="/business/subscription">
+              <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
+                <Crown className="mr-2 h-4 w-4" />
+                Upgrade your plan
+              </Button>
+            </Link>
+          </Card>
+        ) : (
+          <Card className="p-8 text-center text-muted-foreground">
+            {filter === "all"
+              ? "No records yet."
+              : filter === "booking"
+                ? `No ${bookingLabel.toLowerCase()} yet.`
+                : `No ${orderLabel.toLowerCase()} yet.`}
+          </Card>
+        )
       ) : (
         <div className="space-y-3">
           {filteredOrders.map((o) => {
