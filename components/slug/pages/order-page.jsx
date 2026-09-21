@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
-import { getReadableColor } from "@/lib/utils";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 import { getTenantUrl } from "@/lib/navigation";
 import { supportsBookings } from "@/lib/business-capabilities";
@@ -261,6 +261,7 @@ export default function OrderPage({
               className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white"
               style={{
                 backgroundColor: t.primaryColor || "#111827",
+                color: getReadableColor(t.primaryColor),
               }}
             >
               <CalendarDays className="h-4 w-4" />
@@ -276,7 +277,7 @@ export default function OrderPage({
             <p
               className="text-sm font-bold uppercase tracking-[0.18em]"
               style={{
-                color: t.primaryColor || "#111827",
+                color: getReadableTextColor(t.primaryColor || "#111827"),
               }}
             >
               {t.name}
@@ -349,7 +350,7 @@ export default function OrderPage({
                 style={{
                   color:
                     dietFilter === "all"
-                      ? t.primaryColor || "#111827"
+                      ? getReadableTextColor(t.primaryColor || "#111827")
                       : "#737373",
                 }}
               >
@@ -433,8 +434,9 @@ export default function OrderPage({
                 className="flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-sm font-semibold shadow-sm"
                 style={{
                   borderColor: mobileCategoryOpen
-                    ? t.primaryColor || "#111827"
+                    ? getReadableColor(t.primaryColor || "#111827")
                     : "#e5e7eb",
+                  backgroundColor: t.primaryColor || "#111827",
                 }}
               >
                 <div className="flex min-w-0 items-center gap-2">
@@ -443,7 +445,7 @@ export default function OrderPage({
                   <span
                     className="truncate"
                     style={{
-                      color: t.primaryColor || "#111827",
+                      color: getReadableColor(t.primaryColor || "#111827"),
                     }}
                   >
                     {activeCategory.name}
@@ -455,7 +457,7 @@ export default function OrderPage({
                     mobileCategoryOpen ? "rotate-180" : ""
                   }`}
                   style={{
-                    color: t.primaryColor || "#111827",
+                    color: getReadableColor(t.primaryColor || "#111827"),
                   }}
                 />
               </button>
@@ -496,7 +498,9 @@ export default function OrderPage({
                               backgroundColor: `${
                                 t.primaryColor || "#111827"
                               }12`,
-                              color: t.primaryColor || "#111827",
+                              color: getReadableColor(
+                                `${t.primaryColor || "#111827"}12`,
+                              ),
                             }
                           : undefined
                       }
@@ -511,7 +515,10 @@ export default function OrderPage({
                         <Check
                           className="h-4 w-4"
                           style={{
-                            color: t.primaryColor || "#111827",
+                            backgroundColor: t.primaryColor || "#111827",
+                            color: getReadableColor(
+                              t.primaryColor || "#111827",
+                            ),
                           }}
                         />
                       )}
@@ -535,7 +542,9 @@ export default function OrderPage({
                                 backgroundColor: `${
                                   t.primaryColor || "#111827"
                                 }12`,
-                                color: t.primaryColor || "#111827",
+                                color: getReadableColor(
+                                  `${t.primaryColor || "#111827"}12`,
+                                ),
                               }
                             : undefined
                         }
@@ -550,7 +559,10 @@ export default function OrderPage({
                           <Check
                             className="h-4 w-4"
                             style={{
-                              color: t.primaryColor || "#111827",
+                              backgroundColor: t.primaryColor || "#111827",
+                              color: getReadableColor(
+                                t.primaryColor || "#111827",
+                              ),
                             }}
                           />
                         )}
@@ -578,6 +590,7 @@ export default function OrderPage({
                   activeCat === "all"
                     ? {
                         background: t.primaryColor || "#111827",
+                        color: getReadableColor(t.primaryColor || "#111827"),
                       }
                     : undefined
                 }
@@ -599,6 +612,7 @@ export default function OrderPage({
                     activeCat === category.id
                       ? {
                           background: t.primaryColor || "#111827",
+                          color: getReadableColor(t.primaryColor || "#111827"),
                         }
                       : undefined
                   }
