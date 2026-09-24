@@ -163,6 +163,40 @@ export default function StorefrontPage() {
   }, [items]);
 
   /* =========================================================
+     OUTLET DATA
+
+     IMPORTANT:
+     These calculations must remain before the loading return.
+     Hooks cannot be conditionally skipped between renders.
+  ========================================================= */
+
+  const outlets = Array.isArray(data?.outlets) ? data.outlets : [];
+
+  const selectedOutlet =
+    outlets.find((outlet) => outlet.id === outletId) || null;
+
+  /* =========================================================
+     OUTLET-SCOPED CATALOG
+
+     Products without an outlet are available everywhere;
+     products bound to an outlet only show when that outlet
+     is selected.
+  ========================================================= */
+
+  const scopedData = useMemo(() => {
+    if (!data || !outletId || outlets.length <= 1) {
+      return data;
+    }
+
+    return {
+      ...data,
+      products: (data.products || []).filter(
+        (p) => !p.outletId || p.outletId === outletId,
+      ),
+    };
+  }, [data, outletId, outlets.length]);
+
+  /* =========================================================
      LOADING
   ========================================================= */
 
@@ -181,29 +215,6 @@ export default function StorefrontPage() {
   }
 
   const t = data.tenant;
-
-  const outlets = Array.isArray(data.outlets) ? data.outlets : [];
-
-  const selectedOutlet =
-    outlets.find((outlet) => outlet.id === outletId) || null;
-
-  /* =========================================================
-     OUTLET-SCOPED CATALOG
-
-     Products without an outlet are available everywhere; products
-     bound to an outlet only show when it (or nothing) is selected.
-  ========================================================= */
-
-  const scopedData = useMemo(() => {
-    if (!data || !outletId || outlets.length <= 1) return data;
-
-    return {
-      ...data,
-      products: (data.products || []).filter(
-        (p) => !p.outletId || p.outletId === outletId,
-      ),
-    };
-  }, [data, outletId, outlets.length]);
 
   /* =========================================================
      TOTAL CART ITEMS
@@ -313,7 +324,10 @@ export default function StorefrontPage() {
 
             setStorefrontMode(nextMode);
 
-            sessionStorage.setItem("indocia-storefront-mode", nextMode);
+            sessionStorage.setItem(
+              "indocia-storefront-mode",
+              nextMode
+            );
 
             const url = new URL(window.location.href);
 
@@ -327,7 +341,9 @@ export default function StorefrontPage() {
           }}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-lg transition-transform hover:scale-105 active:scale-95"
           aria-label={
-            storefrontMode === "web" ? "Open menu view" : "Open web view"
+            storefrontMode === "web"
+              ? "Open menu view"
+              : "Open web view"
           }
         >
           {storefrontMode === "web" ? "📖" : "🌐"}
@@ -366,7 +382,7 @@ export default function StorefrontPage() {
       {/* =====================================================
           TEMPLATE RENDERER
 
-          THIS REPLACES THE OLD HUGE WEB/MENU JSX.
+          This replaces the old huge web/menu JSX.
       ===================================================== */}
 
       <TemplateRenderer
