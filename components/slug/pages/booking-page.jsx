@@ -309,6 +309,20 @@ export default function BookingPage({ data }) {
   const [bookedSlots, setBookedSlots] = useState([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
+  /*
+   * Bookable resources (tables/rooms/beds). Loaded once; the customer
+   * optionally picks one — availability then applies to that resource.
+   */
+  const [resources, setResources] = useState([]);
+  const [selectedResourceId, setSelectedResourceId] = useState("");
+
+  /*
+   * Staff preference: the customer can request a specific team member
+   * when the business has staff. Optional — "Any" keeps the old flow.
+   */
+  const [staffList, setStaffList] = useState([]);
+  const [selectedStaffId, setSelectedStaffId] = useState("");
+
   const storageKey = `indocia-booking-form-${slug}`;
 
   useEffect(() => {
@@ -323,7 +337,11 @@ export default function BookingPage({ data }) {
         const response = await fetch(
           `/api/booking/availability?tenantSlug=${encodeURIComponent(
             slug,
-          )}&date=${encodeURIComponent(date)}`,
+          )}&date=${encodeURIComponent(date)}${
+            selectedResourceId
+              ? `&resourceId=${encodeURIComponent(selectedResourceId)}`
+              : ""
+          }`,
           {
             method: "GET",
             cache: "no-store",
@@ -375,7 +393,51 @@ export default function BookingPage({ data }) {
     return () => {
       cancelled = true;
     };
-  }, [slug, date]);
+  }, [slug, date, selectedResourceId]);
+
+  /*
+   * Load bookable resources for this store (empty when the business
+   * has none — the picker simply doesn't render).
+   */
+  useEffect(() => {
+    if (!slug) return;
+
+    let cancelled = false;
+
+    fetch(`/api/tenant/${encodeURIComponent(slug)}/resources`)
+      .then((r) => (r.ok ? r.json() : { resources: [] }))
+      .then((result) => {
+        if (!cancelled) {
+          setResources(result?.resources || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResources([]);
+        }
+      });
+
+    /*
+     * Staff for the "choose your expert" picker. Empty response or
+     * error simply means the picker doesn't render.
+     */
+    fetch(`/api/tenant/${encodeURIComponent(slug)}/staff`)
+      .then((r) => (r.ok ? r.json() : { staff: [] }))
+      .then((result) => {
+        if (!cancelled) {
+          setStaffList(result?.staff || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStaffList([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   /*
    * Restore incomplete booking form.
@@ -775,6 +837,10 @@ export default function BookingPage({ data }) {
         },
 
         bookingType: config.bookingType,
+
+        resourceId: selectedResourceId || undefined,
+
+        staffId: selectedStaffId || undefined,
 
         scheduledAt: `${date}T${time}:00`,
 
@@ -1683,6 +1749,117 @@ export default function BookingPage({ data }) {
                   />
                 </div>
               </div>
+
+              {/* RESOURCE PICKER (tables/rooms/beds when configured) */}
+              {resources.length > 0 && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                    Choose your {resources[0].type === "table" ? "table" : "space"}
+                    {" "}
+                    <span className="font-normal text-neutral-400">
+                      (optional)
+                    </span>
+                  </label>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedResourceId("")}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                        selectedResourceId === ""
+                          ? "border-neutral-900 bg-neutral-900 text-white"
+                          : "border-neutral-200 bg-white text-neutral-600"
+                      }`}
+                    >
+                      Any
+                    </button>
+
+                    {resources.map((resource) => (
+                      <button
+                        key={resource.id}
+                        type="button"
+                        onClick={() => setSelectedResourceId(resource.id)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                          selectedResourceId === resource.id
+                            ? "border-neutral-900 bg-neutral-900 text-white"
+                            : "border-neutral-200 bg-white text-neutral-600"
+                        }`}
+                      >
+                        {resource.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Photo gallery of the selected resource */}
+                  {selectedResourceId &&
+                    resources.find(
+                      (resource) => resource.id === selectedResourceId,
+                    )?.images?.length > 0 && (
+                      <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                        {resources
+                          .find(
+                            (resource) =>
+                              resource.id === selectedResourceId,
+                          )
+                          .images.map((src, index) => (
+                            <img
+                              key={index}
+                              src={src}
+                              alt={
+                                resources.find(
+                                  (resource) =>
+                                    resource.id === selectedResourceId,
+                                )?.name || "Resource"
+                              }
+                              className="h-20 w-28 shrink-0 rounded-xl border border-neutral-200 object-cover"
+                            />
+                          ))}
+                      </div>
+                    )}
+                </div>
+              )}
+
+              {/* STAFF PICKER (when the business has team members) */}
+              {staffList.length > 0 && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                    Prefer a team member?
+                    {" "}
+                    <span className="font-normal text-neutral-400">
+                      (optional)
+                    </span>
+                  </label>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStaffId("")}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                        selectedStaffId === ""
+                          ? "border-neutral-900 bg-neutral-900 text-white"
+                          : "border-neutral-200 bg-white text-neutral-600"
+                      }`}
+                    >
+                      Any
+                    </button>
+
+                    {staffList.map((member) => (
+                      <button
+                        key={member.id}
+                        type="button"
+                        onClick={() => setSelectedStaffId(member.id)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                          selectedStaffId === member.id
+                            ? "border-neutral-900 bg-neutral-900 text-white"
+                            : "border-neutral-200 bg-white text-neutral-600"
+                        }`}
+                      >
+                        {member.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Guests */}
               {config.showGuests && (

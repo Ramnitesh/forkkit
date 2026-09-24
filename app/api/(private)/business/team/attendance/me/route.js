@@ -1,0 +1,202 @@
+import { v4 as uuid } from "uuid";
+
+import { ensureSchema, getDb } from "@/lib/mongodb";
+
+import { json, err } from "@/api/_lib/helpers";
+import { requireAuth } from "@/api/_lib/auth";
+import { STAFF_LOGIN_ROLES } from "@/lib/permissions";
+
+/**
+ * Self-service attendance for any logged-in team member
+ * (owner / manager / staff / super_admin).
+ *
+ *   GET  /api/business/team/attendance/me
+ *        → today's record, today's weekly shifts, recent history.
+ *
+ *   POST /api/business/team/attendance/me
+ *        Body { action: "checkIn" | "checkOut", time?: "HH:MM" }
+ *        → upserts the caller's own record for today (defaults time to
+ *          the server's local clock).
+ */
+
+function todayUtc() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function nowLocalTime() {
+  const d = new Date();
+
+  return `${String(d.getHours()).padStart(2, "0")}:${String(
+    d.getMinutes(),
+  ).padStart(2, "0")}`;
+}
+
+export async function GET(request) {
+  const { user, error } = await requireAuth(request, STAFF_LOGIN_ROLES);
+
+  if (error) return error;
+
+  try {
+    await ensureSchema();
+
+    const db = getDb();
+
+    const date = todayUtc();
+
+    const dayOfWeek = new Date(`${date}T00:00:00`).getDay();
+
+    const [userRow, attendance, shifts, history] = await Promise.all([
+      db.query(
+        `
+          SELECT id, name, role, "outletId", responsibility
+          FROM users
+          WHERE id = $1 AND "tenantId" = $2
+          LIMIT 1
+        `,
+        [user.userId, user.tenantId],
+      ),
+      db.query(
+        `
+          SELECT id, date, status, "checkIn", "checkOut", note
+          FROM staff_attendance
+          WHERE "tenantId" = $1 AND "userId" = $2 AND date = $3
+          LIMIT 1
+        `,
+        [user.tenantId, user.userId, date],
+      ),
+      db.query(
+        `
+          SELECT "dayOfWeek", "startTime", "endTime"
+          FROM staff_shifts
+          WHERE "tenantId" = $1 AND "userId" = $2
+          ORDER BY "dayOfWeek", "startTime"
+        `,
+        [user.tenantId, user.userId],
+      ),
+      db.query(
+        `
+          SELECT date, status, "checkIn", "checkOut"
+          FROM staff_attendance
+          WHERE "tenantId" = $1 AND "userId" = $2
+          ORDER BY date DESC
+          LIMIT 60
+        `,
+        [user.tenantId, user.userId],
+      ),
+    ]);
+
+    return json({
+      member: userRow.rows[0] || null,
+      today: attendance.rows[0] || null,
+      shiftsToday: (shifts.rows || []).filter(
+        (s) => s.dayOfWeek === dayOfWeek,
+      ),
+      history: history.rows.length ? history.rows : [attendance.rows[0]].filter(Boolean),
+    });
+  } catch (e) {
+    console.error("My attendance error:", e);
+    return err("Failed to load attendance", 500);
+  }
+}
+
+export async function POST(request) {
+  const { user, error } = await requireAuth(request, STAFF_LOGIN_ROLES);
+
+  if (error) return error;
+
+  try {
+    await ensureSchema();
+
+    const db = getDb();
+
+    const body = await request.json();
+
+    const action = String(body.action || "").trim().toLowerCase();
+
+    if (!["checkin", "checkout"].includes(action)) {
+      return err("action must be checkIn or checkOut", 400);
+    }
+
+    let time = String(body.time || "").trim();
+
+    if (!/^\d{2}:\d{2}$/.test(time)) time = nowLocalTime();
+
+    const date = todayUtc();
+
+    const { rows: existing } = await db.query(
+      `
+        SELECT "checkIn", "checkOut"
+        FROM staff_attendance
+        WHERE "tenantId" = $1 AND "userId" = $2 AND date = $3
+        LIMIT 1
+      `,
+      [user.tenantId, user.userId, date],
+    );
+
+    const record = existing[0] || { checkIn: null, checkOut: null };
+
+    let note = null;
+
+    if (action === "checkin" && record.checkIn) {
+      /* Idempotent re-check-in — don't overwrite the first punch. */
+      return json({
+        success: true,
+        already: true,
+        date,
+        checkIn: record.checkIn,
+        checkOut: record.checkOut,
+      });
+    }
+
+    if (action === "checkout") {
+      if (!record.checkIn) {
+        return err("Check in before checking out", 400);
+      }
+
+      if (record.checkOut) {
+        return json({
+          success: true,
+          already: true,
+          date,
+          checkIn: record.checkIn,
+          checkOut: record.checkOut,
+        });
+      }
+
+      note = "checked out via self-service";
+    }
+
+    const checkIn = action === "checkin" ? time : record.checkIn;
+    const checkOut = action === "checkout" ? time : record.checkOut;
+
+    await db.query(
+      `
+        INSERT INTO staff_attendance (
+          id, "tenantId", "userId", date, status, "checkIn", "checkOut", note, "createdAt"
+        )
+        VALUES ($1, $2, $3, $4, 'present', $5, $6, $7, $8)
+        ON CONFLICT ("userId", date)
+        DO UPDATE SET
+          status = EXCLUDED.status,
+          "checkIn" = EXCLUDED."checkIn",
+          "checkOut" = EXCLUDED."checkOut",
+          note = EXCLUDED.note
+      `,
+      [
+        uuid(),
+        user.tenantId,
+        user.userId,
+        date,
+        checkIn,
+        checkOut,
+        note,
+        new Date().toISOString(),
+      ],
+    );
+
+    return json({ success: true, date, checkIn, checkOut });
+  } catch (e) {
+    console.error("Attendance check-in error:", e);
+    return err("Failed to update attendance", 500);
+  }
+}

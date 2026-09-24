@@ -9,7 +9,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import TemplateRenderer from "@/components/slug/templates/template-renderer";
 
+import StorefrontAccountButton from "@/components/slug/common/storefront-account-button";
+
 import { ShoppingBag, MapPin, Phone, Instagram, Facebook } from "lucide-react";
+import { Building2 } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
@@ -25,6 +28,38 @@ export default function StorefrontPage() {
      STOREFRONT DATA
   ======================================================= */
   const [data, setData] = useState(null);
+
+  /* =======================================================
+     OUTLET SELECTION (multi-outlet businesses)
+
+     Persisted per slug in localStorage so the customer's choice
+     survives navigation. Cleared if the outlet disappears.
+  ======================================================= */
+  const [outletId, setOutletId] = useState(null);
+
+  useEffect(() => {
+    if (!slug) return;
+
+    try {
+      setOutletId(localStorage.getItem(`indocia-outlet-${slug}`) || null);
+    } catch {
+      setOutletId(null);
+    }
+  }, [slug]);
+
+  const chooseOutlet = (nextOutletId) => {
+    setOutletId(nextOutletId);
+
+    try {
+      if (nextOutletId) {
+        localStorage.setItem(`indocia-outlet-${slug}`, nextOutletId);
+      } else {
+        localStorage.removeItem(`indocia-outlet-${slug}`);
+      }
+    } catch {
+      /* storage unavailable — selection just won't persist */
+    }
+  };
 
   /* =======================================================
      SEARCH / FILTER
@@ -147,6 +182,29 @@ export default function StorefrontPage() {
 
   const t = data.tenant;
 
+  const outlets = Array.isArray(data.outlets) ? data.outlets : [];
+
+  const selectedOutlet =
+    outlets.find((outlet) => outlet.id === outletId) || null;
+
+  /* =========================================================
+     OUTLET-SCOPED CATALOG
+
+     Products without an outlet are available everywhere; products
+     bound to an outlet only show when it (or nothing) is selected.
+  ========================================================= */
+
+  const scopedData = useMemo(() => {
+    if (!data || !outletId || outlets.length <= 1) return data;
+
+    return {
+      ...data,
+      products: (data.products || []).filter(
+        (p) => !p.outletId || p.outletId === outletId,
+      ),
+    };
+  }, [data, outletId, outlets.length]);
+
   /* =========================================================
      TOTAL CART ITEMS
   ========================================================= */
@@ -214,6 +272,32 @@ export default function StorefrontPage() {
       }}
     >
       {/* =====================================================
+          OUTLET SELECTOR (only when the business has 2+)
+      ===================================================== */}
+
+      {outlets.length > 1 && (
+        <div className="sticky top-0 z-40 flex items-center gap-2 overflow-x-auto bg-black/80 px-4 py-2 text-white backdrop-blur">
+          <Building2 className="h-4 w-4 shrink-0" />
+
+          {outlets.map((outlet) => (
+            <button
+              key={outlet.id}
+              type="button"
+              onClick={() => chooseOutlet(outlet.id)}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                outletId === outlet.id
+                  ? "bg-white text-black"
+                  : "bg-white/10 hover:bg-white/20"
+              }`}
+              title={outlet.address || outlet.name}
+            >
+              {outlet.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* =====================================================
           FIXED TOP CONTROLS
 
           These stay common to every template.
@@ -273,6 +357,10 @@ export default function StorefrontPage() {
             )}
           </div>
         </Link>
+
+        {/* ACCOUNT */}
+
+        <StorefrontAccountButton primaryColor={t.primaryColor} />
       </div>
 
       {/* =====================================================
@@ -282,8 +370,10 @@ export default function StorefrontPage() {
       ===================================================== */}
 
       <TemplateRenderer
-        data={data}
+        data={scopedData}
         slug={slug}
+        outletId={outletId}
+        selectedOutlet={selectedOutlet}
         storefrontMode={storefrontMode}
         businessType={data?.tenant?.template || "restaurant"}
         q={q}

@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Check,
   Crown,
   Loader2,
   Sparkles,
   Clock,
   ShieldCheck,
+  Check,
 } from "lucide-react";
 
 export default function SubscriptionPage() {
@@ -101,6 +101,11 @@ export default function SubscriptionPage() {
       (plan) => String(plan.slug || "").toLowerCase() === currentPlanSlug,
     ) || null;
 
+  /* =========================================================
+     The old module matrix moved to the Features page — plans no
+     longer decide what a tenant can use.
+  ========================================================= */
+
   const currentPlanName =
     subscription?.planName || currentPlan?.name || "Starter";
 
@@ -132,8 +137,12 @@ export default function SubscriptionPage() {
   }
 
   /* =========================================================
-     PAGE
+     HELPERS
   ========================================================= */
+
+  /* =========================================================
+   PAGE
+========================================================= */
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -243,6 +252,33 @@ export default function SubscriptionPage() {
       </div>
 
       {/* =====================================================
+          FEATURES MARKETPLACE CTA
+
+          Feature activation moved to its own page — plans are only
+          about the legacy storefront subscription now.
+      ===================================================== */}
+
+      <div className="mb-10 rounded-2xl border bg-card p-6">
+        <div className="mb-1 flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-orange-500" />
+          <h2 className="text-xl font-bold">Features</h2>
+        </div>
+
+        <p className="mb-5 text-sm text-muted-foreground">
+          Activate only what you need — Customer Login, Wallet, Membership,
+          Inventory, Multi-Outlet and more, each with simple yearly pricing.
+        </p>
+
+        <Link
+          href="/business/features"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-5 py-2.5 text-sm font-bold text-white hover:opacity-90"
+        >
+          <Sparkles className="h-4 w-4" />
+          Manage Features
+        </Link>
+      </div>
+
+      {/* =====================================================
           PENDING PAYMENT
       ===================================================== */}
 
@@ -292,7 +328,7 @@ export default function SubscriptionPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {plans.map((plan) => {
             /* =================================================
                ACTIVE PLAN CHECK

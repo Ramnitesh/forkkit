@@ -3,15 +3,20 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
-import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { requirePermission } from "@/api/_lib/auth";
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { getEffectiveTenantSubscription } from "@/lib/subscription";
+import { validateOutletForWrite } from "@/lib/outlets";
+import { ensureCustomerRecord } from "@/lib/customers";
+import { logOrderEvent } from "@/lib/order-events";
 
 const ORDER_PROJECTION = `
   SELECT
     id,
     "tenantId",
     "tenantSlug",
+    "outletId",
+    "customerId",
     customer,
     mode,
     "scheduledAt",
@@ -26,6 +31,8 @@ const ORDER_PROJECTION = `
     "paymentType",
     "paymentAmount",
     "paymentStatus",
+    "assignedStaffId",
+    "resourceId",
     "createdAt"
   FROM orders
 `;
@@ -41,19 +48,26 @@ const ALLOWED_STATUSES = [
 
 /** GET /api/business/orders — tenant's orders & bookings. */
 export async function GET(request) {
-  const { user, error } = await requireAuth(request);
+  const { user, error } = await requirePermission(request, "orders", "read");
 
   if (error) return error;
 
   try {
     await ensureSchema();
     const db = getDb();
+
+    const { searchParams } = new URL(request.url);
+
+    const outletFilter = searchParams.get("outletId") || null;
+
     const { rows: orders } = await db.query(
       `
         SELECT
           id,
           "tenantId",
           "tenantSlug",
+          "outletId",
+          "customerId",
           customer,
           mode,
           "scheduledAt",
@@ -68,13 +82,16 @@ export async function GET(request) {
           "paymentType",
           "paymentAmount",
           "paymentStatus",
+          "assignedStaffId",
+          "resourceId",
           "createdAt"
         FROM orders
         WHERE "tenantId" = $1
+          AND ($2::text IS NULL OR "outletId" = $2::text)
         ORDER BY "createdAt" DESC
         LIMIT 100
       `,
-      [user.tenantId],
+      [user.tenantId, outletFilter],
     );
     const { rows: tenant } = await db.query(
       `
@@ -119,7 +136,7 @@ export async function GET(request) {
  * POST /api/business/orders — tenant records an offline order / appointment.
  */
 export async function POST(request) {
-  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+  const { user, error } = await requirePermission(request, "orders", "create");
 
   if (error) return error;
 
@@ -145,6 +162,68 @@ export async function POST(request) {
       tableNumber: String(body.customer?.tableNumber || "").trim(),
       googleMapsUrl: String(body.customer?.googleMapsUrl || "").trim(),
     };
+
+    /*
+     * Link the record to a customer account:
+     *  - explicit customerId must belong to this tenant, or
+     *  - a phone number auto-links to the existing directory customer
+     *    (or creates one so the customer shows up in the directory).
+     */
+    let customerId = null;
+
+    if (String(body.customerId || "").trim()) {
+      const { rows: customerRows } = await db.query(
+        `
+          SELECT id FROM customers
+          WHERE id = $1 AND "tenantId" = $2
+          LIMIT 1
+        `,
+        [String(body.customerId).trim(), user.tenantId],
+      );
+
+      if (!customerRows.length) {
+        return err("Customer not found", 400);
+      }
+
+      customerId = customerRows[0].id;
+    } else if (customer.phone) {
+      customerId = await ensureCustomerRecord({
+        tenantId: user.tenantId,
+        phone: customer.phone,
+        name: customerName,
+        source: "walkin",
+      });
+    }
+
+    /* -------------------------------------------------------
+       ASSIGNED STAFF (owner / manager only)
+    ------------------------------------------------------- */
+
+    let assignedStaffId = null;
+
+    if (String(body.assignedStaffId || "").trim()) {
+      if (!["owner", "manager", "super_admin"].includes(user.role)) {
+        return err("Only the owner or a manager can assign staff", 403);
+      }
+
+      const { rows: staffRows } = await db.query(
+        `
+          SELECT id FROM users
+          WHERE id = $1
+            AND "tenantId" = $2
+            AND role IN ('staff', 'manager')
+            AND "isActive" = true
+          LIMIT 1
+        `,
+        [String(body.assignedStaffId).trim(), user.tenantId],
+      );
+
+      if (!staffRows.length) {
+        return err("Staff member not found", 400);
+      }
+
+      assignedStaffId = staffRows[0].id;
+    }
 
     /* -------------------------------------------------------
        ITEMS + TOTALS
@@ -207,6 +286,18 @@ export async function POST(request) {
     }
 
     /* -------------------------------------------------------
+       OUTLET (optional)
+    ------------------------------------------------------- */
+
+    const outletCheck = await validateOutletForWrite(user.tenantId, body.outletId);
+
+    if (!outletCheck.ok) {
+      return err(outletCheck.error, 400);
+    }
+
+    const outletId = outletCheck.outlet ? outletCheck.outlet.id : null;
+
+    /* -------------------------------------------------------
        INSERT
     ------------------------------------------------------- */
 
@@ -218,6 +309,8 @@ export async function POST(request) {
           id,
           "tenantId",
           "tenantSlug",
+          "outletId",
+          "customerId",
           customer,
           mode,
           "scheduledAt",
@@ -229,14 +322,17 @@ export async function POST(request) {
           "deliveryFee",
           total,
           status,
+          "assignedStaffId",
           "createdAt"
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
       `,
       [
         orderId,
         tenant.id,
         tenant.slug,
+        outletId,
+        customerId,
         jsonValue(customer),
         mode,
         scheduledAt,
@@ -248,6 +344,7 @@ export async function POST(request) {
         deliveryFee,
         total,
         status,
+        assignedStaffId,
         new Date().toISOString(),
       ],
     );
@@ -259,6 +356,23 @@ export async function POST(request) {
       `,
       [orderId, user.tenantId],
     );
+
+    // Record the create event (best-effort, never blocks the response).
+    await logOrderEvent({
+      tenantId: user.tenantId,
+      orderId,
+      eventType: "created",
+      summary: `Record created (${mode})${assignedStaffId ? " — staff assigned" : ""}`,
+      detail: {
+        mode,
+        items: items.length,
+        total,
+        scheduledAt: scheduledAt || null,
+        customerId: customerId || null,
+        assignedStaffId: assignedStaffId || null,
+      },
+      user,
+    });
 
     return json({ success: true, order: orderRows[0] || null }, 201);
   } catch (error) {

@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 
 import { toast } from "sonner";
+import { useOutletStore } from "@/lib/outlet-context";
 import { isServiceTemplate } from "@/lib/product-types";
 
 /* =========================================================
@@ -455,17 +456,26 @@ function ProductsInner() {
      LOAD PRODUCTS
   ========================================================= */
 
+  const outletId = useOutletStore((s) => s.outletId);
+
   const load = async () => {
     setLoading(true);
 
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const d = await fetch("/api/business/products", {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      /*
+       * Outlet context switch: scope the catalog to the selected
+       * branch (shared rows with no outlet are always included).
+       */
+      const d = await fetch(
+        `/api/business/products${outletId && outletId !== "all" ? `?outletId=${encodeURIComponent(outletId)}` : ""}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         },
-      }).then((r) => r.json());
+      ).then((r) => r.json());
 
       setItems(d.products || []);
 
@@ -510,7 +520,7 @@ function ProductsInner() {
     });
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [outletId]);
 
   /* =========================================================
      CATEGORY TEMPLATE

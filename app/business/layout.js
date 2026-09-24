@@ -12,12 +12,27 @@ import {
   FolderTree,
   Menu,
   X,
+  Wallet,
+  ReceiptText,
+  Users,
+  Armchair,
+  Boxes,
+  Building2,
+  Contact,
+  Crown,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
 import { getTenantUrl } from "@/lib/navigation";
 import { useTenantStore } from "@/lib/tenant-store";
+import {
+  useOutletStore,
+  loadSavedOutletId,
+  saveOutletId,
+} from "@/lib/outlet-context";
 import { isServiceTemplate } from "@/lib/product-types";
+import { canAccess } from "@/lib/permissions";
 
 export default function BusinessLayout({ children }) {
   const router = useRouter();
@@ -26,6 +41,16 @@ export default function BusinessLayout({ children }) {
   const [tenant, setTenant] = useState(null);
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [permissions, setPermissions] = useState([]);
+
+  /* Outlet context switch state */
+  const outletId = useOutletStore((s) => s.outletId);
+
+  const outlets = useOutletStore((s) => s.outlets);
+
+  const setOutletId = useOutletStore((s) => s.setOutletId);
+
+  const setOutlets = useOutletStore((s) => s.setOutlets);
 
   useEffect(() => {
     if (!pathname || pathname == undefined) return;
@@ -46,7 +71,7 @@ export default function BusinessLayout({ children }) {
       localStorage.removeItem("indocia-user");
     }
 
-    const businessRoles = ["owner", "manager", "super_admin"];
+    const businessRoles = ["owner", "manager", "staff", "super_admin"];
 
     if (!t || !businessRoles.includes(currentUser?.role)) {
       router.replace("/business/login");
@@ -63,7 +88,44 @@ export default function BusinessLayout({ children }) {
         const d = await r.json();
         setUser(d.user);
         setTenant(d.tenant);
+        setPermissions(Array.isArray(d.user?.permissions) ? d.user.permissions : []);
         useTenantStore.getState().setTenant(d.tenant);
+
+        /*
+         * Load this tenant's outlets for the context switcher (only
+         * shown when the multi-outlet module is on and there are 2+).
+         */
+        const modules = Array.isArray(d.tenant?.enabledModules)
+          ? d.tenant.enabledModules
+          : [];
+
+        if (modules.includes("multiOutlet")) {
+          fetch("/api/business/outlets", {
+            headers: { Authorization: `Bearer ${t}` },
+          })
+            .then((res) => (res.ok ? res.json() : { outlets: [] }))
+            .then((result) => {
+              const list = (result.outlets || []).filter(
+                (o) => o.isActive !== false,
+              );
+
+              setOutlets(list);
+
+              const saved = loadSavedOutletId(d.tenant?.slug);
+
+              setOutletId(
+                saved === "all" || list.some((o) => o.id === saved)
+                  ? saved
+                  : "all",
+              );
+            })
+            .catch(() => {});
+        } else {
+          setOutlets([]);
+
+          setOutletId("all");
+        }
+
         setReady(true);
       });
   }, [pathname]);
@@ -95,10 +157,23 @@ export default function BusinessLayout({ children }) {
     localStorage.clear();
     router.replace("/business/login");
   };
+
+  /*
+   * Feature gating for nav items: only features activated on the
+   * Features page appear in the sidebar. The server-resolved set
+   * comes from /business/me (tenants.enabledModules mirrors the
+   * feature_activations table).
+   */
+  const enabledModules = Array.isArray(tenant?.enabledModules)
+    ? tenant.enabledModules
+    : [];
+
+  const hasModule = (key) => enabledModules.includes(key);
+
   const NavItem = ({ href, icon: Icon, children }) => (
     <Link
       href={href}
-      className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium ${pathname === href ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"}`}
+      className={`flex flex-1 items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium ${pathname === href ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"}`}
     >
       <Icon className="h-4 w-4" />
       {children}
@@ -161,20 +236,95 @@ export default function BusinessLayout({ children }) {
           </button>
         </div>
         <nav className="space-y-1 flex-1 overflow-y-auto px-4">
+          {/* OUTLET CONTEXT SWITCHER */}
+          {outlets.length > 1 && (
+            <div className="mb-2 rounded-xl bg-neutral-100 p-2">
+              <p className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
+                Outlet
+              </p>
+              <select
+                value={outletId}
+                onChange={(e) => {
+                  setOutletId(e.target.value);
+
+                  saveOutletId(tenant?.slug, e.target.value);
+                }}
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm font-medium"
+              >
+                <option value="all">All outlets</option>
+                {outlets.map((outlet) => (
+                  <option key={outlet.id} value={outlet.id}>
+                    {outlet.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <NavItem href="/business" icon={LayoutDashboard}>
             Dashboard
           </NavItem>
-          <NavItem href="/business/categories" icon={FolderTree}>
-            Categories
-          </NavItem>
-          <NavItem href="/business/products" icon={Package}>
-            {isServiceTemplate(tenant?.template) ? "Services" : "Products"}
-          </NavItem>
-          <NavItem href="/business/orders" icon={ClipboardList}>
-            {isServiceTemplate(tenant?.template) ? "Appointments" : "Orders"}
-          </NavItem>
-          <NavItem href="/business/settings" icon={Settings}>
-            Settings
+          {canAccess(permissions, "products", "read") && (
+            <NavItem href="/business/categories" icon={FolderTree}>
+              Categories
+            </NavItem>
+          )}
+          {canAccess(permissions, "products", "read") && (
+            <NavItem href="/business/products" icon={Package}>
+              {isServiceTemplate(tenant?.template) ? "Services" : "Products"}
+            </NavItem>
+          )}
+          {canAccess(permissions, "orders", "read") && (
+            <NavItem href="/business/orders" icon={ClipboardList}>
+              {isServiceTemplate(tenant?.template) ? "Appointments" : "Orders"}
+            </NavItem>
+          )}
+          {canAccess(permissions, "orders", "read") && hasModule("resources") && (
+            <NavItem href="/business/resources" icon={Armchair}>
+              Resources
+            </NavItem>
+          )}
+          {canAccess(permissions, "products", "read") && hasModule("inventory") && (
+            <NavItem href="/business/inventory" icon={Boxes}>
+              Inventory
+            </NavItem>
+          )}
+          {canAccess(permissions, "settings", "read") && hasModule("multiOutlet") && (
+            <NavItem href="/business/outlets" icon={Building2}>
+              Outlets
+            </NavItem>
+          )}
+          {canAccess(permissions, "wallet", "read") && hasModule("customers") && (
+            <NavItem href="/business/customers" icon={Contact}>
+              Customers
+            </NavItem>
+          )}
+          {canAccess(permissions, "wallet", "read") && hasModule("membership") && (
+            <NavItem href="/business/membership" icon={Crown}>
+              Membership
+            </NavItem>
+          )}
+          {canAccess(permissions, "wallet", "read") && hasModule("customerWallet") && (
+            <NavItem href="/business/wallet" icon={Wallet}>
+              Wallet & Loyalty
+            </NavItem>
+          )}
+          {canAccess(permissions, "invoices", "read") && hasModule("invoices") && (
+            <NavItem href="/business/invoices" icon={ReceiptText}>
+              Invoices
+            </NavItem>
+          )}
+          {["owner", "manager", "staff", "super_admin"].includes(user?.role) && (
+            <NavItem href="/business/team" icon={Users}>
+              Team &amp; Staff
+            </NavItem>
+          )}
+          {canAccess(permissions, "settings", "read") && (
+            <NavItem href="/business/settings" icon={Settings}>
+              Settings
+            </NavItem>
+          )}
+          <NavItem href="/business/features" icon={Sparkles}>
+            Features
           </NavItem>
         </nav>
         <div className="border-t p-4 shrink-0">

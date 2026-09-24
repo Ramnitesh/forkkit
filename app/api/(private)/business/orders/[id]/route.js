@@ -1,13 +1,35 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { requirePermission } from "@/api/_lib/auth";
+import {
+  getLoyaltySettings,
+  computePointsEarned,
+  adjustCustomerPoints,
+  applyWalletTransaction,
+  syncCustomerMembershipTier,
+  tenantHasWallet,
+} from "@/lib/wallet";
+import {
+  createInvoiceForOrder,
+  cancelInvoiceForOrder,
+} from "@/lib/invoices";
+import {
+  deductStockForOrder,
+  restoreStockForOrder,
+} from "@/lib/inventory";
+import { reverseMembershipUsage } from "@/lib/membership";
+import { validateOutletForWrite } from "@/lib/outlets";
+import { ensureCustomerRecord } from "@/lib/customers";
+import { logOrderEvent } from "@/lib/order-events";
 
 const ORDER_PROJECTION = `
   SELECT
     id,
     "tenantId",
     "tenantSlug",
+    "outletId",
+    "customerId",
     customer,
     mode,
     "scheduledAt",
@@ -22,6 +44,10 @@ const ORDER_PROJECTION = `
     "paymentType",
     "paymentAmount",
     "paymentStatus",
+    "walletApplied",
+    "pointsRedeemed",
+    "pointsEarned",
+    "assignedStaffId",
     "createdAt"
   FROM orders
 `;
@@ -35,7 +61,7 @@ export async function PATCH(request, { params }) {
 
   await ensureSchema();
 
-  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+  const { user, error } = await requirePermission(request, "orders", "edit");
 
   if (error) return error;
 
@@ -47,9 +73,56 @@ export async function PATCH(request, { params }) {
 
   const body = await request.json();
 
+  /* -------------------------------------------------------
+     BEFORE SNAPSHOT
+
+     Fetched once up front so change-detection for the audit
+     trail and the status-transition side effects below both
+     read the same pre-update values.
+  ------------------------------------------------------- */
+
+  const { rows: beforeSnapshotRows } = await db.query(
+    `
+      SELECT
+        status,
+        "customerId",
+        customer,
+        total,
+        items,
+        subtotal,
+        "walletApplied",
+        "pointsRedeemed",
+        "pointsEarned",
+        "membershipId",
+        "paymentType",
+        "paymentAmount",
+        "paymentStatus",
+        "scheduledAt",
+        "assignedStaffId",
+        notes,
+        "outletId"
+      FROM orders
+      WHERE id = $1 AND "tenantId" = $2
+      LIMIT 1
+    `,
+    [orderId, user.tenantId],
+  );
+
+  const beforeSnapshot = beforeSnapshotRows[0];
+
+  if (!beforeSnapshot) {
+    return err("Order not found", 404);
+  }
+
   const setParts = [];
   const values = [];
   let index = 1;
+
+  /*
+   * Audit-trail events accumulated while building the update, flushed
+   * after the write succeeds (see EVENT LOGGING below).
+   */
+  const events = [];
 
   /* -------------------------------------------------------
      ITEMS + PRICES (recompute subtotal/total server-side)
@@ -94,6 +167,34 @@ export async function PATCH(request, { params }) {
 
     setParts.push(`"total"=$${index++}`);
     values.push(total);
+
+    const beforeItems = Array.isArray(beforeSnapshot.items) ? beforeSnapshot.items : [];
+
+    const itemsChanged =
+      normalizedItems.length !== beforeItems.length ||
+      normalizedItems.some((item, i) => {
+        const prev = beforeItems[i];
+
+        return (
+          !prev ||
+          (prev.name || "") !== (item.name || "") ||
+          Number(prev.qty || 0) !== Number(item.qty || 0) ||
+          Number(prev.unitPrice || 0) !== Number(item.unitPrice || 0)
+        );
+      });
+
+    if (itemsChanged) {
+      events.push({
+        eventType: "items_changed",
+        summary: `Items updated (${normalizedItems.length} line item${normalizedItems.length === 1 ? "" : "s"})`,
+        detail: {
+          beforeCount: beforeItems.length,
+          afterCount: normalizedItems.length,
+          subtotal,
+          total,
+        },
+      });
+    }
   }
 
   /* -------------------------------------------------------
@@ -143,6 +244,39 @@ export async function PATCH(request, { params }) {
 
     setParts.push(`"customer"=$${index++}::jsonb`);
     values.push(JSON.stringify(customer));
+
+    /*
+     * Re-link the customer account when the phone changes so the
+     * activity history stays attached to the right directory entry.
+     */
+    if (customer.phone && customer.phone !== (existing.phone || "")) {
+      const linkedId = await ensureCustomerRecord({
+        tenantId: user.tenantId,
+        phone: customer.phone,
+        name: customer.name,
+        source: "walkin",
+      });
+
+      if (linkedId && linkedId !== beforeSnapshot.customerId) {
+        setParts.push(`"customerId"=$${index++}`);
+        values.push(linkedId);
+      }
+    }
+
+    const customerChanged =
+      customer.name !== (beforeSnapshot.customer?.name || "") ||
+      customer.phone !== (beforeSnapshot.customer?.phone || "");
+
+    if (customerChanged) {
+      events.push({
+        eventType: "customer_changed",
+        summary: `Customer updated to ${customer.name}${customer.phone ? ` (${customer.phone})` : ""}`,
+        detail: {
+          before: beforeSnapshot.customer?.name || null,
+          after: customer.name,
+        },
+      });
+    }
   }
 
   /* -------------------------------------------------------
@@ -161,6 +295,19 @@ export async function PATCH(request, { params }) {
 
     setParts.push(`"scheduledAt"=$${index++}`);
     values.push(scheduledAt);
+
+    if (scheduledAt !== beforeSnapshot.scheduledAt) {
+      events.push({
+        eventType: "rescheduled",
+        summary: scheduledAt
+          ? `Rescheduled to ${String(scheduledAt).replace("T", " ").slice(0, 16)}`
+          : "Schedule removed",
+        detail: {
+          before: beforeSnapshot.scheduledAt || null,
+          after: scheduledAt,
+        },
+      });
+    }
   }
 
   /* -------------------------------------------------------
@@ -185,15 +332,34 @@ export async function PATCH(request, { params }) {
 
     setParts.push(`"status"=$${index++}`);
     values.push(status);
+
+    if (status !== String(beforeSnapshot.status || "").toLowerCase()) {
+      events.push({
+        eventType: "status_changed",
+        summary: `Status changed to ${status}`,
+        detail: {
+          before: beforeSnapshot.status || null,
+          after: status,
+        },
+      });
+    }
   }
 
   /* -------------------------------------------------------
      PAYMENT
   ------------------------------------------------------- */
 
+  const paymentChanged_fields = [];
+
   if (body.paymentType !== undefined) {
+    const nextType = String(body.paymentType || "").trim();
+
+    if (nextType !== (beforeSnapshot.paymentType || "")) {
+      paymentChanged_fields.push("type");
+    }
+
     setParts.push(`"paymentType"=$${index++}`);
-    values.push(String(body.paymentType || "").trim());
+    values.push(nextType);
   }
 
   if (body.paymentAmount !== undefined) {
@@ -201,6 +367,10 @@ export async function PATCH(request, { params }) {
 
     if (Number.isNaN(amount) || amount < 0) {
       return err("Invalid payment amount", 400);
+    }
+
+    if (amount !== Number(beforeSnapshot.paymentAmount || 0)) {
+      paymentChanged_fields.push("amount");
     }
 
     setParts.push(`"paymentAmount"=$${index++}`);
@@ -216,13 +386,119 @@ export async function PATCH(request, { params }) {
       return err("Invalid payment status", 400);
     }
 
+    if (paymentStatus !== String(beforeSnapshot.paymentStatus || "unpaid")) {
+      paymentChanged_fields.push("status");
+    }
+
     setParts.push(`"paymentStatus"=$${index++}`);
     values.push(paymentStatus);
+  }
+
+  if (paymentChanged_fields.length) {
+    events.push({
+      eventType: "payment_changed",
+      summary: `Payment updated (${paymentChanged_fields.join(", ")})`,
+      detail: {
+        paymentType: body.paymentType,
+        paymentAmount: body.paymentAmount,
+        paymentStatus: body.paymentStatus,
+        before: {
+          paymentType: beforeSnapshot.paymentType || "",
+          paymentAmount: Number(beforeSnapshot.paymentAmount || 0),
+          paymentStatus: beforeSnapshot.paymentStatus || "unpaid",
+        },
+      },
+    });
+  }
+
+  /* -------------------------------------------------------
+     ASSIGNED STAFF
+  ------------------------------------------------------- */
+
+  if (body.assignedStaffId !== undefined) {
+    const staffId = body.assignedStaffId
+      ? String(body.assignedStaffId)
+      : null;
+
+    if (!["owner", "manager", "super_admin"].includes(user.role)) {
+      return err("Only the owner or a manager can assign staff", 403);
+    }
+
+    if (staffId) {
+      const { rows: staffRow } = await db.query(
+        `
+          SELECT id, name FROM users
+          WHERE id = $1
+            AND "tenantId" = $2
+            AND role IN ('staff', 'manager')
+            AND "isActive" = true
+          LIMIT 1
+        `,
+        [staffId, user.tenantId],
+      );
+
+      if (!staffRow.length) {
+        return err("Staff member not found", 400);
+      }
+    }
+
+    setParts.push(`"assignedStaffId"=$${index++}`);
+    values.push(staffId);
+
+    if (staffId !== beforeSnapshot.assignedStaffId) {
+      events.push({
+        eventType: "staff_changed",
+        summary: staffId ? "Staff member assigned" : "Staff assignment removed",
+        detail: {
+          before: beforeSnapshot.assignedStaffId || null,
+          after: staffId,
+        },
+      });
+    }
+  }
+
+  /* -------------------------------------------------------
+     OUTLET re-assignment (optional)
+  ------------------------------------------------------- */
+
+  if (body.outletId !== undefined) {
+    const outletCheck = await validateOutletForWrite(
+      user.tenantId,
+      body.outletId,
+    );
+
+    if (!outletCheck.ok) {
+      return err(outletCheck.error, 400);
+    }
+
+    const nextOutletId = outletCheck.outlet ? outletCheck.outlet.id : null;
+
+    setParts.push(`"outletId"=$${index++}`);
+    values.push(nextOutletId);
+
+    if (nextOutletId !== beforeSnapshot.outletId) {
+      events.push({
+        eventType: "outlet_changed",
+        summary: nextOutletId ? "Assigned to a different outlet" : "Outlet removed",
+        detail: {
+          before: beforeSnapshot.outletId || null,
+          after: nextOutletId,
+        },
+      });
+    }
   }
 
   if (!setParts.length) {
     return err("Nothing to update", 400);
   }
+
+  /*
+   * membershipId from the up-front snapshot so a cancellation can
+   * reverse the recorded benefit.
+   */
+  const before = beforeSnapshot;
+
+  const membershipRunId = before.membershipId || null;
 
   const { rows: updated } = await db.query(
     `
@@ -239,6 +515,176 @@ export async function PATCH(request, { params }) {
     return err("Order not found", 404);
   }
 
+  /* =========================================================
+     WALLET / LOYALTY SIDE EFFECTS ON STATUS TRANSITIONS
+  ========================================================= */
+
+  const prevStatus = before.status;
+
+  const nextStatus = body.status;
+
+  const statusChanged =
+    body.status !== undefined &&
+    String(body.status).toLowerCase() !== String(prevStatus).toLowerCase();
+
+  if (statusChanged) {
+    const normalizedNext = String(nextStatus).toLowerCase();
+
+    const isTerminalNow = ["completed", "cancelled"].includes(normalizedNext);
+
+    const wasTerminal = ["completed", "cancelled"].includes(
+      String(prevStatus).toLowerCase(),
+    );
+
+    /*
+     * Only act on transitions INTO a terminal state, and only once —
+     * reopening a terminal order does not re-trigger effects.
+     */
+    if (isTerminalNow && !wasTerminal) {
+      const customerId = before.customerId;
+
+      const hasWallet = customerId ? await tenantHasWallet(user.tenantId) : false;
+
+      if (normalizedNext === "completed" && customerId && hasWallet) {
+        /*
+         * Award loyalty points (rate = points per ₹100 of total).
+         */
+        const loyalty = await getLoyaltySettings(user.tenantId);
+
+        const earned = computePointsEarned(before.total, loyalty.pointsRate);
+
+        if (earned > 0) {
+          const result = await adjustCustomerPoints(
+            user.tenantId,
+            customerId,
+            earned,
+          );
+
+          if (result.ok) {
+            await db.query(
+              `
+                UPDATE orders
+                SET "pointsEarned" = $1
+                WHERE id = $2
+              `,
+              [earned, orderId],
+            );
+          }
+        }
+
+        /*
+         * Lifetime spend grows by the full order total.
+         */
+        await db.query(
+          `
+            UPDATE customers
+            SET "lifetimeSpend" = "lifetimeSpend" + $1
+            WHERE id = $2 AND "tenantId" = $3
+          `,
+          [Number(before.total || 0), customerId, user.tenantId],
+        );
+
+        await syncCustomerMembershipTier(user.tenantId, customerId);
+      }
+
+      if (normalizedNext === "cancelled" && customerId) {
+        /*
+         * Reverse the membership benefit first (restores the use,
+         * discounts and per-item counters on the run), then refund
+         * wallet / points. Runs even when the wallet module is off,
+         * since memberships can exist without it.
+         */
+        if (membershipRunId) {
+          try {
+            await reverseMembershipUsage(user.tenantId, orderId);
+          } catch (membershipError) {
+            console.error("Membership usage reversal failed:", membershipError);
+          }
+        }
+
+        /*
+         * Refund what the customer paid from wallet, restore redeemed
+         * points, and claw back earned points if any.
+         */
+        const walletPaid = Number(before.walletApplied || 0);
+
+        if (walletPaid > 0 && hasWallet) {
+          await applyWalletTransaction({
+            tenantId: user.tenantId,
+            customerId,
+            type: "credit",
+            amount: walletPaid,
+            reason: "Refund — order cancelled",
+            orderId,
+            createdBy: user.userId || null,
+          });
+        }
+
+        if (Number(before.pointsRedeemed || 0) > 0 && hasWallet) {
+          await adjustCustomerPoints(
+            user.tenantId,
+            customerId,
+            Number(before.pointsRedeemed),
+          );
+        }
+
+        if (Number(before.pointsEarned || 0) > 0 && hasWallet) {
+          await adjustCustomerPoints(
+            user.tenantId,
+            customerId,
+            -Number(before.pointsEarned),
+          );
+        }
+      }
+
+    }
+
+    /*
+     * INVOICES — tracked separately from wallet refunds.
+     *
+     * Completed → issue (idempotent; re-activates a previously
+     * cancelled invoice if the order was re-completed).
+     * Cancelled → mark the invoice cancelled (runs on ANY entry into
+     * cancelled, including completed → cancelled, since a cancelled
+     * order must not keep a live invoice).
+     */
+    if (normalizedNext === "completed") {
+      try {
+        await createInvoiceForOrder(user.tenantId, orderId);
+      } catch (invoiceError) {
+        console.error("Invoice creation failed:", invoiceError);
+      }
+
+      /*
+       * INVENTORY — deduct stock for order items linked to an
+       * inventory item (best-effort; never blocks completion).
+       */
+      try {
+        await deductStockForOrder(user.tenantId, orderId, before.items);
+      } catch (stockError) {
+        console.error("Stock deduction failed:", stockError);
+      }
+    }
+
+    if (normalizedNext === "cancelled") {
+      try {
+        await cancelInvoiceForOrder(user.tenantId, orderId);
+      } catch (invoiceError) {
+        console.error("Invoice cancellation failed:", invoiceError);
+      }
+
+      /*
+       * INVENTORY — put 'sale' stock back when a completed order is
+       * cancelled (idempotent; safe on any cancel transition).
+       */
+      try {
+        await restoreStockForOrder(user.tenantId, orderId);
+      } catch (stockError) {
+        console.error("Stock restore failed:", stockError);
+      }
+    }
+  }
+
   const { rows: orderRows } = await db.query(
     `
       ${ORDER_PROJECTION}
@@ -246,6 +692,21 @@ export async function PATCH(request, { params }) {
     `,
     [orderId, user.tenantId],
   );
+
+  /* =========================================================
+     AUDIT TRAIL — flush accumulated events (best-effort)
+  ========================================================= */
+
+  for (const event of events) {
+    await logOrderEvent({
+      tenantId: user.tenantId,
+      orderId,
+      eventType: event.eventType,
+      summary: event.summary,
+      detail: event.detail,
+      user,
+    });
+  }
 
   return json({
     success: true,

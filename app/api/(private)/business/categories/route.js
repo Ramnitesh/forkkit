@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
-import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { requireAuth, requirePermission } from "@/api/_lib/auth";
 
 /** GET/POST /api/business/categories */
 export async function GET(request) {
@@ -15,11 +15,20 @@ export async function GET(request) {
 
   if (error) return error;
 
+  /*
+   * Outlet context switch: ?outletId= scopes the list to one branch;
+   * shared rows (outletId NULL) are always included. Omitted = all.
+   */
+  const { searchParams } = new URL(request.url);
+
+  const outletId = searchParams.get("outletId") || null;
+
   const { rows: categories } = await db.query(
     `
       SELECT
         id,
         "tenantId",
+        "outletId",
         name,
         "orderIndex" AS "order",
         icon,
@@ -28,9 +37,10 @@ export async function GET(request) {
         "customFlags"
       FROM categories
       WHERE "tenantId"=$1
+        AND ($2::text IS NULL OR "outletId" = $2::text OR "outletId" IS NULL)
       ORDER BY "orderIndex"
     `,
-    [user.tenantId],
+    [user.tenantId, outletId],
   );
 
   return json({
@@ -43,7 +53,7 @@ export async function POST(request) {
 
   await ensureSchema();
 
-  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+  const { user, error } = await requirePermission(request, "products", "create");
 
   if (error) return error;
 

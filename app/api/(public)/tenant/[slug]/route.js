@@ -39,6 +39,7 @@ export async function GET(request, { params }) {
         id,
         "tenantId",
         "categoryId",
+        "outletId",
         name,
         description,
         images,
@@ -57,9 +58,24 @@ export async function GET(request, { params }) {
     [tenant.id],
   );
 
+  /*
+   * Active outlets for the storefront selector (empty on single-
+   * outlet businesses — no selector is rendered then).
+   */
+  const { rows: outlets } = await db.query(
+    `
+      SELECT id, name, slug, address, phone
+      FROM outlets
+      WHERE "tenantId" = $1 AND "isActive" = true
+      ORDER BY "orderIndex", name
+    `,
+    [tenant.id],
+  );
+
   return publicJson(
     {
       tenant,
+      outlets,
       categories,
       products,
     },

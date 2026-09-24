@@ -1,0 +1,226 @@
+import { ensureSchema, getDb } from "@/lib/mongodb";
+
+import { json, err } from "@/api/_lib/helpers";
+import { requireAuth } from "@/api/_lib/auth";
+import {
+  DEFAULT_STAFF_PERMISSIONS,
+  sanitizePermissions,
+} from "@/lib/permissions";
+
+const EDITABLE_ROLES = ["staff", "manager"];
+
+/**
+ * PATCH /api/business/team/:id — update a staff or manager member
+ * (name, email, permissions, role, active flag, outlet, responsibility).
+ *
+ * Owners/super_admins cannot be edited here, and phone numbers are
+ * intentionally NOT mutable (deactivate + add a new member instead).
+ */
+export async function PATCH(request, { params }) {
+  const { user, error } = await requireAuth(request, ["owner", "super_admin"]);
+
+  if (error) return error;
+
+  try {
+    await ensureSchema();
+
+    const db = getDb();
+
+    const { id } = await params;
+
+    if (id === user.userId) {
+      return err("You cannot edit your own account here", 400);
+    }
+
+    const body = await request.json();
+
+    /* Fetch the target member once (editable roles only). */
+    const { rows: targets } = await db.query(
+      `
+        SELECT id, role, permissions
+        FROM users
+        WHERE id = $1 AND "tenantId" = $2 AND role IN ('staff', 'manager')
+        LIMIT 1
+      `,
+      [id, user.tenantId],
+    );
+
+    const target = targets[0];
+
+    if (!target) {
+      return err("Member not found", 404);
+    }
+
+    const setParts = [];
+
+    const values = [];
+
+    let index = 1;
+
+    if (body.name !== undefined) {
+      const name = String(body.name || "").trim();
+
+      if (!name) return err("Name cannot be empty", 400);
+
+      setParts.push(`"name"=$${index++}`);
+      values.push(name);
+    }
+
+    if (body.email !== undefined) {
+      setParts.push(`"email"=$${index++}`);
+      values.push(String(body.email || "").trim() || null);
+    }
+
+    if (body.outletId !== undefined) {
+      const outletId = String(body.outletId || "").trim() || null;
+
+      if (outletId) {
+        const { rows: outlet } = await db.query(
+          `
+            SELECT id FROM outlets
+            WHERE id = $1 AND "tenantId" = $2
+            LIMIT 1
+          `,
+          [outletId, user.tenantId],
+        );
+
+        if (!outlet.length) {
+          return err("Outlet not found", 400);
+        }
+      }
+
+      setParts.push(`"outletId"=$${index++}`);
+      values.push(outletId);
+    }
+
+    if (body.responsibility !== undefined) {
+      setParts.push(`"responsibility"=$${index++}`);
+      values.push(String(body.responsibility || "").trim() || null);
+    }
+
+    let nextRole = target.role;
+
+    if (body.role !== undefined) {
+      const role = String(body.role || "").trim().toLowerCase();
+
+      if (!EDITABLE_ROLES.includes(role)) {
+        return err("Role must be staff or manager", 400);
+      }
+
+      nextRole = role;
+
+      if (role !== target.role) {
+        setParts.push(`"role"=$${index++}`);
+        values.push(role);
+      }
+    }
+
+    /*
+     * Permissions:
+     *  - managers always store an empty grant list (full access by role)
+     *  - explicit grants are sanitized (read implied)
+     *  - demotion to staff with no explicit grants keeps existing grants,
+     *    falling back to the default when the member has none.
+     */
+    if (body.permissions !== undefined || nextRole === "manager") {
+      const permissions =
+        nextRole === "manager"
+          ? []
+          : sanitizePermissions(body.permissions);
+
+      setParts.push(`"permissions"=$${index++}::jsonb`);
+      values.push(JSON.stringify(permissions));
+    } else if (nextRole === "staff" && target.role === "manager") {
+      /* Demotion: keep existing grants if any, else the default set. */
+      const existing = Array.isArray(target.permissions)
+        ? target.permissions
+        : [];
+
+      const permissions = existing.length
+        ? existing
+        : [...DEFAULT_STAFF_PERMISSIONS];
+
+      setParts.push(`"permissions"=$${index++}::jsonb`);
+      values.push(JSON.stringify(permissions));
+    }
+
+    if (body.isActive !== undefined) {
+      setParts.push(`"isActive"=$${index++}`);
+      values.push(Boolean(body.isActive));
+    }
+
+    if (!setParts.length) {
+      return err("Nothing to update", 400);
+    }
+
+    values.push(id, user.tenantId);
+
+    const { rows } = await db.query(
+      `
+        UPDATE users
+        SET ${setParts.join(", ")}
+        WHERE id = $${values.length - 1}
+          AND "tenantId" = $${values.length}
+          AND role IN ('staff', 'manager')
+        RETURNING id, name, email, phone, role, permissions, "isActive",
+                  "outletId", responsibility
+      `,
+      values,
+    );
+
+    if (!rows[0]) {
+      return err("Member not found", 404);
+    }
+
+    return json({ success: true, member: rows[0] });
+  } catch (e) {
+    console.error("Team update error:", e);
+    return err("Failed to update member", 500);
+  }
+}
+
+/**
+ * DELETE /api/business/team/:id — permanently remove a staff or
+ * manager account.
+ *
+ * Prefer PATCH isActive=false when history should stay attached to a
+ * login; DELETE is for mistakes (wrong number etc). Shifts and
+ * attendance cascade away with the account.
+ */
+export async function DELETE(request, { params }) {
+  const { user, error } = await requireAuth(request, ["owner", "super_admin"]);
+
+  if (error) return error;
+
+  try {
+    await ensureSchema();
+
+    const db = getDb();
+
+    const { id } = await params;
+
+    if (id === user.userId) {
+      return err("You cannot delete your own account", 400);
+    }
+
+    const { rows } = await db.query(
+      `
+        DELETE FROM users
+        WHERE id = $1
+          AND "tenantId" = $2
+          AND role IN ('staff', 'manager')
+        RETURNING id
+      `,
+      [id, user.tenantId],
+    );
+
+    if (!rows[0]) {
+      return err("Member not found", 404);
+    }
+
+    return json({ success: true });
+  } catch (e) {
+    console.error("Team delete error:", e);
+    return err("Failed to remove member", 500);
+  }
+}

@@ -2,7 +2,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { normalizeProductType } from "@/lib/product-types";
 
 import { json, err, buildUpdate } from "@/api/_lib/helpers";
-import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { requirePermission } from "@/api/_lib/auth";
 
 /** PUT/DELETE /api/business/products/:id */
 export async function PUT(request, { params }) {
@@ -10,7 +10,7 @@ export async function PUT(request, { params }) {
 
   await ensureSchema();
 
-  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+  const { user, error } = await requirePermission(request, "products", "edit");
 
   if (error) return error;
 
@@ -73,7 +73,7 @@ export async function DELETE(request, { params }) {
 
   await ensureSchema();
 
-  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+  const { user, error } = await requirePermission(request, "products", "delete");
 
   if (error) return error;
 

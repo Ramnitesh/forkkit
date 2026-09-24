@@ -1,7 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { requirePermission } from "@/api/_lib/auth";
 import { deleteFolder } from "@/api/_lib/media";
 
 /** DELETE /api/business/delete-folder — delete a Cloudinary folder. */
@@ -10,7 +10,7 @@ export async function DELETE(request) {
 
   await ensureSchema();
 
-  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+  const { user, error } = await requirePermission(request, "products", "edit");
 
   if (error) return error;
 

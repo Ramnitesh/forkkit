@@ -4,6 +4,20 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { verifyToken } from "@/lib/auth";
+import {
+  tenantHasWallet,
+  getLoyaltySettings,
+  applyWalletTransaction,
+  adjustCustomerPoints,
+  computePointsDiscount,
+  getTenantEnabledModules,
+} from "@/lib/wallet";
+import { ensureCustomerRecord } from "@/lib/customers";
+import {
+  computeScopedMembershipDiscount,
+  recordMembershipUsage,
+} from "@/lib/membership";
 
 /** POST /api/checkout — customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -24,6 +38,30 @@ export async function POST(request) {
     items,
   } = body;
 
+  /*
+   * Attach the order to the logged-in customer (optional).
+   *
+   * The storefront sends its customer JWT; we resolve it here instead of
+   * trusting a raw customerId from the body.
+   */
+  let customerId = null;
+
+  const authHeader = request.headers.get("authorization") || "";
+
+  if (authHeader.startsWith("Bearer ")) {
+    const payload = verifyToken(authHeader.slice(7));
+
+    if (payload?.role === "customer" && payload.customerId) {
+      customerId = payload.customerId;
+    }
+  }
+
+  /*
+   * Wallet/points stay limited to logged-in accounts; every order
+   * still gets linked to a customer record below (guests included).
+   */
+  const jwtCustomerId = customerId;
+
   if (
     !tenantSlug ||
     !customer?.phone ||
@@ -35,10 +73,8 @@ export async function POST(request) {
 
   if (mode === "dine-in" && !customer?.tableNumber) {
     return err("table number is required", 400);
-  }
-
-  const { rows: tenantRows } = await db.query(
-    `
+  }    const { rows: tenantRows } = await db.query(
+      `
       SELECT
         id,
         name,
@@ -49,8 +85,8 @@ export async function POST(request) {
       FROM tenants
       WHERE slug=$1
     `,
-    [tenantSlug],
-  );
+      [tenantSlug],
+    );
 
   const tenant = tenantRows[0];
 
@@ -74,12 +110,173 @@ export async function POST(request) {
 
   const orderId = uuid();
 
+  /*
+   * Outlet tagging (optional): the storefront selector sends the chosen
+   * outlet's id; it must belong to this tenant. Orders keep NULL when
+   * the business has no outlets or the customer didn't pick one.
+   */
+  let outletId = null;
+
+  if (body.outletId) {
+    const { rows: outletRows } = await db.query(
+      `
+        SELECT id FROM outlets
+        WHERE id = $1 AND "tenantId" = $2 AND "isActive" = true
+        LIMIT 1
+      `,
+      [String(body.outletId), tenant.id],
+    );
+
+    if (outletRows[0]) {
+      outletId = outletRows[0].id;
+    }
+  }
+
+  /* =========================================================
+     CUSTOMER CAPTURE + MEMBERSHIP DISCOUNT
+
+     Every order lands in the business's customer directory: the
+     record is created (or refreshed) from the contact details, and
+     the order is linked to it. Members then get their plan discount
+     on the subtotal when the membership module is active.
+  ========================================================= */
+
+  const orderCustomerId = await ensureCustomerRecord({
+    tenantId: tenant.id,
+    phone: customer.phone,
+    name: customer.name || null,
+    email: customer.email || null,
+    source: jwtCustomerId ? "signup" : "order",
+  });
+
+  let membershipDiscount = 0;
+
+  let membershipPlanId = null;
+
+  let membershipUsageId = null;
+
+  if (orderCustomerId) {
+    const modules = await getTenantEnabledModules(tenant.id);
+
+    if (modules.includes("membership")) {
+      /*
+       * Scope-aware: only applicable products/categories are
+       * discounted, and the plan's usage limits are enforced here.
+       */
+      const result = await computeScopedMembershipDiscount({
+        tenantId: tenant.id,
+        customerId: orderCustomerId,
+        items: (Array.isArray(items) ? items : []).map((item) => ({
+          productId: item.productId || item.id || "",
+          name: item.name || "",
+          qty: item.qty,
+          unitPrice: item.unitPrice,
+        })),
+      });
+
+      if (result.membership && result.discount > 0) {
+        membershipDiscount = result.discount;
+
+        membershipPlanId = result.membership.planId;
+
+        membershipUsageId = result.membershipId;
+      }
+    }
+  }
+
+  /* =========================================================
+     WALLET PAYMENT + POINTS REDEMPTION (optional)
+
+     Only for logged-in customers on plans with the wallet module.
+     Points first (discount), then wallet covers part of the rest.
+     Debits happen before the order row is written; on any failure
+     earlier debits are reversed.
+  ========================================================= */
+
+  let walletApplied = 0;
+  let pointsRedeemed = 0;
+  let pointsDiscount = 0;
+  let walletBalanceAfter = null;
+
+  if (jwtCustomerId) {
+    customerId = jwtCustomerId;
+    const hasWallet = await tenantHasWallet(tenant.id);
+
+    if (hasWallet) {
+      const requestedWallet = Math.max(0, Number(body.walletApplied || 0));
+      const requestedPoints = Math.max(0, Math.floor(Number(body.pointsRedeemed || 0)));
+
+      if (requestedWallet > 0 || requestedPoints > 0) {
+        /*
+         * Points → discount (capped at the order total).
+         */
+        if (requestedPoints > 0) {
+          const loyalty = await getLoyaltySettings(tenant.id);
+
+          const rawDiscount = computePointsDiscount(requestedPoints, loyalty.pointValue);
+
+          pointsDiscount = Math.min(rawDiscount, total);
+
+          pointsRedeemed =
+            loyalty.pointValue > 0 && pointsDiscount > 0
+              ? Math.ceil(pointsDiscount / loyalty.pointValue)
+              : 0;
+        }
+
+        /*
+         * Wallet covers part of what remains.
+         */
+        const dueAfterPoints = Math.max(0, total - pointsDiscount);
+
+        walletApplied = Math.min(requestedWallet, dueAfterPoints);
+
+        if (pointsRedeemed > 0) {
+          const result = await adjustCustomerPoints(
+            tenant.id,
+            customerId,
+            -pointsRedeemed,
+          );
+
+          if (!result.ok) {
+            return err(result.error || "Unable to redeem points", 400);
+          }
+        }
+
+        if (walletApplied > 0) {
+          const result = await applyWalletTransaction({
+            tenantId: tenant.id,
+            customerId,
+            type: "debit",
+            amount: walletApplied,
+            reason: "Order payment",
+            orderId,
+          });
+
+          if (!result.ok) {
+            /*
+             * Reverse the points debit so nothing is half-charged.
+             */
+            if (pointsRedeemed > 0) {
+              await adjustCustomerPoints(tenant.id, customerId, pointsRedeemed);
+            }
+
+            return err(result.error || "Wallet payment failed", 400);
+          }
+
+          walletBalanceAfter = result.balance;
+        }
+      }
+    }
+  }
+
   await db.query(
     `
       INSERT INTO orders (
         id,
         "tenantId",
         "tenantSlug",
+        "customerId",
+        "outletId",
         customer,
         mode,
         "scheduledAt",
@@ -91,17 +288,25 @@ export async function POST(request) {
         "deliveryFee",
         total,
         status,
-        "createdAt"
+        "createdAt",
+        "walletApplied",
+        "pointsRedeemed",
+        discount,
+        "membershipDiscount",
+        "membershipPlanId",
+        "membershipId"
       )
       VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,
-        $9,$10,$11,$12,$13,$14,$15
+        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23
       )
     `,
     [
       orderId,
       tenant.id,
       tenantSlug,
+      orderCustomerId || customerId,
+      outletId,
       jsonValue(customer),
       mode,
       scheduledAt || null,
@@ -114,8 +319,42 @@ export async function POST(request) {
       total,
       "pending",
       new Date().toISOString(),
+      walletApplied,
+      pointsRedeemed,
+      pointsDiscount,
+      membershipDiscount,
+      membershipPlanId,
+      membershipUsageId,
     ],
   );
+
+  /*
+   * Record the benefit against THIS customer's membership run — the
+   * per-customer usage trail the business reports on.
+   */
+  if (membershipUsageId && membershipDiscount > 0) {
+    try {
+      await recordMembershipUsage({
+        tenantId: tenant.id,
+        membershipId: membershipUsageId,
+        customerId: orderCustomerId,
+        planId: membershipPlanId,
+        orderId,
+        type: "order",
+        itemsUsed: (Array.isArray(items) ? items : []).map((item) => ({
+          productId: item.productId || item.id || "",
+          name: item.name || "",
+          qty: item.qty,
+          amount: Number(item.unitPrice || 0) * Number(item.qty || 0),
+        })),
+        discountAmount: membershipDiscount,
+        walletUsed: walletApplied,
+        totalAmount: total,
+      });
+    } catch (usageError) {
+      console.error("Membership usage record failed:", usageError);
+    }
+  }
 
   const lines = [];
   const isSalon = tenant.template === "salon";
@@ -214,7 +453,28 @@ export async function POST(request) {
     lines.push(`🚚 Delivery: ₹${deliveryFee.toLocaleString("en-IN")}`);
   }
 
+  if (pointsDiscount > 0) {
+    lines.push(`⭐ Points redeemed (-${pointsDiscount.toLocaleString("en-IN")})`);
+  }
+
+  if (membershipDiscount > 0) {
+    lines.push(`👑 Membership discount (-${membershipDiscount.toLocaleString("en-IN")})`);
+  }
+
+  if (walletApplied > 0) {
+    lines.push(`💳 Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}`);
+  }
+
+  const amountDue = Math.max(
+    0,
+    total - pointsDiscount - membershipDiscount - walletApplied,
+  );
+
   lines.push(`💰 *TOTAL: ₹${total.toLocaleString("en-IN")}*`);
+
+  if (amountDue > 0) {
+    lines.push(`✅ *Payable: ₹${amountDue.toLocaleString("en-IN")}*`);
+  }
 
   if (notes) {
     lines.push("");
@@ -236,5 +496,11 @@ export async function POST(request) {
     whatsappUrl,
     message,
     total,
+    walletApplied,
+    pointsRedeemed,
+    pointsDiscount,
+    membershipDiscount,
+    amountDue,
+    walletBalanceAfter,
   });
 }

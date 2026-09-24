@@ -4,6 +4,7 @@ import { signToken } from "@/lib/auth";
 import { json, err } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
+import { STAFF_LOGIN_ROLES, getEffectivePermissions } from "@/lib/permissions";
 
 /** POST /api/business/login — OTP-verified phone login for owners/admins. */
 export async function POST(request) {
@@ -32,7 +33,9 @@ export async function POST(request) {
         "passwordHash",
         name,
         phone,
-        role
+        role,
+        permissions,
+        "isActive"
       FROM users
       WHERE phone = $1
       LIMIT 1
@@ -46,6 +49,23 @@ export async function POST(request) {
     return err("Invalid credentials", 401);
   }
 
+  /*
+   * Staff accounts are soft-disabled, not deleted.
+   */
+  if (user.isActive === false) {
+    return err("This account has been deactivated. Contact the business owner.", 403);
+  }
+
+  if (!STAFF_LOGIN_ROLES.includes(user.role)) {
+    return err("Invalid credentials", 401);
+  }
+
+  /*
+   * Staff tokens carry their permission keys; roles with implicit
+   * access get the full set for UI purposes.
+   */
+  const effectivePermissions = getEffectivePermissions(user);
+
   const token = signToken({
     userId: user.id,
     tenantId: user.tenantId,
@@ -53,6 +73,7 @@ export async function POST(request) {
     email: user.email || "",
     name: user.name,
     phone: user.phone || "",
+    permissions: effectivePermissions,
   });
 
   /* PLATFORM ADMIN */
@@ -94,6 +115,7 @@ export async function POST(request) {
       phone: user.phone || "",
       role: user.role,
       tenantId: user.tenantId,
+      permissions: effectivePermissions,
     },
 
     business: tenant,

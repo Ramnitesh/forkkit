@@ -4,6 +4,11 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
 
 import { json } from "@/api/_lib/helpers";
+import {
+  getTenantFeatureStates,
+  activateFeature,
+  deactivateFeature,
+} from "@/lib/features";
 
 /* =========================================================
    GET AUTHENTICATED BUSINESS USER
@@ -423,6 +428,19 @@ export async function GET(request) {
     }
 
     /* =====================================================
+       FEATURES MARKETPLACE
+
+       Catalog with per-tenant activation state (Activated/Manage
+       vs Activate), annual pricing, expiry and payment details.
+    ===================================================== */
+
+    if (action === "features") {
+      const features = await getTenantFeatureStates(tenantId);
+
+      return json({ features });
+    }
+
+    /* =====================================================
        CURRENT SUBSCRIPTION
     ===================================================== */
 
@@ -562,6 +580,45 @@ export async function POST(request) {
       paymentRequestId,
       referralCode,
     } = body;
+
+    /* =====================================================
+       FEATURE ACTIVATION
+
+       Body: { action: "activate-feature" | "deactivate-feature",
+               featureKey, paymentType?, paymentRef? }
+       (handled before the other actions — no planId needed)
+    ===================================================== */
+
+    if (action === "activate-feature") {
+      const featureKey = String(body.featureKey || "");
+
+      const result = await activateFeature({
+        tenantId,
+        featureKey,
+        paymentType: body.paymentType === "online" ? "online" : "manual",
+        paymentRef: body.paymentRef ? String(body.paymentRef) : null,
+        activatedBy: auth.user.id || null,
+      });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      return json({ success: true, ...result });
+    }
+
+    if (action === "deactivate-feature") {
+      const result = await deactivateFeature(
+        tenantId,
+        String(body.featureKey || ""),
+      );
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      return json({ success: true });
+    }
 
     if (!action) {
       return json(

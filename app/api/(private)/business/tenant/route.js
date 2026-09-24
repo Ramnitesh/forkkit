@@ -1,7 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, buildUpdate } from "@/api/_lib/helpers";
-import { requireAuth } from "@/api/_lib/auth";
+import { requirePermission } from "@/api/_lib/auth";
 import { checkSlug } from "@/api/_lib/slug";
 import { getTenantById } from "@/api/_lib/tenant";
 
@@ -11,10 +11,7 @@ export async function PUT(request) {
 
   await ensureSchema();
 
-  const { user, error } = await requireAuth(request, [
-    "owner",
-    "super_admin",
-  ]);
+  const { user, error } = await requirePermission(request, "settings", "edit");
 
   if (error) return error;
 

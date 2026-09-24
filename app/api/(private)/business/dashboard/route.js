@@ -3,6 +3,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
+import { tenantHasFeature } from "@/lib/features";
 
 /** Only "completed" orders/bookings count towards revenue figures. */
 const REVENUE_STATUSES = ["completed"];
@@ -104,6 +105,7 @@ export async function GET(request) {
       recentOrders,
       analyticsOrders,
       subscriptionRows,
+      inventoryAlertRows,
     ] = await Promise.all([
       db.query(
         `
@@ -189,6 +191,27 @@ export async function GET(request) {
           `,
         [user.tenantId],
       ),
+      /*
+       * Inventory alerts (Growth plan module). Counted for every
+       * tenant — the payload is only surfaced when the module is on.
+       */
+      db.query(
+        `
+            SELECT
+              COUNT(*)::int AS low,
+              COUNT(*) FILTER (WHERE "expiryDate" IS NOT NULL AND "expiryDate"::date >= CURRENT_DATE AND "expiryDate"::date <= CURRENT_DATE + INTERVAL '7 days')::int AS "expiringSoon",
+              COUNT(*) FILTER (WHERE "expiryDate" IS NOT NULL AND "expiryDate"::date < CURRENT_DATE)::int AS expired
+            FROM inventory_items
+            WHERE "tenantId" = $1
+              AND "isActive"
+              AND (
+                "stockQty" <= 0
+                OR ("lowStockThreshold" > 0 AND "stockQty" <= "lowStockThreshold")
+                OR ("expiryDate" IS NOT NULL AND "expiryDate"::date < CURRENT_DATE)
+              )
+          `,
+        [user.tenantId],
+      ),
     ]);
 
     const loggedInUser = userResult.rows[0];
@@ -240,9 +263,25 @@ export async function GET(request) {
       };
     }
 
+    /* ---------------------------------------------------------
+       INVENTORY ALERTS (only when the module is enabled)
+    --------------------------------------------------------- */
+    let inventoryAlerts = null;
+
+    if (await tenantHasFeature(user.tenantId, "inventory")) {
+      const inv = inventoryAlertRows.rows[0] || {};
+
+      inventoryAlerts = {
+        low: Number(inv.low || 0),
+        expiringSoon: Number(inv.expiringSoon || 0),
+        expired: Number(inv.expired || 0),
+      };
+    }
+
     return json({
       user: loggedInUser,
       tenant,
+      inventoryAlerts,
       stats: {
         products: Number(stats.products || 0),
         categories: Number(stats.categories || 0),

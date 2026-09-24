@@ -1,0 +1,1890 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Users,
+  UserPlus,
+  Loader2,
+  Trash2,
+  ShieldCheck,
+  ShieldOff,
+  Phone,
+  Clock,
+  Plus,
+  UserCheck,
+  LogIn,
+  LogOut,
+  CalendarDays,
+  Building2,
+  Briefcase,
+  Pencil,
+  History,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import {
+  PERMISSIONS,
+  OWNER_ONLY_KEYS,
+  PERMISSION_ACTIONS,
+  ACTION_LABELS,
+  DEFAULT_STAFF_PERMISSIONS,
+} from "@/lib/permissions";
+
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const ATTENDANCE_OPTIONS = [
+  { value: "present", label: "Present", cls: "bg-green-100 text-green-800" },
+  { value: "absent", label: "Absent", cls: "bg-red-100 text-red-800" },
+  { value: "leave", label: "Leave", cls: "bg-blue-100 text-blue-800" },
+  { value: "half_day", label: "Half day", cls: "bg-yellow-100 text-yellow-800" },
+];
+
+const GRANTABLE = Object.values(PERMISSIONS).filter(
+  (p) => !OWNER_ONLY_KEYS.includes(p.key),
+);
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const daysAgo = (n) => {
+  const d = new Date();
+
+  d.setDate(d.getDate() - n);
+
+  return d.toISOString().slice(0, 10);
+};
+
+const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+/* ------------------------------------------------------------------ */
+/* small helpers                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Legacy-aware grant check: "orders" (full) or "orders:edit". */
+function hasGrant(perms, key, action) {
+  const list = Array.isArray(perms) ? perms : [];
+
+  return list.includes(`${key}:${action}`) || list.includes(key);
+}
+
+/** Toggle one (module, action) cell, keeping read implied. */
+function toggleGrant(perms, key, action) {
+  const cur = new Set(Array.isArray(perms) ? perms : []);
+
+  /* Expand a legacy bare module key into its action set. */
+  if (cur.has(key)) {
+    cur.delete(key);
+
+    PERMISSION_ACTIONS.forEach((a) => cur.add(`${key}:${a}`));
+  }
+
+  const grant = `${key}:${action}`;
+
+  if (cur.has(grant)) {
+    cur.delete(grant);
+  } else {
+    cur.add(`${key}:read`);
+    cur.add(grant);
+  }
+
+  /* Drop the implied read when no other action remains on the module. */
+  const moduleGrants = [...cur].filter((g) => g.startsWith(`${key}:`));
+
+  const hasNonRead = moduleGrants.some((g) => g !== `${key}:read`);
+
+  if (!hasNonRead) cur.delete(`${key}:read`);
+
+  return [...cur];
+}
+
+function hoursBetween(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return null;
+
+  const [hi, mi] = String(checkIn).split(":").map(Number);
+  const [ho, mo] = String(checkOut).split(":").map(Number);
+
+  if ([hi, mi, ho, mo].some((n) => Number.isNaN(n))) return null;
+
+  let mins = ho * 60 + mo - (hi * 60 + mi);
+
+  if (mins < 0) mins += 24 * 60; /* overnight shift */
+
+  const h = Math.floor(mins / 60);
+
+  const m = mins % 60;
+
+  if (m) return `${h}h ${m}m`;
+
+  return `${h}h`;
+}
+
+const STATUS_CHIP = {
+  present: "bg-green-100 text-green-800",
+  absent: "bg-red-100 text-red-800",
+  leave: "bg-blue-100 text-blue-800",
+  half_day: "bg-yellow-100 text-yellow-800",
+};
+
+function statusChip(status) {
+  return STATUS_CHIP[status] || "bg-neutral-100 text-neutral-600";
+}
+
+/* ------------------------------------------------------------------ */
+/* permission matrix widget (staff rows + add dialog)                  */
+/* ------------------------------------------------------------------ */
+
+function PermissionMatrix({ perms, onToggle, compact = false }) {
+  return (
+    <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-100 bg-neutral-50/50 p-2.5">
+      <div className="min-w-[340px]">
+        <div className="grid grid-cols-[1fr_repeat(4,2.5rem)] items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
+          <span>Feature</span>
+          {PERMISSION_ACTIONS.map((a) => (
+            <span key={a} className="text-center" title={ACTION_LABELS[a]}>
+              {ACTION_LABELS[a][0]}
+            </span>
+          ))}
+        </div>
+
+        {GRANTABLE.map((mod) => (
+          <div
+            key={mod.key}
+            className="grid grid-cols-[1fr_repeat(4,2.5rem)] items-center gap-1 py-1"
+          >
+            <span
+              className="truncate text-xs text-neutral-700"
+              title={mod.description}
+            >
+              {mod.label}
+            </span>
+            {PERMISSION_ACTIONS.map((action) => (
+              <label key={action} className="flex justify-center">
+                <input
+                  type="checkbox"
+                  className={`h-3.5 w-3.5 accent-orange-500 ${compact ? "h-3 w-3" : ""}`}
+                  checked={hasGrant(perms, mod.key, action)}
+                  onChange={() => onToggle(mod.key, action)}
+                />
+              </label>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* page                                                                */
+/* ------------------------------------------------------------------ */
+
+export default function BusinessTeamPage() {
+  const [me, setMe] = useState(null);
+  const [tab, setTab] = useState("members");
+  const [ready, setReady] = useState(false);
+
+  /* members tab */
+  const [members, setMembers] = useState([]);
+  const [outlets, setOutlets] = useState([]);
+  const [showAdd, setShowAdd] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    role: "staff",
+    outletId: "",
+    responsibility: "",
+  });
+  const [newPerms, setNewPerms] = useState([...DEFAULT_STAFF_PERMISSIONS]);
+  const [editFor, setEditFor] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  /* shifts + team attendance (owner/manager) */
+  const [staffData, setStaffData] = useState(null);
+  const [date, setDate] = useState(today());
+  const [shiftFor, setShiftFor] = useState(null);
+  const [shiftForm, setShiftForm] = useState({
+    dayOfWeek: 1,
+    startTime: "09:00",
+    endTime: "18:00",
+  });
+  const [overrideFor, setOverrideFor] = useState(null);
+  const [overrideForm, setOverrideForm] = useState({
+    status: "present",
+    checkIn: "",
+    checkOut: "",
+    note: "",
+  });
+  const [savingOverride, setSavingOverride] = useState(false);
+
+  /* attendance history (manager) */
+  const [history, setHistory] = useState(null);
+  const [historyUser, setHistoryUser] = useState("");
+  const [historyFrom, setHistoryFrom] = useState(daysAgo(30));
+  const [historyTo, setHistoryTo] = useState(today());
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  /* staff self-service */
+  const [self, setSelf] = useState(null);
+  const [selfBusy, setSelfBusy] = useState(null); /* "checkIn" | "checkOut" */
+
+  const role = me?.role;
+
+  const isOwner = ["owner", "super_admin"].includes(role);
+
+  const isManager = ["owner", "manager", "super_admin"].includes(role);
+
+  const isStaffOnly = role === "staff";
+
+  const token = () => localStorage.getItem("indocia-token");
+
+  /* ---------------- data loads ---------------- */
+
+  const loadMembers = useCallback(async () => {
+    try {
+      const res = await fetch("/api/business/team", {
+        headers: { Authorization: `Bearer ${token()}` },
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to load team");
+
+      setMembers(payload.members || []);
+      setOutlets(payload.outlets || []);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }, []);
+
+  const loadStaff = useCallback(
+    async (forDate) => {
+      try {
+        const res = await fetch(
+          `/api/business/staff?date=${encodeURIComponent(forDate)}`,
+          { headers: { Authorization: `Bearer ${token()}` } },
+        );
+
+        const payload = await res.json();
+
+        if (!res.ok) throw new Error(payload.error || "Failed to load staff");
+
+        setStaffData(payload);
+      } catch (error) {
+        toast.error(error.message);
+      }
+    },
+    [],
+  );
+
+  const loadSelf = useCallback(async () => {
+    try {
+      const res = await fetch("/api/business/team/attendance/me", {
+        headers: { Authorization: `Bearer ${token()}` },
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to load attendance");
+
+      setSelf(payload);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }, []);
+
+  const loadHistory = useCallback(async () => {
+    setLoadingHistory(true);
+
+    try {
+      const params = new URLSearchParams({
+        from: historyFrom,
+        to: historyTo,
+      });
+
+      if (historyUser) params.set("userId", historyUser);
+
+      const res = await fetch(`/api/business/staff/attendance?${params}`, {
+        headers: { Authorization: `Bearer ${token()}` },
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to load history");
+
+      setHistory(payload.records || []);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [historyFrom, historyTo, historyUser]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/business/me", {
+          headers: { Authorization: `Bearer ${token()}` },
+        });
+
+        const payload = await res.json();
+
+        if (!res.ok) throw new Error(payload.error || "Failed to load account");
+
+        if (cancelled) return;
+
+        const user = payload.user;
+
+        setMe(user);
+
+        if (["owner", "super_admin"].includes(user.role)) {
+          await loadMembers();
+        }
+
+        if (["owner", "manager", "super_admin"].includes(user.role)) {
+          await loadStaff(today());
+        }
+
+        if (user.role === "staff") {
+          await loadSelf();
+        }
+
+        if (cancelled) return;
+
+        setTab(
+          user.role === "staff"
+            ? "attendance"
+            : ["owner", "super_admin"].includes(user.role)
+              ? "members"
+              : "shifts",
+        );
+      } catch (error) {
+        if (!cancelled) toast.error(error.message);
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (isManager && staffData && date !== staffData.date) {
+      loadStaff(date);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+
+  /* ---------------- members tab actions ---------------- */
+
+  const addMember = async () => {
+    setAdding(true);
+
+    try {
+      const res = await fetch("/api/business/team", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          phone: form.phone.replace(/\D/g, ""),
+          email: form.email.trim() || undefined,
+          role: form.role,
+          outletId: form.outletId || undefined,
+          responsibility: form.responsibility.trim() || undefined,
+          permissions: form.role === "manager" ? [] : newPerms,
+        }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to add member");
+
+      toast.success(`${form.name} added — they can log in with phone OTP`);
+
+      setShowAdd(false);
+      setForm({ name: "", phone: "", email: "", role: "staff", outletId: "", responsibility: "" });
+      setNewPerms([...DEFAULT_STAFF_PERMISSIONS]);
+
+      loadMembers();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const savePermission = async (member, permissions) => {
+    const current = Array.isArray(member.permissions) ? member.permissions : [];
+
+    setMembers((list) =>
+      list.map((m) => (m.id === member.id ? { ...m, permissions } : m)),
+    );
+
+    try {
+      const res = await fetch(`/api/business/team/${member.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({ permissions }),
+      });
+
+      if (!res.ok) {
+        const payload = await res.json();
+
+        throw new Error(payload.error || "Failed to save permissions");
+      }
+    } catch (error) {
+      toast.error(error.message);
+
+      setMembers((list) =>
+        list.map((m) => (m.id === member.id ? { ...m, permissions: current } : m)),
+      );
+    }
+  };
+
+  const openEdit = (member) => {
+    setEditForm({
+      name: member.name || "",
+      email: member.email || "",
+      role: member.role,
+      outletId: member.outletId || "",
+      responsibility: member.responsibility || "",
+    });
+
+    setEditFor(member);
+  };
+
+  const saveEdit = async () => {
+    if (!editFor) return;
+
+    if (
+      editForm.role !== editFor.role &&
+      !window.confirm(
+        editForm.role === "manager"
+          ? "Managers get full access to every feature (except team management). Continue?"
+          : "They'll keep their granted permissions (or default Orders access if none). Continue?",
+      )
+    ) {
+      return;
+    }
+
+    setSavingEdit(true);
+
+    try {
+      const res = await fetch(`/api/business/team/${editFor.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({
+          name: editForm.name.trim(),
+          email: editForm.email.trim() || undefined,
+          role: editForm.role,
+          outletId: editForm.outletId || undefined,
+          responsibility: editForm.responsibility.trim() || undefined,
+        }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to save");
+
+      toast.success("Member updated");
+
+      setEditFor(null);
+
+      loadMembers();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const toggleActive = async (member) => {
+    const next = !member.isActive;
+
+    try {
+      const res = await fetch(`/api/business/team/${member.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({ isActive: next }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed");
+
+      toast.success(next ? "Account activated" : "Account deactivated");
+
+      loadMembers();
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const removeMember = async (member) => {
+    if (
+      !window.confirm(
+        `Remove ${member.name || member.phone}? Their shifts and attendance will be deleted. Prefer deactivating to keep history.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/business/team/${member.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token()}` },
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed");
+
+      toast.success("Member removed");
+
+      loadMembers();
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  /* ---------------- shifts + attendance actions ---------------- */
+
+  const addShift = async () => {
+    if (!shiftFor) return;
+
+    try {
+      const res = await fetch("/api/business/staff/shifts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({ userId: shiftFor.id, ...shiftForm }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to add shift");
+
+      toast.success("Shift added");
+      setShiftFor(null);
+
+      loadStaff(date);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const deleteShift = async (shiftId) => {
+    try {
+      const res = await fetch(
+        `/api/business/staff/shifts?id=${encodeURIComponent(shiftId)}`,
+        { method: "DELETE", headers: { Authorization: `Bearer ${token()}` } },
+      );
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed");
+
+      loadStaff(date);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const markAttendance = async (member, status) => {
+    try {
+      const res = await fetch("/api/business/staff/attendance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({ userId: member.id, date, status }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed");
+
+      loadStaff(date);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const openOverride = (member) => {
+    const a = (staffData.attendance || []).find((x) => x.userId === member.id);
+
+    setOverrideForm({
+      status: a?.status || "present",
+      checkIn: a?.checkIn || "",
+      checkOut: a?.checkOut || "",
+      note: a?.note || "",
+    });
+
+    setOverrideFor(member);
+  };
+
+  const saveOverride = async () => {
+    if (!overrideFor) return;
+
+    setSavingOverride(true);
+
+    try {
+      const res = await fetch("/api/business/staff/attendance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({
+          userId: overrideFor.id,
+          date,
+          status: overrideForm.status,
+          checkIn: overrideForm.checkIn || undefined,
+          checkOut: overrideForm.checkOut || undefined,
+          note: overrideForm.note.trim() || undefined,
+        }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to save");
+
+      toast.success("Attendance updated");
+
+      setOverrideFor(null);
+
+      loadStaff(date);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSavingOverride(false);
+    }
+  };
+
+  const selfCheck = async (action) => {
+    setSelfBusy(action);
+
+    try {
+      const res = await fetch("/api/business/team/attendance/me", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({ action }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed");
+
+      toast.success(action === "checkIn" ? "Checked in" : "Checked out");
+
+      loadSelf();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSelfBusy(null);
+    }
+  };
+
+  /* ---------------- derived data ---------------- */
+
+  const attendanceFor = (userId) =>
+    (staffData?.attendance || []).find((a) => a.userId === userId);
+
+  const shiftsFor = (userId, dayOfWeek) =>
+    (staffData?.shifts || []).filter(
+      (s) => s.userId === userId && s.dayOfWeek === dayOfWeek,
+    );
+
+  const shiftCount = useMemo(
+    () =>
+      Object.fromEntries(
+        (staffData?.staff || []).map((m) => [
+          m.id,
+          (staffData?.shifts || []).filter((s) => s.userId === m.id).length,
+        ]),
+      ),
+    [staffData],
+  );
+
+  const tabs = [
+    ...(isOwner ? [{ id: "members", label: "Members & Roles", icon: Users }] : []),
+    ...(isManager ? [{ id: "shifts", label: "Shifts", icon: Clock }] : []),
+    { id: "attendance", label: "Attendance", icon: UserCheck },
+  ];
+
+  if (!ready) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Team &amp; Staff</h1>
+        <p className="text-sm text-muted-foreground">
+          Accounts, roles, permissions, shifts and attendance
+        </p>
+      </div>
+
+      {/* TABS */}
+      <div className="flex gap-1 rounded-xl border bg-white p-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+              tab === t.id
+                ? "bg-neutral-900 text-white"
+                : "text-neutral-500 hover:bg-neutral-100"
+            }`}
+          >
+            <t.icon className="h-4 w-4" />
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ============ MEMBERS & ROLES ============ */}
+      {tab === "members" && (
+        <div className="space-y-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              {members.filter((m) => m.role === "staff").length} staff ·{" "}
+              {members.filter((m) => m.role === "manager").length} managers
+            </p>
+
+            <Button
+              className="bg-gradient-to-r from-orange-500 to-rose-500"
+              onClick={() => setShowAdd(true)}
+            >
+              <UserPlus className="mr-2 h-4 w-4" />
+              Add member
+            </Button>
+          </div>
+
+          <Card className="p-5">
+            {!members.length ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No team members yet — add your first staff member or manager.
+              </p>
+            ) : (
+              <div className="divide-y">
+                {members.map((member) => {
+                  const outlet = outlets.find((o) => o.id === member.outletId);
+
+                  const isSelf = member.id === me?.id;
+
+                  return (
+                    <div key={member.id} className="py-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold">
+                              {member.name || "Unnamed"}
+                              {isSelf && (
+                                <span className="ml-1.5 text-xs font-medium text-neutral-400">
+                                  (you)
+                                </span>
+                              )}
+                            </span>
+
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                member.role === "owner"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : member.role === "manager"
+                                    ? "bg-blue-100 text-blue-800"
+                                    : "bg-neutral-100 text-neutral-700"
+                              }`}
+                            >
+                              {member.role}
+                            </span>
+
+                            {member.role !== "owner" &&
+                              member.isActive === false && (
+                                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                                  deactivated
+                                </span>
+                              )}
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Phone className="h-3 w-3" />+91 {member.phone || "—"}
+                            </span>
+                            {member.email ? <span>· {member.email}</span> : null}
+
+                            {member.outletId && outlet ? (
+                              <span className="flex items-center gap-1">
+                                <Building2 className="h-3 w-3" />
+                                {outlet.name}
+                              </span>
+                            ) : null}
+
+                            {member.responsibility ? (
+                              <span className="flex items-center gap-1">
+                                <Briefcase className="h-3 w-3" />
+                                {member.responsibility}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          {member.role === "manager" && (
+                            <p className="mt-1.5 text-xs font-medium text-blue-600">
+                              Full access to every feature
+                            </p>
+                          )}
+                        </div>
+
+                        {/* actions */}
+                        {member.role !== "owner" && member.role !== "super_admin" && (
+                          <div className="flex shrink-0 gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openEdit(member)}
+                            >
+                              <Pencil className="mr-1 h-3.5 w-3.5" />
+                              Edit
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => toggleActive(member)}
+                            >
+                              {member.isActive === false ? (
+                                <>
+                                  <ShieldCheck className="mr-1 h-3.5 w-3.5" />
+                                  Activate
+                                </>
+                              ) : (
+                                <>
+                                  <ShieldOff className="mr-1 h-3.5 w-3.5" />
+                                  Deactivate
+                                </>
+                              )}
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => removeMember(member)}
+                              className="text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* permission matrix (staff only) */}
+                      {member.role === "staff" && (
+                        <PermissionMatrix
+                          perms={member.permissions}
+                          onToggle={(key, action) =>
+                            savePermission(
+                              member,
+                              toggleGrant(member.permissions, key, action),
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <p className="text-xs text-muted-foreground">
+            Everyone logs in at /business/login with their phone number + OTP.
+            Staff only see the sections granted here; managers always have full
+            access except team management.
+          </p>
+        </div>
+      )}
+
+      {/* ============ SHIFTS ============ */}
+      {tab === "shifts" && (
+        <ShiftsTab
+          data={staffData}
+          date={date}
+          shiftFor={shiftFor}
+          setShiftFor={setShiftFor}
+          shiftForm={shiftForm}
+          setShiftForm={setShiftForm}
+          addShift={addShift}
+          deleteShift={deleteShift}
+          shiftsFor={shiftsFor}
+          shiftCount={shiftCount}
+        />
+      )}
+
+      {/* ============ ATTENDANCE ============ */}
+      {tab === "attendance" && (
+        <div className="space-y-6">
+          {isStaffOnly ? (
+            <MyAttendance
+              self={self}
+              selfBusy={selfBusy}
+              onCheck={selfCheck}
+              hoursBetween={hoursBetween}
+            />
+          ) : (
+            <div className="space-y-6">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="att-date" className="text-xs text-muted-foreground">
+                  Date
+                </Label>
+                <Input
+                  id="att-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-40"
+                />
+              </div>
+
+              {!staffData?.staff.length ? (
+                <Card className="p-10 text-center">
+                  <UserCheck className="mx-auto h-10 w-10 text-muted-foreground/30" />
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    No team members yet. Add them from the Members &amp; Roles tab.
+                  </p>
+                </Card>
+              ) : (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {staffData.staff.map((member) => {
+                    const a = attendanceFor(member.id);
+
+                    const todayShifts = shiftsFor(
+                      member.id,
+                      new Date(`${date}T00:00:00`).getDay(),
+                    );
+
+                    const hours = hoursBetween(a?.checkIn, a?.checkOut);
+
+                    return (
+                      <Card key={member.id} className="p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <div className="text-sm font-bold">
+                              {member.name || "Unnamed"}
+                              <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
+                                {member.role}
+                              </span>
+                              {member.responsibility ? (
+                                <span className="ml-1 text-[11px] text-neutral-400">
+                                  · {member.responsibility}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              {todayShifts.length
+                                ? todayShifts
+                                    .map((s) => `${s.startTime}–${s.endTime}`)
+                                    .join(", ")
+                                : "No shift today"}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 rounded-xl bg-neutral-50 p-2.5 text-right">
+                            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                              {date}
+                            </div>
+                            <div className="text-sm font-bold">
+                              {(a && `${a.checkIn || "—:—"}–${a.checkOut || "—:—"}`) ||
+                                "Not marked"}
+                            </div>
+                            {hours ? (
+                              <div className="text-xs text-muted-foreground">
+                                {hours} worked
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 border-t pt-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {ATTENDANCE_OPTIONS.map((option) => {
+                              const active = a?.status === option.value;
+
+                              return (
+                                <button
+                                  key={option.value}
+                                  type="button"
+                                  onClick={() => markAttendance(member, option.value)}
+                                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                    active
+                                      ? option.cls
+                                      : "border border-neutral-200 text-neutral-400 hover:text-neutral-700"
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              );
+                            })}
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="ml-auto"
+                              onClick={() => openOverride(member)}
+                            >
+                              <Pencil className="mr-1 h-3 w-3" />
+                              Edit times
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* HISTORY */}
+              <Card className="p-5">
+                <div className="mb-3 flex items-center gap-2">
+                  <History className="h-4 w-4 text-muted-foreground" />
+                  <h3 className="text-sm font-bold">Attendance history</h3>
+                </div>
+
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">
+                      Member
+                    </Label>
+                    <select
+                      className="h-9 rounded-lg border bg-white px-2 text-sm"
+                      value={historyUser}
+                      onChange={(e) => setHistoryUser(e.target.value)}
+                    >
+                      <option value="">Everyone</option>
+                      {staffData?.staff.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name || m.phone}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">
+                      From
+                    </Label>
+                    <Input
+                      type="date"
+                      value={historyFrom}
+                      onChange={(e) => setHistoryFrom(e.target.value)}
+                      className="w-40"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">To</Label>
+                    <Input
+                      type="date"
+                      value={historyTo}
+                      onChange={(e) => setHistoryTo(e.target.value)}
+                      className="w-40"
+                    />
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    onClick={loadHistory}
+                    disabled={loadingHistory}
+                  >
+                    {loadingHistory && (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Load
+                  </Button>
+                </div>
+
+                {history && (
+                  <div className="mt-4 overflow-x-auto rounded-lg border">
+                    <table className="w-full min-w-[560px] text-left text-sm">
+                      <thead className="bg-neutral-50 text-[11px] uppercase tracking-wide text-neutral-400">
+                        <tr>
+                          <th className="px-3 py-2">Date</th>
+                          <th className="px-3 py-2">Member</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-3 py-2">Check in</th>
+                          <th className="px-3 py-2">Check out</th>
+                          <th className="px-3 py-2">Hours</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {history.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
+                              No records in this range.
+                            </td>
+                          </tr>
+                        )}
+                        {history.map((r) => (
+                          <tr key={r.id}>
+                            <td className="px-3 py-2">{r.date}</td>
+                            <td className="px-3 py-2 font-medium">{r.name}</td>
+                            <td className="px-3 py-2">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${statusChip(r.status)}`}
+                              >
+                                {r.status}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2">{r.checkIn || "—"}</td>
+                            <td className="px-3 py-2">{r.checkOut || "—"}</td>
+                            <td className="px-3 py-2">
+                              {hoursBetween(r.checkIn, r.checkOut) || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============ ADD MEMBER DIALOG ============ */}
+      {showAdd && (
+        <DialogShell title="Add team member" onClose={() => setShowAdd(false)}>
+          <div className="mt-4 space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="add-role">Role</Label>
+              <select
+                id="add-role"
+                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                value={form.role}
+                onChange={(e) => setForm({ ...form, role: e.target.value })}
+              >
+                <option value="staff">Staff — grant specific permissions</option>
+                <option value="manager">Manager — full access</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="add-name">Name</Label>
+              <Input
+                id="add-name"
+                placeholder="Priya Sharma"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="add-phone">Phone (login)</Label>
+              <Input
+                id="add-phone"
+                type="tel"
+                maxLength={10}
+                placeholder="9876543210"
+                value={form.phone}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="add-email">Email (optional)</Label>
+              <Input
+                id="add-email"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+
+            {outlets.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="add-outlet">Outlet</Label>
+                <select
+                  id="add-outlet"
+                  className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                  value={form.outletId}
+                  onChange={(e) => setForm({ ...form, outletId: e.target.value })}
+                >
+                  <option value="">Any / all outlets</option>
+                  {outlets.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="add-resp">Responsibility (optional)</Label>
+              <Input
+                id="add-resp"
+                placeholder="e.g. hair stylist, kitchen, front desk"
+                value={form.responsibility}
+                onChange={(e) =>
+                  setForm({ ...form, responsibility: e.target.value })
+                }
+              />
+            </div>
+
+            {form.role === "staff" && (
+              <div className="space-y-2">
+                <Label>Permissions</Label>
+                <PermissionMatrix
+                  perms={newPerms}
+                  onToggle={(key, action) =>
+                    setNewPerms((p) => toggleGrant(p, key, action))
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => setShowAdd(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              onClick={addMember}
+              disabled={adding}
+            >
+              {adding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Add
+            </Button>
+          </div>
+        </DialogShell>
+      )}
+
+      {/* ============ EDIT MEMBER DIALOG ============ */}
+      {editFor && (
+        <DialogShell title="Edit member" onClose={() => setEditFor(null)}>
+          <div className="mt-4 space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="edit-role">Role</Label>
+              <select
+                id="edit-role"
+                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                value={editForm.role}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, role: e.target.value })
+                }
+              >
+                <option value="staff">Staff</option>
+                <option value="manager">Manager</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Name</Label>
+              <Input
+                id="edit-name"
+                value={editForm.name}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, name: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-email">Email</Label>
+              <Input
+                id="edit-email"
+                type="email"
+                value={editForm.email}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, email: e.target.value })
+                }
+              />
+            </div>
+
+            {outlets.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-outlet">Outlet</Label>
+                <select
+                  id="edit-outlet"
+                  className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                  value={editForm.outletId}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, outletId: e.target.value })
+                  }
+                >
+                  <option value="">Any / all outlets</option>
+                  {outlets.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-resp">Responsibility</Label>
+              <Input
+                id="edit-resp"
+                placeholder="e.g. hair stylist, kitchen, front desk"
+                value={editForm.responsibility}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, responsibility: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="mt-5 flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => setEditFor(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              onClick={saveEdit}
+              disabled={savingEdit}
+            >
+              {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+          </div>
+        </DialogShell>
+      )}
+
+      {/* ============ ATTENDANCE OVERRIDE DIALOG ============ */}
+      {overrideFor && (
+        <DialogShell
+          title={`Attendance — ${overrideFor.name || overrideFor.phone} · ${date}`}
+          onClose={() => setOverrideFor(null)}
+        >
+          <div className="mt-4 space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="ov-status">Status</Label>
+              <select
+                id="ov-status"
+                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                value={overrideForm.status}
+                onChange={(e) =>
+                  setOverrideForm({ ...overrideForm, status: e.target.value })
+                }
+              >
+                {ATTENDANCE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
+                <Label htmlFor="ov-checkin">Check in (HH:MM)</Label>
+                <Input
+                  id="ov-checkin"
+                  type="time"
+                  value={overrideForm.checkIn}
+                  onChange={(e) =>
+                    setOverrideForm({ ...overrideForm, checkIn: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="ov-checkout">Check out (HH:MM)</Label>
+                <Input
+                  id="ov-checkout"
+                  type="time"
+                  value={overrideForm.checkOut}
+                  onChange={(e) =>
+                    setOverrideForm({ ...overrideForm, checkOut: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="ov-note">Note</Label>
+              <Input
+                id="ov-note"
+                value={overrideForm.note}
+                onChange={(e) =>
+                  setOverrideForm({ ...overrideForm, note: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="mt-5 flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => setOverrideFor(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              onClick={saveOverride}
+              disabled={savingOverride}
+            >
+              {savingOverride && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+          </div>
+        </DialogShell>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* small presentational sections                                       */
+/* ------------------------------------------------------------------ */
+
+function DialogShell({ title, onClose, children }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="font-bold">{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ShiftsTab({
+  data,
+  date,
+  shiftFor,
+  setShiftFor,
+  shiftForm,
+  setShiftForm,
+  addShift,
+  deleteShift,
+  shiftsFor,
+  shiftCount,
+}) {
+  if (!data) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!data.staff.length) {
+    return (
+      <Card className="p-10 text-center">
+        <UserCheck className="mx-auto h-10 w-10 text-muted-foreground/30" />
+        <p className="mt-3 text-sm text-muted-foreground">
+          No staff yet. Add team members from the Members &amp; Roles tab.
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-2">
+        {data.staff.map((member) => {
+          const perf = data.performance?.[member.id] || { orders: 0, revenue: 0 };
+
+          return (
+            <Card key={member.id} className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold">
+                    {member.name || "Unnamed"}
+                    <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
+                      {member.role}
+                    </span>
+                    {member.responsibility ? (
+                      <span className="ml-1 text-[11px] text-neutral-400">
+                        · {member.responsibility}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                    <CalendarDays className="h-3 w-3" />
+                    {shiftCount[member.id] || 0} weekly shifts
+                  </div>
+                </div>
+
+                <div className="shrink-0 rounded-xl bg-neutral-50 p-2.5 text-right">
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    30-day
+                  </div>
+                  <div className="text-sm font-bold">{perf.orders} orders</div>
+                  <div className="text-xs text-muted-foreground">
+                    {inr(perf.revenue)}
+                  </div>
+                </div>
+              </div>
+
+              {/* WEEKLY SHIFTS */}
+              <div className="mt-3 flex flex-wrap gap-1">
+                {DAY_LABELS.map((day, dayIndex) => {
+                  const dayShifts = shiftsFor(member.id, dayIndex);
+
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => {
+                        setShiftFor(member);
+                        setShiftForm({
+                          dayOfWeek: dayIndex,
+                          startTime: "09:00",
+                          endTime: "18:00",
+                        });
+                      }}
+                      title={
+                        dayShifts.length
+                          ? dayShifts.map((s) => `${s.startTime}–${s.endTime}`).join(", ")
+                          : `Add ${day} shift`
+                      }
+                      className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        dayShifts.length
+                          ? "border-orange-200 bg-orange-50 text-orange-800"
+                          : "border-neutral-200 text-neutral-400"
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShiftFor(member);
+                    setShiftForm({
+                      dayOfWeek: new Date(`${date}T00:00:00`).getDay(),
+                      startTime: "09:00",
+                      endTime: "18:00",
+                    });
+                  }}
+                  className="rounded-lg border border-dashed px-1.5 py-1 text-neutral-400 hover:border-orange-300 hover:text-orange-600"
+                  aria-label="Add shift"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* SHIFT DIALOG */}
+      {shiftFor && (
+        <DialogShell
+          title={`Weekly shifts — ${shiftFor.name || shiftFor.phone}`}
+          onClose={() => setShiftFor(null)}
+        >
+          <div className="mt-3 space-y-1.5">
+            {(data.shifts || [])
+              .filter((s) => s.userId === shiftFor.id)
+              .map((shift) => (
+                <div
+                  key={shift.id}
+                  className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
+                >
+                  <span>
+                    <span className="font-semibold">
+                      {DAY_LABELS[shift.dayOfWeek]}
+                    </span>{" "}
+                    {shift.startTime}–{shift.endTime}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => deleteShift(shift.id)}
+                    className="text-red-500 hover:text-red-700"
+                    aria-label="Delete shift"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+
+            {!(data.shifts || []).some((s) => s.userId === shiftFor.id) && (
+              <p className="text-xs text-muted-foreground">
+                No shifts yet — add one below.
+              </p>
+            )}
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Day</Label>
+              <select
+                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                value={shiftForm.dayOfWeek}
+                onChange={(e) =>
+                  setShiftForm({
+                    ...shiftForm,
+                    dayOfWeek: Number(e.target.value),
+                  })
+                }
+              >
+                {DAY_LABELS.map((day, index) => (
+                  <option key={day} value={index}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Start</Label>
+              <Input
+                type="time"
+                value={shiftForm.startTime}
+                onChange={(e) =>
+                  setShiftForm({ ...shiftForm, startTime: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">End</Label>
+              <Input
+                type="time"
+                value={shiftForm.endTime}
+                onChange={(e) =>
+                  setShiftForm({ ...shiftForm, endTime: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="mt-5 flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => setShiftFor(null)}
+            >
+              Close
+            </Button>
+            <Button
+              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              onClick={addShift}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Add shift
+            </Button>
+          </div>
+        </DialogShell>
+      )}
+    </div>
+  );
+}
+
+function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
+  if (!self) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const todayRec = self.today;
+
+  const hours = hoursBetween(todayRec?.checkIn, todayRec?.checkOut);
+
+  const checkedIn = Boolean(todayRec?.checkIn);
+
+  const checkedOut = Boolean(todayRec?.checkOut);
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="p-6">
+        <div className="flex items-center gap-2">
+          <UserCheck className="h-5 w-5 text-orange-500" />
+          <h3 className="text-base font-bold">My attendance</h3>
+        </div>
+
+        <p className="mt-1 text-xs text-muted-foreground">
+          {self.member?.name || "You"} · {today()} ·{" "}
+          {self.member?.responsibility || self.member?.role}
+        </p>
+
+        {/* SHIFTS TODAY */}
+        <div className="mt-4 flex items-center gap-1.5 text-sm">
+          <Clock className="h-4 w-4 text-muted-foreground" />
+          {self.shiftsToday?.length ? (
+            <span className="font-medium">
+              {self.shiftsToday
+                .map((s) => `${s.startTime}–${s.endTime}`)
+                .join(", ")}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">No shift today</span>
+          )}
+        </div>
+
+        {/* TIMES */}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-neutral-50 p-3 text-center">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              Check in
+            </div>
+            <div className="mt-0.5 text-lg font-bold">
+              {todayRec?.checkIn || "—:—"}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-neutral-50 p-3 text-center">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              Check out
+            </div>
+            <div className="mt-0.5 text-lg font-bold">
+              {todayRec?.checkOut || "—:—"}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-neutral-50 p-3 text-center">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              Worked
+            </div>
+            <div className="mt-0.5 text-lg font-bold">{hours || "—"}</div>
+          </div>
+        </div>
+
+        {/* ACTION BUTTONS */}
+        <div className="mt-5 flex gap-2">
+          <Button
+            className={`flex-1 ${checkedIn ? "" : "bg-gradient-to-r from-green-500 to-emerald-500"}`}
+            variant={checkedIn ? "outline" : "default"}
+            disabled={checkedIn || selfBusy === "checkIn"}
+            onClick={() => onCheck("checkIn")}
+          >
+            {selfBusy === "checkIn" ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <LogIn className="mr-2 h-4 w-4" />
+            )}
+            {checkedIn ? "Checked in" : "Check in"}
+          </Button>
+
+          <Button
+            className={`flex-1 ${!checkedIn || checkedOut ? "" : "bg-gradient-to-r from-orange-500 to-rose-500"}`}
+            variant={!checkedIn || checkedOut ? "outline" : "default"}
+            disabled={!checkedIn || checkedOut || selfBusy === "checkOut"}
+            onClick={() => onCheck("checkOut")}
+          >
+            {selfBusy === "checkOut" ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <LogOut className="mr-2 h-4 w-4" />
+            )}
+            {checkedOut ? "Checked out" : "Check out"}
+          </Button>
+        </div>
+      </Card>
+
+      {/* HISTORY */}
+      <Card className="p-6">
+        <div className="flex items-center gap-2">
+          <History className="h-5 w-5 text-muted-foreground" />
+          <h3 className="text-base font-bold">My history</h3>
+        </div>
+
+        <div className="mt-3 max-h-80 overflow-y-auto">
+          {!self.history?.length ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No attendance records yet.
+            </p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="text-[11px] uppercase tracking-wide text-neutral-400">
+                <tr>
+                  <th className="pb-2">Date</th>
+                  <th className="pb-2">Status</th>
+                  <th className="pb-2">Check in</th>
+                  <th className="pb-2">Check out</th>
+                  <th className="pb-2">Hours</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {self.history.map((r) => (
+                  <tr key={r.date}>
+                    <td className="py-1.5">{r.date}</td>
+                    <td className="py-1.5">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusChip(r.status)}`}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                    <td className="py-1.5">{r.checkIn || "—"}</td>
+                    <td className="py-1.5">{r.checkOut || "—"}</td>
+                    <td className="py-1.5">
+                      {hoursBetween(r.checkIn, r.checkOut) || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}

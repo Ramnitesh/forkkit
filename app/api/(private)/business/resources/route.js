@@ -1,0 +1,197 @@
+import { v4 as uuid } from "uuid";
+
+import { ensureSchema, getDb } from "@/lib/mongodb";
+
+import { json, err } from "@/api/_lib/helpers";
+import { requirePermission } from "@/api/_lib/auth";
+import { getTenantEnabledModules } from "@/lib/wallet";
+
+const RESOURCE_TYPES = [
+  "table",
+  "room",
+  "bed",
+  "seat",
+  "parking",
+  "workstation",
+  "chair",
+  "other",
+];
+
+/**
+ * GET /api/business/resources — list resources with today's booking
+ * counts. Gated by the resources module (Business plan+).
+ */
+export async function GET(request) {
+  const { user, error } = await requirePermission(request, "orders", "read");
+
+  if (error) return error;
+
+  try {
+    await ensureSchema();
+
+    const db = getDb();
+
+    const modules = await getTenantEnabledModules(user.tenantId);
+
+    const hasResources = modules.includes("resources");
+
+    if (!hasResources) {
+      return json({ hasResources: false, resources: [] });
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    const [resourceRows, bookingRows] = await Promise.all([
+      db.query(
+        `
+          SELECT id, name, type, zone, capacity, images, "isActive", "orderIndex"
+          FROM resources
+          WHERE "tenantId" = $1
+          ORDER BY "orderIndex", name
+        `,
+        [user.tenantId],
+      ),
+      db.query(
+        `
+          SELECT "resourceId", COUNT(*)::int AS bookings
+          FROM orders
+          WHERE "tenantId" = $1
+            AND mode = 'booking'
+            AND "resourceId" IS NOT NULL
+            AND DATE("scheduledAt") = $2::date
+            AND status NOT IN ('cancelled')
+          GROUP BY "resourceId"
+        `,
+        [user.tenantId, today],
+      ),
+    ]);
+
+    const bookingMap = Object.fromEntries(
+      bookingRows.rows.map((row) => [row.resourceId, Number(row.bookings)]),
+    );
+
+    return json({
+      hasResources: true,
+      resources: resourceRows.rows.map((resource) => ({
+        ...resource,
+        bookingsToday: bookingMap[resource.id] || 0,
+      })),
+    });
+  } catch (e) {
+    console.error("Resources list error:", e);
+    return err("Failed to load resources", 500);
+  }
+}
+
+/**
+ * POST /api/business/resources — create a resource.
+ *
+ * Body: { name, type?, zone?, capacity?, orderIndex? }
+ */
+export async function POST(request) {
+  const { user, error } = await requirePermission(request, "orders", "create");
+
+  if (error) return error;
+
+  try {
+    await ensureSchema();
+
+    const db = getDb();
+
+    const modules = await getTenantEnabledModules(user.tenantId);
+
+    if (!modules.includes("resources")) {
+      return err("Upgrade your plan to manage resources", 403);
+    }
+
+    const body = await request.json();
+
+    const name = String(body.name || "").trim();
+
+    if (!name) {
+      return err("Resource name is required", 400);
+    }
+
+    const type = String(body.type || "table")
+      .trim()
+      .toLowerCase();
+
+    if (!RESOURCE_TYPES.includes(type)) {
+      return err("Invalid resource type", 400);
+    }
+
+    const capacity = Math.max(1, Math.trunc(Number(body.capacity || 1)));
+
+    /*
+     * Photo gallery: array of Cloudinary URLs from the image upload
+     * endpoint. Malformed entries are dropped defensively.
+     */
+    const images = Array.isArray(body.images)
+      ? body.images
+          .filter((src) => typeof src === "string" && src.trim())
+          .map((src) => src.trim())
+          .slice(0, 8)
+      : [];
+
+    /*
+     * Optional outlet binding — validated to belong to this tenant.
+     */
+    let outletId = null;
+
+    if (body.outletId) {
+      const { rows: outletRows } = await db.query(
+        `
+          SELECT id FROM outlets
+          WHERE id = $1 AND "tenantId" = $2
+          LIMIT 1
+        `,
+        [String(body.outletId), user.tenantId],
+      );
+
+      outletId = outletRows[0]?.id || null;
+    }
+
+    const id = uuid();
+
+    await db.query(
+      `
+        INSERT INTO resources (
+          id, "tenantId", name, type, zone, capacity, images,
+          "outletId", "orderIndex", "createdAt"
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10)
+      `,
+      [
+        id,
+        user.tenantId,
+        name,
+        type,
+        String(body.zone || "").trim() || null,
+        capacity,
+        JSON.stringify(images),
+        outletId,
+        Math.max(0, Math.trunc(Number(body.orderIndex || 0))),
+        new Date().toISOString(),
+      ],
+    );
+
+    return json(
+      {
+        success: true,
+        resource: {
+          id,
+          name,
+          type,
+          zone: body.zone || null,
+          capacity,
+          images,
+          outletId,
+        },
+      },
+      201,
+    );
+  } catch (e) {
+    console.error("Resource create error:", e);
+    return err("Failed to create resource", 500);
+  }
+}

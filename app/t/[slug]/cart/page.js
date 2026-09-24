@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { getStoredCustomer } from "@/app/t/[slug]/account/page";
 import {
   getDayShifts,
   getDayKey,
@@ -681,6 +682,22 @@ function SimpleDateTimePicker({
 
 export default function CartPage() {
   const { slug } = useParams();
+
+  /*
+   * Outlet choice made on the storefront (localStorage, per slug).
+   * Sent along at checkout so the order lands on the right branch.
+   */
+  const [outletId, setOutletId] = useState(null);
+
+  useEffect(() => {
+    if (!slug) return;
+
+    try {
+      setOutletId(localStorage.getItem(`indocia-outlet-${slug}`) || null);
+    } catch {
+      setOutletId(null);
+    }
+  }, [slug]);
   const router = useRouter();
 
   const [tenant, setTenantData] = useState(null);
@@ -704,6 +721,19 @@ export default function CartPage() {
   const [imageError, setImageError] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
+
+  /*
+   * Logged-in customer (if any) — prefills the contact form and links
+   * the order to their account for history / wallet / loyalty.
+   */
+  const [customerAuth, setCustomerAuth] = useState(null);
+
+  /*
+   * Wallet + loyalty options at checkout (wallet module plans only).
+   */
+  const [wallet, setWallet] = useState(null);
+  const [useWallet, setUseWallet] = useState(false);
+  const [usePoints, setUsePoints] = useState(false);
 
   const isSalon = tenant?.template === "salon";
 
@@ -773,6 +803,42 @@ export default function CartPage() {
 
     setMode(orderConfig.defaultMode);
   }, [tenant]);
+
+  /*
+   * Prefill the form from the logged-in customer's saved profile.
+   */
+  useEffect(() => {
+    if (!slug) return;
+
+    const stored = getStoredCustomer(slug);
+
+    if (!stored?.customer) return;
+
+    setCustomerAuth(stored);
+
+    setForm((prev) => ({
+      ...prev,
+      name: prev.name || stored.customer.name || "",
+      phone: prev.phone || stored.customer.phone || "",
+      address:
+        prev.address ||
+        (Array.isArray(stored.customer.addresses) && stored.customer.addresses[0]
+          ? stored.customer.addresses[0]
+          : ""),
+    }));
+
+    /*
+     * Load wallet/points summary for checkout options.
+     */
+    fetch("/api/customer/wallet", {
+      headers: { Authorization: `Bearer ${stored.token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.wallet) setWallet(data.wallet);
+      })
+      .catch(() => {});
+  }, [slug]);
 
   useEffect(() => {
     if (!orderStorageKey || !tenant) return;
@@ -1195,6 +1261,25 @@ export default function CartPage() {
 
   const total = subtotal + deliveryFee;
 
+  /*
+   * Points + wallet math (display only — the server re-computes and
+   * enforces everything authoritatively at checkout).
+   */
+  const pointsValue =
+    usePoints && wallet
+      ? Math.min(
+          Number(wallet.points || 0) * Number(wallet.pointValue || 1),
+          total,
+        )
+      : 0;
+
+  const walletApplied =
+    useWallet && wallet
+      ? Math.min(Number(wallet.balance || 0), Math.max(0, total - pointsValue))
+      : 0;
+
+  const payable = Math.max(0, total - pointsValue - walletApplied);
+
   const belowMin =
     tenant &&
     !isSalon &&
@@ -1247,9 +1332,21 @@ export default function CartPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(customerAuth?.token
+            ? { Authorization: `Bearer ${customerAuth.token}` }
+            : {}),
         },
         body: JSON.stringify({
           tenantSlug: slug,
+
+          ...(outletId ? { outletId } : {}),
+
+          ...(customerAuth?.token && (useWallet || usePoints)
+            ? {
+                walletApplied: useWallet ? walletApplied : 0,
+                pointsRedeemed: usePoints ? Number(wallet?.points || 0) : 0,
+              }
+            : {}),
 
           customer: {
             name: form.name,
@@ -1746,6 +1843,50 @@ export default function CartPage() {
 
                     <span>{inr(total)}</span>
                   </div>
+
+                  {/* WALLET + POINTS (logged-in customers on wallet plans) */}
+                  {customerAuth && wallet && (Number(wallet.balance) > 0 || Number(wallet.points) > 0) && (
+                    <div className="mt-3 space-y-2 rounded-xl border bg-neutral-50 p-3">
+                      {Number(wallet.points) > 0 && (
+                        <label className="flex cursor-pointer items-center justify-between gap-2">
+                          <span className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={usePoints}
+                              onChange={(e) => setUsePoints(e.target.checked)}
+                              className="h-4 w-4 accent-orange-500"
+                            />
+                            Redeem {wallet.points} points
+                          </span>
+                          <span className="text-sm font-bold text-green-700">
+                            −{inr(pointsValue)}
+                          </span>
+                        </label>
+                      )}
+
+                      {Number(wallet.balance) > 0 && (
+                        <label className="flex cursor-pointer items-center justify-between gap-2">
+                          <span className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={useWallet}
+                              onChange={(e) => setUseWallet(e.target.checked)}
+                              className="h-4 w-4 accent-orange-500"
+                            />
+                            Use wallet ({inr(wallet.balance)})
+                          </span>
+                          <span className="text-sm font-bold text-green-700">
+                            −{inr(walletApplied)}
+                          </span>
+                        </label>
+                      )}
+
+                      <div className="flex justify-between border-t pt-2 text-sm font-bold">
+                        <span>To pay</span>
+                        <span>{inr(payable)}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {belowMin && (

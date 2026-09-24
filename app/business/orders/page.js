@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { useOutletStore } from "@/lib/outlet-context";
 import { formatDateTime } from "@/lib/utils";
 import { isServiceTemplate } from "@/lib/product-types";
 import {
@@ -38,10 +39,13 @@ import {
   Plus,
   AlertTriangle,
   Check,
+  CheckCircle2,
   CreditCard,
   Crown,
+  History,
   Loader2,
   RefreshCw,
+  UserCheck,
 } from "lucide-react";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -287,6 +291,136 @@ const getOverlapRecords = (record, records) => {
 // COMPONENT
 // ============================================================
 
+/**
+ * Advisory staff-availability banner. Shows green when the slot is
+ * clear, amber when there are reasons the staff member is busy or
+ * unshifted (warn-and-allow — the caller chooses whether to save).
+ */
+function AvailabilityWarning({ availability, checking, compact = false }) {
+  if (checking) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        Checking staff availability…
+      </div>
+    );
+  }
+
+  if (!availability) return null;
+
+  if (availability.available) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+        Staff member is available at this time.
+      </div>
+    );
+  }
+
+  return (
+    <div className={`rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 ${compact ? "" : ""}`}>
+      <div className="flex items-center gap-2 font-medium">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+        Staff member may be unavailable
+      </div>
+
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        {(availability.reasons || []).map((reason) => (
+          <li key={reason}>{reason}</li>
+        ))}
+      </ul>
+
+      {!compact && (
+        <div className="mt-1 text-[11px] text-amber-700/80">
+          You can still save — this is a heads-up, not a block.
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Shared searchable customer picker used by the create + edit forms.
+ * The search itself is debounced in the parent (customerQuery /
+ * customerResults); this component is purely presentational.
+ */
+function CustomerPickerDialog({
+  open,
+  onOpenChange,
+  query,
+  onQueryChange,
+  results,
+  searching,
+  onSelect,
+  customerLabel = "customer",
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Select a customer</DialogTitle>
+
+          <DialogDescription>
+            Search the customer directory, or close this and type the
+            details of a new {customerLabel}.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Input
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Search by name or phone…"
+          autoFocus
+        />
+
+        <div className="max-h-72 space-y-2 overflow-y-auto">
+          {searching && (
+            <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Searching…
+            </div>
+          )}
+
+          {!searching &&
+            query.trim().length >= 2 &&
+            results.length === 0 && (
+              <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+                No matching customers. Close this and create a new one.
+              </div>
+            )}
+
+          {results.map((customer) => (
+            <button
+              key={customer.id}
+              type="button"
+              onClick={() => onSelect(customer)}
+              className="w-full rounded-lg border p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">
+                    {customer.name || "Unnamed customer"}
+                  </div>
+
+                  <div className="truncate text-xs text-muted-foreground">
+                    {customer.phone || "No phone"}
+                  </div>
+                </div>
+
+                {Number(customer.lifetimeSpend || 0) > 0 && (
+                  <div className="shrink-0 text-xs font-semibold">
+                    ₹{Number(customer.lifetimeSpend || 0).toLocaleString("en-IN")}
+                  </div>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function BusinessOrders() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -343,6 +477,38 @@ export default function BusinessOrders() {
     items: [],
   });
 
+  // ============================================================
+  // STAFF / CUSTOMER PICKER / HISTORY (phase upgrades)
+  // ============================================================
+
+  // Current logged-in user (role gates staff assignment).
+  const [me, setMe] = useState(null);
+
+  // Active staff list ({ id, name }) for assignment dropdowns.
+  const [staffList, setStaffList] = useState([]);
+
+  // Customer directory search (create + edit customer picker).
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerResults, setCustomerResults] = useState([]);
+  const [customerSearching, setCustomerSearching] = useState(false);
+  const [customerPickerFor, setCustomerPickerFor] = useState(null); // "create" | "edit"
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
+
+  // Selected staff member on the create form / detail draft.
+  const [createStaffId, setCreateStaffId] = useState("");
+  const [draftStaffId, setDraftStaffId] = useState("");
+
+  // Linked customer id (create form) + availability advisory.
+  const [createCustomerId, setCreateCustomerId] = useState(null);
+  const [draftCustomerId, setDraftCustomerId] = useState(null);
+  const [createAvailability, setCreateAvailability] = useState(null);
+  const [draftAvailability, setDraftAvailability] = useState(null);
+  const [availabilityChecking, setAvailabilityChecking] = useState(false);
+
+  // Detail-view activity timeline.
+  const [historyEvents, setHistoryEvents] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
   useEffect(() => {
     if (!selectedOrder) return;
 
@@ -357,6 +523,8 @@ export default function BusinessOrders() {
     setDraftPaymentType(selectedOrder.paymentType || "");
     setDraftPaymentAmount(Number(selectedOrder.paymentAmount || 0));
     setDraftPaymentStatus(selectedOrder.paymentStatus || "unpaid");
+    setDraftStaffId(selectedOrder.assignedStaffId || "");
+    setDraftCustomerId(selectedOrder.customerId || null);
     setDraftCustomer({
       name: customerData.name || "",
       phone: customerData.phone || "",
@@ -367,7 +535,46 @@ export default function BusinessOrders() {
     setDraftScheduledAt(
       selectedOrder.scheduledAt ? toLocalValue(selectedOrder.scheduledAt) : "",
     );
+    setDraftAvailability(null);
   }, [selectedOrder]);
+
+  // Load the order's activity timeline when the detail view opens.
+  useEffect(() => {
+    if (!selectedOrder) {
+      setHistoryEvents([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    setHistoryLoading(true);
+
+    const loadHistory = async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const res = await fetch(
+          `/api/business/orders/${selectedOrder.id}/events`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const data = await res.json();
+
+        if (!cancelled) setHistoryEvents(data.events || []);
+      } catch (error) {
+        console.error("Order history loading error:", error);
+        if (!cancelled) setHistoryEvents([]);
+      } finally {
+        if (!cancelled) setHistoryLoading(false);
+      }
+    };
+
+    loadHistory();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOrder?.id]);
 
   // Load the tenant's catalog once for the searchable item picker.
   useEffect(() => {
@@ -396,6 +603,187 @@ export default function BusinessOrders() {
 
     loadCatalog();
   }, []);
+
+  // Load current user (role gate) + active staff list for assignment.
+  useEffect(() => {
+    const token = localStorage.getItem("indocia-token");
+
+    const loadStaffContext = async () => {
+      try {
+        const [meRes, staffRes] = await Promise.all([
+          fetch("/api/business/me", {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch("/api/business/staff", {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+
+        const meData = await meRes.json();
+
+        if (meRes.ok && meData.user) {
+          setMe(meData.user);
+        }
+
+        const staffData = await staffRes.json();
+
+        if (staffRes.ok) {
+          setStaffList(
+            Array.isArray(staffData.staff)
+              ? staffData.staff.map((member) => ({
+                  id: member.id,
+                  name: member.name,
+                }))
+              : [],
+          );
+        }
+      } catch (error) {
+        console.error("Staff context loading error:", error);
+      }
+    };
+
+    loadStaffContext();
+  }, []);
+
+  // Only owners / managers / super admins can assign staff.
+  const canAssignStaff = ["owner", "manager", "super_admin"].includes(me?.role);
+
+  const staffNameById = (staffId) => {
+    return staffList.find((member) => member.id === staffId)?.name || null;
+  };
+
+  // Debounced customer directory search (used by create + edit pickers).
+  useEffect(() => {
+    if (!customerPickerOpen || String(customerQuery).trim().length < 2) {
+      setCustomerResults([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    setCustomerSearching(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const res = await fetch(
+          `/api/business/customers?q=${encodeURIComponent(customerQuery.trim())}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const data = await res.json();
+
+        if (!cancelled) setCustomerResults(data.customers || []);
+      } catch (error) {
+        console.error("Customer search error:", error);
+        if (!cancelled) setCustomerResults([]);
+      } finally {
+        if (!cancelled) setCustomerSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [customerQuery, customerPickerOpen]);
+
+  // Advisory staff-availability check for the CREATE form.
+  useEffect(() => {
+    if (!createStaffId || !createForm.scheduledAt) {
+      setCreateAvailability(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    setAvailabilityChecking(true);
+
+    const check = async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const from = fromLocalValue(createForm.scheduledAt);
+
+        const start = new Date(from);
+
+        const end = new Date(start.getTime() + 60 * 60 * 1000);
+
+        const res = await fetch(
+          `/api/business/staff/availability?staffId=${encodeURIComponent(
+            createStaffId,
+          )}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(
+            fromLocalValue(end),
+          )}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const data = await res.json();
+
+        if (!cancelled) setCreateAvailability(data);
+      } catch (error) {
+        console.error("Availability check error:", error);
+        if (!cancelled) setCreateAvailability(null);
+      } finally {
+        if (!cancelled) setAvailabilityChecking(false);
+      }
+    };
+
+    check();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [createStaffId, createForm.scheduledAt]);
+
+  // Advisory staff-availability check for the DETAIL draft (reschedule / reassign).
+  useEffect(() => {
+    if (!draftStaffId || !draftScheduledAt) {
+      setDraftAvailability(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    setAvailabilityChecking(true);
+
+    const check = async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const from = fromLocalValue(draftScheduledAt);
+
+        const start = new Date(from);
+
+        const end = new Date(start.getTime() + 60 * 60 * 1000);
+
+        const res = await fetch(
+          `/api/business/staff/availability?staffId=${encodeURIComponent(
+            draftStaffId,
+          )}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(
+            fromLocalValue(end),
+          )}&orderId=${encodeURIComponent(selectedOrder?.id || "")}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const data = await res.json();
+
+        if (!cancelled) setDraftAvailability(data);
+      } catch (error) {
+        console.error("Availability check error:", error);
+        if (!cancelled) setDraftAvailability(null);
+      } finally {
+        if (!cancelled) setAvailabilityChecking(false);
+      }
+    };
+
+    check();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftStaffId, draftScheduledAt, selectedOrder?.id]);
 
   const updateDraftItem = (index, key, value) => {
     setDraftItems((prev) =>
@@ -450,6 +838,8 @@ export default function BusinessOrders() {
           paymentType: draftPaymentType,
           paymentAmount: Number(draftPaymentAmount) || 0,
           paymentStatus: draftPaymentStatus,
+          // Only owners/managers may assign or clear staff.
+          ...(canAssignStaff ? { assignedStaffId: draftStaffId || null } : {}),
         }),
       });
 
@@ -499,6 +889,8 @@ export default function BusinessOrders() {
   // LOAD ORDERS
   // ============================================================
 
+  const outletId = useOutletStore((s) => s.outletId);
+
   const loadOrders = useCallback(
     async (showLoader = true) => {
       try {
@@ -510,11 +902,18 @@ export default function BusinessOrders() {
 
         const token = localStorage.getItem("indocia-token");
 
-        const res = await fetch("/api/business/orders", {
-          headers: {
-            Authorization: `Bearer ${token}`,
+        const res = await fetch(
+          `/api/business/orders${
+            outletId && outletId !== "all"
+              ? `?outletId=${encodeURIComponent(outletId)}`
+              : ""
+          }`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
           },
-        });
+        );
 
         const data = await res.json();
 
@@ -532,7 +931,7 @@ export default function BusinessOrders() {
         setRefreshing(false);
       }
     },
-    [],
+    [outletId],
   );
 
   useEffect(() => {
@@ -637,7 +1036,48 @@ export default function BusinessOrders() {
       items: [],
     });
 
+    setCreateCustomerId(null);
+    setCreateStaffId("");
+    setCreateAvailability(null);
+    setCustomerQuery("");
+    setCustomerResults([]);
+
     setCreateOpen(true);
+  };
+
+  /**
+   * Handle a customer selected from the directory picker — either on
+   * the create form or the detail view. Fills the name/phone fields
+   * and keeps the linked customer id so the record is stored against
+   * the directory entry.
+   */
+  const applyCustomerPick = (customer) => {
+    if (!customer) return;
+
+    if (customerPickerFor === "create") {
+      setCreateForm((prev) => ({
+        ...prev,
+        customer: {
+          name: customer.name || "",
+          phone: customer.phone || "",
+          address: "",
+        },
+      }));
+      setCreateCustomerId(customer.id);
+    } else {
+      setDraftCustomer((prev) => ({
+        ...prev,
+        name: customer.name || "",
+        phone: customer.phone || "",
+        address: "",
+      }));
+      setDraftCustomerId(customer.id);
+      setDraftAvailability(null);
+    }
+
+    setCustomerPickerOpen(false);
+    setCustomerQuery("");
+    setCustomerResults([]);
   };
 
   const updateCreateItem = (index, key, value) => {
@@ -681,6 +1121,13 @@ export default function BusinessOrders() {
       return;
     }
 
+    const bookingModes = ["booking", "appointment", "reservation"];
+
+    if (bookingModes.includes(createForm.mode) && !createForm.scheduledAt) {
+      toast.error("Schedule time is required for bookings");
+      return;
+    }
+
     try {
       setCreating(true);
 
@@ -698,6 +1145,9 @@ export default function BusinessOrders() {
             phone: String(createForm.customer.phone || "").trim(),
             address: String(createForm.customer.address || "").trim(),
           },
+          ...(createCustomerId
+            ? { customerId: createCustomerId }
+            : {}),
           mode: createForm.mode || "pickup",
           scheduledAt: fromLocalValue(createForm.scheduledAt),
           notes: createForm.notes,
@@ -707,6 +1157,9 @@ export default function BusinessOrders() {
             qty: Math.max(1, Number(item.qty) || 1),
             unitPrice: Math.max(0, Number(item.unitPrice) || 0),
           })),
+          ...(canAssignStaff && createStaffId
+            ? { assignedStaffId: createStaffId }
+            : {}),
         }),
       });
 
@@ -718,7 +1171,11 @@ export default function BusinessOrders() {
 
       setCreateOpen(false);
       toast.success(
-        recordCaps.isService ? "Appointment created" : "Order created",
+        createForm.mode === "booking"
+          ? "Booking created"
+          : recordCaps.isService
+            ? "Appointment created"
+            : "Order created",
       );
 
       // Refresh the list and open the newly created record.
@@ -970,14 +1427,53 @@ export default function BusinessOrders() {
               Customer
             </h2>
 
-            <Badge>
-              {type === "booking"
-                ? isSalon
-                  ? "Appointment"
-                  : "Booking"
-                : "Order"}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setCustomerPickerFor("edit");
+                  setCustomerPickerOpen(true);
+                }}
+              >
+                <User className="mr-1.5 h-3.5 w-3.5" />
+                {draftCustomerId ? "Change link" : "Link existing"}
+              </Button>
+
+              <Badge>
+                {type === "booking"
+                  ? isSalon
+                    ? "Appointment"
+                    : "Booking"
+                  : "Order"}
+              </Badge>
+            </div>
           </div>
+
+          {draftCustomerId && (
+            <div className="mb-4 flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+
+              <span className="min-w-0 flex-1">
+                Linked to a customer directory record
+                {draftCustomer.name ? (
+                  <>
+                    {" "}
+                    — <span className="font-medium">{draftCustomer.name}</span>
+                  </>
+                ) : null}
+              </span>
+
+              <button
+                type="button"
+                className="shrink-0 text-muted-foreground hover:text-destructive"
+                onClick={() => setDraftCustomerId(null)}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -1142,6 +1638,111 @@ export default function BusinessOrders() {
               </div>
             )}
           </div>
+        </Card>
+
+        {/* ASSIGNED STAFF (bookings / appointments) */}
+
+        {type === "booking" && (
+          <Card className="p-5">
+            <h2 className="mb-4 flex items-center gap-2 font-semibold">
+              <UserCheck className="h-4 w-4" />
+              Assigned staff
+            </h2>
+
+            {canAssignStaff ? (
+              <>
+                {staffList.length > 0 ? (
+                  <>
+                    <select
+                      value={draftStaffId}
+                      onChange={(e) => setDraftStaffId(e.target.value)}
+                      className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      <option value="">Unassigned</option>
+
+                      {staffList.map((member) => (
+                        <option key={member.id} value={member.id}>
+                          {member.name}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No active staff members on this team yet.
+                  </p>
+                )}
+
+                <div className="mt-2">
+                  <AvailabilityWarning
+                    availability={draftAvailability}
+                    checking={availabilityChecking}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-1 text-sm">
+                <div className="font-medium">
+                  {draftStaffId && staffNameById(draftStaffId)
+                    ? staffNameById(draftStaffId)
+                    : "Unassigned"}
+                </div>
+
+                {draftStaffId && (
+                  <div className="text-xs text-muted-foreground">
+                    Only the owner or a manager can change staff assignment.
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* HISTORY / ACTIVITY TIMELINE */}
+
+        <Card className="p-5">
+          <h2 className="mb-4 flex items-center gap-2 font-semibold">
+            <History className="h-4 w-4" />
+            Activity history
+          </h2>
+
+          {historyLoading ? (
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading history…
+            </div>
+          ) : historyEvents.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No activity recorded for this record yet.
+            </p>
+          ) : (
+            <ol className="relative ml-2 space-y-5 border-l border-border pl-5">
+              {historyEvents.map((event) => (
+                <li key={event.id} className="relative">
+                  <span
+                    className={[
+                      "absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-background",
+                      event.eventType === "created"
+                        ? "bg-primary"
+                        : event.eventType === "status_changed"
+                          ? "bg-emerald-500"
+                          : event.eventType === "payment_changed"
+                            ? "bg-amber-400"
+                            : "bg-muted-foreground/50",
+                    ].join(" ")}
+                  />
+
+                  <div className="text-sm font-medium">{event.summary}</div>
+
+                  <div className="text-xs text-muted-foreground">
+                    {event.changedByName || "System"}
+                    {event.changedByName ? " · " : " · "}
+                    {event.createdAt ? formatDateTime(event.createdAt) : ""}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </Card>
 
         {/* OVERLAP WARNING */}
@@ -1453,6 +2054,21 @@ export default function BusinessOrders() {
           title={`Add ${isSalon ? "service" : "product"}`}
           onSelect={addDraftItemFromCatalog}
         />
+
+        {/* CUSTOMER DIRECTORY PICKER (edit view) */}
+
+        <CustomerPickerDialog
+          open={customerPickerOpen && customerPickerFor === "edit"}
+          onOpenChange={(next) => {
+            setCustomerPickerOpen(next);
+            if (!next) setCustomerPickerFor(null);
+          }}
+          query={customerQuery}
+          onQueryChange={setCustomerQuery}
+          results={customerResults}
+          searching={customerSearching}
+          onSelect={applyCustomerPick}
+        />
       </div>
     );
   }
@@ -1761,6 +2377,14 @@ export default function BusinessOrders() {
                             {customer.phone || "No phone number"}
                           </div>
 
+                          {record.assignedStaffId &&
+                            staffNameById(record.assignedStaffId) && (
+                              <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                                <UserCheck className="h-3 w-3" />
+                                {staffNameById(record.assignedStaffId)}
+                              </div>
+                            )}
+
                           {Array.isArray(record.items) &&
                             record.items.length > 0 && (
                               <div className="mt-3 space-y-1">
@@ -1992,6 +2616,13 @@ export default function BusinessOrders() {
                       <div className="text-xs text-muted-foreground">
                         {customer.phone || "No phone number"}
                       </div>
+
+                      {o.assignedStaffId && staffNameById(o.assignedStaffId) && (
+                        <div className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                          <UserCheck className="h-3 w-3" />
+                          {staffNameById(o.assignedStaffId)}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
@@ -2090,11 +2721,19 @@ export default function BusinessOrders() {
         <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {recordCaps.isService ? "New appointment" : "New order"}
+              {createForm.mode === "booking"
+                ? "New booking"
+                : recordCaps.isService
+                  ? "New appointment"
+                  : "New order"}
             </DialogTitle>
 
             <DialogDescription>
-              Record an offline {recordCaps.isService ? "appointment" : "order"}{" "}
+              Record an offline {createForm.mode === "booking"
+                ? "booking"
+                : recordCaps.isService
+                  ? "appointment"
+                  : "order"}{" "}
               with your customer.
             </DialogDescription>
           </DialogHeader>
@@ -2102,36 +2741,86 @@ export default function BusinessOrders() {
           <div className="space-y-4">
             {/* CUSTOMER */}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <div className="mb-1 text-xs text-muted-foreground">Name *</div>
+            <div className="rounded-lg border bg-muted/10 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="text-xs font-medium text-muted-foreground">
+                  Customer
+                </div>
 
-                <Input
-                  value={createForm.customer.name}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({
-                      ...prev,
-                      customer: { ...prev.customer, name: e.target.value },
-                    }))
-                  }
-                  placeholder="Customer name"
-                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setCustomerPickerFor("create");
+                    setCustomerPickerOpen(true);
+                  }}
+                >
+                  <User className="mr-1.5 h-3.5 w-3.5" />
+                  Link existing
+                </Button>
               </div>
 
-              <div>
-                <div className="mb-1 text-xs text-muted-foreground">Phone</div>
+              {createCustomerId && (
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span className="truncate font-medium">
+                      Linked to {createForm.customer.name}
+                    </span>
+                  </span>
 
-                <Input
-                  value={createForm.customer.phone}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({
-                      ...prev,
-                      customer: { ...prev.customer, phone: e.target.value },
-                    }))
-                  }
-                  placeholder="Mobile number"
-                />
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => setCreateCustomerId(null)}
+                    aria-label="Unlink customer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <div className="mb-1 text-xs text-muted-foreground">
+                    Name {createCustomerId ? "" : "*"}
+                  </div>
+
+                  <Input
+                    value={createForm.customer.name}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        customer: { ...prev.customer, name: e.target.value },
+                      }))
+                    }
+                    placeholder="Customer name"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-1 text-xs text-muted-foreground">Phone</div>
+
+                  <Input
+                    value={createForm.customer.phone}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        customer: { ...prev.customer, phone: e.target.value },
+                      }))
+                    }
+                    placeholder="Mobile number"
+                  />
+                </div>
               </div>
+
+              {!createCustomerId && (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Entering a phone number that already exists in the directory
+                  will link this record to that customer automatically.
+                </p>
+              )}
             </div>
 
             {/* MODE + SCHEDULE */}
@@ -2155,6 +2844,7 @@ export default function BusinessOrders() {
                       ["pickup", "Pickup"],
                       ["delivery", "Delivery"],
                       ["dine-in", "Dine-in"],
+                      ...(recordCaps.hasBookings ? [["booking", "Booking"]] : []),
                     ].map(([value, label]) => (
                       <option key={value} value={value}>
                         {label}
@@ -2165,7 +2855,7 @@ export default function BusinessOrders() {
 
                 <div>
                   <div className="mb-1 text-xs text-muted-foreground">
-                    Schedule (optional)
+                    {createForm.mode === "booking" ? "Schedule time *" : "Schedule (optional)"}
                   </div>
 
                   <input
@@ -2202,6 +2892,42 @@ export default function BusinessOrders() {
                 />
               </div>
             )}
+
+            {/* STAFF ASSIGNMENT (bookings / appointments only) */}
+
+            {canAssignStaff &&
+              staffList.length > 0 &&
+              ["booking", "appointment", "reservation"].includes(
+                createForm.mode,
+              ) && (
+                <div className="rounded-lg border bg-muted/10 p-3">
+                  <div className="mb-2 text-xs font-medium text-muted-foreground">
+                    Assigned staff
+                  </div>
+
+                  <select
+                    value={createStaffId}
+                    onChange={(e) => setCreateStaffId(e.target.value)}
+                    className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="">Unassigned</option>
+
+                    {staffList.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="mt-2">
+                    <AvailabilityWarning
+                      availability={createAvailability}
+                      checking={availabilityChecking}
+                      compact
+                    />
+                  </div>
+                </div>
+              )}
 
             {/* ITEMS */}
 
@@ -2327,9 +3053,11 @@ export default function BusinessOrders() {
 
               {creating
                 ? "Creating..."
-                : recordCaps.isService
-                  ? "Create appointment"
-                  : "Create order"}
+                : createForm.mode === "booking"
+                  ? "Create booking"
+                  : recordCaps.isService
+                    ? "Create appointment"
+                    : "Create order"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2344,6 +3072,21 @@ export default function BusinessOrders() {
         categories={catalogCategories}
         title={`Add ${recordCaps.isService ? "service" : "product"}`}
         onSelect={addCreateItemFromCatalog}
+      />
+
+      {/* CUSTOMER DIRECTORY PICKER (shared create/edit) */}
+
+      <CustomerPickerDialog
+        open={customerPickerOpen && customerPickerFor === "create"}
+        onOpenChange={(next) => {
+          setCustomerPickerOpen(next);
+          if (!next) setCustomerPickerFor(null);
+        }}
+        query={customerQuery}
+        onQueryChange={setCustomerQuery}
+        results={customerResults}
+        searching={customerSearching}
+        onSelect={applyCustomerPick}
       />
     </div>
   );

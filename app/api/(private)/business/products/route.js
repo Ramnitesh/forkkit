@@ -1,22 +1,25 @@
 import crypto from "crypto";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
-import { extractToken, verifyToken } from "@/lib/auth";
 
 import { json } from "@/api/_lib/helpers";
+import { requirePermission } from "@/api/_lib/auth";
+import { validateOutletForWrite } from "@/lib/outlets";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
 export async function GET(request) {
-  const user = verifyToken(extractToken(request));
+  const { user, error } = await requirePermission(request, "products", "read");
 
-  if (!user) {
-    return json({ error: "unauthorized" }, 401);
-  }
+  if (error) return error;
 
   try {
     await ensureSchema();
     const db = getDb();
+
+    const { searchParams } = new URL(request.url);
+
+    const outletFilter = searchParams.get("outletId") || null;
 
     const [productResult, categoryResult] = await Promise.all([
       db.query(
@@ -25,6 +28,7 @@ export async function GET(request) {
             id,
             "tenantId",
             "categoryId",
+            "outletId",
             name,
             description,
             images,
@@ -39,9 +43,10 @@ export async function GET(request) {
             addons
           FROM products
           WHERE "tenantId" = $1
+            AND ($2::text IS NULL OR "outletId" = $2::text OR "outletId" IS NULL)
           ORDER BY name
         `,
-        [user.tenantId],
+        [user.tenantId, outletFilter],
       ),
       db.query(
         `
@@ -51,6 +56,7 @@ export async function GET(request) {
             name,
             "orderIndex" AS "order",
             icon,
+            "outletId",
             "customVariants",
             "customAddons",
             "customFlags"
@@ -73,11 +79,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const user = verifyToken(extractToken(request));
+  const { user, error } = await requirePermission(request, "products", "create");
 
-  if (!user?.tenantId) {
-    return json({ error: "unauthorized" }, 401);
-  }
+  if (error) return error;
 
   try {
     await ensureSchema();
@@ -111,7 +115,9 @@ export async function POST(request) {
     }
 
     const discountPrice =
-      body.discountPrice === null || body.discountPrice === ""
+      body.discountPrice === null ||
+      body.discountPrice === undefined ||
+      body.discountPrice === ""
         ? null
         : Number(body.discountPrice);
 
@@ -127,6 +133,14 @@ export async function POST(request) {
       );
     }
 
+    const outletCheck = await validateOutletForWrite(user.tenantId, body.outletId);
+
+    if (!outletCheck.ok) {
+      return json({ error: outletCheck.error }, 400);
+    }
+
+    const outletId = outletCheck.outlet ? outletCheck.outlet.id : null;
+
     const productId = crypto.randomUUID();
     const result = await db.query(
       `
@@ -134,6 +148,7 @@ export async function POST(request) {
           id,
           "tenantId",
           "categoryId",
+          "outletId",
           name,
           description,
           images,
@@ -147,11 +162,12 @@ export async function POST(request) {
           variants,
           addons
         )
-        VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NULL, $9::jsonb, $10, $11, $12, $13::jsonb, $14::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb)
         RETURNING
           id,
           "tenantId",
           "categoryId",
+          "outletId",
           name,
           description,
           images,
@@ -169,6 +185,7 @@ export async function POST(request) {
         productId,
         user.tenantId,
         categoryId,
+        outletId,
         name,
         String(body.description || ""),
         jsonValue(Array.isArray(body.images) ? body.images : []),
