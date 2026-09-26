@@ -54,6 +54,9 @@ const ORDER_PROJECTION = `
     "membershipApplied",
     "membershipItems",
     "membershipEligibleAmount",
+    "membershipDiscount",
+    "membershipPlanId",
+    "membershipId",
     "createdAt"
   FROM orders
 `;
@@ -154,7 +157,7 @@ export async function PATCH(request, { params }) {
     // Keep the current delivery fee so the total stays consistent.
     const { rows: current } = await db.query(
       `
-        SELECT "deliveryFee", "tenantId"
+        SELECT "deliveryFee", "membershipDiscount", "tenantId"
         FROM orders
         WHERE id=$1 AND "tenantId"=$2
         LIMIT 1
@@ -167,7 +170,17 @@ export async function PATCH(request, { params }) {
     }
 
     const deliveryFee = Number(current[0].deliveryFee || 0);
-    const total = subtotal + deliveryFee;
+
+    /*
+     * The stored total always excludes the membership discount
+     * (checkout/booking/POS persist total = subtotal + deliveryFee −
+     * membershipDiscount), so an items edit must re-apply it here —
+     * otherwise "Amount to be paid" would inflate back to the full
+     * price while the discount row still shows.
+     */
+    const membershipDiscount = Number(current[0].membershipDiscount || 0);
+
+    const total = Math.max(0, subtotal + deliveryFee - membershipDiscount);
 
     setParts.push(`"items"=$${index++}::jsonb`);
     values.push(JSON.stringify(normalizedItems));
