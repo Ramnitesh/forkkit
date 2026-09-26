@@ -83,6 +83,8 @@ export async function GET(request, { params }) {
         subtotal: invoice.subtotal,
         deliveryFee: invoice.deliveryFee,
         discount: invoice.discount,
+        membershipDiscount: invoice.membershipDiscount,
+        membershipApplied: invoice.membershipApplied,
         total: invoice.total,
         mode: invoice.mode,
         issuedAt: invoice.issuedAt,

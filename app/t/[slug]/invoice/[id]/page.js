@@ -222,8 +222,22 @@ export default function CustomerInvoicePage() {
 
           {Number(invoice.discount) > 0 && (
             <div className="flex justify-between text-green-700">
-              <span>Discount</span>
+              <span>Final discount</span>
               <span>−{inr(invoice.discount)}</span>
+            </div>
+          )}
+
+          {Number(invoice.membershipDiscount) > 0 && (
+            <div className="flex justify-between text-green-700">
+              <span>Paid via membership amount</span>
+              <span>{inr(invoice.membershipDiscount)}</span>
+            </div>
+          )}
+
+          {invoice.membershipApplied === false && (
+            <div className="flex justify-between text-neutral-500">
+              <span>Membership not applied</span>
+              <span>—</span>
             </div>
           )}
 

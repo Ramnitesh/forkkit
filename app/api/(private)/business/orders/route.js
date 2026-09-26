@@ -9,6 +9,10 @@ import { getEffectiveTenantSubscription } from "@/lib/subscription";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
+import {
+  applyMembershipDiscount,
+} from "@/lib/membership";
+import { getTenantEnabledModules } from "@/lib/wallet";
 
 const ORDER_PROJECTION = `
   SELECT
@@ -33,6 +37,12 @@ const ORDER_PROJECTION = `
     "paymentStatus",
     "assignedStaffId",
     "resourceId",
+    "membershipDiscount",
+    "membershipPlanId",
+    "membershipId",
+    "membershipApplied",
+    "membershipItems",
+    "membershipEligibleAmount",
     "createdAt"
   FROM orders
 `;
@@ -84,6 +94,15 @@ export async function GET(request) {
           "paymentStatus",
           "assignedStaffId",
           "resourceId",
+          "membershipDiscount",
+          "membershipPlanId",
+          "membershipId",
+          "membershipApplied",
+          "membershipItems",
+          "membershipEligibleAmount",
+          "walletApplied",
+          "pointsRedeemed",
+          "discount",
           "createdAt"
         FROM orders
         WHERE "tenantId" = $1
@@ -268,7 +287,65 @@ export async function POST(request) {
         ? Number(tenant.deliveryFee || 0)
         : 0;
 
-    const total = subtotal + deliveryFee;
+    let total = subtotal + deliveryFee;
+
+    /* -------------------------------------------------------
+       MEMBERSHIP DISCOUNT
+       A directory customer with an active membership gets their
+       plan discount applied to eligible items (scope + remaining
+       share balance respected for shared runs). The usage is
+       recorded against their membership run below.
+    ------------------------------------------------------- */
+
+    let membershipApplied = null;
+
+    let membershipDiscount = 0;
+
+    let membershipPlanId = null;
+
+    let membershipRunId = null;
+
+    let membershipItems = [];
+
+    let membershipEligibleAmount = 0;
+
+    if (customerId && total > 0) {
+      const modules = await getTenantEnabledModules(user.tenantId);
+
+      if (modules.includes("membership")) {
+        /*
+         * The counter toggle decides whether to deduct from the
+         * member's balance (applyMembership). Scope + shared-run
+         * cap respected; declined memberships are still tagged so
+         * the payment details can show "Membership not applied".
+         */
+        const result = await applyMembershipDiscount({
+          tenantId: user.tenantId,
+          customerId,
+          items: items.map((item) => ({
+            productId: String(item.productId || ""),
+            name: item.name,
+            qty: item.qty,
+            unitPrice: Number(item.unitPrice || 0),
+          })),
+          applyMembership: body.applyMembership === true,
+        });
+
+        membershipApplied = result.membershipApplied;
+
+        membershipDiscount = result.membershipDiscount;
+
+        membershipPlanId = result.membershipPlanId;
+
+        membershipRunId = result.membershipId;
+
+        membershipItems = result.membershipItems;
+
+        membershipEligibleAmount = result.membershipEligibleAmount;
+
+        total = Math.max(0, total - membershipDiscount);
+      }
+    }
 
     const scheduledAt =
       body.scheduledAt === null || String(body.scheduledAt || "").trim() === ""
@@ -323,9 +400,15 @@ export async function POST(request) {
           total,
           status,
           "assignedStaffId",
+          "membershipDiscount",
+          "membershipPlanId",
+          "membershipId",
+          "membershipApplied",
+          "membershipItems",
+          "membershipEligibleAmount",
           "createdAt"
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
       `,
       [
         orderId,
@@ -345,6 +428,12 @@ export async function POST(request) {
         total,
         status,
         assignedStaffId,
+        membershipDiscount,
+        membershipPlanId,
+        membershipRunId,
+        membershipApplied,
+        jsonValue(membershipItems),
+        membershipEligibleAmount,
         new Date().toISOString(),
       ],
     );
@@ -357,12 +446,18 @@ export async function POST(request) {
       [orderId, user.tenantId],
     );
 
+    /*
+     * Membership usage is NOT recorded here — the discounted amount is
+     * consumed from the member's balance only when the order is marked
+     * completed (see business/orders/[id] PATCH).
+     */
+
     // Record the create event (best-effort, never blocks the response).
     await logOrderEvent({
       tenantId: user.tenantId,
       orderId,
       eventType: "created",
-      summary: `Record created (${mode})${assignedStaffId ? " — staff assigned" : ""}`,
+      summary: `Record created (${mode})${assignedStaffId ? " — staff assigned" : ""}${membershipDiscount > 0 ? ` — membership discount ₹${membershipDiscount}` : ""}`,
       detail: {
         mode,
         items: items.length,
@@ -370,6 +465,9 @@ export async function POST(request) {
         scheduledAt: scheduledAt || null,
         customerId: customerId || null,
         assignedStaffId: assignedStaffId || null,
+        membershipDiscount: membershipDiscount || null,
+        membershipApplied: membershipApplied ?? null,
+        membershipPlanId: membershipPlanId || null,
       },
       user,
     });

@@ -505,6 +505,15 @@ export default function BusinessOrders() {
   const [draftAvailability, setDraftAvailability] = useState(null);
   const [availabilityChecking, setAvailabilityChecking] = useState(false);
 
+  /*
+   * POS membership consent — opt-in off by default. When a linked
+   * directory customer has an active membership, the owner may choose
+   * to deduct the discount from the member's balance.
+   */
+  const [useCreateMembership, setUseCreateMembership] = useState(false);
+  const [createCustomerMembership, setCreateCustomerMembership] =
+    useState(null);
+
   // Detail-view activity timeline.
   const [historyEvents, setHistoryEvents] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -1037,6 +1046,8 @@ export default function BusinessOrders() {
     });
 
     setCreateCustomerId(null);
+    setCreateCustomerMembership(null);
+    setUseCreateMembership(false);
     setCreateStaffId("");
     setCreateAvailability(null);
     setCustomerQuery("");
@@ -1064,6 +1075,22 @@ export default function BusinessOrders() {
         },
       }));
       setCreateCustomerId(customer.id);
+      setUseCreateMembership(false);
+
+      /*
+       * Load the linked customer's active membership so the POS counter
+       * can offer the "Apply membership discount" toggle.
+       */
+      const token = localStorage.getItem("indocia-token");
+
+      fetch(`/api/business/membership?customerId=${encodeURIComponent(customer.id)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          setCreateCustomerMembership(data?.membership || null);
+        })
+        .catch(() => setCreateCustomerMembership(null));
     } else {
       setDraftCustomer((prev) => ({
         ...prev,
@@ -1148,6 +1175,7 @@ export default function BusinessOrders() {
           ...(createCustomerId
             ? { customerId: createCustomerId }
             : {}),
+          ...(createCustomerId ? { applyMembership: useCreateMembership } : {}),
           mode: createForm.mode || "pickup",
           scheduledAt: fromLocalValue(createForm.scheduledAt),
           notes: createForm.notes,
@@ -1393,6 +1421,18 @@ export default function BusinessOrders() {
     const showDeliveryFee = supportsDelivery(tenantTemplate);
     const draftTotal =
       draftSubtotal + (showDeliveryFee ? Number(o.deliveryFee || 0) : 0);
+
+    const membershipDiscount = Number(o.membershipDiscount || 0);
+    const pointsDiscount = Number(o.discount || 0);
+    const walletPaid = Number(o.walletApplied || 0);
+    const hasFinalDiscount = membershipDiscount > 0 || pointsDiscount > 0;
+
+    /* Stored total already excludes the discounts — that's the
+       amount the customer actually has to pay. When nothing was
+       discounted the recomputed draftTotal matches it. */
+    const amountDue = hasFinalDiscount
+      ? Math.max(0, Number(o.total || 0))
+      : Math.max(0, draftTotal);
 
     return (
       <div className="space-y-6">
@@ -1954,9 +1994,39 @@ export default function BusinessOrders() {
               </div>
             )}
 
+            {membershipDiscount > 0 && (
+              <div className="flex justify-between text-green-700">
+                <span>
+                  Membership discount
+                  {(o.membershipItems || []).length > 0 && (
+                    <span className="block pt-0.5 text-xs font-normal text-muted-foreground">
+                      {(o.membershipItems || []).length} eligible item
+                      {(o.membershipItems || []).length !== 1 ? "s" : ""}:{" "}
+                      {o.membershipItems
+                        .map(
+                          (mi) =>
+                            `${mi.name || "Item"}${
+                              Number(mi.qty) > 1 ? ` ×${mi.qty}` : ""
+                            }`,
+                        )
+                        .join(", ")}
+                    </span>
+                  )}
+                </span>
+                <span>−{inr(membershipDiscount)}</span>
+              </div>
+            )}
+
+            {pointsDiscount > 0 && (
+              <div className="flex justify-between text-green-700">
+                <span>Points discount</span>
+                <span>−{inr(pointsDiscount)}</span>
+              </div>
+            )}
+
             <div className="flex justify-between border-t pt-3 text-lg font-bold">
-              <span>Total</span>
-              <span>{inr(draftTotal)}</span>
+              <span>{hasFinalDiscount ? "Amount to be paid" : "Total"}</span>
+              <span>{inr(amountDue)}</span>
             </div>
           </div>
         </Card>
@@ -1968,6 +2038,47 @@ export default function BusinessOrders() {
             <CreditCard className="h-4 w-4" />
             Payment details
           </h2>
+
+          {(membershipDiscount > 0 ||
+            walletPaid > 0 ||
+            pointsDiscount > 0 ||
+            o.membershipApplied === false) && (
+            <div className="mb-4 space-y-1.5 rounded-lg bg-muted p-3 text-sm">
+              {membershipDiscount > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Paid via membership amount
+                  </span>
+                  <span className="font-semibold text-green-700">
+                    {inr(membershipDiscount)}
+                  </span>
+                </div>
+              )}
+
+              {o.membershipApplied === false && membershipDiscount <= 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Membership not applied
+                  </span>
+                  <span className="font-semibold">—</span>
+                </div>
+              )}
+
+              {walletPaid > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Paid from wallet</span>
+                  <span className="font-semibold">{inr(walletPaid)}</span>
+                </div>
+              )}
+
+              {pointsDiscount > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Paid via points</span>
+                  <span className="font-semibold">{inr(pointsDiscount)}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
@@ -2773,11 +2884,60 @@ export default function BusinessOrders() {
                   <button
                     type="button"
                     className="text-muted-foreground hover:text-destructive"
-                    onClick={() => setCreateCustomerId(null)}
+                    onClick={() => {
+                      setCreateCustomerId(null);
+                      setCreateCustomerMembership(null);
+                      setUseCreateMembership(false);
+                    }}
                     aria-label="Unlink customer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
+                </div>
+              )}
+
+              {/* POS MEMBERSHIP CONSENT (opt-in off by default) */}
+              {createCustomerMembership && (
+                <div className="mb-2 rounded-md border bg-neutral-50 px-2.5 py-2">
+                  <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={useCreateMembership}
+                        onChange={(e) => setUseCreateMembership(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-green-600"
+                      />
+                      Apply membership discount
+                    </span>
+
+                    <span className="font-bold text-green-700">
+                      −
+                      {inr(
+                        Math.min(
+                          Math.round(
+                            (Number(
+                              createCustomerMembership.discountPercent || 0,
+                            ) /
+                              100) *
+                              createForm.items.reduce(
+                                (sum, it) =>
+                                  sum +
+                                  (Number(it.unitPrice) || 0) *
+                                    (Number(it.qty) || 1),
+                                0,
+                              ),
+                          ),
+                          Number(createCustomerMembership.remaining || 0),
+                        ),
+                      )}
+                    </span>
+                  </label>
+
+                  <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                    👑 {createCustomerMembership.planName || "Membership"} ·{" "}
+                    {inr(createCustomerMembership.remaining)} balance left · the
+                    discount is deducted when the record is completed.
+                  </p>
                 </div>
               )}
 

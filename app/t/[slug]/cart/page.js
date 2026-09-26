@@ -734,6 +734,13 @@ export default function CartPage() {
   const [wallet, setWallet] = useState(null);
   const [useWallet, setUseWallet] = useState(false);
   const [usePoints, setUsePoints] = useState(false);
+  const [useMembership, setUseMembership] = useState(false);
+
+  /*
+   * Active membership (display estimate only — the server re-computes
+   * the scope-aware amount and its eligible items at checkout).
+   */
+  const [myMembership, setMyMembership] = useState(null);
 
   const isSalon = tenant?.template === "salon";
 
@@ -836,6 +843,18 @@ export default function CartPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.wallet) setWallet(data.wallet);
+      })
+      .catch(() => {});
+
+    /*
+     * Load the active membership for the display-only discount line.
+     */
+    fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
+      headers: { Authorization: `Bearer ${stored.token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.myMembership) setMyMembership(data.myMembership);
       })
       .catch(() => {});
   }, [slug]);
@@ -1262,6 +1281,34 @@ export default function CartPage() {
   const total = subtotal + deliveryFee;
 
   /*
+   * Membership discount (display only — the server re-computes the
+   * scope-aware discount and enforces the per-share cap at checkout).
+   * Estimate: plan percentage on the subtotal, capped at the member's
+   * remaining balance.
+   */
+  const membershipDiscount =
+    customerAuth &&
+    myMembership &&
+    Number(myMembership.remaining || 0) > 0
+      ? Math.min(
+          Math.round(
+            (Number(myMembership.discountPercent || 0) / 100) * subtotal,
+          ),
+          Number(myMembership.remaining || 0),
+        )
+      : 0;
+
+  /*
+   * Membership is opt-in (mirroring the wallet/points toggles): the
+   * discount only enters the totals when the member ticks the box.
+   * The server re-checks eligibility (scope) authoritatively.
+   */
+  const totalAfterMembership = Math.max(
+    0,
+    total - (useMembership ? membershipDiscount : 0),
+  );
+
+  /*
    * Points + wallet math (display only — the server re-computes and
    * enforces everything authoritatively at checkout).
    */
@@ -1269,16 +1316,22 @@ export default function CartPage() {
     usePoints && wallet
       ? Math.min(
           Number(wallet.points || 0) * Number(wallet.pointValue || 1),
-          total,
+          totalAfterMembership,
         )
       : 0;
 
   const walletApplied =
     useWallet && wallet
-      ? Math.min(Number(wallet.balance || 0), Math.max(0, total - pointsValue))
+      ? Math.min(
+          Number(wallet.balance || 0),
+          Math.max(0, totalAfterMembership - pointsValue),
+        )
       : 0;
 
-  const payable = Math.max(0, total - pointsValue - walletApplied);
+  const payable = Math.max(
+    0,
+    totalAfterMembership - pointsValue - walletApplied,
+  );
 
   const belowMin =
     tenant &&
@@ -1347,6 +1400,8 @@ export default function CartPage() {
                 pointsRedeemed: usePoints ? Number(wallet?.points || 0) : 0,
               }
             : {}),
+
+          ...(customerAuth?.token ? { applyMembership: useMembership } : {}),
 
           customer: {
             name: form.name,
@@ -1838,11 +1893,47 @@ export default function CartPage() {
                     </div>
                   )}
 
+                  {useMembership && membershipDiscount > 0 && (
+                    <div className="flex justify-between text-sm font-semibold text-green-700">
+                      <span>Membership discount</span>
+
+                      <span>−{inr(membershipDiscount)}</span>
+                    </div>
+                  )}
+
                   <div className="flex justify-between border-t pt-2 text-base font-bold">
                     <span>Total</span>
 
-                    <span>{inr(total)}</span>
+                    <span>{inr(totalAfterMembership)}</span>
                   </div>
+
+                  {/* MEMBERSHIP (opt-in) — logged-in members with balance left */}
+                  {customerAuth && myMembership && Number(myMembership.remaining || 0) > 0 && (
+                    <div className="mt-3 rounded-xl border bg-neutral-50 p-3">
+                      <label className="flex cursor-pointer items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={useMembership}
+                            onChange={(e) => setUseMembership(e.target.checked)}
+                            className="h-4 w-4 accent-green-600"
+                          />
+                          Use membership discount
+                        </span>
+
+                        <span className="text-sm font-bold text-green-700">
+                          −{inr(membershipDiscount)}
+                        </span>
+                      </label>
+
+                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                        👑 {myMembership.planName || "Membership"} ·{" "}
+                        {inr(myMembership.remaining)} balance left · up to{" "}
+                        {inr(membershipDiscount)} off eligible items. It is
+                        deducted only when the order is completed.
+                      </p>
+                    </div>
+                  )}
 
                   {/* WALLET + POINTS (logged-in customers on wallet plans) */}
                   {customerAuth && wallet && (Number(wallet.balance) > 0 || Number(wallet.points) > 0) && (

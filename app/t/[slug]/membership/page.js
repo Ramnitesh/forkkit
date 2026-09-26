@@ -43,6 +43,9 @@ export default function StorefrontMembershipPage() {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState("");
+  const [showTopup, setShowTopup] = useState(false);
+  const [topupAmount, setTopupAmount] = useState("");
+  const [topping, setTopping] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -115,6 +118,58 @@ export default function StorefrontMembershipPage() {
     }
   }
 
+  async function contribute(event) {
+    event.preventDefault();
+
+    const amount = Math.max(0, Number(topupAmount || 0));
+
+    if (!amount) {
+      toast.error("Enter an amount");
+      return;
+    }
+
+    setTopping(true);
+
+    try {
+      const res = await fetch(
+        `/api/tenant/${encodeURIComponent(slug)}/membership`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            action: "contribute",
+            membershipId: data.myMembership.id,
+            amount,
+          }),
+        },
+      );
+
+      const result = await res.json();
+
+      if (!res.ok) throw new Error(result.error || "Unable to add contribution");
+
+      toast.success("Contribution added! 🎉");
+
+      setShowTopup(false);
+
+      setTopupAmount("");
+
+      const refreshed = await fetch(
+        `/api/tenant/${encodeURIComponent(slug)}/membership`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      setData(await refreshed.json());
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setTopping(false);
+    }
+  }
+
   const primary = tenant?.primaryColor || "#111827";
 
   return (
@@ -180,6 +235,23 @@ export default function StorefrontMembershipPage() {
                     {data.myMembership.usesRemaining === 1 ? "" : "s"}{" "}
                     remaining
                   </p>
+                )}
+
+                {data.myMembership.isShared && (
+                  <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-amber-100 px-3 py-2">
+                    <p className="text-xs text-amber-800">
+                      Shared membership · contributed{" "}
+                      <b>{inr(data.myMembership.contributed)}</b> · remaining{" "}
+                      <b>{inr(data.myMembership.remaining)}</b>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowTopup(true)}
+                      className="shrink-0 text-xs font-bold text-amber-900 underline underline-offset-2"
+                    >
+                      Top up
+                    </button>
+                  </div>
                 )}
 
                 {Array.isArray(data.myMembership.benefits) &&
@@ -332,6 +404,59 @@ export default function StorefrontMembershipPage() {
           </>
         )}
       </div>
+
+      {/* Top up share dialog */}
+      {showTopup && data.myMembership?.isShared && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-neutral-900">
+              Top up your share
+            </h2>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              Adds to your {data.myMembership.planName} contribution. Paid from
+              your wallet balance.
+            </p>
+            <form onSubmit={contribute} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-neutral-700">
+                  Amount ₹ *
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  autoFocus
+                  value={topupAmount}
+                  onChange={(e) => setTopupAmount(e.target.value)}
+                  placeholder="1000"
+                  required
+                  className="w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm outline-none focus:border-neutral-900"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTopup(false)}
+                  className="rounded-xl px-4 py-2.5 text-sm font-semibold text-neutral-600 hover:bg-neutral-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={topping}
+                  className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                  style={{ backgroundColor: primary }}
+                >
+                  {topping ? (
+                    <Loader2 size={16} className="mx-auto animate-spin" />
+                  ) : (
+                    "Add contribution"
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

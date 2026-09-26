@@ -14,10 +14,7 @@ import {
   getTenantEnabledModules,
 } from "@/lib/wallet";
 import { ensureCustomerRecord } from "@/lib/customers";
-import {
-  computeScopedMembershipDiscount,
-  recordMembershipUsage,
-} from "@/lib/membership";
+import { applyMembershipDiscount } from "@/lib/membership";
 
 /** POST /api/checkout — customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -36,6 +33,7 @@ export async function POST(request) {
     cakeMessage,
     notes,
     items,
+    applyMembership,
   } = body;
 
   /*
@@ -102,7 +100,7 @@ export async function POST(request) {
   const deliveryFee =
     mode === "delivery" ? Number(tenant.deliveryFee || 0) : 0;
 
-  const total = subtotal + deliveryFee;
+  let total = subtotal + deliveryFee;
 
   if (mode === "delivery" && subtotal < Number(tenant.minOrder || 0)) {
     return err(`Minimum order is ₹${tenant.minOrder}`, 400);
@@ -149,21 +147,32 @@ export async function POST(request) {
     source: jwtCustomerId ? "signup" : "order",
   });
 
+  let membershipApplied = null;
+
   let membershipDiscount = 0;
 
   let membershipPlanId = null;
 
   let membershipUsageId = null;
 
+  let membershipItems = [];
+
+  let membershipEligibleAmount = 0;
+
   if (orderCustomerId) {
     const modules = await getTenantEnabledModules(tenant.id);
 
     if (modules.includes("membership")) {
       /*
-       * Scope-aware: only applicable products/categories are
-       * discounted, and the plan's usage limits are enforced here.
+       * Opt-in by default: the discount is only computed when the
+       * member agreed to deduct from their membership balance
+       * (applyMembership). Scope-aware: only applicable
+       * products/categories are discounted, and the plan's usage
+       * limits are enforced here. When the member declined, the
+       * order is still tagged membershipApplied=false so the payment
+       * details can show "Membership not applied".
        */
-      const result = await computeScopedMembershipDiscount({
+      const result = await applyMembershipDiscount({
         tenantId: tenant.id,
         customerId: orderCustomerId,
         items: (Array.isArray(items) ? items : []).map((item) => ({
@@ -172,17 +181,29 @@ export async function POST(request) {
           qty: item.qty,
           unitPrice: item.unitPrice,
         })),
+        applyMembership: body.applyMembership === true,
       });
 
-      if (result.membership && result.discount > 0) {
-        membershipDiscount = result.discount;
+      membershipApplied = result.membershipApplied;
 
-        membershipPlanId = result.membership.planId;
+      membershipDiscount = result.membershipDiscount;
 
-        membershipUsageId = result.membershipId;
-      }
+      membershipPlanId = result.membershipPlanId;
+
+      membershipUsageId = result.membershipId;
+
+      membershipItems = result.membershipItems;
+
+      membershipEligibleAmount = result.membershipEligibleAmount;
     }
   }
+
+  /*
+   * The membership discount is real money off the order: reduce the
+   * stored total so invoices, the wallet payment cap and reported
+   * usage all use the discounted amount.
+   */
+  total = Math.max(0, total - membershipDiscount);
 
   /* =========================================================
      WALLET PAYMENT + POINTS REDEMPTION (optional)
@@ -294,11 +315,14 @@ export async function POST(request) {
         discount,
         "membershipDiscount",
         "membershipPlanId",
-        "membershipId"
+        "membershipId",
+        "membershipApplied",
+        "membershipItems",
+        "membershipEligibleAmount"
       )
       VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,
-        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23
+        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26
       )
     `,
     [
@@ -325,36 +349,18 @@ export async function POST(request) {
       membershipDiscount,
       membershipPlanId,
       membershipUsageId,
+      membershipApplied,
+      jsonValue(membershipItems),
+      membershipEligibleAmount,
     ],
   );
 
   /*
-   * Record the benefit against THIS customer's membership run — the
-   * per-customer usage trail the business reports on.
+   * Membership usage is NOT recorded here — the discounted amount is
+   * consumed from the member's balance only when the order is marked
+   * completed (see business/orders/[id] PATCH), then shown in the
+   * payment details ("Paid via membership amount").
    */
-  if (membershipUsageId && membershipDiscount > 0) {
-    try {
-      await recordMembershipUsage({
-        tenantId: tenant.id,
-        membershipId: membershipUsageId,
-        customerId: orderCustomerId,
-        planId: membershipPlanId,
-        orderId,
-        type: "order",
-        itemsUsed: (Array.isArray(items) ? items : []).map((item) => ({
-          productId: item.productId || item.id || "",
-          name: item.name || "",
-          qty: item.qty,
-          amount: Number(item.unitPrice || 0) * Number(item.qty || 0),
-        })),
-        discountAmount: membershipDiscount,
-        walletUsed: walletApplied,
-        totalAmount: total,
-      });
-    } catch (usageError) {
-      console.error("Membership usage record failed:", usageError);
-    }
-  }
 
   const lines = [];
   const isSalon = tenant.template === "salon";
@@ -453,22 +459,23 @@ export async function POST(request) {
     lines.push(`🚚 Delivery: ₹${deliveryFee.toLocaleString("en-IN")}`);
   }
 
-  if (pointsDiscount > 0) {
-    lines.push(`⭐ Points redeemed (-${pointsDiscount.toLocaleString("en-IN")})`);
+  if (membershipDiscount > 0) {
+    lines.push(`👑 Membership discount (-₹${membershipDiscount.toLocaleString("en-IN")})`);
   }
 
-  if (membershipDiscount > 0) {
-    lines.push(`👑 Membership discount (-${membershipDiscount.toLocaleString("en-IN")})`);
+  if (pointsDiscount > 0) {
+    lines.push(`⭐ Points redeemed (-${pointsDiscount.toLocaleString("en-IN")})`);
   }
 
   if (walletApplied > 0) {
     lines.push(`💳 Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}`);
   }
 
-  const amountDue = Math.max(
-    0,
-    total - pointsDiscount - membershipDiscount - walletApplied,
-  );
+  /*
+   * total is already the discounted total (membership discount was
+   * subtracted above), so only points and wallet remain to settle.
+   */
+  const amountDue = Math.max(0, total - pointsDiscount - walletApplied);
 
   lines.push(`💰 *TOTAL: ₹${total.toLocaleString("en-IN")}*`);
 
@@ -500,6 +507,7 @@ export async function POST(request) {
     pointsRedeemed,
     pointsDiscount,
     membershipDiscount,
+    membershipApplied,
     amountDue,
     walletBalanceAfter,
   });

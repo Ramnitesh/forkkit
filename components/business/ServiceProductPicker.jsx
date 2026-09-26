@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, Package, Plus } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -134,9 +133,12 @@ export default function ServiceProductPicker({
                           </div>
                         </div>
 
-                        <Button type="button" variant="ghost" size="icon" className="shrink-0">
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none inline-flex h-9 w-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0"
+                        >
                           <Plus className="h-4 w-4" />
-                        </Button>
+                        </span>
                       </button>
                     );
                   })}

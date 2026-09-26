@@ -22,6 +22,7 @@ import {
 
 import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
+import { getStoredCustomer } from "@/app/t/[slug]/account/page";
 import { getReadableTextColor } from "@/lib/utils";
 import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
 
@@ -323,6 +324,20 @@ export default function BookingPage({ data }) {
   const [staffList, setStaffList] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState("");
 
+  /*
+   * Logged-in customer (optional) — enables the wallet payment option
+   * and the membership discount line in the booking summary.
+   */
+  const [customerAuth, setCustomerAuth] = useState(null);
+
+  const [wallet, setWallet] = useState(null);
+
+  const [useWallet, setUseWallet] = useState(false);
+
+  const [useMembership, setUseMembership] = useState(false);
+
+  const [myMembership, setMyMembership] = useState(null);
+
   const storageKey = `indocia-booking-form-${slug}`;
 
   useEffect(() => {
@@ -437,6 +452,40 @@ export default function BookingPage({ data }) {
     return () => {
       cancelled = true;
     };
+  }, [slug]);
+
+  /*
+   * Logged-in customer? Load their wallet balance and active membership
+   * so the booking summary can offer wallet payment and show the plan
+   * discount. Display only — /api/booking re-computes and enforces the
+   * scope-aware discount and the wallet debit cap authoritatively.
+   */
+  useEffect(() => {
+    if (!slug) return;
+
+    const stored = getStoredCustomer(slug);
+
+    if (!stored?.customer) return;
+
+    setCustomerAuth(stored);
+
+    fetch("/api/customer/wallet", {
+      headers: { Authorization: `Bearer ${stored.token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.wallet) setWallet(data.wallet);
+      })
+      .catch(() => {});
+
+    fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
+      headers: { Authorization: `Bearer ${stored.token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.myMembership) setMyMembership(data.myMembership);
+      })
+      .catch(() => {});
   }, [slug]);
 
   /*
@@ -850,6 +899,12 @@ export default function BookingPage({ data }) {
 
         occasion: "",
 
+        ...(customerAuth?.token && walletApplied > 0
+          ? { walletApplied }
+          : {}),
+
+        ...(customerAuth?.token ? { applyMembership: useMembership } : {}),
+
         service: selectedService
           ? {
               id: selectedService.id,
@@ -872,6 +927,10 @@ export default function BookingPage({ data }) {
 
         headers: {
           "Content-Type": "application/json",
+
+          ...(customerAuth?.token
+            ? { Authorization: `Bearer ${customerAuth.token}` }
+            : {}),
         },
 
         body: JSON.stringify(payload),
@@ -914,6 +973,44 @@ export default function BookingPage({ data }) {
   function handleBack() {
     router.back();
   }
+
+  /*
+   * Payment summary math (display only). The membership discount is an
+   * estimate from the member's plan percentage, capped at their remaining
+   * balance; the wallet debit is capped at the discounted payable.
+   */
+  const servicePrice = selectedService
+    ? Number(selectedService.discountPrice || selectedService.price || 0)
+    : 0;
+
+  const membershipDiscount =
+    selectedService &&
+    myMembership &&
+    Number(myMembership.remaining || 0) > 0
+      ? Math.min(
+          Math.round(
+            (Number(myMembership.discountPercent || 0) / 100) * servicePrice,
+          ),
+          Number(myMembership.remaining || 0),
+        )
+      : 0;
+
+  /*
+   * Membership is opt-in (mirroring the wallet toggle): the estimate
+   * only enters the totals when the member ticks the box. The server
+   * re-checks eligibility (scope) authoritatively at booking.
+   */
+  const payableBeforeWallet = Math.max(
+    0,
+    servicePrice - (useMembership ? membershipDiscount : 0),
+  );
+
+  const walletApplied =
+    useWallet && wallet
+      ? Math.min(Number(wallet.balance || 0), payableBeforeWallet)
+      : 0;
+
+  const payable = Math.max(0, payableBeforeWallet - walletApplied);
 
   if (submitted) {
     return (
@@ -1942,6 +2039,114 @@ export default function BookingPage({ data }) {
               </div>
             </div>
           </section>
+
+          {/* PAYMENT SUMMARY (logged-in members) */}
+          {servicePrice > 0 &&
+            customerAuth &&
+            (wallet || myMembership) && (
+              <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
+                <h2 className="text-sm font-bold text-neutral-900">
+                  Payment summary
+                </h2>
+
+                <div className="mt-3 space-y-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-neutral-500">Service price</span>
+
+                    <span className="font-semibold text-neutral-900">
+                      ₹{servicePrice.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+
+                  {/* MEMBERSHIP (opt-in) — logged-in members with balance left */}
+                  {myMembership && Number(myMembership.remaining || 0) > 0 && (
+                    <div className="rounded-xl bg-neutral-50 p-3">
+                      <label className="flex cursor-pointer items-center justify-between gap-2">
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={useMembership}
+                            onChange={(event) =>
+                              setUseMembership(event.target.checked)
+                            }
+                            className="h-4 w-4 accent-green-600"
+                          />
+
+                          <span className="text-sm">
+                            Use membership discount
+                          </span>
+                        </span>
+
+                        <span className="text-sm font-bold text-green-700">
+                          −₹{membershipDiscount.toLocaleString("en-IN")}
+                        </span>
+                      </label>
+
+                      <p className="mt-1 text-[10px] leading-snug text-neutral-500">
+                        👑 {myMembership.planName || "Membership"} ·{" "}
+                        {Math.max(0, Number(myMembership.remaining || 0)).toLocaleString("en-IN", {
+                          style: "currency",
+                          currency: "INR",
+                          maximumFractionDigits: 0,
+                        })}{" "}
+                        balance left · deducted only when the booking is
+                        completed.
+                      </p>
+                    </div>
+                  )}
+
+                  {useMembership && membershipDiscount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-neutral-500">
+                        Membership discount
+                      </span>
+
+                      <span className="font-semibold text-green-700">
+                        −₹{membershipDiscount.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-neutral-500">Payable</span>
+
+                    <span className="font-semibold text-neutral-900">
+                      ₹{payableBeforeWallet.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+
+                  {wallet && Number(wallet.balance) > 0 && (
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl bg-neutral-50 p-3">
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={useWallet}
+                          onChange={(event) =>
+                            setUseWallet(event.target.checked)
+                          }
+                          className="h-4 w-4 accent-orange-500"
+                        />
+
+                        <span className="text-sm">
+                          Pay from wallet (₹
+                          {Number(wallet.balance || 0).toLocaleString("en-IN")})
+                        </span>
+                      </span>
+
+                      <span className="text-sm font-bold text-green-700">
+                        −₹{walletApplied.toLocaleString("en-IN")}
+                      </span>
+                    </label>
+                  )}
+
+                  <div className="flex items-center justify-between border-t pt-2 font-bold">
+                    <span>To pay</span>
+
+                    <span>₹{payable.toLocaleString("en-IN")}</span>
+                  </div>
+                </div>
+              </section>
+            )}
 
           {/* SUBMIT */}
           <button

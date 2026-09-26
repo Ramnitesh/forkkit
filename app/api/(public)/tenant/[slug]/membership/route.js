@@ -6,6 +6,7 @@ import { getTenantEnabledModules } from "@/lib/wallet";
 import {
   enrollCustomerInPlan,
   getActiveCustomerMembership,
+  topUpShare,
 } from "@/lib/membership";
 
 /**
@@ -120,7 +121,12 @@ export async function GET(request, { params }) {
 
           const usesCount = Math.max(0, Number(membership.usesCount || 0));
 
+          const contributed = Math.max(0, Number(membership.pricePaid || 0));
+
+          const used = Math.max(0, Number(membership.discountReceived || 0));
+
           myMembership = {
+            id: membership.id,
             planName: membership.planName,
             startedAt: membership.startedAt,
             expiresAt: membership.expiresAt,
@@ -129,7 +135,14 @@ export async function GET(request, { params }) {
             applicableNames,
             usesCount,
             maxUses,
-            usesRemaining: maxUses > 0 ? Math.max(0, maxUses - usesCount) : null,
+            usesRemaining:
+              maxUses > 0 ? Math.max(0, maxUses - usesCount) : null,
+            isShared: Boolean(membership.sharedRunId),
+            sharedRunId: membership.sharedRunId || null,
+            groupId: membership.groupId || null,
+            contributed,
+            used,
+            remaining: Math.max(0, contributed - used),
           };
         }
       }
@@ -144,9 +157,10 @@ export async function GET(request, { params }) {
 
 /**
  * POST /api/tenant/:slug/membership — a logged-in customer joins a plan
- * and pays from their wallet.
+ * (paid from their wallet) or tops up their shared-membership share.
  *
- * Body: { planId }
+ * Body (join):           { planId }
+ * Body (top-up/share):   { action: "contribute", membershipId, amount }
  */
 export async function POST(request, { params }) {
   try {
@@ -174,7 +188,7 @@ export async function POST(request, { params }) {
     }
 
     /*
-     * Only logged-in customers can self-join.
+     * Only logged-in customers can self-join / self-serve.
      */
     const authHeader = request.headers.get("authorization") || "";
 
@@ -183,10 +197,52 @@ export async function POST(request, { params }) {
       : null;
 
     if (payload?.role !== "customer" || !payload.customerId) {
-      return err("Log in to join a membership", 401);
+      return err("Log in to manage your membership", 401);
     }
 
     const body = await request.json();
+
+    /*
+     * Self-service: top up their own share of a shared membership.
+     */
+    if (body.action === "contribute") {
+      const membershipId = String(body.membershipId || "");
+
+      const amount = Math.max(0, Number(body.amount || 0));
+
+      if (!membershipId || amount <= 0) {
+        return err("membershipId and amount are required", 400);
+      }
+
+      const { rows: ownedRows } = await db.query(
+        `
+          SELECT id FROM customer_memberships
+          WHERE id = $1
+            AND "tenantId" = $2
+            AND "customerId" = $3
+            AND status = 'active'
+          LIMIT 1
+        `,
+        [membershipId, tenant.id, payload.customerId],
+      );
+
+      if (!ownedRows[0]) {
+        return err("Membership not found for this account", 404);
+      }
+
+      const result = await topUpShare({
+        tenantId: tenant.id,
+        membershipId,
+        amount,
+        paymentType: "wallet",
+      });
+
+      if (!result.ok) {
+        return err(result.error || "Unable to add contribution", 400);
+      }
+
+      return json({ success: true, pricePaid: result.pricePaid });
+    }
 
     const result = await enrollCustomerInPlan({
       tenantId: tenant.id,

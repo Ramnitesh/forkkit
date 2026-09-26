@@ -80,6 +80,19 @@ export default function BusinessMembershipPage() {
   const [usage, setUsage] = useState(null);
   const [usageLoading, setUsageLoading] = useState(false);
 
+  /* Shared run dialog */
+  const [showShared, setShowShared] = useState(false);
+  const [sharedPlanId, setSharedPlanId] = useState("");
+  const [sharedGroupId, setSharedGroupId] = useState("");
+  const [sharedGroupName, setSharedGroupName] = useState("");
+  const [contributions, setContributions] = useState([]);
+  const [sharedCustomerSearch, setSharedCustomerSearch] = useState("");
+
+  /* Top-up dialog */
+  const [topup, setTopup] = useState(null);
+  const [topupAmount, setTopupAmount] = useState("");
+  const [topupPayment, setTopupPayment] = useState("manual");
+
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
 
@@ -129,8 +142,12 @@ export default function BusinessMembershipPage() {
       setEditPlan(null);
       setShowEnroll(false);
       setShowGroup(false);
+      setShowShared(false);
+      setTopup(null);
       setEnrollCustomerIds([]);
       setCustomerSearch("");
+      setContributions([]);
+      setSharedCustomerSearch("");
 
       load();
 
@@ -273,6 +290,111 @@ export default function BusinessMembershipPage() {
     await post({ action: "create-group", ...groupForm }, "Group created");
   }
 
+  function openSharedDialog(planId = "") {
+    setSharedPlanId(planId);
+    setSharedGroupId("");
+    setSharedGroupName("");
+    setContributions([]);
+    setSharedCustomerSearch("");
+    setShowShared(true);
+  }
+
+  function toggleContribution(customer) {
+    setContributions((current) => {
+      const existing = current.find((c) => c.customerId === customer.id);
+
+      if (existing) {
+        return current.filter((c) => c.customerId !== customer.id);
+      }
+
+      return [
+        ...current,
+        {
+          customerId: customer.id,
+          name: customer.name || customer.phone,
+          phone: customer.phone,
+          amount: "",
+          paymentType: "manual",
+        },
+      ];
+    });
+  }
+
+  function patchContribution(customerId, patch) {
+    setContributions((current) =>
+      current.map((c) =>
+        c.customerId === customerId ? { ...c, ...patch } : c,
+      ),
+    );
+  }
+
+  async function createShared(event) {
+    event.preventDefault();
+
+    const rows = contributions
+      .map((c) => ({
+        customerId: c.customerId,
+        amount: Math.max(0, Number(c.amount || 0)),
+        paymentType: c.paymentType,
+      }))
+      .filter((c) => c.amount > 0);
+
+    if (!sharedPlanId || !rows.length) {
+      toast.error("Pick a plan and add at least one contribution");
+      return;
+    }
+
+    await post(
+      {
+        action: "create-shared",
+        planId: sharedPlanId,
+        contributions: rows,
+        groupId: sharedGroupId || undefined,
+        groupName: sharedGroupName || undefined,
+      },
+      "Shared membership created",
+    );
+  }
+
+  async function renewShared(runId) {
+    if (
+      !confirm(
+        "Renew this shared membership run for the same members and contributions?",
+      )
+    ) {
+      return;
+    }
+
+    await post({ action: "renew-shared", runId }, "Shared membership renewed");
+  }
+
+  function openTopup(membership) {
+    setTopup(membership);
+    setTopupAmount("");
+    setTopupPayment("manual");
+  }
+
+  async function saveTopup(event) {
+    event.preventDefault();
+
+    const amount = Math.max(0, Number(topupAmount || 0));
+
+    if (!topup || amount <= 0) {
+      toast.error("Enter an amount");
+      return;
+    }
+
+    await post(
+      {
+        action: "add-contribution",
+        membershipId: topup.id,
+        amount,
+        paymentType: topupPayment,
+      },
+      "Contribution added",
+    );
+  }
+
   async function deleteGroup(groupId) {
     if (!confirm("Delete this group? Members stay enrolled.")) return;
 
@@ -320,6 +442,19 @@ export default function BusinessMembershipPage() {
     if (!customerSearch.trim()) return true;
 
     const q = customerSearch.toLowerCase();
+
+    return (
+      String(customer.name || "").toLowerCase().includes(q) ||
+      String(customer.phone || "").includes(q)
+    );
+  });
+
+  const filteredSharedCustomers = (data?.customers || []).filter((customer) => {
+    if (contributions.some((c) => c.customerId === customer.id)) return true;
+
+    if (!sharedCustomerSearch.trim()) return true;
+
+    const q = sharedCustomerSearch.toLowerCase();
 
     return (
       String(customer.name || "").toLowerCase().includes(q) ||
@@ -477,6 +612,14 @@ export default function BusinessMembershipPage() {
                     <Users className="mr-1 h-3.5 w-3.5" />
                     Enroll
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => openSharedDialog(plan.id)}
+                  >
+                    <Users className="mr-1 h-3.5 w-3.5" />
+                    Share
+                  </Button>
                 </div>
               </Card>
             );
@@ -492,11 +635,23 @@ export default function BusinessMembershipPage() {
             {groups.map((group) => (
               <Card key={group.id} className="flex items-center justify-between p-4">
                 <div>
-                  <p className="font-semibold">{group.name}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold">{group.name}</p>
+                    {group.isShared && (
+                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                        Shared
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {group.memberCount} customer
                     {group.memberCount === 1 ? "" : "s"}
                     {group.planName ? ` · ${group.planName}` : ""}
+                    {group.isShared
+                      ? ` · funded ${inr(group.funded)} / ${inr(
+                          group.planPrice || group.funded,
+                        )}`
+                      : ""}
                   </p>
                 </div>
                 <button
@@ -510,6 +665,128 @@ export default function BusinessMembershipPage() {
           </div>
         </>
       )}
+
+      {/* Shared memberships */}
+      <div className="mb-8">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-bold">Shared memberships</h2>
+          <Button size="sm" variant="outline" onClick={() => openSharedDialog()}>
+            <Users className="mr-1 h-3.5 w-3.5" />
+            New shared
+          </Button>
+        </div>
+
+        {(() => {
+          const shared = memberships.filter((m) => m.sharedRunId);
+
+          if (!shared.length) {
+            return (
+              <Card className="p-6 text-center text-sm text-muted-foreground">
+                One plan funded by several customers — each member chips in
+                their own share and uses their own balance.
+              </Card>
+            );
+          }
+
+          const runs = [];
+
+          const runIndex = new Map();
+
+          for (const m of shared) {
+            let run = runIndex.get(m.sharedRunId);
+
+            if (!run) {
+              run = {
+                runId: m.sharedRunId,
+                planName: m.planName,
+                memberCount: 0,
+                totalFunded: 0,
+                totalUsed: 0,
+                members: [],
+              };
+
+              runIndex.set(m.sharedRunId, run);
+
+              runs.push(run);
+            }
+
+            run.memberCount += 1;
+
+            run.totalFunded += Number(m.pricePaid || 0);
+
+            run.totalUsed += Number(m.discountReceived || 0);
+
+            run.members.push(m);
+          }
+
+          return (
+            <div className="grid gap-3 md:grid-cols-2">
+              {runs.map((run) => (
+                <Card key={run.runId} className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{run.planName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Funded {inr(run.totalFunded)} · used{" "}
+                        {inr(run.totalUsed)} · remaining{" "}
+                        {inr(run.totalFunded - run.totalUsed)} ·{" "}
+                        {run.memberCount} member
+                        {run.memberCount === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => renewShared(run.runId)}
+                    >
+                      <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                      Renew run
+                    </Button>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {run.members.map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">
+                            {m.customerName || m.customerPhone}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {inr(m.pricePaid)} contributed ·{" "}
+                            {inr(m.remaining)} remaining
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openUsage(m.id)}
+                          >
+                            <History className="h-3.5 w-3.5" />
+                          </Button>
+                          {m.status === "active" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => openTopup(m)}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Top up
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          );
+        })()}
+      </div>
 
       {/* Members */}
       <h2 className="mb-3 text-lg font-bold">Members</h2>
@@ -535,6 +812,11 @@ export default function BusinessMembershipPage() {
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                     {membership.planName}
                   </span>
+                  {membership.sharedRunId && (
+                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                      Share · {inr(membership.remaining)} left
+                    </span>
+                  )}
                   {membership.status === "active" ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
                       <BadgeCheck className="h-3 w-3" />
@@ -569,6 +851,16 @@ export default function BusinessMembershipPage() {
                 </Button>
                 {membership.status === "active" && (
                   <>
+                    {membership.sharedRunId && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openTopup(membership)}
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Top up
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -609,10 +901,12 @@ export default function BusinessMembershipPage() {
                         usage.membership.customerPhone}
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      {usage.membership.planName} ·{" "}
+                      {usage.membership.planName}
+                      {usage.isShared ? " · shared" : ""} ·{" "}
                       {usage.membership.status} ·{" "}
                       {formatDate(usage.membership.startedAt)} →{" "}
-                      {formatDate(usage.membership.expiresAt)}
+                      {formatDate(usage.membership.expiresAt)} ·{" "}
+                      {usage.membership.usesCount} uses
                     </p>
                   </div>
                   <button
@@ -625,15 +919,25 @@ export default function BusinessMembershipPage() {
 
                 <div className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
                   <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">Paid</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Contributed
+                    </p>
                     <p className="font-bold">
-                      {inr(usage.membership.amountPaid)}
+                      {inr(usage.membership.contributed)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">Saved</p>
+                    <p className="text-[11px] text-muted-foreground">Used</p>
                     <p className="font-bold">
-                      {inr(usage.membership.discountReceived)}
+                      {inr(usage.membership.used)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-neutral-50 p-3">
+                    <p className="text-[11px] text-muted-foreground">
+                      Remaining
+                    </p>
+                    <p className="font-bold">
+                      {inr(usage.membership.remaining)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-neutral-50 p-3">
@@ -653,14 +957,35 @@ export default function BusinessMembershipPage() {
                     </p>
                   </div>
                   <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">Uses</p>
-                    <p className="font-bold">{usage.membership.usesCount}</p>
-                  </div>
-                  <div className="rounded-xl bg-neutral-50 p-3">
                     <p className="text-[11px] text-muted-foreground">Via</p>
                     <p className="font-bold">{usage.membership.paymentType}</p>
                   </div>
                 </div>
+
+                {usage.isShared && (
+                  <>
+                    <h3 className="mt-5 text-sm font-bold">Shares</h3>
+                    <div className="mt-2 divide-y rounded-xl border">
+                      {(usage.shares || []).map((share) => (
+                        <div key={share.membershipId} className="p-3 text-sm">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-medium">
+                              {share.customerName || share.customerPhone}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {share.status}
+                            </p>
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            contributed {inr(share.contributed)} · used{" "}
+                            {inr(share.used)} · remaining{" "}
+                            {inr(share.remaining)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
 
                 <h3 className="mt-5 text-sm font-bold">Usage history</h3>
                 {!usage.usages.length ? (
@@ -673,6 +998,9 @@ export default function BusinessMembershipPage() {
                       <div key={entry.id} className="p-3 text-sm">
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-medium">
+                            {usage.isShared && entry.customerName
+                              ? `${entry.customerName} · `
+                              : ""}
                             {entry.type === "booking" ? "Booking" : "Order"}{" "}
                             <Link
                               href={`/business/orders?search=${entry.orderId?.slice(0, 8) || ""}`}
@@ -1107,6 +1435,302 @@ export default function BusinessMembershipPage() {
                 </Button>
                 <Button type="submit" disabled={busy}>
                   Enroll {enrollCustomerIds.length || ""}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {/* Shared run dialog */}
+      {showShared && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto p-6">
+            <h2 className="text-lg font-bold">New shared membership</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              One plan funded by several customers — each chips in their own
+              amount and uses their own balance.
+            </p>
+            <form onSubmit={createShared} className="mt-4 space-y-4">
+              <div>
+                <Label>Plan *</Label>
+                <select
+                  value={sharedPlanId}
+                  onChange={(e) => setSharedPlanId(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  required
+                >
+                  <option value="">Select a plan...</option>
+                  {plans.map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name} — {inr(plan.price)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <Label>Existing group (optional)</Label>
+                  <select
+                    value={sharedGroupId}
+                    onChange={(e) => {
+                      setSharedGroupId(e.target.value);
+                      if (e.target.value) setSharedGroupName("");
+                    }}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="">No group</option>
+                    {groups.map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label>Or new group name</Label>
+                  <Input
+                    value={sharedGroupName}
+                    onChange={(e) => {
+                      setSharedGroupName(e.target.value);
+                      if (e.target.value) setSharedGroupId("");
+                    }}
+                    placeholder="Family / Corporate"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label>Contributors</Label>
+                <Input
+                  value={sharedCustomerSearch}
+                  onChange={(e) => setSharedCustomerSearch(e.target.value)}
+                  placeholder="Search customers..."
+                  className="mb-2"
+                />
+                <div className="max-h-40 divide-y overflow-y-auto rounded-xl border">
+                  {filteredSharedCustomers.map((customer) => {
+                    const picked = contributions.some(
+                      (c) => c.customerId === customer.id,
+                    );
+
+                    return (
+                      <label
+                        key={customer.id}
+                        className="flex cursor-pointer items-center gap-3 p-2.5 text-sm hover:bg-neutral-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={picked}
+                          onChange={() => toggleContribution(customer)}
+                        />
+                        <span className="flex-1 truncate">
+                          {customer.name || customer.phone}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {customer.phone}
+                        </span>
+                      </label>
+                    );
+                  })}
+                  {!filteredSharedCustomers.length && (
+                    <p className="p-3 text-sm text-muted-foreground">
+                      No customers found.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {contributions.length > 0 && (
+                <div>
+                  <Label>Shares</Label>
+                  <div className="mt-1 space-y-2">
+                    {contributions.map((contribution) => (
+                      <div
+                        key={contribution.customerId}
+                        className="rounded-xl border p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm font-medium">
+                            {contribution.name}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setContributions((current) =>
+                                current.filter(
+                                  (c) =>
+                                    c.customerId !== contribution.customerId,
+                                ),
+                              )
+                            }
+                            className="rounded-lg p-1 text-red-500 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="mt-2 flex items-center gap-2">
+                          <Input
+                            type="number"
+                            min="0"
+                            placeholder="Amount ₹"
+                            value={contribution.amount}
+                            onChange={(e) =>
+                              patchContribution(contribution.customerId, {
+                                amount: e.target.value,
+                              })
+                            }
+                          />
+                          <div className="flex shrink-0 gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                patchContribution(contribution.customerId, {
+                                  paymentType: "manual",
+                                })
+                              }
+                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${
+                                contribution.paymentType === "manual"
+                                  ? "bg-neutral-900 text-white"
+                                  : "bg-neutral-100 hover:bg-neutral-200"
+                              }`}
+                            >
+                              Cash/UPI
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                patchContribution(contribution.customerId, {
+                                  paymentType: "wallet",
+                                })
+                              }
+                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${
+                                contribution.paymentType === "wallet"
+                                  ? "bg-neutral-900 text-white"
+                                  : "bg-neutral-100 hover:bg-neutral-200"
+                              }`}
+                            >
+                              <Wallet className="mr-1 inline h-3 w-3" />
+                              Wallet
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(() => {
+                const funded = contributions.reduce(
+                  (sum, c) => sum + Math.max(0, Number(c.amount || 0)),
+                  0,
+                );
+
+                const plan = plans.find((p) => p.id === sharedPlanId);
+
+                const price = Number(plan?.price || 0);
+
+                const over = price > 0 && funded > price;
+
+                return (
+                  <div
+                    className={`rounded-xl px-3 py-2 text-sm ${
+                      over
+                        ? "bg-red-50 text-red-700"
+                        : "bg-neutral-50 text-muted-foreground"
+                    }`}
+                  >
+                    Funded {inr(funded)}
+                    {price > 0 ? ` of ${inr(price)}` : ""}
+                    {over
+                      ? " — contributions exceed the plan price"
+                      : price > 0 && plan && funded === price
+                        ? " — fully funded"
+                        : price > 0 && funded > 0
+                          ? " — partial funding (top ups allowed)"
+                          : ""}
+                  </div>
+                );
+              })()}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowShared(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={busy}>
+                  Create shared membership
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {/* Top-up dialog */}
+      {topup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-sm p-6">
+            <h2 className="text-lg font-bold">Top up contribution</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {topup.customerName || topup.customerPhone} · {topup.planName}
+            </p>
+            <form onSubmit={saveTopup} className="mt-4 space-y-4">
+              <div>
+                <Label>Amount ₹ *</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  autoFocus
+                  value={topupAmount}
+                  onChange={(e) => setTopupAmount(e.target.value)}
+                  placeholder="1000"
+                  required
+                />
+              </div>
+              <div>
+                <Label>Payment</Label>
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTopupPayment("manual")}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                      topupPayment === "manual"
+                        ? "border-neutral-900 bg-neutral-900 text-white"
+                        : "hover:bg-neutral-50"
+                    }`}
+                  >
+                    Cash / UPI at counter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTopupPayment("wallet")}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+                      topupPayment === "wallet"
+                        ? "border-neutral-900 bg-neutral-900 text-white"
+                        : "hover:bg-neutral-50"
+                    }`}
+                  >
+                    <Wallet className="mr-1 inline h-3.5 w-3.5" />
+                    From wallet
+                  </button>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setTopup(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={busy}>
+                  Add contribution
                 </Button>
               </div>
             </form>

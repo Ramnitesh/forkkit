@@ -8,10 +8,13 @@ import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { verifyToken } from "@/lib/auth";
 import { ensureCustomerRecord } from "@/lib/customers";
 import {
-  computeScopedMembershipDiscount,
-  recordMembershipUsage,
+  applyMembershipDiscount,
 } from "@/lib/membership";
-import { getTenantEnabledModules } from "@/lib/wallet";
+import {
+  applyWalletTransaction,
+  getTenantEnabledModules,
+  tenantHasWallet,
+} from "@/lib/wallet";
 import { logOrderEvent } from "@/lib/order-events";
 
 /** POST /api/booking — reservations / appointments with WhatsApp notification. */
@@ -32,6 +35,7 @@ export async function POST(request) {
     service,
     resourceId,
     staffId,
+    applyMembership,
   } = body;
 
   /* -------------------------------------------------------
@@ -162,7 +166,14 @@ export async function POST(request) {
     validatedResourceId = resourceRows[0].id;
   }
 
-  let overlappingBookings;
+  /*
+   * Load overlap state.
+   *
+   * No resource chosen: guests can still get in while any table/room is
+   * free, so no hard overlap check applies (resources are assigned by
+   * the business once the request lands).
+   */
+  let overlappingBookings = [];
 
   if (validatedResourceId) {
     const { rows } = await db.query(
@@ -326,8 +337,22 @@ export async function POST(request) {
     CUSTOMER CAPTURE + MEMBERSHIP DISCOUNT
 
     Bookings feed the customer directory too, and members get their
-    plan discount on the service price.
+    plan discount on the service price. Optional wallet payment is
+    limited to logged-in accounts, whose customer JWT is resolved
+    here (never trusting a raw customerId from the body).
   ------------------------------------------------------- */
+
+  let jwtCustomerId = null;
+
+  const authHeader = request.headers.get("authorization") || "";
+
+  if (authHeader.startsWith("Bearer ")) {
+    const payload = verifyToken(authHeader.slice(7));
+
+    if (payload?.role === "customer" && payload.customerId) {
+      jwtCustomerId = payload.customerId;
+    }
+  }
 
   const bookingCustomerId = await ensureCustomerRecord({
     tenantId: tenant.id,
@@ -337,11 +362,17 @@ export async function POST(request) {
     source: "booking",
   });
 
+  let membershipApplied = null;
+
   let membershipDiscount = 0;
 
   let membershipPlanId = null;
 
   let membershipRunId = null;
+
+  let membershipItems = [];
+
+  let membershipEligibleAmount = 0;
 
   let payable = total;
 
@@ -350,11 +381,15 @@ export async function POST(request) {
 
     if (modules.includes("membership")) {
       /*
-       * Scope-aware: the plan's applicable products/categories decide
-       * whether THIS service is discounted, and usage limits are
-       * enforced before the booking is accepted.
+       * Opt-in by default: the discount is only computed when the
+       * member agreed to deduct from their membership balance
+       * (applyMembership). Scope-aware: the plan's applicable
+       * products/categories decide whether THIS service is
+       * discounted, and usage limits are enforced before the booking
+       * is accepted. Declined memberships are still tagged so the
+       * payment details can show "Membership not applied".
        */
-      const result = await computeScopedMembershipDiscount({
+      const result = await applyMembershipDiscount({
         tenantId: tenant.id,
         customerId: bookingCustomerId,
         items: service
@@ -367,16 +402,62 @@ export async function POST(request) {
               },
             ]
           : [],
+        applyMembership: body.applyMembership === true,
       });
 
-      if (result.membership && result.discount > 0) {
-        membershipDiscount = result.discount;
+      membershipApplied = result.membershipApplied;
 
-        membershipPlanId = result.membership.planId;
+      membershipDiscount = result.membershipDiscount;
 
-        membershipRunId = result.membershipId;
+      membershipPlanId = result.membershipPlanId;
 
-        payable = Math.max(0, total - membershipDiscount);
+      membershipRunId = result.membershipId;
+
+      membershipItems = result.membershipItems;
+
+      membershipEligibleAmount = result.membershipEligibleAmount;
+
+      payable = Math.max(0, total - membershipDiscount);
+    }
+  }
+
+  /* -------------------------------------------------------
+    WALLET PAYMENT (optional)
+
+    Logged-in members can settle part of the discounted booking
+    amount from their wallet balance. The debit happens before
+    the booking row is written; a failure aborts the booking so
+    nothing is half-charged. Cancellations refund the wallet via
+    the business orders route (reverseMembershipUsage + refund).
+  ------------------------------------------------------- */
+
+  let walletApplied = 0;
+
+  let walletBalanceAfter = null;
+
+  if (jwtCustomerId && payable > 0) {
+    const hasWallet = await tenantHasWallet(tenant.id);
+
+    if (hasWallet) {
+      const requestedWallet = Math.max(0, Number(body.walletApplied || 0));
+
+      walletApplied = Math.min(requestedWallet, payable);
+
+      if (walletApplied > 0) {
+        const result = await applyWalletTransaction({
+          tenantId: tenant.id,
+          customerId: jwtCustomerId,
+          type: "debit",
+          amount: walletApplied,
+          reason: "Booking payment",
+          orderId: bookingId,
+        });
+
+        if (!result.ok) {
+          return err(result.error || "Wallet payment failed", 400);
+        }
+
+        walletBalanceAfter = result.balance;
       }
     }
   }
@@ -408,11 +489,15 @@ export async function POST(request) {
        "membershipDiscount",
        "membershipPlanId",
        "membershipId",
+       "membershipApplied",
+       "membershipItems",
+       "membershipEligibleAmount",
+       "walletApplied",
        "createdAt"
      )
      VALUES (
        $1,$2,$3,$4,$5,$6,$7,$8,
-       $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
+       $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25
      )
    `,
     [
@@ -450,40 +535,24 @@ export async function POST(request) {
 
       membershipRunId,
 
+      membershipApplied,
+
+      jsonValue(membershipItems),
+
+      membershipEligibleAmount,
+
+      walletApplied,
+
       new Date().toISOString(),
     ],
   );
 
   /*
-   * Record the benefit against THIS customer's membership run.
+   * Membership usage is NOT recorded here — the discounted amount is
+   * consumed from the member's balance only when the booking is marked
+   * completed (see business/orders/[id] PATCH), then shown in the
+   * payment details ("Paid via membership amount").
    */
-  if (membershipRunId && membershipDiscount > 0) {
-    try {
-      await recordMembershipUsage({
-        tenantId: tenant.id,
-        membershipId: membershipRunId,
-        customerId: bookingCustomerId,
-        planId: membershipPlanId,
-        orderId: bookingId,
-        type: "booking",
-        itemsUsed: service
-          ? [
-              {
-                productId: String(service.id || ""),
-                name: String(service.name || ""),
-                qty: 1,
-                amount: total,
-              },
-            ]
-          : [],
-        discountAmount: membershipDiscount,
-        walletUsed: 0,
-        totalAmount: total,
-      });
-    } catch (usageError) {
-      console.error("Membership usage record failed:", usageError);
-    }
-  }
 
   /* -------------------------------------------------------
     AUDIT TRAIL — online booking created
@@ -653,8 +722,18 @@ export async function POST(request) {
 
     if (membershipDiscount > 0) {
       lines.push(`👑 *Membership Discount:* -₹${membershipDiscount.toLocaleString("en-IN")}`);
+    }
 
-      lines.push(`💰 *Payable: ₹${payable.toLocaleString("en-IN")}*`);
+    lines.push(`💰 *Payable: ₹${payable.toLocaleString("en-IN")}*`);
+
+    if (walletApplied > 0) {
+      lines.push(`💳 *Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}*`);
+    }
+
+    const dueAtVenue = Math.max(0, payable - walletApplied);
+
+    if (dueAtVenue > 0) {
+      lines.push(`✅ *Due at venue: ₹${dueAtVenue.toLocaleString("en-IN")}*`);
     }
   }
 
@@ -707,7 +786,13 @@ export async function POST(request) {
 
     membershipDiscount,
 
+    membershipApplied,
+
     payable,
+
+    walletApplied,
+
+    walletBalanceAfter,
 
     booking: true,
   });

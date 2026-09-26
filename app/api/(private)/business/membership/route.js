@@ -6,6 +6,9 @@ import {
   getActiveCustomerMembership,
   enrollCustomerInPlan,
   cancelMembership,
+  createSharedRun,
+  renewSharedRun,
+  topUpShare,
 } from "@/lib/membership";
 
 /**
@@ -63,6 +66,39 @@ export async function GET(request) {
       [user.tenantId, new Date().toISOString()],
     );
 
+    /*
+     * Lightweight single-customer lookup (used by the POS counter to
+     * show the "Apply membership discount" toggle for a linked member).
+     */
+    const { searchParams } = new URL(request.url);
+
+    const quickCustomerId = searchParams.get("customerId");
+
+    if (quickCustomerId) {
+      const membership = await getActiveCustomerMembership(
+        user.tenantId,
+        quickCustomerId,
+      );
+
+      return json({
+        customerId: quickCustomerId,
+        membership: membership
+          ? {
+              id: membership.id,
+              planId: membership.planId,
+              planName: membership.planName,
+              discountPercent: Number(membership.discountPercent || 0),
+              remaining: Math.max(
+                0,
+                Number(membership.pricePaid || 0) -
+                  Number(membership.discountReceived || 0),
+              ),
+              sharedRunId: membership.sharedRunId || null,
+            }
+          : null,
+      });
+    }
+
     const [plans, groups, memberships, walletRows, catalogRows] = await Promise.all([
       db.query(
         `
@@ -100,8 +136,14 @@ export async function GET(request) {
       db.query(
         `
           SELECT
-            g.id, g.name, g.description, g."planId",
+            g.id, g.name, g.description, g."planId", g."isShared",
             p.name AS "planName",
+            p.price AS "planPrice",
+            (
+              SELECT COALESCE(SUM(m."pricePaid"), 0)
+              FROM customer_memberships m
+              WHERE m."groupId" = g.id
+            ) AS "funded",
             (
               SELECT COUNT(*)::int
               FROM membership_group_members gm
@@ -117,11 +159,13 @@ export async function GET(request) {
       db.query(
         `
           SELECT
-            m.id, m."customerId", m."planId", m.status, m."pricePaid",
+            m.id, m."customerId", m."planId", m."groupId", m."sharedRunId",
+            m.status, m."pricePaid",
             m."amountPaid", m."paymentType",
             m."startedAt", m."expiresAt", m."createdAt",
             m."usesCount", m."discountReceived", m."walletUsed",
             m."totalSpend",
+            (m."pricePaid" - m."discountReceived") AS "remaining",
             c.name AS "customerName", c.phone AS "customerPhone",
             p.name AS "planName", p."discountPercent",
             p."maxUsesPerMembership"
@@ -645,6 +689,82 @@ export async function POST(request) {
       if (!rowCount) return err("Customer not in group", 404);
 
       return json({ success: true });
+    }
+
+    /* ---------------- SHARED (GROUP-FUNDED) MEMBERSHIPS ---------------- */
+
+    if (action === "create-shared") {
+      const planId = String(body.planId || "");
+
+      if (!planId) return err("planId is required", 400);
+
+      const contributions = Array.isArray(body.contributions)
+        ? body.contributions
+            .map((c) => ({
+              customerId: String(c?.customerId || "").trim(),
+              amount: Math.max(0, Number(c?.amount || 0)),
+              paymentType: c?.paymentType === "wallet" ? "wallet" : "manual",
+            }))
+            .filter((c) => c.customerId && c.amount > 0)
+        : [];
+
+      const result = await createSharedRun({
+        tenantId,
+        planId,
+        contributions,
+        createdBy: user.userId,
+        groupId: body.groupId ? String(body.groupId) : null,
+        groupName: body.groupName ? String(body.groupName) : null,
+        groupDescription: body.groupDescription
+          ? String(body.groupDescription)
+          : null,
+      });
+
+      if (!result.ok) return err(result.error || "Unable to create shared membership", 400);
+
+      return json(
+        {
+          success: true,
+          runId: result.runId,
+          groupId: result.groupId,
+          memberIds: result.memberIds,
+        },
+        201,
+      );
+    }
+
+    if (action === "renew-shared") {
+      const result = await renewSharedRun({
+        tenantId,
+        runId: String(body.runId || ""),
+        createdBy: user.userId,
+      });
+
+      if (!result.ok) return err(result.error || "Unable to renew shared membership", 400);
+
+      return json(
+        {
+          success: true,
+          runId: result.runId,
+          groupId: result.groupId,
+          memberIds: result.memberIds,
+        },
+        201,
+      );
+    }
+
+    if (action === "add-contribution") {
+      const result = await topUpShare({
+        tenantId,
+        membershipId: String(body.membershipId || ""),
+        amount: Math.max(0, Number(body.amount || 0)),
+        paymentType: body.paymentType === "wallet" ? "wallet" : "manual",
+        createdBy: user.userId,
+      });
+
+      if (!result.ok) return err(result.error || "Unable to add contribution", 400);
+
+      return json({ success: true, ...result });
     }
 
     return err("Unknown action", 400);

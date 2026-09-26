@@ -653,6 +653,32 @@ function OrdersTab({ slug }) {
               <div className="shrink-0 text-right">
                 <div className="text-sm font-bold">{inr(order.total)}</div>
 
+                {(Number(order.membershipDiscount || 0) > 0 ||
+                  Number(order.walletApplied || 0) > 0 ||
+                  Number(order.discount || 0) > 0 ||
+                  order.membershipApplied === false) && (
+                  <div className="mt-1 space-y-0.5 text-[10px] leading-none text-muted-foreground">
+                    {Number(order.membershipDiscount || 0) > 0 && (
+                      <div>
+                        Membership −{inr(order.membershipDiscount)}
+                        {(order.membershipItems || []).length > 0
+                          ? ` (${order.membershipItems.length} item${order.membershipItems.length !== 1 ? "s" : ""})`
+                          : ""}
+                      </div>
+                    )}
+                    {Number(order.membershipDiscount || 0) <= 0 &&
+                      order.membershipApplied === false && (
+                        <div>Membership not applied</div>
+                      )}
+                    {Number(order.walletApplied || 0) > 0 && (
+                      <div>Wallet {inr(order.walletApplied)}</div>
+                    )}
+                    {Number(order.discount || 0) > 0 && (
+                      <div>Points −{inr(order.discount)}</div>
+                    )}
+                  </div>
+                )}
+
                 <span
                   className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                     STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700"

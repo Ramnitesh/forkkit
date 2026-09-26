@@ -18,7 +18,10 @@ import {
   deductStockForOrder,
   restoreStockForOrder,
 } from "@/lib/inventory";
-import { reverseMembershipUsage } from "@/lib/membership";
+import {
+  recordMembershipUsage,
+  reverseMembershipUsage,
+} from "@/lib/membership";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
@@ -48,6 +51,9 @@ const ORDER_PROJECTION = `
     "pointsRedeemed",
     "pointsEarned",
     "assignedStaffId",
+    "membershipApplied",
+    "membershipItems",
+    "membershipEligibleAmount",
     "createdAt"
   FROM orders
 `;
@@ -85,6 +91,7 @@ export async function PATCH(request, { params }) {
     `
       SELECT
         status,
+        mode,
         "customerId",
         customer,
         total,
@@ -94,6 +101,9 @@ export async function PATCH(request, { params }) {
         "pointsRedeemed",
         "pointsEarned",
         "membershipId",
+        "membershipPlanId",
+        "membershipDiscount",
+        "refundProcessed",
         "paymentType",
         "paymentAmount",
         "paymentStatus",
@@ -586,57 +596,6 @@ export async function PATCH(request, { params }) {
 
         await syncCustomerMembershipTier(user.tenantId, customerId);
       }
-
-      if (normalizedNext === "cancelled" && customerId) {
-        /*
-         * Reverse the membership benefit first (restores the use,
-         * discounts and per-item counters on the run), then refund
-         * wallet / points. Runs even when the wallet module is off,
-         * since memberships can exist without it.
-         */
-        if (membershipRunId) {
-          try {
-            await reverseMembershipUsage(user.tenantId, orderId);
-          } catch (membershipError) {
-            console.error("Membership usage reversal failed:", membershipError);
-          }
-        }
-
-        /*
-         * Refund what the customer paid from wallet, restore redeemed
-         * points, and claw back earned points if any.
-         */
-        const walletPaid = Number(before.walletApplied || 0);
-
-        if (walletPaid > 0 && hasWallet) {
-          await applyWalletTransaction({
-            tenantId: user.tenantId,
-            customerId,
-            type: "credit",
-            amount: walletPaid,
-            reason: "Refund — order cancelled",
-            orderId,
-            createdBy: user.userId || null,
-          });
-        }
-
-        if (Number(before.pointsRedeemed || 0) > 0 && hasWallet) {
-          await adjustCustomerPoints(
-            user.tenantId,
-            customerId,
-            Number(before.pointsRedeemed),
-          );
-        }
-
-        if (Number(before.pointsEarned || 0) > 0 && hasWallet) {
-          await adjustCustomerPoints(
-            user.tenantId,
-            customerId,
-            -Number(before.pointsEarned),
-          );
-        }
-      }
-
     }
 
     /*
@@ -649,6 +608,60 @@ export async function PATCH(request, { params }) {
      * order must not keep a live invoice).
      */
     if (normalizedNext === "completed") {
+      /*
+       * MEMBERSHIP — consume the member's balance on completion, not
+       * at creation. The discount amount was computed and stored on the
+       * order at creation (membershipDiscount / membershipId); the
+       * balance is deducted here so a pending order never eats into it.
+       *
+       * Runs on ANY entry into completed (including re-completion of
+       * a cancelled order, where the earlier usage was reversed).
+       * Idempotent: a usage row already recorded for this orderId
+       * (e.g. created before deferral, or a PATCH race) is skipped.
+       * Best-effort — never blocks completion.
+       */
+      if (before.membershipId && Number(before.membershipDiscount || 0) > 0) {
+        try {
+          const { rows: existingUsageRows } = await db.query(
+            `
+              SELECT id
+              FROM membership_usages
+              WHERE "tenantId" = $1 AND "orderId" = $2
+              LIMIT 1
+            `,
+            [user.tenantId, orderId],
+          );
+
+          if (!existingUsageRows[0]) {
+            await recordMembershipUsage({
+              tenantId: user.tenantId,
+              membershipId: before.membershipId,
+              customerId: before.customerId,
+              planId: before.membershipPlanId || null,
+              orderId,
+              type: before.mode === "booking" ? "booking" : "order",
+              itemsUsed: (Array.isArray(before.items) ? before.items : []).map(
+                (item) => ({
+                  productId: String(item.productId || item.id || ""),
+                  name: item.name || "",
+                  qty: item.qty || 1,
+                  amount:
+                    Number(item.unitPrice || 0) * (Number(item.qty) || 1),
+                }),
+              ),
+              discountAmount: Number(before.membershipDiscount || 0),
+              walletUsed: Number(before.walletApplied || 0),
+              totalAmount: Number(before.total || 0),
+            });
+          }
+        } catch (membershipError) {
+          console.error(
+            "Membership usage recording failed on completion:",
+            membershipError,
+          );
+        }
+      }
+
       try {
         await createInvoiceForOrder(user.tenantId, orderId);
       } catch (invoiceError) {
@@ -681,6 +694,72 @@ export async function PATCH(request, { params }) {
         await restoreStockForOrder(user.tenantId, orderId);
       } catch (stockError) {
         console.error("Stock restore failed:", stockError);
+      }
+
+      /*
+       * REFUNDS / REVERSALS — reverse the membership usage, credit the
+       * wallet, and restore/re-claw points. Runs on ANY entry into
+       * cancelled, INCLUDING completed → cancelled (the membership
+       * balance was consumed at completion and the wallet at creation,
+       * so both must be given back here).
+       *
+       * Guarded by the "refundProcessed" flag so toggling in and out of
+       * cancelled never double-refunds. Best-effort — never blocks the
+       * status change.
+       */
+      if (!before.refundProcessed) {
+        try {
+          if (membershipRunId) {
+            await reverseMembershipUsage(user.tenantId, orderId);
+          }
+
+          const cancelCustomerId = before.customerId;
+
+          const cancelHasWallet = cancelCustomerId
+            ? await tenantHasWallet(user.tenantId)
+            : false;
+
+          const walletPaid = Number(before.walletApplied || 0);
+
+          if (walletPaid > 0 && cancelHasWallet) {
+            await applyWalletTransaction({
+              tenantId: user.tenantId,
+              customerId: cancelCustomerId,
+              type: "credit",
+              amount: walletPaid,
+              reason: "Refund — order cancelled",
+              orderId,
+              createdBy: user.userId || null,
+            });
+          }
+
+          if (Number(before.pointsRedeemed || 0) > 0 && cancelHasWallet) {
+            await adjustCustomerPoints(
+              user.tenantId,
+              cancelCustomerId,
+              Number(before.pointsRedeemed),
+            );
+          }
+
+          if (Number(before.pointsEarned || 0) > 0 && cancelHasWallet) {
+            await adjustCustomerPoints(
+              user.tenantId,
+              cancelCustomerId,
+              -Number(before.pointsEarned),
+            );
+          }
+
+          await db.query(
+            `
+              UPDATE orders
+              SET "refundProcessed" = true
+              WHERE id = $1
+            `,
+            [orderId],
+          );
+        } catch (refundError) {
+          console.error("Order cancel refund effects failed:", refundError);
+        }
       }
     }
   }
