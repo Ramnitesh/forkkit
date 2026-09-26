@@ -12,7 +12,7 @@ import { getOutletById, getOutletAllowance } from "@/lib/outlets";
  * (see DELETE) so a Business-plan tenant keeps their one outlet.
  */
 export async function PATCH(request, ctx) {
-  const { user, error } = await requirePermission(request, "settings", "edit");
+  const { user, error } = await requirePermission(request, "outlets", "edit");
 
   if (error) return error;
 
@@ -140,7 +140,7 @@ export async function PATCH(request, ctx) {
  * only deactivate, so they never lose their single outlet slot.
  */
 export async function DELETE(request, ctx) {
-  const { user, error } = await requirePermission(request, "settings", "delete");
+  const { user, error } = await requirePermission(request, "outlets", "delete");
 
   if (error) return error;
 

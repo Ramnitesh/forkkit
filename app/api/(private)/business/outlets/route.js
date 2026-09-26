@@ -17,7 +17,7 @@ const OUTLET_SLUG_RE = /^[a-z0-9-]{0,40}$/;
  * Returns an empty, plan-flagged payload when the module is unavailable.
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "settings", "read");
+  const { user, error } = await requirePermission(request, "outlets", "read");
 
   if (error) return error;
 
@@ -48,7 +48,7 @@ export async function GET(request) {
  * Plan limits: Business = 1 outlet, Growth = unlimited.
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "settings", "create");
+  const { user, error } = await requirePermission(request, "outlets", "create");
 
   if (error) return error;
 

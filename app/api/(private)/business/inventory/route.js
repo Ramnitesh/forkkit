@@ -31,7 +31,7 @@ function daysUntil(dateText) {
  * hasInventory=false payload (same shape as the resources route).
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "products", "read");
+  const { user, error } = await requirePermission(request, "inventory", "read");
 
   if (error) return error;
 
@@ -150,7 +150,7 @@ export async function GET(request) {
  * A non-zero opening stockQty is recorded as a 'purchase' movement.
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "products", "create");
+  const { user, error } = await requirePermission(request, "inventory", "create");
 
   if (error) return error;
 

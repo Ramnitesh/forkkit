@@ -101,6 +101,7 @@ export async function GET(request) {
           "membershipItems",
           "membershipEligibleAmount",
           "walletApplied",
+          "membershipWalletPaid",
           "pointsRedeemed",
           "discount",
           "createdAt"

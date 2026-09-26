@@ -20,7 +20,7 @@ const RESOURCE_TYPES = [
  * change capacity or toggle availability.
  */
 export async function PATCH(request, { params }) {
-  const { user, error } = await requirePermission(request, "orders", "edit");
+  const { user, error } = await requirePermission(request, "resources", "edit");
 
   if (error) return error;
 
@@ -130,7 +130,7 @@ export async function PATCH(request, { params }) {
  * bookings keep working (resourceId is SET NULL on delete).
  */
 export async function DELETE(request, { params }) {
-  const { user, error } = await requirePermission(request, "orders", "delete");
+  const { user, error } = await requirePermission(request, "resources", "delete");
 
   if (error) return error;
 

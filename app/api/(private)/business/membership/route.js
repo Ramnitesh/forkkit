@@ -45,7 +45,16 @@ function parseBenefits(value) {
  * Membership page in one call.
  */
 export async function GET(request) {
-  const { user, error } = await requireModule(request, "membership", "wallet");
+  /*
+   * Any-of grants: the dashboard needs "membership", but the POS
+   * counter only reads a customer's membership for the "Apply
+   * membership discount" toggle — that's part of taking an order, so
+   * "orders" staff pass too.
+   */
+  const { user, error } = await requireModule(request, "membership", [
+    "membership",
+    "orders",
+  ]);
 
   if (error) return error;
 
@@ -118,7 +127,7 @@ export async function GET(request) {
               WHERE m."planId" = p.id
             ) AS "totalMembers",
             (
-              SELECT COALESCE(SUM(m."discountReceived"), 0)
+              SELECT COALESCE(SUM(m."discountSaved"), 0)
               FROM customer_memberships m
               WHERE m."planId" = p.id
             ) AS "totalDiscountGiven",
@@ -163,7 +172,8 @@ export async function GET(request) {
             m.status, m."pricePaid",
             m."amountPaid", m."paymentType",
             m."startedAt", m."expiresAt", m."createdAt",
-            m."usesCount", m."discountReceived", m."walletUsed",
+            m."usesCount", m."discountReceived", m."discountSaved",
+            m."walletUsed",
             m."totalSpend",
             (m."pricePaid" - m."discountReceived") AS "remaining",
             c.name AS "customerName", c.phone AS "customerPhone",
@@ -229,12 +239,6 @@ export async function GET(request) {
       }, []),
     });
 
-    return json({
-      plans: plans.rows,
-      groups: groups.rows,
-      memberships: memberships.rows,
-      customers: walletRows.rows,
-    });
   } catch (e) {
     console.error("Membership GET error:", e);
     return err("Failed to load membership data", 500);
@@ -257,7 +261,7 @@ export async function GET(request) {
  *   action = "group-remove-customer"  { groupId, customerId }
  */
 export async function POST(request) {
-  const { user, error } = await requireModule(request, "membership", "wallet");
+  const { user, error } = await requireModule(request, "membership", "membership");
 
   if (error) return error;
 

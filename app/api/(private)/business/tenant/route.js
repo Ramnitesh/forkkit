@@ -1,7 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, buildUpdate } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 import { checkSlug } from "@/api/_lib/slug";
 import { getTenantById } from "@/api/_lib/tenant";
 
@@ -11,7 +11,11 @@ export async function PUT(request) {
 
   await ensureSchema();
 
-  const { user, error } = await requirePermission(request, "settings", "edit");
+  /*
+   * Storefront/business settings are not a grantable staff permission
+   * (no "settings" module in the catalog) — owner/manager only.
+   */
+  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
 
   if (error) return error;
 

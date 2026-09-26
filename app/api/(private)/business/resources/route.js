@@ -22,7 +22,7 @@ const RESOURCE_TYPES = [
  * counts. Gated by the resources module (Business plan+).
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "orders", "read");
+  const { user, error } = await requirePermission(request, "resources", "read");
 
   if (error) return error;
 
@@ -89,7 +89,7 @@ export async function GET(request) {
  * Body: { name, type?, zone?, capacity?, orderIndex? }
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "orders", "create");
+  const { user, error } = await requirePermission(request, "resources", "create");
 
   if (error) return error;
 

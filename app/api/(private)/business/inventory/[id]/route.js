@@ -22,7 +22,7 @@ const ADJUSTMENT_TYPES = [
  *    flow that also appends a stock_movements ledger entry.
  */
 export async function PATCH(request, ctx) {
-  const { user, error } = await requirePermission(request, "products", "edit");
+  const { user, error } = await requirePermission(request, "inventory", "edit");
 
   if (error) return error;
 
@@ -196,7 +196,7 @@ export async function PATCH(request, ctx) {
  * Movements cascade; sale history on invoices/orders is untouched.
  */
 export async function DELETE(request, ctx) {
-  const { user, error } = await requirePermission(request, "products", "delete");
+  const { user, error } = await requirePermission(request, "inventory", "delete");
 
   if (error) return error;
 
@@ -237,7 +237,7 @@ export async function DELETE(request, ctx) {
  * GET /api/business/inventory/[id] — item detail + movement history.
  */
 export async function GET(request, ctx) {
-  const { user, error } = await requirePermission(request, "products", "read");
+  const { user, error } = await requirePermission(request, "inventory", "read");
 
   if (error) return error;
 

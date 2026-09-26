@@ -54,10 +54,21 @@ async function getAuthenticatedUser(request) {
 }
 
 /* =========================================================
-   REQUIRE BUSINESS OWNER
+   REQUIRE BUSINESS USER
+
+   Plan reads (overview/current/plans/features) are needed by every
+   dashboard role — staff pages read the tenant's plan to decide
+   limits/banners, and rejecting them made staff pages fall back to
+   "free plan" UI. Sensitive reads (payment history, pending payment
+   requests, referral validation) and all billing mutations stay
+   owner-only.
 ========================================================= */
 
-async function requireBusinessOwner(request) {
+const SUBSCRIPTION_READ_ROLES = ["owner", "manager", "staff", "super_admin"];
+
+const SUBSCRIPTION_BILLING_ROLES = ["owner", "super_admin"];
+
+async function requireBusinessUser(request, roles = SUBSCRIPTION_READ_ROLES) {
   const user = await getAuthenticatedUser(request);
 
   if (!user) {
@@ -84,7 +95,7 @@ async function requireBusinessOwner(request) {
     };
   }
 
-  if (user.role !== "owner") {
+  if (!roles.includes(user.role)) {
     return {
       ok: false,
       response: json(
@@ -403,7 +414,7 @@ export async function GET(request) {
   try {
     await ensureSchema();
 
-    const auth = await requireBusinessOwner(request);
+    const auth = await requireBusinessUser(request);
 
     if (!auth.ok) {
       return auth.response;
@@ -414,6 +425,21 @@ export async function GET(request) {
     const url = new URL(request.url);
 
     const action = url.searchParams.get("action") || "overview";
+
+    /*
+     * Payment requests / history / referral validation are billing
+     * matters — owner (or platform super_admin) only.
+     */
+    if (
+      [
+        "pending-payment",
+        "payment-history",
+        "validate-referral",
+      ].includes(action) &&
+      !SUBSCRIPTION_BILLING_ROLES.includes(auth.user.role)
+    ) {
+      return json({ error: "Business owner access required." }, 403);
+    }
 
     /* =====================================================
        PLANS
@@ -485,8 +511,13 @@ export async function GET(request) {
         [
           getCurrentSubscription(tenantId),
           getAvailablePlans(),
-          getPendingPaymentRequest(tenantId),
-          getPaymentHistory(tenantId),
+          /* Billing details are only fetched for owner/super_admin. */
+          SUBSCRIPTION_BILLING_ROLES.includes(auth.user.role)
+            ? getPendingPaymentRequest(tenantId)
+            : Promise.resolve(null),
+          SUBSCRIPTION_BILLING_ROLES.includes(auth.user.role)
+            ? getPaymentHistory(tenantId)
+            : Promise.resolve([]),
         ],
       );
 
@@ -553,7 +584,12 @@ export async function POST(request) {
   try {
     await ensureSchema();
 
-    const auth = await requireBusinessOwner(request);
+    /*
+     * All mutations — plan activation, feature activation/renewal,
+     * payment submission — remain owner-only (super_admin included,
+     * matching the rest of the dashboard's owner checks).
+     */
+    const auth = await requireBusinessUser(request, SUBSCRIPTION_BILLING_ROLES);
 
     if (!auth.ok) {
       return auth.response;

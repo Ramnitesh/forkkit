@@ -58,6 +58,9 @@ export default function BusinessCustomersPage() {
   const [adding, setAdding] = useState(false);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({ name: "", email: "" });
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -101,10 +104,100 @@ export default function BusinessCustomersPage() {
       if (!res.ok) throw new Error(payload.error || "Failed to load");
 
       setDetail(payload);
+      setEditing(false);
     } catch (error) {
       toast.error(error.message);
     } finally {
       setDetailLoading(false);
+    }
+  }
+
+  function openEdit() {
+    setEditForm({
+      name: detail.customer.name || "",
+      email: detail.customer.email || "",
+    });
+
+    setEditing(true);
+  }
+
+  async function saveCustomer() {
+    if (!editForm.name.trim()) {
+      toast.error("Customer name is required");
+
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(`/api/business/customers/${detail.customer.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: editForm.name.trim(),
+          email: editForm.email.trim(),
+        }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to save");
+
+      toast.success("Customer updated");
+
+      setDetail((prev) => ({
+        ...prev,
+        customer: {
+          ...prev.customer,
+          name: editForm.name.trim(),
+          email: editForm.email.trim() || null,
+        },
+      }));
+      setEditing(false);
+
+      load();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleActive() {
+    const next = detail.customer.isActive === false;
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(`/api/business/customers/${detail.customer.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ isActive: next }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to update");
+
+      toast.success(next ? "Customer activated" : "Customer deactivated");
+
+      setDetail((prev) => ({
+        ...prev,
+        customer: { ...prev.customer, isActive: next },
+      }));
+
+      load();
+    } catch (error) {
+      toast.error(error.message);
     }
   }
 
@@ -327,23 +420,102 @@ export default function BusinessCustomersPage() {
       {detail && !detailLoading && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <Card className="max-h-[85vh] w-full max-w-2xl overflow-y-auto p-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-lg font-bold">
-                  {detail.customer.name || "Unnamed"}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {detail.customer.phone}
-                  {detail.customer.email ? ` · ${detail.customer.email}` : ""}
-                </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                {editing ? (
+                  <div className="space-y-2">
+                    <div>
+                      <Label>Name</Label>
+                      <Input
+                        value={editForm.name}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, name: e.target.value })
+                        }
+                        placeholder="Customer name"
+                      />
+                    </div>
+                    <div>
+                      <Label>Email</Label>
+                      <Input
+                        type="email"
+                        value={editForm.email}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, email: e.target.value })
+                        }
+                        placeholder="Optional"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Phone {detail.customer.phone} is the login/contact number
+                      and cannot be changed.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <h2 className="text-lg font-bold">
+                      {detail.customer.name || "Unnamed"}
+                      {detail.customer.isActive === false && (
+                        <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-red-700">
+                          deactivated
+                        </span>
+                      )}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      {detail.customer.phone}
+                      {detail.customer.email
+                        ? ` · ${detail.customer.email}`
+                        : ""}
+                    </p>
+                  </>
+                )}
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setDetail(null)}
-              >
-                Close
-              </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {editing ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditing(false)}
+                      disabled={saving}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="bg-gradient-to-r from-orange-500 to-rose-500"
+                      onClick={saveCustomer}
+                      disabled={saving}
+                    >
+                      {saving && (
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      )}
+                      Save
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={toggleActive}
+                    >
+                      {detail.customer.isActive === false
+                        ? "Activate"
+                        : "Deactivate"}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={openEdit}>
+                      Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDetail(null)}
+                    >
+                      Close
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-3 text-center">

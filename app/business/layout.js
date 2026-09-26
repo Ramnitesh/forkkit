@@ -278,27 +278,27 @@ export default function BusinessLayout({ children }) {
               {isServiceTemplate(tenant?.template) ? "Appointments" : "Orders"}
             </NavItem>
           )}
-          {canAccess(permissions, "orders", "read") && hasModule("resources") && (
+          {canAccess(permissions, "resources", "read") && hasModule("resources") && (
             <NavItem href="/business/resources" icon={Armchair}>
               Resources
             </NavItem>
           )}
-          {canAccess(permissions, "products", "read") && hasModule("inventory") && (
+          {canAccess(permissions, "inventory", "read") && hasModule("inventory") && (
             <NavItem href="/business/inventory" icon={Boxes}>
               Inventory
             </NavItem>
           )}
-          {canAccess(permissions, "settings", "read") && hasModule("multiOutlet") && (
+          {canAccess(permissions, "outlets", "read") && hasModule("multiOutlet") && (
             <NavItem href="/business/outlets" icon={Building2}>
               Outlets
             </NavItem>
           )}
-          {canAccess(permissions, "wallet", "read") && hasModule("customers") && (
+          {canAccess(permissions, "customers", "read") && hasModule("customers") && (
             <NavItem href="/business/customers" icon={Contact}>
               Customers
             </NavItem>
           )}
-          {canAccess(permissions, "wallet", "read") && hasModule("membership") && (
+          {canAccess(permissions, "membership", "read") && hasModule("membership") && (
             <NavItem href="/business/membership" icon={Crown}>
               Membership
             </NavItem>
@@ -318,14 +318,18 @@ export default function BusinessLayout({ children }) {
               Team &amp; Staff
             </NavItem>
           )}
-          {canAccess(permissions, "settings", "read") && (
+          {/* No "settings" grant in the catalog — owner/manager area. */}
+          {["owner", "manager", "super_admin"].includes(user?.role) && (
             <NavItem href="/business/settings" icon={Settings}>
               Settings
             </NavItem>
           )}
-          <NavItem href="/business/features" icon={Sparkles}>
-            Features
-          </NavItem>
+          {/* Feature activation/billing is owner/manager territory. */}
+          {["owner", "manager", "super_admin"].includes(user?.role) && (
+            <NavItem href="/business/features" icon={Sparkles}>
+              Features
+            </NavItem>
+          )}
         </nav>
         <div className="border-t p-4 shrink-0">
           <div className="px-1 py-2">

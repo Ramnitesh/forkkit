@@ -13,10 +13,15 @@ import { requireModule } from "@/api/_lib/auth";
  * membership and order stats. `?q=` searches name/phone/email.
  */
 export async function GET(request) {
+  /*
+   * Any-of grants: the Customers page needs "customers", but the POS
+   * customer picker also searches this directory — that's part of
+   * taking an order, so "orders" staff pass too.
+   */
   const { user, error, upgradeRequired } = await requireModule(
     request,
     "customers",
-    "wallet",
+    ["customers", "orders"],
   );
 
   if (error) return error;
@@ -123,7 +128,7 @@ export async function GET(request) {
  * Body: { name, phone, email? }
  */
 export async function POST(request) {
-  const { user, error } = await requireModule(request, "customers", "wallet");
+  const { user, error } = await requireModule(request, "customers", "customers");
 
   if (error) return error;
 

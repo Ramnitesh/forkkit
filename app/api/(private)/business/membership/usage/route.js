@@ -10,7 +10,7 @@ import { getMembershipUsageDetail } from "@/lib/membership";
  * discounts received, wallet used) and the rollup totals.
  */
 export async function GET(request) {
-  const { user, error } = await requireModule(request, "membership", "wallet");
+  const { user, error } = await requireModule(request, "membership", "membership");
 
   if (error) return error;
 

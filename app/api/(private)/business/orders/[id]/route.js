@@ -19,6 +19,7 @@ import {
   restoreStockForOrder,
 } from "@/lib/inventory";
 import {
+  applyMembershipDiscount,
   recordMembershipUsage,
   reverseMembershipUsage,
 } from "@/lib/membership";
@@ -48,8 +49,10 @@ const ORDER_PROJECTION = `
     "paymentAmount",
     "paymentStatus",
     "walletApplied",
+    "membershipWalletPaid",
     "pointsRedeemed",
     "pointsEarned",
+    "discount",
     "assignedStaffId",
     "membershipApplied",
     "membershipItems",
@@ -57,9 +60,90 @@ const ORDER_PROJECTION = `
     "membershipDiscount",
     "membershipPlanId",
     "membershipId",
+    "deliveryFee",
     "createdAt"
   FROM orders
 `;
+
+/** Normalise a client item list: trimmed names, whole qty >= 1, non-negative prices. */
+function normalizeOrderItems(items) {
+  return items.map((item) => ({
+    ...item,
+    name: String(item.name || "").trim(),
+    qty: Math.max(1, Math.floor(Number(item.qty || 1))),
+    unitPrice: Math.max(0, Number(item.unitPrice || 0)),
+  }));
+}
+
+/** Line subtotal for a normalised item list. */
+function itemsSubtotal(items) {
+  return items.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+}
+
+/**
+ * Re-derive the membership discount for an edited item set.
+ *
+ * The discount is scope-aware — plan scope, per-item usage limits and the
+ * shared-run cap are all resolved server-side — so the browser can only
+ * ever show a preview of it. `applyMembershipDiscount` is read-only (the
+ * balance is consumed separately, on completion), which makes it safe to
+ * call both for the live preview and when persisting an edit.
+ *
+ * Consent comes from the stored `membershipApplied` flag: the edit screen
+ * has no membership toggle, so a member who declined stays declined and
+ * an order without a membership is left untouched.
+ *
+ * Completed / cancelled orders are skipped — the balance is already spent
+ * and an invoice issued, so the printed bill stands.
+ *
+ * `recompute: false` returns the stored figures untouched, so a save that
+ * changes nothing about the lines can't quietly move the money.
+ */
+async function recomputeMembership({ tenantId, order, items, recompute = true }) {
+  const stored = {
+    membershipDiscount: Math.max(0, Number(order.membershipDiscount || 0)),
+    membershipItems: Array.isArray(order.membershipItems)
+      ? order.membershipItems
+      : [],
+    membershipEligibleAmount: Number(order.membershipEligibleAmount || 0),
+    recomputed: false,
+  };
+
+  if (!recompute) {
+    return stored;
+  }
+
+  const status = String(order.status || "").toLowerCase();
+
+  if (status === "completed" || status === "cancelled") {
+    return stored;
+  }
+
+  if (order.membershipApplied !== true || !order.customerId) {
+    return stored;
+  }
+
+  const result = await applyMembershipDiscount({
+    tenantId,
+    customerId: String(order.customerId),
+    items: items.map((item) => ({
+      productId: String(item.productId || item.id || ""),
+      name: item.name,
+      qty: item.qty,
+      unitPrice: item.unitPrice,
+    })),
+    applyMembership: true,
+  });
+
+  return {
+    membershipDiscount: Math.max(0, Number(result.membershipDiscount || 0)),
+    membershipItems: Array.isArray(result.membershipItems)
+      ? result.membershipItems
+      : [],
+    membershipEligibleAmount: Number(result.membershipEligibleAmount || 0),
+    recomputed: true,
+  };
+}
 
 /**
  * PATCH /api/business/orders/:id — tenant edits an order/booking
@@ -100,12 +184,18 @@ export async function PATCH(request, { params }) {
         total,
         items,
         subtotal,
+        "deliveryFee",
         "walletApplied",
+        "membershipWalletPaid",
         "pointsRedeemed",
         "pointsEarned",
+        discount,
         "membershipId",
         "membershipPlanId",
         "membershipDiscount",
+        "membershipApplied",
+        "membershipItems",
+        "membershipEligibleAmount",
         "refundProcessed",
         "paymentType",
         "paymentAmount",
@@ -138,58 +228,57 @@ export async function PATCH(request, { params }) {
   const events = [];
 
   /* -------------------------------------------------------
+     PREVIEW (no writes)
+
+     The POS recalculates the membership discount while the business
+     edits items, so the "Membership discount" row is not frozen until
+     the next save. Deliberately placed before any write: the preview
+     runs the same recompute as the real edit below and returns early
+     without persisting a thing.
+  ------------------------------------------------------- */
+
+  if (body.preview === true) {
+    if (!Array.isArray(body.items)) {
+      return err("Items are required for a preview", 400);
+    }
+
+    const previewItems = normalizeOrderItems(body.items);
+
+    const subtotal = itemsSubtotal(previewItems);
+
+    const deliveryFee = Number(beforeSnapshot.deliveryFee || 0);
+
+    const membership = await recomputeMembership({
+      tenantId: user.tenantId,
+      order: beforeSnapshot,
+      items: previewItems,
+    });
+
+    return json({
+      ok: true,
+      preview: {
+        subtotal,
+        deliveryFee,
+        total: Math.max(0, subtotal + deliveryFee - membership.membershipDiscount),
+        membershipDiscount: membership.membershipDiscount,
+        membershipItems: membership.membershipItems,
+        membershipEligibleAmount: membership.membershipEligibleAmount,
+        recomputed: membership.recomputed,
+      },
+    });
+  }
+
+  /* -------------------------------------------------------
      ITEMS + PRICES (recompute subtotal/total server-side)
   ------------------------------------------------------- */
 
   if (Array.isArray(body.items)) {
-    const normalizedItems = body.items.map((item) => ({
-      ...item,
-      name: String(item.name || "").trim(),
-      qty: Math.max(1, Math.floor(Number(item.qty || 1))),
-      unitPrice: Math.max(0, Number(item.unitPrice || 0)),
-    }));
+    const normalizedItems = normalizeOrderItems(body.items);
 
-    const subtotal = normalizedItems.reduce(
-      (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 1),
-      0,
-    );
+    const subtotal = itemsSubtotal(normalizedItems);
 
     // Keep the current delivery fee so the total stays consistent.
-    const { rows: current } = await db.query(
-      `
-        SELECT "deliveryFee", "membershipDiscount", "tenantId"
-        FROM orders
-        WHERE id=$1 AND "tenantId"=$2
-        LIMIT 1
-      `,
-      [orderId, user.tenantId],
-    );
-
-    if (!current[0]) {
-      return err("Order not found", 404);
-    }
-
-    const deliveryFee = Number(current[0].deliveryFee || 0);
-
-    /*
-     * The stored total always excludes the membership discount
-     * (checkout/booking/POS persist total = subtotal + deliveryFee −
-     * membershipDiscount), so an items edit must re-apply it here —
-     * otherwise "Amount to be paid" would inflate back to the full
-     * price while the discount row still shows.
-     */
-    const membershipDiscount = Number(current[0].membershipDiscount || 0);
-
-    const total = Math.max(0, subtotal + deliveryFee - membershipDiscount);
-
-    setParts.push(`"items"=$${index++}::jsonb`);
-    values.push(JSON.stringify(normalizedItems));
-
-    setParts.push(`"subtotal"=$${index++}`);
-    values.push(subtotal);
-
-    setParts.push(`"total"=$${index++}`);
-    values.push(total);
+    const deliveryFee = Number(beforeSnapshot.deliveryFee || 0);
 
     const beforeItems = Array.isArray(beforeSnapshot.items) ? beforeSnapshot.items : [];
 
@@ -205,6 +294,49 @@ export async function PATCH(request, { params }) {
           Number(prev.unitPrice || 0) !== Number(item.unitPrice || 0)
         );
       });
+
+    /*
+     * Re-derive the membership discount for the edited item set rather
+     * than reusing the snapshot taken when the order was created: the
+     * discount only applies to eligible items and is capped by the
+     * member's remaining balance, so adding or removing a line has to
+     * move the number. The stored total convention still holds —
+     * total = subtotal + deliveryFee − membershipDiscount.
+     *
+     * Recomputed only when the lines actually moved: a save that touches
+     * just the payment fields must not quietly shrink the total because
+     * the member's balance happened to change elsewhere in between.
+     */
+    const membership = await recomputeMembership({
+      tenantId: user.tenantId,
+      order: beforeSnapshot,
+      items: normalizedItems,
+      recompute: itemsChanged,
+    });
+
+    const membershipDiscount = membership.membershipDiscount;
+
+    const total = Math.max(0, subtotal + deliveryFee - membershipDiscount);
+
+    setParts.push(`"items"=$${index++}::jsonb`);
+    values.push(JSON.stringify(normalizedItems));
+
+    setParts.push(`"subtotal"=$${index++}`);
+    values.push(subtotal);
+
+    setParts.push(`"total"=$${index++}`);
+    values.push(total);
+
+    if (membership.recomputed) {
+      setParts.push(`"membershipDiscount"=$${index++}`);
+      values.push(membershipDiscount);
+
+      setParts.push(`"membershipItems"=$${index++}::jsonb`);
+      values.push(JSON.stringify(membership.membershipItems));
+
+      setParts.push(`"membershipEligibleAmount"=$${index++}`);
+      values.push(membership.membershipEligibleAmount);
+    }
 
     if (itemsChanged) {
       events.push({
@@ -553,17 +685,24 @@ export async function PATCH(request, { params }) {
   if (statusChanged) {
     const normalizedNext = String(nextStatus).toLowerCase();
 
-    const isTerminalNow = ["completed", "cancelled"].includes(normalizedNext);
+    const wasCompleted = String(prevStatus).toLowerCase() === "completed";
 
-    const wasTerminal = ["completed", "cancelled"].includes(
-      String(prevStatus).toLowerCase(),
-    );
+    const nowCompleted = normalizedNext === "completed";
+
+    const nowCancelled = normalizedNext === "cancelled";
 
     /*
-     * Only act on transitions INTO a terminal state, and only once —
-     * reopening a terminal order does not re-trigger effects.
+     * Completion effects run when an order BECOMES completed.
+     *
+     * This used to be gated on `isTerminalNow && !wasTerminal`, which
+     * made completed → cancelled a silent no-op: both states counted as
+     * terminal, so a completed order that was later cancelled had its
+     * wallet payment, membership draw and points neither reversed nor
+     * clawed. The membership credit is now settled on entry to
+     * completed and unwound on leaving it, so each transition is
+     * handled explicitly instead of being inferred from "terminality".
      */
-    if (isTerminalNow && !wasTerminal) {
+    if (nowCompleted && !wasCompleted) {
       const customerId = before.customerId;
 
       const hasWallet = customerId ? await tenantHasWallet(user.tenantId) : false;
@@ -622,13 +761,22 @@ export async function PATCH(request, { params }) {
      */
     if (normalizedNext === "completed") {
       /*
-       * MEMBERSHIP — consume the member's balance on completion, not
-       * at creation. The discount amount was computed and stored on the
-       * order at creation (membershipDiscount / membershipId); the
-       * balance is deducted here so a pending order never eats into it.
+       * MEMBERSHIP — settle the member's credit on completion, not at
+       * creation, so a pending order never eats into the allowance.
        *
-       * Runs on ANY entry into completed (including re-completion of
-       * a cancelled order, where the earlier usage was reversed).
+       * The DISCOUNT was computed and stored at creation
+       * (membershipDiscount / membershipId) and already reduced the
+       * stored total, so the bill on this order is
+       *
+       *   finalPayable = total − membershipDiscount
+       *
+       * and the DISCOUNT is not what the member's wallet pays. It is
+       * `total` (already net of the discount) that the membership
+       * allowance covers, capped by whatever is left of the run. The
+       * amount actually drawn is written back to the order as
+       * membershipWalletPaid and folded into walletApplied, so the bill
+       * and the "Paid from membership wallet" line agree.
+       *
        * Idempotent: a usage row already recorded for this orderId
        * (e.g. created before deferral, or a PATCH race) is skipped.
        * Best-effort — never blocks completion.
@@ -646,7 +794,7 @@ export async function PATCH(request, { params }) {
           );
 
           if (!existingUsageRows[0]) {
-            await recordMembershipUsage({
+            const settlement = await recordMembershipUsage({
               tenantId: user.tenantId,
               membershipId: before.membershipId,
               customerId: before.customerId,
@@ -663,9 +811,32 @@ export async function PATCH(request, { params }) {
                 }),
               ),
               discountAmount: Number(before.membershipDiscount || 0),
-              walletUsed: Number(before.walletApplied || 0),
+              walletUsed: 0,
               totalAmount: Number(before.total || 0),
             });
+
+            const drawn = Math.max(0, Number(settlement?.balanceDraw || 0));
+
+            if (drawn > 0) {
+              /*
+               * walletApplied is the running total the bill reduces
+               * against, so a general-wallet payment made at checkout
+               * stays in it and the credit draw goes on top.
+               * membershipWalletPaid records just this draw, which is
+               * what lets the refund route the credit back to the
+               * membership instead of to the general wallet.
+               */
+              await db.query(
+                `
+                  UPDATE orders
+                  SET
+                    "walletApplied" = "walletApplied" + $2,
+                    "membershipWalletPaid" = $2
+                  WHERE id = $1 AND "tenantId" = $3
+                `,
+                [orderId, drawn, user.tenantId],
+              );
+            }
           }
         } catch (membershipError) {
           console.error(
@@ -673,6 +844,23 @@ export async function PATCH(request, { params }) {
             membershipError,
           );
         }
+      }
+
+      /*
+       * Re-completing an order that had been cancelled: the earlier
+       * refund was already processed, so clear the flag. Without this
+       * the settle/return cycle below would refund once and then never
+       * again on the next cancellation.
+       */
+      if (before.refundProcessed) {
+        await db.query(
+          `
+            UPDATE orders
+            SET "refundProcessed" = false
+            WHERE id = $1 AND "tenantId" = $2
+          `,
+          [orderId, user.tenantId],
+        );
       }
 
       try {
@@ -692,7 +880,7 @@ export async function PATCH(request, { params }) {
       }
     }
 
-    if (normalizedNext === "cancelled") {
+    if (nowCancelled) {
       try {
         await cancelInvoiceForOrder(user.tenantId, orderId);
       } catch (invoiceError) {
@@ -708,71 +896,114 @@ export async function PATCH(request, { params }) {
       } catch (stockError) {
         console.error("Stock restore failed:", stockError);
       }
+    }
 
-      /*
-       * REFUNDS / REVERSALS — reverse the membership usage, credit the
-       * wallet, and restore/re-claw points. Runs on ANY entry into
-       * cancelled, INCLUDING completed → cancelled (the membership
-       * balance was consumed at completion and the wallet at creation,
-       * so both must be given back here).
-       *
-       * Guarded by the "refundProcessed" flag so toggling in and out of
-       * cancelled never double-refunds. Best-effort — never blocks the
-       * status change.
-       */
-      if (!before.refundProcessed) {
-        try {
-          if (membershipRunId) {
-            await reverseMembershipUsage(user.tenantId, orderId);
-          }
+    /*
+     * REFUNDS / REVERSALS — return everything the order took.
+     *
+     * Runs on ANY exit from completed (including → cancelled, and
+     * → pending) as well as on cancelling an order that never
+     * completed, so each case unwinds exactly once:
+     *
+     *   completed → completed   nothing (statusChanged is false)
+     *   → completed             settle above, and clear refundProcessed
+     *   completed → anything    unwind here
+     *   anything → cancelled    unwind here
+     *
+     * Two pots, which must not be confused:
+     *
+     *   general wallet — debited at checkout. Refunded here as
+     *     walletApplied − membershipWalletPaid.
+     *   membership allowance — drawn at completion. reverseMembershipUsage
+     *     returns it to the run and unwinds the run's counters;
+     *     membershipWalletPaid is the amount it drew.
+     *
+     * Refunding the membership draw into the general wallet would hand
+     * the customer spendable cash the membership never funded, so this
+     * split is not cosmetic.
+     *
+     * Guarded by "refundProcessed" so toggling in and out of a state
+     * never double-refunds. Best-effort — never blocks the status change.
+     */
+    if ((nowCancelled || wasCompleted) && !before.refundProcessed) {
+      try {
+        const cancelCustomerId = before.customerId;
 
-          const cancelCustomerId = before.customerId;
+        const cancelHasWallet = cancelCustomerId
+          ? await tenantHasWallet(user.tenantId)
+          : false;
 
-          const cancelHasWallet = cancelCustomerId
-            ? await tenantHasWallet(user.tenantId)
-            : false;
+        const membershipDraw = Math.max(
+          0,
+          Number(before.membershipWalletPaid || 0),
+        );
 
-          const walletPaid = Number(before.walletApplied || 0);
+        const generalWalletPaid = Math.max(
+          0,
+          Number(before.walletApplied || 0) - membershipDraw,
+        );
 
-          if (walletPaid > 0 && cancelHasWallet) {
-            await applyWalletTransaction({
-              tenantId: user.tenantId,
-              customerId: cancelCustomerId,
-              type: "credit",
-              amount: walletPaid,
-              reason: "Refund — order cancelled",
-              orderId,
-              createdBy: user.userId || null,
-            });
-          }
+        if (generalWalletPaid > 0 && cancelHasWallet) {
+          await applyWalletTransaction({
+            tenantId: user.tenantId,
+            customerId: cancelCustomerId,
+            type: "credit",
+            amount: generalWalletPaid,
+            reason: "Refund — order cancelled",
+            orderId,
+            createdBy: user.userId || null,
+          });
+        }
 
-          if (Number(before.pointsRedeemed || 0) > 0 && cancelHasWallet) {
-            await adjustCustomerPoints(
-              user.tenantId,
-              cancelCustomerId,
-              Number(before.pointsRedeemed),
-            );
-          }
+        if (membershipRunId) {
+          await reverseMembershipUsage(user.tenantId, orderId);
+        }
 
-          if (Number(before.pointsEarned || 0) > 0 && cancelHasWallet) {
-            await adjustCustomerPoints(
-              user.tenantId,
-              cancelCustomerId,
-              -Number(before.pointsEarned),
-            );
-          }
-
+        /*
+         * Clear the recorded draw: a later re-completion settles fresh,
+         * and a second exit from completed has nothing left to return.
+         * walletApplied keeps the general-wallet figure on its own once
+         * the membership portion has been given back.
+         */
+        if (membershipDraw > 0) {
           await db.query(
             `
               UPDATE orders
-              SET "refundProcessed" = true
-              WHERE id = $1
+              SET
+                "membershipWalletPaid" = 0,
+                "walletApplied" = GREATEST(0, "walletApplied" - $2)
+              WHERE id = $1 AND "tenantId" = $3
             `,
-            [orderId],
+            [orderId, membershipDraw, user.tenantId],
           );
-        } catch (refundError) {
-          console.error("Order cancel refund effects failed:", refundError);
         }
+
+        if (Number(before.pointsRedeemed || 0) > 0 && cancelHasWallet) {
+          await adjustCustomerPoints(
+            user.tenantId,
+            cancelCustomerId,
+            Number(before.pointsRedeemed),
+          );
+        }
+
+        if (Number(before.pointsEarned || 0) > 0 && cancelHasWallet) {
+          await adjustCustomerPoints(
+            user.tenantId,
+            cancelCustomerId,
+            -Number(before.pointsEarned),
+          );
+        }
+
+        await db.query(
+          `
+            UPDATE orders
+            SET "refundProcessed" = true
+            WHERE id = $1
+          `,
+          [orderId],
+        );
+      } catch (refundError) {
+        console.error("Order cancel refund effects failed:", refundError);
       }
     }
   }

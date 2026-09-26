@@ -835,7 +835,8 @@ export default function BusinessMembershipPage() {
                   {membership.maxUsesPerMembership
                     ? `/${membership.maxUsesPerMembership}`
                     : ""}{" "}
-                  · saved {inr(membership.discountReceived)} · spent{" "}
+                  · saved {inr(membership.discountSaved)} · credit used{" "}
+                  {inr(membership.discountReceived)} · spent{" "}
                   {inr(membership.totalSpend)} · till{" "}
                   {formatDate(membership.expiresAt)}
                 </p>

@@ -1,7 +1,7 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireModule, requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { requireModule, requireAuth } from "@/api/_lib/auth";
 
 /**
  * GET /api/business/customers/:id — profile with orders, wallet
@@ -95,10 +95,15 @@ export async function GET(request, { params }) {
 
 /**
  * PATCH /api/business/customers/:id — edit profile or toggle active.
- * Only owner/manager/super_admin.
+ * Owner/manager always pass; staff need the "customers:edit" grant.
  */
 export async function PATCH(request, { params }) {
-  const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
+  const { user, error } = await requireModule(
+    request,
+    "customers",
+    "customers",
+    "edit",
+  );
 
   if (error) return error;
 

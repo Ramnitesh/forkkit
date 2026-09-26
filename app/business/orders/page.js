@@ -318,7 +318,9 @@ function AvailabilityWarning({ availability, checking, compact = false }) {
   }
 
   return (
-    <div className={`rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 ${compact ? "" : ""}`}>
+    <div
+      className={`rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 ${compact ? "" : ""}`}
+    >
       <div className="flex items-center gap-2 font-medium">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
         Staff member may be unavailable
@@ -361,8 +363,8 @@ function CustomerPickerDialog({
           <DialogTitle>Select a customer</DialogTitle>
 
           <DialogDescription>
-            Search the customer directory, or close this and type the
-            details of a new {customerLabel}.
+            Search the customer directory, or close this and type the details of
+            a new {customerLabel}.
           </DialogDescription>
         </DialogHeader>
 
@@ -381,13 +383,11 @@ function CustomerPickerDialog({
             </div>
           )}
 
-          {!searching &&
-            query.trim().length >= 2 &&
-            results.length === 0 && (
-              <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-                No matching customers. Close this and create a new one.
-              </div>
-            )}
+          {!searching && query.trim().length >= 2 && results.length === 0 && (
+            <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+              No matching customers. Close this and create a new one.
+            </div>
+          )}
 
           {results.map((customer) => (
             <button
@@ -409,7 +409,10 @@ function CustomerPickerDialog({
 
                 {Number(customer.lifetimeSpend || 0) > 0 && (
                   <div className="shrink-0 text-xs font-semibold">
-                    ₹{Number(customer.lifetimeSpend || 0).toLocaleString("en-IN")}
+                    ₹
+                    {Number(customer.lifetimeSpend || 0).toLocaleString(
+                      "en-IN",
+                    )}
                   </div>
                 )}
               </div>
@@ -451,6 +454,14 @@ export default function BusinessOrders() {
   const [draftPaymentAmount, setDraftPaymentAmount] = useState(0);
   const [draftPaymentStatus, setDraftPaymentStatus] = useState("unpaid");
   const [orderSaving, setOrderSaving] = useState(false);
+
+  /*
+   * Server-computed membership preview for the in-progress items draft
+   * (null when the draft matches the saved order). The discount is
+   * scope-aware and capped by the member's balance, so it can only be
+   * derived server-side — this mirrors what a save would persist.
+   */
+  const [discountPreview, setDiscountPreview] = useState(null);
 
   // Editable customer + schedule
   const [draftCustomer, setDraftCustomer] = useState({
@@ -816,6 +827,86 @@ export default function BusinessOrders() {
     ]);
   };
 
+  /*
+   * Recalculate the membership discount as the items draft changes.
+   *
+   * Debounced so dragging a quantity doesn't fire a request per frame,
+   * and skipped entirely when the draft still matches the saved order —
+   * the stored figures are authoritative until something actually
+   * changes. A newer request always wins, so a slow response can never
+   * overwrite a fresher one.
+   */
+  useEffect(() => {
+    if (!selectedOrder || draftItems.length === 0) {
+      setDiscountPreview(null);
+
+      return undefined;
+    }
+
+    const saved = Array.isArray(selectedOrder.items) ? selectedOrder.items : [];
+
+    const unchanged =
+      saved.length === draftItems.length &&
+      draftItems.every((item, i) => {
+        const prev = saved[i] || {};
+
+        return (
+          (prev.name || "") === (item.name || "") &&
+          Number(prev.qty || 0) === Number(item.qty || 0) &&
+          Number(prev.unitPrice || 0) === Number(item.unitPrice || 0)
+        );
+      });
+
+    if (unchanged) {
+      setDiscountPreview(null);
+
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            preview: true,
+            items: draftItems.map((item) => ({
+              ...item,
+              name: String(item.name || "").trim(),
+              qty: Math.max(1, Number(item.qty) || 1),
+              unitPrice: Math.max(0, Number(item.unitPrice) || 0),
+            })),
+          }),
+        });
+
+        if (!res.ok) return;
+
+        const data = await res.json();
+
+        if (!cancelled && data?.preview) {
+          // Tagged with the order it was computed for, so switching
+          // records can never show another order's figures.
+          setDiscountPreview({ ...data.preview, orderId: selectedOrder.id });
+        }
+      } catch {
+        // Preview is a convenience — keep the stored figures on failure.
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+
+      clearTimeout(timer);
+    };
+  }, [draftItems, selectedOrder]);
+
   const saveOrderChanges = async () => {
     if (!selectedOrder || orderSaving) return;
 
@@ -1083,9 +1174,12 @@ export default function BusinessOrders() {
        */
       const token = localStorage.getItem("indocia-token");
 
-      fetch(`/api/business/membership?customerId=${encodeURIComponent(customer.id)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
+      fetch(
+        `/api/business/membership?customerId=${encodeURIComponent(customer.id)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      )
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           setCreateCustomerMembership(data?.membership || null);
@@ -1172,9 +1266,7 @@ export default function BusinessOrders() {
             phone: String(createForm.customer.phone || "").trim(),
             address: String(createForm.customer.address || "").trim(),
           },
-          ...(createCustomerId
-            ? { customerId: createCustomerId }
-            : {}),
+          ...(createCustomerId ? { customerId: createCustomerId } : {}),
           ...(createCustomerId ? { applyMembership: useCreateMembership } : {}),
           mode: createForm.mode || "pickup",
           scheduledAt: fromLocalValue(createForm.scheduledAt),
@@ -1422,17 +1514,66 @@ export default function BusinessOrders() {
     const draftTotal =
       draftSubtotal + (showDeliveryFee ? Number(o.deliveryFee || 0) : 0);
 
-    const membershipDiscount = Number(o.membershipDiscount || 0);
-    const pointsDiscount = Number(o.discount || 0);
-    const walletPaid = Number(o.walletApplied || 0);
-    const hasFinalDiscount = membershipDiscount > 0 || pointsDiscount > 0;
+    // Ignore a preview that belongs to a different record.
+    const activePreview =
+      discountPreview?.orderId === o.id ? discountPreview : null;
 
-    /* Stored total already excludes the discounts — that's the
-       amount the customer actually has to pay. When nothing was
-       discounted the recomputed draftTotal matches it. */
-    const amountDue = hasFinalDiscount
-      ? Math.max(0, Number(o.total || 0))
-      : Math.max(0, draftTotal);
+    const membershipDiscount =
+      activePreview?.membershipDiscount ?? Number(o.membershipDiscount || 0);
+
+    const pointsDiscount = Number(o.discount || 0);
+
+    /*
+     * The membership discount and the membership wallet are SEPARATE,
+     * and neither is a reduction of the other:
+     *
+     *   membershipDiscount    benefit granted on the bill (a discount)
+     *   membershipWalletPaid  credit drawn to PAY that bill (a payment)
+     *
+     * The credit is drawn when the order is completed and covers the
+     * post-discount payable, not the discount — so on a ₹1000 bill with
+     * a ₹200 discount the member's wallet is charged ₹800.
+     *
+     * walletApplied is the running total of both pots, which is what the
+     * bill reduces against. membershipWalletPaid is the membership slice
+     * of it, kept so a refund can return the credit to the membership
+     * rather than to the general wallet.
+     */
+    const membershipWalletPaid = Math.max(
+      0,
+      Number(o.membershipWalletPaid || 0),
+    );
+
+    const walletPaid = Math.max(0, Number(o.walletApplied || 0));
+
+    const generalWalletPaid = Math.max(0, walletPaid - membershipWalletPaid);
+
+    const membershipItems =
+      activePreview?.membershipItems ?? o.membershipItems ?? [];
+
+    /*
+     * Bill after the discount — the amount the member's credit is
+     * applied to.
+     *
+     *   subtotal         ₹1000
+     *   membership       -₹200
+     *   final payable      ₹800
+     */
+    const finalBill =
+      activePreview?.total ?? Math.max(0, draftTotal - membershipDiscount);
+
+    /*
+     * Amount to be paid = final payable − wallet already applied.
+     */
+    const amountDue = Math.max(0, finalBill - walletPaid);
+
+    /*
+     * Only relevant when a stored wallet deduction exceeds the current
+     * bill — e.g. an order completed against a larger bill, then edited.
+     */
+    const walletOverpaid = Math.max(0, walletPaid - finalBill);
+
+    const hasFinalDiscount = membershipDiscount > 0;
 
     return (
       <div className="space-y-6">
@@ -1998,11 +2139,11 @@ export default function BusinessOrders() {
               <div className="flex justify-between text-green-700">
                 <span>
                   Membership discount
-                  {(o.membershipItems || []).length > 0 && (
+                  {membershipItems.length > 0 && (
                     <span className="block pt-0.5 text-xs font-normal text-muted-foreground">
-                      {(o.membershipItems || []).length} eligible item
-                      {(o.membershipItems || []).length !== 1 ? "s" : ""}:{" "}
-                      {o.membershipItems
+                      {membershipItems.length} eligible item
+                      {membershipItems.length !== 1 ? "s" : ""}:{" "}
+                      {membershipItems
                         .map(
                           (mi) =>
                             `${mi.name || "Item"}${
@@ -2013,21 +2154,50 @@ export default function BusinessOrders() {
                     </span>
                   )}
                 </span>
+
                 <span>−{inr(membershipDiscount)}</span>
               </div>
             )}
 
-            {pointsDiscount > 0 && (
-              <div className="flex justify-between text-green-700">
-                <span>Points discount</span>
-                <span>−{inr(pointsDiscount)}</span>
+            {/*
+              Credit drawn from the membership allowance to pay the bill.
+              This is the amount actually deducted — NOT the discount.
+            */}
+            {membershipWalletPaid > 0 && (
+              <div className="flex justify-between text-blue-700">
+                <span>Paid from membership wallet</span>
+                <span>−{inr(membershipWalletPaid)}</span>
+              </div>
+            )}
+
+            {/* General wallet, for orders paid at checkout */}
+            {generalWalletPaid > 0 && (
+              <div className="flex justify-between text-blue-700">
+                <span>Paid from wallet</span>
+                <span>−{inr(generalWalletPaid)}</span>
+              </div>
+            )}
+
+            {/* Bill after discounts but before wallet payment */}
+            {walletPaid > 0 && (
+              <div className="flex justify-between border-t pt-3">
+                <span className="text-muted-foreground">
+                  Bill after membership discount
+                </span>
+                <span>{inr(finalBill)}</span>
               </div>
             )}
 
             <div className="flex justify-between border-t pt-3 text-lg font-bold">
-              <span>{hasFinalDiscount ? "Amount to be paid" : "Total"}</span>
+              <span>Amount to be paid</span>
               <span>{inr(amountDue)}</span>
             </div>
+
+            {activePreview && (
+              <p className="text-xs text-muted-foreground">
+                Discount recalculated for these items — save to apply.
+              </p>
+            )}
           </div>
         </Card>
 
@@ -2047,10 +2217,11 @@ export default function BusinessOrders() {
               {membershipDiscount > 0 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    Paid via membership amount
+                    Membership discount
                   </span>
+
                   <span className="font-semibold text-green-700">
-                    {inr(membershipDiscount)}
+                    −{inr(membershipDiscount)}
                   </span>
                 </div>
               )}
@@ -2060,22 +2231,62 @@ export default function BusinessOrders() {
                   <span className="text-muted-foreground">
                     Membership not applied
                   </span>
+
                   <span className="font-semibold">—</span>
                 </div>
               )}
 
-              {walletPaid > 0 && (
+              {membershipWalletPaid > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Paid from membership wallet
+                  </span>
+
+                  <span className="font-semibold text-blue-700">
+                    {inr(membershipWalletPaid)}
+                  </span>
+                </div>
+              )}
+
+              {generalWalletPaid > 0 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Paid from wallet</span>
-                  <span className="font-semibold">{inr(walletPaid)}</span>
+
+                  <span className="font-semibold text-blue-700">
+                    {inr(generalWalletPaid)}
+                  </span>
                 </div>
               )}
 
               {pointsDiscount > 0 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Paid via points</span>
+
                   <span className="font-semibold">{inr(pointsDiscount)}</span>
                 </div>
+              )}
+
+              {/*
+                The credit is only drawn when the order completes, so a
+                member with a live discount on a still-open order has
+                nothing paid from the wallet yet.
+              */}
+              {membershipDiscount > 0 &&
+                membershipWalletPaid <= 0 &&
+                o.status !== "completed" &&
+                o.status !== "cancelled" && (
+                  <p className="pt-1 text-xs text-muted-foreground">
+                    Membership credit is applied when this order is completed —
+                    up to {inr(finalBill)}, or whatever the member has left.
+                  </p>
+                )}
+
+              {walletOverpaid > 0 && (
+                <p className="pt-1 text-xs text-amber-700">
+                  {inr(walletPaid)} was deducted from the wallet against a bill
+                  of {inr(finalBill)}. The excess {inr(walletOverpaid)} has not
+                  been returned.
+                </p>
               )}
             </div>
           )}
@@ -2728,12 +2939,13 @@ export default function BusinessOrders() {
                         {customer.phone || "No phone number"}
                       </div>
 
-                      {o.assignedStaffId && staffNameById(o.assignedStaffId) && (
-                        <div className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                          <UserCheck className="h-3 w-3" />
-                          {staffNameById(o.assignedStaffId)}
-                        </div>
-                      )}
+                      {o.assignedStaffId &&
+                        staffNameById(o.assignedStaffId) && (
+                          <div className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                            <UserCheck className="h-3 w-3" />
+                            {staffNameById(o.assignedStaffId)}
+                          </div>
+                        )}
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
@@ -2840,7 +3052,8 @@ export default function BusinessOrders() {
             </DialogTitle>
 
             <DialogDescription>
-              Record an offline {createForm.mode === "booking"
+              Record an offline{" "}
+              {createForm.mode === "booking"
                 ? "booking"
                 : recordCaps.isService
                   ? "appointment"
@@ -2904,7 +3117,9 @@ export default function BusinessOrders() {
                       <input
                         type="checkbox"
                         checked={useCreateMembership}
-                        onChange={(e) => setUseCreateMembership(e.target.checked)}
+                        onChange={(e) =>
+                          setUseCreateMembership(e.target.checked)
+                        }
                         className="h-3.5 w-3.5 accent-green-600"
                       />
                       Apply membership discount
@@ -2960,7 +3175,9 @@ export default function BusinessOrders() {
                 </div>
 
                 <div>
-                  <div className="mb-1 text-xs text-muted-foreground">Phone</div>
+                  <div className="mb-1 text-xs text-muted-foreground">
+                    Phone
+                  </div>
 
                   <Input
                     value={createForm.customer.phone}
@@ -3004,7 +3221,9 @@ export default function BusinessOrders() {
                       ["pickup", "Pickup"],
                       ["delivery", "Delivery"],
                       ["dine-in", "Dine-in"],
-                      ...(recordCaps.hasBookings ? [["booking", "Booking"]] : []),
+                      ...(recordCaps.hasBookings
+                        ? [["booking", "Booking"]]
+                        : []),
                     ].map(([value, label]) => (
                       <option key={value} value={value}>
                         {label}
@@ -3015,7 +3234,9 @@ export default function BusinessOrders() {
 
                 <div>
                   <div className="mb-1 text-xs text-muted-foreground">
-                    {createForm.mode === "booking" ? "Schedule time *" : "Schedule (optional)"}
+                    {createForm.mode === "booking"
+                      ? "Schedule time *"
+                      : "Schedule (optional)"}
                   </div>
 
                   <input

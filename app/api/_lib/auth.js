@@ -1,6 +1,7 @@
 import { extractToken, verifyToken } from "@/lib/auth";
+import { getDb } from "@/lib/mongodb";
 import { toE164 } from "@/lib/supabase";
-import { tokenHasPermission } from "@/lib/permissions";
+import { tokenHasPermission, hasPermission } from "@/lib/permissions";
 import { MODULES } from "@/lib/modules";
 import { getTenantEnabledModules, getTenantPlanSlug } from "@/lib/wallet";
 import { err } from "./helpers";
@@ -43,13 +44,39 @@ export async function requireAuth(request, roles = null) {
 }
 
 /**
+ * Staff tokens snapshot permissions at login, so a grant made after
+ * login isn't in the token until they sign in again. Re-check against
+ * the live DB row before rejecting.
+ */
+async function staffHasLivePermission(payload, keys, action) {
+  try {
+    const db = getDb();
+
+    const { rows } = await db.query(
+      `SELECT permissions FROM users WHERE id = $1 LIMIT 1`,
+      [payload.userId],
+    );
+
+    const user = rows[0];
+
+    if (!user) return false;
+
+    return keys.some((key) => hasPermission(user, key, action));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Verifies the request token AND a module permission.
  *
- * Owners/managers/super_admins always pass; staff pass only when their
+ * Owners/managers/super_admins always pass; staff pass when their
  * token carries the grant for `permissionKey` + `action` (e.g. a staff
  * member with "orders:create" can POST orders but not delete them).
- * Accepts a single key or an array (any-of semantics) for shared
- * resources like uploads. Defaults to the read action.
+ * If the token doesn't carry the grant, the staff member's live DB
+ * permissions are re-checked so recently-granted access works without
+ * re-login. Accepts a single key or an array (any-of semantics) for
+ * shared resources like uploads. Defaults to the read action.
  *
  * Returns `{ user }` or `{ error }`.
  */
@@ -65,7 +92,9 @@ export async function requirePermission(request, permissionKey, action = "read")
     ? permissionKey
     : [permissionKey];
 
-  const allowed = keys.some((key) => tokenHasPermission(payload, key, action));
+  const allowed =
+    keys.some((key) => tokenHasPermission(payload, key, action)) ||
+    (await staffHasLivePermission(payload, keys, action));
 
   if (!allowed) {
     return {
@@ -94,9 +123,14 @@ export async function requirePermission(request, permissionKey, action = "read")
  *   );
  *   if (error) return error;
  */
-export async function requireModule(request, moduleKey, permissionKey = null) {
+export async function requireModule(
+  request,
+  moduleKey,
+  permissionKey = null,
+  action = "read",
+) {
   const auth = permissionKey
-    ? await requirePermission(request, permissionKey)
+    ? await requirePermission(request, permissionKey, action)
     : await requireAuth(request);
 
   if (auth.error) return auth;

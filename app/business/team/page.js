@@ -19,6 +19,8 @@ import {
   Briefcase,
   Pencil,
   History,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -40,7 +42,11 @@ const ATTENDANCE_OPTIONS = [
   { value: "present", label: "Present", cls: "bg-green-100 text-green-800" },
   { value: "absent", label: "Absent", cls: "bg-red-100 text-red-800" },
   { value: "leave", label: "Leave", cls: "bg-blue-100 text-blue-800" },
-  { value: "half_day", label: "Half day", cls: "bg-yellow-100 text-yellow-800" },
+  {
+    value: "half_day",
+    label: "Half day",
+    cls: "bg-yellow-100 text-yellow-800",
+  },
 ];
 
 const GRANTABLE = Object.values(PERMISSIONS).filter(
@@ -70,32 +76,50 @@ function hasGrant(perms, key, action) {
   return list.includes(`${key}:${action}`) || list.includes(key);
 }
 
+/** Count distinct modules with any grant (collapsed-row summary). */
+function grantedModuleCount(perms) {
+  const list = Array.isArray(perms) ? perms : [];
+
+  return new Set(list.map((g) => String(g).split(":")[0])).size;
+}
+
 /** Toggle one (module, action) cell, keeping read implied. */
 function toggleGrant(perms, key, action) {
   const cur = new Set(Array.isArray(perms) ? perms : []);
 
-  /* Expand a legacy bare module key into its action set. */
+  // Convert legacy bare permission into explicit action permissions.
   if (cur.has(key)) {
     cur.delete(key);
 
-    PERMISSION_ACTIONS.forEach((a) => cur.add(`${key}:${a}`));
+    PERMISSION_ACTIONS.forEach((a) => {
+      cur.add(`${key}:${a}`);
+    });
   }
 
-  const grant = `${key}:${action}`;
+  const permission = `${key}:${action}`;
 
-  if (cur.has(grant)) {
-    cur.delete(grant);
+  // Toggle the selected action.
+  if (cur.has(permission)) {
+    cur.delete(permission);
   } else {
-    cur.add(`${key}:read`);
-    cur.add(grant);
+    cur.add(permission);
   }
 
-  /* Drop the implied read when no other action remains on the module. */
-  const moduleGrants = [...cur].filter((g) => g.startsWith(`${key}:`));
+  // Read is required whenever any permission exists for this module.
+  const moduleGrants = [...cur].filter((grant) => grant.startsWith(`${key}:`));
 
-  const hasNonRead = moduleGrants.some((g) => g !== `${key}:read`);
+  const hasAnyGrant = moduleGrants.length > 0;
+  const hasNonReadGrant = moduleGrants.some((grant) => grant !== `${key}:read`);
 
-  if (!hasNonRead) cur.delete(`${key}:read`);
+  if (hasAnyGrant && !cur.has(`${key}:read`)) {
+    cur.add(`${key}:read`);
+  }
+
+  // If only read was somehow left after disabling everything else,
+  // keep read because it is the base permission.
+  if (!hasNonReadGrant && action !== "read") {
+    cur.add(`${key}:read`);
+  }
 
   return [...cur];
 }
@@ -137,41 +161,121 @@ function statusChip(status) {
 /* ------------------------------------------------------------------ */
 
 function PermissionMatrix({ perms, onToggle, compact = false }) {
+  const actionDescriptions = {
+    read: "View and access this feature",
+    create: "Create new records",
+    edit: "Edit existing records",
+    delete: "Delete records",
+  };
+
+  const actionShortLabels = {
+    read: "View",
+    create: "Add",
+    edit: "Edit",
+    delete: "Delete",
+  };
+
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-100 bg-neutral-50/50 p-2.5">
-      <div className="min-w-[340px]">
-        <div className="grid grid-cols-[1fr_repeat(4,2.5rem)] items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
-          <span>Feature</span>
-          {PERMISSION_ACTIONS.map((a) => (
-            <span key={a} className="text-center" title={ACTION_LABELS[a]}>
-              {ACTION_LABELS[a][0]}
+    <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-50/70">
+      <div className="min-w-[620px]">
+        {/* HEADER */}
+        <div
+          className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 border-b bg-white px-3 ${
+            compact ? "py-2" : "py-2.5"
+          }`}
+        >
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-400">
+              Feature
             </span>
+          </div>
+
+          {PERMISSION_ACTIONS.map((action) => (
+            <div key={action} className="text-center">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">
+                {actionShortLabels[action]}
+              </div>
+            </div>
           ))}
         </div>
 
-        {GRANTABLE.map((mod) => (
-          <div
-            key={mod.key}
-            className="grid grid-cols-[1fr_repeat(4,2.5rem)] items-center gap-1 py-1"
-          >
-            <span
-              className="truncate text-xs text-neutral-700"
-              title={mod.description}
+        {/* PERMISSION ROWS */}
+        <div className="divide-y divide-neutral-100">
+          {GRANTABLE.map((mod) => (
+            <div
+              key={mod.key}
+              className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 px-3 ${
+                compact ? "py-1.5" : "py-2"
+              }`}
             >
-              {mod.label}
-            </span>
-            {PERMISSION_ACTIONS.map((action) => (
-              <label key={action} className="flex justify-center">
-                <input
-                  type="checkbox"
-                  className={`h-3.5 w-3.5 accent-orange-500 ${compact ? "h-3 w-3" : ""}`}
-                  checked={hasGrant(perms, mod.key, action)}
-                  onChange={() => onToggle(mod.key, action)}
-                />
-              </label>
-            ))}
-          </div>
-        ))}
+              {/* FEATURE DESCRIPTION */}
+              <div className="min-w-0 pr-2">
+                <div
+                  className="truncate text-xs font-semibold text-neutral-700"
+                  title={mod.description}
+                >
+                  {mod.label}
+                </div>
+
+                {mod.description ? (
+                  <div
+                    className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-neutral-400"
+                    title={mod.description}
+                  >
+                    {mod.description}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* FOUR ACTION CHECKBOXES */}
+              {PERMISSION_ACTIONS.map((action) => {
+                const checked = hasGrant(perms, mod.key, action);
+
+                const isRead = action === "read";
+
+                return (
+                  <div
+                    key={action}
+                    className="flex flex-col items-center justify-center"
+                  >
+                    <label
+                      className="group flex cursor-pointer items-center justify-center"
+                      title={`${mod.label}: ${actionDescriptions[action]}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => onToggle(mod.key, action)}
+                        className={`cursor-pointer rounded border-neutral-300 accent-orange-500 ${
+                          compact ? "h-3.5 w-3.5" : "h-4 w-4"
+                        }`}
+                      />
+                    </label>
+
+                    {isRead && (
+                      <span className="mt-0.5 text-[8px] text-neutral-400">
+                        base
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        {/* HELP */}
+        <div className="border-t bg-white px-3 py-2">
+          <p className="text-[10px] leading-relaxed text-neutral-400">
+            <strong className="text-neutral-500">View</strong> allows access to
+            the feature. <strong className="text-neutral-500">Add</strong>{" "}
+            allows creating records.{" "}
+            <strong className="text-neutral-500">Edit</strong> allows changing
+            existing records.{" "}
+            <strong className="text-neutral-500">Delete</strong> allows removing
+            records.
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -203,6 +307,9 @@ export default function BusinessTeamPage() {
   const [editFor, setEditFor] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
+
+  /* staff rows collapse by default; id of the expanded member */
+  const [expandedId, setExpandedId] = useState(null);
 
   /* shifts + team attendance (owner/manager) */
   const [staffData, setStaffData] = useState(null);
@@ -262,25 +369,22 @@ export default function BusinessTeamPage() {
     }
   }, []);
 
-  const loadStaff = useCallback(
-    async (forDate) => {
-      try {
-        const res = await fetch(
-          `/api/business/staff?date=${encodeURIComponent(forDate)}`,
-          { headers: { Authorization: `Bearer ${token()}` } },
-        );
+  const loadStaff = useCallback(async (forDate) => {
+    try {
+      const res = await fetch(
+        `/api/business/staff?date=${encodeURIComponent(forDate)}`,
+        { headers: { Authorization: `Bearer ${token()}` } },
+      );
 
-        const payload = await res.json();
+      const payload = await res.json();
 
-        if (!res.ok) throw new Error(payload.error || "Failed to load staff");
+      if (!res.ok) throw new Error(payload.error || "Failed to load staff");
 
-        setStaffData(payload);
-      } catch (error) {
-        toast.error(error.message);
-      }
-    },
-    [],
-  );
+      setStaffData(payload);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }, []);
 
   const loadSelf = useCallback(async () => {
     try {
@@ -290,7 +394,8 @@ export default function BusinessTeamPage() {
 
       const payload = await res.json();
 
-      if (!res.ok) throw new Error(payload.error || "Failed to load attendance");
+      if (!res.ok)
+        throw new Error(payload.error || "Failed to load attendance");
 
       setSelf(payload);
     } catch (error) {
@@ -415,7 +520,14 @@ export default function BusinessTeamPage() {
       toast.success(`${form.name} added — they can log in with phone OTP`);
 
       setShowAdd(false);
-      setForm({ name: "", phone: "", email: "", role: "staff", outletId: "", responsibility: "" });
+      setForm({
+        name: "",
+        phone: "",
+        email: "",
+        role: "staff",
+        outletId: "",
+        responsibility: "",
+      });
       setNewPerms([...DEFAULT_STAFF_PERMISSIONS]);
 
       loadMembers();
@@ -452,7 +564,9 @@ export default function BusinessTeamPage() {
       toast.error(error.message);
 
       setMembers((list) =>
-        list.map((m) => (m.id === member.id ? { ...m, permissions: current } : m)),
+        list.map((m) =>
+          m.id === member.id ? { ...m, permissions: current } : m,
+        ),
       );
     }
   };
@@ -735,7 +849,9 @@ export default function BusinessTeamPage() {
   );
 
   const tabs = [
-    ...(isOwner ? [{ id: "members", label: "Members & Roles", icon: Users }] : []),
+    ...(isOwner
+      ? [{ id: "members", label: "Members & Roles", icon: Users }]
+      : []),
     ...(isManager ? [{ id: "shifts", label: "Shifts", icon: Clock }] : []),
     { id: "attendance", label: "Attendance", icon: UserCheck },
   ];
@@ -842,9 +958,12 @@ export default function BusinessTeamPage() {
 
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                             <span className="flex items-center gap-1">
-                              <Phone className="h-3 w-3" />+91 {member.phone || "—"}
+                              <Phone className="h-3 w-3" />
+                              +91 {member.phone || "—"}
                             </span>
-                            {member.email ? <span>· {member.email}</span> : null}
+                            {member.email ? (
+                              <span>· {member.email}</span>
+                            ) : null}
 
                             {member.outletId && outlet ? (
                               <span className="flex items-center gap-1">
@@ -869,58 +988,92 @@ export default function BusinessTeamPage() {
                         </div>
 
                         {/* actions */}
-                        {member.role !== "owner" && member.role !== "super_admin" && (
-                          <div className="flex shrink-0 gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openEdit(member)}
-                            >
-                              <Pencil className="mr-1 h-3.5 w-3.5" />
-                              Edit
-                            </Button>
+                        {member.role !== "owner" &&
+                          member.role !== "super_admin" && (
+                            <div className="flex shrink-0 gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openEdit(member)}
+                              >
+                                <Pencil className="mr-1 h-3.5 w-3.5" />
+                                Edit
+                              </Button>
 
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => toggleActive(member)}
-                            >
-                              {member.isActive === false ? (
-                                <>
-                                  <ShieldCheck className="mr-1 h-3.5 w-3.5" />
-                                  Activate
-                                </>
-                              ) : (
-                                <>
-                                  <ShieldOff className="mr-1 h-3.5 w-3.5" />
-                                  Deactivate
-                                </>
-                              )}
-                            </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => toggleActive(member)}
+                              >
+                                {member.isActive === false ? (
+                                  <>
+                                    <ShieldCheck className="mr-1 h-3.5 w-3.5" />
+                                    Activate
+                                  </>
+                                ) : (
+                                  <>
+                                    <ShieldOff className="mr-1 h-3.5 w-3.5" />
+                                    Deactivate
+                                  </>
+                                )}
+                              </Button>
 
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => removeMember(member)}
-                              className="text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => removeMember(member)}
+                                className="text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          )}
                       </div>
 
-                      {/* permission matrix (staff only) */}
+                      {/*
+                       * Permission matrix (staff only) — collapsed by
+                       * default; expand to grant feature access.
+                       */}
                       {member.role === "staff" && (
-                        <PermissionMatrix
-                          perms={member.permissions}
-                          onToggle={(key, action) =>
-                            savePermission(
-                              member,
-                              toggleGrant(member.permissions, key, action),
-                            )
-                          }
-                        />
+                        <>
+                          {expandedId === member.id ? (
+                            <>
+                              <PermissionMatrix
+                                perms={member.permissions}
+                                onToggle={(key, action) =>
+                                  savePermission(
+                                    member,
+                                    toggleGrant(member.permissions, key, action),
+                                  )
+                                }
+                              />
+
+                              <button
+                                type="button"
+                                onClick={() => setExpandedId(null)}
+                                className="mt-2 flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                              >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                                Hide access
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedId(member.id)}
+                              className="mt-2 flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-600 transition hover:border-neutral-300 hover:text-neutral-900"
+                            >
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                              {grantedModuleCount(member.permissions)}{" "}
+                              {grantedModuleCount(member.permissions) === 1
+                                ? "feature"
+                                : "features"}{" "}
+                              granted
+                              <ChevronDown className="h-3.5 w-3.5" />
+                              Give access
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   );
@@ -966,7 +1119,10 @@ export default function BusinessTeamPage() {
           ) : (
             <div className="space-y-6">
               <div className="flex items-center gap-2">
-                <Label htmlFor="att-date" className="text-xs text-muted-foreground">
+                <Label
+                  htmlFor="att-date"
+                  className="text-xs text-muted-foreground"
+                >
                   Date
                 </Label>
                 <Input
@@ -982,7 +1138,8 @@ export default function BusinessTeamPage() {
                 <Card className="p-10 text-center">
                   <UserCheck className="mx-auto h-10 w-10 text-muted-foreground/30" />
                   <p className="mt-3 text-sm text-muted-foreground">
-                    No team members yet. Add them from the Members &amp; Roles tab.
+                    No team members yet. Add them from the Members &amp; Roles
+                    tab.
                   </p>
                 </Card>
               ) : (
@@ -1028,7 +1185,8 @@ export default function BusinessTeamPage() {
                               {date}
                             </div>
                             <div className="text-sm font-bold">
-                              {(a && `${a.checkIn || "—:—"}–${a.checkOut || "—:—"}`) ||
+                              {(a &&
+                                `${a.checkIn || "—:—"}–${a.checkOut || "—:—"}`) ||
                                 "Not marked"}
                             </div>
                             {hours ? (
@@ -1048,7 +1206,9 @@ export default function BusinessTeamPage() {
                                 <button
                                   key={option.value}
                                   type="button"
-                                  onClick={() => markAttendance(member, option.value)}
+                                  onClick={() =>
+                                    markAttendance(member, option.value)
+                                  }
                                   className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                                     active
                                       ? option.cls
@@ -1116,7 +1276,9 @@ export default function BusinessTeamPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] text-muted-foreground">To</Label>
+                    <Label className="text-[11px] text-muted-foreground">
+                      To
+                    </Label>
                     <Input
                       type="date"
                       value={historyTo}
@@ -1153,7 +1315,10 @@ export default function BusinessTeamPage() {
                       <tbody className="divide-y">
                         {history.length === 0 && (
                           <tr>
-                            <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
+                            <td
+                              colSpan={6}
+                              className="px-3 py-6 text-center text-muted-foreground"
+                            >
                               No records in this range.
                             </td>
                           </tr>
@@ -1198,7 +1363,9 @@ export default function BusinessTeamPage() {
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               >
-                <option value="staff">Staff — grant specific permissions</option>
+                <option value="staff">
+                  Staff — grant specific permissions
+                </option>
                 <option value="manager">Manager — full access</option>
               </select>
             </div>
@@ -1247,7 +1414,9 @@ export default function BusinessTeamPage() {
                   id="add-outlet"
                   className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
                   value={form.outletId}
-                  onChange={(e) => setForm({ ...form, outletId: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, outletId: e.target.value })
+                  }
                 >
                   <option value="">Any / all outlets</option>
                   {outlets.map((o) => (
@@ -1433,7 +1602,10 @@ export default function BusinessTeamPage() {
                   type="time"
                   value={overrideForm.checkIn}
                   onChange={(e) =>
-                    setOverrideForm({ ...overrideForm, checkIn: e.target.value })
+                    setOverrideForm({
+                      ...overrideForm,
+                      checkIn: e.target.value,
+                    })
                   }
                 />
               </div>
@@ -1445,7 +1617,10 @@ export default function BusinessTeamPage() {
                   type="time"
                   value={overrideForm.checkOut}
                   onChange={(e) =>
-                    setOverrideForm({ ...overrideForm, checkOut: e.target.value })
+                    setOverrideForm({
+                      ...overrideForm,
+                      checkOut: e.target.value,
+                    })
                   }
                 />
               </div>
@@ -1476,7 +1651,9 @@ export default function BusinessTeamPage() {
               onClick={saveOverride}
               disabled={savingOverride}
             >
-              {savingOverride && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {savingOverride && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
               Save
             </Button>
           </div>
@@ -1542,7 +1719,10 @@ function ShiftsTab({
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
         {data.staff.map((member) => {
-          const perf = data.performance?.[member.id] || { orders: 0, revenue: 0 };
+          const perf = data.performance?.[member.id] || {
+            orders: 0,
+            revenue: 0,
+          };
 
           return (
             <Card key={member.id} className="p-5">
@@ -1596,7 +1776,9 @@ function ShiftsTab({
                       }}
                       title={
                         dayShifts.length
-                          ? dayShifts.map((s) => `${s.startTime}–${s.endTime}`).join(", ")
+                          ? dayShifts
+                              .map((s) => `${s.startTime}–${s.endTime}`)
+                              .join(", ")
                           : `Add ${day} shift`
                       }
                       className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
