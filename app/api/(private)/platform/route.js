@@ -4,6 +4,33 @@ import crypto from "crypto";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
 import { normalizeProductType, isServiceTemplate } from "@/lib/product-types";
+import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
+import {
+  getPlatformFeatureCatalog,
+  getFeatureRecord,
+  updateFeature,
+  setFeatureAvailability,
+  grantFeature,
+  revokeFeature,
+} from "@/lib/features";
+import {
+  setTenantAccess,
+  TENANT_STATUSES,
+  DEFAULT_SUSPENSION_REASON,
+} from "@/lib/tenant-access";
+import {
+  logPlatformAction,
+  getPlatformAuditLog,
+  PLATFORM_AUDIT_ACTIONS,
+  PLATFORM_AUDIT_ACTION_LABELS,
+} from "@/lib/platform-audit";
+import {
+  getFeatureRequests,
+  countPendingFeatureRequests,
+  approveFeatureRequest,
+  rejectFeatureRequest,
+} from "@/lib/feature-payments";
+import { BASE_FEATURE_KEY } from "@/lib/modules";
 
 /* =========================================================
    HELPERS
@@ -172,45 +199,18 @@ async function getAuthenticatedUser(request) {
 async function requirePlatformAdmin(request) {
   const user = await getAuthenticatedUser(request);
 
-  if (!user) {
-    return {
-      ok: false,
-      response: json(
-        {
-          error: "Authentication required.",
-        },
-        401,
-      ),
-    };
-  }
+  const result = requirePlatformAdminUser(user);
 
-  if (user.role !== "admin") {
+  if (!result.ok) {
     return {
       ok: false,
-      response: json(
-        {
-          error: "Platform admin access required.",
-        },
-        403,
-      ),
-    };
-  }
-
-  if (user.tenantId !== null && user.tenantId !== undefined) {
-    return {
-      ok: false,
-      response: json(
-        {
-          error: "Platform admin cannot belong to a tenant.",
-        },
-        403,
-      ),
+      response: json({ error: result.error }, result.status),
     };
   }
 
   return {
     ok: true,
-    user,
+    user: result.user,
   };
 }
 
@@ -513,6 +513,9 @@ export async function GET(request) {
         freeResult,
         expiredResult,
         revenueResult,
+        suspendedResult,
+        activeFeaturesResult,
+        featureMrrResult,
       ] = await Promise.all([
         db.query(`
           SELECT COUNT(*)::integer AS count
@@ -569,6 +572,52 @@ export async function GET(request) {
 
           AND amount > 0
         `),
+
+        /* Access control */
+        db.query(`
+          SELECT COUNT(*)::integer AS count
+          FROM tenants
+          WHERE status = 'suspended'
+        `),
+
+        /* Features marketplace */
+        db.query(`
+          SELECT COUNT(DISTINCT "tenantId")::integer AS count
+          FROM feature_activations
+          WHERE status = 'active'
+            AND amount > 0
+        `),
+
+        /*
+         * Annualised run-rate of the feature marketplace: what every
+         * active paid activation is worth over its remaining window.
+         */
+        db.query(`
+          SELECT
+            COALESCE(SUM(annual), 0)::double precision AS total
+          FROM (
+            SELECT
+              f."yearlyPrice"
+                * (
+                  CASE
+                    WHEN fa."expiresAt" IS NULL THEN 1
+                    ELSE GREATEST(
+                      0,
+                      EXTRACT(
+                        DAY FROM (fa."expiresAt"::timestamptz - NOW())
+                      ) / 365.0
+                    )
+                  END
+                ) AS annual
+            FROM feature_activations fa
+
+            INNER JOIN features f
+              ON f.key = fa."featureKey"
+
+            WHERE fa.status = 'active'
+              AND f.status <> 'disabled'
+          ) active_paid
+        `),
       ]);
 
       return json({
@@ -584,6 +633,17 @@ export async function GET(request) {
           expiredSubscriptions: Number(expiredResult.rows[0].count),
 
           revenue: Number(revenueResult.rows[0].total),
+
+          /* Access control */
+          suspendedTenants: Number(suspendedResult.rows[0].count),
+
+          /* Features marketplace */
+          payingTenants: Number(activeFeaturesResult.rows[0].count),
+
+          featureMrr: Number(featureMrrResult.rows[0].total),
+
+          /* Money submitted and waiting on a human decision */
+          pendingFeatureRequests: await countPendingFeatureRequests(),
         },
       });
     }
@@ -612,6 +672,154 @@ export async function GET(request) {
 
       return json({
         plans: result.rows,
+      });
+    }
+
+    /* =====================================================
+       FEATURE CATALOG + PRICING
+
+       The admin view of the Features marketplace: every feature
+       with its price, global availability and how many tenants
+       currently hold it. Powers /platform/features.
+    ===================================================== */
+
+    if (action === "features") {
+      const catalog = await getPlatformFeatureCatalog();
+
+      return json({
+        features: catalog,
+        baseFeatureKey: BASE_FEATURE_KEY,
+        statuses: ["available", "hidden", "disabled"],
+      });
+    }
+
+    /* =====================================================
+       SINGLE TENANT'S FEATURES
+
+       Per-tenant override grid inside the tenant modal — the same
+       payload the tenant sees on its own Features page, but with
+       hidden/disabled features included so an admin can see and
+       revoke what the platform turned off.
+    ===================================================== */
+
+    if (action === "tenant-features") {
+      const tenantId = url.searchParams.get("tenantId");
+
+      if (!tenantId) {
+        return json({ error: "tenantId is required." }, 400);
+      }
+
+      const { rows: tenantRows } = await db.query(
+        `
+          SELECT id, name, slug, status, "suspensionReason"
+          FROM tenants
+          WHERE id = $1
+          LIMIT 1
+        `,
+        [tenantId],
+      );
+
+      if (!tenantRows[0]) {
+        return json({ error: "Tenant not found." }, 404);
+      }
+
+      const catalog = await getPlatformFeatureCatalog();
+
+      const { rows: activationRows } = await db.query(
+        `
+          SELECT
+            "featureKey", status, "startedAt", "expiresAt",
+            amount, "paymentType", "paymentRef", source, "adminNote"
+          FROM feature_activations
+          WHERE "tenantId" = $1
+        `,
+        [tenantId],
+      );
+
+      const byKey = Object.fromEntries(
+        activationRows.map((row) => [row.featureKey, row]),
+      );
+
+      return json({
+        tenant: tenantRows[0],
+        features: catalog.map((feature) => {
+          const activation = byKey[feature.key] || null;
+
+          return {
+            ...feature,
+            state: activation
+              ? activation.status === "active"
+                ? "active"
+                : activation.status
+              : "available",
+            activation: activation
+              ? {
+                  status: activation.status,
+                  startedAt: activation.startedAt,
+                  expiresAt: activation.expiresAt,
+                  amount: Number(activation.amount || 0),
+                  paymentType: activation.paymentType,
+                  paymentRef: activation.paymentRef,
+                  source: activation.source || "tenant",
+                  adminNote: activation.adminNote || null,
+                }
+              : null,
+          };
+        }),
+        baseFeatureKey: BASE_FEATURE_KEY,
+      });
+    }
+
+    /* =====================================================
+       FEATURE PAYMENT REQUESTS
+
+       The queue that stands between "tenant paid" and "tenant has
+       access". Separate from subscription-payment-requests because
+       features are priced individually from the `features` table,
+       not from a plan.
+    ===================================================== */
+
+    if (action === "feature-requests") {
+      /*
+       * The filter is `status`, not `action` — `action` already names
+       * the dispatcher verb, the same collision the audit log hit.
+       */
+      const status = url.searchParams.get("status") || "pending";
+
+      const [requests, pendingCount] = await Promise.all([
+        getFeatureRequests({
+          status,
+          limit: url.searchParams.get("limit") || 100,
+        }),
+        countPendingFeatureRequests(),
+      ]);
+
+      return json({ requests, pendingCount, status });
+    }
+
+    /* =====================================================
+       PLATFORM AUDIT LOG
+    ===================================================== */
+
+    if (action === "audit-log") {
+      /*
+       * The filter is `type`, not `action` — `action` already names
+       * the dispatcher verb in this route's query string, so
+       * url.searchParams.get("action") would return "audit-log" and
+       * filter the log down to zero rows.
+       */
+      const result = await getPlatformAuditLog({
+        action: url.searchParams.get("type") || null,
+        targetType: url.searchParams.get("targetType") || null,
+        targetId: url.searchParams.get("targetId") || null,
+        limit: url.searchParams.get("limit") || 50,
+        offset: url.searchParams.get("offset") || 0,
+      });
+
+      return json({
+        ...result,
+        actionLabels: PLATFORM_AUDIT_ACTION_LABELS,
+        actions: Object.values(PLATFORM_AUDIT_ACTIONS),
       });
     }
 
@@ -649,6 +857,9 @@ export async function GET(request) {
             t.address,
             t.template,
             t."subscriptionId",
+            t.status,
+            t."suspendedAt",
+            t."suspensionReason",
 
             s.status AS "subscriptionStatus",
             s.amount AS "subscriptionAmount",
@@ -978,8 +1189,12 @@ export async function GET(request) {
           "me",
           "dashboard",
           "plans",
+          "features",
           "tenants",
           "tenant",
+          "tenant-features",
+          "feature-requests",
+          "audit-log",
           "bulk-data",
           "users",
           "subscriptions",
@@ -2515,6 +2730,315 @@ export async function PUT(request) {
     }
 
     /* =====================================================
+       PLATFORM ACCESS CONTROL
+
+       Suspend or restore a tenant. Reversible by design: this
+       flips a flag, never deletes a row, so every record the
+       business created is intact when access comes back.
+    ===================================================== */
+
+    if (action === "set-tenant-access") {
+      if (!tenantId) {
+        return json({ error: "tenantId is required." }, 400);
+      }
+
+      const { status, reason } = body;
+
+      if (!TENANT_STATUSES.includes(status)) {
+        return json(
+          {
+            error: "status must be 'active' or 'suspended'.",
+          },
+          400,
+        );
+      }
+
+      const result = await setTenantAccess({ tenantId, status, reason });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      const isSuspended = status === "suspended";
+
+      await logPlatformAction({
+        action: isSuspended
+          ? PLATFORM_AUDIT_ACTIONS.tenant_suspend
+          : PLATFORM_AUDIT_ACTIONS.tenant_restore,
+        user: auth.user,
+        targetType: "tenant",
+        targetId: tenantId,
+        targetLabel: result.tenant.name,
+        summary: isSuspended
+          ? `Suspended ${result.tenant.name}`
+          : `Restored ${result.tenant.name}`,
+        detail: {
+          status,
+          reason: isSuspended ? reason || DEFAULT_SUSPENSION_REASON : null,
+        },
+      });
+
+      return json({
+        success: true,
+        status,
+        tenant: result.tenant,
+      });
+    }
+
+    /* =====================================================
+       FEATURE PRICING
+
+       Edit the admin-owned fields of a feature. Availability is a
+       separate action so the audit log distinguishes "we repriced
+       it" from "we turned it off".
+    ===================================================== */
+
+    if (action === "update-feature") {
+      const featureKey = normalizeText(body.featureKey);
+
+      if (!featureKey) {
+        return json({ error: "featureKey is required." }, 400);
+      }
+
+      const before = await getPlatformFeatureCatalog().then((catalog) =>
+        catalog.find((feature) => feature.key === featureKey),
+      );
+
+      const result = await updateFeature(featureKey, {
+        label: body.label,
+        description: body.description,
+        icon: body.icon,
+        yearlyPrice: body.yearlyPrice,
+        sortOrder: body.sortOrder,
+      });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      /*
+       * Log only the fields that actually moved, so the entry reads
+       * as a diff rather than a full snapshot.
+       */
+      const changes = {};
+
+      for (const field of ["label", "description", "icon", "yearlyPrice", "sortOrder"]) {
+        const next = result.feature[field] ?? null;
+        const previous = before?.[field] ?? null;
+
+        if (String(next) !== String(previous)) {
+          changes[field] = { from: previous, to: next };
+        }
+      }
+
+      if (Object.keys(changes).length) {
+        await logPlatformAction({
+          action: PLATFORM_AUDIT_ACTIONS.feature_update,
+          user: auth.user,
+          targetType: "feature",
+          targetId: featureKey,
+          targetLabel: result.feature.label,
+          summary: `Updated ${result.feature.label}`,
+          detail: { changes },
+        });
+      }
+
+      return json({ success: true, feature: result.feature });
+    }
+
+    /* =====================================================
+       FEATURE AVAILABILITY
+
+       available — in the marketplace
+       hidden    — not purchasable, existing activations keep working
+       disabled  — global kill switch, off for every tenant now
+    ===================================================== */
+
+    if (action === "set-feature-availability") {
+      const featureKey = normalizeText(body.featureKey);
+      const status = normalizeText(body.status);
+
+      if (!featureKey) {
+        return json({ error: "featureKey is required." }, 400);
+      }
+
+      const result = await setFeatureAvailability(featureKey, status);
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.feature_availability,
+        user: auth.user,
+        targetType: "feature",
+        targetId: featureKey,
+        targetLabel: result.feature.label,
+        summary: `${result.feature.label} set to ${status}`,
+        detail: { status, affectedTenants: result.affectedTenants },
+      });
+
+      return json({
+        success: true,
+        feature: result.feature,
+        affectedTenants: result.affectedTenants,
+      });
+    }
+
+    /* =====================================================
+       PER-TENANT FEATURE OVERRIDE
+
+       Grant or revoke a feature for one store, outside the
+       tenant's own Features page. Grants are recorded at zero with
+       source='admin' and an audit note — used for comps and for
+       payments taken offline.
+    ===================================================== */
+
+    /* =====================================================
+       REVIEW A FEATURE PAYMENT REQUEST
+
+       Approve = the money is confirmed, so the features switch on
+       (atomically, as a bundle). Reject = nothing activates and the
+       tenant is told why, so they can fix it and pay again.
+    ===================================================== */
+
+    if (action === "review-feature-request") {
+      const requestId = normalizeText(body.requestId);
+      const decision = normalizeText(body.decision);
+      const note = normalizeText(body.note) || null;
+      const reason = normalizeText(body.reason) || null;
+
+      if (!requestId) {
+        return json({ error: "requestId is required." }, 400);
+      }
+
+      if (!["approve", "reject"].includes(decision)) {
+        return json(
+          { error: "decision must be 'approve' or 'reject'." },
+          400,
+        );
+      }
+
+      const result =
+        decision === "approve"
+          ? await approveFeatureRequest({
+              requestId,
+              admin: auth.user,
+              adminNote: note,
+            })
+          : await rejectFeatureRequest({
+              requestId,
+              admin: auth.user,
+              reason,
+            });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      return json({
+        success: true,
+        message:
+          decision === "approve"
+            ? `Approved — ${result.activations?.length || 0} feature(s) are now active.`
+            : "Request rejected. The tenant can submit a new payment.",
+        request: result.request,
+        activations: result.activations || null,
+      });
+    }
+
+    if (action === "set-tenant-feature") {
+      const featureKey = normalizeText(body.featureKey);
+      const operation = normalizeText(body.operation);
+      const adminNote = body.adminNote ? String(body.adminNote).trim() : null;
+
+      if (!tenantId) {
+        return json({ error: "tenantId is required." }, 400);
+      }
+
+      if (!featureKey) {
+        return json({ error: "featureKey is required." }, 400);
+      }
+
+      /*
+       * Note: the sub-operation is `operation`, not a second `action`
+       * — `action` already names the dispatcher verb, and a duplicate
+       * key in the JSON body would silently win over it.
+       */
+      if (!["activate", "deactivate"].includes(operation)) {
+        return json(
+          { error: "operation must be 'activate' or 'deactivate'." },
+          400,
+        );
+      }
+
+      const { rows: tenantRows } = await db.query(
+        `
+          SELECT id, name FROM tenants WHERE id = $1 LIMIT 1
+        `,
+        [tenantId],
+      );
+
+      if (!tenantRows[0]) {
+        return json({ error: "Tenant not found." }, 404);
+      }
+
+      const feature = await getFeatureRecord(featureKey);
+
+      if (!feature) {
+        return json({ error: "Unknown feature." }, 400);
+      }
+
+      /*
+       * Granting IS how a payment becomes access, so it carries proof.
+       * `isComp` is the deliberate no-cost path and must come with a
+       * note; grantFeature enforces both and explains the refusal.
+       */
+      const paymentRef = normalizeText(body.paymentRef) || null;
+      const isComp = body.isComp === true || body.isComp === "true";
+
+      const result =
+        operation === "activate"
+          ? await grantFeature({
+              tenantId,
+              featureKey,
+              adminId: auth.user.id || auth.user.userId || null,
+              adminNote,
+              paymentRef,
+              amount: body.amount,
+              isComp,
+            })
+          : await revokeFeature({ tenantId, featureKey });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action:
+          operation === "activate"
+            ? PLATFORM_AUDIT_ACTIONS.feature_grant
+            : PLATFORM_AUDIT_ACTIONS.feature_revoke,
+        user: auth.user,
+        targetType: "tenant",
+        targetId: tenantId,
+        targetLabel: tenantRows[0].name,
+        summary: `${operation === "activate" ? "Granted" : "Revoked"} ${feature.label} for ${tenantRows[0].name}`,
+        detail: {
+          featureKey,
+          featureLabel: feature.label,
+          note: adminNote,
+          isComp,
+          paymentRef,
+          amount: result.activation?.amount ?? null,
+          expiresAt: result.activation?.expiresAt || null,
+        },
+      });
+
+      return json({ success: true, ...result });
+    }
+
+    /* =====================================================
        UPDATE TENANT
     ===================================================== */
 
@@ -2839,10 +3363,15 @@ export async function PUT(request) {
         availableActions: [
           "approve-subscription-payment-request",
           "reject-subscription-payment-request",
+          "review-feature-request",
           "change-subscription",
           "update-user-role",
           "update-tenant",
           "update-plan",
+          "update-feature",
+          "set-feature-availability",
+          "set-tenant-feature",
+          "set-tenant-access",
         ],
       },
       400,

@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireAuth } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import { STAFF_LOGIN_ROLES } from "@/lib/permissions";
 
 /**
@@ -17,6 +17,10 @@ import { STAFF_LOGIN_ROLES } from "@/lib/permissions";
  *        Body { action: "checkIn" | "checkOut", time?: "HH:MM" }
  *        → upserts the caller's own record for today (defaults time to
  *          the server's local clock).
+ *
+ * Feature-gated on `teams` like the rest of the area. Every logged-in
+ * role is still accepted, because a `staff` member with no teams
+ * entitlement has nothing to clock into.
  */
 
 function todayUtc() {
@@ -32,7 +36,13 @@ function nowLocalTime() {
 }
 
 export async function GET(request) {
-  const { user, error } = await requireAuth(request, STAFF_LOGIN_ROLES);
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    null,
+    "read",
+    STAFF_LOGIN_ROLES,
+  );
 
   if (error) return error;
 
@@ -100,7 +110,13 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user, error } = await requireAuth(request, STAFF_LOGIN_ROLES);
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    null,
+    "read",
+    STAFF_LOGIN_ROLES,
+  );
 
   if (error) return error;
 

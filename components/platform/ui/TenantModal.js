@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import Modal from "./Modal";
 import StatusBadge from "./StatusBadge";
 import RoleBadge from "./RoleBadge";
+import TenantAccessPanel from "./TenantAccessPanel";
+import TenantFeatureGrid from "./TenantFeatureGrid";
 import { platformApi } from "./platformApi";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
@@ -17,6 +19,12 @@ const BUSINESS_TYPES = [
   ["tiffin", "Tiffin"],
   ["cloud_kitchen", "Cloud Kitchen"],
   ["fresh_market", "Fresh Market"],
+];
+
+const TABS = [
+  { key: "overview", label: "Overview" },
+  { key: "features", label: "Features" },
+  { key: "access", label: "Access" },
 ];
 
 function businessTypeLabel(template) {
@@ -47,6 +55,7 @@ export default function TenantModal({ tenantId, onClose }) {
   const [changingType, setChangingType] = useState(false);
   const [changeMessage, setChangeMessage] = useState("");
   const [changeError, setChangeError] = useState("");
+  const [tab, setTab] = useState("overview");
 
   const loadTenant = useCallback(async () => {
     try {
@@ -125,8 +134,8 @@ export default function TenantModal({ tenantId, onClose }) {
         </div>
       ) : (
         <>
-          <div className="flex items-start justify-between gap-4 mb-6">
-            <div>
+          <div className="flex items-start justify-between gap-4 mb-5">
+            <div className="min-w-0">
               <h2 className="text-xl font-bold text-slate-900">
                 {data?.tenant?.name || "Unnamed Store"}
               </h2>
@@ -136,9 +145,50 @@ export default function TenantModal({ tenantId, onClose }) {
               </p>
             </div>
 
-            <StatusBadge status={data?.subscriptions?.[0]?.status} />
+            <div className="flex shrink-0 flex-col items-end gap-2">
+              {data?.tenant?.status === "suspended" && (
+                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-medium">
+                  Access suspended
+                </span>
+              )}
+
+              <StatusBadge status={data?.subscriptions?.[0]?.status} />
+            </div>
           </div>
 
+          <div className="flex gap-1 mb-6 border-b border-slate-200">
+            {TABS.map((entry) => (
+              <button
+                key={entry.key}
+                type="button"
+                onClick={() => setTab(entry.key)}
+                className={`-mb-px px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                  tab === entry.key
+                    ? "border-indigo-600 text-indigo-700"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "features" && (
+            <TenantFeatureGrid
+              tenantId={tenantId}
+              onChanged={() => loadTenant()}
+            />
+          )}
+
+          {tab === "access" && (
+            <TenantAccessPanel
+              tenant={data?.tenant}
+              onChanged={() => loadTenant()}
+            />
+          )}
+
+          {tab === "overview" && (
+            <>
           <div className="grid sm:grid-cols-2 gap-4">
             <Info label="Business Email" value={data?.tenant?.email} />
 
@@ -305,6 +355,8 @@ export default function TenantModal({ tenantId, onClose }) {
               )}
             </div>
           </div>
+            </>
+          )}
 
           <div className="mt-7 flex justify-end">
             <button

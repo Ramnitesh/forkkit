@@ -77,7 +77,13 @@ export default function TenantsTable({ tenants, onView }) {
                 </td>
 
                 <td className="px-5 py-4">
-                  <StatusBadge status={tenant.subscriptionStatus} />
+                  {tenant.status === "suspended" ? (
+                    <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 text-red-700">
+                      Suspended
+                    </span>
+                  ) : (
+                    <StatusBadge status={tenant.subscriptionStatus} />
+                  )}
                 </td>
 
                 <td className="px-5 py-4 text-right">

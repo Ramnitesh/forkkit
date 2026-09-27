@@ -1,6 +1,7 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
+import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 
 /**
  * GET /api/tenant/:slug/resources
@@ -33,6 +34,10 @@ export async function GET(request, { params }) {
     if (!tenant) {
       return err("Store not found", 404);
     }
+
+    const suspended = await tenantSuspendedGuard(tenant.id);
+
+    if (suspended) return suspended;
 
     const today = new Date().toISOString().slice(0, 10);
 

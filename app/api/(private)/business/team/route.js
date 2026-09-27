@@ -3,8 +3,15 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireAuth } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import { PERMISSION_KEYS, DEFAULT_STAFF_PERMISSIONS, sanitizePermissions } from "@/lib/permissions";
+
+/**
+ * The whole Team & Staff area — this page and every tab on it — is one
+ * paid feature, `teams`. Owner-only AND feature-gated, which is why it
+ * needs the `roles` argument to requireModule rather than a permission.
+ */
+const TEAM_OWNER_ROLES = ["owner", "super_admin"];
 
 /**
  * GET /api/business/team — list business users (owner/super_admin only).
@@ -13,7 +20,13 @@ import { PERMISSION_KEYS, DEFAULT_STAFF_PERMISSIONS, sanitizePermissions } from 
  * to an outlet.
  */
 export async function GET(request) {
-  const { user, error } = await requireAuth(request, ["owner", "super_admin"]);
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    null,
+    "read",
+    TEAM_OWNER_ROLES,
+  );
 
   if (error) return error;
 
@@ -72,7 +85,13 @@ export async function GET(request) {
  * (e.g. ["orders:read", "orders:create"]).
  */
 export async function POST(request) {
-  const { user, error } = await requireAuth(request, ["owner", "super_admin"]);
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    null,
+    "read",
+    TEAM_OWNER_ROLES,
+  );
 
   if (error) return error;
 

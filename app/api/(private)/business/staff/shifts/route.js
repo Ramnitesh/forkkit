@@ -3,7 +3,12 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
+
+/*
+ * The "orders" permission is kept as-is (see staff/route.js for why);
+ * these routes are feature-gated on `teams`.
+ */
 
 /**
  * POST /api/business/staff/shifts
@@ -13,7 +18,12 @@ import { requirePermission } from "@/api/_lib/auth";
  * Body: { userId, dayOfWeek (0-6), startTime "HH:MM", endTime "HH:MM", note? }
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "orders", "create");
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    "orders",
+    "create",
+  );
 
   if (error) return error;
 
@@ -87,7 +97,12 @@ export async function POST(request) {
  * DELETE /api/business/staff/shifts?id=...
  */
 export async function DELETE(request) {
-  const { user, error } = await requirePermission(request, "orders", "delete");
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    "orders",
+    "delete",
+  );
 
   if (error) return error;
 

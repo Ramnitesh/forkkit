@@ -1,9 +1,12 @@
+import { NextResponse } from "next/server";
+
 import { extractToken, verifyToken } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
 import { toE164 } from "@/lib/supabase";
 import { tokenHasPermission, hasPermission } from "@/lib/permissions";
 import { MODULES } from "@/lib/modules";
 import { getTenantEnabledModules, getTenantPlanSlug } from "@/lib/wallet";
+import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
 import { err } from "./helpers";
 
 /**
@@ -17,7 +20,27 @@ export const BUSINESS_WRITE_ROLES = ["owner", "manager", "super_admin"];
 export const BUSINESS_ADMIN_ROLES = ["owner", "manager", "super_admin"];
 
 /**
+ * The 403 every entry point returns for a suspended tenant, so the
+ * dashboard, the storefront and the login form all show the same
+ * reason. The distinct `error: "tenant_suspended"` code lets the UI
+ * render a dedicated screen instead of a generic failure.
+ */
+export function suspendedResponse(access) {
+  return {
+    error: NextResponse.json(tenantSuspendedError(access), { status: 403 }),
+  };
+}
+
+/**
  * Verifies the request token and optionally enforces a role list.
+ *
+ * Also enforces platform access: a token whose tenant has been
+ * suspended is refused even though the JWT is still cryptographically
+ * valid. The check reads the live tenants row, so a suspension takes
+ * effect on the very next request from an already-logged-in session —
+ * no token blocklist and no forced re-login needed.
+ *
+ * Platform admins carry no tenantId, so they skip this entirely.
  *
  * Returns `{ user }` on success or `{ error }` (a ready-to-send
  * NextResponse) on failure.
@@ -36,6 +59,14 @@ export async function requireAuth(request, roles = null) {
     return {
       error: err("forbidden", 403),
     };
+  }
+
+  if (payload.tenantId) {
+    const access = await getTenantAccess(payload.tenantId);
+
+    if (access.status === "suspended") {
+      return suspendedResponse(access);
+    }
   }
 
   return {
@@ -88,6 +119,15 @@ export async function requirePermission(request, permissionKey, action = "read")
     return { error: err("unauthorized", 401) };
   }
 
+  /* Platform access: refuse a suspended tenant's session. */
+  if (payload.tenantId) {
+    const access = await getTenantAccess(payload.tenantId);
+
+    if (access.status === "suspended") {
+      return suspendedResponse(access);
+    }
+  }
+
   const keys = Array.isArray(permissionKey)
     ? permissionKey
     : [permissionKey];
@@ -122,16 +162,23 @@ export async function requirePermission(request, permissionKey, action = "read")
  *     "products",
  *   );
  *   if (error) return error;
+ *
+ * `roles` narrows the token check to specific roles and only applies when
+ * no `permissionKey` is given — requirePermission resolves owner/manager/
+ * super_admin implicitly, and a permission plus a role list is redundant.
+ * It exists for routes that are owner-only AND feature-gated, where a bare
+ * module check would otherwise admit any logged-in user.
  */
 export async function requireModule(
   request,
   moduleKey,
   permissionKey = null,
   action = "read",
+  roles = null,
 ) {
   const auth = permissionKey
     ? await requirePermission(request, permissionKey, action)
-    : await requireAuth(request);
+    : await requireAuth(request, roles);
 
   if (auth.error) return auth;
 

@@ -8,6 +8,9 @@ import {
   AlertTriangle,
   Gift,
   Crown,
+  Sparkles,
+  ShieldOff,
+  TrendingUp,
 } from "lucide-react";
 
 function ProgressRow({ label, value, total }) {
@@ -38,6 +41,8 @@ function ProgressRow({ label, value, total }) {
 
 export default function DashboardView({ dashboard }) {
   const totalTenants = Number(dashboard?.tenants || 0);
+
+  const suspendedTenants = Number(dashboard?.suspendedTenants || 0);
 
   const cards = [
     {
@@ -75,20 +80,45 @@ export default function DashboardView({ dashboard }) {
       value: `₹${Number(dashboard?.revenue || 0).toLocaleString("en-IN")}`,
       icon: IndianRupee,
     },
+    {
+      label: "Feature Run-Rate",
+      value: `₹${Number(dashboard?.featureMrr || 0).toLocaleString("en-IN")}`,
+      icon: TrendingUp,
+    },
+    {
+      label: "Paying Stores",
+      value: dashboard?.payingTenants || 0,
+      icon: Sparkles,
+    },
+    {
+      label: "Suspended",
+      value: suspendedTenants,
+      icon: ShieldOff,
+      /* Only shout when something is actually suspended. */
+      tone: suspendedTenants > 0 ? "alert" : "default",
+    },
   ];
 
   return (
     <div>
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-4">
         {cards.map((card) => {
           const Icon = card.icon;
+
+          const isAlert = card.tone === "alert" && Number(card.value) > 0;
 
           return (
             <div
               key={card.label}
-              className="animate-in fade-in slide-in-from-bottom-2 duration-300 bg-white rounded-2xl border border-slate-200 p-5"
+              className={`animate-in fade-in slide-in-from-bottom-2 duration-300 bg-white rounded-2xl border p-5 ${
+                isAlert ? "border-red-200" : "border-slate-200"
+              }`}
             >
-              <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+              <div
+                className={`h-10 w-10 rounded-xl flex items-center justify-center mb-4 ${
+                  isAlert ? "bg-red-50 text-red-600" : "bg-indigo-50 text-indigo-600"
+                }`}
+              >
                 <Icon className="h-5 w-5" />
               </div>
 

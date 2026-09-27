@@ -1,13 +1,16 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireAuth } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import {
   DEFAULT_STAFF_PERMISSIONS,
   sanitizePermissions,
 } from "@/lib/permissions";
 
 const EDITABLE_ROLES = ["staff", "manager"];
+
+/* Owner-only AND feature-gated — see the note in team/route.js. */
+const TEAM_OWNER_ROLES = ["owner", "super_admin"];
 
 /**
  * PATCH /api/business/team/:id — update a staff or manager member
@@ -17,7 +20,13 @@ const EDITABLE_ROLES = ["staff", "manager"];
  * intentionally NOT mutable (deactivate + add a new member instead).
  */
 export async function PATCH(request, { params }) {
-  const { user, error } = await requireAuth(request, ["owner", "super_admin"]);
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    null,
+    "read",
+    TEAM_OWNER_ROLES,
+  );
 
   if (error) return error;
 
@@ -188,7 +197,13 @@ export async function PATCH(request, { params }) {
  * attendance cascade away with the account.
  */
 export async function DELETE(request, { params }) {
-  const { user, error } = await requireAuth(request, ["owner", "super_admin"]);
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    null,
+    "read",
+    TEAM_OWNER_ROLES,
+  );
 
   if (error) return error;
 

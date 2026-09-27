@@ -1,7 +1,7 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import { tenantHasInvoices } from "@/lib/invoices";
 
 /**
@@ -11,7 +11,7 @@ import { tenantHasInvoices } from "@/lib/invoices";
  * phone), ?status=, ?limit= (default 50, max 200).
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "invoices", "read");
+  const { user, error } = await requireModule(request, "invoices", "invoices", "read");
 
   if (error) return error;
 

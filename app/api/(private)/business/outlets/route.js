@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import {
   listOutlets,
   getOutletAllowance,
@@ -17,7 +17,7 @@ const OUTLET_SLUG_RE = /^[a-z0-9-]{0,40}$/;
  * Returns an empty, plan-flagged payload when the module is unavailable.
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "outlets", "read");
+  const { user, error } = await requireModule(request, "multiOutlet", "outlets", "read");
 
   if (error) return error;
 
@@ -48,7 +48,7 @@ export async function GET(request) {
  * Plan limits: Business = 1 outlet, Growth = unlimited.
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "outlets", "create");
+  const { user, error } = await requireModule(request, "multiOutlet", "outlets", "create");
 
   if (error) return error;
 

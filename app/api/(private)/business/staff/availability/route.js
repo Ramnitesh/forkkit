@@ -1,5 +1,5 @@
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import { checkStaffAvailability } from "@/lib/staff-availability";
 
 /**
@@ -11,9 +11,17 @@ import { checkStaffAvailability } from "@/lib/staff-availability";
  * being rescheduled itself.
  *
  * Returns { available, reasons, conflicts }.
+ *
+ * The "orders" permission is kept as-is (see staff/route.js for why);
+ * this route is feature-gated on `teams`.
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "orders", "read");
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    "orders",
+    "read",
+  );
 
   if (error) return error;
 

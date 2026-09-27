@@ -2,6 +2,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { publicJson, err } from "@/api/_lib/helpers";
 import { getPublicTenantBySlug } from "@/api/_lib/tenant";
+import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 
 /** GET /api/tenant/:slug — public storefront with categories + products. */
 export async function GET(request, { params }) {
@@ -16,6 +17,14 @@ export async function GET(request, { params }) {
   if (!tenant) {
     return err("tenant not found", 404);
   }
+
+  /*
+   * Platform access control: a suspended store's storefront is closed,
+   * not 404. The client renders a "temporarily unavailable" screen.
+   */
+  const suspended = await tenantSuspendedGuard(tenant.id);
+
+  if (suspended) return suspended;
 
   const { rows: categories } = await db.query(
     `

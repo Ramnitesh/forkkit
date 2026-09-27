@@ -1,10 +1,20 @@
+import { NextResponse } from "next/server";
+
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { signToken } from "@/lib/auth";
+import {
+  getTenantAccess,
+  tenantSuspendedError,
+} from "@/lib/tenant-access";
 
 import { json, err } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
-import { STAFF_LOGIN_ROLES, getEffectivePermissions } from "@/lib/permissions";
+import {
+  canLogin,
+  isPlatformAdmin,
+  getEffectivePermissions,
+} from "@/lib/permissions";
 
 /** POST /api/business/login — OTP-verified phone login for owners/admins. */
 export async function POST(request) {
@@ -56,7 +66,14 @@ export async function POST(request) {
     return err("This account has been deactivated. Contact the business owner.", 403);
   }
 
-  if (!STAFF_LOGIN_ROLES.includes(user.role)) {
+  /*
+   * Role gate. A platform admin (role "admin", no tenant) is allowed
+   * in here even though "admin" is not a STAFF_LOGIN_ROLE — it lands on
+   * the /platform branch below instead of a business dashboard. Testing
+   * STAFF_LOGIN_ROLES alone rejected every platform admin with
+   * "Invalid credentials", which made that branch unreachable.
+   */
+  if (!canLogin(user)) {
     return err("Invalid credentials", 401);
   }
 
@@ -78,7 +95,7 @@ export async function POST(request) {
 
   /* PLATFORM ADMIN */
 
-  if (user.role === "admin" && !user.tenantId) {
+  if (isPlatformAdmin(user)) {
     return json({
       token,
 
@@ -103,6 +120,17 @@ export async function POST(request) {
 
   if (!tenant) {
     return err("Tenant not found", 404);
+  }
+
+  /*
+   * Platform access control: a suspended business cannot sign in at
+   * all. The reason is returned so the login form can explain why
+   * rather than showing a bare error.
+   */
+  const access = await getTenantAccess(user.tenantId);
+
+  if (access.status === "suspended") {
+    return NextResponse.json(tenantSuspendedError(access), { status: 403 });
   }
 
   return json({

@@ -1,6 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
+import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
 import {
@@ -31,6 +32,10 @@ export async function GET(request, { params }) {
     const tenant = tenantRows[0];
 
     if (!tenant) return err("Store not found", 404);
+
+    const suspended = await tenantSuspendedGuard(tenant.id);
+
+    if (suspended) return suspended;
 
     const modules = await getTenantEnabledModules(tenant.id);
 
@@ -180,6 +185,10 @@ export async function POST(request, { params }) {
     const tenant = tenantRows[0];
 
     if (!tenant) return err("Store not found", 404);
+
+    const suspended = await tenantSuspendedGuard(tenant.id);
+
+    if (suspended) return suspended;
 
     const modules = await getTenantEnabledModules(tenant.id);
 

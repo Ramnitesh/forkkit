@@ -1,6 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { publicJson, err } from "@/api/_lib/helpers";
+import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 
 /**
  * GET /api/tenant/:slug/product/:id — public product detail with a minimal
@@ -33,6 +34,10 @@ export async function GET(request, { params }) {
   if (!tenant) {
     return err("tenant not found", 404);
   }
+
+  const suspended = await tenantSuspendedGuard(tenant.id);
+
+  if (suspended) return suspended;
 
   const { rows: productRows } = await db.query(
     `

@@ -5,6 +5,7 @@ import { formatDateTime } from "@/lib/utils";
 import { supportsBookings } from "@/lib/business-capabilities";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { ensureCustomerRecord } from "@/lib/customers";
 import {
@@ -61,6 +62,11 @@ export async function POST(request) {
   if (!tenant) {
     return err("tenant not found", 404);
   }
+
+  /* Platform access control: no new bookings for a suspended store. */
+  const suspended = await tenantSuspendedGuard(tenant.id);
+
+  if (suspended) return suspended;
 
   if (!supportsBookings(tenant.template)) {
     return err("This business does not accept online bookings", 403);

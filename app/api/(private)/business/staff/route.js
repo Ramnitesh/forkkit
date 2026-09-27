@@ -1,7 +1,7 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 
 /**
  * GET /api/business/staff
@@ -9,9 +9,20 @@ import { requirePermission } from "@/api/_lib/auth";
  * Staff management payload: active staff list, their weekly shifts,
  * attendance for ?date= (default today) and performance aggregates
  * (completed order count + revenue) for ?days= window (default 30).
+ *
+ * The "orders" permission here is deliberate, not a copy-paste slip: it is
+ * the widest grant a `staff` role can hold (see DEFAULT_STAFF_PERMISSIONS),
+ * and gating on the owner-only "staff" key would lock staff members out of
+ * their own attendance. What this route actually needed was the feature
+ * gate, which is why it now goes through requireModule.
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "orders", "read");
+  const { user, error } = await requireModule(
+    request,
+    "teams",
+    "orders",
+    "read",
+  );
 
   if (error) return error;
 

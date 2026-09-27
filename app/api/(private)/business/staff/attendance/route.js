@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requireAuth } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 
 const ATTENDANCE_STATUSES = ["present", "absent", "leave", "half_day"];
 
@@ -16,7 +16,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * to one member. Managers/owners use this for the Attendance tab.
  */
 export async function GET(request) {
-  const { user, error } = await requireAuth(request, [
+  const { user, error } = await requireModule(request, "teams", null, "read", [
     "owner",
     "manager",
     "super_admin",
@@ -83,7 +83,7 @@ export async function GET(request) {
  * attendance via POST /api/business/team/attendance/me.
  */
 export async function POST(request) {
-  const { user, error } = await requireAuth(request, [
+  const { user, error } = await requireModule(request, "teams", null, "read", [
     "owner",
     "manager",
     "super_admin",

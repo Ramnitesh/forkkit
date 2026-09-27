@@ -42,6 +42,10 @@ export async function getTenantById(db, tenantId) {
 /**
  * Public storefront payload for `/api/tenant/:slug` — the tenant row plus its
  * current plan name (falls back to "Starter").
+ *
+ * Also returns `status` / `suspensionReason` so callers can tell "no such
+ * store" (404) apart from "suspended by the platform" (403) — see
+ * lib/tenant-access.js.
  */
 export async function getPublicTenantBySlug(db, slug) {
   const { rows } = await db.query(
@@ -67,7 +71,9 @@ export async function getPublicTenantBySlug(db, slug) {
       t."socialLinks",
       t."seoTitle",
       t."seoDesc",
-      t."template",
+      t.template,
+      t.status,
+      t."suspensionReason",
 
       CASE
         WHEN s.status = 'active'

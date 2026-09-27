@@ -10,6 +10,9 @@ import {
   Package,
   TicketPercent,
   FileSpreadsheet,
+  History,
+  Sparkles,
+  BadgeIndianRupee,
   LogOut,
   Menu,
   X,
@@ -42,6 +45,18 @@ const menu = [
     match: (pathname) => pathname.startsWith("/platform/subscriptions"),
   },
   {
+    label: "Features",
+    href: "/platform/features",
+    icon: Sparkles,
+    match: (pathname) => pathname.startsWith("/platform/features"),
+  },
+  {
+    label: "Feature Payments",
+    href: "/platform/feature-requests",
+    icon: BadgeIndianRupee,
+    match: (pathname) => pathname.startsWith("/platform/feature-requests"),
+  },
+  {
     label: "Plans",
     href: "/platform/plans",
     icon: Package,
@@ -52,6 +67,12 @@ const menu = [
     href: "/platform/referrals",
     icon: TicketPercent,
     match: (pathname) => pathname.startsWith("/platform/referrals"),
+  },
+  {
+    label: "Activity Log",
+    href: "/platform/audit-log",
+    icon: History,
+    match: (pathname) => pathname.startsWith("/platform/audit-log"),
   },
   {
     label: "Bulk Data",

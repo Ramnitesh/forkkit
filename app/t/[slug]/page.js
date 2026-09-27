@@ -29,6 +29,14 @@ export default function StorefrontPage() {
   ======================================================= */
   const [data, setData] = useState(null);
 
+  /*
+   * Set when the storefront cannot be shown: either the platform has
+   * suspended the store (403 tenant_suspended) or it doesn't exist
+   * (404). Without this the page sits on its loading skeleton forever,
+   * because the fetch failure used to be console-only.
+   */
+  const [unavailable, setUnavailable] = useState(null);
+
   /* =======================================================
      OUTLET SELECTION (multi-outlet businesses)
 
@@ -126,15 +134,33 @@ export default function StorefrontPage() {
     let cancelled = false;
 
     fetch(`/api/tenant/${slug}`)
-      .then((r) => {
+      .then(async (r) => {
+        if (r.status === 403) {
+          const body = await r.json().catch(() => ({}));
+
+          setUnavailable({
+            reason: "suspended",
+            message:
+              body?.message ||
+              "This store is currently unavailable. Please check back soon.",
+          });
+
+          return null;
+        }
+
         if (!r.ok) {
-          throw new Error(`Failed to load storefront: ${r.status}`);
+          setUnavailable({
+            reason: "missing",
+            message: "We could not find this store.",
+          });
+
+          return null;
         }
 
         return r.json();
       })
       .then((d) => {
-        if (cancelled) return;
+        if (cancelled || !d) return;
 
         setData(d);
         setTenant(slug);
@@ -142,6 +168,11 @@ export default function StorefrontPage() {
       .catch((error) => {
         if (!cancelled) {
           console.error("Failed to load storefront:", error);
+
+          setUnavailable({
+            reason: "error",
+            message: "Something went wrong loading this store.",
+          });
         }
       });
 
@@ -273,6 +304,33 @@ export default function StorefrontPage() {
   /* =========================================================
      RENDER
   ========================================================= */
+
+  /*
+   * Store unavailable. Rendered instead of the storefront so a
+   * suspended store explains itself rather than showing an empty
+   * menu or spinning forever.
+   */
+  if (unavailable) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-6">
+        <div className="w-full max-w-sm text-center">
+          <div className="text-4xl mb-5">
+            {unavailable.reason === "suspended" ? "🔒" : "🛍️"}
+          </div>
+
+          <h1 className="text-xl font-bold text-neutral-900">
+            {unavailable.reason === "suspended"
+              ? "Temporarily unavailable"
+              : "Store not found"}
+          </h1>
+
+          <p className="mt-3 text-sm text-neutral-600 leading-relaxed">
+            {unavailable.message}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

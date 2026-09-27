@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
 
 const RESOURCE_TYPES = [
@@ -22,7 +22,7 @@ const RESOURCE_TYPES = [
  * counts. Gated by the resources module (Business plan+).
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "resources", "read");
+  const { user, error } = await requireModule(request, "resources", "resources", "read");
 
   if (error) return error;
 
@@ -89,7 +89,7 @@ export async function GET(request) {
  * Body: { name, type?, zone?, capacity?, orderIndex? }
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "resources", "create");
+  const { user, error } = await requireModule(request, "resources", "resources", "create");
 
   if (error) return error;
 

@@ -6,9 +6,13 @@ import { extractToken, verifyToken } from "@/lib/auth";
 import { json } from "@/api/_lib/helpers";
 import {
   getTenantFeatureStates,
-  activateFeature,
   deactivateFeature,
 } from "@/lib/features";
+import {
+  createFeatureRequest,
+  getTenantFeatureRequest,
+  getPendingFeatureKeys,
+} from "@/lib/feature-payments";
 
 /* =========================================================
    GET AUTHENTICATED BUSINESS USER
@@ -457,13 +461,20 @@ export async function GET(request) {
        FEATURES MARKETPLACE
 
        Catalog with per-tenant activation state (Activated/Manage
-       vs Activate), annual pricing, expiry and payment details.
+       vs Request), annual pricing, expiry and payment details,
+       plus the tenant's open payment request so features already
+       paid for read as "awaiting approval" rather than "buy again".
     ===================================================== */
 
     if (action === "features") {
-      const features = await getTenantFeatureStates(tenantId);
+      const [pendingKeys, request] = await Promise.all([
+        getPendingFeatureKeys(tenantId),
+        getTenantFeatureRequest(tenantId),
+      ]);
 
-      return json({ features });
+      const features = await getTenantFeatureStates(tenantId, pendingKeys);
+
+      return json({ features, pendingRequest: request });
     }
 
     /* =====================================================
@@ -585,9 +596,11 @@ export async function POST(request) {
     await ensureSchema();
 
     /*
-     * All mutations — plan activation, feature activation/renewal,
-     * payment submission — remain owner-only (super_admin included,
-     * matching the rest of the dashboard's owner checks).
+     * All mutations — plan activation, feature payment requests,
+     * feature deactivation, payment submission — remain owner-only
+     * (super_admin included, matching the rest of the dashboard's
+     * owner checks). Submitting a feature payment spends real money, so
+     * it belongs with the other billing actions.
      */
     const auth = await requireBusinessUser(request, SUBSCRIPTION_BILLING_ROLES);
 
@@ -618,29 +631,47 @@ export async function POST(request) {
     } = body;
 
     /* =====================================================
-       FEATURE ACTIVATION
+       FEATURE PAYMENT REQUESTS
 
-       Body: { action: "activate-feature" | "deactivate-feature",
-               featureKey, paymentType?, paymentRef? }
-       (handled before the other actions — no planId needed)
+       Body: { action: "request-feature" | "deactivate-feature",
+               featureKeys?, upiTransactionId?, paymentScreenshot? }
+
+       There is deliberately no instant self-serve activation. A
+       feature only switches on once a platform admin confirms the
+       payment, so the tenant's job here is to submit proof, not to
+       grant themselves access. The old "activate-feature" action is
+       refused by name below so a stale client gets a real
+       explanation instead of a silent no-op.
     ===================================================== */
 
-    if (action === "activate-feature") {
-      const featureKey = String(body.featureKey || "");
-
-      const result = await activateFeature({
+    if (action === "request-feature") {
+      const result = await createFeatureRequest({
         tenantId,
-        featureKey,
-        paymentType: body.paymentType === "online" ? "online" : "manual",
-        paymentRef: body.paymentRef ? String(body.paymentRef) : null,
-        activatedBy: auth.user.id || null,
+        featureKeys: body.featureKeys,
+        upiTransactionId: body.upiTransactionId,
+        paymentScreenshot: body.paymentScreenshot,
       });
 
       if (!result.ok) {
-        return json({ error: result.error }, 400);
+        return json({ error: result.error, request: result.request || null }, 400);
       }
 
-      return json({ success: true, ...result });
+      return json({
+        success: true,
+        message:
+          "Payment submitted. Your features switch on as soon as our team confirms it.",
+        request: result.request,
+      });
+    }
+
+    if (action === "activate-feature") {
+      return json(
+        {
+          error:
+            "Features are switched on after payment is confirmed. Submit a payment request instead.",
+        },
+        400,
+      );
     }
 
     if (action === "deactivate-feature") {
@@ -1070,7 +1101,13 @@ export async function POST(request) {
       {
         error: "Unknown subscription POST action.",
 
-        availableActions: ["activate-free", "submit-payment", "cancel-payment"],
+        availableActions: [
+          "activate-free",
+          "submit-payment",
+          "cancel-payment",
+          "request-feature",
+          "deactivate-feature",
+        ],
       },
       400,
     );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -13,6 +13,7 @@ export default function ConfirmDialog({
   cancelText = "Cancel",
   onConfirm,
   onCancel,
+  destructive = true,
 }) {
   useEffect(() => {
     if (!open) return;
@@ -52,8 +53,16 @@ export default function ConfirmDialog({
 
         <div className="p-6">
           <div className="flex items-start gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100">
-              <AlertTriangle className="h-5 w-5 text-red-600" />
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                destructive ? "bg-red-100" : "bg-indigo-100"
+              }`}
+            >
+              {destructive ? (
+                <AlertTriangle className="h-5 w-5 text-red-600" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-indigo-600" />
+              )}
             </div>
 
             <div className="pr-6">
@@ -76,7 +85,11 @@ export default function ConfirmDialog({
             <Button
               type="button"
               onClick={onConfirm}
-              className="rounded-xl bg-red-600 text-white hover:bg-red-700"
+              className={`rounded-xl text-white ${
+                destructive
+                  ? "bg-red-600 hover:bg-red-700"
+                  : "bg-indigo-600 hover:bg-indigo-700"
+              }`}
             >
               {confirmText}
             </Button>

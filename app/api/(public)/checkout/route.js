@@ -4,6 +4,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
+import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import {
   tenantHasWallet,
@@ -91,6 +92,11 @@ export async function POST(request) {
   if (!tenant) {
     return err("tenant not found", 404);
   }
+
+  /* Platform access control: no new orders for a suspended store. */
+  const suspended = await tenantSuspendedGuard(tenant.id);
+
+  if (suspended) return suspended;
 
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0),

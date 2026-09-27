@@ -4,6 +4,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
 import { createStarterCatalog } from "@/lib/catalog";
 import { ALLOWED_TEMPLATES, buildStarter } from "@/lib/templates";
+import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
 
 function json(data, status = 200) {
   return NextResponse.json(data, { status });
@@ -28,13 +29,13 @@ async function requirePlatformAdmin(request) {
     [payload.userId],
   );
 
-  const user = result.rows[0];
+  const auth = requirePlatformAdminUser(result.rows[0]);
 
-  if (user?.role !== "admin" || user.tenantId !== null) {
-    return { response: json({ error: "forbidden" }, 403) };
+  if (!auth.ok) {
+    return { response: json({ error: auth.error }, auth.status) };
   }
 
-  return { db, user };
+  return { db, user: auth.user };
 }
 
 export async function PUT(request, { params }) {

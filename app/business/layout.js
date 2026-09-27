@@ -21,6 +21,7 @@ import {
   Contact,
   Crown,
   Sparkles,
+  ShieldOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
@@ -42,6 +43,7 @@ export default function BusinessLayout({ children }) {
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [permissions, setPermissions] = useState([]);
+  const [suspended, setSuspended] = useState(null);
 
   /* Outlet context switch state */
   const outletId = useOutletStore((s) => s.outletId);
@@ -81,6 +83,27 @@ export default function BusinessLayout({ children }) {
         headers: { Authorization: `Bearer ${t}` },
       }).then(async (r) => {
         if (!r.ok) {
+          /*
+           * A suspended business is refused by /business/me with a
+           * 403 + error:"tenant_suspended". Show the reason instead of
+           * bouncing to login, so the owner knows to contact support
+           * rather than thinking their password broke. The token is
+           * kept so restoring access brings them straight back.
+           */
+          if (r.status === 403) {
+            const body = await r.json().catch(() => ({}));
+
+            if (body?.error === "tenant_suspended") {
+              setSuspended({
+                message:
+                  body.message ||
+                  "This store is currently unavailable. Please contact Indocia support.",
+                since: body.suspendedAt || null,
+              });
+              return;
+            }
+          }
+
           localStorage.removeItem("indocia-token");
           router.replace("/business/login");
           return;
@@ -145,6 +168,54 @@ export default function BusinessLayout({ children }) {
   }, [sidebarOpen]);
 
   if (pathname === "/business/login") return <>{children}</>;
+
+  /*
+   * Suspended by the platform. Takes over the whole shell — there is
+   * no point rendering a nav whose every link would 403. The token is
+   * deliberately left in localStorage so a restore drops the owner
+   * straight back into a working dashboard.
+   */
+  if (suspended) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="w-full max-w-md text-center">
+          <div className="mx-auto h-14 w-14 rounded-full bg-red-100 flex items-center justify-center">
+            <ShieldOff className="h-7 w-7 text-red-600" />
+          </div>
+
+          <h1 className="mt-6 text-2xl font-bold text-slate-900">
+            This store is unavailable
+          </h1>
+
+          <p className="mt-3 text-sm text-slate-600 leading-relaxed">
+            {suspended.message}
+          </p>
+
+          <p className="mt-4 text-xs text-slate-400">
+            Your data is safe and will be here when access is restored.
+          </p>
+
+          <div className="mt-7 flex items-center justify-center gap-3">
+            <Link
+              href="/legal/contact"
+              className="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
+            >
+              Contact support
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center justify-center h-10 px-4 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Check again
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!ready)
     return (
       <LoadingScreen
@@ -313,11 +384,18 @@ export default function BusinessLayout({ children }) {
               Invoices
             </NavItem>
           )}
-          {["owner", "manager", "staff", "super_admin"].includes(user?.role) && (
-            <NavItem href="/business/team" icon={Users}>
-              Team &amp; Staff
-            </NavItem>
-          )}
+          {/*
+            * "staff" is in the list on purpose: a staff member reaches
+            * this page for the Attendance tab, so hiding it from them
+            * would silently break their clock-in. The feature gate is
+            * what hides the item from a tenant that hasn't paid.
+            */}
+          {["owner", "manager", "staff", "super_admin"].includes(user?.role) &&
+            hasModule("teams") && (
+              <NavItem href="/business/team" icon={Users}>
+                Team &amp; Staff
+              </NavItem>
+            )}
           {/* No "settings" grant in the catalog — owner/manager area. */}
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <NavItem href="/business/settings" icon={Settings}>

@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import { tenantHasInventory, applyStockMovement } from "@/lib/inventory";
 
 const UNITS = ["pcs", "kg", "g", "l", "ml", "pack", "box", "dozen"];
@@ -31,7 +31,7 @@ function daysUntil(dateText) {
  * hasInventory=false payload (same shape as the resources route).
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "inventory", "read");
+  const { user, error } = await requireModule(request, "inventory", "inventory", "read");
 
   if (error) return error;
 
@@ -150,7 +150,7 @@ export async function GET(request) {
  * A non-zero opening stockQty is recorded as a 'purchase' movement.
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "inventory", "create");
+  const { user, error } = await requireModule(request, "inventory", "inventory", "create");
 
   if (error) return error;
 

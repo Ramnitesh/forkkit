@@ -1,7 +1,7 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 import { tenantHasWallet, getLoyaltySettings } from "@/lib/wallet";
 
 /**
@@ -11,7 +11,7 @@ import { tenantHasWallet, getLoyaltySettings } from "@/lib/wallet";
  * requests, loyalty settings and whether the module is enabled.
  */
 export async function GET(request) {
-  const { user, error } = await requirePermission(request, "wallet", "read");
+  const { user, error } = await requireModule(request, "customerWallet", "wallet", "read");
 
   if (error) return error;
 
@@ -72,7 +72,7 @@ export async function GET(request) {
  * Body: { pointsRate, pointValue }
  */
 export async function PATCH(request) {
-  const { user, error } = await requirePermission(request, "wallet", "edit");
+  const { user, error } = await requireModule(request, "customerWallet", "wallet", "edit");
 
   if (error) return error;
 

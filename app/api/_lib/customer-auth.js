@@ -1,4 +1,7 @@
+import { NextResponse } from "next/server";
+
 import { extractToken, signToken, verifyToken } from "@/lib/auth";
+import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
 import { err } from "./helpers";
 
 /**
@@ -26,6 +29,9 @@ export function signCustomerToken(customer, tenant) {
  * Pass expectedTenantId to enforce that the token belongs to the tenant
  * whose resource is being accessed.
  *
+ * A customer of a suspended store is refused too — the storefront is
+ * closed, so their session has nothing to act on.
+ *
  * Returns `{ customer }` payload on success or `{ error }` (a
  * ready-to-send NextResponse) on failure.
  */
@@ -38,6 +44,16 @@ export async function requireCustomer(request, expectedTenantId = null) {
 
   if (expectedTenantId && payload.tenantId !== expectedTenantId) {
     return { error: err("forbidden", 403) };
+  }
+
+  if (payload.tenantId) {
+    const access = await getTenantAccess(payload.tenantId);
+
+    if (access.status === "suspended") {
+      return {
+        error: NextResponse.json(tenantSuspendedError(access), { status: 403 }),
+      };
+    }
   }
 
   return { customer: payload };

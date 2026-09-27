@@ -7,7 +7,7 @@ import {
 } from "@/lib/wallet";
 
 import { json, err } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireModule } from "@/api/_lib/auth";
 
 /**
  * POST /api/business/wallet/adjust
@@ -19,7 +19,7 @@ import { requirePermission } from "@/api/_lib/auth";
  * - walletDelta > 0 credits, < 0 debits.
  */
 export async function POST(request) {
-  const { user, error } = await requirePermission(request, "wallet", "edit");
+  const { user, error } = await requireModule(request, "customerWallet", "wallet", "edit");
 
   if (error) return error;
 
