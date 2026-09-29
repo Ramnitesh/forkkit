@@ -52,6 +52,18 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const DEFAULT_DURATION_MINUTES = 30;
 
+/*
+ * A completed or cancelled record has had its membership credit
+ * settled (or returned) and an invoice issued, so the bill it was
+ * printed with stands and the discount consent is locked. Mirrors the
+ * server guard in the PATCH route.
+ */
+const canEditMembership = (order) => {
+  const status = String(order?.status || "").toLowerCase();
+
+  return status !== "completed" && status !== "cancelled";
+};
+
 // ============================================================
 // DATE HELPERS
 // ============================================================
@@ -525,6 +537,14 @@ export default function BusinessOrders() {
   const [createCustomerMembership, setCreateCustomerMembership] =
     useState(null);
 
+  /*
+   * Detail-view membership consent. The counter has an opt-in toggle at
+   * creation; the edit view needs the same control so an owner can apply
+   * or withdraw a member's discount on a record that is still open.
+   */
+  const [useDraftMembership, setUseDraftMembership] = useState(false);
+  const [draftCustomerMembership, setDraftCustomerMembership] = useState(null);
+
   // Detail-view activity timeline.
   const [historyEvents, setHistoryEvents] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -556,6 +576,8 @@ export default function BusinessOrders() {
       selectedOrder.scheduledAt ? toLocalValue(selectedOrder.scheduledAt) : "",
     );
     setDraftAvailability(null);
+    setUseDraftMembership(selectedOrder.membershipApplied === true);
+    setDraftCustomerMembership(null);
   }, [selectedOrder]);
 
   // Load the order's activity timeline when the detail view opens.
@@ -595,6 +617,38 @@ export default function BusinessOrders() {
       cancelled = true;
     };
   }, [selectedOrder?.id]);
+
+  /*
+   * Load the linked customer's active membership so the detail view can
+   * offer the same "Apply membership discount" toggle the counter shows
+   * at creation. Keyed on the linked id alone, so opening a record,
+   * re-linking a different customer and unlinking all resolve here.
+   */
+  useEffect(() => {
+    if (!draftCustomerId) {
+      setDraftCustomerMembership(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const token = localStorage.getItem("indocia-token");
+
+    fetch(`/api/business/membership?customerId=${encodeURIComponent(draftCustomerId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled) setDraftCustomerMembership(data?.membership || null);
+      })
+      .catch(() => {
+        if (!cancelled) setDraftCustomerMembership(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftCustomerId]);
 
   // Load the tenant's catalog once for the searchable item picker.
   useEffect(() => {
@@ -857,7 +911,14 @@ export default function BusinessOrders() {
         );
       });
 
-    if (unchanged) {
+    /*
+     * Flipping the membership toggle re-prices the record on its own,
+     * so an untouched item list can't short-circuit the preview.
+     */
+    const consentChanged =
+      (selectedOrder.membershipApplied === true) !== useDraftMembership;
+
+    if (unchanged && !consentChanged) {
       setDiscountPreview(null);
 
       return undefined;
@@ -877,6 +938,7 @@ export default function BusinessOrders() {
           },
           body: JSON.stringify({
             preview: true,
+            applyMembership: useDraftMembership,
             items: draftItems.map((item) => ({
               ...item,
               name: String(item.name || "").trim(),
@@ -905,7 +967,7 @@ export default function BusinessOrders() {
 
       clearTimeout(timer);
     };
-  }, [draftItems, selectedOrder]);
+  }, [draftItems, useDraftMembership, selectedOrder]);
 
   const saveOrderChanges = async () => {
     if (!selectedOrder || orderSaving) return;
@@ -940,6 +1002,11 @@ export default function BusinessOrders() {
           paymentStatus: draftPaymentStatus,
           // Only owners/managers may assign or clear staff.
           ...(canAssignStaff ? { assignedStaffId: draftStaffId || null } : {}),
+          // Only sent while the record is still open — the server
+          // refuses a consent change on a completed/cancelled bill.
+          ...(canEditMembership(selectedOrder)
+            ? { applyMembership: useDraftMembership }
+            : {}),
         }),
       });
 
@@ -1194,6 +1261,9 @@ export default function BusinessOrders() {
       }));
       setDraftCustomerId(customer.id);
       setDraftAvailability(null);
+      // A newly linked customer must not inherit the previous record's
+      // consent — the discount belongs to the member, not the order.
+      setUseDraftMembership(false);
     }
 
     setCustomerPickerOpen(false);
@@ -1524,6 +1594,33 @@ export default function BusinessOrders() {
     const pointsDiscount = Number(o.discount || 0);
 
     /*
+     * The membership toggle is the counter's opt-in control, made
+     * available on an open record. It needs a linked member, and it is
+     * locked once the bill is settled or reversed.
+     */
+    const membershipEditable =
+      canEditMembership(o) &&
+      Boolean(draftCustomerId) &&
+      Boolean(draftCustomerMembership);
+
+    /*
+     * The estimate beside the checkbox: the server preview when one is
+     * in flight (scope-aware and balance-capped), otherwise the same
+     * rough arithmetic the create form shows.
+     */
+    const draftMembershipEstimate =
+      activePreview?.membershipDiscount ??
+      (useDraftMembership && draftCustomerMembership
+        ? Math.min(
+            Math.round(
+              (Number(draftCustomerMembership.discountPercent || 0) / 100) *
+                draftSubtotal,
+            ),
+            Number(draftCustomerMembership.remaining || 0),
+          )
+        : 0);
+
+    /*
      * The membership discount and the membership wallet are SEPARATE,
      * and neither is a reduction of the other:
      *
@@ -1649,10 +1746,43 @@ export default function BusinessOrders() {
               <button
                 type="button"
                 className="shrink-0 text-muted-foreground hover:text-destructive"
-                onClick={() => setDraftCustomerId(null)}
+                onClick={() => {
+                  setDraftCustomerId(null);
+                  setUseDraftMembership(false);
+                }}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
+            </div>
+          )}
+
+          {/* MEMBERSHIP CONSENT — same opt-in control as the counter */}
+
+          {membershipEditable && (
+            <div className="mb-4 rounded-md border bg-neutral-50 px-2.5 py-2">
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+                <span className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={useDraftMembership}
+                    onChange={(e) =>
+                      setUseDraftMembership(e.target.checked)
+                    }
+                    className="h-3.5 w-3.5 accent-green-600"
+                  />
+                  Apply membership discount
+                </span>
+
+                <span className="font-bold text-green-700">
+                  −{inr(draftMembershipEstimate)}
+                </span>
+              </label>
+
+              <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                👑 {draftCustomerMembership.planName || "Membership"} ·{" "}
+                {inr(draftCustomerMembership.remaining)} balance left · the
+                discount is deducted when the record is completed.
+              </p>
             </div>
           )}
 
@@ -2195,7 +2325,7 @@ export default function BusinessOrders() {
 
             {activePreview && (
               <p className="text-xs text-muted-foreground">
-                Discount recalculated for these items — save to apply.
+                Discount recalculated — save to apply.
               </p>
             )}
           </div>

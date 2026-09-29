@@ -9,6 +9,7 @@ import {
   applyWalletTransaction,
   syncCustomerMembershipTier,
   tenantHasWallet,
+  getTenantEnabledModules,
 } from "@/lib/wallet";
 import {
   createInvoiceForOrder,
@@ -89,23 +90,34 @@ function itemsSubtotal(items) {
  * balance is consumed separately, on completion), which makes it safe to
  * call both for the live preview and when persisting an edit.
  *
- * Consent comes from the stored `membershipApplied` flag: the edit screen
- * has no membership toggle, so a member who declined stays declined and
- * an order without a membership is left untouched.
+ * Consent (`applyMembership`) is the owner's live choice from the edit
+ * screen's "Apply membership discount" toggle, mirroring the counter at
+ * creation. A member who declined stays declined until the toggle moves,
+ * and un-ticking clears the stored discount so the bill returns to
+ * subtotal + delivery fee. A store with the membership module disabled is
+ * left untouched.
  *
- * Completed / cancelled orders are skipped — the balance is already spent
- * and an invoice issued, so the printed bill stands.
- *
- * `recompute: false` returns the stored figures untouched, so a save that
- * changes nothing about the lines can't quietly move the money.
+ * Returns the full membership set — including membershipId /
+ * membershipPlanId, which completion keys off to settle the credit — so
+ * applying a discount in an edit actually records the run behind it.
  */
-async function recomputeMembership({ tenantId, order, items, recompute = true }) {
+async function recomputeMembership({
+  tenantId,
+  order,
+  items,
+  applyMembership = false,
+  recompute = true,
+}) {
   const stored = {
+    membershipApplied:
+      order.membershipApplied === undefined ? null : order.membershipApplied,
     membershipDiscount: Math.max(0, Number(order.membershipDiscount || 0)),
     membershipItems: Array.isArray(order.membershipItems)
       ? order.membershipItems
       : [],
     membershipEligibleAmount: Number(order.membershipEligibleAmount || 0),
+    membershipPlanId: order.membershipPlanId || null,
+    membershipId: order.membershipId || null,
     recomputed: false,
   };
 
@@ -119,7 +131,13 @@ async function recomputeMembership({ tenantId, order, items, recompute = true })
     return stored;
   }
 
-  if (order.membershipApplied !== true || !order.customerId) {
+  if (!order.customerId) {
+    return stored;
+  }
+
+  const modules = await getTenantEnabledModules(tenantId);
+
+  if (!modules.includes("membership")) {
     return stored;
   }
 
@@ -132,15 +150,18 @@ async function recomputeMembership({ tenantId, order, items, recompute = true })
       qty: item.qty,
       unitPrice: item.unitPrice,
     })),
-    applyMembership: true,
+    applyMembership: applyMembership === true,
   });
 
   return {
+    membershipApplied: result.membershipApplied,
     membershipDiscount: Math.max(0, Number(result.membershipDiscount || 0)),
     membershipItems: Array.isArray(result.membershipItems)
       ? result.membershipItems
       : [],
     membershipEligibleAmount: Number(result.membershipEligibleAmount || 0),
+    membershipPlanId: result.membershipPlanId,
+    membershipId: result.membershipId,
     recomputed: true,
   };
 }
@@ -148,6 +169,11 @@ async function recomputeMembership({ tenantId, order, items, recompute = true })
 /**
  * PATCH /api/business/orders/:id — tenant edits an order/booking
  * (items & prices, status, payment type / amount / status).
+ *
+ * `applyMembership` is the edit screen's "Apply membership discount"
+ * consent: true re-derives the member's discount, false withdraws it
+ * and restores the bill. Only valid on an open record with a linked
+ * customer at a store with the membership module enabled.
  */
 export async function PATCH(request, { params }) {
   const db = getDb();
@@ -252,6 +278,7 @@ export async function PATCH(request, { params }) {
       tenantId: user.tenantId,
       order: beforeSnapshot,
       items: previewItems,
+      applyMembership: body.applyMembership === true,
     });
 
     return json({
@@ -260,6 +287,7 @@ export async function PATCH(request, { params }) {
         subtotal,
         deliveryFee,
         total: Math.max(0, subtotal + deliveryFee - membership.membershipDiscount),
+        membershipApplied: membership.membershipApplied,
         membershipDiscount: membership.membershipDiscount,
         membershipItems: membership.membershipItems,
         membershipEligibleAmount: membership.membershipEligibleAmount,
@@ -269,31 +297,74 @@ export async function PATCH(request, { params }) {
   }
 
   /* -------------------------------------------------------
+     MEMBERSHIP CONSENT (edit-screen toggle)
+
+     The owner can apply or withdraw the member's discount on
+     a record that is still open. Guarded up front so the UI
+     can't be out of sync with what the server will accept:
+     a completed or cancelled record has had its credit spent
+     and an invoice issued, an unlinked record has no member,
+     and a store with the module off offers no memberships.
+  ------------------------------------------------------- */
+
+  const consentProvided = body.applyMembership !== undefined;
+
+  if (consentProvided) {
+    const status = String(beforeSnapshot.status || "").toLowerCase();
+
+    if (status === "completed" || status === "cancelled") {
+      return err(
+        "Membership discount can't be changed on a completed or cancelled record",
+        400,
+      );
+    }
+
+    if (!beforeSnapshot.customerId) {
+      return err("Link a customer to this record before using a membership", 400);
+    }
+
+    const modules = await getTenantEnabledModules(user.tenantId);
+
+    if (!modules.includes("membership")) {
+      return err("Memberships are not enabled for this store", 400);
+    }
+  }
+
+  /* -------------------------------------------------------
      ITEMS + PRICES (recompute subtotal/total server-side)
   ------------------------------------------------------- */
 
-  if (Array.isArray(body.items)) {
-    const normalizedItems = normalizeOrderItems(body.items);
+  const itemsProvided = Array.isArray(body.items);
+
+  if (itemsProvided || consentProvided) {
+    const beforeItems = Array.isArray(beforeSnapshot.items) ? beforeSnapshot.items : [];
+
+    const normalizedItems = itemsProvided
+      ? normalizeOrderItems(body.items)
+      : beforeItems;
 
     const subtotal = itemsSubtotal(normalizedItems);
 
     // Keep the current delivery fee so the total stays consistent.
     const deliveryFee = Number(beforeSnapshot.deliveryFee || 0);
 
-    const beforeItems = Array.isArray(beforeSnapshot.items) ? beforeSnapshot.items : [];
-
     const itemsChanged =
-      normalizedItems.length !== beforeItems.length ||
-      normalizedItems.some((item, i) => {
-        const prev = beforeItems[i];
+      itemsProvided &&
+      (normalizedItems.length !== beforeItems.length ||
+        normalizedItems.some((item, i) => {
+          const prev = beforeItems[i];
 
-        return (
-          !prev ||
-          (prev.name || "") !== (item.name || "") ||
-          Number(prev.qty || 0) !== Number(item.qty || 0) ||
-          Number(prev.unitPrice || 0) !== Number(item.unitPrice || 0)
-        );
-      });
+          return (
+            !prev ||
+            (prev.name || "") !== (item.name || "") ||
+            Number(prev.qty || 0) !== Number(item.qty || 0) ||
+            Number(prev.unitPrice || 0) !== Number(item.unitPrice || 0)
+          );
+        }));
+
+    const consentChanged =
+      consentProvided &&
+      (beforeSnapshot.membershipApplied === true) !== (body.applyMembership === true);
 
     /*
      * Re-derive the membership discount for the edited item set rather
@@ -303,23 +374,29 @@ export async function PATCH(request, { params }) {
      * move the number. The stored total convention still holds —
      * total = subtotal + deliveryFee − membershipDiscount.
      *
-     * Recomputed only when the lines actually moved: a save that touches
-     * just the payment fields must not quietly shrink the total because
-     * the member's balance happened to change elsewhere in between.
+     * Recomputed only when the lines actually moved or the owner
+     * flipped the toggle: a save that touches just the payment fields
+     * must not quietly shrink the total because the member's balance
+     * happened to change elsewhere in between.
      */
     const membership = await recomputeMembership({
       tenantId: user.tenantId,
       order: beforeSnapshot,
       items: normalizedItems,
-      recompute: itemsChanged,
+      applyMembership: consentProvided
+        ? body.applyMembership === true
+        : beforeSnapshot.membershipApplied === true,
+      recompute: itemsChanged || consentChanged,
     });
 
     const membershipDiscount = membership.membershipDiscount;
 
     const total = Math.max(0, subtotal + deliveryFee - membershipDiscount);
 
-    setParts.push(`"items"=$${index++}::jsonb`);
-    values.push(JSON.stringify(normalizedItems));
+    if (itemsProvided) {
+      setParts.push(`"items"=$${index++}::jsonb`);
+      values.push(JSON.stringify(normalizedItems));
+    }
 
     setParts.push(`"subtotal"=$${index++}`);
     values.push(subtotal);
@@ -328,6 +405,9 @@ export async function PATCH(request, { params }) {
     values.push(total);
 
     if (membership.recomputed) {
+      setParts.push(`"membershipApplied"=$${index++}`);
+      values.push(membership.membershipApplied);
+
       setParts.push(`"membershipDiscount"=$${index++}`);
       values.push(membershipDiscount);
 
@@ -336,6 +416,34 @@ export async function PATCH(request, { params }) {
 
       setParts.push(`"membershipEligibleAmount"=$${index++}`);
       values.push(membership.membershipEligibleAmount);
+
+      /*
+       * The run behind the discount. Completion settles the credit
+       * against membershipId, so applying a discount without it
+       * would grant the benefit and never draw the allowance —
+       * and withdrawing one must clear it so nothing settles.
+       */
+      setParts.push(`"membershipPlanId"=$${index++}`);
+      values.push(membership.membershipPlanId);
+
+      setParts.push(`"membershipId"=$${index++}`);
+      values.push(membership.membershipId);
+    }
+
+    if (consentChanged) {
+      const applied = body.applyMembership === true;
+
+      events.push({
+        eventType: "membership_changed",
+        summary: applied
+          ? `Membership discount applied (−${Math.round(membershipDiscount)})`
+          : "Membership discount removed",
+        detail: {
+          before: beforeSnapshot.membershipApplied === true,
+          after: applied,
+          membershipDiscount,
+        },
+      });
     }
 
     if (itemsChanged) {

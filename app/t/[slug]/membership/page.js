@@ -50,14 +50,23 @@ export default function StorefrontMembershipPage() {
   useEffect(() => {
     if (!slug) return;
 
-    setToken(localStorage.getItem(tokenKey(slug)));
+    const storedToken = localStorage.getItem(tokenKey(slug));
+
+    setToken(storedToken);
 
     fetch(`/api/tenant/${encodeURIComponent(slug)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((result) => setTenant(result?.tenant || null))
       .catch(() => {});
 
-    fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`)
+    /*
+     * The API only returns `myMembership` for a logged-in customer, so
+     * the token has to ride along on the very first load too —
+     * otherwise a member lands here and sees the "Log in to join" card.
+     */
+    fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
+      headers: storedToken ? { Authorization: `Bearer ${storedToken}` } : {},
+    })
       .then((r) => r.json())
       .then((result) => setData(result))
       .catch(() => setData({ enabled: false, plans: [] }))
@@ -172,6 +181,18 @@ export default function StorefrontMembershipPage() {
 
   const primary = tenant?.primaryColor || "#111827";
 
+  /*
+   * The shared banner reports the POOL, not this member's own slice —
+   * `sharedRun.pool` is summed across everyone in the run, so the figure
+   * matches the balance the group actually draws from. Falls back to the
+   * member's own numbers if the cohort failed to load.
+   */
+  const sharedPool =
+    data?.myMembership?.sharedRun?.pool || {
+      contributed: data?.myMembership?.contributed || 0,
+      remaining: data?.myMembership?.remaining || 0,
+    };
+
   return (
     <main className="min-h-screen bg-neutral-50 pb-10">
       <div className="mx-auto w-full max-w-2xl px-4 pt-4 sm:px-6">
@@ -238,19 +259,40 @@ export default function StorefrontMembershipPage() {
                 )}
 
                 {data.myMembership.isShared && (
-                  <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-amber-100 px-3 py-2">
+                  <div className="mt-2 rounded-xl bg-amber-100 px-3 py-2">
+                    {/*
+                     * Pool figures, not this member's slice — the API
+                     * sums the run so the number here matches the
+                     * shared balance the whole group draws from.
+                     */}
                     <p className="text-xs text-amber-800">
-                      Shared membership · contributed{" "}
-                      <b>{inr(data.myMembership.contributed)}</b> · remaining{" "}
-                      <b>{inr(data.myMembership.remaining)}</b>
+                      Shared membership
+                      {data.myMembership.sharedRun?.groupName
+                        ? ` · ${data.myMembership.sharedRun.groupName}`
+                        : ""}
+                      {data.myMembership.sharedRun?.memberCount
+                        ? ` · ${data.myMembership.sharedRun.memberCount} members`
+                        : ""}{" "}
+                      · pooled <b>{inr(sharedPool.contributed)}</b> · left{" "}
+                      <b>{inr(sharedPool.remaining)}</b>
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setShowTopup(true)}
-                      className="shrink-0 text-xs font-bold text-amber-900 underline underline-offset-2"
-                    >
-                      Top up
-                    </button>
+
+                    <div className="mt-1.5 flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowTopup(true)}
+                        className="text-xs font-bold text-amber-900 underline underline-offset-2"
+                      >
+                        Top up
+                      </button>
+
+                      <Link
+                        href={`${getTenantUrl(slug, "/account")}?tab=membership`}
+                        className="text-xs font-semibold text-amber-800 underline underline-offset-2"
+                      >
+                        View members
+                      </Link>
+                    </div>
                   </div>
                 )}
 

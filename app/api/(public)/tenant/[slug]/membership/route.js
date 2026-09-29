@@ -7,12 +7,17 @@ import { getTenantEnabledModules } from "@/lib/wallet";
 import {
   enrollCustomerInPlan,
   getActiveCustomerMembership,
+  getSharedRunView,
   topUpShare,
 } from "@/lib/membership";
 
 /**
  * GET /api/tenant/:slug/membership — active membership plans for the
  * storefront, plus (for a logged-in customer) their current membership.
+ *
+ * `myMembership.sharedRun` is populated for a shared membership with the
+ * cohort's contribution split and recent redemptions. A member's phone is
+ * included only as a fallback for rows with no name on file.
  */
 export async function GET(request, { params }) {
   try {
@@ -148,6 +153,19 @@ export async function GET(request, { params }) {
             contributed,
             used,
             remaining: Math.max(0, contributed - used),
+            /*
+             * Who else is in the run, and what everyone has redeemed.
+             * Only ever populated for a shared membership, and it
+             * carries names only — no cohort member's phone number
+             * crosses this public route.
+             */
+            sharedRun: membership.sharedRunId
+              ? await getSharedRunView({
+                  tenantId: tenant.id,
+                  sharedRunId: membership.sharedRunId,
+                  viewerCustomerId: payload.customerId,
+                })
+              : null,
           };
         }
       }

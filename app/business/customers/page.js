@@ -59,7 +59,7 @@ export default function BusinessCustomersPage() {
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", email: "" });
+  const [editForm, setEditForm] = useState({ name: "", email: "", phone: "" });
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -116,6 +116,7 @@ export default function BusinessCustomersPage() {
     setEditForm({
       name: detail.customer.name || "",
       email: detail.customer.email || "",
+      phone: detail.customer.phone || "",
     });
 
     setEditing(true);
@@ -124,6 +125,14 @@ export default function BusinessCustomersPage() {
   async function saveCustomer() {
     if (!editForm.name.trim()) {
       toast.error("Customer name is required");
+
+      return;
+    }
+
+    const phone = editForm.phone.replace(/\D/g, "");
+
+    if (phone.length !== 10) {
+      toast.error("Enter a valid 10-digit mobile number");
 
       return;
     }
@@ -142,6 +151,7 @@ export default function BusinessCustomersPage() {
         body: JSON.stringify({
           name: editForm.name.trim(),
           email: editForm.email.trim(),
+          phone,
         }),
       });
 
@@ -157,6 +167,7 @@ export default function BusinessCustomersPage() {
           ...prev.customer,
           name: editForm.name.trim(),
           email: editForm.email.trim() || null,
+          phone,
         },
       }));
       setEditing(false);
@@ -435,6 +446,34 @@ export default function BusinessCustomersPage() {
                       />
                     </div>
                     <div>
+                      <Label>Phone</Label>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-lg border bg-neutral-50 px-3 py-2 text-sm font-medium">
+                          +91
+                        </span>
+                        <Input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          value={editForm.phone}
+                          onChange={(e) =>
+                            setEditForm({
+                              ...editForm,
+                              phone: e.target.value
+                                .replace(/\D/g, "")
+                                .slice(0, 10),
+                            })
+                          }
+                          placeholder="9876543210"
+                        />
+                      </div>
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        This is the number the customer logs in and receives
+                        OTPs on. Changing it means they use the new number next
+                        time.
+                      </p>
+                    </div>
+                    <div>
                       <Label>Email</Label>
                       <Input
                         type="email"
@@ -445,10 +484,6 @@ export default function BusinessCustomersPage() {
                         placeholder="Optional"
                       />
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Phone {detail.customer.phone} is the login/contact number
-                      and cannot be changed.
-                    </p>
                   </div>
                 ) : (
                   <>

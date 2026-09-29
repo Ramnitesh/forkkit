@@ -16,6 +16,9 @@ import {
   Loader2,
   Crown,
   Plus,
+  Users,
+  BadgeCheck,
+  CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,6 +37,20 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const tokenKey = (slug) => `indocia-customer-token-${slug}`;
 const customerKey = (slug) => `indocia-customer-${slug}`;
+
+/*
+ * Account tabs. Declared at module level so the `?tab=` deep link below
+ * can validate against the same source of truth as the tab strip.
+ *
+ * "Membership" is the long label, so the strip tightens its padding and
+ * truncates rather than letting a fourth tab overflow a max-w-md row.
+ */
+const ACCOUNT_TABS = [
+  { key: "orders", label: "Orders", icon: Package },
+  { key: "wallet", label: "Wallet", icon: Wallet },
+  { key: "membership", label: "Membership", icon: Crown },
+  { key: "profile", label: "Profile", icon: UserRound },
+];
 
 export function getStoredCustomer(slug) {
   if (typeof window === "undefined" || !slug) return null;
@@ -701,6 +718,368 @@ function OrdersTab({ slug }) {
 }
 
 /* =========================================================
+/* =========================================================
+   MEMBERSHIP TAB
+
+   The member's own plan, and — for a shared run — who else is
+   in the pot and what everyone has redeemed. A cohort member
+   shows their name, or their number when the counter enrolled
+   them without one; the API sends nothing else.
+   ========================================================= */
+
+const formatDate = (value) => {
+  if (!value) return "—";
+
+  const parsed = new Date(value);
+
+  if (Number.isNaN(parsed.getTime())) return "—";
+
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+/*
+ * How a cohort member is identified in the shared list. The API only
+ * sends a number for a member the counter enrolled without a name, so
+ * the fallback is reached for those rows alone.
+ */
+const memberLabel = (name, phone) => {
+  if (name) return name;
+
+  if (phone) return `+91 ${phone}`;
+
+  return "Member";
+};
+
+function MembershipTab({ slug }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    const stored = getStoredCustomer(slug);
+
+    if (!stored) {
+      setLoading(false);
+
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `/api/tenant/${encodeURIComponent(slug)}/membership`,
+        { headers: { Authorization: `Bearer ${stored.token}` } },
+      );
+
+      const result = await res.json();
+
+      if (res.ok) setData(result);
+    } catch {
+      /* keep prior state */
+    } finally {
+      setLoading(false);
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!data?.enabled) {
+    return (
+      <Card className="p-8 text-center">
+        <Crown className="mx-auto h-10 w-10 text-muted-foreground/40" />
+        <p className="mt-3 text-sm text-muted-foreground">
+          This store doesn&apos;t offer memberships.
+        </p>
+      </Card>
+    );
+  }
+
+  const mine = data.myMembership;
+
+  if (!mine) {
+    return (
+      <Card className="p-8 text-center">
+        <Crown className="mx-auto h-10 w-10 text-muted-foreground/40" />
+        <p className="mt-3 text-sm text-muted-foreground">
+          You&apos;re not a member yet.
+        </p>
+
+        <Link href={getTenantUrl(slug, "/membership")}>
+          <Button
+            size="sm"
+            className="mt-4 bg-gradient-to-r from-orange-500 to-rose-500"
+          >
+            Browse plans
+          </Button>
+        </Link>
+      </Card>
+    );
+  }
+
+  const shared = mine.sharedRun;
+
+  return (
+    <div className="space-y-4">
+      {/* PLAN CARD */}
+
+      <Card className="border-amber-200 bg-amber-50 p-5">
+        <div className="flex items-start gap-3">
+          <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-amber-900">{mine.planName} member</p>
+
+            <p className="text-xs text-amber-700">
+              {mine.discountPercent}% off
+              {mine.applicableNames?.length
+                ? " eligible items"
+                : " every order & booking"}{" "}
+              · valid till {formatDate(mine.expiresAt)}
+            </p>
+
+            {shared?.groupName ? (
+              <p className="mt-1 text-xs font-semibold text-amber-800">
+                Shared · {shared.groupName}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        {mine.usesRemaining !== null && (
+          <p className="mt-3 rounded-xl bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
+            {mine.usesRemaining} use{mine.usesRemaining === 1 ? "" : "s"}{" "}
+            remaining
+          </p>
+        )}
+
+        {Array.isArray(mine.benefits) && mine.benefits.length > 0 ? (
+          <ul className="mt-3 space-y-1">
+            {mine.benefits.map((benefit) => (
+              <li
+                key={benefit}
+                className="flex items-start gap-1.5 text-xs text-amber-900"
+              >
+                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" />
+                {benefit}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {Array.isArray(mine.applicableNames) &&
+        mine.applicableNames.length > 0 ? (
+          <p className="mt-2 text-[11px] leading-relaxed text-amber-700">
+            Covers: {mine.applicableNames.join(", ")}
+          </p>
+        ) : null}
+
+        {mine.isShared ? (
+          <Link
+            href={getTenantUrl(slug, "/membership")}
+            className="mt-3 inline-block text-xs font-bold text-amber-900 underline underline-offset-2"
+          >
+            Top up your share
+          </Link>
+        ) : null}
+      </Card>
+
+      {/* SHARED RUN — pool, members, activity */}
+
+      {shared ? (
+        <>
+          <Card className="p-5">
+            <h2 className="flex items-center gap-2 text-sm font-bold">
+              <Users className="h-4 w-4" />
+              Shared pool
+            </h2>
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              {shared.memberCount} member
+              {shared.memberCount === 1 ? "" : "s"} contributing to one
+              balance.
+            </p>
+
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-neutral-50 p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Pooled
+                </p>
+                <p className="mt-0.5 text-sm font-bold">
+                  {inr(shared.pool.contributed)}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-neutral-50 p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Used
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-green-700">
+                  {inr(shared.pool.used)}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-neutral-50 p-2.5">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Left
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-amber-700">
+                  {inr(shared.pool.remaining)}
+                </p>
+              </div>
+            </div>
+
+            {shared.pool.remaining <= 0 ? (
+              <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                The shared balance is used up. Top up to keep the discount
+                going.
+              </p>
+            ) : null}
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="text-sm font-bold">Members</h2>
+
+            <div className="mt-3 divide-y rounded-xl border">
+              {shared.members.map((member) => (
+                <div key={member.customerId} className="p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-sm font-medium">
+                      {memberLabel(member.name, member.phone)}
+                      {member.isSelf ? (
+                        <span className="ml-1.5 text-[10px] font-bold uppercase text-muted-foreground">
+                          You
+                        </span>
+                      ) : null}
+                    </p>
+
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        member.status === "active"
+                          ? "bg-green-100 text-green-700"
+                          : "bg-neutral-100 text-neutral-600"
+                      }`}
+                    >
+                      {member.status}
+                    </span>
+                  </div>
+
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    contributed {inr(member.contributed)} · used{" "}
+                    {inr(member.used)} · {inr(member.remaining)} left
+                  </p>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="text-sm font-bold">Recent activity</h2>
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              Every benefit redeemed from the shared balance.
+            </p>
+
+            {!shared.activity.length ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Nothing redeemed yet.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2.5">
+                {shared.activity.map((entry) => (
+                  <div key={entry.id} className="rounded-xl bg-neutral-50 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 truncate text-sm font-medium">
+                        {memberLabel(
+                          entry.customerName,
+                          entry.customerPhone,
+                        )}
+                        {entry.isSelf ? (
+                          <span className="ml-1.5 text-[10px] font-bold uppercase text-muted-foreground">
+                            You
+                          </span>
+                        ) : null}
+                      </p>
+
+                      <span className="shrink-0 text-sm font-bold text-green-700">
+                        −{inr(entry.discountAmount)}
+                      </span>
+                    </div>
+
+                    {entry.items.length ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {entry.items
+                          .map(
+                            (item) =>
+                              `${item.name}${
+                                item.qty > 1 ? ` ×${item.qty}` : ""
+                              }`,
+                          )
+                          .join(", ")}
+                      </p>
+                    ) : null}
+
+                    <p className="mt-1 text-[10px] uppercase text-muted-foreground/70">
+                      {entry.type} · {formatDate(entry.createdAt)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      ) : (
+        /* Solo member — their own contribution ledger. */
+
+        <Card className="p-5">
+          <h2 className="text-sm font-bold">Your balance</h2>
+
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-neutral-50 p-2.5">
+              <p className="text-[10px] uppercase text-muted-foreground">
+                Paid
+              </p>
+              <p className="mt-0.5 text-sm font-bold">
+                {inr(mine.contributed)}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-neutral-50 p-2.5">
+              <p className="text-[10px] uppercase text-muted-foreground">
+                Saved
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-green-700">
+                {inr(mine.used)}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-neutral-50 p-2.5">
+              <p className="text-[10px] uppercase text-muted-foreground">
+                Left
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-amber-700">
+                {inr(mine.remaining)}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/* =========================================================
    ACCOUNT PAGE
 ========================================================= */
 
@@ -716,6 +1095,22 @@ export default function CustomerAccountPage() {
     setCustomer(stored?.customer || null);
     setBootstrapped(true);
   }, [slug]);
+
+  /*
+   * Honour ?tab= so the membership page's "View members" link lands on
+   * the Membership tab instead of the default Orders list. Read from
+   * window.location rather than useSearchParams to keep the page out of
+   * the static-rendering bailout that hook requires.
+   */
+  useEffect(() => {
+    if (!bootstrapped) return;
+
+    const requested = new URLSearchParams(window.location.search).get("tab");
+
+    if (requested && ACCOUNT_TABS.some((t) => t.key === requested)) {
+      setTab(requested);
+    }
+  }, [bootstrapped]);
 
   /*
    * Refresh profile (wallet / points may have changed since last visit).
@@ -764,12 +1159,6 @@ export default function CustomerAccountPage() {
       </main>
     );
   }
-
-  const tabs = [
-    { key: "orders", label: "Orders", icon: Package },
-    { key: "wallet", label: "Wallet", icon: Wallet },
-    { key: "profile", label: "Profile", icon: UserRound },
-  ];
 
   const activeCustomer = customer ? { ...customer, _slug: slug } : null;
 
@@ -826,26 +1215,32 @@ export default function CustomerAccountPage() {
             </div>
 
             {/* TABS */}
+            {/*
+              Four labels in a max-w-md strip: "Membership" is the long
+              one, so the padding and icon gap are tightened and the
+              label truncates rather than wrapping or overflowing.
+            */}
             <div className="mb-4 flex gap-1 rounded-xl bg-white p-1 shadow-sm">
-              {tabs.map(({ key, label, icon: Icon }) => (
+              {ACCOUNT_TABS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition ${
+                  className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-xs font-semibold transition ${
                     tab === key
                       ? "bg-neutral-900 text-white"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{label}</span>
                 </button>
               ))}
             </div>
 
             {tab === "orders" && <OrdersTab slug={slug} />}
             {tab === "wallet" && <WalletTab customer={activeCustomer} slug={slug} />}
+            {tab === "membership" && <MembershipTab slug={slug} />}
             {tab === "profile" && (
               <ProfileTab customer={activeCustomer} onSaved={setCustomer} />
             )}

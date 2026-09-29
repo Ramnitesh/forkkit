@@ -96,6 +96,11 @@ export async function GET(request, { params }) {
 /**
  * PATCH /api/business/customers/:id — edit profile or toggle active.
  * Owner/manager always pass; staff need the "customers:edit" grant.
+ *
+ * Body: { name?, email?, phone?, isActive? }
+ *
+ * Phone is the customer's storefront login number (OTP is sent to it),
+ * so a change here moves where they receive logins and offers.
  */
 export async function PATCH(request, { params }) {
   const { user, error } = await requireModule(
@@ -134,6 +139,35 @@ export async function PATCH(request, { params }) {
     if (body.email !== undefined) {
       setParts.push(`"email"=$${index++}`);
       values.push(String(body.email || "").trim() || null);
+    }
+
+    if (body.phone !== undefined) {
+      const phone = String(body.phone || "").replace(/\D/g, "");
+
+      if (phone.length !== 10) {
+        return err("Enter a valid 10-digit mobile number", 400);
+      }
+
+      /*
+       * One account per phone per tenant — enforced by the
+       * customers_tenant_phone_unique index, so check first to return
+       * a readable message instead of a constraint violation.
+       */
+      const { rows: clash } = await db.query(
+        `
+          SELECT id FROM customers
+          WHERE "tenantId" = $1 AND phone = $2 AND id <> $3
+          LIMIT 1
+        `,
+        [user.tenantId, phone, id],
+      );
+
+      if (clash[0]) {
+        return err("Another customer already uses this mobile number", 409);
+      }
+
+      setParts.push(`phone=$${index++}`);
+      values.push(phone);
     }
 
     if (body.isActive !== undefined) {
