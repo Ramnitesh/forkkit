@@ -13,10 +13,20 @@ import { useOutletStore } from "@/lib/outlet-context";
 import { formatDateTime } from "@/lib/utils";
 import { isServiceTemplate } from "@/lib/product-types";
 import {
+  ALLOWED_STATUSES,
+  ORDER_STATUS_OPTIONS,
+  DEFAULT_ORDER_STATUS,
+  normalizeOrderStatus,
+  canEditMembership,
+} from "@/lib/order-status";
+import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import { normalizePaymentSource } from "@/lib/payment-source";
+import {
   getRecordCapabilities,
   supportsDelivery,
 } from "@/lib/business-capabilities";
 import ServiceProductPicker from "@/components/business/ServiceProductPicker";
+import OrderStatusBadge from "@/components/business/OrderStatusBadge";
 import {
   Dialog,
   DialogContent,
@@ -44,25 +54,28 @@ import {
   Crown,
   History,
   Loader2,
+  Receipt,
   RefreshCw,
   UserCheck,
+  Wallet,
 } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const DEFAULT_DURATION_MINUTES = 30;
-
-/*
- * A completed or cancelled record has had its membership credit
- * settled (or returned) and an invoice issued, so the bill it was
- * printed with stands and the discount consent is locked. Mirrors the
- * server guard in the PATCH route.
- */
-const canEditMembership = (order) => {
-  const status = String(order?.status || "").toLowerCase();
-
-  return status !== "completed" && status !== "cancelled";
-};
 
 // ============================================================
 // DATE HELPERS
@@ -187,6 +200,142 @@ const sameDay = (a, b) => {
   if (!a || !b) return false;
 
   return getDateKey(a) === getDateKey(b);
+};
+
+// ============================================================
+// DATE RANGE FILTER
+// ============================================================
+
+/*
+ * The orders list filters server-side on a UTC half-open range
+ * (`>= from` AND `< to`) against COALESCE("scheduledAt","createdAt").
+ *
+ * "Today" has to mean today *where the business owner is sitting*, so the
+ * browser's local calendar day is converted to UTC instants before being
+ * put in the URL. Sending a bare `YYYY-MM-DD` would slice on the UTC date
+ * and quietly drop or duplicate orders around midnight.
+ */
+
+const startOfDayUtc = (date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
+
+/** UTC ISO instant for the start of the given local day. */
+const dayStartIso = (date) => startOfDayUtc(date).toISOString();
+
+/** UTC ISO instant for the start of the day *after* the given local day. */
+const dayAfterEndIso = (date) =>
+  new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() + 1,
+    0,
+    0,
+    0,
+    0,
+  ).toISOString();
+
+const addDays = (date, days) => {
+  const d = new Date(date);
+
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+};
+
+/**
+ * Preset date windows, resolved against the browser's local calendar.
+ * Each returns the UTC ISO pair the API expects, or nulls for "all time".
+ */
+const DATE_PRESETS = [
+  {
+    key: "today",
+    label: "Today",
+    resolve: () => {
+      const now = new Date();
+
+      return { from: dayStartIso(now), to: dayAfterEndIso(now) };
+    },
+  },
+  {
+    key: "yesterday",
+    label: "Yesterday",
+    resolve: () => {
+      const day = addDays(new Date(), -1);
+
+      return { from: dayStartIso(day), to: dayAfterEndIso(day) };
+    },
+  },
+  {
+    key: "last7",
+    label: "Last 7 days",
+    resolve: () => {
+      const now = new Date();
+
+      return {
+        from: dayStartIso(addDays(now, -6)),
+        to: dayAfterEndIso(now),
+      };
+    },
+  },
+  {
+    key: "thisMonth",
+    label: "This month",
+    resolve: () => {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+
+      return { from: dayStartIso(start), to: end.toISOString() };
+    },
+  },
+  {
+    key: "all",
+    label: "All time",
+    resolve: () => ({ from: null, to: null }),
+  },
+];
+
+/** Resolves a preset key to its { from, to } pair. */
+const resolveDatePreset = (key) => {
+  const preset = DATE_PRESETS.find((p) => p.key === key);
+
+  return preset ? preset.resolve() : null;
+};
+
+/** Matches a { from, to } pair back to a preset key, else "custom". */
+const matchDatePreset = (from, to) => {
+  if (!from && !to) return "all";
+
+  const found = DATE_PRESETS.find((preset) => {
+    if (preset.key === "all") return false;
+
+    const range = preset.resolve();
+
+    return range.from === from && range.to === to;
+  });
+
+  return found ? found.key : "custom";
+};
+
+/** Human summary of the active window, for the range-picker trigger. */
+const describeDateRange = (from, to) => {
+  if (!from && !to) return "All time";
+
+  if (from && to) {
+    const start = new Date(from);
+    const end = new Date(to);
+
+    // The exclusive end is midnight after the last day, so step back one.
+    const lastDay = addDays(end, -1);
+
+    if (getDateKey(start) === getDateKey(lastDay)) {
+      return formatCalendarDate(start);
+    }
+
+    return `${start.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} – ${lastDay.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`;
+  }
+
+  const only = new Date(from || to);
+
+  return Number.isNaN(only.getTime()) ? "All time" : formatCalendarDate(only);
 };
 
 // ============================================================
@@ -443,10 +592,22 @@ export default function BusinessOrders() {
   const [orders, setOrders] = useState([]);
   const [subscription, setSubscription] = useState(null);
   const [tenantTemplate, setTenantTemplate] = useState(null);
-  const [filter, setFilter] = useState("all");
+  // Needed to build the public invoice link, which is tenant-scoped.
+  const [tenantSlug, setTenantSlug] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Server-side pagination metadata.
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  // Custom range picker, kept open while the user picks both endpoints.
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [rangeDraft, setRangeDraft] = useState({
+    from: undefined,
+    to: undefined,
+  });
 
   const [calendarMonth, setCalendarMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -455,6 +616,243 @@ export default function BusinessOrders() {
   const [selectedCalendarDate, setSelectedCalendarDate] = useState(() =>
     getDateKey(new Date()),
   );
+
+  // ============================================================
+  // FILTERS (URL IS THE SOURCE OF TRUTH)
+  // ============================================================
+
+  // Declared up here rather than beside loadOrders: the filter block below
+  // builds its query string from it, so it has to exist first.
+  const outletId = useOutletStore((s) => s.outletId);
+
+  /*
+   * Every filter below is read straight off the query string so that a
+   * refresh keeps the view, back/forward works, and a filtered view can be
+   * bookmarked or shared. Defaults land on "today" + "pending", which is
+   * what a business owner wants to see on open.
+   */
+
+  const todayRange = DATE_PRESETS[0].resolve();
+
+  /*
+   * "No filter" has to be representable in the URL, and a *missing* param
+   * has to mean "use the default". Those are different things, so the
+   * explicit `all` sentinel carries "no filter" and an absent param keeps
+   * meaning the default (today / pending).
+   *
+   * Deleting the param instead would let the `??` default below quietly
+   * reinstate pending/today the moment the user asked for everything.
+   */
+  const isAllTime = searchParams.get("range") === "all";
+
+  const dateFrom = isAllTime
+    ? null
+    : (searchParams.get("from") ?? todayRange.from);
+
+  const dateTo = isAllTime ? null : (searchParams.get("to") ?? todayRange.to);
+
+  const statusParam = searchParams.get("status");
+
+  // Absent → the default. Present as "all" (or anything unrecognised) →
+  // no status narrowing at all.
+  const statusFilter =
+    statusParam === null
+      ? DEFAULT_ORDER_STATUS
+      : normalizeOrderStatus(statusParam);
+
+  const searchTerm = searchParams.get("search") || "";
+
+  const page = Math.max(Number(searchParams.get("page")) || 1, 1);
+
+  const pageSize = Math.min(
+    Math.max(Number(searchParams.get("limit")) || 25, 1),
+    100,
+  );
+
+  const typeFilter = ["all", "order", "booking", "calendar"].includes(
+    searchParams.get("type"),
+  )
+    ? searchParams.get("type")
+    : "all";
+
+  const activePreset = matchDatePreset(dateFrom, dateTo);
+
+  const hasActiveFilters =
+    activePreset !== "today" ||
+    statusFilter !== DEFAULT_ORDER_STATUS ||
+    Boolean(searchTerm);
+
+  /**
+   * The calendar renders a whole month grid and needs every booking that
+   * falls in it, so it opts out of the date/status/search narrowing and
+   * asks for a wide window instead.
+   */
+  const isCalendarView = typeFilter === "calendar";
+
+  const listParams = useMemo(() => {
+    const params = new URLSearchParams();
+
+    if (outletId && outletId !== "all") {
+      params.set("outletId", outletId);
+    }
+
+    if (searchTerm) params.set("search", searchTerm);
+
+    if (isCalendarView) {
+      // Wide net: a month either side covers the navigable calendar.
+      const now = new Date();
+
+      params.set(
+        "from",
+        dayStartIso(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+      );
+      params.set(
+        "to",
+        new Date(now.getFullYear(), now.getMonth() + 2, 1).toISOString(),
+      );
+      params.set("limit", "100");
+    } else {
+      if (dateFrom) params.set("from", dateFrom);
+      if (dateTo) params.set("to", dateTo);
+      if (statusFilter) params.set("status", statusFilter);
+      params.set("page", String(page));
+      params.set("limit", String(pageSize));
+    }
+
+    return params.toString();
+  }, [
+    outletId,
+    searchTerm,
+    isCalendarView,
+    dateFrom,
+    dateTo,
+    statusFilter,
+    page,
+    pageSize,
+  ]);
+
+  /**
+   * Writes the filter set back to the URL. `replace: true` keeps each
+   * keystroke from filling the history stack; any *explicit* navigation
+   * (preset click, page change) passes replace: false so back still works.
+   */
+  const applyFilters = useCallback(
+    (next, { replace: shouldReplace = true } = {}) => {
+      const params = new URLSearchParams(searchParams.toString());
+
+      // Changing what you're looking at always returns to the first page.
+      if (next.page === undefined) params.delete("page");
+
+      Object.entries(next).forEach(([key, value]) => {
+        if (value === undefined || value === null || value === "") {
+          params.delete(key);
+        } else {
+          params.set(key, value);
+        }
+      });
+
+      const query = params.toString();
+
+      router[shouldReplace ? "replace" : "push"](
+        query ? `/business/orders?${query}` : "/business/orders",
+        { scroll: false },
+      );
+    },
+    [router, searchParams],
+  );
+
+  const setDatePreset = useCallback(
+    (key) => {
+      const range = resolveDatePreset(key);
+
+      if (!range) return;
+
+      // "All time" clears the window, so it must be recorded as an explicit
+      // `range=all` — dropping from/to would let the default put today back.
+      if (!range.from && !range.to) {
+        applyFilters(
+          { range: "all", from: undefined, to: undefined, page: undefined },
+          { replace: false },
+        );
+
+        return;
+      }
+
+      applyFilters(
+        {
+          range: undefined,
+          from: range.from,
+          to: range.to,
+          page: undefined,
+        },
+        { replace: false },
+      );
+    },
+    [applyFilters],
+  );
+
+  const setDateRange = useCallback(
+    (from, to) => {
+      applyFilters(
+        { range: undefined, from, to, page: undefined },
+        { replace: false },
+      );
+    },
+    [applyFilters],
+  );
+
+  const setStatusFilter = useCallback(
+    (value) => {
+      // "All statuses" must be written as an explicit `status=all` rather
+      // than removing the param, or the pending default comes straight back.
+      applyFilters(
+        { status: value || "all", page: undefined },
+        { replace: false },
+      );
+    },
+    [applyFilters],
+  );
+
+  const setTypeFilter = useCallback(
+    (value) => {
+      applyFilters({ type: value, page: undefined }, { replace: false });
+    },
+    [applyFilters],
+  );
+
+  const setPage = useCallback(
+    (value) => {
+      applyFilters(
+        { page: value === 1 ? undefined : String(value) },
+        { replace: false },
+      );
+    },
+    [applyFilters],
+  );
+
+  const setPageSize = useCallback(
+    (value) => {
+      applyFilters(
+        { limit: value === 25 ? undefined : String(value), page: undefined },
+        { replace: false },
+      );
+    },
+    [applyFilters],
+  );
+
+  const clearFilters = useCallback(() => {
+    // Reset to the documented defaults: today's window and pending.
+    applyFilters(
+      {
+        range: undefined,
+        from: todayRange.from,
+        to: todayRange.to,
+        status: DEFAULT_ORDER_STATUS,
+        page: undefined,
+      },
+      { replace: false },
+    );
+  }, [applyFilters, todayRange.from, todayRange.to]);
 
   // ============================================================
   // EDIT DRAFT STATE (items / status / payment)
@@ -466,6 +864,34 @@ export default function BusinessOrders() {
   const [draftPaymentAmount, setDraftPaymentAmount] = useState(0);
   const [draftPaymentStatus, setDraftPaymentStatus] = useState("unpaid");
   const [orderSaving, setOrderSaving] = useState(false);
+
+  /*
+   * Staff-initiated wallet payment. Kept out of the record draft on
+   * purpose: a draw moves real money in its own transaction, so it must
+   * not ride along with a "Save changes" that also rewrites items and
+   * status. Deliberately not persisted as draft state — the amount is
+   * confirmed per action, and defaulting the input to whatever was last
+   * typed would make a second click re-take the money.
+   */
+  const [walletEnabled, setWalletEnabled] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(null);
+  const [membershipAvailable, setMembershipAvailable] = useState(0);
+  const [walletAmount, setWalletAmount] = useState("");
+  const [walletBusy, setWalletBusy] = useState(false);
+
+  /*
+   * Which pot settles the open record. Mirrors the server column so the
+   * selector starts from the stored value; the server is authoritative
+   * and re-validates on save.
+   */
+  const [draftPaymentSource, setDraftPaymentSource] = useState("membership");
+
+  /*
+   * Releases the lock so another source can be picked. Only meaningful
+   * before any money has moved — once a draw exists the source cannot
+   * change until that money is returned, which the server enforces.
+   */
+  const [sourceUnlocked, setSourceUnlocked] = useState(false);
 
   /*
    * Server-computed membership preview for the in-progress items draft
@@ -563,6 +989,8 @@ export default function BusinessOrders() {
     setDraftPaymentType(selectedOrder.paymentType || "");
     setDraftPaymentAmount(Number(selectedOrder.paymentAmount || 0));
     setDraftPaymentStatus(selectedOrder.paymentStatus || "unpaid");
+    setDraftPaymentSource(normalizePaymentSource(selectedOrder.paymentSource));
+    setSourceUnlocked(false);
     setDraftStaffId(selectedOrder.assignedStaffId || "");
     setDraftCustomerId(selectedOrder.customerId || null);
     setDraftCustomer({
@@ -634,9 +1062,12 @@ export default function BusinessOrders() {
 
     const token = localStorage.getItem("indocia-token");
 
-    fetch(`/api/business/membership?customerId=${encodeURIComponent(draftCustomerId)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+    fetch(
+      `/api/business/membership?customerId=${encodeURIComponent(draftCustomerId)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    )
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled) setDraftCustomerMembership(data?.membership || null);
@@ -1000,6 +1431,7 @@ export default function BusinessOrders() {
           paymentType: draftPaymentType,
           paymentAmount: Number(draftPaymentAmount) || 0,
           paymentStatus: draftPaymentStatus,
+          paymentSource: normalizePaymentSource(draftPaymentSource),
           // Only owners/managers may assign or clear staff.
           ...(canAssignStaff ? { assignedStaffId: draftStaffId || null } : {}),
           // Only sent while the record is still open — the server
@@ -1025,6 +1457,16 @@ export default function BusinessOrders() {
       );
 
       setSelectedOrder(updatedOrder);
+
+      // Re-lock so the new selection becomes the single fixed choice
+      // again, unless the server refused to take it.
+      if (
+        normalizePaymentSource(updatedOrder?.paymentSource) ===
+        normalizePaymentSource(draftPaymentSource)
+      ) {
+        setSourceUnlocked(false);
+      }
+
       toast.success("Record updated");
     } catch (error) {
       console.error("Order update error:", error);
@@ -1034,29 +1476,201 @@ export default function BusinessOrders() {
     }
   };
 
+  /* ============================================================
+     WALLET PAYMENT (staff-initiated)
+  ============================================================ */
+
+  /*
+   * Load the linked customer's spendable balance whenever the open record
+   * changes. `enabled` comes back false on plans without the wallet module,
+   * which is what hides the whole control rather than showing a dead button.
+   */
+  useEffect(() => {
+    const customerId = selectedOrder?.customerId || null;
+
+    setWalletBalance(null);
+    setWalletAmount("");
+    setMembershipAvailable(0);
+
+    if (!customerId) {
+      setWalletEnabled(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const res = await fetch(
+          `/api/business/customers/${customerId}/wallet`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        if (!res.ok) return;
+
+        const data = await res.json();
+
+        if (cancelled) return;
+
+        setWalletEnabled(Boolean(data.enabled));
+
+        setWalletBalance(data.wallet ? Number(data.wallet.balance || 0) : null);
+
+        setMembershipAvailable(
+          data.wallet ? Number(data.wallet.membershipAvailable || 0) : 0,
+        );
+      } catch {
+        // Balance is an aid, not a blocker — the server re-checks it.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOrder?.customerId]);
+
+  /*
+   * One action for both directions. The server caps the amount, so what is
+   * confirmed here is a ceiling, not the final figure — the response says
+   * what was actually moved and that is what gets shown.
+   */
+  const moveWallet = async ({ type, amount }) => {
+    if (!selectedOrder || walletBusy) return;
+
+    const value = Number(amount);
+
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error("Enter an amount first");
+      return;
+    }
+
+    const isDraw = type === "debit";
+
+    setWalletBusy(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(
+          isDraw ? { walletDraw: value } : { walletReturn: value },
+        ),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Wallet payment failed");
+      }
+
+      const updatedOrder = data.order;
+
+      if (updatedOrder) {
+        setOrders((prev) =>
+          prev.map((order) =>
+            order.id === updatedOrder.id ? updatedOrder : order,
+          ),
+        );
+
+        setSelectedOrder(updatedOrder);
+      }
+
+      if (typeof data.wallet?.balanceAfter === "number") {
+        setWalletBalance(data.wallet.balanceAfter);
+      }
+
+      setWalletAmount("");
+
+      const moved = Number(data.wallet?.moved || value);
+
+      if (data.wallet?.clamped) {
+        toast.warning(
+          `Applied ${inr(moved)} — less than the ${inr(value)} requested`,
+        );
+      } else {
+        toast.success(
+          isDraw
+            ? `Paid ${inr(moved)} from wallet`
+            : `Returned ${inr(moved)} to wallet`,
+        );
+      }
+    } catch (error) {
+      console.error("Wallet movement error:", error);
+      toast.error(error.message || "Wallet payment failed");
+    } finally {
+      setWalletBusy(false);
+    }
+  };
+
   // ============================================================
   // OPEN RECORD FROM URL
   // ============================================================
 
+  /*
+   * `?id=` is a shareable deep link, so the record may well not be on the
+   * page the current filters happen to return (different day, different
+   * status, page 4 of the results). Resolve it against the loaded list
+   * first, and fall back to fetching that one record directly rather than
+   * leaving the user on a blank list.
+   */
   useEffect(() => {
     const orderId = searchParams.get("id");
 
-    if (!orderId || orders.length === 0) {
+    if (!orderId) {
       return;
     }
 
-    const found = orders.find((order) => String(order.id) === String(orderId));
+    const fromList = orders.find(
+      (order) => String(order.id) === String(orderId),
+    );
 
-    if (found) {
-      setSelectedOrder(found);
+    if (fromList) {
+      setSelectedOrder(fromList);
+      return;
     }
-  }, [searchParams, orders]);
+
+    // Don't refetch while the first page is still in flight — the record
+    // may simply be about to arrive.
+    if (loading || refreshing || orders.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const token = localStorage.getItem("indocia-token");
+
+    fetch(`/api/business/orders/${encodeURIComponent(orderId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+
+        if (data?.order) {
+          setSelectedOrder(data.order);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error("Order deep-link error:", error);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, orders, loading, refreshing]);
 
   // ============================================================
   // LOAD ORDERS
   // ============================================================
-
-  const outletId = useOutletStore((s) => s.outletId);
 
   const loadOrders = useCallback(
     async (showLoader = true) => {
@@ -1069,18 +1683,11 @@ export default function BusinessOrders() {
 
         const token = localStorage.getItem("indocia-token");
 
-        const res = await fetch(
-          `/api/business/orders${
-            outletId && outletId !== "all"
-              ? `?outletId=${encodeURIComponent(outletId)}`
-              : ""
-          }`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
+        const res = await fetch(`/api/business/orders?${listParams}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
           },
-        );
+        });
 
         const data = await res.json();
 
@@ -1089,7 +1696,10 @@ export default function BusinessOrders() {
         }
 
         setOrders(data.orders || []);
+        setTotal(Number(data.total || 0));
+        setTotalPages(Math.max(Number(data.totalPages) || 1, 1));
         setTenantTemplate(data.tenant?.template || null);
+        setTenantSlug(data.tenant?.slug || null);
         setSubscription(data.subscription || null);
       } catch (error) {
         console.error("Orders loading error:", error);
@@ -1098,20 +1708,40 @@ export default function BusinessOrders() {
         setRefreshing(false);
       }
     },
-    [outletId],
+    [listParams],
   );
 
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
 
+  /*
+   * A filter change can leave the user on a page number that no longer
+   * exists (e.g. was on page 9, now 2 pages of results). Nudge back to the
+   * last real page rather than showing an empty list.
+   */
+  useEffect(() => {
+    if (loading) return;
+
+    if (isCalendarView) return;
+
+    if (page > totalPages) {
+      applyFilters({ page: totalPages > 1 ? String(totalPages) : undefined });
+    }
+  }, [loading, isCalendarView, page, totalPages, applyFilters]);
+
   // ============================================================
   // CLOSE DETAILS
   // ============================================================
 
+  /*
+   * Opening and closing a record must preserve the active filters — the
+   * owner expects to land back on the same day/status/page they were
+   * looking at, not on a reset list.
+   */
   const closeOrderDetails = () => {
     setSelectedOrder(null);
-    router.replace("/business/orders");
+    applyFilters({ id: undefined });
   };
 
   // ============================================================
@@ -1162,14 +1792,12 @@ export default function BusinessOrders() {
   // COUNTS
   // ============================================================
 
-  const orderCount = orders.filter(
-    (order) => getRecordType(order) === "order",
-  ).length;
-
-  const bookingCount = orders.filter(
-    (order) => getRecordType(order) === "booking",
-  ).length;
-
+  /*
+   * Only the server knows the true result count now that the list is
+   * filtered and paginated — deriving per-type counts from the loaded page
+   * would report "Orders 25" for a page of 25. The type buttons therefore
+   * show the filtered `total` rather than a per-type tally.
+   */
   const isSalon = isServiceTemplate(tenantTemplate);
   const recordCaps = getRecordCapabilities(tenantTemplate);
 
@@ -1180,15 +1808,20 @@ export default function BusinessOrders() {
   useEffect(() => {
     if (!tenantTemplate) return;
 
-    setFilter((prev) => {
-      if (prev === "all") {
-        if (!recordCaps.hasOrders) return "booking";
-        if (!recordCaps.hasBookings) return "order";
-      }
+    if (typeFilter !== "all") return;
 
-      return prev;
-    });
-  }, [tenantTemplate, recordCaps.hasOrders, recordCaps.hasBookings]);
+    if (!recordCaps.hasOrders && recordCaps.hasBookings) {
+      setTypeFilter("booking");
+    } else if (!recordCaps.hasBookings && recordCaps.hasOrders) {
+      setTypeFilter("order");
+    }
+  }, [
+    tenantTemplate,
+    typeFilter,
+    recordCaps.hasOrders,
+    recordCaps.hasBookings,
+    setTypeFilter,
+  ]);
 
   // ============================================================
   // CREATE NEW ORDER / APPOINTMENT
@@ -1368,28 +2001,18 @@ export default function BusinessOrders() {
             : "Order created",
       );
 
-      // Refresh the list and open the newly created record.
-      const listRes = await fetch("/api/business/orders", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const listData = await listRes.json();
-
-      if (listRes.ok) {
-        setOrders(listData.orders || []);
-
-        const created = (listData.orders || []).find(
-          (order) => String(order.id) === String(data.order?.id),
-        );
-
-        if (created) {
-          openOrder(created);
-        }
-      } else {
-        router.replace("/business/orders");
+      /*
+       * Open the new record straight from the create response. The list
+       * itself is refetched by the filter-driven effect; the old code
+       * re-fetched the *unfiltered* list here, which would both discard
+       * the active filters and miss a record the current date/status
+       * window excludes.
+       */
+      if (data.order) {
+        openOrder(data.order);
       }
+
+      await loadOrders(false);
     } catch (error) {
       console.error("Create order error:", error);
       toast.error(error.message || "Failed to create record");
@@ -1429,17 +2052,18 @@ export default function BusinessOrders() {
   // FILTERED RECORDS
   // ============================================================
 
+  /*
+   * Date, status and search are applied by the API, so the only narrowing
+   * left to do here is the record-type split — which is a purely local
+   * classification and needs no round trip.
+   */
   const filteredOrders = useMemo(() => {
-    if (filter === "all") {
+    if (typeFilter === "all" || typeFilter === "calendar") {
       return orders;
     }
 
-    if (filter === "calendar") {
-      return orders;
-    }
-
-    return orders.filter((order) => getRecordType(order) === filter);
-  }, [orders, filter]);
+    return orders.filter((order) => getRecordType(order) === typeFilter);
+  }, [orders, typeFilter]);
 
   // ============================================================
   // CALENDAR RECORDS
@@ -1542,7 +2166,8 @@ export default function BusinessOrders() {
   const openOrder = (order) => {
     setSelectedOrder(order);
 
-    router.replace(`/business/orders?id=${encodeURIComponent(order.id)}`);
+    // Merge rather than replace, so the filters survive the round trip.
+    applyFilters({ id: order.id });
   };
 
   // ============================================================
@@ -1570,6 +2195,9 @@ export default function BusinessOrders() {
   if (selectedOrder) {
     const o = selectedOrder;
     const type = getRecordType(o);
+
+    // Public, customer-openable invoice link for this order.
+    const invoiceShareUrl = buildInvoiceShareUrl(tenantSlug, o.invoiceId);
 
     const draftSubtotal =
       draftItems.length > 0
@@ -1672,6 +2300,97 @@ export default function BusinessOrders() {
 
     const hasFinalDiscount = membershipDiscount > 0;
 
+    /* --------------------------------------------------------
+       PAYMENT SOURCE
+
+       One pot settles the record. Each option is disabled until
+       the record is unlocked, and unavailable sources say why
+       rather than just greying out.
+
+       `paymentSource` is what the record is actually saved with, and
+       is what every money figure below is derived from — the server
+       validates against the stored value, so a not-yet-saved pick
+       must not be allowed to look spendable. `chosenSource` is the
+       pick being edited and only differs while the selector is
+       open; locking snaps back to the stored value, which is what
+       makes a rejected save visible instead of silently wrong.
+    -------------------------------------------------------- */
+
+    const paymentSource = normalizePaymentSource(o.paymentSource);
+
+    const sourceLocked = !sourceUnlocked;
+
+    const chosenSource = sourceLocked
+      ? paymentSource
+      : normalizePaymentSource(draftPaymentSource);
+
+    /*
+     * The membership pot only exists when the record actually carries a
+     * membership discount — that is the exact condition under which the
+     * completion draw runs, so this cannot offer a pot that would draw
+     * nothing.
+     */
+    const canUseMembership = hasFinalDiscount;
+
+    const canUseWallet = Boolean(selectedOrder.customerId) && walletEnabled;
+
+    const membershipWillDraw = Math.min(
+      finalBill,
+      Math.max(0, membershipAvailable),
+    );
+
+    /*
+     * The membership draw is reserved up front, so the wallet figure
+     * shown here is what is genuinely spendable without competing with
+     * credit that is still going to be applied at completion.
+     */
+    const reservedForMembership =
+      paymentSource === "membership" ? membershipWillDraw : 0;
+
+    const walletSpendable = Math.max(
+      0,
+      finalBill - walletPaid - reservedForMembership,
+    );
+
+    const sourceOptions = [
+      {
+        value: "membership",
+        label: "Membership wallet",
+        available: canUseMembership,
+        blockedReason: canUseMembership ? null : "Not a member on this record",
+        detail: canUseMembership
+          ? `${inr(membershipAvailable)} credit available — applied when this record is completed`
+          : null,
+      },
+      {
+        value: "wallet",
+        label: "Customer wallet",
+        available: canUseWallet,
+        blockedReason: canUseWallet
+          ? null
+          : selectedOrder.customerId
+            ? "Wallet is not enabled for your plan"
+            : "Link a customer to this record first",
+        detail: canUseWallet
+          ? `${inr(walletBalance ?? 0)} available${
+              reservedForMembership > 0
+                ? ` · ${inr(reservedForMembership)} reserved for membership credit`
+                : ""
+            }`
+          : null,
+      },
+      {
+        value: "external",
+        label: "Cash / UPI / Card",
+        available: true,
+        blockedReason: null,
+        detail:
+          amountDue > 0
+            ? `${inr(amountDue)} to collect`
+            : "Nothing left to collect outside the platform",
+      },
+    ];
+
     return (
       <div className="space-y-6">
         {/* HEADER */}
@@ -1694,6 +2413,27 @@ export default function BusinessOrders() {
               #{String(o.id).slice(0, 8).toUpperCase()}
             </p>
           </div>
+
+          {/*
+            An invoice is raised automatically the moment an order is
+            completed, and cancelled if the order is later cancelled. The
+            link goes to the public share view, so it also works if the
+            customer is the one who needs to open it.
+          */}
+          {o.invoiceId && (
+            <Button
+              type="button"
+              variant="outline"
+              className="ml-auto"
+              onClick={() => window.open(invoiceShareUrl, "_blank")}
+            >
+              <Receipt className="mr-2 h-4 w-4" />
+              {o.invoiceStatus === "cancelled"
+                ? "View cancelled invoice"
+                : "View invoice"}
+              {o.invoiceNumber ? ` · ${o.invoiceNumber}` : ""}
+            </Button>
+          )}
         </div>
 
         {/* CUSTOMER */}
@@ -1765,9 +2505,7 @@ export default function BusinessOrders() {
                   <input
                     type="checkbox"
                     checked={useDraftMembership}
-                    onChange={(e) =>
-                      setUseDraftMembership(e.target.checked)
-                    }
+                    onChange={(e) => setUseDraftMembership(e.target.checked)}
                     className="h-3.5 w-3.5 accent-green-600"
                   />
                   Apply membership discount
@@ -1869,14 +2607,7 @@ export default function BusinessOrders() {
                 onChange={(e) => setDraftStatus(e.target.value)}
                 className="mt-1 rounded-md border bg-background px-2 py-1 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
               >
-                {[
-                  "pending",
-                  "confirmed",
-                  "preparing",
-                  "ready",
-                  "completed",
-                  "cancelled",
-                ].map((status) => (
+                {ALLOWED_STATUSES.map((status) => (
                   <option key={status} value={status}>
                     {status}
                   </option>
@@ -2008,53 +2739,6 @@ export default function BusinessOrders() {
             )}
           </Card>
         )}
-
-        {/* HISTORY / ACTIVITY TIMELINE */}
-
-        <Card className="p-5">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <History className="h-4 w-4" />
-            Activity history
-          </h2>
-
-          {historyLoading ? (
-            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading history…
-            </div>
-          ) : historyEvents.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No activity recorded for this record yet.
-            </p>
-          ) : (
-            <ol className="relative ml-2 space-y-5 border-l border-border pl-5">
-              {historyEvents.map((event) => (
-                <li key={event.id} className="relative">
-                  <span
-                    className={[
-                      "absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-background",
-                      event.eventType === "created"
-                        ? "bg-primary"
-                        : event.eventType === "status_changed"
-                          ? "bg-emerald-500"
-                          : event.eventType === "payment_changed"
-                            ? "bg-amber-400"
-                            : "bg-muted-foreground/50",
-                    ].join(" ")}
-                  />
-
-                  <div className="text-sm font-medium">{event.summary}</div>
-
-                  <div className="text-xs text-muted-foreground">
-                    {event.changedByName || "System"}
-                    {event.changedByName ? " · " : " · "}
-                    {event.createdAt ? formatDateTime(event.createdAt) : ""}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
 
         {/* OVERLAP WARNING */}
 
@@ -2380,7 +3064,9 @@ export default function BusinessOrders() {
 
               {generalWalletPaid > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Paid from wallet</span>
+                  <span className="text-muted-foreground">
+                    Paid from wallet
+                  </span>
 
                   <span className="font-semibold text-blue-700">
                     {inr(generalWalletPaid)}
@@ -2471,6 +3157,246 @@ export default function BusinessOrders() {
               </select>
             </div>
           </div>
+
+          {/*
+            One pot settles this record. Options outside the current
+            selection stay disabled until "Change payment method" is
+            pressed, and unavailable ones say why rather than just
+            greying out.
+
+            Saving the source is part of the normal record save — it moves
+            no money. Taking or returning wallet balance is a separate
+            action because it commits its own transaction, so a failed
+            save cannot leave a customer debited against an unsaved bill.
+          */}
+          <div className="mt-5 rounded-lg border border-dashed p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold">Paid using</div>
+
+              {sourceLocked ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => setSourceUnlocked(true)}
+                >
+                  Change payment method
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => setSourceUnlocked(false)}
+                >
+                  Done
+                </Button>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              {sourceOptions.map((option) => {
+                const isActive = chosenSource === option.value;
+
+                /*
+                 * The current selection is never disabled, even when it
+                 * has become unavailable — greying out a checked option
+                 * reads as a broken control and leaves no way back. It is
+                 * simply not re-selectable, which is what the others are.
+                 */
+                const isDisabled =
+                  !isActive && (sourceLocked || !option.available);
+
+                const activeDetail =
+                  option.value === "membership" && canUseMembership
+                    ? `${inr(membershipWillDraw)} will be drawn from membership credit when this record is completed.`
+                    : option.value === "wallet"
+                      ? walletPaid > 0
+                        ? `${inr(walletPaid)} taken from the customer's wallet so far.`
+                        : option.detail
+                      : option.detail;
+
+                return (
+                  <label
+                    key={option.value}
+                    className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm ${
+                      isDisabled
+                        ? "cursor-not-allowed border-muted/40 bg-muted/20 opacity-60"
+                        : isActive
+                          ? "border-primary bg-primary/5"
+                          : "hover:border-primary/50"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentSource"
+                      value={option.value}
+                      checked={isActive}
+                      disabled={isDisabled}
+                      onChange={() => setDraftPaymentSource(option.value)}
+                      className="mt-0.5"
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium">{option.label}</div>
+
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {isActive
+                          ? activeDetail
+                          : (option.blockedReason ?? option.detail)}
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            {!sourceLocked && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                {chosenSource === paymentSource
+                  ? "Pick a method, then save the record. Changing the method does not move money."
+                  : `Save the record to switch to ${sourceOptions.find((o) => o.value === chosenSource)?.label}. Changing the method does not move money.`}
+              </p>
+            )}
+          </div>
+
+          {walletEnabled &&
+            selectedOrder.customerId &&
+            o.status !== "cancelled" && (
+              <div className="mt-4 rounded-lg border border-dashed p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <Wallet className="h-4 w-4" />
+                    Customer wallet balance
+                  </div>
+
+                  <div className="text-sm text-muted-foreground">
+                    Balance{" "}
+                    <span className="font-semibold text-foreground">
+                      {inr(walletBalance ?? 0)}
+                    </span>
+                  </div>
+                </div>
+
+                {/*
+                  Only offered when the wallet is the selected source, or
+                  when there is already a general draw to hand back —
+                  returning money does not require the source to stay put.
+                */}
+                {paymentSource === "wallet" || generalWalletPaid > 0 ? (
+                  <>
+                    {paymentSource !== "wallet" && (
+                      <p className="mb-3 text-xs text-amber-700">
+                        {inr(generalWalletPaid)} is currently taken from this
+                        wallet. Return it before recording a different payment
+                        method.
+                      </p>
+                    )}
+
+                    {paymentSource === "wallet" && walletSpendable <= 0 && (
+                      <p className="mb-3 text-xs text-muted-foreground">
+                        {reservedForMembership > 0
+                          ? `Nothing is left for the wallet — ${inr(reservedForMembership)} of this bill is reserved for membership credit, which is applied first.`
+                          : "Nothing further is payable from the wallet on this record."}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div className="w-40">
+                        <div className="mb-1 text-xs text-muted-foreground">
+                          Amount (₹)
+                        </div>
+
+                        <Input
+                          type="number"
+                          min={0}
+                          step="1"
+                          placeholder={
+                            paymentSource === "wallet" && walletSpendable > 0
+                              ? String(Math.round(walletSpendable))
+                              : String(Math.round(generalWalletPaid))
+                          }
+                          value={walletAmount}
+                          onChange={(e) => setWalletAmount(e.target.value)}
+                          disabled={walletBusy}
+                        />
+                      </div>
+
+                      {paymentSource === "wallet" && walletSpendable > 0 && (
+                        <Button
+                          type="button"
+                          disabled={walletBusy}
+                          onClick={() => {
+                            const amount =
+                              Number(walletAmount) > 0
+                                ? Number(walletAmount)
+                                : walletSpendable;
+
+                            if (
+                              !window.confirm(
+                                `Take ${inr(amount)} from this customer's wallet balance?\n\n` +
+                                  `This moves real money and is recorded on the record's ledger.`,
+                              )
+                            ) {
+                              return;
+                            }
+
+                            moveWallet({ type: "debit", amount });
+                          }}
+                        >
+                          {walletBusy ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : (
+                            <Wallet className="mr-2 h-4 w-4" />
+                          )}
+                          Take from wallet
+                        </Button>
+                      )}
+
+                      {generalWalletPaid > 0 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={walletBusy}
+                          onClick={() => {
+                            const amount =
+                              Number(walletAmount) > 0
+                                ? Number(walletAmount)
+                                : generalWalletPaid;
+
+                            if (
+                              !window.confirm(
+                                `Return ${inr(amount)} to this customer's wallet balance?\n\n` +
+                                  `The membership portion is not included and stays with the membership.`,
+                              )
+                            ) {
+                              return;
+                            }
+
+                            moveWallet({ type: "credit", amount });
+                          }}
+                        >
+                          Return to wallet
+                        </Button>
+                      )}
+                    </div>
+
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Saved separately from the record fields above — changing
+                      the status or items and saving will not move wallet
+                      balance.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Select “Customer wallet” above to take payment from this
+                    balance.
+                  </p>
+                )}
+              </div>
+            )}
         </Card>
 
         {/* CLOSE */}
@@ -2495,6 +3421,53 @@ export default function BusinessOrders() {
             {orderSaving ? "Saving..." : "Save changes"}
           </Button>
         </div>
+
+        {/* HISTORY / ACTIVITY TIMELINE */}
+
+        <Card className="p-5">
+          <h2 className="mb-4 flex items-center gap-2 font-semibold">
+            <History className="h-4 w-4" />
+            Activity history
+          </h2>
+
+          {historyLoading ? (
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading history…
+            </div>
+          ) : historyEvents.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No activity recorded for this record yet.
+            </p>
+          ) : (
+            <ol className="relative ml-2 space-y-5 border-l border-border pl-5">
+              {historyEvents.map((event) => (
+                <li key={event.id} className="relative">
+                  <span
+                    className={[
+                      "absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-background",
+                      event.eventType === "created"
+                        ? "bg-primary"
+                        : event.eventType === "status_changed"
+                          ? "bg-emerald-500"
+                          : event.eventType === "payment_changed"
+                            ? "bg-amber-400"
+                            : "bg-muted-foreground/50",
+                    ].join(" ")}
+                  />
+
+                  <div className="text-sm font-medium">{event.summary}</div>
+
+                  <div className="text-xs text-muted-foreground">
+                    {event.changedByName || "System"}
+                    {event.changedByName ? " · " : " · "}
+                    {event.createdAt ? formatDateTime(event.createdAt) : ""}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
 
         {/* SEARCHABLE CATALOG PICKER (edit view) */}
 
@@ -2529,7 +3502,7 @@ export default function BusinessOrders() {
   // CALENDAR VIEW
   // ============================================================
 
-  if (filter === "calendar") {
+  if (typeFilter === "calendar") {
     const selectedDateObject = selectedCalendarDate
       ? new Date(`${selectedCalendarDate}T12:00:00`)
       : new Date();
@@ -2543,7 +3516,7 @@ export default function BusinessOrders() {
             <Button
               variant="outline"
               size="icon"
-              onClick={() => setFilter("all")}
+              onClick={() => setTypeFilter("all")}
               aria-label="Back to orders"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -2815,7 +3788,18 @@ export default function BusinessOrders() {
                               {getTypeLabel(record)}
                             </Badge>
 
-                            <Badge>{record.status || "pending"}</Badge>
+                            <OrderStatusBadge status={record.status} />
+
+                            {record.invoiceId && (
+                              <Badge
+                                variant="outline"
+                                className="gap-1 text-muted-foreground"
+                                title="Invoice available in order details"
+                              >
+                                <Receipt className="h-3 w-3" />
+                                {record.invoiceNumber || "Invoice"}
+                              </Badge>
+                            )}
 
                             {hasOverlap && (
                               <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
@@ -2957,49 +3941,51 @@ export default function BusinessOrders() {
         </div>
       </div>
 
-      {/* FILTER */}
+      {/* RECORD TYPE — the primary switch between the record sets, so it
+          sits on its own row above everything else. */}
 
-      <div className="mb-6 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         {recordCaps.hasOrders && recordCaps.hasBookings && (
           <Button
             type="button"
-            variant={filter === "all" ? "default" : "outline"}
-            onClick={() => setFilter("all")}
+            size="sm"
+            variant={typeFilter === "all" ? "default" : "outline"}
+            onClick={() => setTypeFilter("all")}
           >
             All
-            <span className="ml-1.5 text-xs opacity-70">{orders.length}</span>
           </Button>
         )}
 
         {recordCaps.hasOrders && (
           <Button
             type="button"
-            variant={filter === "order" ? "default" : "outline"}
-            onClick={() => setFilter("order")}
+            size="sm"
+            variant={typeFilter === "order" ? "default" : "outline"}
+            onClick={() => setTypeFilter("order")}
           >
             <ShoppingBag className="mr-2 h-4 w-4" />
             {orderLabel}
-            <span className="ml-1.5 text-xs opacity-70">{orderCount}</span>
           </Button>
         )}
 
         {recordCaps.hasBookings && (
           <Button
             type="button"
-            variant={filter === "booking" ? "default" : "outline"}
-            onClick={() => setFilter("booking")}
+            size="sm"
+            variant={typeFilter === "booking" ? "default" : "outline"}
+            onClick={() => setTypeFilter("booking")}
           >
             <CalendarDays className="mr-2 h-4 w-4" />
             {bookingLabel}
-            <span className="ml-1.5 text-xs opacity-70">{bookingCount}</span>
           </Button>
         )}
 
         {recordCaps.hasBookings && (
           <Button
             type="button"
-            variant={filter === "calendar" ? "default" : "outline"}
-            onClick={() => setFilter("calendar")}
+            size="sm"
+            variant={typeFilter === "calendar" ? "default" : "outline"}
+            onClick={() => setTypeFilter("calendar")}
           >
             <CalendarDays className="mr-2 h-4 w-4" />
             Calendar
@@ -3007,10 +3993,126 @@ export default function BusinessOrders() {
         )}
       </div>
 
+      {/* FILTERS — one line: date window, then status.
+          Date + status are applied by the API, so the list stays small no
+          matter how many orders the tenant has accumulated. */}
+
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        {/* DATE PRESETS */}
+
+        {DATE_PRESETS.map((preset) => (
+          <Button
+            key={preset.key}
+            type="button"
+            size="sm"
+            className="h-9"
+            variant={activePreset === preset.key ? "default" : "outline"}
+            onClick={() => setDatePreset(preset.key)}
+          >
+            {preset.label}
+          </Button>
+        ))}
+
+        {/* CUSTOM DATE RANGE — always visible, otherwise there would be no
+            way to *create* a custom range in the first place. */}
+
+        <Popover
+          open={rangeOpen}
+          onOpenChange={(open) => {
+            setRangeOpen(open);
+
+            // Seed the draft from the live range each time it opens.
+            if (open) {
+              setRangeDraft({
+                from: dateFrom ? new Date(dateFrom) : undefined,
+                to: dateTo ? new Date(dateTo) : undefined,
+              });
+            }
+          }}
+        >
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              className="h-9"
+              variant={activePreset === "custom" ? "default" : "outline"}
+            >
+              <CalendarDays className="mr-2 h-4 w-4" />
+              {activePreset === "custom"
+                ? describeDateRange(dateFrom, dateTo)
+                : "Custom"}
+            </Button>
+          </PopoverTrigger>
+
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="range"
+              numberOfMonths={2}
+              selected={rangeDraft}
+              onSelect={(range) => {
+                // react-day-picker reports `to` as the start of the
+                // selected day; the API wants the exclusive next
+                // midnight, so normalise on commit.
+                setRangeDraft(range || {});
+
+                if (range?.from && range?.to) {
+                  setDateRange(
+                    dayStartIso(range.from),
+                    dayAfterEndIso(range.to),
+                  );
+                }
+              }}
+              initialFocus
+            />
+          </PopoverContent>
+        </Popover>
+
+        {/* STATUS */}
+
+        <Select
+          value={statusFilter || "all"}
+          onValueChange={(value) =>
+            setStatusFilter(value === "all" ? null : value)
+          }
+        >
+          <SelectTrigger className="h-9 w-[140px]">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+
+            {ORDER_STATUS_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-9"
+            onClick={clearFilters}
+          >
+            Clear
+          </Button>
+        )}
+
+        <span className="ml-auto whitespace-nowrap text-sm text-muted-foreground">
+          {loading
+            ? "Loading…"
+            : `${total} ${total === 1 ? "record" : "records"}`}
+        </span>
+      </div>
+
       {/* EMPTY */}
 
       {filteredOrders.length === 0 ? (
-        subscription?.isFreePlan ? (
+        subscription?.isFreePlan && total === 0 && !hasActiveFilters ? (
           <Card className="p-8 text-center">
             <Crown className="mx-auto mb-3 h-6 w-6 text-primary" />
 
@@ -3031,12 +4133,37 @@ export default function BusinessOrders() {
             </Link>
           </Card>
         ) : (
-          <Card className="p-8 text-center text-muted-foreground">
-            {filter === "all"
-              ? "No records yet."
-              : filter === "booking"
-                ? `No ${bookingLabel.toLowerCase()} yet.`
-                : `No ${orderLabel.toLowerCase()} yet.`}
+          /* An empty *result* is not the same as an empty account — the
+             filters are simply excluding everything right now. */
+          <Card className="p-8 text-center">
+            <p className="font-medium text-foreground">
+              No{" "}
+              {statusFilter
+                ? `${statusFilter.charAt(0).toUpperCase()}${statusFilter.slice(1)} `
+                : ""}
+              {typeFilter === "booking"
+                ? bookingLabel.toLowerCase()
+                : typeFilter === "order"
+                  ? orderLabel.toLowerCase()
+                  : "records"}
+            </p>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Nothing matches{" "}
+              {describeDateRange(dateFrom, dateTo).toLowerCase()}
+              {statusFilter ? ` with status ${statusFilter}` : ""}.
+            </p>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-5"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </Button>
+            )}
           </Card>
         )
       ) : (
@@ -3079,9 +4206,23 @@ export default function BusinessOrders() {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
+                      {/* Non-interactive: the whole card is already a
+                          button, so the link itself lives in the detail
+                          view. This just flags that an invoice exists. */}
+                      {o.invoiceId && (
+                        <Badge
+                          variant="outline"
+                          className="gap-1 text-muted-foreground"
+                          title="Invoice available in order details"
+                        >
+                          <Receipt className="h-3 w-3" />
+                          {o.invoiceNumber || "Invoice"}
+                        </Badge>
+                      )}
+
                       <Badge variant="outline">{getTypeLabel(o)}</Badge>
 
-                      <Badge>{o.status || "pending"}</Badge>
+                      <OrderStatusBadge status={o.status} />
 
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </div>
@@ -3165,6 +4306,59 @@ export default function BusinessOrders() {
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* PAGINATION
+          Hidden in calendar view: that view fetches a wide window of
+          bookings to fill the month grid, so a page number would be
+          meaningless. */}
+
+      {!isCalendarView && totalPages > 1 && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>
+              Page {page} of {totalPages}
+            </span>
+
+            <Select value={String(pageSize)} onValueChange={setPageSize}>
+              <SelectTrigger className="h-8 w-[104px]">
+                <SelectValue />
+              </SelectTrigger>
+
+              <SelectContent>
+                {[10, 25, 50, 100].map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {size} / page
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage(page - 1)}
+            >
+              <ChevronLeft className="mr-1 h-4 w-4" />
+              Previous
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+              <ChevronRight className="ml-1 h-4 w-4" />
+            </Button>
+          </div>
         </div>
       )}
 

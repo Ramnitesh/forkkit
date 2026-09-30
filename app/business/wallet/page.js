@@ -342,7 +342,10 @@ export default function BusinessWalletPage() {
               value={pointsRate}
               onChange={(e) => setPointsRate(e.target.value)}
             />
-            <p className="text-xs text-muted-foreground">0 disables earning.</p>
+            <p className="text-xs text-muted-foreground">
+              0 disables earning. Example: ₹1000 →{" "}
+              {Math.floor((1000 / 100) * Number(pointsRate || 0))} points
+            </p>
           </div>
 
           <div className="space-y-2">

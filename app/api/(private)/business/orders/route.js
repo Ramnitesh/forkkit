@@ -13,6 +13,25 @@ import {
   applyMembershipDiscount,
 } from "@/lib/membership";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import { moveOrderWallet } from "@/lib/order-wallet";
+import { getMembershipAllowance } from "@/lib/membership";
+import { PAYMENT_SOURCES, normalizePaymentSource } from "@/lib/payment-source";
+
+/*
+ * An order gets exactly one invoice (unique index on invoices."orderId"),
+ * created automatically when the order is completed. Joined in as a LATERAL
+ * so the list can offer a direct link to it. The aliases deliberately avoid
+ * colliding with the orders column names, which are selected unqualified.
+ */
+const INVOICE_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT i.id AS "invoiceId", i.number AS "invoiceNumber", i.status AS "invoiceStatus"
+    FROM invoices i
+    WHERE i."orderId" = orders.id
+      AND i."tenantId" = orders."tenantId"
+    LIMIT 1
+  ) inv ON TRUE
+`;
 
 const ORDER_PROJECTION = `
   SELECT
@@ -43,18 +62,14 @@ const ORDER_PROJECTION = `
     "membershipApplied",
     "membershipItems",
     "membershipEligibleAmount",
+    "walletApplied",
+    "membershipWalletPaid",
+    "paymentSource",
     "createdAt"
   FROM orders
 `;
 
-const ALLOWED_STATUSES = [
-  "pending",
-  "confirmed",
-  "preparing",
-  "ready",
-  "completed",
-  "cancelled",
-];
+import { ALLOWED_STATUSES, normalizeOrderStatus } from "@/lib/order-status";
 
 /** GET /api/business/orders — tenant's orders & bookings. */
 export async function GET(request) {
@@ -69,6 +84,64 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
 
     const outletFilter = searchParams.get("outletId") || null;
+
+    /* --- Filters ---------------------------------------------------
+       Every filter value from the query string is bound as a parameter;
+       none of it is concatenated into the SQL text. Mirrors the pattern
+       in app/api/(private)/business/invoices/route.js.
+    --------------------------------------------------------------- */
+
+    const params = [user.tenantId, outletFilter];
+
+    let where = `"tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)`;
+
+    const statusFilter = normalizeOrderStatus(searchParams.get("status"));
+
+    if (statusFilter) {
+      params.push(statusFilter);
+      where += ` AND status = $${params.length}`;
+    }
+
+    // Fulfillment date, falling back to when the order was placed. Both
+    // columns are `text` holding toISOString() UTC output, so a
+    // full-string comparison is both correct and index-friendly. Do not
+    // wrap these in DATE() — that would defeat the expression index.
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
+
+    if (from) {
+      params.push(from);
+      where += ` AND COALESCE("scheduledAt", "createdAt") >= $${params.length}`;
+    }
+
+    if (to) {
+      params.push(to);
+      where += ` AND COALESCE("scheduledAt", "createdAt") < $${params.length}`;
+    }
+
+    // Deep-link support: /business/orders?search= matches the order
+    // reference, customer name, or customer phone.
+    const search = String(searchParams.get("search") || "")
+      .trim()
+      .slice(0, 120);
+
+    if (search) {
+      params.push(`%${search}%`);
+      where += ` AND (id ILIKE $${params.length} OR customer->>'name' ILIKE $${params.length} OR customer->>'phone' ILIKE $${params.length})`;
+    }
+
+    // Clamped to a numeric range here, so interpolating the resulting
+    // limit/offset as literals is safe. Postgres cannot infer the type of a
+    // bare `LIMIT $n`; bound params fail with "could not determine data
+    // type of parameter".
+    const limit = Math.min(
+      Math.max(Number(searchParams.get("limit")) || 25, 1),
+      100,
+    );
+
+    const page = Math.max(Number(searchParams.get("page")) || 1, 1);
+
+    const offset = (page - 1) * limit;
 
     const { rows: orders } = await db.query(
       `
@@ -104,15 +177,32 @@ export async function GET(request) {
           "membershipWalletPaid",
           "pointsRedeemed",
           "discount",
-          "createdAt"
+          "createdAt",
+          "paymentSource",
+          inv."invoiceId",
+          inv."invoiceNumber",
+          inv."invoiceStatus"
         FROM orders
-        WHERE "tenantId" = $1
-          AND ($2::text IS NULL OR "outletId" = $2::text)
+        ${INVOICE_JOIN}
+        WHERE ${where}
         ORDER BY "createdAt" DESC
-        LIMIT 100
+        LIMIT ${limit} OFFSET ${offset}
       `,
-      [user.tenantId, outletFilter],
+      params,
     );
+
+    // Shares the same WHERE, so the count can never disagree with the rows.
+    const { rows: countRows } = await db.query(
+      `
+        SELECT COUNT(*)::int AS count
+        FROM orders
+        WHERE ${where}
+      `,
+      params,
+    );
+
+    const total = Number(countRows[0]?.count || 0);
+
     const { rows: tenant } = await db.query(
       `
         SELECT id, slug, name, template
@@ -139,6 +229,20 @@ export async function GET(request) {
 
     return json({
       orders,
+      // Lets the client show an accurate result count and pager. Without it
+      // the UI cannot tell "3 results" from "3 of thousands".
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
+      // Echoed back so the client can render the active filter chips
+      // without re-deriving the server's normalization.
+      filters: {
+        status: statusFilter,
+        from: from || null,
+        to: to || null,
+        search: search || null,
+      },
       tenant: tenant[0] || null,
       subscription: {
         planName: effectiveSubscription?.planName || "Free",
@@ -407,9 +511,10 @@ export async function POST(request) {
           "membershipApplied",
           "membershipItems",
           "membershipEligibleAmount",
+          "paymentSource",
           "createdAt"
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
       `,
       [
         orderId,
@@ -435,6 +540,9 @@ export async function POST(request) {
         membershipApplied,
         jsonValue(membershipItems),
         membershipEligibleAmount,
+        // Defaults to "membership" — the behaviour every record had
+        // before paymentSource existed.
+        normalizePaymentSource(body.paymentSource),
         new Date().toISOString(),
       ],
     );
@@ -452,6 +560,63 @@ export async function POST(request) {
      * consumed from the member's balance only when the order is marked
      * completed (see business/orders/[id] PATCH).
      */
+
+    /* -------------------------------------------------------
+       WALLET PAYMENT (optional, staff-initiated)
+
+       Settles part or all of a walk-in bill from the customer's
+       stored balance at the counter. Runs after the row exists so
+       the movement is recorded against a real order id.
+
+       The order is kept even if the draw fails: it is a legitimate
+       sale, the money simply did not move. Reporting the failure
+       alongside the created order lets the UI say so plainly
+       instead of pretending the whole thing rolled back.
+     ------------------------------------------------------- */
+
+    let walletResult = null;
+    let walletError = null;
+
+    if (body.paymentSource !== undefined) {
+      const source = String(body.paymentSource || "").trim().toLowerCase();
+
+      if (!PAYMENT_SOURCES.includes(source)) {
+        return err("Invalid payment source", 400);
+      }
+    }
+
+    if (body.walletDraw !== undefined) {
+      /*
+       * A fresh record has drawn from neither pot. The membership
+       * allowance is reserved so an upfront wallet draw cannot consume
+       * the credit that is still going to be drawn at completion.
+       */
+      const fresh = {
+        total,
+        walletApplied: 0,
+        membershipWalletPaid: 0,
+        paymentSource: normalizePaymentSource(body.paymentSource),
+        membershipAllowance: membershipRunId
+          ? await getMembershipAllowance(membershipRunId)
+          : 0,
+      };
+
+      walletResult = await moveOrderWallet({
+        db,
+        orderId,
+        tenantId: user.tenantId,
+        customerId,
+        userId: user.userId,
+        before: fresh,
+        type: "debit",
+        amount: body.walletDraw,
+      });
+
+      if (!walletResult.ok) {
+        walletError = walletResult.error;
+        walletResult = null;
+      }
+    }
 
     // Record the create event (best-effort, never blocks the response).
     await logOrderEvent({
@@ -473,7 +638,43 @@ export async function POST(request) {
       user,
     });
 
-    return json({ success: true, order: orderRows[0] || null }, 201);
+    /*
+     * Re-read after a draw: orderRows was fetched before the money
+     * moved, so its walletApplied is stale and would render a bill
+     * that does not match the ledger.
+     */
+    let createdOrder = orderRows[0] || null;
+
+    if (walletResult) {
+      const { rows: freshRows } = await db.query(
+        `
+          ${ORDER_PROJECTION}
+          WHERE id=$1 AND "tenantId"=$2
+        `,
+        [orderId, user.tenantId],
+      );
+
+      createdOrder = freshRows[0] || createdOrder;
+    }
+
+    return json(
+      {
+        success: true,
+        order: createdOrder,
+        wallet: walletResult
+          ? {
+              type: walletResult.type,
+              moved: walletResult.moved,
+              clamped: walletResult.clamped,
+              balanceAfter: walletResult.balanceAfter,
+              walletApplied: walletResult.walletApplied,
+            }
+          : null,
+        // The order was still created; only the payment failed.
+        walletError: walletError || null,
+      },
+      201,
+    );
   } catch (error) {
     console.error("Business order creation error:", error);
     return json({ error: "Failed to create record" }, 500);

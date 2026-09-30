@@ -27,6 +27,31 @@ import {
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
+import { moveOrderWallet } from "@/lib/order-wallet";
+import { ALLOWED_STATUSES } from "@/lib/order-status";
+import {
+  PAYMENT_SOURCES,
+  DEFAULT_PAYMENT_SOURCE,
+  normalizePaymentSource,
+  drawsMembershipAtCompletion,
+} from "@/lib/payment-source";
+import { getMembershipAllowance } from "@/lib/membership";
+
+/*
+ * An order gets exactly one invoice (unique index on invoices."orderId"),
+ * created automatically when the order is completed. Selected as a LATERAL
+ * so the unqualified column list below stays valid — the aliases here
+ * deliberately avoid colliding with the orders column names.
+ */
+const INVOICE_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT i.id AS "invoiceId", i.number AS "invoiceNumber", i.status AS "invoiceStatus"
+    FROM invoices i
+    WHERE i."orderId" = orders.id
+      AND i."tenantId" = orders."tenantId"
+    LIMIT 1
+  ) inv ON TRUE
+`;
 
 const ORDER_PROJECTION = `
   SELECT
@@ -62,8 +87,12 @@ const ORDER_PROJECTION = `
     "membershipPlanId",
     "membershipId",
     "deliveryFee",
-    "createdAt"
-  FROM orders
+    "paymentSource",
+    "createdAt",
+    inv."invoiceId",
+    inv."invoiceNumber",
+    inv."invoiceStatus"
+  FROM orders${INVOICE_JOIN}
 `;
 
 /** Normalise a client item list: trimmed names, whole qty >= 1, non-negative prices. */
@@ -226,6 +255,7 @@ export async function PATCH(request, { params }) {
         "paymentType",
         "paymentAmount",
         "paymentStatus",
+        "paymentSource",
         "scheduledAt",
         "assignedStaffId",
         notes,
@@ -577,15 +607,6 @@ export async function PATCH(request, { params }) {
      STATUS
   ------------------------------------------------------- */
 
-  const ALLOWED_STATUSES = [
-    "pending",
-    "confirmed",
-    "preparing",
-    "ready",
-    "completed",
-    "cancelled",
-  ];
-
   if (body.status !== undefined) {
     const status = String(body.status || "").trim().toLowerCase();
 
@@ -623,6 +644,54 @@ export async function PATCH(request, { params }) {
 
     setParts.push(`"paymentType"=$${index++}`);
     values.push(nextType);
+  }
+
+  /* -------------------------------------------------------
+     PAYMENT SOURCE — which pot settles this record
+  ------------------------------------------------------- */
+
+  if (body.paymentSource !== undefined) {
+    const source = String(body.paymentSource || "").trim().toLowerCase();
+
+    if (!PAYMENT_SOURCES.includes(source)) {
+      return err("Invalid payment source", 400);
+    }
+
+    const current = normalizePaymentSource(beforeSnapshot.paymentSource);
+
+    /*
+     * Moving money back before re-pointing the source. "wallet" →
+     * "external" while a general draw is live would otherwise leave the
+     * record claiming to be cash-paid with cash still debited from the
+     * customer, so the change is refused and the return is asked for
+     * explicitly instead.
+     *
+     * The membership portion is never returned here: it belongs to the
+     * membership run, and only the completion unwind returns that.
+     */
+    const generalPortion = Math.max(
+      0,
+      Number(beforeSnapshot.walletApplied || 0) -
+        Number(beforeSnapshot.membershipWalletPaid || 0),
+    );
+
+    if (
+      current === "wallet" &&
+      source !== "wallet" &&
+      generalPortion > 0
+    ) {
+      return err(
+        "Return the wallet payment to this customer's balance before changing how this record is paid",
+        400,
+      );
+    }
+
+    if (source !== current) {
+      setParts.push(`"paymentSource"=$${index++}`);
+      values.push(source);
+
+      paymentChanged_fields.push("source");
+    }
   }
 
   if (body.paymentAmount !== undefined) {
@@ -665,11 +734,96 @@ export async function PATCH(request, { params }) {
         paymentType: body.paymentType,
         paymentAmount: body.paymentAmount,
         paymentStatus: body.paymentStatus,
+        paymentSource: body.paymentSource,
         before: {
           paymentType: beforeSnapshot.paymentType || "",
           paymentAmount: Number(beforeSnapshot.paymentAmount || 0),
           paymentStatus: beforeSnapshot.paymentStatus || "unpaid",
+          paymentSource: normalizePaymentSource(beforeSnapshot.paymentSource),
         },
+      },
+    });
+  }
+
+  /* -------------------------------------------------------
+     WALLET PAYMENT (staff-initiated)
+
+     Settles part or all of the bill from the customer's stored
+     balance at the counter. Kept out of `setParts` on purpose: it
+     moves money and is committed in its own transaction by
+     moveOrderWallet, not folded into the record UPDATE.
+
+     Refused alongside a status change. The settle and unwind paths
+     both read walletApplied off the up-front snapshot, so a draw and
+     a completion/cancellation in one request would either settle
+     membership credit against a stale figure or refund less than was
+     taken. Two requests, both correct.
+  ------------------------------------------------------- */
+
+  let walletResult = null;
+
+  if (body.walletDraw !== undefined || body.walletReturn !== undefined) {
+    if (
+      body.walletDraw !== undefined &&
+      body.walletReturn !== undefined
+    ) {
+      return err("Take from wallet and return to wallet cannot be combined", 400);
+    }
+
+    const isReturn = body.walletReturn !== undefined;
+
+    /*
+     * The run's unspent credit, so a general-wallet draw leaves room for
+     * the draw that happens at completion instead of competing with it.
+     * Zero for a non-member, which makes the cap the plain outstanding
+     * balance as before.
+     */
+    const membershipAllowance = beforeSnapshot.membershipId
+      ? await getMembershipAllowance(beforeSnapshot.membershipId)
+      : 0;
+
+    if (
+      body.status !== undefined &&
+      String(body.status || "").trim().toLowerCase() !==
+        String(beforeSnapshot.status || "").toLowerCase()
+    ) {
+      return err(
+        "Change the status separately from taking wallet payment",
+        400,
+      );
+    }
+
+    if (String(beforeSnapshot.status || "").toLowerCase() === "cancelled") {
+      return err("A cancelled record cannot take wallet payment", 400);
+    }
+
+    walletResult = await moveOrderWallet({
+      db,
+      orderId,
+      tenantId: user.tenantId,
+      customerId: beforeSnapshot.customerId,
+      userId: user.userId,
+      before: { ...beforeSnapshot, membershipAllowance },
+      type: isReturn ? "credit" : "debit",
+      amount: isReturn ? body.walletReturn : body.walletDraw,
+    });
+
+    if (!walletResult.ok) {
+      return err(walletResult.error, walletResult.status || 400);
+    }
+
+    events.push({
+      eventType: "payment_changed",
+      summary: isReturn
+        ? `Returned to wallet ₹${walletResult.moved.toLocaleString("en-IN")}`
+        : `Paid from wallet ₹${walletResult.moved.toLocaleString("en-IN")}`,
+      detail: {
+        wallet: isReturn ? "returned" : "drawn",
+        requested: Number(isReturn ? body.walletReturn : body.walletDraw),
+        moved: walletResult.moved,
+        clamped: walletResult.clamped,
+        walletApplied: walletResult.walletApplied,
+        balanceAfter: walletResult.balanceAfter,
       },
     });
   }
@@ -751,7 +905,12 @@ export async function PATCH(request, { params }) {
     }
   }
 
-  if (!setParts.length) {
+  /*
+   * A wallet-only request has already committed its transaction by the
+   * time we get here, so it must not fall through to "Nothing to update"
+   * — the money is gone and the order is updated, this is a success.
+   */
+  if (!setParts.length && !walletResult) {
     return err("Nothing to update", 400);
   }
 
@@ -763,19 +922,21 @@ export async function PATCH(request, { params }) {
 
   const membershipRunId = before.membershipId || null;
 
-  const { rows: updated } = await db.query(
-    `
-      UPDATE orders
-      SET ${setParts.join(", ")}
-      WHERE id=$${index}
-      AND "tenantId"=$${index + 1}
-      RETURNING id
-    `,
-    [...values, orderId, user.tenantId],
-  );
+  if (setParts.length) {
+    const { rows: updated } = await db.query(
+      `
+        UPDATE orders
+        SET ${setParts.join(", ")}
+        WHERE id=$${index}
+        AND "tenantId"=$${index + 1}
+        RETURNING id
+      `,
+      [...values, orderId, user.tenantId],
+    );
 
-  if (!updated[0]) {
-    return err("Order not found", 404);
+    if (!updated[0]) {
+      return err("Order not found", 404);
+    }
   }
 
   /* =========================================================
@@ -888,8 +1049,17 @@ export async function PATCH(request, { params }) {
        * Idempotent: a usage row already recorded for this orderId
        * (e.g. created before deferral, or a PATCH race) is skipped.
        * Best-effort — never blocks completion.
+       *
+       * Gated on paymentSource: a record set to "wallet" or "external"
+       * must not have its allowance silently consumed, which is exactly
+       * what happened before paymentSource existed — a member paying
+       * cash at the counter still lost credit.
        */
-      if (before.membershipId && Number(before.membershipDiscount || 0) > 0) {
+      if (
+        drawsMembershipAtCompletion(before.paymentSource) &&
+        before.membershipId &&
+        Number(before.membershipDiscount || 0) > 0
+      ) {
         try {
           const { rows: existingUsageRows } = await db.query(
             `
@@ -1142,5 +1312,20 @@ export async function PATCH(request, { params }) {
   return json({
     success: true,
     order: orderRows[0] || null,
+    /*
+     * The amount actually moved, which the server may have clamped to the
+     * outstanding balance. The client reconciles to this rather than to
+     * what it asked for, so a capped draw never leaves the bill looking
+     * wrong with no explanation.
+     */
+    wallet: walletResult
+      ? {
+          type: walletResult.type,
+          moved: walletResult.moved,
+          clamped: walletResult.clamped,
+          balanceAfter: walletResult.balanceAfter,
+          walletApplied: walletResult.walletApplied,
+        }
+      : null,
   });
 }

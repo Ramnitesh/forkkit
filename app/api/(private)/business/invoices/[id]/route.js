@@ -2,7 +2,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
-import { tenantHasInvoices } from "@/lib/invoices";
+import { tenantHasInvoices, buildInvoiceShareUrl } from "@/lib/invoices";
 
 /**
  * GET /api/business/invoices/:id
@@ -56,7 +56,7 @@ export async function GET(request, { params }) {
     return json({
       invoice,
       tenant: tenantRows[0] || null,
-      shareUrl: `/t/${tenantRows[0]?.slug}/invoice/${invoice.id}?key=${invoice.id.slice(0, 8)}`,
+      shareUrl: buildInvoiceShareUrl(tenantRows[0]?.slug, invoice.id),
     });
   } catch (e) {
     console.error("Invoice detail error:", e);
