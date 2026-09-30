@@ -1,9 +1,72 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { supportsBookings } from "@/lib/business-capabilities";
+import { getDayShifts } from "@/lib/business-hours";
 
 import { json, err } from "@/api/_lib/helpers";
 
-/** GET /api/booking/availability — booked 15-minute slots for a tenant/date. */
+/*
+ * Minutes-since-midnight for a stored `scheduledAt`.
+ *
+ * Bookings are normally written as naive-local text
+ * ("YYYY-MM-DDTHH:mm:ss") by the storefront, where the digits already are
+ * the wall clock. Older rows can carry an explicit UTC / offset suffix
+ * ("...T11:33:00.000Z"), which must be converted to the server's local
+ * wall clock to line up with the slots rendered on screen — same
+ * treatment the previous `new Date(scheduledAt).getHours()` gave them.
+ */
+function timeOfDay(value) {
+  if (typeof value !== "string") return null;
+
+  if (/[Zz]$|[+-]\d{2}:?\d{2}$/.test(value)) {
+    const parsed = new Date(value);
+
+    if (Number.isNaN(parsed.getTime())) return null;
+
+    return parsed.getHours() * 60 + parsed.getMinutes();
+  }
+
+  const match = value.match(/^\d{4}-\d{2}-\d{2}[T ](\d{1,2}):(\d{2})/);
+
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+
+  return hours * 60 + minutes;
+}
+
+function timeToMinutes(value) {
+  const match = String(value || "").match(/^(\d{1,2}):(\d{2})$/);
+
+  if (!match) return null;
+
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function minutesToTime(totalMinutes) {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+/**
+ * GET /api/booking/availability
+ *
+ * Per-slot availability for a tenant on a date, resource-aware.
+ *
+ * - Tenants with no resources keep the classic capacity of 1: any
+ *   overlapping booking closes the slot.
+ * - Tenants with N resources keep capacity N: a slot stays open while at
+ *   least one table/room/bed is free, which mirrors the guard in
+ *   POST /api/booking. `?resourceId=` narrows the pool to a single
+ *   resource (capacity 1), `?outletId=` scopes the pool to one branch.
+ *
+ * Overlap is half-open `[start, start + slotMinutes)` so a booking that
+ * starts mid-grid (19:15 with a 30-minute slot) correctly closes 19:00.
+ */
 export async function GET(request) {
   try {
     const db = getDb();
@@ -25,7 +88,7 @@ export async function GET(request) {
     /* GET TENANT */
     const { rows: tenantRows } = await db.query(
       `
-      SELECT id, template, "prepTimeMins"
+      SELECT id, template, "prepTimeMins", "businessHours"
       FROM tenants
       WHERE slug=$1
       LIMIT 1
@@ -44,145 +107,198 @@ export async function GET(request) {
     }
 
     /*
-    Get all bookings for this tenant on this date.
-
-    Your booking POST stores:
-      mode = "booking"
-      scheduledAt = requested date/time
-  */
-
-    /*
-     * All bookings for this tenant on this date (mode = booking).
+     * Slot interval derived from the tenant's average prep/service time.
      */
-    const { rows: bookings } = await db.query(
-      `
-      SELECT
-        id,
-        "scheduledAt"
-      FROM orders
-      WHERE "tenantId"=$1
-        AND mode='booking'
-        AND "scheduledAt" IS NOT NULL
-        AND DATE("scheduledAt")=$2::date
-      ORDER BY "scheduledAt" ASC
-    `,
-      [tenant.id, date],
+    const slotMinutes = Math.min(
+      120,
+      Math.max(15, Number(tenant.prepTimeMins) || 15),
     );
 
-    /*
-     * Resource-aware availability.
-     *
-     * With active resources: a slot is free while some resource has no
-     * booking in it. resourceId filters to that specific resource.
-     * Without resources: capacity 1 as before.
-     * outletId scopes the resource pool to one branch.
-     */
+    /* -------------------------------------------------------
+      RESOURCE POOL (capacity)
+    ------------------------------------------------------- */
+
     const resourceId = searchParams.get("resourceId");
 
     const outletId = searchParams.get("outletId");
 
     const { rows: resourceRows } = await db.query(
       `
-        SELECT COUNT(*)::int AS count
+        SELECT id
         FROM resources
         WHERE "tenantId" = $1
           AND "isActive" = true
           AND ($2::text IS NULL OR "outletId" = $2::text)
+        ORDER BY "orderIndex", name
       `,
       [tenant.id, outletId],
     );
 
-    const resourceCount = Number(resourceRows[0]?.count || 0);
+    const resourceCount = resourceRows.length;
 
-    let scopedBookings = bookings;
+    /*
+     * With a specific resource picked, only that resource can block the
+     * slot — and it must belong to this tenant (and to the outlet being
+     * browsed, when one is selected).
+     */
+    let poolIds = resourceRows.map((resource) => resource.id);
 
-    let capacity = 1;
-
-    if (resourceCount > 0) {
-      capacity = resourceCount;
-
-      if (resourceId) {
-        const { rows: owned } = await db.query(
-          `
-            SELECT COUNT(*)::int AS count
-            FROM resources
-            WHERE id = $1
-              AND "tenantId" = $2
-              AND "isActive" = true
-          `,
-          [resourceId, tenant.id],
-        );
-
-        if (!owned.length) {
-          return err("resource not found", 404);
-        }
-
-        /*
-         * When browsing by outlet, the picked resource must belong to
-         * that outlet.
-         */
-        if (outletId) {
-          const { rows: outletOwned } = await db.query(
-            `
-              SELECT 1 FROM resources
-              WHERE id = $1
-                AND "tenantId" = $2
-                AND "outletId" = $3
-                AND "isActive" = true
-              LIMIT 1
-            `,
-            [resourceId, tenant.id, outletId],
-          );
-
-          if (!outletOwned.length) {
-            return err("resource not found", 404);
-          }
-        }
-
-        capacity = 1;
-
-        const { rows: scoped } = await db.query(
-          `
-            SELECT id, "scheduledAt"
-            FROM orders
-            WHERE "tenantId" = $1
-              AND mode = 'booking'
-              AND "resourceId" = $2
-              AND "scheduledAt" IS NOT NULL
-              AND DATE("scheduledAt") = $3::date
-            ORDER BY "scheduledAt" ASC
-          `,
-          [tenant.id, resourceId, date],
-        );
-
-        scopedBookings = scoped;
+    if (resourceId) {
+      if (!poolIds.includes(resourceId)) {
+        return err("resource not found", 404);
       }
+
+      poolIds = [resourceId];
     }
+
+    const hasResources = resourceCount > 0;
+
+    const capacity = hasResources ? (resourceId ? 1 : resourceCount) : 1;
+
+    /* -------------------------------------------------------
+      SAME-DAY ACTIVE BOOKINGS
+    ------------------------------------------------------- */
+
+    /*
+     * Cancelled bookings must not close a slot — the storefront and the
+     * business dashboard both treat them as free again.
+     */
+    const { rows: bookings } = await db.query(
+      `
+        SELECT id, "resourceId", "scheduledAt"
+        FROM orders
+        WHERE "tenantId"=$1
+          AND mode='booking'
+          AND status NOT IN ('cancelled')
+          AND "scheduledAt" IS NOT NULL
+          AND "scheduledAt" LIKE $2
+        ORDER BY "scheduledAt" ASC
+    `,
+      [tenant.id, `${date}%`],
+    );
+
+    /*
+     * Occupied windows per resource.
+     *
+     * Existing bookings store a start time only, so the end is derived
+     * from the slot length — same approximation as staff-availability.js.
+     *
+     * Bookings without a resource (the guest picked "Any") cannot be
+     * attributed to a specific table, so they are kept aside instead of
+     * consuming pool capacity. This mirrors POST /api/booking, which only
+     * counts distinct known resourceIds when deciding whether a slot is
+     * full.
+     */
+    const occupied = new Map();
+
+    let unattributed = [];
+
+    for (const booking of bookings) {
+      const start = timeOfDay(booking.scheduledAt);
+
+      if (start === null) continue;
+
+      const window = { start, end: start + slotMinutes };
+
+      if (!booking.resourceId) {
+        unattributed.push(window);
+
+        continue;
+      }
+
+      const windows = occupied.get(booking.resourceId) || [];
+
+      windows.push(window);
+
+      occupied.set(booking.resourceId, windows);
+    }
+
+    /*
+     * How much of the pool is taken for a slot starting at `slotStart`.
+     * Without resources the tenant has a single unnamed capacity, so any
+     * overlapping booking (attributed or not) closes the slot.
+     */
+    function bookedCount(slotStart) {
+      const slotEnd = slotStart + slotMinutes;
+
+      const overlaps = (window) =>
+        window.start < slotEnd && window.end > slotStart;
+
+      if (!hasResources) {
+        if (unattributed.some(overlaps)) return 1;
+
+        for (const windows of occupied.values()) {
+          if (windows.some(overlaps)) return 1;
+        }
+
+        return 0;
+      }
+
+      let count = 0;
+
+      for (const id of poolIds) {
+        const windows = occupied.get(id) || [];
+
+        if (windows.some(overlaps)) count += 1;
+      }
+
+      return count;
+    }
+
+    /* -------------------------------------------------------
+      SLOT GRID (mirrors the storefront slot engine)
+    ------------------------------------------------------- */
+
+    const slotAvailability = {};
 
     const bookedSlots = [];
 
-    for (const booking of scopedBookings) {
-      if (!booking.scheduledAt) continue;
+    for (const shift of getDayShifts(tenant.businessHours, date)) {
+      const openMinutes = timeToMinutes(shift.open);
+      const closeMinutes = timeToMinutes(shift.close);
 
-      const scheduled = new Date(booking.scheduledAt);
+      if (openMinutes === null || closeMinutes === null) continue;
 
-      if (Number.isNaN(scheduled.getTime())) continue;
+      /* Last appointment can start `slotMinutes` before closing. */
+      const lastSlot = closeMinutes - slotMinutes;
 
-      const hours = String(scheduled.getHours()).padStart(2, "0");
-      const minutes = String(scheduled.getMinutes()).padStart(2, "0");
+      for (
+        let minutes = openMinutes;
+        minutes <= lastSlot;
+        minutes += slotMinutes
+      ) {
+        const booked = bookedCount(minutes);
 
-      bookedSlots.push(`${hours}:${minutes}`);
+        const remaining = Math.max(0, capacity - booked);
+
+        const available = remaining > 0;
+
+        slotAvailability[minutesToTime(minutes)] = {
+          booked,
+          capacity,
+          remaining,
+          available,
+        };
+
+        if (!available) {
+          bookedSlots.push(minutesToTime(minutes));
+        }
+      }
     }
 
     return json({
       date,
       capacity,
-      hasResources: resourceCount > 0,
-      // Slot interval derived from the tenant's average prep/service time.
-      slotMinutes: tenant
-        ? Math.min(120, Math.max(15, Number(tenant.prepTimeMins) || 15))
-        : 15,
-      bookedSlots: [...new Set(bookedSlots)],
+      hasResources,
+      resourceCount,
+      slotMinutes,
+      /*
+       * Fully-booked slot times only. Kept for existing consumers; the
+       * storefront reads `slotAvailability` to show how many tables are
+       * left instead of just a binary taken/free flag.
+       */
+      bookedSlots,
+      slotAvailability,
     });
   } catch (error) {
     console.error("BOOKING AVAILABILITY ERROR:", error);

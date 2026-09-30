@@ -25,6 +25,13 @@ import { getTenantUrl } from "@/lib/navigation";
 import { getStoredCustomer } from "@/app/t/[slug]/account/page";
 import { getReadableTextColor } from "@/lib/utils";
 import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
+import {
+  estimateMembershipDiscount,
+  getMembershipBlocker,
+  isCustomerLinked as computeCustomerLinked,
+  maskPhone,
+  normalizePhone,
+} from "@/lib/booking-membership";
 
 function timeToMinutes(time) {
   if (!time) return 0;
@@ -308,14 +315,26 @@ export default function BookingPage({ data }) {
   });
 
   const [bookedSlots, setBookedSlots] = useState([]);
+
+  /*
+   * "HH:MM" -> { booked, capacity, remaining, available }. A tenant with
+   * N tables keeps every slot open until all N are taken, so the UI needs
+   * the count ("2 tables left"), not just a taken/free flag.
+   */
+  const [slotAvailability, setSlotAvailability] = useState({});
+
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
   /*
    * Bookable resources (tables/rooms/beds). Loaded once; the customer
-   * optionally picks one — availability then applies to that resource.
+   * optionally picks one — availability then scopes to that single
+   * resource, and the effect below clears a chosen time the new pick
+   * just closed.
    */
   const [resources, setResources] = useState([]);
   const [selectedResourceId, setSelectedResourceId] = useState("");
+
+  const resourceNoun = resources[0]?.type === "table" ? "table" : "space";
 
   /*
    * Staff preference: the customer can request a specific team member
@@ -327,6 +346,11 @@ export default function BookingPage({ data }) {
   /*
    * Logged-in customer (optional) — enables the wallet payment option
    * and the membership discount line in the booking summary.
+   *
+   * The link is only honoured while the form phone still matches the
+   * linked account, because /api/booking resolves the membership by the
+   * *submitted phone* (ensureCustomerRecord) — only the wallet needs the
+   * JWT. See `isCustomerLinked` below.
    */
   const [customerAuth, setCustomerAuth] = useState(null);
 
@@ -337,6 +361,13 @@ export default function BookingPage({ data }) {
   const [useMembership, setUseMembership] = useState(false);
 
   const [myMembership, setMyMembership] = useState(null);
+
+  /*
+   * The wallet + membership fetches settle after first paint. Rendering
+   * before they land makes the summary flash in and out, so hold it back
+   * until we know whether there is anything to show.
+   */
+  const [customerAuthResolved, setCustomerAuthResolved] = useState(false);
 
   const storageKey = `indocia-booking-form-${slug}`;
 
@@ -389,12 +420,16 @@ export default function BookingPage({ data }) {
 
         if (!cancelled) {
           setBookedSlots(result?.bookedSlots || []);
+
+          setSlotAvailability(result?.slotAvailability || {});
         }
       } catch (error) {
         console.error("Availability loading error:", error);
 
         if (!cancelled) {
           setBookedSlots([]);
+
+          setSlotAvailability({});
         }
       } finally {
         if (!cancelled) {
@@ -459,33 +494,118 @@ export default function BookingPage({ data }) {
    * so the booking summary can offer wallet payment and show the plan
    * discount. Display only — /api/booking re-computes and enforces the
    * scope-aware discount and the wallet debit cap authoritatively.
+   *
+   * This effect can both set AND clear: a missing link must wipe the
+   * cached wallet/membership, otherwise the summary keeps rendering a
+   * previous customer's benefits after they unlink.
+   */
+  useEffect(() => {
+    if (!slug) {
+      setCustomerAuthResolved(true);
+
+      return;
+    }
+
+    let cancelled = false;
+
+    const stored = getStoredCustomer(slug);
+
+    if (!stored?.customer) {
+      setCustomerAuth(null);
+      setWallet(null);
+      setMyMembership(null);
+      setCustomerAuthResolved(true);
+
+      return;
+    }
+
+    setCustomerAuth(stored);
+
+    async function loadCustomerExtras() {
+      /*
+       * Both calls are needed before the summary can be drawn, so settle
+       * them together. One failure must not hide the other — the wallet
+       * and the membership are independent features.
+       */
+      const [walletResult, membershipResult] = await Promise.allSettled([
+        fetch("/api/customer/wallet", {
+          headers: { Authorization: `Bearer ${stored.token}` },
+        }).then((r) => (r.ok ? r.json() : null)),
+
+        fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
+          headers: { Authorization: `Bearer ${stored.token}` },
+        }).then((r) => (r.ok ? r.json() : null)),
+      ]);
+
+      if (cancelled) return;
+
+      for (const [label, result] of [
+        ["wallet", walletResult],
+        ["membership", membershipResult],
+      ]) {
+        if (result.status === "rejected") {
+          console.error(
+            `Booking page: ${label} request failed:`,
+            result.reason,
+          );
+        }
+      }
+
+      if (walletResult.status === "fulfilled") {
+        setWallet(walletResult.value?.wallet || null);
+      }
+
+      if (membershipResult.status === "fulfilled") {
+        setMyMembership(membershipResult.value?.myMembership || null);
+      }
+
+      setCustomerAuthResolved(true);
+    }
+
+    loadCustomerExtras().catch((error) => {
+      console.error("Booking page: customer extras error:", error);
+
+      if (!cancelled) {
+        setCustomerAuthResolved(true);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  /*
+   * The account page (or another tab) can clear the stored link while
+   * this page is open. Without this the summary would keep showing a
+   * logged-out customer's membership and wallet.
    */
   useEffect(() => {
     if (!slug) return;
 
-    const stored = getStoredCustomer(slug);
+    function onStorage(event) {
+      if (
+        event.key &&
+        event.key !== `indocia-customer-token-${slug}` &&
+        event.key !== `indocia-customer-${slug}`
+      ) {
+        return;
+      }
 
-    if (!stored?.customer) return;
+      const stored = getStoredCustomer(slug);
 
-    setCustomerAuth(stored);
+      if (stored?.customer) return;
 
-    fetch("/api/customer/wallet", {
-      headers: { Authorization: `Bearer ${stored.token}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.wallet) setWallet(data.wallet);
-      })
-      .catch(() => {});
+      setCustomerAuth(null);
+      setWallet(null);
+      setMyMembership(null);
+    }
 
-    fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
-      headers: { Authorization: `Bearer ${stored.token}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.myMembership) setMyMembership(data.myMembership);
-      })
-      .catch(() => {});
+    window.addEventListener("storage", onStorage);
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+    };
   }, [slug]);
 
   /*
@@ -677,6 +797,81 @@ export default function BookingPage({ data }) {
   }, [timeSlots]);
 
   /*
+   * Per-slot state: whether it's still bookable, plus how much of the
+   * resource pool is left.
+   *
+   * A tenant with several tables keeps every slot open until all of them
+   * are taken, so `booked` alone must not close the slot — only
+   * `remaining === 0` does.
+   */
+  function getSlotStatus(slot) {
+    const info = slotAvailability[slot];
+
+    if (info) {
+      return {
+        available: info.available !== false,
+
+        remaining: Number(info.remaining ?? 0),
+
+        capacity: Number(info.capacity ?? 1),
+      };
+    }
+
+    /* Older/partial payloads: fall back to the flat taken-slot list. */
+    return {
+      available: !bookedSlots.includes(slot),
+
+      remaining: 0,
+
+      capacity: 1,
+    };
+  }
+
+  /*
+   * Slots still bookable — drives the per-period counts and the
+   * "nothing left in this period" message.
+   */
+  const availableTimeSlots = useMemo(() => {
+    return timeSlots.filter((slot) => getSlotStatus(slot).available);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeSlots, slotAvailability, bookedSlots]);
+
+  /*
+   * Same grouping as `groupedTimeSlots`, restricted to still-bookable
+   * slots.
+   */
+  const groupedAvailableTimeSlots = useMemo(() => {
+    return {
+      Morning: availableTimeSlots.filter(
+        (slot) => getTimeSlotGroup(slot) === "Morning",
+      ),
+
+      Afternoon: availableTimeSlots.filter(
+        (slot) => getTimeSlotGroup(slot) === "Afternoon",
+      ),
+
+      Evening: availableTimeSlots.filter(
+        (slot) => getTimeSlotGroup(slot) === "Evening",
+      ),
+    };
+  }, [availableTimeSlots]);
+
+  /*
+   * Drop a chosen time that a fresh availability result just closed — this
+   * is what happens when the guest switches to a table that's already
+   * booked at that time.
+   */
+  useEffect(() => {
+    if (!time || availabilityLoading) return;
+
+    if (getSlotStatus(time).available) return;
+
+    setTime("");
+    setTimeConfirmed(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slotAvailability, bookedSlots, availabilityLoading]);
+
+  /*
    * Automatically switch to an available period.
    */
   useEffect(() => {
@@ -709,14 +904,37 @@ export default function BookingPage({ data }) {
   const currentPeriodSlots = groupedTimeSlots[activePeriod] || [];
 
   /*
+   * Still-bookable slots in the active period. The full list still renders
+   * (taken times greyed out), but a period with nothing left is called out.
+   */
+  const availablePeriodSlots = groupedAvailableTimeSlots[activePeriod] || [];
+
+  /*
    * Don't show a huge list of 15-minute slots.
    *
    * First 9 slots are shown.
    * User can expand the selected period.
+   *
+   * Bookable times are listed first so the collapsed view never opens on
+   * a wall of already-taken slots.
    */
-  const visibleTimeSlots = showMoreTimes
-    ? currentPeriodSlots
-    : currentPeriodSlots.slice(0, 9);
+  const visibleTimeSlots = useMemo(() => {
+    if (showMoreTimes) return currentPeriodSlots;
+
+    const open = currentPeriodSlots.filter(
+      (slot) => getSlotStatus(slot).available,
+    );
+
+    /* Enough bookable times already — no need to pad with taken ones. */
+    if (open.length >= 9) return open.slice(0, 9);
+
+    const taken = currentPeriodSlots.filter(
+      (slot) => !getSlotStatus(slot).available,
+    );
+
+    return [...open, ...taken].slice(0, 9);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPeriodSlots, showMoreTimes, slotAvailability, bookedSlots]);
 
   const canGoPreviousDates = dateWindowStart > 0;
 
@@ -903,7 +1121,14 @@ export default function BookingPage({ data }) {
           ? { walletApplied }
           : {}),
 
-        ...(customerAuth?.token ? { applyMembership: useMembership } : {}),
+        /*
+         * /api/booking resolves the membership by the *submitted phone*, so
+         * the opt-in is only forwarded while the link still matches the
+         * form. The membership discount also applies to guests who are not
+         * logged in — the server finds them by phone — which is why this
+         * isn't gated on the token.
+         */
+        ...(isCustomerLinked ? { applyMembership: useMembership } : {}),
 
         service: selectedService
           ? {
@@ -975,25 +1200,102 @@ export default function BookingPage({ data }) {
   }
 
   /*
+   * Drop the stored customer link for this tenant.
+   *
+   * Uses the same localStorage keys as the account page's logout, so the
+   * two stay in sync and other open tabs pick it up via the `storage`
+   * event. The opt-ins are cleared too — otherwise the discount box would
+   * stay ticked with nothing behind it.
+   */
+  function unlinkCustomer() {
+    if (!slug) return;
+
+    try {
+      localStorage.removeItem(`indocia-customer-token-${slug}`);
+
+      localStorage.removeItem(`indocia-customer-${slug}`);
+    } catch {
+      // Ignore storage errors — the in-memory reset below still applies.
+    }
+
+    setCustomerAuth(null);
+    setWallet(null);
+    setMyMembership(null);
+    setUseMembership(false);
+    setUseWallet(false);
+
+    toast.success("Customer account unlinked");
+  }
+
+  /*
    * Payment summary math (display only). The membership discount is an
-   * estimate from the member's plan percentage, capped at their remaining
+   * estimate from the member's plan percentage, capped by their remaining
    * balance; the wallet debit is capped at the discounted payable.
    */
   const servicePrice = selectedService
     ? Number(selectedService.discountPrice || selectedService.price || 0)
     : 0;
 
-  const membershipDiscount =
-    selectedService &&
-    myMembership &&
-    Number(myMembership.remaining || 0) > 0
-      ? Math.min(
-          Math.round(
-            (Number(myMembership.discountPercent || 0) / 100) * servicePrice,
-          ),
-          Number(myMembership.remaining || 0),
-        )
-      : 0;
+  /*
+   * The link only counts while the form phone still matches the linked
+   * account.
+   *
+   * /api/booking looks the membership up by the *submitted phone*
+   * (ensureCustomerRecord → applyMembershipDiscount), so a member who
+   * clears or changes the phone number must not keep seeing (or opting
+   * into) a discount the server would not grant. The wallet is stricter
+   * still — it needs the JWT.
+   */
+  const linkedPhone = normalizePhone(customerAuth?.customer?.phone);
+
+  const isCustomerLinked = computeCustomerLinked(customerAuth, phone);
+
+  /*
+   * Why the membership toggle can't be used right now, or "" when it can.
+   *
+   * The card always renders for a member — previously it silently vanished
+   * whenever the balance ran out or no service was picked, which read as
+   * "my membership disappeared". Each condition mirrors a real server
+   * guard in computeScopedMembershipDiscount.
+   */
+  const membershipBlocker = getMembershipBlocker(
+    myMembership,
+    servicePrice,
+    selectedService,
+  );
+
+  const membershipDiscount = estimateMembershipDiscount(
+    myMembership,
+    servicePrice,
+    selectedService,
+    membershipBlocker,
+  );
+
+  /*
+   * Losing the link (phone cleared/replaced, or an unlink) must drop the
+   * opt-ins too — otherwise the box stays ticked for an account the
+   * server is about to bill as a different customer.
+   *
+   * The fetched membership/wallet stay cached so retyping the same number
+   * brings the card straight back without another round trip.
+   */
+  useEffect(() => {
+    if (isCustomerLinked) return;
+
+    setUseMembership(false);
+    setUseWallet(false);
+  }, [isCustomerLinked]);
+
+  /*
+   * Same for a membership that just became ineligible (balance spent,
+   * service deselected). Don't keep asking the server for a discount it
+   * will refuse.
+   */
+  useEffect(() => {
+    if (!membershipBlocker) return;
+
+    setUseMembership(false);
+  }, [membershipBlocker]);
 
   /*
    * Membership is opt-in (mirroring the wallet toggle): the estimate
@@ -1005,8 +1307,13 @@ export default function BookingPage({ data }) {
     servicePrice - (useMembership ? membershipDiscount : 0),
   );
 
+  /*
+   * The wallet needs the JWT (unlike the membership, which the server keys
+   * by phone) and can only settle a positive payable — /api/booking runs it
+   * behind `jwtCustomerId && payable > 0`.
+   */
   const walletApplied =
-    useWallet && wallet
+    isCustomerLinked && useWallet && wallet && payableBeforeWallet > 0
       ? Math.min(Number(wallet.balance || 0), payableBeforeWallet)
       : 0;
 
@@ -1648,7 +1955,7 @@ export default function BookingPage({ data }) {
                 {/* Period selector */}
                 <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-100 p-1">
                   {PERIODS.map((period) => {
-                    const count = groupedTimeSlots[period.id]?.length || 0;
+                    const count = groupedAvailableTimeSlots[period.id]?.length || 0;
 
                     const selected = activePeriod === period.id;
 
@@ -1688,6 +1995,11 @@ export default function BookingPage({ data }) {
                   <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
                     No times available in the {activePeriod.toLowerCase()}.
                   </div>
+                ) : availablePeriodSlots.length === 0 ? (
+                  <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                    All {activePeriod.toLowerCase()} times are booked. Please pick another
+                    time{resources.length > 1 ? ` or ${resourceNoun}` : ""}.
+                  </div>
                 ) : (
                   <>
                     <div className="mt-4">
@@ -1697,14 +2009,29 @@ export default function BookingPage({ data }) {
                         </p>
 
                         <p className="text-[11px] text-neutral-400">
-                          {currentPeriodSlots.length} options
+                          {availablePeriodSlots.length} options
                         </p>
                       </div>
 
                       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                         {visibleTimeSlots.map((slot) => {
-                          const unavailable = bookedSlots.includes(slot);
+                          const { available, remaining, capacity: slotCapacity } =
+                            getSlotStatus(slot);
+
+                          const unavailable = !available;
                           const selected = time === slot;
+
+                          /*
+                           * With several tables/rooms, tell the guest how
+                           * many are actually left instead of a flat
+                           * "Available".
+                           */
+                          const scarcity =
+                            !unavailable && slotCapacity > 1
+                              ? remaining === 1
+                                ? "Last one left"
+                                : `${remaining} left`
+                              : null;
 
                           return (
                             <button
@@ -1757,7 +2084,9 @@ export default function BookingPage({ data }) {
                                     : undefined
                                 }
                               >
-                                {unavailable ? "Not available" : "Available"}
+                                {unavailable
+                                  ? "Not available"
+                                  : scarcity || "Available"}
                               </span>
                             </button>
                           );
@@ -1818,6 +2147,33 @@ export default function BookingPage({ data }) {
                 />
               </div>
 
+              {/* LINKED ACCOUNT — makes the membership link visible and clearable */}
+              {customerAuthResolved && customerAuth && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5">
+                  <span className="min-w-0 text-xs text-neutral-600">
+                    <span className="font-semibold text-neutral-800">
+                      👤 Linked
+                    </span>{" "}
+                    {customerAuth.customer?.name || "customer"} ·{" "}
+                    <span className="font-mono">{maskPhone(linkedPhone)}</span>
+
+                    {!isCustomerLinked && (
+                      <span className="mt-0.5 block text-[10px] text-amber-700">
+                        Phone doesn’t match — your membership won’t apply.
+                      </span>
+                    )}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={unlinkCustomer}
+                    className="shrink-0 rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100"
+                  >
+                    Unlink
+                  </button>
+                </div>
+              )}
+
               {/* Phone */}
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
@@ -1851,12 +2207,25 @@ export default function BookingPage({ data }) {
               {resources.length > 0 && (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
-                    Choose your {resources[0].type === "table" ? "table" : "space"}
+                    Choose your {resourceNoun}
                     {" "}
                     <span className="font-normal text-neutral-400">
                       (optional)
                     </span>
                   </label>
+
+                  {/*
+                   * With more than one table the guest should see the pool
+                   * size up front — picking a single resource scopes
+                   * availability to just that table.
+                   */}
+                  {resources.length > 1 && selectedResourceId === "" && (
+                    <p className="mb-2 text-[11px] text-neutral-500">
+                      {resources.length} {resourceNoun}
+                      {resources.length > 1 ? "s" : ""} in total. Pick one to
+                      see its times, or stay on Any.
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -1883,6 +2252,18 @@ export default function BookingPage({ data }) {
                         }`}
                       >
                         {resource.name}
+
+                        {Number(resource.bookingsToday) > 0 && (
+                          <span
+                            className={`ml-1 text-[10px] ${
+                              selectedResourceId === resource.id
+                                ? "text-white/70"
+                                : "text-neutral-400"
+                            }`}
+                          >
+                            {resource.bookingsToday} booked today
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -2041,35 +2422,63 @@ export default function BookingPage({ data }) {
           </section>
 
           {/* PAYMENT SUMMARY (logged-in members) */}
-          {servicePrice > 0 &&
-            customerAuth &&
-            (wallet || myMembership) && (
+          {/*
+           * Gated on the link matching the form phone — NOT on
+           * `servicePrice > 0`. That old condition hid the whole summary
+           * for every restaurant/cafe booking (no service step, so no
+           * price), which is exactly why a member's discount toggle
+           * "disappeared". The card now renders whenever there is a
+           * membership or a wallet to show, and the price rows render
+           * only when there's an amount.
+           */}
+          {customerAuthResolved &&
+            isCustomerLinked &&
+            (myMembership || wallet) && (
               <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
                 <h2 className="text-sm font-bold text-neutral-900">
                   Payment summary
                 </h2>
 
                 <div className="mt-3 space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-neutral-500">Service price</span>
+                  {servicePrice > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-neutral-500">Service price</span>
 
-                    <span className="font-semibold text-neutral-900">
-                      ₹{servicePrice.toLocaleString("en-IN")}
-                    </span>
-                  </div>
+                      <span className="font-semibold text-neutral-900">
+                        ₹{servicePrice.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  )}
 
-                  {/* MEMBERSHIP (opt-in) — logged-in members with balance left */}
-                  {myMembership && Number(myMembership.remaining || 0) > 0 && (
-                    <div className="rounded-xl bg-neutral-50 p-3">
-                      <label className="flex cursor-pointer items-center justify-between gap-2">
+                  {/*
+                   * MEMBERSHIP (opt-in).
+                   *
+                   * Always rendered for a member. When it can't be used
+                   * the checkbox is disabled with the reason spelled out,
+                   * rather than the whole card silently vanishing.
+                   */}
+                  {myMembership && (
+                    <div
+                      className={`rounded-xl p-3 ${
+                        membershipBlocker
+                          ? "bg-neutral-50 opacity-70"
+                          : "bg-neutral-50"
+                      }`}
+                    >
+                      <label
+                        className={`flex items-center justify-between gap-2 ${
+                          membershipBlocker ? "cursor-not-allowed" : ""
+                        }`}
+                      >
                         <span className="flex items-center gap-2">
                           <input
                             type="checkbox"
                             checked={useMembership}
+                            disabled={Boolean(membershipBlocker)}
                             onChange={(event) =>
                               setUseMembership(event.target.checked)
                             }
-                            className="h-4 w-4 accent-green-600"
+                            className="h-4 w-4 accent-green-600 disabled:cursor-not-allowed"
                           />
 
                           <span className="text-sm">
@@ -2084,13 +2493,18 @@ export default function BookingPage({ data }) {
 
                       <p className="mt-1 text-[10px] leading-snug text-neutral-500">
                         👑 {myMembership.planName || "Membership"} ·{" "}
-                        {Math.max(0, Number(myMembership.remaining || 0)).toLocaleString("en-IN", {
+                        {Math.max(
+                          0,
+                          Number(myMembership.remaining || 0),
+                        ).toLocaleString("en-IN", {
                           style: "currency",
                           currency: "INR",
                           maximumFractionDigits: 0,
                         })}{" "}
-                        balance left · deducted only when the booking is
-                        completed.
+                        balance left
+                        {membershipBlocker
+                          ? ` · ${membershipBlocker}`
+                          : " · deducted only when the booking is completed."}
                       </p>
                     </div>
                   )}
@@ -2107,44 +2521,97 @@ export default function BookingPage({ data }) {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between">
-                    <span className="text-neutral-500">Payable</span>
+                  {servicePrice > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-neutral-500">Payable</span>
 
-                    <span className="font-semibold text-neutral-900">
-                      ₹{payableBeforeWallet.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-
-                  {wallet && Number(wallet.balance) > 0 && (
-                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl bg-neutral-50 p-3">
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={useWallet}
-                          onChange={(event) =>
-                            setUseWallet(event.target.checked)
-                          }
-                          className="h-4 w-4 accent-orange-500"
-                        />
-
-                        <span className="text-sm">
-                          Pay from wallet (₹
-                          {Number(wallet.balance || 0).toLocaleString("en-IN")})
-                        </span>
+                      <span className="font-semibold text-neutral-900">
+                        ₹{payableBeforeWallet.toLocaleString("en-IN")}
                       </span>
-
-                      <span className="text-sm font-bold text-green-700">
-                        −₹{walletApplied.toLocaleString("en-IN")}
-                      </span>
-                    </label>
+                    </div>
                   )}
 
-                  <div className="flex items-center justify-between border-t pt-2 font-bold">
-                    <span>To pay</span>
+                  {/*
+                   * WALLET — needs the JWT and a positive payable, which
+                   * is why it's gated on `payableBeforeWallet > 0`
+                   * (mirrors the `jwtCustomerId && payable > 0` guard in
+                   * /api/booking).
+                   */}
+                  {wallet &&
+                    Number(wallet.balance) > 0 &&
+                    isCustomerLinked &&
+                    payableBeforeWallet > 0 && (
+                      <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl bg-neutral-50 p-3">
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={useWallet}
+                            onChange={(event) =>
+                              setUseWallet(event.target.checked)
+                            }
+                            className="h-4 w-4 accent-orange-500"
+                          />
 
-                    <span>₹{payable.toLocaleString("en-IN")}</span>
-                  </div>
+                          <span className="text-sm">
+                            Pay from wallet (₹
+                            {Number(wallet.balance || 0).toLocaleString("en-IN")}
+                            )
+                          </span>
+                        </span>
+
+                        <span className="text-sm font-bold text-green-700">
+                          −₹{walletApplied.toLocaleString("en-IN")}
+                        </span>
+                      </label>
+                    )}
+
+                  {/*
+                   * Total only means something once there's a price to
+                   * pay — restaurant/cafe bookings have none, so skip
+                   * the row rather than showing a confident "₹0".
+                   */}
+                  {servicePrice > 0 && (
+                    <div className="flex items-center justify-between border-t pt-2 font-bold">
+                      <span>To pay</span>
+
+                      <span>₹{payable.toLocaleString("en-IN")}</span>
+                    </div>
+                  )}
                 </div>
+              </section>
+            )}
+
+          {/*
+           * Link exists but the phone was cleared or replaced, so nothing
+           * above applies. Say so instead of silently dropping the
+           * benefits the customer believes they have.
+           */}
+          {customerAuthResolved &&
+            customerAuth &&
+            !isCustomerLinked &&
+            (myMembership || wallet) && (
+              <section className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-4 text-sm text-neutral-600 sm:p-5">
+                <p className="font-semibold text-neutral-800">
+                  Membership not applied
+                </p>
+
+                <p className="mt-1 text-xs leading-relaxed">
+                  Enter the phone number this account is linked to (
+                  <span className="font-semibold font-mono">
+                    {maskPhone(linkedPhone)}
+                  </span>
+                  ) to use your{" "}
+                  {myMembership ? "membership discount" : "wallet"}
+                  .
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => setPhone(linkedPhone)}
+                  className="mt-2 text-xs font-semibold underline underline-offset-2 hover:opacity-70"
+                >
+                  Fill it in for me
+                </button>
               </section>
             )}
 
