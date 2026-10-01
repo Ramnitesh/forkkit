@@ -136,6 +136,12 @@ async function recomputeMembership({
   items,
   applyMembership = false,
   recompute = true,
+  /*
+   * Defaults to the record's stored link, but the caller can pass the
+   * id this request is *about to* establish, so a record that wasn't
+   * linked yet still gets a real figure instead of silently bailing.
+   */
+  customerId = order.customerId,
 }) {
   const stored = {
     membershipApplied:
@@ -160,7 +166,7 @@ async function recomputeMembership({
     return stored;
   }
 
-  if (!order.customerId) {
+  if (!customerId) {
     return stored;
   }
 
@@ -172,7 +178,7 @@ async function recomputeMembership({
 
   const result = await applyMembershipDiscount({
     tenantId,
-    customerId: String(order.customerId),
+    customerId: String(customerId),
     items: items.map((item) => ({
       productId: String(item.productId || item.id || ""),
       name: item.name,
@@ -284,6 +290,44 @@ export async function PATCH(request, { params }) {
   const events = [];
 
   /* -------------------------------------------------------
+     EFFECTIVE CUSTOMER (resolved before anything reads it)
+
+     The membership needs a *linked* member, and the link is derived
+     from the phone on the record. Resolving it here — before the
+     preview, the consent guards and the recompute — is what lets the
+     owner link a member and apply their discount in the SAME save.
+
+     Reading the pre-edit `customerId` instead rejected exactly that
+     flow ("Link a customer to this record before using a membership")
+     while the edit screen happily offered the toggle, because the
+     linking that the same request performs happens further down.
+
+     Also backfills records that already carry a phone but a NULL
+     `customerId` (walk-ins, legacy rows). Their phone never
+     "changes", so the relink below used to leave them unlinkable
+     forever — and the membership permanently unreachable.
+  ------------------------------------------------------- */
+
+  const incomingPhone = String(body.customer?.phone ?? "").trim();
+  const storedPhone = String(beforeSnapshot.customer?.phone ?? "").trim();
+  const requestedPhone = incomingPhone || storedPhone;
+
+  let effectiveCustomerId = beforeSnapshot.customerId || null;
+  let newlyLinkedCustomerId = null;
+
+  if (!effectiveCustomerId && requestedPhone) {
+    newlyLinkedCustomerId = await ensureCustomerRecord({
+      tenantId: user.tenantId,
+      phone: requestedPhone,
+      name:
+        body.customer?.name || beforeSnapshot.customer?.name || null,
+      source: "walkin",
+    });
+
+    effectiveCustomerId = newlyLinkedCustomerId || null;
+  }
+
+  /* -------------------------------------------------------
      PREVIEW (no writes)
 
      The POS recalculates the membership discount while the business
@@ -307,6 +351,7 @@ export async function PATCH(request, { params }) {
     const membership = await recomputeMembership({
       tenantId: user.tenantId,
       order: beforeSnapshot,
+      customerId: effectiveCustomerId,
       items: previewItems,
       applyMembership: body.applyMembership === true,
     });
@@ -339,18 +384,47 @@ export async function PATCH(request, { params }) {
 
   const consentProvided = body.applyMembership !== undefined;
 
-  if (consentProvided) {
-    const status = String(beforeSnapshot.status || "").toLowerCase();
+  /*
+   * Only a consent that actually MOVES counts as a change.
+   *
+   * The edit screen always forwards its toggle with the save, so an
+   * untouched `false` is not a request to withdraw a discount. Treating
+   * it as one made every save of an unlinked record fail with a
+   * membership error the owner never asked for — including plain status
+   * and payment updates.
+   */
+  const consentChanged =
+    consentProvided &&
+    (beforeSnapshot.membershipApplied === true) !== (body.applyMembership === true);
 
-    if (status === "completed" || status === "cancelled") {
+  if (consentChanged) {
+    /*
+     * The status this save PRODUCES, not the one it inherited — otherwise
+     * a single request could apply a discount and complete the bill in
+     * one go, slipping past the "settled bills are locked" rule this
+     * guard exists to enforce.
+     */
+    const nextStatus = String(
+      body.status ?? beforeSnapshot.status ?? "",
+    ).toLowerCase();
+
+    if (nextStatus === "completed" || nextStatus === "cancelled") {
       return err(
         "Membership discount can't be changed on a completed or cancelled record",
         400,
       );
     }
 
-    if (!beforeSnapshot.customerId) {
-      return err("Link a customer to this record before using a membership", 400);
+    /*
+     * `effectiveCustomerId`, not the stored one: this is the id the save
+     * is about to persist, so linking a member and applying their
+     * discount together is accepted.
+     */
+    if (!effectiveCustomerId) {
+      return err(
+        "Link a customer to this record before using a membership",
+        400,
+      );
     }
 
     const modules = await getTenantEnabledModules(user.tenantId);
@@ -392,10 +466,6 @@ export async function PATCH(request, { params }) {
           );
         }));
 
-    const consentChanged =
-      consentProvided &&
-      (beforeSnapshot.membershipApplied === true) !== (body.applyMembership === true);
-
     /*
      * Re-derive the membership discount for the edited item set rather
      * than reusing the snapshot taken when the order was created: the
@@ -412,6 +482,7 @@ export async function PATCH(request, { params }) {
     const membership = await recomputeMembership({
       tenantId: user.tenantId,
       order: beforeSnapshot,
+      customerId: effectiveCustomerId,
       items: normalizedItems,
       applyMembership: consentProvided
         ? body.applyMembership === true
@@ -541,18 +612,31 @@ export async function PATCH(request, { params }) {
     /*
      * Re-link the customer account when the phone changes so the
      * activity history stays attached to the right directory entry.
+     *
+     * A record that carries a phone but no `customerId` is linked too:
+     * its phone never "changes", so the change-only condition left
+     * walk-ins and legacy rows permanently unlinkable — and the
+     * membership permanently unreachable. `newlyLinkedCustomerId` is
+     * the same lookup already done above, so no duplicate call.
      */
-    if (customer.phone && customer.phone !== (existing.phone || "")) {
-      const linkedId = await ensureCustomerRecord({
-        tenantId: user.tenantId,
-        phone: customer.phone,
-        name: customer.name,
-        source: "walkin",
-      });
+    if (customer.phone) {
+      const needsLink =
+        customer.phone !== (existing.phone || "") || !beforeSnapshot.customerId;
 
-      if (linkedId && linkedId !== beforeSnapshot.customerId) {
-        setParts.push(`"customerId"=$${index++}`);
-        values.push(linkedId);
+      if (needsLink) {
+        const linkedId =
+          newlyLinkedCustomerId ||
+          (await ensureCustomerRecord({
+            tenantId: user.tenantId,
+            phone: customer.phone,
+            name: customer.name,
+            source: "walkin",
+          }));
+
+        if (linkedId && linkedId !== beforeSnapshot.customerId) {
+          setParts.push(`"customerId"=$${index++}`);
+          values.push(linkedId);
+        }
       }
     }
 

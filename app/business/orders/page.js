@@ -56,6 +56,7 @@ import {
   Loader2,
   Receipt,
   RefreshCw,
+  Search,
   UserCheck,
   Wallet,
 } from "lucide-react";
@@ -449,8 +450,246 @@ const getOverlapRecords = (record, records) => {
 };
 
 // ============================================================
+// COMPACT ROW DISPLAY
+// ============================================================
+
+/*
+ * Presentation-only formatting for the dense list rows.
+ *
+ * `formatDateTime` is deliberately verbose ("Mon, 12 Oct 2026, 02:30 PM"),
+ * which is right for prose and far too wide for a 104px column. These two
+ * helpers split the same value into a bold time and a short date so a row
+ * can show the schedule without a second line of helper text.
+ *
+ * They read stored fields and never recompute anything.
+ */
+
+/** "02:30 PM" */
+const formatRowTime = (date) => formatTime(date);
+
+/** "12 Oct 26" */
+const formatRowDate = (date) => {
+  if (!date) return "";
+
+  const d = new Date(date);
+
+  if (Number.isNaN(d.getTime())) {
+    return "";
+  }
+
+  return d.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "2-digit",
+  });
+};
+
+/**
+ * Classify a record's payment state for the list.
+ *
+ * Reads only the stored columns the list query already returns
+ * (`paymentStatus`, `paymentAmount`, `walletApplied`,
+ * `membershipWalletPaid`, `membershipDiscount`) and labels them. It does
+ * not recompute what is owed — the server stays the only authority on
+ * the bill — so a row can never disagree with the detail view.
+ *
+ * A wallet draw wins over the payment status because money demonstrably
+ * left the pot, and "Partial" is only claimed when an amount was
+ * recorded that is short of the stored total.
+ */
+const getPaymentState = (order) => {
+  const walletPaid = Math.max(0, Number(order?.walletApplied || 0));
+
+  const membershipWalletPaid = Math.max(
+    0,
+    Number(order?.membershipWalletPaid || 0),
+  );
+
+  const membershipDiscount = Math.max(
+    0,
+    Number(order?.membershipDiscount || 0),
+  );
+
+  const paymentStatus = String(order?.paymentStatus || "unpaid").toLowerCase();
+
+  const paid = Math.max(0, Number(order?.paymentAmount || 0));
+  const total = Math.max(0, Number(order?.total || 0));
+
+  if (walletPaid > 0 || membershipWalletPaid > 0) {
+    const figure = walletPaid > 0 ? walletPaid : membershipWalletPaid;
+
+    return {
+      key: "wallet",
+      label: membershipWalletPaid > 0 ? "Membership" : "Wallet",
+      detail: inr(figure),
+    };
+  }
+
+  const short = total > 0 && paid > 0 && paid < total;
+
+  if (paymentStatus === "paid") {
+    return {
+      key: short ? "partial" : "paid",
+      label: short ? "Partial" : "Paid",
+      detail: short ? inr(paid) : null,
+    };
+  }
+
+  if (paid > 0) {
+    return { key: "partial", label: "Partial", detail: inr(paid) };
+  }
+
+  if (paymentStatus === "pending") {
+    return { key: "pending", label: "Pending", detail: null };
+  }
+
+  if (membershipDiscount > 0) {
+    return { key: "membership", label: "Membership", detail: null };
+  }
+
+  return { key: "unpaid", label: "Unpaid", detail: null };
+};
+
+const PAYMENT_STATE_STYLES = {
+  paid: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300",
+  partial: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300",
+  pending: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
+  wallet: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300",
+  membership: "border-primary/30 bg-primary/10 text-primary",
+  unpaid: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300",
+};
+
+/**
+ * One row's payment state, plus the membership discount indicator when
+ * one was granted. Purely presentational — the parent passes the record
+ * through untouched.
+ */
+function PaymentStateChip({ order, className = "" }) {
+  const state = getPaymentState(order);
+
+  const membershipDiscount = Math.max(
+    0,
+    Number(order?.membershipDiscount || 0),
+  );
+
+  const hasMembership =
+    membershipDiscount > 0 || Boolean(order?.membershipId || order?.membership);
+
+  return (
+    <div className={`flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
+      <span
+        className={[
+          "inline-flex max-w-full items-center gap-1 truncate rounded border px-1.5 py-0.5 text-[10px] font-medium",
+          PAYMENT_STATE_STYLES[state.key],
+        ].join(" ")}
+      >
+        {state.key === "wallet" && <Wallet className="h-2.5 w-2.5 shrink-0" />}
+
+        {state.label}
+
+        {state.detail && (
+          <span className="font-semibold tabular-nums">{state.detail}</span>
+        )}
+      </span>
+
+      {/*
+        The discount granted on the bill. Deliberately a separate chip from
+        the payment state above: one is a benefit, the other is money that
+        actually moved.
+      */}
+      {membershipDiscount > 0 && (
+        <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <Crown className="h-2.5 w-2.5" />
+          −{inr(membershipDiscount)}
+        </span>
+      )}
+
+      {hasMembership && membershipDiscount <= 0 && (
+        <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+          <Crown className="h-2.5 w-2.5" />
+          Member
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
 // COMPONENT
 // ============================================================
+
+/**
+ * The All / Orders / Bookings / Calendar switcher.
+ *
+ * A segmented control rather than a row of cards: it is the primary view
+ * switcher, so it is shared verbatim by the list and calendar layouts
+ * instead of each carrying its own way out. Which segments appear is
+ * still driven by what the business template actually supports.
+ */
+function RecordTypeTabs({
+  typeFilter,
+  onChange,
+  recordCaps,
+  orderLabel,
+  bookingLabel,
+}) {
+  const tabClass = "h-7 shrink-0 px-2.5 text-xs";
+
+  return (
+    <div className="flex gap-0.5 overflow-x-auto rounded-lg border bg-muted/30 p-0.5">
+      {recordCaps.hasOrders && recordCaps.hasBookings && (
+        <Button
+          type="button"
+          size="sm"
+          className={tabClass}
+          variant={typeFilter === "all" ? "default" : "ghost"}
+          onClick={() => onChange("all")}
+        >
+          All
+        </Button>
+      )}
+
+      {recordCaps.hasOrders && (
+        <Button
+          type="button"
+          size="sm"
+          className={tabClass}
+          variant={typeFilter === "order" ? "default" : "ghost"}
+          onClick={() => onChange("order")}
+        >
+          <ShoppingBag className="mr-1 h-3.5 w-3.5" />
+          {orderLabel}
+        </Button>
+      )}
+
+      {recordCaps.hasBookings && (
+        <Button
+          type="button"
+          size="sm"
+          className={tabClass}
+          variant={typeFilter === "booking" ? "default" : "ghost"}
+          onClick={() => onChange("booking")}
+        >
+          <CalendarDays className="mr-1 h-3.5 w-3.5" />
+          {bookingLabel}
+        </Button>
+      )}
+
+      {recordCaps.hasBookings && (
+        <Button
+          type="button"
+          size="sm"
+          className={tabClass}
+          variant={typeFilter === "calendar" ? "default" : "ghost"}
+          onClick={() => onChange("calendar")}
+        >
+          <CalendarDays className="mr-1 h-3.5 w-3.5" />
+          Calendar
+        </Button>
+      )}
+    </div>
+  );
+}
 
 /**
  * Advisory staff-availability banner. Shows green when the slot is
@@ -1370,6 +1609,15 @@ export default function BusinessOrders() {
           body: JSON.stringify({
             preview: true,
             applyMembership: useDraftMembership,
+            /*
+             * Price against the member this save would link, not the one
+             * currently stored — otherwise the estimate jumps the moment
+             * the owner hits Save. The server reads the phone only; the
+             * preview branch returns before any write.
+             */
+            ...(draftCustomer?.phone
+              ? { customer: { phone: draftCustomer.phone } }
+              : {}),
             items: draftItems.map((item) => ({
               ...item,
               name: String(item.name || "").trim(),
@@ -1398,7 +1646,22 @@ export default function BusinessOrders() {
 
       clearTimeout(timer);
     };
-  }, [draftItems, useDraftMembership, selectedOrder]);
+  }, [draftItems, useDraftMembership, draftCustomer?.phone, selectedOrder]);
+
+  /*
+   * Can this save carry a membership consent?
+   *
+   * The record must be open AND actually point at a member — either one
+   * it was already linked to, or one linked in this draft. This is the
+   * same condition the toggle itself is gated on, so the save can never
+   * ask the server for something it will refuse. (The server checks the
+   * module is enabled; that's a store setting, not a draft concern.)
+   */
+  const canSubmitMembershipConsent = Boolean(
+    selectedOrder &&
+    canEditMembership(selectedOrder) &&
+    (selectedOrder.customerId || draftCustomerId),
+  );
 
   const saveOrderChanges = async () => {
     if (!selectedOrder || orderSaving) return;
@@ -1434,9 +1697,10 @@ export default function BusinessOrders() {
           paymentSource: normalizePaymentSource(draftPaymentSource),
           // Only owners/managers may assign or clear staff.
           ...(canAssignStaff ? { assignedStaffId: draftStaffId || null } : {}),
-          // Only sent while the record is still open — the server
-          // refuses a consent change on a completed/cancelled bill.
-          ...(canEditMembership(selectedOrder)
+          // Only sent while the record is still open and actually linked
+          // to a member — the server refuses a consent change on a
+          // completed/cancelled bill or an unlinked record.
+          ...(canSubmitMembershipConsent
             ? { applyMembership: useDraftMembership }
             : {}),
         }),
@@ -2176,13 +2440,20 @@ export default function BusinessOrders() {
 
   if (loading) {
     return (
-      <div>
-        <h1 className="mb-6 text-3xl font-bold">
-          {isSalon ? "Appointments" : "Orders"}
-        </h1>
+      <div className="space-y-2">
+        <div className="flex h-8 items-center gap-2">
+          <h1 className="truncate text-lg font-bold tracking-tight">
+            {isSalon ? "Appointments" : "Orders"}
+          </h1>
 
-        <Card className="p-8 text-center text-muted-foreground">
-          Loading...
+          <Badge variant="secondary" className="shrink-0 text-[10px]">
+            …
+          </Badge>
+        </div>
+
+        <Card className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Loading…
         </Card>
       </div>
     );
@@ -2311,18 +2582,25 @@ export default function BusinessOrders() {
        is what every money figure below is derived from — the server
        validates against the stored value, so a not-yet-saved pick
        must not be allowed to look spendable. `chosenSource` is the
-       pick being edited and only differs while the selector is
-       open; locking snaps back to the stored value, which is what
-       makes a rejected save visible instead of silently wrong.
+       pick being edited; it stays on screen after the picker is
+       collapsed, so a selection never looks reverted on Done.
     -------------------------------------------------------- */
 
     const paymentSource = normalizePaymentSource(o.paymentSource);
 
     const sourceLocked = !sourceUnlocked;
 
-    const chosenSource = sourceLocked
-      ? paymentSource
-      : normalizePaymentSource(draftPaymentSource);
+    /*
+     * Follows the draft whether or not the picker is open. Collapsing the
+     * picker is meant to hide the radios, not the choice — re-locking used
+     * to snap this back to the stored source, so a fresh pick reverted the
+     * moment you pressed Done and read as though it had been discarded.
+     *
+     * A save the server refuses leaves the picker open anyway (the re-lock
+     * is conditional on the stored value having taken the pick), so the
+     * rejection is still visible on screen.
+     */
+    const chosenSource = normalizePaymentSource(draftPaymentSource);
 
     /*
      * The membership pot only exists when the record actually carries a
@@ -2392,1082 +2670,1390 @@ export default function BusinessOrders() {
     ];
 
     return (
-      <div className="space-y-6">
-        {/* HEADER */}
+      <div className="space-y-2">
+        {/* ==============================================================
+            STICKY COMPACT HEADER
+            Back / identity / status on the left, invoice + save on the
+            right, so the primary action never scrolls out of reach.
+        ================================================================= */}
 
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="icon" onClick={closeOrderDetails}>
+        <div className="sticky top-0 z-30 flex h-12 items-center gap-2 rounded-lg border bg-background/95 px-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={closeOrderDetails}
+            aria-label="Back to list"
+            className="h-8 w-8 shrink-0"
+          >
             <ArrowLeft className="h-4 w-4" />
           </Button>
 
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold">
-              {type === "booking"
-                ? isSalon
-                  ? "Appointment details"
-                  : "Booking details"
-                : "Order details"}
-            </h1>
-
-            <p className="text-sm text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
               #{String(o.id).slice(0, 8).toUpperCase()}
-            </p>
+            </span>
+
+            <span className="hidden truncate text-sm font-semibold sm:inline">
+              {getTypeLabel(o)}
+            </span>
+
+            <OrderStatusBadge
+              status={draftStatus || o.status}
+              className="shrink-0 px-1.5 py-0 text-[10px]"
+            />
           </div>
 
-          {/*
-            An invoice is raised automatically the moment an order is
-            completed, and cancelled if the order is later cancelled. The
-            link goes to the public share view, so it also works if the
-            customer is the one who needs to open it.
-          */}
-          {o.invoiceId && (
-            <Button
-              type="button"
-              variant="outline"
-              className="ml-auto"
-              onClick={() => window.open(invoiceShareUrl, "_blank")}
-            >
-              <Receipt className="mr-2 h-4 w-4" />
-              {o.invoiceStatus === "cancelled"
-                ? "View cancelled invoice"
-                : "View invoice"}
-              {o.invoiceNumber ? ` · ${o.invoiceNumber}` : ""}
-            </Button>
-          )}
-        </div>
-
-        {/* CUSTOMER */}
-
-        <Card className="p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <User className="h-4 w-4" />
-              Customer
-            </h2>
-
-            <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1.5">
+            {/*
+              An invoice is raised automatically the moment an order is
+              completed, and cancelled if the order is later cancelled. The
+              link goes to the public share view, so it also works if the
+              customer is the one who needs to open it.
+            */}
+            {o.invoiceId && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setCustomerPickerFor("edit");
-                  setCustomerPickerOpen(true);
-                }}
+                onClick={() => window.open(invoiceShareUrl, "_blank")}
+                className="h-8 shrink-0 px-2 text-xs"
               >
-                <User className="mr-1.5 h-3.5 w-3.5" />
-                {draftCustomerId ? "Change link" : "Link existing"}
+                <Receipt className="h-3.5 w-3.5" />
+
+                <span className="hidden sm:inline">
+                  {o.invoiceStatus === "cancelled"
+                    ? "Cancelled invoice"
+                    : "Invoice"}
+                </span>
               </Button>
+            )}
 
-              <Badge>
-                {type === "booking"
-                  ? isSalon
-                    ? "Appointment"
-                    : "Booking"
-                  : "Order"}
-              </Badge>
-            </div>
-          </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={saveOrderChanges}
+              disabled={orderSaving}
+              className="h-8 shrink-0 bg-gradient-to-r from-orange-500 to-rose-500 px-2.5 text-xs"
+            >
+              {orderSaving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
 
-          {draftCustomerId && (
-            <div className="mb-4 flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
-
-              <span className="min-w-0 flex-1">
-                Linked to a customer directory record
-                {draftCustomer.name ? (
-                  <>
-                    {" "}
-                    — <span className="font-medium">{draftCustomer.name}</span>
-                  </>
-                ) : null}
+              <span className="hidden sm:inline">
+                {orderSaving
+                  ? "Saving..."
+                  : type === "booking"
+                    ? "Save booking"
+                    : "Save changes"}
               </span>
+            </Button>
+          </div>
+        </div>
 
-              <button
-                type="button"
-                className="shrink-0 text-muted-foreground hover:text-destructive"
-                onClick={() => {
-                  setDraftCustomerId(null);
-                  setUseDraftMembership(false);
-                }}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+        <div className="grid gap-2 lg:grid-cols-[minmax(0,1.68fr)_minmax(296px,1fr)] lg:items-start lg:gap-3">
+          {/* ============================================================
+              LEFT — the record itself
+          ============================================================= */}
 
-          {/* MEMBERSHIP CONSENT — same opt-in control as the counter */}
+          <div className="space-y-2">
+            {/* BOOKING QUICK GLANCE — one dense strip, not a hero card */}
 
-          {membershipEditable && (
-            <div className="mb-4 rounded-md border bg-neutral-50 px-2.5 py-2">
-              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
-                <span className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={useDraftMembership}
-                    onChange={(e) => setUseDraftMembership(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-green-600"
-                  />
-                  Apply membership discount
+            {type === "booking" && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-primary/20 bg-primary/[0.05] px-3 py-1.5 text-xs">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" />
+
+                <span className="text-sm font-semibold">
+                  {o.scheduledAt
+                    ? formatCalendarDate(o.scheduledAt)
+                    : "Date not set"}
                 </span>
 
-                <span className="font-bold text-green-700">
-                  −{inr(draftMembershipEstimate)}
-                </span>
-              </label>
-
-              <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                👑 {draftCustomerMembership.planName || "Membership"} ·{" "}
-                {inr(draftCustomerMembership.remaining)} balance left · the
-                discount is deducted when the record is completed.
-              </p>
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">Name</div>
-
-              <Input
-                value={draftCustomer.name || ""}
-                onChange={(e) =>
-                  setDraftCustomer((prev) => ({
-                    ...prev,
-                    name: e.target.value,
-                  }))
-                }
-                placeholder="Customer name"
-              />
-            </div>
-
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">Phone</div>
-
-              <Input
-                value={draftCustomer.phone || ""}
-                onChange={(e) =>
-                  setDraftCustomer((prev) => ({
-                    ...prev,
-                    phone: e.target.value,
-                  }))
-                }
-                placeholder="Mobile number"
-              />
-            </div>
-
-            {draftCustomer.address && (
-              <div className="sm:col-span-2">
-                <div className="text-xs text-muted-foreground">Address</div>
-
-                <div className="flex items-start gap-2 font-medium">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-
-                  <span className="whitespace-pre-line">
-                    {draftCustomer.address}
+                {o.scheduledAt && (
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <Clock className="h-3 w-3" />
+                    {formatTime(o.scheduledAt)}
+                    <span>to {formatTime(getScheduledEnd(o))}</span>
+                    <span>· {getDurationMinutes(o)} min</span>
                   </span>
-                </div>
-              </div>
-            )}
-          </div>
-        </Card>
-
-        {/* INFORMATION */}
-
-        <Card className="p-5">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            {type === "booking" ? (
-              <CalendarDays className="h-4 w-4" />
-            ) : (
-              <ShoppingBag className="h-4 w-4" />
-            )}
-
-            {type === "booking"
-              ? isSalon
-                ? "Appointment information"
-                : "Booking information"
-              : "Order information"}
-          </h2>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <div className="text-xs text-muted-foreground">
-                {type === "booking" ? "Booking ID" : "Order ID"}
-              </div>
-
-              <div className="break-all font-medium">
-                {String(o.id).toUpperCase()}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-xs text-muted-foreground">Status</div>
-
-              <select
-                value={draftStatus}
-                onChange={(e) => setDraftStatus(e.target.value)}
-                className="mt-1 rounded-md border bg-background px-2 py-1 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
-              >
-                {ALLOWED_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <div className="text-xs text-muted-foreground">Type</div>
-
-              <div className="font-medium">{getTypeLabel(o)}</div>
-            </div>
-
-            {o.mode && (
-              <div>
-                <div className="text-xs text-muted-foreground">Mode</div>
-
-                <div className="font-medium capitalize">
-                  {o.mode.replace(/_/g, " ")}
-                </div>
-              </div>
-            )}
-
-            <div>
-              <div className="text-xs text-muted-foreground">Created</div>
-
-              <div className="font-medium">
-                {o.createdAt ? formatDateTime(o.createdAt) : "Not available"}
-              </div>
-            </div>
-
-            {o.scheduledAt && (
-              <div>
-                <div className="text-xs text-muted-foreground">Scheduled</div>
-
-                <input
-                  type="datetime-local"
-                  value={draftScheduledAt}
-                  onChange={(e) => setDraftScheduledAt(e.target.value)}
-                  className="mt-1 rounded-md border bg-background px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-            )}
-
-            {o.scheduledAt && (
-              <div>
-                <div className="text-xs text-muted-foreground">Duration</div>
-
-                <div className="font-medium">
-                  {getDurationMinutes(o)} minutes
-                </div>
-              </div>
-            )}
-
-            {o.scheduledAt && (
-              <div>
-                <div className="text-xs text-muted-foreground">Ends</div>
-
-                <div className="font-medium">
-                  {formatTime(getScheduledEnd(o))}
-                </div>
-              </div>
-            )}
-
-            {o.occasion && (
-              <div>
-                <div className="text-xs text-muted-foreground">Occasion</div>
-
-                <div className="font-medium">{o.occasion}</div>
-              </div>
-            )}
-          </div>
-        </Card>
-
-        {/* ASSIGNED STAFF (bookings / appointments) */}
-
-        {type === "booking" && (
-          <Card className="p-5">
-            <h2 className="mb-4 flex items-center gap-2 font-semibold">
-              <UserCheck className="h-4 w-4" />
-              Assigned staff
-            </h2>
-
-            {canAssignStaff ? (
-              <>
-                {staffList.length > 0 ? (
-                  <>
-                    <select
-                      value={draftStaffId}
-                      onChange={(e) => setDraftStaffId(e.target.value)}
-                      className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value="">Unassigned</option>
-
-                      {staffList.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.name}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No active staff members on this team yet.
-                  </p>
                 )}
 
-                <div className="mt-2">
-                  <AvailabilityWarning
-                    availability={draftAvailability}
-                    checking={availabilityChecking}
-                  />
-                </div>
-              </>
-            ) : (
-              <div className="space-y-1 text-sm">
-                <div className="font-medium">
+                <span className="ml-auto inline-flex items-center gap-1 text-muted-foreground">
+                  <UserCheck className="h-3 w-3" />
                   {draftStaffId && staffNameById(draftStaffId)
                     ? staffNameById(draftStaffId)
                     : "Unassigned"}
-                </div>
-
-                {draftStaffId && (
-                  <div className="text-xs text-muted-foreground">
-                    Only the owner or a manager can change staff assignment.
-                  </div>
-                )}
+                </span>
               </div>
             )}
-          </Card>
-        )}
 
-        {/* OVERLAP WARNING */}
+            {/* CUSTOMER */}
 
-        {type === "booking" &&
-          o.scheduledAt &&
-          getOverlapCount(
-            o,
-            bookingRecords.filter((record) =>
-              sameDay(record.scheduledAt, o.scheduledAt),
-            ),
-          ) > 0 && (
-            <Card className="border-orange-300 bg-orange-50 p-5 dark:border-orange-900 dark:bg-orange-950/30">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-orange-600" />
+            <Card className="p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <User className="h-3.5 w-3.5" />
+                  Customer
+                </h2>
 
-                <div>
-                  <div className="font-semibold text-orange-900 dark:text-orange-200">
-                    Overlapping {isSalon ? "appointments" : "bookings"}
-                  </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setCustomerPickerFor("edit");
+                      setCustomerPickerOpen(true);
+                    }}
+                    className="h-7 px-2 text-xs"
+                  >
+                    <User className="mr-1 h-3 w-3" />
+                    {draftCustomerId ? "Change link" : "Link existing"}
+                  </Button>
 
-                  <p className="mt-1 text-sm text-orange-800 dark:text-orange-300">
-                    This {isSalon ? "appointment" : "booking"} overlaps with
-                    another scheduled record on the same date.
-                  </p>
+                  <Badge
+                    variant="outline"
+                    className="px-1.5 py-0 text-[10px]"
+                  >
+                    {getTypeLabel(o)}
+                  </Badge>
                 </div>
               </div>
-            </Card>
-          )}
 
-        {/* ITEMS */}
+              {draftCustomerId && (
+                <div className="mb-2 flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-[11px]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
 
-        <Card className="p-5">
-          <h2 className="mb-4 font-semibold">
-            {type === "booking"
-              ? isSalon
-                ? "Services"
-                : "Items"
-              : "Order items"}
-          </h2>
+                  <span className="min-w-0 flex-1 truncate">
+                    Linked to a customer directory record
+                    {draftCustomer.name ? (
+                      <>
+                        {" "}
+                        —{" "}
+                        <span className="font-medium">
+                          {draftCustomer.name}
+                        </span>
+                      </>
+                    ) : null}
+                  </span>
 
-          <div className="space-y-4">
-            {draftItems.length > 0 ? (
-              draftItems.map((item, index) => (
-                <div key={index} className="rounded-lg border p-4">
-                  <div className="grid gap-3 sm:grid-cols-[1fr_70px_110px_auto_36px] sm:items-center">
-                    <div className="min-w-0">
-                      <Input
-                        value={item.name || ""}
-                        onChange={(e) =>
-                          updateDraftItem(index, "name", e.target.value)
-                        }
-                        placeholder="Item / service name"
-                        className="font-medium"
+                  <button
+                    type="button"
+                    className="shrink-0 text-muted-foreground hover:text-destructive"
+                    onClick={() => {
+                      setDraftCustomerId(null);
+                      setUseDraftMembership(false);
+                    }}
+                    aria-label="Unlink customer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* MEMBERSHIP CONSENT — same opt-in control as the counter */}
+
+              {membershipEditable && (
+                <div className="mb-2 rounded-md border bg-neutral-50 px-2 py-1.5 dark:bg-neutral-900/40">
+                  <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px]">
+                    <span className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={useDraftMembership}
+                        onChange={(e) => setUseDraftMembership(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-green-600"
                       />
+                      Apply membership discount
+                    </span>
 
-                      {item.variantLabel && (
-                        <div className="mt-1 text-sm text-muted-foreground">
-                          {item.variantLabel}
-                        </div>
-                      )}
+                    <span className="font-bold text-green-700">
+                      −{inr(draftMembershipEstimate)}
+                    </span>
+                  </label>
 
-                      {item.eggChoice && (
-                        <div className="mt-1 text-sm text-muted-foreground">
-                          Egg choice: {item.eggChoice}
-                        </div>
-                      )}
+                  <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                    {draftCustomerMembership.planName || "Membership"} ·{" "}
+                    {inr(draftCustomerMembership.remaining)} balance left · the
+                    discount is deducted when the record is completed.
+                  </p>
+                </div>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <div className="mb-1 text-[11px] text-muted-foreground">
+                    Name
+                  </div>
+
+                  <Input
+                    value={draftCustomer.name || ""}
+                    onChange={(e) =>
+                      setDraftCustomer((prev) => ({
+                        ...prev,
+                        name: e.target.value,
+                      }))
+                    }
+                    placeholder="Customer name"
+                    className="h-8 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-1 text-[11px] text-muted-foreground">
+                    Phone
+                  </div>
+
+                  <Input
+                    value={draftCustomer.phone || ""}
+                    onChange={(e) =>
+                      setDraftCustomer((prev) => ({
+                        ...prev,
+                        phone: e.target.value,
+                      }))
+                    }
+                    placeholder="Mobile number"
+                    className="h-8 text-xs"
+                  />
+                </div>
+
+                {type === "booking" && (
+                  <div className="sm:col-span-2">
+                    <div className="mb-1 text-[11px] text-muted-foreground">
+                      Booking address / location
                     </div>
 
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+
+                      <Input
+                        value={draftCustomer.address || ""}
+                        onChange={(e) =>
+                          setDraftCustomer((prev) => ({
+                            ...prev,
+                            address: e.target.value,
+                          }))
+                        }
+                        placeholder="Address or booking location"
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {type === "booking" &&
+                  draftCustomer.tableNumber !== undefined && (
                     <div>
-                      <div className="mb-1 text-xs text-muted-foreground">
-                        Qty
+                      <div className="mb-1 text-[11px] text-muted-foreground">
+                        Table / spot
                       </div>
 
                       <Input
-                        type="number"
-                        min={1}
-                        value={item.qty || 1}
+                        value={draftCustomer.tableNumber || ""}
                         onChange={(e) =>
-                          updateDraftItem(
-                            index,
-                            "qty",
-                            Number(e.target.value) || 1,
-                          )
+                          setDraftCustomer((prev) => ({
+                            ...prev,
+                            tableNumber: e.target.value,
+                          }))
                         }
+                        placeholder="Optional"
+                        className="h-8 text-xs"
                       />
                     </div>
+                  )}
+              </div>
+            </Card>
 
+            {/* INFORMATION + SCHEDULE + STAFF */}
+
+            <Card className="p-3">
+              <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {type === "booking" ? (
+                  <CalendarDays className="h-3.5 w-3.5" />
+                ) : (
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                )}
+
+                {type === "booking"
+                  ? isSalon
+                    ? "Appointment information"
+                    : "Booking information"
+                  : "Order information"}
+              </h2>
+
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] text-muted-foreground">
+                    {type === "booking" ? "Booking ID" : "Order ID"}
+                  </div>
+
+                  <div className="break-all text-sm font-medium">
+                    {String(o.id).toUpperCase()}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Status
+                  </div>
+
+                  <select
+                    value={draftStatus}
+                    onChange={(e) => setDraftStatus(e.target.value)}
+                    className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs capitalize outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    {ALLOWED_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-muted-foreground">Type</div>
+
+                  <div className="text-sm font-medium">{getTypeLabel(o)}</div>
+                </div>
+
+                {o.mode && (
+                  <div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Mode
+                    </div>
+
+                    <div className="text-sm font-medium capitalize">
+                      {o.mode.replace(/_/g, " ")}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Created
+                  </div>
+
+                  <div className="text-sm font-medium">
+                    {o.createdAt ? formatDateTime(o.createdAt) : "Not available"}
+                  </div>
+                </div>
+
+                {o.invoiceId && (
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-muted-foreground">
+                      Invoice
+                    </div>
+
+                    <div className="truncate text-sm font-medium">
+                      {o.invoiceNumber || "Invoice"}{" "}
+                      {o.invoiceStatus === "cancelled" && (
+                        <span className="text-[10px] font-normal text-destructive">
+                          cancelled
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {o.scheduledAt && (
+                  <div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Scheduled
+                    </div>
+
+                    <input
+                      type="datetime-local"
+                      value={draftScheduledAt}
+                      onChange={(e) => setDraftScheduledAt(e.target.value)}
+                      className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  </div>
+                )}
+
+                {o.scheduledAt && (
+                  <div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Duration
+                    </div>
+
+                    <div className="text-sm font-medium">
+                      {getDurationMinutes(o)} minutes
+                    </div>
+                  </div>
+                )}
+
+                {o.scheduledAt && (
+                  <div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Ends
+                    </div>
+
+                    <div className="text-sm font-medium">
+                      {formatTime(getScheduledEnd(o))}
+                    </div>
+                  </div>
+                )}
+
+                {o.occasion && (
+                  <div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Occasion
+                    </div>
+
+                    <div className="text-sm font-medium">{o.occasion}</div>
+                  </div>
+                )}
+
+                {/* ASSIGNED STAFF (bookings / appointments) */}
+
+                {type === "booking" && (
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <div className="text-[11px] text-muted-foreground">
+                      Assigned staff
+                    </div>
+
+                    {canAssignStaff ? (
+                      <>
+                        {staffList.length > 0 ? (
+                          <select
+                            value={draftStaffId}
+                            onChange={(e) =>
+                              setDraftStaffId(e.target.value)
+                            }
+                            className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring sm:max-w-xs"
+                          >
+                            <option value="">Unassigned</option>
+
+                            {staffList.map((member) => (
+                              <option key={member.id} value={member.id}>
+                                {member.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            No active staff members on this team yet.
+                          </p>
+                        )}
+
+                        <div className="mt-1.5">
+                          <AvailabilityWarning
+                            availability={draftAvailability}
+                            checking={availabilityChecking}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="mt-0.5 space-y-0.5 text-xs">
+                        <div className="font-medium">
+                          {draftStaffId && staffNameById(draftStaffId)
+                            ? staffNameById(draftStaffId)
+                            : "Unassigned"}
+                        </div>
+
+                        {draftStaffId && (
+                          <div className="text-muted-foreground">
+                            Only the owner or a manager can change staff
+                            assignment.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            {/* OVERLAP WARNING */}
+
+            {type === "booking" &&
+              o.scheduledAt &&
+              getOverlapCount(
+                o,
+                bookingRecords.filter((record) =>
+                  sameDay(record.scheduledAt, o.scheduledAt),
+                ),
+              ) > 0 && (
+                <div className="flex items-start gap-2 rounded-lg border border-orange-300 bg-orange-50/80 px-3 py-2 text-xs dark:border-orange-900 dark:bg-orange-950/30">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
+
+                  <div className="text-orange-900 dark:text-orange-200">
+                    <span className="font-semibold">
+                      Overlapping {isSalon ? "appointments" : "bookings"}
+                    </span>
+                    <span className="block text-orange-800/90 dark:text-orange-300/90">
+                      This {isSalon ? "appointment" : "booking"} overlaps with
+                      another scheduled record on the same date.
+                    </span>
+                  </div>
+                </div>
+              )}
+
+            {/* ITEMS */}
+
+            <Card className="p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {type === "booking"
+                    ? isSalon
+                      ? "Services"
+                      : "Items"
+                    : "Order items"}
+                </h2>
+
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {draftItems.length}{" "}
+                  {draftItems.length === 1 ? "line" : "lines"} ·{" "}
+                  {inr(draftSubtotal)}
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                {draftItems.length > 0 ? (
+                  draftItems.map((item, index) => (
+                    <div key={index} className="rounded-md border p-1.5">
+                      <div className="grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_56px_88px_auto_28px] sm:items-center">
+                        <div className="min-w-0">
+                          <Input
+                            value={item.name || ""}
+                            onChange={(e) =>
+                              updateDraftItem(index, "name", e.target.value)
+                            }
+                            placeholder="Item / service name"
+                            className="h-8 text-xs font-medium"
+                          />
+
+                          {(item.variantLabel || item.eggChoice) && (
+                            <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                              {[
+                                item.variantLabel,
+                                item.eggChoice
+                                  ? `Egg choice: ${item.eggChoice}`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 sm:block">
+                          <div className="mb-1 hidden text-[10px] text-muted-foreground sm:block">
+                            Qty
+                          </div>
+
+                          <Input
+                            type="number"
+                            min={1}
+                            value={item.qty || 1}
+                            onChange={(e) =>
+                              updateDraftItem(
+                                index,
+                                "qty",
+                                Number(e.target.value) || 1,
+                              )
+                            }
+                            className="h-8 text-xs"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-1 sm:block">
+                          <div className="mb-1 hidden text-[10px] text-muted-foreground sm:block">
+                            Price (₹)
+                          </div>
+
+                          <Input
+                            type="number"
+                            min={0}
+                            value={item.unitPrice ?? 0}
+                            onChange={(e) =>
+                              updateDraftItem(
+                                index,
+                                "unitPrice",
+                                Number(e.target.value) || 0,
+                              )
+                            }
+                            className="h-8 text-xs"
+                          />
+                        </div>
+
+                        <div className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">
+                          {inr(
+                            (Number(item.unitPrice) || 0) *
+                              (Number(item.qty) || 1),
+                          )}
+                        </div>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeDraftItem(index)}
+                          aria-label="Remove item"
+                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+
+                      {Array.isArray(item.addons) && item.addons.length > 0 && (
+                        <div className="mt-1.5 space-y-0.5 border-t pt-1.5">
+                          {item.addons.map((addon, addonIndex) => (
+                            <div
+                              key={addonIndex}
+                              className="flex justify-between text-[11px] text-muted-foreground"
+                            >
+                              <span className="truncate">
+                                {addon.name}
+                              </span>
+                              <span className="tabular-nums">
+                                {inr(addon.price)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-xs text-muted-foreground">
+                    No items found.
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-2 border-t pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setPickerTarget("edit");
+                    setPickerOpen(true);
+                  }}
+                  className="h-7 px-2 text-xs"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Add {isSalon ? "service" : "product"}
+                </Button>
+              </div>
+            </Card>
+
+            {/* CAKE MESSAGE + NOTES */}
+
+            {(o.cakeMessage || o.notes) && (
+              <Card className="p-3">
+                <div className="space-y-2">
+                  {o.cakeMessage && (
                     <div>
-                      <div className="mb-1 text-xs text-muted-foreground">
-                        Price (₹)
+                      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        ✦ Cake message
+                      </div>
+
+                      <div className="whitespace-pre-line rounded-md bg-muted px-2 py-1.5 text-xs">
+                        {o.cakeMessage}
+                      </div>
+                    </div>
+                  )}
+
+                  {o.notes && (
+                    <div>
+                      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        ☰ Notes
+                      </div>
+
+                      <div className="whitespace-pre-line rounded-md bg-muted px-2 py-1.5 text-xs">
+                        {o.notes}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            )}
+
+            {/* HISTORY / ACTIVITY TIMELINE */}
+
+            <Card className="p-3">
+              <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <History className="h-3.5 w-3.5" />
+                Activity history
+              </h2>
+
+              {historyLoading ? (
+                <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading history…
+                </div>
+              ) : historyEvents.length === 0 ? (
+                <p className="py-3 text-xs text-muted-foreground">
+                  No activity recorded for this record yet.
+                </p>
+              ) : (
+                <ol className="relative ml-2 space-y-2 border-l border-border pl-4">
+                  {historyEvents.map((event) => (
+                    <li key={event.id} className="relative">
+                      <span
+                        className={[
+                          "absolute -left-[22px] top-1 h-2 w-2 rounded-full ring-4 ring-background",
+                          event.eventType === "created"
+                            ? "bg-primary"
+                            : event.eventType === "status_changed"
+                              ? "bg-emerald-500"
+                              : event.eventType === "payment_changed"
+                                ? "bg-amber-400"
+                                : "bg-muted-foreground/50",
+                        ].join(" ")}
+                      />
+
+                      <div className="text-xs font-medium">{event.summary}</div>
+
+                      <div className="text-[10px] text-muted-foreground">
+                        {event.changedByName || "System"}
+                        {event.changedByName ? " · " : " · "}
+                        {event.createdAt ? formatDateTime(event.createdAt) : ""}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Card>
+          </div>
+
+          {/* ============================================================
+              RIGHT — money. Sticky, because the payable figure and the
+              actions that change it should stay put while the record above
+              is being edited.
+          ============================================================= */}
+
+          <div className="space-y-2 lg:sticky lg:top-14">
+            <Card className="p-3">
+              <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <CreditCard className="h-3.5 w-3.5" />
+                Payment summary
+              </h2>
+
+              <div className="space-y-1.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="tabular-nums">{inr(draftSubtotal)}</span>
+                </div>
+
+                {showDeliveryFee && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Delivery fee</span>
+                    <span className="tabular-nums">
+                      {inr(o.deliveryFee)}
+                    </span>
+                  </div>
+                )}
+
+                {/* A benefit granted on the bill. */}
+                {membershipDiscount > 0 && (
+                  <div className="flex items-start justify-between gap-2 text-emerald-700 dark:text-emerald-400">
+                    <span className="min-w-0">
+                      Membership discount
+                      {membershipItems.length > 0 && (
+                        <span className="block text-[10px] font-normal leading-snug text-muted-foreground">
+                          {membershipItems.length} eligible item
+                          {membershipItems.length !== 1 ? "s" : ""}:{" "}
+                          {membershipItems
+                            .map(
+                              (mi) =>
+                                `${mi.name || "Item"}${
+                                  Number(mi.qty) > 1 ? ` ×${mi.qty}` : ""
+                                }`,
+                            )
+                            .join(", ")}
+                        </span>
+                      )}
+                    </span>
+
+                    <span className="shrink-0 tabular-nums">
+                      −{inr(membershipDiscount)}
+                    </span>
+                  </div>
+                )}
+
+                {o.membershipApplied === false && membershipDiscount <= 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      Membership not applied
+                    </span>
+                    <span>—</span>
+                  </div>
+                )}
+
+                {/*
+                  The record's "other discount" is points already redeemed.
+                  It is listed here as a granted benefit and deliberately
+                  labelled, because the stored payable below is computed
+                  from subtotal + delivery − membership only — the same
+                  arithmetic the server persists. This line is display, and
+                  changes nothing about that calculation.
+                */}
+                {pointsDiscount > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      Points redeemed
+                      <span className="block text-[10px] leading-snug">
+                        already applied, not part of the payable below
+                      </span>
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {inr(pointsDiscount)}
+                    </span>
+                  </div>
+                )}
+
+                {/* Credit actually drawn — a payment, not a discount. */}
+                {membershipWalletPaid > 0 && (
+                  <div className="flex items-start justify-between gap-2 text-sky-700 dark:text-sky-300">
+                    <span className="min-w-0">
+                      Paid from membership wallet
+                      <span className="block text-[10px] font-normal leading-snug text-muted-foreground">
+                        Credit drawn to settle this bill — separate from the
+                        discount above.
+                      </span>
+                    </span>
+
+                    <span className="shrink-0 tabular-nums">
+                      −{inr(membershipWalletPaid)}
+                    </span>
+                  </div>
+                )}
+
+                {generalWalletPaid > 0 && (
+                  <div className="flex items-center justify-between gap-2 text-sky-700 dark:text-sky-300">
+                    <span>Paid from wallet</span>
+                    <span className="tabular-nums">
+                      −{inr(generalWalletPaid)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="mt-1 space-y-1 border-t pt-1.5">
+                  <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                    <span>Final amount payable</span>
+                    <span className="tabular-nums">{inr(finalBill)}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-md bg-muted/70 px-2 py-1 text-sm font-bold">
+                    <span>Amount to be paid</span>
+                    <span className="tabular-nums">{inr(amountDue)}</span>
+                  </div>
+                </div>
+
+                {activePreview && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Discount recalculated — save to apply.
+                  </p>
+                )}
+
+                {/*
+                  The credit is only drawn when the order completes, so a
+                  member with a live discount on a still-open order has
+                  nothing paid from the wallet yet.
+                */}
+                {membershipDiscount > 0 &&
+                  membershipWalletPaid <= 0 &&
+                  o.status !== "completed" &&
+                  o.status !== "cancelled" && (
+                    <p className="text-[11px] leading-snug text-muted-foreground">
+                      Membership credit is applied when this order is
+                      completed — up to {inr(finalBill)}, or whatever the
+                      member has left.
+                    </p>
+                  )}
+
+                {walletOverpaid > 0 && (
+                  <p className="text-[11px] leading-snug text-amber-700">
+                    {inr(walletPaid)} was deducted from the wallet against a
+                    bill of {inr(finalBill)}. The excess {inr(walletOverpaid)}{" "}
+                    has not been returned.
+                  </p>
+                )}
+              </div>
+            </Card>
+
+            {/* PAYMENT DETAILS (editable) */}
+
+            <Card className="p-3">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Record payment
+              </h2>
+
+              {/*
+                Label-left rows rather than a three-column grid: the payment
+                rail is ~300px, so a 3-up grid squeezed "Payment status" into
+                a ~90px select. Same setters, same options, full width.
+              */}
+              <div className="space-y-1">
+                {/*
+                  Method and amount only mean something for the external pot.
+                  A wallet or membership draw is not typed and not typed-in —
+                  it is computed from the balance — so asking for them there
+                  invites a number that the server will never use. They are
+                  hidden, not cleared: the drafts stay loaded and go back up
+                  with the save if the pot moves back to external.
+                */}
+                {chosenSource === "external" && (
+                  <>
+                    <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-1.5">
+                      <span className="text-[11px] text-muted-foreground">
+                        Type
+                      </span>
+
+                      <select
+                        value={draftPaymentType}
+                        onChange={(e) => setDraftPaymentType(e.target.value)}
+                        className="h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
+                      >
+                        <option value="">Not set</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-1.5">
+                      <span className="text-[11px] text-muted-foreground">
+                        Amount (₹)
+                      </span>
+
+                      <Input
+                        type="number"
+                        min={0}
+                        value={draftPaymentAmount}
+                        onChange={(e) =>
+                          setDraftPaymentAmount(Number(e.target.value) || 0)
+                        }
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-1.5">
+                  <span className="text-[11px] text-muted-foreground">
+                    Status
+                  </span>
+
+                  <select
+                    value={draftPaymentStatus}
+                    onChange={(e) => setDraftPaymentStatus(e.target.value)}
+                    className="h-8 w-full rounded-md border bg-background px-2 py-1 text-xs capitalize outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="unpaid">Unpaid</option>
+                    <option value="pending">Pending</option>
+                    <option value="paid">Paid</option>
+                  </select>
+                </div>
+              </div>
+
+              {/*
+                One pot settles this record. Changing the pot is part of the
+                normal record save — it moves no money. Taking or returning
+                wallet balance is a separate action because it commits its own
+                transaction, so a failed save cannot leave a customer debited
+                against an unsaved bill.
+
+                Only the selected pot is expanded. The other two are neither
+                shown nor offered, because their controls are irrelevant to
+                the bill being settled — three inert radio rows said nothing
+                that the one selected row does not already say.
+
+                "Change" opens the picker, which lists the pots that are
+                actually selectable plus the stored one (so there is always a
+                visible way back). Unavailable pots drop to a single footnote
+                carrying their existing blockedReason, rather than three
+                permanently dead rows.
+              */}
+              <div className="mt-2 rounded-md border border-dashed p-2">
+                {sourceLocked ? (
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      {chosenSource === "wallet" || chosenSource === "membership" ? (
+                        <Wallet className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      ) : (
+                        <CreditCard className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      )}
+
+                      <span className="min-w-0 flex-1 truncate text-xs font-semibold">
+                        {sourceOptions.find(
+                          (option) => option.value === chosenSource,
+                        )?.label || "Cash / UPI / Card"}
+                      </span>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 shrink-0 px-1.5 text-[10px]"
+                        onClick={() => setSourceUnlocked(true)}
+                      >
+                        Change
+                      </Button>
+                    </div>
+
+                    <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                      {chosenSource === "membership" && canUseMembership
+                        ? `${inr(membershipWillDraw)} will be drawn from membership credit when this record is completed.`
+                        : chosenSource === "wallet"
+                          ? walletPaid > 0
+                            ? `${inr(walletPaid)} taken from the customer's wallet so far.`
+                            : (sourceOptions.find(
+                                (option) => option.value === chosenSource,
+                              )?.detail ?? null)
+                          : (sourceOptions.find(
+                              (option) => option.value === chosenSource,
+                            )?.detail ?? null)}
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-semibold">Paid using</div>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-1.5 text-[10px]"
+                        onClick={() => setSourceUnlocked(false)}
+                      >
+                        Done
+                      </Button>
+                    </div>
+
+                    <div className="space-y-1">
+                      {sourceOptions
+                        .filter(
+                          (option) =>
+                            option.available ||
+                            option.value === paymentSource,
+                        )
+                        .map((option) => {
+                          const isActive = chosenSource === option.value;
+
+                          const activeDetail =
+                            option.value === "membership" && canUseMembership
+                              ? `${inr(membershipWillDraw)} will be drawn from membership credit when this record is completed.`
+                              : option.value === "wallet"
+                                ? walletPaid > 0
+                                  ? `${inr(walletPaid)} taken from the customer's wallet so far.`
+                                  : option.detail
+                                : option.detail;
+
+                          return (
+                            <label
+                              key={option.value}
+                              className={[
+                                "flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1.5 text-xs",
+                                isActive
+                                  ? "border-primary bg-primary/5"
+                                  : "hover:border-primary/50",
+                              ].join(" ")}
+                            >
+                              <input
+                                type="radio"
+                                name="paymentSource"
+                                value={option.value}
+                                checked={isActive}
+                                onChange={() =>
+                                  setDraftPaymentSource(option.value)
+                                }
+                                className="mt-0.5"
+                              />
+
+                              <div className="min-w-0 flex-1">
+                                <div className="font-medium">
+                                  {option.label}
+                                </div>
+
+                                <div className="text-[10px] leading-snug text-muted-foreground">
+                                  {isActive
+                                    ? activeDetail
+                                    : (option.blockedReason ?? option.detail)}
+                                </div>
+                              </div>
+                            </label>
+                          );
+                        })}
+                    </div>
+
+                    {(() => {
+                      const unavailable = sourceOptions.filter(
+                        (option) =>
+                          !option.available && option.value !== paymentSource,
+                      );
+
+                      if (unavailable.length === 0) return null;
+
+                      return (
+                        <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                          Not available:{" "}
+                          {unavailable
+                            .map(
+                              (option) =>
+                                `${option.label} (${option.blockedReason})`,
+                            )
+                            .join(" · ")}
+                        </p>
+                      );
+                    })()}
+
+                    <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                      {chosenSource === paymentSource
+                        ? "Pick a method, then save the record. Changing the method does not move money."
+                        : `Save the record to switch to ${
+                            sourceOptions.find(
+                              (o) => o.value === chosenSource,
+                            )?.label
+                          }. Changing the method does not move money.`}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/*
+                The wallet block is scoped to the two states in which it has
+                something to say: the wallet is the pot being settled, or there
+                is a general draw still to hand back. Returning money does not
+                require the pot to stay put, which is why the second case
+                stands on its own.
+
+                Gating reads `chosenSource`, not `paymentSource` — this block
+                is about the pot the counter is looking at, and a pick that
+                hasn't been saved yet still has to hide the pots it replaced.
+                The money guards below deliberately keep reading the SAVED
+                `paymentSource`, so an unsaved pick can never make a balance
+                look spendable before the server will accept a draw against it.
+              */}
+              {walletEnabled &&
+                selectedOrder.customerId &&
+                o.status !== "cancelled" &&
+                (chosenSource === "wallet" || generalWalletPaid > 0) && (
+                <div className="mt-2 rounded-md border border-dashed p-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold">
+                      <Wallet className="h-3.5 w-3.5" />
+                      Customer wallet
+                    </div>
+
+                    <div className="text-[11px] text-muted-foreground">
+                      Balance{" "}
+                      <span className="font-semibold text-foreground">
+                        {inr(walletBalance ?? 0)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {chosenSource !== "wallet" && (
+                    <p className="mb-1.5 text-[10px] leading-snug text-amber-700">
+                      {inr(generalWalletPaid)} is currently taken from this
+                      wallet. Return it before recording a different payment
+                      method.
+                    </p>
+                  )}
+
+                  {chosenSource === "wallet" &&
+                    paymentSource !== "wallet" && (
+                      <p className="mb-1.5 text-[10px] leading-snug text-muted-foreground">
+                        Save the record to switch this bill to the customer
+                        wallet — the draw itself is a separate action.
+                      </p>
+                    )}
+
+                  {chosenSource === "wallet" &&
+                    paymentSource === "wallet" &&
+                    walletSpendable <= 0 && (
+                      <p className="mb-1.5 text-[10px] leading-snug text-muted-foreground">
+                        {reservedForMembership > 0
+                          ? `Nothing is left for the wallet — ${inr(
+                              reservedForMembership,
+                            )} of this bill is reserved for membership credit, which is applied first.`
+                          : "Nothing further is payable from the wallet on this record."}
+                      </p>
+                    )}
+
+                  <div className="flex flex-wrap items-end gap-1.5">
+                    <div className="w-32">
+                      <div className="mb-1 text-[11px] text-muted-foreground">
+                        Amount (₹)
                       </div>
 
                       <Input
                         type="number"
                         min={0}
-                        value={item.unitPrice ?? 0}
-                        onChange={(e) =>
-                          updateDraftItem(
-                            index,
-                            "unitPrice",
-                            Number(e.target.value) || 0,
-                          )
+                        step="1"
+                        placeholder={
+                          chosenSource === "wallet" &&
+                          paymentSource === "wallet" &&
+                          walletSpendable > 0
+                            ? String(Math.round(walletSpendable))
+                            : String(Math.round(generalWalletPaid))
                         }
+                        value={walletAmount}
+                        onChange={(e) => setWalletAmount(e.target.value)}
+                        disabled={walletBusy}
+                        className="h-8 text-xs"
                       />
                     </div>
 
-                    <div className="whitespace-nowrap font-semibold">
-                      {inr(
-                        (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
-                      )}
-                    </div>
+                    {chosenSource === "wallet" &&
+                      paymentSource === "wallet" &&
+                      walletSpendable > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={walletBusy}
+                        onClick={() => {
+                          const amount =
+                            Number(walletAmount) > 0
+                              ? Number(walletAmount)
+                              : walletSpendable;
 
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeDraftItem(index)}
-                      aria-label="Remove item"
-                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
+                          if (
+                            !window.confirm(
+                              `Take ${inr(amount)} from this customer's wallet balance?\n\n` +
+                                `This moves real money and is recorded on the record's ledger.`,
+                            )
+                          ) {
+                            return;
+                          }
+
+                          moveWallet({ type: "debit", amount });
+                        }}
+                        className="h-8 px-2 text-xs"
+                      >
+                        {walletBusy ? (
+                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Wallet className="mr-1 h-3.5 w-3.5" />
+                        )}
+                        Take from wallet
+                      </Button>
+                    )}
+
+                    {generalWalletPaid > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={walletBusy}
+                        onClick={() => {
+                          const amount =
+                            Number(walletAmount) > 0
+                              ? Number(walletAmount)
+                              : generalWalletPaid;
+
+                          if (
+                            !window.confirm(
+                              `Return ${inr(amount)} to this customer's wallet balance?\n\n` +
+                                `The membership portion is not included and stays with the membership.`,
+                            )
+                          ) {
+                            return;
+                          }
+
+                          moveWallet({ type: "credit", amount });
+                        }}
+                        className="h-8 px-2 text-xs"
+                      >
+                        Return to wallet
+                      </Button>
+                    )}
                   </div>
 
-                  {Array.isArray(item.addons) && item.addons.length > 0 && (
-                    <div className="mt-3 border-t pt-3">
-                      <div className="mb-2 text-xs font-medium text-muted-foreground">
-                        Add-ons
-                      </div>
-
-                      <div className="space-y-1">
-                        {item.addons.map((addon, addonIndex) => (
-                          <div
-                            key={addonIndex}
-                            className="flex justify-between text-sm"
-                          >
-                            <span>{addon.name}</span>
-                            <span>{inr(addon.price)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="text-sm text-muted-foreground">
-                No items found.
-              </div>
-            )}
-          </div>
-
-          <div className="mt-4 border-t pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setPickerTarget("edit");
-                setPickerOpen(true);
-              }}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add {isSalon ? "service" : "product"}
-            </Button>
-          </div>
-        </Card>
-
-        {/* CAKE MESSAGE */}
-
-        {o.cakeMessage && (
-          <Card className="p-5">
-            <h2 className="mb-2 font-semibold">Cake message</h2>
-
-            <div className="rounded-lg bg-muted p-3 text-sm">
-              {o.cakeMessage}
-            </div>
-          </Card>
-        )}
-
-        {/* NOTES */}
-
-        {o.notes && (
-          <Card className="p-5">
-            <h2 className="mb-2 font-semibold">Notes</h2>
-
-            <div className="whitespace-pre-line rounded-lg bg-muted p-3 text-sm">
-              {o.notes}
-            </div>
-          </Card>
-        )}
-
-        {/* PRICE */}
-
-        <Card className="p-5">
-          <h2 className="mb-4 font-semibold">Payment summary</h2>
-
-          <div className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
-              <span>{inr(draftSubtotal)}</span>
-            </div>
-
-            {showDeliveryFee && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Delivery fee</span>
-                <span>{inr(o.deliveryFee)}</span>
-              </div>
-            )}
-
-            {membershipDiscount > 0 && (
-              <div className="flex justify-between text-green-700">
-                <span>
-                  Membership discount
-                  {membershipItems.length > 0 && (
-                    <span className="block pt-0.5 text-xs font-normal text-muted-foreground">
-                      {membershipItems.length} eligible item
-                      {membershipItems.length !== 1 ? "s" : ""}:{" "}
-                      {membershipItems
-                        .map(
-                          (mi) =>
-                            `${mi.name || "Item"}${
-                              Number(mi.qty) > 1 ? ` ×${mi.qty}` : ""
-                            }`,
-                        )
-                        .join(", ")}
-                    </span>
-                  )}
-                </span>
-
-                <span>−{inr(membershipDiscount)}</span>
-              </div>
-            )}
-
-            {/*
-              Credit drawn from the membership allowance to pay the bill.
-              This is the amount actually deducted — NOT the discount.
-            */}
-            {membershipWalletPaid > 0 && (
-              <div className="flex justify-between text-blue-700">
-                <span>Paid from membership wallet</span>
-                <span>−{inr(membershipWalletPaid)}</span>
-              </div>
-            )}
-
-            {/* General wallet, for orders paid at checkout */}
-            {generalWalletPaid > 0 && (
-              <div className="flex justify-between text-blue-700">
-                <span>Paid from wallet</span>
-                <span>−{inr(generalWalletPaid)}</span>
-              </div>
-            )}
-
-            {/* Bill after discounts but before wallet payment */}
-            {walletPaid > 0 && (
-              <div className="flex justify-between border-t pt-3">
-                <span className="text-muted-foreground">
-                  Bill after membership discount
-                </span>
-                <span>{inr(finalBill)}</span>
-              </div>
-            )}
-
-            <div className="flex justify-between border-t pt-3 text-lg font-bold">
-              <span>Amount to be paid</span>
-              <span>{inr(amountDue)}</span>
-            </div>
-
-            {activePreview && (
-              <p className="text-xs text-muted-foreground">
-                Discount recalculated — save to apply.
-              </p>
-            )}
-          </div>
-        </Card>
-
-        {/* PAYMENT DETAILS (editable) */}
-
-        <Card className="p-5">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <CreditCard className="h-4 w-4" />
-            Payment details
-          </h2>
-
-          {(membershipDiscount > 0 ||
-            walletPaid > 0 ||
-            pointsDiscount > 0 ||
-            o.membershipApplied === false) && (
-            <div className="mb-4 space-y-1.5 rounded-lg bg-muted p-3 text-sm">
-              {membershipDiscount > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    Membership discount
-                  </span>
-
-                  <span className="font-semibold text-green-700">
-                    −{inr(membershipDiscount)}
-                  </span>
-                </div>
-              )}
-
-              {o.membershipApplied === false && membershipDiscount <= 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    Membership not applied
-                  </span>
-
-                  <span className="font-semibold">—</span>
-                </div>
-              )}
-
-              {membershipWalletPaid > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    Paid from membership wallet
-                  </span>
-
-                  <span className="font-semibold text-blue-700">
-                    {inr(membershipWalletPaid)}
-                  </span>
-                </div>
-              )}
-
-              {generalWalletPaid > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    Paid from wallet
-                  </span>
-
-                  <span className="font-semibold text-blue-700">
-                    {inr(generalWalletPaid)}
-                  </span>
-                </div>
-              )}
-
-              {pointsDiscount > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Paid via points</span>
-
-                  <span className="font-semibold">{inr(pointsDiscount)}</span>
+                  <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                    Saved separately from the record fields above — changing
+                    the status or items and saving will not move wallet
+                    balance.
+                  </p>
                 </div>
               )}
 
               {/*
-                The credit is only drawn when the order completes, so a
-                member with a live discount on a still-open order has
-                nothing paid from the wallet yet.
+                The membership pot has no action of its own — credit is drawn
+                when the record completes, not from this screen. It gets a
+                block for symmetry with the wallet so that picking it swaps
+                the panel rather than leaving whatever was there before.
               */}
-              {membershipDiscount > 0 &&
-                membershipWalletPaid <= 0 &&
-                o.status !== "completed" &&
-                o.status !== "cancelled" && (
-                  <p className="pt-1 text-xs text-muted-foreground">
-                    Membership credit is applied when this order is completed —
-                    up to {inr(finalBill)}, or whatever the member has left.
-                  </p>
-                )}
-
-              {walletOverpaid > 0 && (
-                <p className="pt-1 text-xs text-amber-700">
-                  {inr(walletPaid)} was deducted from the wallet against a bill
-                  of {inr(finalBill)}. The excess {inr(walletOverpaid)} has not
-                  been returned.
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">
-                Payment type
-              </div>
-
-              <select
-                value={draftPaymentType}
-                onChange={(e) => setDraftPaymentType(e.target.value)}
-                className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="">Not set</option>
-                <option value="UPI">UPI</option>
-                <option value="Cash">Cash</option>
-                <option value="Card">Card</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">
-                Amount paid (₹)
-              </div>
-
-              <Input
-                type="number"
-                min={0}
-                value={draftPaymentAmount}
-                onChange={(e) =>
-                  setDraftPaymentAmount(Number(e.target.value) || 0)
-                }
-              />
-            </div>
-
-            <div>
-              <div className="mb-1 text-xs text-muted-foreground">
-                Payment status
-              </div>
-
-              <select
-                value={draftPaymentStatus}
-                onChange={(e) => setDraftPaymentStatus(e.target.value)}
-                className="w-full rounded-md border bg-background px-2 py-2 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="unpaid">Unpaid</option>
-                <option value="pending">Pending</option>
-                <option value="paid">Paid</option>
-              </select>
-            </div>
-          </div>
-
-          {/*
-            One pot settles this record. Options outside the current
-            selection stay disabled until "Change payment method" is
-            pressed, and unavailable ones say why rather than just
-            greying out.
-
-            Saving the source is part of the normal record save — it moves
-            no money. Taking or returning wallet balance is a separate
-            action because it commits its own transaction, so a failed
-            save cannot leave a customer debited against an unsaved bill.
-          */}
-          <div className="mt-5 rounded-lg border border-dashed p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="font-semibold">Paid using</div>
-
-              {sourceLocked ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setSourceUnlocked(true)}
-                >
-                  Change payment method
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setSourceUnlocked(false)}
-                >
-                  Done
-                </Button>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              {sourceOptions.map((option) => {
-                const isActive = chosenSource === option.value;
-
-                /*
-                 * The current selection is never disabled, even when it
-                 * has become unavailable — greying out a checked option
-                 * reads as a broken control and leaves no way back. It is
-                 * simply not re-selectable, which is what the others are.
-                 */
-                const isDisabled =
-                  !isActive && (sourceLocked || !option.available);
-
-                const activeDetail =
-                  option.value === "membership" && canUseMembership
-                    ? `${inr(membershipWillDraw)} will be drawn from membership credit when this record is completed.`
-                    : option.value === "wallet"
-                      ? walletPaid > 0
-                        ? `${inr(walletPaid)} taken from the customer's wallet so far.`
-                        : option.detail
-                      : option.detail;
-
-                return (
-                  <label
-                    key={option.value}
-                    className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm ${
-                      isDisabled
-                        ? "cursor-not-allowed border-muted/40 bg-muted/20 opacity-60"
-                        : isActive
-                          ? "border-primary bg-primary/5"
-                          : "hover:border-primary/50"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentSource"
-                      value={option.value}
-                      checked={isActive}
-                      disabled={isDisabled}
-                      onChange={() => setDraftPaymentSource(option.value)}
-                      className="mt-0.5"
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium">{option.label}</div>
-
-                      <div className="mt-0.5 text-xs text-muted-foreground">
-                        {isActive
-                          ? activeDetail
-                          : (option.blockedReason ?? option.detail)}
-                      </div>
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
-
-            {!sourceLocked && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                {chosenSource === paymentSource
-                  ? "Pick a method, then save the record. Changing the method does not move money."
-                  : `Save the record to switch to ${sourceOptions.find((o) => o.value === chosenSource)?.label}. Changing the method does not move money.`}
-              </p>
-            )}
-          </div>
-
-          {walletEnabled &&
-            selectedOrder.customerId &&
-            o.status !== "cancelled" && (
-              <div className="mt-4 rounded-lg border border-dashed p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold">
-                    <Wallet className="h-4 w-4" />
-                    Customer wallet balance
-                  </div>
-
-                  <div className="text-sm text-muted-foreground">
-                    Balance{" "}
-                    <span className="font-semibold text-foreground">
-                      {inr(walletBalance ?? 0)}
-                    </span>
-                  </div>
-                </div>
-
-                {/*
-                  Only offered when the wallet is the selected source, or
-                  when there is already a general draw to hand back —
-                  returning money does not require the source to stay put.
-                */}
-                {paymentSource === "wallet" || generalWalletPaid > 0 ? (
-                  <>
-                    {paymentSource !== "wallet" && (
-                      <p className="mb-3 text-xs text-amber-700">
-                        {inr(generalWalletPaid)} is currently taken from this
-                        wallet. Return it before recording a different payment
-                        method.
-                      </p>
-                    )}
-
-                    {paymentSource === "wallet" && walletSpendable <= 0 && (
-                      <p className="mb-3 text-xs text-muted-foreground">
-                        {reservedForMembership > 0
-                          ? `Nothing is left for the wallet — ${inr(reservedForMembership)} of this bill is reserved for membership credit, which is applied first.`
-                          : "Nothing further is payable from the wallet on this record."}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap items-end gap-2">
-                      <div className="w-40">
-                        <div className="mb-1 text-xs text-muted-foreground">
-                          Amount (₹)
-                        </div>
-
-                        <Input
-                          type="number"
-                          min={0}
-                          step="1"
-                          placeholder={
-                            paymentSource === "wallet" && walletSpendable > 0
-                              ? String(Math.round(walletSpendable))
-                              : String(Math.round(generalWalletPaid))
-                          }
-                          value={walletAmount}
-                          onChange={(e) => setWalletAmount(e.target.value)}
-                          disabled={walletBusy}
-                        />
-                      </div>
-
-                      {paymentSource === "wallet" && walletSpendable > 0 && (
-                        <Button
-                          type="button"
-                          disabled={walletBusy}
-                          onClick={() => {
-                            const amount =
-                              Number(walletAmount) > 0
-                                ? Number(walletAmount)
-                                : walletSpendable;
-
-                            if (
-                              !window.confirm(
-                                `Take ${inr(amount)} from this customer's wallet balance?\n\n` +
-                                  `This moves real money and is recorded on the record's ledger.`,
-                              )
-                            ) {
-                              return;
-                            }
-
-                            moveWallet({ type: "debit", amount });
-                          }}
-                        >
-                          {walletBusy ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          ) : (
-                            <Wallet className="mr-2 h-4 w-4" />
-                          )}
-                          Take from wallet
-                        </Button>
-                      )}
-
-                      {generalWalletPaid > 0 && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={walletBusy}
-                          onClick={() => {
-                            const amount =
-                              Number(walletAmount) > 0
-                                ? Number(walletAmount)
-                                : generalWalletPaid;
-
-                            if (
-                              !window.confirm(
-                                `Return ${inr(amount)} to this customer's wallet balance?\n\n` +
-                                  `The membership portion is not included and stays with the membership.`,
-                              )
-                            ) {
-                              return;
-                            }
-
-                            moveWallet({ type: "credit", amount });
-                          }}
-                        >
-                          Return to wallet
-                        </Button>
-                      )}
+              {chosenSource === "membership" && (
+                <div className="mt-2 rounded-md border border-dashed p-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold">
+                      <Crown className="h-3.5 w-3.5" />
+                      Membership wallet
                     </div>
 
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      Saved separately from the record fields above — changing
-                      the status or items and saving will not move wallet
-                      balance.
+                    <div className="text-[11px] text-muted-foreground">
+                      Credit{" "}
+                      <span className="font-semibold text-foreground">
+                        {inr(membershipAvailable)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {canUseMembership ? (
+                    <p className="text-[10px] leading-snug text-muted-foreground">
+                      {inr(membershipWillDraw)} will be drawn from membership
+                      credit when this record is completed. Nothing to collect
+                      from the customer — this bill is already covered.
                     </p>
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Select “Customer wallet” above to take payment from this
-                    balance.
-                  </p>
-                )}
-              </div>
-            )}
-        </Card>
+                  ) : (
+                    <p className="text-[10px] leading-snug text-muted-foreground">
+                      Not a member on this record, so no membership credit
+                      applies. Save with Cash / UPI / Card to settle it
+                      externally.
+                    </p>
+                  )}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
 
-        {/* CLOSE */}
+        {/* ==============================================================
+            MOBILE ACTION BAR
+            The sticky header already carries Save on desktop; on a phone
+            it is hidden behind the icon, so the primary action is repeated
+            here against the bottom of the viewport.
+        ================================================================= */}
 
-        <div className="flex flex-wrap justify-center gap-2 pb-6">
-          <Button variant="outline" onClick={closeOrderDetails}>
-            <X className="mr-2 h-4 w-4" />
-            Back to {isSalon ? "appointments" : "orders"}
+        <div className="sticky bottom-0 z-30 flex items-center justify-end gap-1.5 rounded-lg border bg-background/95 p-1.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={closeOrderDetails}
+            className="h-8 flex-1 text-xs"
+          >
+            <X className="mr-1 h-3.5 w-3.5" />
+            Back
           </Button>
 
           <Button
+            type="button"
+            size="sm"
             onClick={saveOrderChanges}
             disabled={orderSaving}
-            className="bg-gradient-to-r from-orange-500 to-rose-500"
+            className="h-8 flex-1 bg-gradient-to-r from-orange-500 to-rose-500 text-xs"
           >
             {orderSaving ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Check className="mr-2 h-4 w-4" />
+              <Check className="mr-1 h-3.5 w-3.5" />
             )}
-
-            {orderSaving ? "Saving..." : "Save changes"}
+            {orderSaving
+              ? "Saving..."
+              : type === "booking"
+                ? "Save booking"
+                : "Save changes"}
           </Button>
         </div>
-
-        {/* HISTORY / ACTIVITY TIMELINE */}
-
-        <Card className="p-5">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <History className="h-4 w-4" />
-            Activity history
-          </h2>
-
-          {historyLoading ? (
-            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading history…
-            </div>
-          ) : historyEvents.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No activity recorded for this record yet.
-            </p>
-          ) : (
-            <ol className="relative ml-2 space-y-5 border-l border-border pl-5">
-              {historyEvents.map((event) => (
-                <li key={event.id} className="relative">
-                  <span
-                    className={[
-                      "absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-background",
-                      event.eventType === "created"
-                        ? "bg-primary"
-                        : event.eventType === "status_changed"
-                          ? "bg-emerald-500"
-                          : event.eventType === "payment_changed"
-                            ? "bg-amber-400"
-                            : "bg-muted-foreground/50",
-                    ].join(" ")}
-                  />
-
-                  <div className="text-sm font-medium">{event.summary}</div>
-
-                  <div className="text-xs text-muted-foreground">
-                    {event.changedByName || "System"}
-                    {event.changedByName ? " · " : " · "}
-                    {event.createdAt ? formatDateTime(event.createdAt) : ""}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
 
         {/* SEARCHABLE CATALOG PICKER (edit view) */}
 
@@ -3499,7 +4085,7 @@ export default function BusinessOrders() {
   }
 
   // ============================================================
-  // CALENDAR VIEW
+  // CALENDAR / LIST VIEW
   // ============================================================
 
   if (typeFilter === "calendar") {
@@ -3508,80 +4094,74 @@ export default function BusinessOrders() {
       : new Date();
 
     return (
-      <div>
-        {/* HEADER */}
+      <div className="space-y-2">
+        {/* COMPACT CALENDAR HEADER */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-lg font-bold tracking-tight">
+              {isSalon ? "Appointments" : "Bookings"}
+            </h1>
 
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
+            <Badge variant="secondary" className="shrink-0 text-[10px]">
+              {loading ? "…" : total}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={goToToday}
+              className="h-8 px-2.5 text-xs"
+            >
+              Today
+            </Button>
             <Button
               variant="outline"
               size="icon"
-              onClick={() => setTypeFilter("all")}
-              aria-label="Back to orders"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-
-            <div>
-              <h1 className="text-3xl font-bold">
-                {isSalon ? "Appointments Calendar" : "Bookings Calendar"}
-              </h1>
-
-              <p className="mt-1 text-sm text-muted-foreground">
-                View scheduled {isSalon ? "appointments" : "bookings"} and
-                identify overlapping time slots.
-              </p>
-            </div>
-          </div>
-
-          <Button variant="outline" onClick={goToToday}>
-            Today
-          </Button>
-        </div>
-
-        {/* MONTH CALENDAR */}
-
-        <Card className="overflow-hidden">
-          {/* MONTH HEADER */}
-
-          <div className="flex items-center justify-between border-b p-4">
-            <Button
-              variant="ghost"
-              size="icon"
               onClick={goToPreviousMonth}
               aria-label="Previous month"
+              className="h-8 w-8"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-4 w-4" />
             </Button>
-
-            <div className="text-lg font-bold">
+            <div className="min-w-[104px] text-center text-sm font-semibold">
               {formatMonthYear(calendarMonth)}
             </div>
-
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               onClick={goToNextMonth}
               aria-label="Next month"
+              className="h-8 w-8"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
+        </div>
 
-          {/* WEEK DAYS */}
+        {/* Same switcher the list uses, so the calendar can be left
+            without hunting for a back arrow. */}
+        <RecordTypeTabs
+          typeFilter={typeFilter}
+          onChange={setTypeFilter}
+          recordCaps={recordCaps}
+          orderLabel={orderLabel}
+          bookingLabel={bookingLabel}
+        />
 
+        {/* COMPACT MONTH GRID */}
+        <Card className="overflow-hidden">
           <div className="grid grid-cols-7 border-b bg-muted/30">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
               <div
                 key={day}
-                className="px-1 py-3 text-center text-xs font-semibold text-muted-foreground sm:text-sm"
+                className="border-r px-1 py-1 text-center text-[9px] font-semibold uppercase tracking-wide text-muted-foreground last:border-r-0 sm:text-[10px]"
               >
                 {day}
               </div>
             ))}
           </div>
-
-          {/* DAYS */}
 
           <div className="grid grid-cols-7">
             {calendarDays.map((date, index) => {
@@ -3589,20 +4169,17 @@ export default function BusinessOrders() {
                 return (
                   <div
                     key={`empty-${index}`}
-                    className="min-h-[76px] border-b border-r bg-muted/10 sm:min-h-[105px]"
+                    className="min-h-[44px] border-b border-r bg-muted/5 sm:min-h-[62px]"
                   />
                 );
               }
 
               const key = getDateKey(date);
               const records = calendarRecords[key] || [];
-
               const hasOverlap = records.some(
                 (record) => getOverlapCount(record, records) > 0,
               );
-
               const isSelected = selectedCalendarDate === key;
-
               const isToday = sameDay(date, new Date());
 
               return (
@@ -3611,17 +4188,15 @@ export default function BusinessOrders() {
                   type="button"
                   onClick={() => setSelectedCalendarDate(key)}
                   className={[
-                    "relative min-h-[76px] border-b border-r p-1.5 text-left transition sm:min-h-[105px] sm:p-2",
+                    "min-h-[44px] border-b border-r p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
                     "hover:bg-muted/50",
-                    isSelected
-                      ? "bg-primary/5 ring-2 ring-inset ring-primary"
-                      : "",
+                    isSelected ? "bg-primary/5 ring-2 ring-inset ring-primary" : "",
                   ].join(" ")}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-0.5">
                     <span
                       className={[
-                        "flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium",
+                        "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold",
                         isToday ? "bg-primary text-primary-foreground" : "",
                       ].join(" ")}
                     >
@@ -3629,38 +4204,36 @@ export default function BusinessOrders() {
                     </span>
 
                     {hasOverlap && (
-                      <span
-                        className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-100 text-orange-600 dark:bg-orange-950"
-                        title="Overlapping bookings"
-                      >
-                        <AlertTriangle className="h-3 w-3" />
-                      </span>
+                      <AlertTriangle className="h-2.5 w-2.5 shrink-0 text-orange-500" />
                     )}
                   </div>
 
                   {records.length > 0 && (
-                    <div className="mt-2 space-y-1">
-                      {records.slice(0, 3).map((record) => {
+                    <div className="mt-0.5 space-y-0.5">
+                      {records.slice(0, 2).map((record) => {
                         const overlap = getOverlapCount(record, records) > 0;
 
                         return (
                           <div
                             key={record.id}
                             className={[
-                              "truncate rounded px-1.5 py-1 text-[10px] font-medium sm:text-xs",
+                              "truncate rounded px-1 py-0.5 text-[9px] font-medium leading-tight",
                               overlap
                                 ? "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300"
                                 : "bg-primary/10 text-primary",
                             ].join(" ")}
                           >
                             {formatTime(record.scheduledAt)}
+                            {record.customer?.name
+                              ? ` · ${record.customer.name}`
+                              : ""}
                           </div>
                         );
                       })}
 
-                      {records.length > 3 && (
-                        <div className="px-1 text-[10px] text-muted-foreground sm:text-xs">
-                          +{records.length - 3} more
+                      {records.length > 2 && (
+                        <div className="px-1 text-[9px] text-muted-foreground">
+                          +{records.length - 2} more
                         </div>
                       )}
                     </div>
@@ -3671,67 +4244,52 @@ export default function BusinessOrders() {
           </div>
         </Card>
 
-        {/* LEGEND */}
+        {/* SELECTED DAY */}
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-primary" />
-            Scheduled
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
-            Overlapping
-          </div>
-        </div>
-
-        {/* SELECTED DATE */}
-
-        <Card className="mt-6 overflow-hidden">
-          <div className="border-b bg-muted/20 p-4">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-lg font-bold">
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold">
                   {formatCalendarDate(selectedDateObject)}
-                </h2>
+                </div>
 
-                <p className="text-sm text-muted-foreground">
+                <div className="text-[10px] text-muted-foreground">
                   {formatDayName(selectedDateObject)}
-                </p>
+                </div>
               </div>
+            </div>
 
-              <div className="flex items-center gap-2">
-                <Badge variant="outline">
-                  {selectedDayRecords.length}{" "}
-                  {selectedDayRecords.length === 1
-                    ? isSalon
-                      ? "appointment"
-                      : "booking"
-                    : isSalon
-                      ? "appointments"
-                      : "bookings"}
+            <div className="flex items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className="px-1.5 py-0 text-[10px]"
+              >
+                {selectedDayRecords.length}{" "}
+                {isSalon ? "appointment" : "booking"}
+                {selectedDayRecords.length === 1 ? "" : "s"}
+              </Badge>
+
+              {selectedDayOverlapRecords.length > 0 && (
+                <Badge className="bg-orange-100 px-1.5 py-0 text-[10px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
+                  <AlertTriangle className="mr-1 h-3 w-3" />
+                  {selectedDayOverlapRecords.length} overlap
                 </Badge>
-
-                {selectedDayOverlapRecords.length > 0 && (
-                  <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
-                    <AlertTriangle className="mr-1 h-3 w-3" />
-                    {selectedDayOverlapRecords.length} overlapping
-                  </Badge>
-                )}
-              </div>
+              )}
             </div>
           </div>
 
           {selectedDayRecords.length === 0 ? (
-            <div className="p-10 text-center">
-              <CalendarDays className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
+            <div className="px-4 py-6 text-center">
+              <CalendarDays className="mx-auto mb-1.5 h-6 w-6 text-muted-foreground/40" />
 
-              <p className="font-medium">
-                No {isSalon ? "appointments" : "bookings"} scheduled
+              <p className="text-xs font-medium">
+                No {isSalon ? "appointments" : "bookings"}
               </p>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                There are no scheduled records for this date.
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Nothing scheduled for this day.
               </p>
             </div>
           ) : (
@@ -3747,141 +4305,74 @@ export default function BusinessOrders() {
                     key={record.id}
                     type="button"
                     onClick={() => openOrder(record)}
-                    className="group w-full text-left"
+                    className="group w-full px-3 py-1.5 text-left transition hover:bg-muted/40"
                   >
                     <div
                       className={[
-                        "relative p-4 transition hover:bg-muted/40 sm:p-5",
+                        "grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[76px_minmax(0,1fr)_auto]",
                         hasOverlap
-                          ? "border-l-4 border-l-orange-500 bg-orange-50/40 dark:bg-orange-950/10"
-                          : "border-l-4 border-l-transparent",
+                          ? "border-l-2 border-l-orange-500 bg-orange-50/30 dark:bg-orange-950/10"
+                          : "border-l-2 border-l-transparent",
                       ].join(" ")}
                     >
-                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                        {/* TIME */}
-
-                        <div className="flex shrink-0 items-start gap-3 sm:w-32">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                            <Clock className="h-5 w-5" />
-                          </div>
-
-                          <div>
-                            <div className="font-bold">
-                              {formatTime(record.scheduledAt)}
-                            </div>
-
-                            <div className="text-xs text-muted-foreground">
-                              to {formatTime(end)}
-                            </div>
-                          </div>
+                      <div>
+                        <div className="text-xs font-bold tabular-nums">
+                          {formatTime(record.scheduledAt)}
                         </div>
 
-                        {/* DETAILS */}
+                        <div className="text-[10px] text-muted-foreground">
+                          to {formatTime(end)}
+                        </div>
+                      </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold">
-                              {customer.name || "Unknown customer"}
-                            </span>
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span className="truncate text-xs font-semibold">
+                            {customer.name || "Unknown customer"}
+                          </span>
 
-                            <Badge variant="outline">
-                              {getTypeLabel(record)}
-                            </Badge>
-
-                            <OrderStatusBadge status={record.status} />
-
-                            {record.invoiceId && (
-                              <Badge
-                                variant="outline"
-                                className="gap-1 text-muted-foreground"
-                                title="Invoice available in order details"
-                              >
-                                <Receipt className="h-3 w-3" />
-                                {record.invoiceNumber || "Invoice"}
-                              </Badge>
-                            )}
-
-                            {hasOverlap && (
-                              <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
-                                <AlertTriangle className="mr-1 h-3 w-3" />
-                                Overlapping
-                              </Badge>
-                            )}
-                          </div>
-
-                          <div className="mt-1 text-sm text-muted-foreground">
-                            {customer.phone || "No phone number"}
-                          </div>
-
-                          {record.assignedStaffId &&
-                            staffNameById(record.assignedStaffId) && (
-                              <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                                <UserCheck className="h-3 w-3" />
-                                {staffNameById(record.assignedStaffId)}
-                              </div>
-                            )}
-
-                          {Array.isArray(record.items) &&
-                            record.items.length > 0 && (
-                              <div className="mt-3 space-y-1">
-                                {record.items.slice(0, 2).map((item, index) => (
-                                  <div key={index} className="text-sm">
-                                    {item.qty || 1} × {item.name}
-                                  </div>
-                                ))}
-
-                                {record.items.length > 2 && (
-                                  <div className="text-xs text-muted-foreground">
-                                    +{record.items.length - 2} more
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                          <OrderStatusBadge
+                            status={record.status}
+                            className="px-1.5 py-0 text-[10px]"
+                          />
 
                           {hasOverlap && (
-                            <div className="mt-3 rounded-lg border border-orange-200 bg-orange-100/70 px-3 py-2 text-xs text-orange-800 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300">
-                              <div className="font-semibold">
-                                Conflicts with{" "}
-                                {overlaps.length === 1
-                                  ? "another"
-                                  : `${overlaps.length} other`}{" "}
-                                {isSalon ? "appointment" : "booking"}
-                                {overlaps.length > 1 ? "s" : ""}
-                              </div>
-
-                              <div className="mt-1">
-                                {overlaps
-                                  .sort(
-                                    (a, b) =>
-                                      new Date(a.scheduledAt) -
-                                      new Date(b.scheduledAt),
-                                  )
-                                  .map(
-                                    (overlap) =>
-                                      `${formatTime(overlap.scheduledAt)} · ${
-                                        overlap.customer?.name ||
-                                        "Unknown customer"
-                                      }`,
-                                  )
-                                  .join("  •  ")}
-                              </div>
-                            </div>
+                            <Badge className="bg-orange-100 px-1.5 py-0 text-[9px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
+                              Overlap
+                            </Badge>
                           )}
                         </div>
 
-                        {/* TOTAL */}
+                        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-muted-foreground">
+                          <span className="truncate">
+                            {customer.phone || "No phone"}
+                          </span>
 
-                        <div className="flex shrink-0 items-center justify-between gap-4 sm:block sm:text-right">
-                          <div className="text-xs text-muted-foreground">
-                            {getDurationMinutes(record)} min
-                          </div>
+                          {record.assignedStaffId &&
+                            staffNameById(record.assignedStaffId) && (
+                              <span className="inline-flex items-center gap-0.5">
+                                <UserCheck className="h-2.5 w-2.5" />
+                                {staffNameById(record.assignedStaffId)}
+                              </span>
+                            )}
 
-                          <div className="mt-1 text-lg font-bold">
-                            {inr(record.total)}
-                          </div>
+                          {Array.isArray(record.items) && record.items.length && (
+                            <span>
+                              {record.items.length} item
+                              {record.items.length === 1 ? "" : "s"}
+                            </span>
+                          )}
 
-                          <ChevronRight className="ml-auto mt-1 hidden h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 sm:block" />
+                          <span>{getDurationMinutes(record)} min</span>
                         </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 text-right">
+                        <div className="text-sm font-bold tabular-nums">
+                          {inr(record.total)}
+                        </div>
+
+                        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                       </div>
                     </div>
                   </button>
@@ -3899,12 +4390,11 @@ export default function BusinessOrders() {
   // ============================================================
 
   return (
-    <div>
-      {/* HEADER */}
-
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">
+    <div className="space-y-2">
+      {/* COMPACT HEADER */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-lg font-bold tracking-tight sm:text-xl">
             {recordCaps.hasOrders && recordCaps.hasBookings
               ? "Orders & Appointments"
               : recordCaps.isService
@@ -3912,116 +4402,140 @@ export default function BusinessOrders() {
                 : "Orders"}
           </h1>
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage all customer orders and appointments
-          </p>
+          <Badge
+            variant="secondary"
+            className="shrink-0 text-[10px] font-medium"
+          >
+            {loading ? "…" : total}{" "}
+            {total === 1
+              ? isSalon
+                ? "appointment"
+                : "record"
+              : isSalon
+                ? "appointments"
+                : "records"}
+          </Badge>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
+            size="icon"
             onClick={() => loadOrders(false)}
             disabled={refreshing}
+            aria-label="Refresh"
+            className="h-8 w-8"
           >
             <RefreshCw
-              className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
             />
-            {refreshing ? "Refreshing..." : "Refresh"}
           </Button>
 
           <Button
             type="button"
+            size="sm"
             onClick={openCreateDialog}
-            className="bg-gradient-to-r from-orange-500 to-rose-500"
+            className="h-8 bg-gradient-to-r from-orange-500 to-rose-500 text-xs"
           >
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="mr-1 h-3.5 w-3.5" />
             {recordCaps.isService ? "New appointment" : "New order"}
           </Button>
         </div>
       </div>
 
-      {/* RECORD TYPE — the primary switch between the record sets, so it
-          sits on its own row above everything else. */}
+      {/* SEGMENTED VIEW TABS */}
+      <RecordTypeTabs
+        typeFilter={typeFilter}
+        onChange={setTypeFilter}
+        recordCaps={recordCaps}
+        orderLabel={orderLabel}
+        bookingLabel={bookingLabel}
+      />
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {recordCaps.hasOrders && recordCaps.hasBookings && (
-          <Button
-            type="button"
-            size="sm"
-            variant={typeFilter === "all" ? "default" : "outline"}
-            onClick={() => setTypeFilter("all")}
+      {/* COMPACT FILTER TOOLBAR */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-background p-1.5">
+        <div className="relative min-w-[160px] flex-1">
+          <Input
+            value={searchTerm}
+            onChange={(e) =>
+              applyFilters({
+                search: e.target.value || undefined,
+                page: undefined,
+              })
+            }
+            placeholder="Search name, phone or order ID…"
+            aria-label="Search by customer name, phone or order ID"
+            className="h-8 pl-7 text-xs"
+          />
+
+          <Search className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+        </div>
+
+        <Select
+          value={activePreset}
+          onValueChange={(value) => {
+            if (value === "custom") {
+              // Opens the More Filters popover, which owns the picker.
+              setRangeOpen(true);
+              setRangeDraft({
+                from: dateFrom ? new Date(dateFrom) : undefined,
+                to: dateTo ? new Date(dateTo) : undefined,
+              });
+            } else {
+              setDatePreset(value);
+            }
+          }}
+        >
+          <SelectTrigger
+            className="h-8 w-[124px] shrink-0 text-xs"
+            aria-label="Date range"
           >
-            All
-          </Button>
-        )}
+            <SelectValue />
+          </SelectTrigger>
 
-        {recordCaps.hasOrders && (
-          <Button
-            type="button"
-            size="sm"
-            variant={typeFilter === "order" ? "default" : "outline"}
-            onClick={() => setTypeFilter("order")}
+          <SelectContent>
+            {DATE_PRESETS.map((preset) => (
+              <SelectItem key={preset.key} value={preset.key}>
+                {preset.label}
+              </SelectItem>
+            ))}
+            <SelectItem value="custom">Custom range</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={statusFilter || "all"}
+          onValueChange={(value) => setStatusFilter(value === "all" ? null : value)}
+        >
+          <SelectTrigger
+            className="h-8 w-[112px] shrink-0 text-xs"
+            aria-label="Status"
           >
-            <ShoppingBag className="mr-2 h-4 w-4" />
-            {orderLabel}
-          </Button>
-        )}
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
 
-        {recordCaps.hasBookings && (
-          <Button
-            type="button"
-            size="sm"
-            variant={typeFilter === "booking" ? "default" : "outline"}
-            onClick={() => setTypeFilter("booking")}
-          >
-            <CalendarDays className="mr-2 h-4 w-4" />
-            {bookingLabel}
-          </Button>
-        )}
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            {ORDER_STATUS_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        {recordCaps.hasBookings && (
-          <Button
-            type="button"
-            size="sm"
-            variant={typeFilter === "calendar" ? "default" : "outline"}
-            onClick={() => setTypeFilter("calendar")}
-          >
-            <CalendarDays className="mr-2 h-4 w-4" />
-            Calendar
-          </Button>
-        )}
-      </div>
-
-      {/* FILTERS — one line: date window, then status.
-          Date + status are applied by the API, so the list stays small no
-          matter how many orders the tenant has accumulated. */}
-
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        {/* DATE PRESETS */}
-
-        {DATE_PRESETS.map((preset) => (
-          <Button
-            key={preset.key}
-            type="button"
-            size="sm"
-            className="h-9"
-            variant={activePreset === preset.key ? "default" : "outline"}
-            onClick={() => setDatePreset(preset.key)}
-          >
-            {preset.label}
-          </Button>
-        ))}
-
-        {/* CUSTOM DATE RANGE — always visible, otherwise there would be no
-            way to *create* a custom range in the first place. */}
-
+        {/*
+          Custom range and page size live in here rather than as permanent
+          toolbar controls, so the bar stays one row tall. `rangeOpen` is
+          the same state the "Custom range" item in the Date dropdown sets,
+          so both entries point at one popover.
+        */}
         <Popover
           open={rangeOpen}
           onOpenChange={(open) => {
             setRangeOpen(open);
 
-            // Seed the draft from the live range each time it opens.
             if (open) {
               setRangeDraft({
                 from: dateFrom ? new Date(dateFrom) : undefined,
@@ -4034,109 +4548,101 @@ export default function BusinessOrders() {
             <Button
               type="button"
               size="sm"
-              className="h-9"
               variant={activePreset === "custom" ? "default" : "outline"}
+              className="h-8 shrink-0 px-2 text-xs"
             >
-              <CalendarDays className="mr-2 h-4 w-4" />
-              {activePreset === "custom"
-                ? describeDateRange(dateFrom, dateTo)
-                : "Custom"}
+              <ChevronDown className="mr-1 h-3.5 w-3.5" />
+              More filters
             </Button>
           </PopoverTrigger>
 
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="range"
-              numberOfMonths={2}
-              selected={rangeDraft}
-              onSelect={(range) => {
-                // react-day-picker reports `to` as the start of the
-                // selected day; the API wants the exclusive next
-                // midnight, so normalise on commit.
-                setRangeDraft(range || {});
+          <PopoverContent align="end" className="w-[290px] space-y-2 p-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Custom date range
+            </div>
 
-                if (range?.from && range?.to) {
-                  setDateRange(
-                    dayStartIso(range.from),
-                    dayAfterEndIso(range.to),
-                  );
-                }
-              }}
-              initialFocus
-            />
+            <p className="text-[11px] text-muted-foreground">
+              {describeDateRange(dateFrom, dateTo)}
+            </p>
+
+            <div className="-mx-1">
+              <Calendar
+                mode="range"
+                numberOfMonths={1}
+                selected={rangeDraft}
+                onSelect={(range) => {
+                  setRangeDraft(range || {});
+
+                  if (range?.from && range?.to) {
+                    setDateRange(
+                      dayStartIso(range.from),
+                      dayAfterEndIso(range.to),
+                    );
+                  }
+                }}
+                initialFocus
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t pt-2">
+              <span className="text-[11px] text-muted-foreground">
+                Rows per page
+              </span>
+
+              <Select value={String(pageSize)} onValueChange={setPageSize}>
+                <SelectTrigger className="h-7 w-[92px] text-[11px]">
+                  <SelectValue />
+                </SelectTrigger>
+
+                <SelectContent>
+                  {[10, 25, 50, 100].map((size) => (
+                    <SelectItem key={size} value={String(size)}>
+                      {size} / page
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </PopoverContent>
         </Popover>
-
-        {/* STATUS */}
-
-        <Select
-          value={statusFilter || "all"}
-          onValueChange={(value) =>
-            setStatusFilter(value === "all" ? null : value)
-          }
-        >
-          <SelectTrigger className="h-9 w-[140px]">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-
-            {ORDER_STATUS_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
 
         {hasActiveFilters && (
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="h-9"
             onClick={clearFilters}
+            className="h-8 shrink-0 px-2 text-xs"
           >
             Clear
           </Button>
         )}
-
-        <span className="ml-auto whitespace-nowrap text-sm text-muted-foreground">
-          {loading
-            ? "Loading…"
-            : `${total} ${total === 1 ? "record" : "records"}`}
-        </span>
       </div>
 
-      {/* EMPTY */}
-
+      {/* LIST */}
       {filteredOrders.length === 0 ? (
         subscription?.isFreePlan && total === 0 && !hasActiveFilters ? (
-          <Card className="p-8 text-center">
-            <Crown className="mx-auto mb-3 h-6 w-6 text-primary" />
-
-            <p className="font-medium text-foreground">
+          <Card className="p-6 text-center">
+            <Crown className="mx-auto mb-2 h-6 w-6 text-primary" />
+            <p className="text-sm font-medium text-foreground">
               Upgrade your plan to get bookings from customers.
             </p>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Online bookings will then appear right here, in your Orders &
-              Appointments page.
+            <p className="mt-1 text-xs text-muted-foreground">
+              Online bookings will then appear here.
             </p>
-
             <Link href="/business/subscription">
-              <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
-                <Crown className="mr-2 h-4 w-4" />
-                Upgrade your plan
+              <Button
+                size="sm"
+                className="mt-4 h-8 bg-gradient-to-r from-orange-500 to-rose-500"
+              >
+                <Crown className="mr-1.5 h-3.5 w-3.5" />
+                Upgrade plan
               </Button>
             </Link>
           </Card>
         ) : (
-          /* An empty *result* is not the same as an empty account — the
-             filters are simply excluding everything right now. */
-          <Card className="p-8 text-center">
-            <p className="font-medium text-foreground">
+          <Card className="p-6 text-center">
+            <p className="text-sm font-medium text-foreground">
               No{" "}
               {statusFilter
                 ? `${statusFilter.charAt(0).toUpperCase()}${statusFilter.slice(1)} `
@@ -4147,18 +4653,17 @@ export default function BusinessOrders() {
                   ? orderLabel.toLowerCase()
                   : "records"}
             </p>
-
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Nothing matches{" "}
               {describeDateRange(dateFrom, dateTo).toLowerCase()}
               {statusFilter ? ` with status ${statusFilter}` : ""}.
             </p>
-
             {hasActiveFilters && (
               <Button
                 type="button"
                 variant="outline"
-                className="mt-5"
+                size="sm"
+                className="mt-3 h-8"
                 onClick={clearFilters}
               >
                 Clear filters
@@ -4167,165 +4672,210 @@ export default function BusinessOrders() {
           </Card>
         )
       ) : (
-        <div className="space-y-3">
-          {filteredOrders.map((o) => {
-            const type = getRecordType(o);
-            const customer = o.customer || {};
+        <Card className="overflow-hidden">
+          {/* TABLE HEADER — desktop only */}
+          <div className="hidden grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 border-b bg-muted/30 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
+            <span>Order / customer</span>
+            <span>Schedule</span>
+            <span className="text-center">Items</span>
+            <span>Payment</span>
+            <span>Status</span>
+            <span className="text-right">Total</span>
+          </div>
 
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => openOrder(o)}
-                className="w-full text-left"
-              >
-                <Card className="cursor-pointer p-5 transition hover:border-primary/40 hover:shadow-md">
-                  {/* TOP */}
+          <div className="divide-y">
+            {filteredOrders.map((o) => {
+              const type = getRecordType(o);
+              const customer = o.customer || {};
 
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="font-bold">
+              const itemCount = Array.isArray(o.items)
+                ? o.items.reduce((sum, item) => sum + Number(item?.qty || 1), 0)
+                : 0;
+
+              const staffName =
+                o.assignedStaffId && staffNameById(o.assignedStaffId)
+                  ? staffNameById(o.assignedStaffId)
+                  : null;
+
+              const hasOverlap =
+                type === "booking" &&
+                Boolean(o.scheduledAt) &&
+                getOverlapCount(
+                  o,
+                  bookingRecords.filter((record) =>
+                    sameDay(record.scheduledAt, o.scheduledAt),
+                  ),
+                ) > 0;
+
+              // Bookings lead with their slot; orders fall back to when
+              // the record was raised.
+              const rowTime = o.scheduledAt || o.createdAt;
+
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => openOrder(o)}
+                  className="group block w-full text-left transition hover:bg-muted/40"
+                >
+                  {/* DESKTOP — one dense row */}
+                  <div className="hidden min-h-[68px] grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 px-3 py-2 lg:grid">
+                    {/* ID + CUSTOMER */}
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                         #{String(o.id).slice(0, 8).toUpperCase()}
-                      </div>
-
-                      <div className="mt-1 text-sm">
-                        {customer.name || "Unknown customer"}
-                      </div>
-
-                      <div className="text-xs text-muted-foreground">
-                        {customer.phone || "No phone number"}
-                      </div>
-
-                      {o.assignedStaffId &&
-                        staffNameById(o.assignedStaffId) && (
-                          <div className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                            <UserCheck className="h-3 w-3" />
-                            {staffNameById(o.assignedStaffId)}
-                          </div>
-                        )}
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      {/* Non-interactive: the whole card is already a
-                          button, so the link itself lives in the detail
-                          view. This just flags that an invoice exists. */}
-                      {o.invoiceId && (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 text-muted-foreground"
-                          title="Invoice available in order details"
-                        >
-                          <Receipt className="h-3 w-3" />
-                          {o.invoiceNumber || "Invoice"}
-                        </Badge>
-                      )}
-
-                      <Badge variant="outline">{getTypeLabel(o)}</Badge>
-
-                      <OrderStatusBadge status={o.status} />
-
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </div>
-
-                  {/* DATE */}
-
-                  <div className="mt-3 text-xs text-muted-foreground">
-                    {o.createdAt
-                      ? formatDateTime(o.createdAt)
-                      : "Date unavailable"}
-                  </div>
-
-                  {/* BOOKING */}
-
-                  {o.scheduledAt && (
-                    <div className="mt-3 flex items-center gap-2 text-sm">
-                      <CalendarDays className="h-4 w-4 text-muted-foreground" />
-
-                      <span>{formatDateTime(o.scheduledAt)}</span>
-
-                      <span className="text-muted-foreground">
-                        · {getDurationMinutes(o)} min
                       </span>
 
-                      {getOverlapCount(
-                        o,
-                        bookingRecords.filter((record) =>
-                          sameDay(record.scheduledAt, o.scheduledAt),
-                        ),
-                      ) > 0 && (
-                        <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
-                          <AlertTriangle className="mr-1 h-3 w-3" />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold leading-tight">
+                          {customer.name || "Unknown customer"}
+                        </div>
+
+                        <div className="truncate text-[10px] leading-tight text-muted-foreground">
+                          {customer.phone || "No phone"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SCHEDULE */}
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold leading-tight tabular-nums">
+                        {rowTime ? formatRowTime(rowTime) : "—"}
+                      </div>
+
+                      <div className="truncate text-[10px] leading-tight text-muted-foreground">
+                        {rowTime ? formatRowDate(rowTime) : "No date"}
+                        {o.scheduledAt ? ` · ${getDurationMinutes(o)}m` : ""}
+                      </div>
+                    </div>
+
+                    {/* ITEM COUNT */}
+                    <div className="text-center text-xs tabular-nums text-muted-foreground">
+                      {itemCount > 0 ? itemCount : "—"}
+                    </div>
+
+                    {/* PAYMENT STATE */}
+                    <PaymentStateChip order={o} />
+
+                    {/* STATUS */}
+                    <div className="flex min-w-0 flex-col items-start gap-0.5">
+                      <OrderStatusBadge
+                        status={o.status}
+                        className="max-w-full truncate px-1.5 py-0 text-[10px]"
+                      />
+
+                      <div className="flex min-w-0 items-center gap-1 text-[9px] text-muted-foreground">
+                        <span className="truncate">
+                          {type === "booking" ? bookingLabel : orderLabel}
+                        </span>
+
+                        {staffName && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex min-w-0 items-center gap-0.5">
+                              <UserCheck className="h-2.5 w-2.5 shrink-0" />
+                              <span className="truncate">{staffName}</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {o.invoiceId && (
+                        <span className="inline-flex items-center gap-0.5 text-[9px] text-muted-foreground">
+                          <Receipt className="h-2.5 w-2.5" />
+                          {o.invoiceNumber || "Invoice"}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* TOTAL */}
+                    <div className="flex items-center justify-end gap-1">
+                      <span className="text-sm font-bold tabular-nums">
+                        {inr(o.total)}
+                      </span>
+
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                  </div>
+
+                  {/* MOBILE — two compact lines */}
+                  <div className="space-y-1 px-3 py-2 lg:hidden">
+                    <div className="flex items-center gap-2">
+                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        #{String(o.id).slice(0, 8).toUpperCase()}
+                      </span>
+
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                        {customer.name || "Unknown customer"}
+                      </span>
+
+                      <span className="shrink-0 text-sm font-bold tabular-nums">
+                        {inr(o.total)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-muted-foreground">
+                      {rowTime && (
+                        <span className="tabular-nums">
+                          {formatRowTime(rowTime)} · {formatRowDate(rowTime)}
+                        </span>
+                      )}
+
+                      <span>{customer.phone || "No phone"}</span>
+
+                      {itemCount > 0 && (
+                        <span>
+                          {itemCount} item{itemCount === 1 ? "" : "s"}
+                        </span>
+                      )}
+
+                      {staffName && (
+                        <span className="inline-flex items-center gap-0.5">
+                          <UserCheck className="h-2.5 w-2.5" />
+                          {staffName}
+                        </span>
+                      )}
+
+                      {hasOverlap && (
+                        <Badge className="bg-orange-100 px-1.5 py-0 text-[9px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
+                          <AlertTriangle className="mr-1 h-2.5 w-2.5" />
                           Overlap
                         </Badge>
                       )}
+
+                      {o.invoiceId && (
+                        <span className="inline-flex items-center gap-0.5">
+                          <Receipt className="h-2.5 w-2.5" />
+                          {o.invoiceNumber || "Invoice"}
+                        </span>
+                      )}
+
+                      <OrderStatusBadge
+                        status={o.status}
+                        className="px-1.5 py-0 text-[9px]"
+                      />
+
+                      <PaymentStateChip order={o} />
                     </div>
-                  )}
-
-                  {/* ITEMS */}
-
-                  <div className="mt-3 border-t pt-3">
-                    {Array.isArray(o.items) &&
-                      o.items.slice(0, 3).map((item, index) => (
-                        <div
-                          key={index}
-                          className="flex justify-between py-1 text-sm"
-                        >
-                          <span className="truncate pr-4">
-                            {item.qty || 1} × {item.name}
-                          </span>
-
-                          <span className="whitespace-nowrap font-medium">
-                            {inr(getItemTotal(item))}
-                          </span>
-                        </div>
-                      ))}
-
-                    {Array.isArray(o.items) && o.items.length > 3 && (
-                      <div className="pt-1 text-xs text-muted-foreground">
-                        + {o.items.length - 3} more item
-                        {o.items.length - 3 === 1 ? "" : "s"}
-                      </div>
-                    )}
                   </div>
-
-                  {/* BOTTOM */}
-
-                  <div className="mt-4 flex items-center justify-between border-t pt-3">
-                    <div className="text-xs capitalize text-muted-foreground">
-                      {o.mode
-                        ? o.mode.replace(/_/g, " ")
-                        : type === "booking"
-                          ? "Booking"
-                          : "Order"}
-                    </div>
-
-                    <div className="text-lg font-bold">{inr(o.total)}</div>
-                  </div>
-                </Card>
-              </button>
-            );
-          })}
-        </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
       )}
 
-      {/* PAGINATION
-          Hidden in calendar view: that view fetches a wide window of
-          bookings to fill the month grid, so a page number would be
-          meaningless. */}
-
+      {/* PAGINATION */}
       {!isCalendarView && totalPages > 1 && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <span>
               Page {page} of {totalPages}
             </span>
-
             <Select value={String(pageSize)} onValueChange={setPageSize}>
-              <SelectTrigger className="h-8 w-[104px]">
+              <SelectTrigger className="h-7 w-[92px] text-[11px]">
                 <SelectValue />
               </SelectTrigger>
-
               <SelectContent>
                 {[10, 25, 50, 100].map((size) => (
                   <SelectItem key={size} value={String(size)}>
@@ -4335,28 +4885,28 @@ export default function BusinessOrders() {
               </SelectContent>
             </Select>
           </div>
-
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="h-7 px-2 text-xs"
               disabled={page <= 1 || loading}
               onClick={() => setPage(page - 1)}
             >
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              Previous
+              <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+              Prev
             </Button>
-
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="h-7 px-2 text-xs"
               disabled={page >= totalPages || loading}
               onClick={() => setPage(page + 1)}
             >
               Next
-              <ChevronRight className="ml-1 h-4 w-4" />
+              <ChevronRight className="ml-1 h-3.5 w-3.5" />
             </Button>
           </div>
         </div>
