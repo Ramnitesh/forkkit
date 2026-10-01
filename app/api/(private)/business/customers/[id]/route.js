@@ -19,6 +19,16 @@ export async function GET(request, { params }) {
 
     const { id } = await params;
 
+    /*
+     * Membership dates are stored as ISO text, so a lexicographic
+     * comparison is a correct timestamp comparison — same convention
+     * expireStaleMemberships() uses in lib/membership.js. A membership
+     * can still read status = 'active' after its expiry passes (the
+     * sweep only runs on membership reads), so both the header badge
+     * and the per-membership status are checked against this.
+     */
+    const now = new Date().toISOString();
+
     const { rows: customerRows } = await db.query(
       `
         SELECT
@@ -30,7 +40,9 @@ export async function GET(request, { params }) {
         LEFT JOIN LATERAL (
           SELECT m."planId", m."expiresAt"
           FROM customer_memberships m
-          WHERE m."customerId" = c.id AND m.status = 'active'
+          WHERE m."customerId" = c.id
+            AND m.status = 'active'
+            AND (m."expiresAt" IS NULL OR m."expiresAt" > $3)
           ORDER BY m."createdAt" DESC
           LIMIT 1
         ) cm ON true
@@ -38,7 +50,7 @@ export async function GET(request, { params }) {
         WHERE c.id = $1 AND c."tenantId" = $2
         LIMIT 1
       `,
-      [id, user.tenantId],
+      [id, user.tenantId, now],
     );
 
     const customer = customerRows[0];
@@ -68,16 +80,29 @@ export async function GET(request, { params }) {
       ),
       db.query(
         `
-          SELECT m.id, m.status, m."pricePaid", m."paymentType",
-                 m."startedAt", m."expiresAt",
-                 p.name AS "planName"
+          SELECT
+            m.id, m."planId", m."sharedRunId",
+            m.status, m."pricePaid", m."amountPaid", m."paymentType",
+            m."startedAt", m."expiresAt",
+            m."usesCount", m."discountReceived", m."discountSaved",
+            m."walletUsed", m."totalSpend",
+            (m."pricePaid" - m."discountReceived") AS "remaining",
+            p.name AS "planName", p."discountPercent",
+            p."maxUsesPerMembership", p."walletCredit",
+            g.name AS "groupName",
+            CASE
+              WHEN m.status <> 'active' THEN m.status
+              WHEN m."expiresAt" IS NOT NULL AND m."expiresAt" <= $2 THEN 'expired'
+              ELSE m.status
+            END AS "effectiveStatus"
           FROM customer_memberships m
           JOIN membership_plans p ON p.id = m."planId"
+          LEFT JOIN membership_groups g ON g.id = m."groupId"
           WHERE m."customerId" = $1
-          ORDER BY m."createdAt" DESC
+          ORDER BY (m.status = 'active') DESC, m."createdAt" DESC
           LIMIT 25
         `,
-        [id],
+        [id, now],
       ),
     ]);
 

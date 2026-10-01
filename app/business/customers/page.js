@@ -11,6 +11,9 @@ import {
   Wallet,
   ShoppingBag,
   UserRound,
+  BadgeCheck,
+  XCircle,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { canAccess } from "@/lib/permissions";
+import { useTenantStore } from "@/lib/tenant-store";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -35,6 +40,26 @@ const SOURCE_LABELS = {
   walkin: "Added",
 };
 
+/* Mirrors the badges on /business/membership so a member reads the same
+   way on both pages. */
+const MEMBERSHIP_STATUS_STYLES = {
+  active: "bg-green-100 text-green-700",
+  expired: "bg-neutral-100 text-neutral-500",
+  cancelled: "bg-red-100 text-red-700",
+};
+
+const PAYMENT_TYPE_LABELS = {
+  manual: "Manual",
+  wallet: "Wallet",
+};
+
+const TILE = "rounded-lg bg-neutral-50 px-2.5 py-2";
+
+/* Wallets are already paid in cash at the counter, so a renewal on
+   "wallet" would double-charge the balance for a plan the customer is
+   renewing rather than buying again. */
+const RENEW_PAYMENT_TYPE = "manual";
+
 function formatDate(value) {
   if (!value) return "—";
 
@@ -49,6 +74,19 @@ function formatDate(value) {
   });
 }
 
+/** Percent used, clamped to 0-100, for the credit bar. */
+function usedPercent(used, total) {
+  const totalValue = Number(total || 0);
+
+  if (totalValue <= 0) return 0;
+
+  return Math.max(0, Math.min(100, (Number(used || 0) / totalValue) * 100));
+}
+
+function membershipStatus(membership) {
+  return membership.effectiveStatus || membership.status || "active";
+}
+
 export default function BusinessCustomersPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +99,49 @@ export default function BusinessCustomersPage() {
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", email: "", phone: "" });
   const [saving, setSaving] = useState(false);
+
+  /* Membership management inside the detail dialog */
+  const [membershipBusy, setMembershipBusy] = useState("");
+  const [topup, setTopup] = useState(null);
+  const [topupAmount, setTopupAmount] = useState("");
+  const [topupPayment, setTopupPayment] = useState(RENEW_PAYMENT_TYPE);
+
+  /*
+   * Membership actions POST to /api/business/membership, which gates on
+   * the "membership" module. Read the module list off the tenant the
+   * business layout already stored, and load this user's grants so a
+   * read-only staff member never sees buttons that would 403.
+   */
+  const enabledModules = useTenantStore((state) =>
+    Array.isArray(state.tenant?.enabledModules)
+      ? state.tenant.enabledModules
+      : [],
+  );
+  const [membershipPermissions, setMembershipPermissions] = useState(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem("indocia-token");
+
+    fetch("/api/business/me", { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!payload?.user) return;
+
+        setMembershipPermissions(
+          Array.isArray(payload.user.permissions)
+            ? payload.user.permissions
+            : [],
+        );
+      })
+      .catch(() => {
+        setMembershipPermissions([]);
+      });
+  }, []);
+
+  const hasMembershipModule = enabledModules.includes("membership");
+  const canManageMembership =
+    canAccess(membershipPermissions, "membership", "edit") &&
+    hasMembershipModule;
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -212,6 +293,119 @@ export default function BusinessCustomersPage() {
     }
   }
 
+  /**
+   * Membership mutations go through the membership endpoint so the
+   * engine (renew, cancel, top-up) stays the single place that touches
+   * balances. Refresh both the open dialog and the list afterwards —
+   * a renew changes the header badge and the row.
+   */
+  async function membershipPost(body, successMessage) {
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch("/api/business/membership", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Action failed");
+
+      toast.success(successMessage);
+
+      if (detail?.customer?.id) await openDetail(detail.customer.id);
+
+      load();
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
+
+  async function renewMembership(membership) {
+    if (
+      !confirm(
+        `Renew ${membership.planName} for ${
+          detail.customer.name || detail.customer.phone
+        }? ${inr(
+          membership.pricePaid,
+        )} will be recorded against the membership.`,
+      )
+    ) {
+      return;
+    }
+
+    setMembershipBusy(membership.id);
+
+    await membershipPost(
+      {
+        action: "enroll",
+        planId: membership.planId,
+        customerIds: [detail.customer.id],
+        paymentType: RENEW_PAYMENT_TYPE,
+      },
+      "Membership renewed",
+    );
+
+    setMembershipBusy("");
+  }
+
+  async function cancelMembership(membership) {
+    if (
+      !confirm(
+        `Cancel ${membership.planName}? Any unused membership credit is lost.`,
+      )
+    ) {
+      return;
+    }
+
+    setMembershipBusy(membership.id);
+
+    await membershipPost(
+      { action: "cancel", membershipId: membership.id },
+      "Membership cancelled",
+    );
+
+    setMembershipBusy("");
+  }
+
+  function openTopup(membership) {
+    setTopup(membership);
+    setTopupAmount("");
+    setTopupPayment(RENEW_PAYMENT_TYPE);
+  }
+
+  async function saveTopup(event) {
+    event.preventDefault();
+
+    const amount = Math.max(0, Number(topupAmount || 0));
+
+    if (!topup || amount <= 0) {
+      toast.error("Enter an amount");
+
+      return;
+    }
+
+    setMembershipBusy(topup.id);
+
+    await membershipPost(
+      {
+        action: "add-contribution",
+        membershipId: topup.id,
+        amount,
+        paymentType: topupPayment,
+      },
+      "Contribution added",
+    );
+
+    setMembershipBusy("");
+    setTopup(null);
+  }
+
   async function addCustomer(event) {
     event.preventDefault();
 
@@ -343,6 +537,11 @@ export default function BusinessCustomersPage() {
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                       <Crown className="h-3 w-3" />
                       {customer.membershipName}
+                      {customer.membershipExpiresAt && (
+                        <span className="font-medium opacity-70">
+                          till {formatDate(customer.membershipExpiresAt)}
+                        </span>
+                      )}
                     </span>
                   )}
                 </div>
@@ -606,23 +805,179 @@ export default function BusinessCustomersPage() {
               <Crown className="h-4 w-4" /> Memberships
             </h3>
             {detail.memberships.length ? (
-              <div className="mt-2 space-y-2">
-                {detail.memberships.map((membership) => (
-                  <div
-                    key={membership.id}
-                    className="flex items-center justify-between rounded-xl border p-3 text-sm"
-                  >
-                    <span className="font-semibold">
-                      {membership.planName}
-                      <span className="ml-2 text-xs capitalize text-muted-foreground">
-                        {membership.status}
-                      </span>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      till {formatDate(membership.expiresAt)}
-                    </span>
-                  </div>
-                ))}
+              <div className="mt-2 space-y-3">
+                {detail.memberships.map((membership) => {
+                  const status = membershipStatus(membership);
+                  const isActive = status === "active";
+                  const busy = membershipBusy === membership.id;
+                  const paid = Number(
+                    membership.amountPaid || membership.pricePaid || 0,
+                  );
+                  const remaining = Number(membership.remaining || 0);
+                  const creditUsed = Number(membership.discountReceived || 0);
+                  const walletUsed = Number(membership.walletUsed || 0);
+                  const saved = Number(membership.discountSaved || 0);
+                  const totalSpend = Number(membership.totalSpend || 0);
+                  const maxUses = Number(membership.maxUsesPerMembership || 0);
+                  const uses = Number(membership.usesCount || 0);
+                  const walletCredit = Number(membership.walletCredit || 0);
+
+                  const tiles = [
+                    {
+                      label: "Member since",
+                      value: formatDate(membership.startedAt),
+                    },
+                    {
+                      label: "Valid till",
+                      value: formatDate(membership.expiresAt),
+                    },
+                    { label: "Paid", value: inr(paid) },
+                    {
+                      label: "Discount",
+                      value: membership.discountPercent
+                        ? `${membership.discountPercent}% off`
+                        : "—",
+                    },
+                    { label: "Credit left", value: inr(remaining) },
+                    creditUsed > 0 && {
+                      label: "Credit used",
+                      value: inr(creditUsed),
+                    },
+                    saved > 0 && { label: "Saved", value: inr(saved) },
+                    walletUsed > 0 && {
+                      label: "Wallet used",
+                      value: inr(walletUsed),
+                    },
+                    totalSpend > 0 && {
+                      label: "Spent via membership",
+                      value: inr(totalSpend),
+                    },
+                    uses > 0 && {
+                      label: "Uses",
+                      value: `${uses}${maxUses ? `/${maxUses}` : ""}`,
+                    },
+                    walletCredit > 0 && {
+                      label: "Wallet credit",
+                      value: `${inr(walletCredit)} included`,
+                    },
+                    {
+                      label: "Paid via",
+                      value:
+                        PAYMENT_TYPE_LABELS[membership.paymentType] ||
+                        membership.paymentType ||
+                        "—",
+                    },
+                  ].filter(Boolean);
+
+                  return (
+                    <div
+                      key={membership.id}
+                      className="rounded-xl border p-3 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">
+                          {membership.planName}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${
+                            MEMBERSHIP_STATUS_STYLES[status] ||
+                            MEMBERSHIP_STATUS_STYLES.expired
+                          }`}
+                        >
+                          {isActive ? (
+                            <BadgeCheck className="h-3 w-3" />
+                          ) : (
+                            <XCircle className="h-3 w-3" />
+                          )}
+                          {status}
+                        </span>
+                        {membership.sharedRunId && (
+                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                            Share · {inr(remaining)} left
+                          </span>
+                        )}
+                        {membership.groupName && (
+                          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-600">
+                            {membership.groupName}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {tiles.map((tile) => (
+                          <div key={tile.label} className={TILE}>
+                            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                              {tile.label}
+                            </p>
+                            <p className="mt-0.5 text-xs font-semibold">
+                              {tile.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {paid > 0 && (
+                        <div className="mt-2.5">
+                          <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
+                            <div
+                              className="h-full rounded-full bg-amber-500"
+                              style={{
+                                width: `${usedPercent(creditUsed, paid)}%`,
+                              }}
+                            />
+                          </div>
+                          <p className="mt-1 text-[10px] text-muted-foreground">
+                            {inr(creditUsed)} of {inr(paid)} membership credit
+                            used
+                          </p>
+                        </div>
+                      )}
+
+                      {canManageMembership && isActive && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => renewMembership(membership)}
+                          >
+                            <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                            Renew
+                          </Button>
+                          {membership.sharedRunId && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => openTopup(membership)}
+                            >
+                              <Plus className="mr-1 h-3.5 w-3.5" />
+                              Top up
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => cancelMembership(membership)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {hasMembershipModule &&
+                  canAccess(membershipPermissions, "membership", "read") && (
+                    <Link
+                      href="/business/membership"
+                      className="inline-block text-xs font-medium text-orange-600 underline-offset-2 hover:underline"
+                    >
+                      Manage plans and memberships
+                    </Link>
+                  )}
               </div>
             ) : (
               <p className="mt-2 text-sm text-muted-foreground">
@@ -660,6 +1015,63 @@ export default function BusinessCustomersPage() {
                 No wallet activity.
               </p>
             )}
+          </Card>
+        </div>
+      )}
+
+      {/* Top-up dialog — shared runs only, the engine rejects the rest */}
+      {topup && detail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-md p-6">
+            <h2 className="text-lg font-bold">Top up membership</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add credit to {topup.planName} for{" "}
+              {detail.customer.name || detail.customer.phone}. Currently{" "}
+              {inr(topup.remaining)} left.
+            </p>
+            <form onSubmit={saveTopup} className="mt-4 space-y-4">
+              <div>
+                <Label>Amount *</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={topupAmount}
+                  onChange={(e) => setTopupAmount(e.target.value)}
+                  placeholder="500"
+                  required
+                />
+              </div>
+              <div>
+                <Label>Paid via</Label>
+                <select
+                  value={topupPayment}
+                  onChange={(e) => setTopupPayment(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                >
+                  <option value="manual">Cash / manual</option>
+                  <option value="wallet">
+                    Customer wallet ({inr(detail.customer.walletBalance)})
+                  </option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setTopup(null)}
+                  disabled={membershipBusy === topup.id}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={membershipBusy === topup.id}
+                >
+                  {membershipBusy === topup.id ? "Adding..." : "Add credit"}
+                </Button>
+              </div>
+            </form>
           </Card>
         </div>
       )}
