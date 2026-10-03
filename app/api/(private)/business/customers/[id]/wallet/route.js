@@ -2,7 +2,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
-import { tenantHasWallet } from "@/lib/wallet";
+import { getActiveFeatures } from "@/lib/features";
 
 /**
  * GET /api/business/customers/:id/wallet
@@ -11,6 +11,15 @@ import { tenantHasWallet } from "@/lib/wallet";
  * available to take against a bill. Deliberately narrow: the full
  * customer endpoint also returns 25 orders, 25 ledger rows and the
  * membership history, none of which the payment controls need.
+ *
+ * The balance is returned whether or not the tenant still pays for the
+ * wallet / membership features. A feature that lapses must not hide money
+ * the customer already owns: the order detail has to be able to show a
+ * real balance and settle against it as a grace period. Feature state
+ * therefore travels beside the figures (`walletEnabled` /
+ * `membershipEnabled`) instead of replacing them, and the caller decides
+ * what is available. `enabled` is kept as an alias of `walletEnabled` for
+ * older callers.
  */
 export async function GET(request, { params }) {
   const { user, error } = await requireAuth(request);
@@ -19,10 +28,6 @@ export async function GET(request, { params }) {
 
   try {
     await ensureSchema();
-
-    if (!(await tenantHasWallet(user.tenantId))) {
-      return json({ wallet: null, enabled: false });
-    }
 
     const db = getDb();
 
@@ -69,8 +74,21 @@ export async function GET(request, { params }) {
         )
       : 0;
 
+    /*
+     * Feature state, resolved separately from the figures above. Kept as
+     * two explicit flags because they are paid for separately and can
+     * lapse independently — a tenant may drop Membership while still
+     * paying for the wallet.
+     */
+    const activeFeatures = await getActiveFeatures(user.tenantId);
+
+    const walletEnabled = activeFeatures.includes("customerWallet");
+    const membershipEnabled = activeFeatures.includes("membership");
+
     return json({
-      enabled: true,
+      enabled: walletEnabled,
+      walletEnabled,
+      membershipEnabled,
       wallet: {
         customerId: rows[0].id,
         name: rows[0].name || null,

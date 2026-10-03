@@ -1199,11 +1199,24 @@ export default function BusinessOrders() {
    * confirmed per action, and defaulting the input to whatever was last
    * typed would make a second click re-take the money.
    */
-  const [walletEnabled, setWalletEnabled] = useState(false);
   const [walletBalance, setWalletBalance] = useState(null);
   const [membershipAvailable, setMembershipAvailable] = useState(0);
   const [walletAmount, setWalletAmount] = useState("");
   const [walletBusy, setWalletBusy] = useState(false);
+
+  /*
+   * Feature state for the two pots, reported separately from the balances
+   * by /api/business/customers/:id/wallet.
+   *
+   * A pot the tenant no longer pays for is still spendable when the
+   * customer already holds money or credit in it — the grace period in
+   * moveOrderWallet. So availability is (feature on) OR (something there
+   * to spend), and only the first drives configuration: topping up or
+   * enrolling while the feature is off would create pot value nobody is
+   * paying for.
+   */
+  const [walletEnabled, setWalletEnabled] = useState(false);
+  const [membershipFeatureActive, setMembershipFeatureActive] = useState(false);
 
   /*
    * Which pot settles the open record. Mirrors the server column so the
@@ -1833,8 +1846,14 @@ export default function BusinessOrders() {
 
   /*
    * Load the linked customer's spendable balance whenever the open record
-   * changes. `enabled` comes back false on plans without the wallet module,
-   * which is what hides the whole control rather than showing a dead button.
+   * changes.
+   *
+   * The endpoint now always returns the stored figures and reports feature
+   * state alongside them, so a lapsed wallet still shows what the customer
+   * is owed. Resetting the flags on every record change matters: they
+   * describe the tenant, but they arrive attached to a customer, and
+   * switching to a record with no linked customer must not leave the
+   * previous customer's feature state behind.
    */
   useEffect(() => {
     const customerId = selectedOrder?.customerId || null;
@@ -1842,9 +1861,10 @@ export default function BusinessOrders() {
     setWalletBalance(null);
     setWalletAmount("");
     setMembershipAvailable(0);
+    setWalletEnabled(false);
+    setMembershipFeatureActive(false);
 
     if (!customerId) {
-      setWalletEnabled(false);
       return;
     }
 
@@ -1865,7 +1885,9 @@ export default function BusinessOrders() {
 
         if (cancelled) return;
 
-        setWalletEnabled(Boolean(data.enabled));
+        setWalletEnabled(Boolean(data.walletEnabled));
+
+        setMembershipFeatureActive(Boolean(data.membershipEnabled));
 
         setWalletBalance(data.wallet ? Number(data.wallet.balance || 0) : null);
 
@@ -2711,9 +2733,31 @@ export default function BusinessOrders() {
      * completion draw runs, so this cannot offer a pot that would draw
      * nothing.
      */
-    const canUseMembership = hasFinalDiscount;
+    /*
+     * Membership credit is available from EITHER source: a discount the
+     * record already carries (the normal case, feature on), or live credit
+     * the customer holds (the grace period, feature off). The server's
+     * completion draw only fires on a carried discount, so the second case
+     * moves money without recording plan usage — a known consequence of
+     * settling credit without re-pricing the bill.
+     */
+    const membershipSpendable = Math.max(0, Number(membershipAvailable || 0));
 
-    const canUseWallet = Boolean(selectedOrder.customerId) && walletEnabled;
+    const hasWalletBalance = Math.max(0, Number(walletBalance || 0)) > 0;
+
+    const canUseMembership = membershipFeatureActive
+      ? hasFinalDiscount
+      : membershipSpendable > 0;
+
+    /*
+     * Same shape for the wallet: feature on, or a balance there to take.
+     * Debits are permitted in the grace case by moveOrderWallet; credits
+     * stay gated, which is why the feature flag is still consulted when
+     * deciding whether a RETURN is offered.
+     */
+    const canUseWallet = Boolean(selectedOrder.customerId)
+      ? walletEnabled || hasWalletBalance
+      : false;
 
     const membershipWillDraw = Math.min(
       finalBill,
@@ -2733,12 +2777,33 @@ export default function BusinessOrders() {
       finalBill - walletPaid - reservedForMembership,
     );
 
+    /*
+     * Unavailability has to be explained accurately, and the two causes
+     * need different words. With the Membership feature off and no credit
+     * to fall back on, the old single string blamed the customer ("Not a
+     * member on this record") for a feature the tenant never bought.
+     */
+    const membershipBlockedReason = !membershipFeatureActive
+      ? "Membership is not enabled for your plan"
+      : "Not a member on this record";
+
+    /*
+     * Spendable from a lapsed feature. Deliberately a neutral note, not
+     * an error: the money is real and staff are allowed to settle it, so
+     * this must not read as a frozen pot.
+     */
+    const lapsedMembershipNote =
+      !membershipFeatureActive && canUseMembership
+        ? "Membership feature is off — settling from credit the customer already paid for"
+        : null;
+
     const sourceOptions = [
       {
         value: "membership",
         label: "Membership wallet",
         available: canUseMembership,
-        blockedReason: canUseMembership ? null : "Not a member on this record",
+        blockedReason: canUseMembership ? null : membershipBlockedReason,
+        note: lapsedMembershipNote,
         detail: canUseMembership
           ? `${inr(membershipAvailable)} credit available — applied when this record is completed`
           : null,
@@ -2750,8 +2815,14 @@ export default function BusinessOrders() {
         blockedReason: canUseWallet
           ? null
           : selectedOrder.customerId
-            ? "Wallet is not enabled for your plan"
+            ? walletEnabled
+              ? "Nothing left to take from this wallet"
+              : "Wallet is not enabled for your plan"
             : "Link a customer to this record first",
+        note:
+          !walletEnabled && canUseWallet
+            ? "Wallet feature is off — spending balance the customer already paid for"
+            : null,
         detail: canUseWallet
           ? `${inr(walletBalance ?? 0)} available${
               reservedForMembership > 0
@@ -3880,6 +3951,18 @@ export default function BusinessOrders() {
                                     ? activeDetail
                                     : (option.blockedReason ?? option.detail)}
                                 </div>
+
+                                {/*
+                                  * Shown even when the option is picked, so
+                                  * a lapsed feature stays visible on the
+                                  * pot actually being settled. Amber, not
+                                  * red: this pot is spendable.
+                                */}
+                                {option.note && (
+                                  <div className="mt-0.5 text-[10px] leading-snug text-amber-700">
+                                    {option.note}
+                                  </div>
+                                )}
                               </div>
                             </label>
                           );
@@ -3895,15 +3978,39 @@ export default function BusinessOrders() {
                       if (unavailable.length === 0) return null;
 
                       return (
-                        <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
-                          Not available:{" "}
-                          {unavailable
-                            .map(
-                              (option) =>
-                                `${option.label} (${option.blockedReason})`,
-                            )
-                            .join(" · ")}
-                        </p>
+                        <div className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                          <p>
+                            Not available:{" "}
+                            {unavailable
+                              .map(
+                                (option) =>
+                                  `${option.label} (${option.blockedReason})`,
+                              )
+                              .join(" · ")}
+                          </p>
+
+                          {/*
+                           * Only when the pot is unavailable AND holds
+                           * nothing to settle from. With live credit and the
+                           * feature off the option is usable, so an
+                           * upsell here would contradict the UI sitting
+                           * right above it. "Not a member" is about this
+                           * record's customer and is fixed by enrolling
+                           * them, not by buying anything.
+                         */}
+                          {!membershipFeatureActive &&
+                            !canUseMembership && (
+                            <p className="mt-1">
+                              <Link
+                                href="/business/features"
+                                className="font-semibold text-orange-600 underline-offset-2 hover:underline"
+                              >
+                                Activate Membership
+                              </Link>{" "}
+                              to settle records from membership credit.
+                            </p>
+                          )}
+                        </div>
                       );
                     })()}
 
@@ -3921,7 +4028,7 @@ export default function BusinessOrders() {
               </div>
 
               {/*
-                The wallet block is scoped to the two states in which it has
+                The wallet block is scoped to the states in which it has
                 something to say: the wallet is the pot being settled, or there
                 is a general draw still to hand back. Returning money does not
                 require the pot to stay put, which is why the second case
@@ -3933,8 +4040,13 @@ export default function BusinessOrders() {
                 The money guards below deliberately keep reading the SAVED
                 `paymentSource`, so an unsaved pick can never make a balance
                 look spendable before the server will accept a draw against it.
+
+                `walletEnabled || hasWalletBalance` rather than the feature
+                alone: with the feature off but a balance on the account the
+                option is still selectable, so the control that actually takes
+                the money has to be on screen to match.
               */}
-              {walletEnabled &&
+              {(walletEnabled || hasWalletBalance) &&
                 selectedOrder.customerId &&
                 o.status !== "cancelled" &&
                 (chosenSource === "wallet" || generalWalletPaid > 0) && (
@@ -4040,34 +4152,49 @@ export default function BusinessOrders() {
                       </Button>
                     )}
 
-                    {generalWalletPaid > 0 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={walletBusy}
-                        onClick={() => {
-                          const amount =
-                            Number(walletAmount) > 0
-                              ? Number(walletAmount)
-                              : generalWalletPaid;
+                    {/*
+                      Return is a CREDIT, and credits stay gated on the
+                      feature — the grace period only covers spending what
+                      the customer already holds. Offering the button while
+                      the server would refuse it turns a lapsed feature into
+                      a dead control, so it is hidden and the reason shown
+                      instead.
+                    */}
+                    {generalWalletPaid > 0 &&
+                      (!walletEnabled ? (
+                        <p className="text-[10px] leading-snug text-amber-700">
+                          {inr(generalWalletPaid)} was taken from this wallet.
+                          Reactivating the wallet feature is needed to return
+                          it.
+                        </p>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={walletBusy}
+                          onClick={() => {
+                            const amount =
+                              Number(walletAmount) > 0
+                                ? Number(walletAmount)
+                                : generalWalletPaid;
 
-                          if (
-                            !window.confirm(
-                              `Return ${inr(amount)} to this customer's wallet balance?\n\n` +
-                                `The membership portion is not included and stays with the membership.`,
-                            )
-                          ) {
-                            return;
-                          }
+                            if (
+                              !window.confirm(
+                                `Return ${inr(amount)} to this customer's wallet balance?\n\n` +
+                                  `The membership portion is not included and stays with the membership.`,
+                              )
+                            ) {
+                              return;
+                            }
 
-                          moveWallet({ type: "credit", amount });
-                        }}
-                        className="h-8 px-2 text-xs"
-                      >
-                        Return to wallet
-                      </Button>
-                    )}
+                            moveWallet({ type: "credit", amount });
+                          }}
+                          className="h-8 px-2 text-xs"
+                        >
+                          Return to wallet
+                        </Button>
+                      ))}
                   </div>
 
                   <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">

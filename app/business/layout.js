@@ -12,14 +12,12 @@ import {
   FolderTree,
   Menu,
   X,
-  Wallet,
   ReceiptText,
   Users,
   Armchair,
   Boxes,
   Building2,
   Contact,
-  Crown,
   Sparkles,
   ShieldOff,
 } from "lucide-react";
@@ -369,16 +367,12 @@ export default function BusinessLayout({ children }) {
               Customers
             </NavItem>
           )}
-          {canAccess(permissions, "membership", "read") && hasModule("membership") && (
-            <NavItem href="/business/membership" icon={Crown}>
-              Membership
-            </NavItem>
-          )}
-          {canAccess(permissions, "wallet", "read") && hasModule("customerWallet") && (
-            <NavItem href="/business/wallet" icon={Wallet}>
-              Wallet & Loyalty
-            </NavItem>
-          )}
+          {/*
+            * Customer Wallet and Membership have no entry of their own: their
+            * setup is reached from the matching feature's Manage panel on
+            * /business/features, which is where the activation that unlocks
+            * them lives. The standalone routes still resolve for old links.
+            */}
           {canAccess(permissions, "invoices", "read") && hasModule("invoices") && (
             <NavItem href="/business/invoices" icon={ReceiptText}>
               Invoices

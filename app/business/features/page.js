@@ -21,11 +21,17 @@ import {
   Clock3,
   Trash2,
   Upload,
+  CalendarClock,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+
+import { FEATURES } from "@/lib/modules";
+
+import WalletPanel from "@/components/business/WalletPanel";
+import MembershipPanel from "@/components/business/MembershipPanel";
 
 const indocia_UPI_ID = process.env.NEXT_PUBLIC_INDOCIA_UPI_ID;
 const indocia_UPI_NAME = process.env.NEXT_PUBLIC_INDOCIA_UPI_NAME;
@@ -40,6 +46,25 @@ const ICONS = {
   Users,
   Boxes,
   Building2,
+};
+
+/*
+ * Features that own configuration, not just an on/off switch.
+ *
+ * Customer Wallet and Membership are dependent on the customer feature set, so
+ * their setup lives here beside the activation that unlocks them — the Manage
+ * panel on the feature card opens the matching panel below the grid. Keys must
+ * match the catalog in lib/modules.js.
+ */
+const CONFIGURABLE = {
+  customerWallet: {
+    label: "Wallet & Loyalty",
+    Component: WalletPanel,
+  },
+  membership: {
+    label: "Membership",
+    Component: MembershipPanel,
+  },
 };
 
 const inr = (n) =>
@@ -75,6 +100,13 @@ export default function FeaturesPage() {
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState("");
   const [manageKey, setManageKey] = useState("");
+
+  /*
+   * Which configurable feature's panel is open below the grid. Cleared when the
+   * feature stops being active, so turning a feature off can't leave its panel
+   * on screen behind a now-unpaid feature.
+   */
+  const [configKey, setConfigKey] = useState("");
 
   /* Selection cart */
   const [selected, setSelected] = useState([]);
@@ -121,6 +153,18 @@ export default function FeaturesPage() {
   );
 
   /*
+   * Drop the config panel if its feature stopped being active — turned off,
+   * expired, or deactivated server-side. The render already refuses to show a
+   * panel for an inactive feature; this keeps the button label ("Hide
+   * settings") from going stale too.
+   */
+  useEffect(() => {
+    if (configKey && byKey[configKey]?.state !== "active") {
+      setConfigKey("");
+    }
+  }, [configKey, byKey]);
+
+  /*
    * The total is computed from the prices the server sent, and the
    * server recomputes it anyway before recording anything — this number
    * is for the tenant to check, not the authority.
@@ -165,8 +209,61 @@ export default function FeaturesPage() {
     };
   }, [indocia_UPI_ID, indocia_UPI_NAME, total, selected.length]);
 
+  /*
+   * Prerequisites, read from the same catalog the server enforces
+   * (lib/modules.js `requires`, mirrored in lib/features.js
+   * getMissingPrerequisites). Two directions:
+   *
+   *   adding    a feature whose prerequisite is neither active nor in
+   *             the cart yet — refused with a message naming it;
+   *   removing  a prerequisite that something in the cart needs —
+   *             refused, so the cart can't be left self-contradictory.
+   *
+   * Both are UX only. lib/features.js is the real gate, on activation and
+   * on request submission; this just stops the owner building a cart that
+   * is guaranteed to bounce.
+   */
+  function prerequisiteFor(key) {
+    return FEATURES[key]?.requires || null;
+  }
+
   function toggleSelect(key) {
     setFormError("");
+
+    const required = prerequisiteFor(key);
+
+    const isInCart = selected.includes(key);
+
+    if (!isInCart && required) {
+      const satisfied =
+        selected.includes(required) || byKey[required]?.state === "active";
+
+      if (!satisfied) {
+        toast.error(
+          `${byKey[key]?.label || key} needs ${
+            FEATURES[required]?.label || required
+          } first — add it to continue.`,
+        );
+
+        return;
+      }
+    }
+
+    if (isInCart) {
+      const dependent = selected.find(
+        (item) => item !== key && prerequisiteFor(item) === key,
+      );
+
+      if (dependent) {
+        toast.error(
+          `${FEATURES[dependent]?.label || dependent} needs ${
+            FEATURES[key]?.label || key
+          } — remove it first.`,
+        );
+
+        return;
+      }
+    }
 
     setSelected((current) =>
       current.includes(key)
@@ -508,7 +605,23 @@ export default function FeaturesPage() {
                         </div>
                       )}
 
-                      <div className="flex gap-2 pt-1.5">
+                      <div className="flex flex-wrap gap-2 pt-1.5">
+                        {CONFIGURABLE[feature.key] && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() => {
+                              setManageKey("");
+                              setConfigKey(feature.key);
+                            }}
+                          >
+                            {configKey === feature.key
+                              ? "Hide settings"
+                              : `Manage ${CONFIGURABLE[feature.key].label.toLowerCase()}`}
+                          </Button>
+                        )}
+
                         <Button
                           size="sm"
                           variant="outline"
@@ -610,6 +723,48 @@ export default function FeaturesPage() {
               );
             })}
           </div>
+
+          {/* =====================================================
+              FEATURE CONFIG PANEL
+
+              Customer Wallet and Membership depend on their feature being
+              active, so their setup is opened from here rather than from a
+              separate page. Gated on `active` as well as on configKey: the
+              panel must never sit visible under a feature the tenant hasn't
+              paid for.
+          ===================================================== */}
+
+          {configKey &&
+            CONFIGURABLE[configKey] &&
+            byKey[configKey]?.state === "active" && (
+              <Card className="mt-6 p-5">
+                <div className="mb-5 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-bold">
+                      {CONFIGURABLE[configKey].label}
+                    </h2>
+
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {byKey[configKey]?.description}
+                    </p>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfigKey("")}
+                  >
+                    Close
+                  </Button>
+                </div>
+
+                {(() => {
+                  const Panel = CONFIGURABLE[configKey].Component;
+
+                  return <Panel embedded />;
+                })()}
+              </Card>
+            )}
 
           {/* =====================================================
               PAYMENT PANEL
