@@ -15,6 +15,7 @@ import {
   FolderOpen,
   History,
   RefreshCw,
+  Search,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -75,6 +76,10 @@ export default function BusinessMembershipPage() {
   /* Group dialog */
   const [showGroup, setShowGroup] = useState(false);
   const [groupForm, setGroupForm] = useState({ name: "", description: "" });
+
+  /* Members list filters */
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberStatus, setMemberStatus] = useState("all");
 
   /* Usage detail dialog */
   const [usage, setUsage] = useState(null);
@@ -462,6 +467,22 @@ export default function BusinessMembershipPage() {
     );
   });
 
+  const filteredMembers = memberships.filter((membership) => {
+    if (memberStatus !== "all" && membership.status !== memberStatus) {
+      return false;
+    }
+
+    if (!memberSearch.trim()) return true;
+
+    const q = memberSearch.toLowerCase();
+
+    return (
+      String(membership.customerName || "").toLowerCase().includes(q) ||
+      String(membership.customerPhone || "").includes(q) ||
+      String(membership.planName || "").toLowerCase().includes(q)
+    );
+  });
+
   function toggleScope(listName, id) {
     setPlanForm((current) => {
       const list = current[listName];
@@ -801,88 +822,201 @@ export default function BusinessMembershipPage() {
           </p>
         </Card>
       ) : (
-        <Card className="divide-y">
-          {memberships.map((membership) => (
-            <div key={membership.id} className="flex items-center gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate text-sm font-semibold">
-                    {membership.customerName || membership.customerPhone}
-                  </p>
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                    {membership.planName}
-                  </span>
-                  {membership.sharedRunId && (
-                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
-                      Share · {inr(membership.remaining)} left
-                    </span>
-                  )}
-                  {membership.status === "active" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
-                      <BadgeCheck className="h-3 w-3" />
-                      Active
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
-                      <XCircle className="h-3 w-3" />
-                      {membership.status}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {membership.customerPhone} · paid {inr(membership.amountPaid)}{" "}
-                  · used {membership.usesCount}
-                  {membership.maxUsesPerMembership
-                    ? `/${membership.maxUsesPerMembership}`
-                    : ""}{" "}
-                  · saved {inr(membership.discountSaved)} · credit used{" "}
-                  {inr(membership.discountReceived)} · spent{" "}
-                  {inr(membership.totalSpend)} · till{" "}
-                  {formatDate(membership.expiresAt)}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => openUsage(membership.id)}
-                >
-                  <History className="h-3.5 w-3.5" />
-                  Usage
-                </Button>
-                {membership.status === "active" && (
-                  <>
-                    {membership.sharedRunId && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openTopup(membership)}
-                      >
-                        <Plus className="mr-1 h-3.5 w-3.5" />
-                        Top up
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => renewMembership(membership)}
-                    >
-                      <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                      Renew
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => cancelMembership(membership.id)}
-                    >
-                      Cancel
-                    </Button>
-                  </>
-                )}
-              </div>
+        <>
+          {/* Search + status filter — the list is capped at 300 rows by the API,
+              so filtering is what makes it navigable on a phone. */}
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative sm:max-w-xs sm:flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder="Search member, phone or plan..."
+                className="pl-8"
+              />
             </div>
-          ))}
-        </Card>
+            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+              {[
+                { value: "all", label: "All" },
+                { value: "active", label: "Active" },
+                { value: "expired", label: "Expired" },
+                { value: "cancelled", label: "Cancelled" },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setMemberStatus(option.value)}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${
+                    memberStatus === option.value
+                      ? "bg-neutral-900 text-white"
+                      : "bg-neutral-100 text-muted-foreground hover:bg-neutral-200"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {!filteredMembers.length ? (
+            <Card className="p-8 text-center">
+              <Users className="mx-auto h-8 w-8 text-muted-foreground/40" />
+              <h3 className="mt-3 text-sm font-semibold">No members match</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {memberSearch
+                  ? `Nothing found for "${memberSearch}".`
+                  : `No ${memberStatus} members.`}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={() => {
+                  setMemberSearch("");
+                  setMemberStatus("all");
+                }}
+              >
+                Clear filters
+              </Button>
+            </Card>
+          ) : (
+            <Card className="divide-y">
+              {filteredMembers.map((membership) => (
+                <div
+                  key={membership.id}
+                  className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:gap-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-semibold">
+                        {membership.customerName || membership.customerPhone}
+                      </p>
+                      <span className="max-w-[45%] truncate rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                        {membership.planName}
+                      </span>
+                      {membership.sharedRunId && (
+                        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                          Share · {inr(membership.remaining)} left
+                        </span>
+                      )}
+                      {membership.status === "active" ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
+                          <BadgeCheck className="h-3 w-3" />
+                          Active
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold capitalize text-neutral-500">
+                          <XCircle className="h-3 w-3" />
+                          {membership.status}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {membership.customerPhone}
+                    </p>
+
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:grid-cols-3 lg:flex lg:flex-wrap lg:gap-x-4 lg:gap-y-1">
+                      <div className="min-w-0">
+                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          Paid
+                        </dt>
+                        <dd className="font-semibold">
+                          {inr(membership.amountPaid)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          Used
+                        </dt>
+                        <dd className="font-semibold">
+                          {membership.usesCount}
+                          {membership.maxUsesPerMembership
+                            ? `/${membership.maxUsesPerMembership}`
+                            : ""}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          Saved
+                        </dt>
+                        <dd className="font-semibold text-green-700">
+                          {inr(membership.discountSaved)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          Credit used
+                        </dt>
+                        <dd className="font-semibold">
+                          {inr(membership.discountReceived)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          Spent
+                        </dt>
+                        <dd className="font-semibold">
+                          {inr(membership.totalSpend)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          Expires
+                        </dt>
+                        <dd className="font-semibold">
+                          {formatDate(membership.expiresAt)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  {/* 2-up grid on mobile so the actions sit in tidy rows and never
+                      crush the content; capped so buttons don't balloon on tablets;
+                      natural-width flex row again at lg. */}
+                  <div className="grid grid-cols-2 gap-1.5 sm:max-w-md lg:flex lg:max-w-none lg:shrink-0 lg:items-center">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => openUsage(membership.id)}
+                    >
+                      <History className="mr-1 h-3.5 w-3.5" />
+                      Usage
+                    </Button>
+                    {membership.status === "active" && (
+                      <>
+                        {membership.sharedRunId && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openTopup(membership)}
+                          >
+                            <Plus className="mr-1 h-3.5 w-3.5" />
+                            Top up
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => renewMembership(membership)}
+                        >
+                          <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                          Renew
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => cancelMembership(membership.id)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </Card>
+          )}
+        </>
       )}
 
       {/* Usage detail dialog */}
