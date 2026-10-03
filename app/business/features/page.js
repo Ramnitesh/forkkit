@@ -12,12 +12,10 @@ import {
   ReceiptText,
   Armchair,
   Users,
-  ClipboardCheck,
   Boxes,
   Building2,
   Check,
   Settings2,
-  CalendarClock,
   BadgeIndianRupee,
   X,
   Clock3,
@@ -40,7 +38,6 @@ const ICONS = {
   ReceiptText,
   Armchair,
   Users,
-  ClipboardCheck,
   Boxes,
   Building2,
 };
@@ -325,9 +322,9 @@ export default function FeaturesPage() {
           <h1 className="text-2xl font-bold">Features</h1>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick the features you need, pay once for the year, and they appear
-          in your menu as soon as we confirm the payment. Turn things off
-          anytime; your data is always kept.
+          Pick the features you need, pay once for the year, and they appear in
+          your menu as soon as we confirm the payment. Turn things off anytime;
+          your data is always kept.
         </p>
         {activeCount > 0 && (
           <p className="mt-2 text-xs font-medium text-muted-foreground">
@@ -352,10 +349,8 @@ export default function FeaturesPage() {
                 {pendingRequest.featureLabels?.length ||
                   pendingRequest.featureKeys?.length}{" "}
                 feature
-                {(
-                  pendingRequest.featureLabels?.length ||
-                  pendingRequest.featureKeys?.length
-                ) === 1
+                {(pendingRequest.featureLabels?.length ||
+                  pendingRequest.featureKeys?.length) === 1
                   ? ""
                   : "s"}{" "}
                 submitted {formatDate(pendingRequest.submittedAt)}. Nothing is
@@ -715,7 +710,9 @@ export default function FeaturesPage() {
 
                 <p className="mt-2 text-xs text-muted-foreground">
                   Upload a screenshot of the successful payment, up to 5 MB.
-                  {paymentScreenshotName ? ` Selected: ${paymentScreenshotName}` : ""}
+                  {paymentScreenshotName
+                    ? ` Selected: ${paymentScreenshotName}`
+                    : ""}
                 </p>
               </div>
 

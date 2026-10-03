@@ -71,7 +71,11 @@ export default function BusinessInventoryPage() {
 
   /* Adjust dialog state */
   const [adjusting, setAdjusting] = useState(null);
-  const [adjustForm, setAdjustForm] = useState({ type: "purchase", qty: "", note: "" });
+  const [adjustForm, setAdjustForm] = useState({
+    type: "purchase",
+    qty: "",
+    note: "",
+  });
   const [savingAdjust, setSavingAdjust] = useState(false);
 
   /* History dialog state */
@@ -126,8 +130,8 @@ export default function BusinessInventoryPage() {
         <Boxes className="mx-auto h-12 w-12 text-muted-foreground/40" />
         <h2 className="mt-4 text-lg font-bold">Inventory</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Track stock levels, low-stock alerts and expiry dates on the
-          Growth plan.
+          Track stock levels, low-stock alerts and expiry dates on the Growth
+          plan.
         </p>
         <Link href="/business/subscription">
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
@@ -299,7 +303,11 @@ export default function BusinessInventoryPage() {
   };
 
   const deleteItem = async (item) => {
-    if (!window.confirm(`Delete "${item.name}"? Its stock history is removed too.`)) {
+    if (
+      !window.confirm(
+        `Delete "${item.name}"? Its stock history is removed too.`,
+      )
+    ) {
       return;
     }
 
@@ -393,8 +401,8 @@ export default function BusinessInventoryPage() {
           <div className="py-10 text-center">
             <Boxes className="mx-auto h-10 w-10 text-muted-foreground/30" />
             <p className="mt-3 text-sm text-muted-foreground">
-              No items yet. Add stock items and optionally link them to
-              products so quantities deduct on every completed order.
+              No items yet. Add stock items and optionally link them to products
+              so quantities deduct on every completed order.
             </p>
           </div>
         ) : (
@@ -731,8 +739,8 @@ export default function BusinessInventoryPage() {
               </div>
 
               <p className="text-[11px] text-muted-foreground">
-                Current stock: {editing.stockQty} {editing.unit} — use
-                Adjust to change quantities.
+                Current stock: {editing.stockQty} {editing.unit} — use Adjust to
+                change quantities.
               </p>
             </div>
 
@@ -749,7 +757,9 @@ export default function BusinessInventoryPage() {
                 onClick={saveEdit}
                 disabled={savingEdit}
               >
-                {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {savingEdit && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
                 Save
               </Button>
             </div>
@@ -879,10 +889,7 @@ export default function BusinessInventoryPage() {
                           : movement.type}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        {movement.note ||
-                          (movement.refOrderId
-                            ? "Order"
-                            : "—")}{" "}
+                        {movement.note || (movement.refOrderId ? "Order" : "—")}{" "}
                         ·{" "}
                         {new Date(movement.createdAt).toLocaleString("en-IN", {
                           dateStyle: "medium",

@@ -25,6 +25,11 @@ import {
   getRecordCapabilities,
   supportsDelivery,
 } from "@/lib/business-capabilities";
+import {
+  getRecordAccess,
+  describeBookingLock,
+  getRecordKind,
+} from "@/lib/record-access";
 import ServiceProductPicker from "@/components/business/ServiceProductPicker";
 import OrderStatusBadge from "@/components/business/OrderStatusBadge";
 import {
@@ -623,21 +628,37 @@ function PaymentStateChip({ order, className = "" }) {
  *
  * A segmented control rather than a row of cards: it is the primary view
  * switcher, so it is shared verbatim by the list and calendar layouts
- * instead of each carrying its own way out. Which segments appear is
- * still driven by what the business template actually supports.
+ * instead of each carrying its own way out.
+ *
+ * Which segments appear comes from two gates (see lib/record-access.js):
+ * the business template decides whether bookings are possible at all,
+ * and the tenant's subscription plan decides whether they are unlocked.
+ *
+ * The Bookings segment stays visible while locked — that is deliberate.
+ * Hiding it would leave the tenant with no way to discover that bookings
+ * exist as an upgrade, and the empty Orders list would look identical to
+ * "this business takes no bookings". The segment routes to the upgrade
+ * state instead of a list, so the tab is always an honest affordance.
  */
 function RecordTypeTabs({
   typeFilter,
   onChange,
-  recordCaps,
+  access,
   orderLabel,
   bookingLabel,
 }) {
   const tabClass = "h-7 shrink-0 px-2.5 text-xs";
 
+  const showsOrders = access.hasOrders;
+  const showsBookings = access.supportsBookings;
+  const showsCalendar = access.bookingAvailable;
+
+  // "All" only means something when the page can actually show both.
+  const showsAll = showsOrders && showsBookings && access.bookingAvailable;
+
   return (
     <div className="flex gap-0.5 overflow-x-auto rounded-lg border bg-muted/30 p-0.5">
-      {recordCaps.hasOrders && recordCaps.hasBookings && (
+      {showsAll && (
         <Button
           type="button"
           size="sm"
@@ -649,7 +670,7 @@ function RecordTypeTabs({
         </Button>
       )}
 
-      {recordCaps.hasOrders && (
+      {showsOrders && (
         <Button
           type="button"
           size="sm"
@@ -662,7 +683,7 @@ function RecordTypeTabs({
         </Button>
       )}
 
-      {recordCaps.hasBookings && (
+      {showsBookings && (
         <Button
           type="button"
           size="sm"
@@ -672,10 +693,15 @@ function RecordTypeTabs({
         >
           <CalendarDays className="mr-1 h-3.5 w-3.5" />
           {bookingLabel}
+
+          {/* Marks the segment as an upgrade rather than an empty list. */}
+          {access.bookingLocked && (
+            <Crown className="ml-1 h-3 w-3 text-orange-500" />
+          )}
         </Button>
       )}
 
-      {recordCaps.hasBookings && (
+      {showsCalendar && (
         <Button
           type="button"
           size="sm"
@@ -688,6 +714,56 @@ function RecordTypeTabs({
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * The upgrade state for the Bookings segment.
+ *
+ * Shown *instead of* the bookings list when the template supports
+ * bookings but the tenant has not activated the feature and has no
+ * existing bookings. It explains the upsell rather than rendering a
+ * silently empty list, which would be indistinguishable from "no
+ * bookings today".
+ *
+ * Orders are untouched by this — the tenant keeps full access to them,
+ * which is the whole point of gating bookings separately.
+ */
+function BookingsUpgradeCard({ access }) {
+  const copy = describeBookingLock(access);
+
+  if (!copy) return null;
+
+  return (
+    <Card className="border-orange-200 bg-orange-50/60 p-6 text-center dark:border-orange-900 dark:bg-orange-950/30">
+      <Crown className="mx-auto mb-2 h-6 w-6 text-orange-500" />
+
+      <p className="text-sm font-medium text-foreground">{copy.title}</p>
+
+      <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
+        {copy.body}
+      </p>
+
+      {/*
+        Both CTAs go to the plan page, because bookings ship with the
+        Growth plan rather than as a marketplace add-on. Offering a
+        "manage features" route here would dead-end: the feature is not
+        in the catalog to activate.
+      */}
+      <Link href="/business/subscription">
+        <Button
+          size="sm"
+          className="mt-4 h-8 bg-gradient-to-r from-orange-500 to-rose-500"
+        >
+          <Crown className="mr-1.5 h-3.5 w-3.5" />
+          {copy.cta}
+        </Button>
+      </Link>
+
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        Your orders and deliveries are unaffected.
+      </p>
+    </Card>
   );
 }
 
@@ -829,8 +905,19 @@ export default function BusinessOrders() {
   const searchParams = useSearchParams();
 
   const [orders, setOrders] = useState([]);
-  const [subscription, setSubscription] = useState(null);
   const [tenantTemplate, setTenantTemplate] = useState(null);
+
+  /*
+   * Server-resolved booking entitlement (lib/record-access.js). Preferred
+   * over re-deriving it here because the server's verdict includes the
+   * all-time grandfather count, which the client cannot see from a single
+   * filtered page of results, and because only the server knows the
+   * effective plan after expiry is resolved. Null until the first load
+   * resolves; it arrives in the same render batch as tenantTemplate, so
+   * the fallback below is never observable.
+   */
+  const [serverAccess, setServerAccess] = useState(null);
+
   // Needed to build the public invoice link, which is tenant-scoped.
   const [tenantSlug, setTenantSlug] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -1964,7 +2051,7 @@ export default function BusinessOrders() {
         setTotalPages(Math.max(Number(data.totalPages) || 1, 1));
         setTenantTemplate(data.tenant?.template || null);
         setTenantSlug(data.tenant?.slug || null);
-        setSubscription(data.subscription || null);
+        setServerAccess(data.access || null);
       } catch (error) {
         console.error("Orders loading error:", error);
       } finally {
@@ -2015,7 +2102,12 @@ export default function BusinessOrders() {
   /**
    * Classify a record as "order" or "booking".
    *
-   * The `mode` field is authoritative:
+   * The rule itself now lives in getRecordKind() (lib/record-access.js)
+   * because the API's grandfather count and this filter have to classify
+   * identically — a divergence would let the server grandfather a tenant
+   * on records this filter does not recognise as bookings.
+   *
+   * `mode` is authoritative:
    *   - "booking"     → reservation/appointment created via /api/booking
    *                     (table, spot, appointment or scheduled-delivery booking)
    *   - "appointment" → salon/spa appointment (cart checkout or manual entry)
@@ -2026,31 +2118,7 @@ export default function BusinessOrders() {
    *                     pollute Bookings / the calendar.
    * Records without a known mode fall back to scheduledAt presence.
    */
-  const getRecordType = (order) => {
-    const recordMode = String(order?.mode || "").toLowerCase();
-
-    if (
-      recordMode === "booking" ||
-      recordMode === "appointment" ||
-      recordMode === "reservation"
-    ) {
-      return "booking";
-    }
-
-    if (
-      recordMode === "pickup" ||
-      recordMode === "delivery" ||
-      recordMode === "dine-in"
-    ) {
-      return "order";
-    }
-
-    if (order?.scheduledAt) {
-      return "booking";
-    }
-
-    return "order";
-  };
+  const getRecordType = (order) => getRecordKind(order);
 
   // ============================================================
   // COUNTS
@@ -2065,25 +2133,60 @@ export default function BusinessOrders() {
   const isSalon = isServiceTemplate(tenantTemplate);
   const recordCaps = getRecordCapabilities(tenantTemplate);
 
+  /*
+   * What the page is allowed to show. The server already resolved this
+   * (template capability + `bookings` activation + grandfather count), so
+   * consume its verdict rather than re-deriving it from the loaded page,
+   * which would call a grandfathered tenant "locked" whenever their
+   * bookings fell outside the current filter.
+   */
+  const access = serverAccess ?? getRecordAccess({ template: tenantTemplate });
+
   const orderLabel = isSalon ? "Service Orders" : "Orders";
   const bookingLabel = isSalon ? "Appointments" : "Bookings";
 
-  // Default the visible filter to the record type this business supports.
+  /*
+   * The booking segments route to the upgrade card while locked.
+   *
+   * Covers "calendar" as well as "booking" because `?type=calendar` is a
+   * shareable URL: a link to the calendar must not render an empty grid
+   * for a tenant who cannot take bookings. The Calendar segment itself is
+   * hidden while locked (see RecordTypeTabs), so this only fires for a
+   * hand-written or stale URL.
+   */
+  const isBookingsLocked =
+    access.bookingLocked &&
+    (typeFilter === "booking" || typeFilter === "calendar");
+
+  /*
+   * Land the owner on the segment that has content.
+   *
+   * A locked tenant defaults to Orders, never Bookings: their orders are
+   * fully available and the booking segment would open on an upsell,
+   * which reads as an error state on arrival. Appointment-only businesses
+   * have no orders to fall back to, so they still default to bookings —
+   * and for those the lock is the whole page, so the upsell is honest.
+   */
   useEffect(() => {
     if (!tenantTemplate) return;
 
     if (typeFilter !== "all") return;
 
-    if (!recordCaps.hasOrders && recordCaps.hasBookings) {
+    if (!access.hasOrders && access.supportsBookings) {
       setTypeFilter("booking");
-    } else if (!recordCaps.hasBookings && recordCaps.hasOrders) {
+    } else if (
+      !access.supportsBookings ||
+      !access.bookingAvailable ||
+      access.hasOrders
+    ) {
       setTypeFilter("order");
     }
   }, [
     tenantTemplate,
     typeFilter,
-    recordCaps.hasOrders,
-    recordCaps.hasBookings,
+    access.hasOrders,
+    access.supportsBookings,
+    access.bookingAvailable,
     setTypeFilter,
   ]);
 
@@ -4088,7 +4191,13 @@ export default function BusinessOrders() {
   // CALENDAR / LIST VIEW
   // ============================================================
 
-  if (typeFilter === "calendar") {
+  /*
+   * `&& !isBookingsLocked` is deliberate: when the tenant cannot take
+   * bookings, a `?type=calendar` link must fall through to the list
+   * layout, which renders the upgrade card. Returning the month grid here
+   * would show an empty calendar with no explanation of why.
+   */
+  if (typeFilter === "calendar" && !isBookingsLocked) {
     const selectedDateObject = selectedCalendarDate
       ? new Date(`${selectedCalendarDate}T12:00:00`)
       : new Date();
@@ -4145,7 +4254,7 @@ export default function BusinessOrders() {
         <RecordTypeTabs
           typeFilter={typeFilter}
           onChange={setTypeFilter}
-          recordCaps={recordCaps}
+          access={access}
           orderLabel={orderLabel}
           bookingLabel={bookingLabel}
         />
@@ -4395,9 +4504,9 @@ export default function BusinessOrders() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="truncate text-lg font-bold tracking-tight sm:text-xl">
-            {recordCaps.hasOrders && recordCaps.hasBookings
+            {access.hasOrders && access.supportsBookings
               ? "Orders & Appointments"
-              : recordCaps.isService
+              : access.isService
                 ? "Appointments"
                 : "Orders"}
           </h1>
@@ -4448,7 +4557,7 @@ export default function BusinessOrders() {
       <RecordTypeTabs
         typeFilter={typeFilter}
         onChange={setTypeFilter}
-        recordCaps={recordCaps}
+        access={access}
         orderLabel={orderLabel}
         bookingLabel={bookingLabel}
       />
@@ -4619,58 +4728,45 @@ export default function BusinessOrders() {
         )}
       </div>
 
-      {/* LIST */}
-      {filteredOrders.length === 0 ? (
-        subscription?.isFreePlan && total === 0 && !hasActiveFilters ? (
-          <Card className="p-6 text-center">
-            <Crown className="mx-auto mb-2 h-6 w-6 text-primary" />
-            <p className="text-sm font-medium text-foreground">
-              Upgrade your plan to get bookings from customers.
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Online bookings will then appear here.
-            </p>
-            <Link href="/business/subscription">
-              <Button
-                size="sm"
-                className="mt-4 h-8 bg-gradient-to-r from-orange-500 to-rose-500"
-              >
-                <Crown className="mr-1.5 h-3.5 w-3.5" />
-                Upgrade plan
-              </Button>
-            </Link>
-          </Card>
-        ) : (
-          <Card className="p-6 text-center">
-            <p className="text-sm font-medium text-foreground">
-              No{" "}
-              {statusFilter
-                ? `${statusFilter.charAt(0).toUpperCase()}${statusFilter.slice(1)} `
-                : ""}
-              {typeFilter === "booking"
-                ? bookingLabel.toLowerCase()
-                : typeFilter === "order"
-                  ? orderLabel.toLowerCase()
-                  : "records"}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Nothing matches{" "}
-              {describeDateRange(dateFrom, dateTo).toLowerCase()}
-              {statusFilter ? ` with status ${statusFilter}` : ""}.
-            </p>
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3 h-8"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </Button>
-            )}
-          </Card>
-        )
+      {/* LIST
+
+          The bookings segments resolve to the upgrade state instead of a
+          list. Tested before the emptiness check so a locked tenant gets
+          the same upsell whether or not the active filter happens to
+          return rows — otherwise "no bookings match today" would read as
+          a normal empty result and never mention the upgrade. */}
+      {isBookingsLocked ? (
+        <BookingsUpgradeCard access={access} />
+      ) : filteredOrders.length === 0 ? (
+        <Card className="p-6 text-center">
+          <p className="text-sm font-medium text-foreground">
+            No{" "}
+            {statusFilter
+              ? `${statusFilter.charAt(0).toUpperCase()}${statusFilter.slice(1)} `
+              : ""}
+            {typeFilter === "booking"
+              ? bookingLabel.toLowerCase()
+              : typeFilter === "order"
+                ? orderLabel.toLowerCase()
+                : "records"}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Nothing matches{" "}
+            {describeDateRange(dateFrom, dateTo).toLowerCase()}
+            {statusFilter ? ` with status ${statusFilter}` : ""}.
+          </p>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3 h-8"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </Button>
+          )}
+        </Card>
       ) : (
         <Card className="overflow-hidden">
           {/* TABLE HEADER — desktop only */}

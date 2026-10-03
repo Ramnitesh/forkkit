@@ -15,6 +15,7 @@ import {
 import { getTenantEnabledModules } from "@/lib/wallet";
 import { moveOrderWallet } from "@/lib/order-wallet";
 import { getMembershipAllowance } from "@/lib/membership";
+import { getRecordAccess } from "@/lib/record-access";
 import { PAYMENT_SOURCES, normalizePaymentSource } from "@/lib/payment-source";
 
 /*
@@ -227,6 +228,47 @@ export async function GET(request) {
         Number(effectiveSubscription?.planPrice || 0) <= 0,
     );
 
+    /*
+     * Booking entitlement for the Orders & Appointments page.
+     *
+     * Counts the tenant's booking records across ALL time and outside the
+     * active filter on purpose: this is a grandfather check, not a list
+     * count. A tenant who took a booking last year must keep seeing it
+     * even while their view is narrowed to today, otherwise the page
+     * would lock them out of their own history.
+     *
+     * The predicate mirrors getRecordKind() in lib/record-access.js:
+     * mode decides, and a scheduledAt fallback only applies to records
+     * whose mode is not a recognised order mode.
+     */
+    const { rows: bookingCountRows } = await db.query(
+      `
+        SELECT COUNT(*)::int AS count
+        FROM orders
+        WHERE "tenantId" = $1
+          AND (
+            LOWER(COALESCE(mode, '')) IN ('booking', 'appointment', 'reservation')
+            OR (
+              LOWER(COALESCE(mode, '')) NOT IN ('pickup', 'delivery', 'dine-in')
+              AND "scheduledAt" IS NOT NULL
+            )
+          )
+      `,
+      [user.tenantId],
+    );
+
+    const access = getRecordAccess({
+      template: tenant[0]?.template,
+      planSlug,
+      bookingCount: Number(bookingCountRows[0]?.count || 0),
+    });
+
+    /*
+     * isFreePlan is now only informational. Whether bookings are visible
+     * is decided by access.bookingLocked, which also grandfather-credits
+     * a tenant that already holds booking records.
+     */
+
     return json({
       orders,
       // Lets the client show an accurate result count and pager. Without it
@@ -244,6 +286,11 @@ export async function GET(request) {
         search: search || null,
       },
       tenant: tenant[0] || null,
+      // Server-resolved so the page renders the same view the API decided
+      // on. Orders are always visible; bookings are gated on the
+      // `bookings` feature, grandfathered by the count above.
+      access,
+      bookingCount: Number(bookingCountRows[0]?.count || 0),
       subscription: {
         planName: effectiveSubscription?.planName || "Free",
         planSlug,
