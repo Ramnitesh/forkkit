@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import QRCode from "qrcode";
 import {
   Sparkles,
@@ -426,9 +427,18 @@ export default function FeaturesPage() {
           <h1 className="text-2xl font-bold">Features</h1>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick the features you need, pay once for the year, and they appear in
-          your menu as soon as we confirm the payment. Turn things off anytime;
-          your data is always kept.
+          Add-on modules you pay for on top of your plan — Customer Login,
+          Wallet, Membership, Inventory, Multi-Outlet and more. Pay once for
+          the year and they appear in your menu as soon as we confirm the
+          payment. Turn things off anytime; your data is always kept. Your
+          base plan (Free/Starter/Business) is managed separately under{" "}
+          <Link
+            href="/business/subscription"
+            className="font-medium text-orange-600 underline underline-offset-2"
+          >
+            Subscription
+          </Link>
+          .
         </p>
         {activeCount > 0 && (
           <p className="mt-2 text-xs font-medium text-muted-foreground">

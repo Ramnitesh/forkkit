@@ -1976,12 +1976,15 @@ export default function BusinessOrders() {
   );
 
   const saveOrderChanges = async () => {
-    if (!selectedOrder || orderSaving) return;
+    if (!selectedOrder || orderSaving) return false;
 
     setOrderSaving(true);
 
     try {
       const token = localStorage.getItem("indocia-token");
+      const paymentMethodChanged =
+        normalizePaymentSource(draftPaymentSource) !==
+        normalizePaymentSource(selectedOrder?.paymentSource);
 
       const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
         method: "PATCH",
@@ -2053,7 +2056,7 @@ export default function BusinessOrders() {
            * manual override still works for a genuinely partial payment.
            */
           paymentStatus:
-            amountDue <= 0 && draftItems.length > 0
+            !paymentMethodChanged && amountDue <= 0 && draftItems.length > 0
               ? "paid"
               : draftPaymentStatus,
           // Only sent while the record is still open and actually linked
@@ -2082,9 +2085,11 @@ export default function BusinessOrders() {
       setSelectedOrder(updatedOrder);
 
       toast.success("Record updated");
+      return true;
     } catch (error) {
       console.error("Order update error:", error);
       toast.error(error.message || "Failed to update record");
+      return false;
     } finally {
       setOrderSaving(false);
     }
@@ -2281,8 +2286,6 @@ export default function BusinessOrders() {
       if (paymentCustomerId) {
         applyCustomerBalances(await fetchCustomerBalances(paymentCustomerId));
       }
-
-      setWalletAmount("");
 
       const moved = Number(data.wallet?.moved || value);
 
@@ -3094,7 +3097,11 @@ export default function BusinessOrders() {
    * auto-complete, lock its (empty) items and offer a reset.
    */
   const billSettled = Boolean(
-    selectedOrder && draftItems.length > 0 && amountDue <= 0,
+    selectedOrder &&
+    draftItems.length > 0 &&
+    amountDue <= 0 &&
+    normalizePaymentSource(draftPaymentSource) ===
+      normalizePaymentSource(selectedOrder?.paymentSource),
   );
 
   // True when this bill actually carries a membership discount, as opposed to
@@ -3745,6 +3752,29 @@ export default function BusinessOrders() {
         ? "Membership feature is off — settling from credit the customer already paid for"
         : null;
 
+    /*
+     * Selecting a method is a draft change. It must not make the bill look
+     * paid or lock the record while the owner is still deciding whether to
+     * save and take the money.
+     */
+    const methodPickUnsaved = chosenSource !== paymentSource;
+
+    const switchingFromMembership =
+      chosenSource === "wallet" &&
+      paymentSource === "membership" &&
+      methodPickUnsaved;
+
+    const selectedMethodAmount = switchingFromMembership
+      ? Math.min(undiscountedDue, Math.max(0, Number(walletBalance ?? 0)))
+      : chosenSource === "membership"
+        ? membershipWillPay
+        : walletWillPay;
+
+    const selectedMethodPayable =
+      chosenSource === "membership"
+        ? Math.max(0, finalBill - walletPaid)
+        : Math.max(0, draftTotal - walletPaid);
+
     const paymentMethods = [
       {
         value: "membership",
@@ -3777,8 +3807,7 @@ export default function BusinessOrders() {
             : null,
         figure: `${inr(membershipSpendable)} credit`,
         willPay: membershipWillPay,
-        canPay:
-          linkSaved && !recordFixed && amountDue > 0 && membershipWillPay > 0,
+        canPay: linkSaved && !recordFixed && membershipWillPay > 0,
         note: lapsedMembershipNote,
         /*
          * What choosing this method does to the BILL, as opposed to to the
@@ -3809,7 +3838,12 @@ export default function BusinessOrders() {
             : "Wallet is not enabled for your plan",
         figure: `${inr(walletBalance ?? 0)} balance`,
         willPay: walletWillPay,
-        canPay: linkSaved && !recordFixed && amountDue > 0 && walletWillPay > 0,
+        canPay:
+          linkSaved &&
+          !recordFixed &&
+          (methodPickUnsaved && paymentSource === "membership"
+            ? undiscountedDue > 0 && Math.max(0, Number(walletBalance ?? 0)) > 0
+            : walletWillPay > 0),
         /*
          * How much of the bill the membership draw already holds, because that
          * is the record's SAVED method. Non-zero here is what makes the plain
@@ -3817,44 +3851,6 @@ export default function BusinessOrders() {
          * also what the combined action exists to clear.
          */
         reserved: reservedForMembership,
-        /*
-         * THE COMBINED ACTION: change the record's method and settle from the
-         * general wallet in one confirmed request.
-         *
-         * Present only when the reservation is what stands in the way, and only
-         * when this record can carry the consent that withdrawing the discount
-         * needs — `canSubmitMembershipConsent` is the same precondition the
-         * toggle is gated on, so a row offering this can always deliver it.
-         *
-         *   from   what membership holds right now (the reservation)
-         *   to     the wallet take this would move
-         *   given  the discount the save takes off the bill
-         *
-         * `to` is `undiscountedDue`, not `amountDue - from`. Withdrawing the
-         * discount RAISES the bill, so the two pots were never competing over
-         * one pot of money: the ₹47 membership held and the ₹79 the wallet pays
-         * are different sums, and subtracting one from the other would offer to
-         * settle a ₹79 bill for ₹0. Nor is it `amountDue`, which the preview
-         * moves under the owner — see `undiscountedDue`.
-         *
-         * `given` reads the discount ON THE RECORD rather than the derived one,
-         * for the same reason: by the time a non-membership pot is picked the
-         * derived figure has already collapsed to zero, which is the moment the
-         * owner most needs to be told what giving it up costs.
-         *
-         * `full` is whether the wallet can cover the whole re-priced bill. When
-         * it cannot, this is still a partial take — legitimate, but it does not
-         * settle the record and the dialog says so rather than implying it does.
-         */
-        combine:
-          reservedForMembership > 0 && canSubmitMembershipConsent
-            ? {
-                from: reservedForMembership,
-                to: Math.min(undiscountedDue, Math.max(0, walletBalance ?? 0)),
-                given: Math.max(0, Number(o.membershipDiscount || 0)),
-                full: walletBalance >= undiscountedDue,
-              }
-            : null,
         note:
           !walletEnabled && canUseWallet
             ? "Wallet feature is off — spending balance the customer already paid for"
@@ -3884,8 +3880,6 @@ export default function BusinessOrders() {
      * pot a completion draw would use, and it is what the record settles
      * against once saved.
      */
-    const methodPickUnsaved = chosenSource !== paymentSource;
-
     /*
      * A cancelled record has already unwound its draws, and the server refuses
      * new ones against it. The balance controls are withdrawn rather than
@@ -5523,108 +5517,117 @@ export default function BusinessOrders() {
                               is nothing to confirm, and a live ₹0 button would
                               be the same dead end in a different shape.
                             */}
-                            {method.combine &&
+                            {isChosen &&
+                              method.canPay &&
                               linkSaved &&
-                              method.combine.to > 0 && (
-                                <div className="mb-2 rounded-md border border-amber-300 bg-amber-50/60 px-2 py-2">
-                                  <p className="text-[10px] leading-snug text-amber-900">
-                                    {inr(method.combine.from)} of this bill is
-                                    held for membership credit, because
-                                    Membership wallet is the record&apos;s saved
-                                    method.
-                                    {method.combine.given > 0 && (
-                                      <>
-                                        {" "}
-                                        Paying from the customer wallet gives up
-                                        the {inr(method.combine.given)}{" "}
-                                        membership discount, so the bill settles
-                                        at {inr(undiscountedDue)} instead.
-                                      </>
-                                    )}
-                                  </p>
+                              !recordFixed && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={walletBusy || orderSaving}
+                                  onClick={async () => {
+                                    const switchingFromMembership =
+                                      method.value === "wallet" &&
+                                      paymentSource === "membership" &&
+                                      methodPickUnsaved;
 
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    disabled={walletBusy}
-                                    onClick={() =>
-                                      askWalletMove({
-                                        title:
-                                          "Settle from the customer wallet?",
-                                        message: (
-                                          <>
-                                            Take{" "}
-                                            <span className="font-semibold text-foreground">
-                                              {inr(method.combine.to)}
-                                            </span>{" "}
-                                            from the customer&apos;s wallet
-                                            balance ({inr(walletBalance ?? 0)}{" "}
-                                            &rarr;{" "}
-                                            {inr(
-                                              Math.max(
-                                                0,
-                                                Number(walletBalance ?? 0) -
-                                                  method.combine.to,
-                                              ),
-                                            )}
-                                            )
-                                            {method.combine.full
-                                              ? " and settle this record in full."
-                                              : ` and leave ${inr(
-                                                  Math.max(
-                                                    0,
-                                                    undiscountedDue -
-                                                      method.combine.to,
-                                                  ),
-                                                )} of the bill still to pay
-                                              from another method.`}
-                                            {method.combine.given > 0 && (
-                                              <>
-                                                {" "}
-                                                The {inr(
-                                                  method.combine.given,
-                                                )}{" "}
-                                                membership discount on this bill
-                                                is given up, so the bill goes{" "}
-                                                {inr(storedBill)} &rarr;{" "}
-                                                {inr(undiscountedDue)}.
-                                              </>
-                                            )}{" "}
-                                            The record&apos;s saved method
-                                            changes from Membership wallet to
-                                            Customer wallet, so no membership
-                                            credit is drawn when it completes.
-                                            {method.combine.full
-                                              ? " This moves real money and is recorded on the record's ledger."
-                                              : " This is a partial payment: it saves the method you just chose and records the money on the record's ledger."}
-                                          </>
-                                        ),
-                                        confirmText: method.combine.full
-                                          ? "Save & settle"
-                                          : "Save & pay",
-                                        type: "debit",
-                                        amount: method.combine.to,
-                                        pot: "wallet",
-                                        paymentSource: "wallet",
-                                        applyMembership: false,
-                                      })
+                                    const amount = switchingFromMembership
+                                      ? Math.min(
+                                          undiscountedDue,
+                                          Math.max(
+                                            0,
+                                            Number(walletBalance ?? 0),
+                                          ),
+                                        )
+                                      : method.willPay;
+
+                                    if (
+                                      !Number.isFinite(amount) ||
+                                      amount <= 0
+                                    ) {
+                                      toast.error(
+                                        "Nothing is left to pay from this method",
+                                      );
+                                      return;
                                     }
-                                    className="mt-1.5 h-8 w-full justify-between px-2 text-xs"
-                                  >
-                                    <span className="flex items-center gap-1.5">
-                                      {walletBusy ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                      ) : (
-                                        <Wallet className="h-3.5 w-3.5" />
-                                      )}
 
-                                      {method.combine.full
-                                        ? "Save method & settle "
-                                        : "Save method & pay "}
-                                      {inr(method.combine.to)}
-                                    </span>
-                                  </Button>
-                                </div>
+                                    if (methodPickUnsaved) {
+                                      const saved = await saveOrderChanges();
+                                      if (!saved) return;
+                                    }
+
+                                    askWalletMove({
+                                      title:
+                                        amount >=
+                                        (switchingFromMembership
+                                          ? undiscountedDue
+                                          : selectedMethodPayable)
+                                          ? "Settle this record?"
+                                          : "Pay from wallet?",
+                                      message: (
+                                        <>
+                                          Take{" "}
+                                          <span className="font-semibold text-foreground">
+                                            {inr(amount)}
+                                          </span>{" "}
+                                          from the{" "}
+                                          {method.value === "membership"
+                                            ? "membership wallet"
+                                            : "customer wallet"}
+                                          .
+                                          {switchingFromMembership && (
+                                            <>
+                                              {" "}
+                                              The membership discount is removed
+                                              because you switched this record
+                                              to the customer wallet.
+                                            </>
+                                          )}
+                                        </>
+                                      ),
+                                      confirmText:
+                                        amount >=
+                                        (switchingFromMembership
+                                          ? undiscountedDue
+                                          : selectedMethodPayable)
+                                          ? "Settle"
+                                          : "Pay",
+                                      type: "debit",
+                                      amount,
+                                      pot:
+                                        method.value === "membership"
+                                          ? "membership"
+                                          : "wallet",
+                                      paymentSource: method.value,
+                                      applyMembership:
+                                        method.value === "membership" &&
+                                        membershipDiscountOn,
+                                    });
+                                  }}
+                                  className="mt-1.5 h-8 w-full justify-between px-2 text-xs"
+                                >
+                                  <span className="flex items-center gap-1.5">
+                                    {walletBusy || orderSaving ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : method.value === "membership" ? (
+                                      <Crown className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Wallet className="h-3.5 w-3.5" />
+                                    )}
+                                    {methodPickUnsaved
+                                      ? selectedMethodAmount >=
+                                        (switchingFromMembership
+                                          ? undiscountedDue
+                                          : selectedMethodPayable)
+                                        ? "Save method & settle"
+                                        : "Save method & pay"
+                                      : selectedMethodAmount >=
+                                          selectedMethodPayable
+                                        ? "Settle"
+                                        : "Pay"}{" "}
+                                    {inr(selectedMethodAmount)}
+                                  </span>
+                                </Button>
                               )}
 
                             {!linkSaved && (
@@ -5639,69 +5642,7 @@ export default function BusinessOrders() {
                               </p>
                             )}
 
-                            {/* <div className="flex flex-wrap items-end gap-1.5">
-                              <div className="w-28">
-                                <div className="mb-0.5 text-[10px] text-muted-foreground">
-                                  Amount (₹)
-                                </div>
-
-                                <Input
-                                  type="number"
-                                  min={0}
-                                  step="1"
-                                  placeholder={String(
-                                    Math.round(method.willPay),
-                                  )}
-                                  value={walletAmount}
-                                  onChange={(e) =>
-                                    setWalletAmount(e.target.value)
-                                  }
-                                  disabled={walletBusy || recordFixed}
-                                  className="h-8 text-xs"
-                                />
-                              </div>
-
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={walletBusy || !method.canPay}
-                                onClick={() => {
-                                  const amount =
-                                    Number(walletAmount) > 0
-                                      ? Number(walletAmount)
-                                      : method.willPay;
-
-                                  askWalletMove({
-                                    title: "Take from this customer's wallet?",
-                                    message: (
-                                      <>
-                                        Take{" "}
-                                        <span className="font-semibold text-foreground">
-                                          {inr(amount)}
-                                        </span>{" "}
-                                        from this customer&apos;s wallet balance
-                                        to settle this record? This moves real
-                                        money and is recorded on the
-                                        record&apos;s ledger.
-                                      </>
-                                    ),
-                                    confirmText: "Take it",
-                                    type: "debit",
-                                    amount,
-                                  });
-                                }}
-                                className="h-8 px-2 text-xs"
-                              >
-                                {walletBusy ? (
-                                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Wallet className="mr-1 h-3.5 w-3.5" />
-                                )}
-                                Take
-                              </Button>
-                            </div> */}
-
-                            {!method.canPay && linkSaved && !method.combine && (
+                            {!method.canPay && linkSaved && (
                               /*
                                * Suppressed while the combined panel is showing:
                                * it explains the same disabled button, and says
@@ -5720,10 +5661,10 @@ export default function BusinessOrders() {
                                   ? "This record is settled. Reset it to change how it was paid."
                                   : amountDue <= 0
                                     ? "Nothing is left to pay on this record."
-                                    : method.reserved > 0
-                                      ? `${inr(
-                                          method.reserved,
-                                        )} of this bill is held for membership credit, and this record cannot be saved with a different payment method.`
+                                    : method.value === "wallet" &&
+                                        methodPickUnsaved &&
+                                        paymentSource === "membership"
+                                      ? "Switching from Membership wallet requires a customer wallet balance to cover the re-priced bill."
                                       : "This wallet has no balance left to draw against the bill."}
                               </p>
                             )}
@@ -5892,14 +5833,8 @@ export default function BusinessOrders() {
               ------------------------------------------------------- */}
               {methodPickUnsaved && (
                 <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                  Save the record to settle this bill from{" "}
-                  <span className="font-semibold text-foreground">
-                    {
-                      paymentMethods.find((m) => m.value === chosenSource)
-                        ?.label
-                    }
-                  </span>
-                  . Changing the method does not move money.
+                  Select the payment action above to save the new method and, if
+                  applicable, take the payable amount from that wallet.
                 </p>
               )}
 

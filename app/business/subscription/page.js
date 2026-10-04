@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Crown,
   Loader2,
   Sparkles,
@@ -151,14 +150,6 @@ export default function SubscriptionPage() {
       ===================================================== */}
 
       <div className="mb-8">
-        <Link
-          href="/business"
-          className="mb-4 inline-flex items-center text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Dashboard
-        </Link>
-
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="mb-2 flex items-center gap-2">
@@ -168,7 +159,9 @@ export default function SubscriptionPage() {
             </div>
 
             <p className="text-sm text-muted-foreground">
-              Manage your Indocia subscription plan.
+              Your base plan — what Indocia costs to run your store. Need extra
+              modules like Wallet, Membership or Inventory? Those are separate
+              and managed under <Link href="/business/features" className="font-medium text-orange-600 underline underline-offset-2">Features</Link>.
             </p>
           </div>
         </div>

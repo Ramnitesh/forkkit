@@ -424,7 +424,17 @@ export default function BusinessLayout({ children }) {
               Settings
             </NavItem>
           )}
-          {/* Feature activation/billing is owner/manager territory. */}
+          {/*
+            * Subscription (the storefront plan) and Features (paid add-on
+            * modules) are two different billings, so they get separate menu
+            * entries. Subscription sits above Features so the reading order
+            * is "your plan first, then the extras you can buy on top".
+            */}
+          {["owner", "manager", "super_admin"].includes(user?.role) && (
+            <NavItem href="/business/subscription" icon={Crown}>
+              Subscription
+            </NavItem>
+          )}
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <NavItem href="/business/features" icon={Sparkles}>
               Features
