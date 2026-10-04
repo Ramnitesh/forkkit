@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Contact,
   Loader2,
@@ -89,9 +90,28 @@ function membershipStatus(membership) {
 }
 
 export default function BusinessCustomersPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+
+  /*
+   * `?add=1` opens the add dialog on arrival.
+   *
+   * This exists because the order and booking pages deliberately do NOT let
+   * you type a customer's name and phone — a customer is a directory record,
+   * and creating one from a bill would quietly fork the directory. But an
+   * order with no customer linked still needs a way forward, and "go and add
+   * the customer, then come back" is three extra steps if the add form is not
+   * already on screen when you arrive.
+   *
+   * The param is dropped once it has been consumed, so a refresh does not
+   * re-open a dialog the owner has already dismissed.
+   */
+  const wantsAdd = searchParams.get("add") === "1";
+  const [addConsumed, setAddConsumed] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
   const [adding, setAdding] = useState(false);
@@ -142,6 +162,31 @@ export default function BusinessCustomersPage() {
         setPermissions([]);
       });
   }, []);
+
+  /*
+   * Consume `?add=1` once, then take it back out of the URL.
+   *
+   * Reading it into state rather than deriving `showAdd` from the param each
+   * render is what makes closing the dialog stick: a derived value would
+   * re-open on the next keystroke anywhere on the page, and clearing the URL
+   * without the guard would race the dialog's own close.
+   */
+  useEffect(() => {
+    if (!wantsAdd || addConsumed) return;
+
+    setShowAdd(true);
+    setAddConsumed(true);
+
+    const params = new URLSearchParams(searchParams.toString());
+
+    params.delete("add");
+
+    const query = params.toString();
+
+    router.replace(query ? `/business/customers?${query}` : "/business/customers", {
+      scroll: false,
+    });
+  }, [wantsAdd, addConsumed, searchParams, router]);
 
   const hasMembershipModule = enabledModules.includes("membership");
   const canManageMembership =

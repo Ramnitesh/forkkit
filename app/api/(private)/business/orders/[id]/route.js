@@ -32,7 +32,13 @@ import {
   processReferralRewardForOrder,
   clawbackReferredBonus,
 } from "@/lib/referrals";
-import { ALLOWED_STATUSES } from "@/lib/order-status";
+import {
+  ALLOWED_STATUSES,
+  DEFAULT_ORDER_STATUS,
+  canEditRecord,
+  isTerminalStatus,
+  normalizeOrderStatus,
+} from "@/lib/order-status";
 import {
   PAYMENT_SOURCES,
   DEFAULT_PAYMENT_SOURCE,
@@ -40,6 +46,29 @@ import {
   drawsMembershipAtCompletion,
 } from "@/lib/payment-source";
 import { getMembershipAllowance } from "@/lib/membership";
+
+/**
+ * Body fields that describe WHAT was sold, FOR whom, WHEN and BY whom.
+ *
+ * Refused once a record is `completed` or `cancelled` — see SETTLED RECORDS
+ * ARE READ-ONLY in the PATCH handler. Listed by name so a new editable field
+ * has to be added here deliberately rather than inheriting editability from
+ * the fact that nobody thought about it.
+ *
+ * `status` is absent because leaving a terminal status is checked separately
+ * (it requires an explicit reset). `walletReturn`, `walletDraw` and
+ * `applyMembership` are absent for reasons spelled out at that check.
+ */
+const SETTLED_RECORD_FIELDS = [
+  "items",
+  "customer",
+  "scheduledAt",
+  "assignedStaffId",
+  "outletId",
+  "paymentType",
+  "paymentAmount",
+  "paymentSource",
+];
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -376,6 +405,129 @@ export async function PATCH(request, { params }) {
   }
 
   /* -------------------------------------------------------
+     SETTLED RECORDS ARE READ-ONLY, AND A RESET IS THE ONLY WAY BACK
+
+     Reaching `completed` or `cancelled` is not a label change: it has
+     issued an invoice, deducted stock, awarded loyalty points, grown
+     lifetime spend and moved money out of one or both of the customer's
+     wallets. Re-pricing or re-scheduling the record afterwards would leave
+     all of that describing a bill that no longer exists — and did so,
+     because nothing here used to check.
+
+     The client greys the same controls out (app/business/orders/page.js
+     `recordLocked`), but the server is the authority: a UI that is merely
+     out of date must not be able to rewrite a settled record.
+
+     `hardReset` is the deliberate exception, and it is deliberately
+     separate from "set the status to pending". Before this, dragging the
+     status dropdown away from `completed` unwound the wallet, the
+     membership run, the points and the referral bonus as a silent
+     side effect of an ordinary save — with no permission check, no
+     confirmation and one generic `status_changed` row as the audit
+     trail. That is the opposite of a reset.
+  ------------------------------------------------------- */
+
+  const hardResetRequested = body.hardReset === true;
+
+  if (hardResetRequested) {
+    /*
+     * Three things are worth resetting, and they are not the same thing:
+     *
+     *   a settled record   completed or cancelled — it has issued an
+     *                     invoice, deducted stock, moved money.
+     *   a paid record      money is out of a wallet but the completion
+     *                     save never landed, so it is still `pending`.
+     *   a covered bill     the member's discount settled it in full. No
+     *                     money moved and no invoice exists — but the
+     *                     record is fixed all the same.
+     *
+     * The second is the commoner mistake, and it used to have no way out at
+     * all: a wallet draw commits the moment it is pressed, so "paid but not
+     * yet completed" is a state the record sits in whenever the owner draws
+     * the full amount and then decides the order was wrong. Refusing a reset
+     * there would leave the money gone with no button that gives it back.
+     *
+     * The third is covered below, with its own reasoning.
+     */
+    const hasMoneyOut = Number(beforeSnapshot.walletApplied || 0) > 0;
+
+    /*
+     * The third case, and the one this guard was missing.
+     *
+     * A bill that owes nothing at all — a member's discount covered it in
+     * full — is fixed on the edit screen: the items lock and the status
+     * completes itself, both because "no more can be added once payment is
+     * made" plainly covers a bill that was never owed anything. But nothing
+     * had moved, so neither of the two conditions below was true and the
+     * reset was refused.
+     *
+     * Which mattered only because the status dropdown is locked there too.
+     * A record that cannot be edited, cannot be re-statused and cannot be
+     * reset is not locked, it is stranded: the owner would have to cancel
+     * the whole thing in the database. So the reset is allowed here, and it
+     * has no work to do — `resetUnwindsMoney` is false, so no refund, no
+     * invoice, no stock, no points. It amounts to a confirmed and audited
+     * status change, which is precisely what should be required to undo an
+     * automatic one.
+     *
+     * Mirrors `billSettled` in the client: items present, and nothing owing.
+     */
+    const settledBill =
+      Array.isArray(beforeSnapshot.items) &&
+      beforeSnapshot.items.length > 0 &&
+      Math.max(
+        0,
+        Number(beforeSnapshot.total || 0) - Number(beforeSnapshot.walletApplied || 0),
+      ) <= 0;
+
+    if (!isTerminalStatus(beforeSnapshot) && !hasMoneyOut && !settledBill) {
+      return err(
+        "This record is neither settled nor holding any payment, so there's nothing to reset",
+        400,
+      );
+    }
+
+    /*
+     * Same role set as staff assignment (see STAFF below). A reset hands
+     * real money back and re-opens an issued invoice, which is at least as
+     * consequential as moving who served the customer — and it is the one
+     * action in this route with no natural undo, so it is gated the same
+     * way rather than left open to whoever can edit orders.
+     */
+    if (!["owner", "manager", "super_admin"].includes(user.role)) {
+      return err("Only the owner or a manager can reset a settled record", 403);
+    }
+
+    if (normalizeOrderStatus(body.status) !== DEFAULT_ORDER_STATUS) {
+      return err("A reset can only put a record back to pending", 400);
+    }
+  }
+
+  if (!hardResetRequested && !canEditRecord(beforeSnapshot)) {
+    /*
+     * Only the fields that describe WHAT was sold, FOR whom, WHEN and BY
+     * whom. Deliberately not `walletReturn`: handing money back is itself
+     * an unwind, and the reversal machinery below depends on it staying
+     * reachable. `applyMembership` is not listed either — it has its own
+     * guard that is stricter about when a consent may move.
+     */
+    const settledEdits = SETTLED_RECORD_FIELDS.filter(
+      (field) => body[field] !== undefined,
+    );
+
+    if (settledEdits.length > 0) {
+      return err(
+        `A ${beforeSnapshot.status} record can't be edited. Reset it first if something needs to change.`,
+        409,
+      );
+    }
+
+    if (body.walletDraw !== undefined) {
+      return err("A settled record can't take wallet payment", 409);
+    }
+  }
+
+  /* -------------------------------------------------------
      MEMBERSHIP CONSENT (edit-screen toggle)
 
      The owner can apply or withdraw the member's discount on
@@ -444,7 +596,49 @@ export async function PATCH(request, { params }) {
 
   const itemsProvided = Array.isArray(body.items);
 
-  if (itemsProvided || consentProvided) {
+  /*
+   * A draw from the membership pot, resolved here rather than at the wallet
+   * block further down because it changes what this block has to do.
+   *
+   * Settling from membership credit requires the record to carry its
+   * membership run — that id is what `recordMembershipUsage` books the draw
+   * against — and the run is only ever written by the recompute below. So a
+   * bare draw (which sends no items and no consent) used to arrive at a record
+   * with no membershipId and be refused with "not on a membership, so there
+   * is no credit to draw from it": the pot the owner could see, and the one
+   * the server would allow, were decided by different things.
+   *
+   * The fix is not to relax `moveMembershipCredit` — a record genuinely
+   * without a run must not have credit taken from it. It is to make the draw
+   * imply the membership state it depends on, which is the same rule the
+   * edit screen now derives: the membership pot implies the discount, and the
+   * discount implies the run. One rule, enforced on both sides of the wire.
+   */
+  const membershipDrawRequested =
+    body.walletDraw !== undefined &&
+    String(body.walletPot || "wallet").trim().toLowerCase() === "membership";
+
+  /*
+   * Hoisted out of the block below because the wallet draw needs it, and the
+   * draw happens BEFORE the order UPDATE that would have persisted it.
+   *
+   * `moveOrderWallet` is deliberately its own transaction so a failure leaves
+   * the record untouched, which means it cannot see anything this request has
+   * computed — only what was already on the row. A draw that implies a
+   * discount therefore has to be handed its own figures explicitly, or it
+   * prices the draw against the bill as it was before the discount and takes
+   * credit for money the member was never going to owe.
+   */
+  let membership = null;
+
+  /*
+   * The bill as this request re-prices it. Null until the block below has
+   * run, and only ever read by a membership draw — which is what guarantees
+   * the block has run by then.
+   */
+  let recomputedTotal = null;
+
+  if (itemsProvided || consentProvided || membershipDrawRequested) {
     const beforeItems = Array.isArray(beforeSnapshot.items) ? beforeSnapshot.items : [];
 
     const normalizedItems = itemsProvided
@@ -482,21 +676,35 @@ export async function PATCH(request, { params }) {
      * flipped the toggle: a save that touches just the payment fields
      * must not quietly shrink the total because the member's balance
      * happened to change elsewhere in between.
+     *
+     * A membership draw is the third trigger. Not for the discount's sake —
+     * this is the only path that puts `membershipId` on the record, and
+     * without it the draw has nothing to book against and is refused.
      */
-    const membership = await recomputeMembership({
+    membership = await recomputeMembership({
       tenantId: user.tenantId,
       order: beforeSnapshot,
       customerId: effectiveCustomerId,
       items: normalizedItems,
+      /*
+       * Consent wins when it was sent: the body said which way the toggle
+       * is, and guessing over an explicit answer would be worse than
+       * honouring it. Failing that a membership draw means the discount is
+       * on — the pot and the discount are one decision, and a draw that
+       * quietly left the bill at full price while booking the run would
+       * charge the member the credit without giving them the benefit.
+       */
       applyMembership: consentProvided
         ? body.applyMembership === true
-        : beforeSnapshot.membershipApplied === true,
-      recompute: itemsChanged || consentChanged,
+        : membershipDrawRequested || beforeSnapshot.membershipApplied === true,
+      recompute: itemsChanged || consentChanged || membershipDrawRequested,
     });
 
     const membershipDiscount = membership.membershipDiscount;
 
     const total = Math.max(0, subtotal + deliveryFee - membershipDiscount);
+
+    recomputedTotal = total;
 
     if (itemsProvided) {
       setParts.push(`"items"=$${index++}::jsonb`);
@@ -535,18 +743,40 @@ export async function PATCH(request, { params }) {
       values.push(membership.membershipId);
     }
 
-    if (consentChanged) {
-      const applied = body.applyMembership === true;
+    /*
+     * The discount can move without consent being sent, when a membership
+     * draw implied it. `consentChanged` alone would leave that re-price
+     * unlogged — a bill that got cheaper with nothing in the timeline to
+     * say why.
+     */
+    const discountWasOn = beforeSnapshot.membershipApplied === true;
+    const discountIsOn = membership.membershipApplied === true;
 
+    const membershipStateMoved =
+      consentChanged ||
+      (membership.recomputed &&
+        !consentProvided &&
+        discountWasOn !== discountIsOn);
+
+    if (membershipStateMoved) {
       events.push({
         eventType: "membership_changed",
-        summary: applied
+        summary: discountIsOn
           ? `Membership discount applied (−${Math.round(membershipDiscount)})`
           : "Membership discount removed",
         detail: {
-          before: beforeSnapshot.membershipApplied === true,
-          after: applied,
+          before: discountWasOn,
+          after: discountIsOn,
           membershipDiscount,
+          /*
+           * Why there was no toggle to click. Without this the entry reads
+           * as a consent the owner gave, on a screen that no longer offers
+           * one — the kind of history that cannot be reconciled with the
+           * screen it was produced by.
+           */
+          ...(consentChanged
+            ? {}
+            : { impliedBy: "membership_wallet_draw" }),
         },
       });
     }
@@ -606,7 +836,26 @@ export async function PATCH(request, { params }) {
           : Number(gets("guests", existing.guests)),
     };
 
-    if (!customer.name && !customer.phone) {
+    /*
+     * A linked record must keep a name or a phone.
+     *
+     * This used to be unconditional, and unconditional was right: the edit
+     * screen let you type both, so an empty block meant the owner had cleared
+     * a customer by accident. Refusing it was the guard against quietly
+     * detaching somebody from a bill.
+     *
+     * That reasoning died with the editable fields. Name and phone are read
+     * from the directory now — there is no way to clear them from the order —
+     * so an empty identity can only mean the record never had a customer. And
+     * on such a record the block is legitimate: a booking with a typed-in
+     * location and no customer is a real thing, and rejecting it would strand
+     * the address the owner just entered with no field left to type a name
+     * into.
+     *
+     * So the guard is now tied to what it was protecting: the link. A record
+     * with a `customerId` cannot be saved with its customer blanked out.
+     */
+    if (beforeSnapshot.customerId && !customer.name && !customer.phone) {
       return err("Customer name or phone is required", 400);
     }
 
@@ -702,10 +951,60 @@ export async function PATCH(request, { params }) {
       return err("Invalid status", 400);
     }
 
+    const storedStatus = String(beforeSnapshot.status || "").toLowerCase();
+
+    /*
+     * Leaving a settled status is a reset, not a status edit.
+     *
+     * Every one of these reversals used to fire as a side effect of dragging
+     * a dropdown — money back to the wallet, the membership run rewound, the
+     * points clawed back — with no permission check and one generic audit
+     * row. Anything that is genuinely "this was a mistake" has to say so.
+     */
+    if (
+      isTerminalStatus(storedStatus) &&
+      status !== storedStatus &&
+      !hardResetRequested
+    ) {
+      return err(
+        `A ${storedStatus} record can only be re-opened by resetting it`,
+        409,
+      );
+    }
+
     setParts.push(`"status"=$${index++}`);
     values.push(status);
 
-    if (status !== String(beforeSnapshot.status || "").toLowerCase()) {
+    if (hardResetRequested) {
+      /*
+       * Its own event type, and not a `status_changed`.
+       *
+       * A reset is the only action in this route that hands money back,
+       * rewinds a membership run, voids an invoice and puts stock back on
+       * the shelf. Filing it as an ordinary status change is what made the
+       * old dropdown-driven path invisible in the activity timeline — the
+       * record's history said "status changed" while four other systems
+       * moved.
+       */
+      events.push({
+        eventType: "record_reset",
+        summary: `Record reset to ${status} by ${user.role}`,
+        detail: {
+          before: beforeSnapshot.status || null,
+          after: status,
+          role: user.role || null,
+          generalWalletRefunded: Math.max(
+            0,
+            Number(beforeSnapshot.walletApplied || 0) -
+              Math.max(0, Number(beforeSnapshot.membershipWalletPaid || 0)),
+          ),
+          membershipCreditReturned: Math.max(
+            0,
+            Number(beforeSnapshot.membershipWalletPaid || 0),
+          ),
+        },
+      });
+    } else if (status !== String(beforeSnapshot.status || "").toLowerCase()) {
       events.push({
         eventType: "status_changed",
         summary: `Status changed to ${status}`,
@@ -837,9 +1136,15 @@ export async function PATCH(request, { params }) {
      WALLET PAYMENT (staff-initiated)
 
      Settles part or all of the bill from the customer's stored
-     balance at the counter. Kept out of `setParts` on purpose: it
+     money at the counter. Kept out of `setParts` on purpose: it
      moves money and is committed in its own transaction by
      moveOrderWallet, not folded into the record UPDATE.
+
+     `walletPot` names which balance is drawn: "membership" spends
+     the member's allowance now, "wallet" (the default) spends their
+     general balance. Both were previously reachable only one at a
+     time — membership credit exclusively at completion — so the pot
+     is explicit here rather than inferred from paymentSource.
 
      Refused alongside a status change. The settle and unwind paths
      both read walletApplied off the up-front snapshot, so a draw and
@@ -860,15 +1165,25 @@ export async function PATCH(request, { params }) {
 
     const isReturn = body.walletReturn !== undefined;
 
+    const pot =
+      String(body.walletPot || "wallet").trim().toLowerCase() === "membership"
+        ? "membership"
+        : "wallet";
+
     /*
      * The run's unspent credit, so a general-wallet draw leaves room for
      * the draw that happens at completion instead of competing with it.
      * Zero for a non-member, which makes the cap the plain outstanding
      * balance as before.
+     *
+     * Not read for a membership draw: that pot caps itself against the
+     * same figure inside the draw's own transaction, where reading it here
+     * would be a pool read racing the spend it is meant to bound.
      */
-    const membershipAllowance = beforeSnapshot.membershipId
-      ? await getMembershipAllowance(beforeSnapshot.membershipId)
-      : 0;
+    const membershipAllowance =
+      pot === "membership" || !beforeSnapshot.membershipId
+        ? 0
+        : await getMembershipAllowance(beforeSnapshot.membershipId);
 
     if (
       body.status !== undefined &&
@@ -885,28 +1200,85 @@ export async function PATCH(request, { params }) {
       return err("A cancelled record cannot take wallet payment", 400);
     }
 
+    /*
+     * What the draw is allowed to believe the record looks like.
+     *
+     * For a general-wallet draw this is just the snapshot. For a membership
+     * draw it is the snapshot as this request has re-priced it, because the
+     * pot only exists once the run is attached and the discount is on — and
+     * neither has reached the row yet.
+     *
+     * `total` is the important one. `moveMembershipCredit` caps the draw at
+     * the outstanding bill, so handing it the pre-discount total would let it
+     * take credit for the discount as well as the bill: the member's whole
+     * allowance spent against a figure they were never charged, with the
+     * order UPDATE landing a moment later writing back the smaller bill. The
+     * money would be gone and the record would look correct.
+     */
+    const walletOrderState = membershipDrawRequested
+      ? {
+          ...beforeSnapshot,
+          membershipAllowance,
+          membershipId: membership?.membershipId || null,
+          membershipPlanId: membership?.membershipPlanId || null,
+          membershipApplied: membership?.membershipApplied === true,
+          total: recomputedTotal,
+        }
+      : { ...beforeSnapshot, membershipAllowance };
+
     walletResult = await moveOrderWallet({
       db,
       orderId,
       tenantId: user.tenantId,
       customerId: beforeSnapshot.customerId,
       userId: user.userId,
-      before: { ...beforeSnapshot, membershipAllowance },
+      before: walletOrderState,
       type: isReturn ? "credit" : "debit",
       amount: isReturn ? body.walletReturn : body.walletDraw,
+      pot,
     });
 
     if (!walletResult.ok) {
       return err(walletResult.error, walletResult.status || 400);
     }
 
+    /*
+     * A draw is a statement of fact about how the record was paid, so it
+     * records the pot it came from.
+     *
+     * Without this the record keeps whatever `paymentSource` it had, and a
+     * bill settled entirely from membership credit still reads as cash — which
+     * is not a cosmetic mismatch. `drawsMembershipAtCompletion` keys off the
+     * stored source, and the client's own reservation figure ("₹X of this
+     * bill is still reserved for membership credit") is derived from it, so a
+     * stale value makes the screen argue with the money.
+     *
+     * Only when the body did not say otherwise: an explicit `paymentSource`
+     * was already pushed above, and pushing it twice would put two
+     * assignments to the same column in one SET clause.
+     */
+    if (
+      !isReturn &&
+      body.paymentSource === undefined &&
+      walletResult.pot &&
+      walletResult.pot !== normalizePaymentSource(beforeSnapshot.paymentSource)
+    ) {
+      setParts.push(`"paymentSource"=$${index++}`);
+      values.push(walletResult.pot);
+
+      paymentChanged_fields.push("source");
+    }
+
     events.push({
       eventType: "payment_changed",
       summary: isReturn
         ? `Returned to wallet ₹${walletResult.moved.toLocaleString("en-IN")}`
-        : `Paid from wallet ₹${walletResult.moved.toLocaleString("en-IN")}`,
+        : walletResult.pot === "membership"
+          ? `Paid from membership wallet ₹${walletResult.moved.toLocaleString("en-IN")}`
+          : `Paid from wallet ₹${walletResult.moved.toLocaleString("en-IN")}`,
       detail: {
         wallet: isReturn ? "returned" : "drawn",
+        pot: walletResult.pot,
         requested: Number(isReturn ? body.walletReturn : body.walletDraw),
         moved: walletResult.moved,
         clamped: walletResult.clamped,
@@ -914,6 +1286,59 @@ export async function PATCH(request, { params }) {
         balanceAfter: walletResult.balanceAfter,
       },
     });
+
+    /*
+     * AUTO PAID STATUS.
+     *
+     * Staff pressing "pay from wallet" or "pay from membership wallet" has
+     * answered the only question paymentStatus exists to answer, so the
+     * record is not left reading unpaid while its own figures say the bill
+     * is covered — and, just as importantly, is not left reading paid after
+     * a partial draw.
+     *
+     * Derived from the record's post-draw state rather than from what was
+     * requested, because the server may have moved less than asked: the
+     * draw is capped at the outstanding bill and at the pot's balance.
+     *
+     * `walletApplied` is the running total the bill reduces against, and
+     * `total` is already net of the membership discount, so the two are
+     * directly comparable. A credit can never settle a bill — only a
+     * return makes the record underpaid again, which is handled by the
+     * same derivation on that request.
+     */
+    const settledTotal = Math.max(0, Number(beforeSnapshot.total || 0));
+
+    const settledApplied = Math.max(
+      0,
+      Number(walletResult.walletApplied ?? beforeSnapshot.walletApplied ?? 0),
+    );
+
+    const settledDue = Math.max(0, settledTotal - settledApplied);
+
+    const settledStatus = settledDue <= 0 ? "paid" : "unpaid";
+
+    /*
+     * paymentAmount is deliberately left alone. It is the external rail's
+     * figure — the typed-in Cash/UPI/Card amount on the record — and a
+     * draw against a stored balance is not money that changed hands at the
+     * counter, so folding it in here would make the two rails
+     * indistinguishable on the bill.
+     */
+    if (settledStatus !== String(beforeSnapshot.paymentStatus || "unpaid")) {
+      setParts.push(`"paymentStatus"=$${index++}`);
+      values.push(settledStatus);
+
+      events.push({
+        eventType: "payment_changed",
+        summary: `Payment marked ${settledStatus}`,
+        detail: {
+          before: beforeSnapshot.paymentStatus || "unpaid",
+          after: settledStatus,
+          outstanding: settledDue,
+          derived: true,
+        },
+      });
+    }
   }
 
   /* -------------------------------------------------------
@@ -1039,15 +1464,32 @@ export async function PATCH(request, { params }) {
     body.status !== undefined &&
     String(body.status).toLowerCase() !== String(prevStatus).toLowerCase();
 
-  if (statusChanged) {
-    const normalizedNext = String(nextStatus).toLowerCase();
+  const normalizedNext = String(nextStatus || "").toLowerCase();
 
-    const wasCompleted = String(prevStatus).toLowerCase() === "completed";
+  const wasCompleted = String(prevStatus).toLowerCase() === "completed";
 
-    const nowCompleted = normalizedNext === "completed";
+  const nowCompleted = normalizedNext === "completed";
 
-    const nowCancelled = normalizedNext === "cancelled";
+  const nowCancelled = normalizedNext === "cancelled";
 
+  /*
+   * A reset has to unwind even when the status does not MOVE.
+   *
+   * The usual reset is completed → pending, which moves. But the commonest
+   * mistake on this screen is a payment taken and then found to be wrong —
+   * the wallet draw commits server-side the moment it is pressed, while the
+   * completion that follows it is a separate save. Resetting in that gap asks
+   * for "pending → pending", which is not a transition, so every reversal
+   * below would be skipped and the money would stay gone while the screen
+   * said the record was untouched.
+   *
+   * Gated on money actually being out, so an ordinary reset of a record
+   * nobody paid for doesn't try to unwind anything.
+   */
+  const resetUnwindsMoney =
+    hardResetRequested && Number(before.walletApplied || 0) > 0;
+
+  if (statusChanged || resetUnwindsMoney) {
     /*
      * Completion effects run when an order BECOMES completed.
      *
@@ -1264,7 +1706,20 @@ export async function PATCH(request, { params }) {
       }
     }
 
-    if (nowCancelled) {
+    /*
+     * INVOICE + INVENTORY — undone on EVERY exit from completed, not just
+     * on the way to cancelled.
+     *
+     * These two used to hang off `nowCancelled` alone, so a completed order
+     * reset back to pending kept a live invoice and left its stock deducted:
+     * the record said "nothing has happened yet" while the invoice said money
+     * was owed and the shelf said the goods were gone. A reset has to put
+     * those back too, or the record is only superficially pending.
+     *
+     * `nowCancelled` only, once — a completed → cancelled transition is
+     * both, and the helpers are idempotent but the log noise is not worth it.
+     */
+    if (nowCancelled || wasCompleted) {
       try {
         await cancelInvoiceForOrder(user.tenantId, orderId);
       } catch (invoiceError) {
@@ -1272,8 +1727,7 @@ export async function PATCH(request, { params }) {
       }
 
       /*
-       * INVENTORY — put 'sale' stock back when a completed order is
-       * cancelled (idempotent; safe on any cancel transition).
+       * INVENTORY — put 'sale' stock back (idempotent; safe on any exit).
        */
       try {
         await restoreStockForOrder(user.tenantId, orderId);
@@ -1309,7 +1763,10 @@ export async function PATCH(request, { params }) {
      * Guarded by "refundProcessed" so toggling in and out of a state
      * never double-refunds. Best-effort — never blocks the status change.
      */
-    if ((nowCancelled || wasCompleted) && !before.refundProcessed) {
+    if (
+      (nowCancelled || wasCompleted || resetUnwindsMoney) &&
+      !before.refundProcessed
+    ) {
       try {
         const cancelCustomerId = before.customerId;
 
@@ -1333,7 +1790,9 @@ export async function PATCH(request, { params }) {
             customerId: cancelCustomerId,
             type: "credit",
             amount: generalWalletPaid,
-            reason: "Refund — order cancelled",
+            reason: hardResetRequested
+              ? "Refund — record reset"
+              : "Refund — order cancelled",
             orderId,
             createdBy: user.userId || null,
           });
@@ -1341,6 +1800,36 @@ export async function PATCH(request, { params }) {
 
         if (membershipRunId) {
           await reverseMembershipUsage(user.tenantId, orderId);
+        }
+
+        /*
+         * LIFETIME SPEND — given back with everything else.
+         *
+         * Completion grows `customers.lifetimeSpend` by the full total, and
+         * that number is not a running total of what the customer still
+         * holds: it feeds `resolveMembershipTier`, so a reset that left it
+         * inflated would keep the customer at a tier their real spend no
+         * longer earns — permanently, and invisibly.
+         *
+         * `pointsEarned > 0` is the evidence that this completion actually
+         * ran the growth, and the same `refundProcessed` guard covers the
+         * case, so the two cannot drift apart.
+         */
+        if (
+          cancelHasWallet &&
+          Number(before.pointsEarned || 0) > 0 &&
+          Number(before.total || 0) > 0
+        ) {
+          await db.query(
+            `
+              UPDATE customers
+              SET "lifetimeSpend" = GREATEST(0, "lifetimeSpend" - $1)
+              WHERE id = $2 AND "tenantId" = $3
+            `,
+            [Number(before.total || 0), cancelCustomerId, user.tenantId],
+          );
+
+          await syncCustomerMembershipTier(user.tenantId, cancelCustomerId);
         }
 
         /*
@@ -1386,6 +1875,44 @@ export async function PATCH(request, { params }) {
           `,
           [orderId],
         );
+
+        /*
+         * A RESET goes further than a cancellation: it puts the record back
+         * to pending, so nothing on it may still say a payment happened.
+         *
+         * Cancelling deliberately KEEPS `walletApplied` — the record is a
+         * record of a sale that was taken and given back, and the credit is
+         * visible on the wallet ledger. A pending record cannot be read that
+         * way: with `walletApplied` left in place the bill still totals zero,
+         * the client immediately marks it completed again, and completing it
+         * a second time draws the membership credit AGAIN against a usage row
+         * that was just deleted. The record re-settles itself the moment it
+         * is re-opened, and the customer is charged twice for one order.
+         *
+         * `refundProcessed` goes back to false for the same reason: the
+         * record is open, so if it is paid off again and reset again, that
+         * second reset must be able to unwind too. The `true` written above
+         * is there to stop a DOUBLE unwind within this one request.
+         *
+         * Placed last so every reversal above has already read what it needs
+         * off `before` — in particular the lifetime-spend give-back, which is
+         * keyed on `pointsEarned` and would find it zeroed if it ran after.
+         */
+        if (hardResetRequested) {
+          await db.query(
+            `
+              UPDATE orders
+              SET
+                "walletApplied" = 0,
+                "membershipWalletPaid" = 0,
+                "pointsEarned" = 0,
+                "pointsRedeemed" = 0,
+                "refundProcessed" = false
+              WHERE id = $1 AND "tenantId" = $2
+            `,
+            [orderId, user.tenantId],
+          );
+        }
       } catch (refundError) {
         console.error("Order cancel refund effects failed:", refundError);
       }

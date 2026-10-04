@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -18,8 +19,11 @@ import {
   DEFAULT_ORDER_STATUS,
   normalizeOrderStatus,
   canEditMembership,
+  canEditRecord,
+  isTerminalStatus,
 } from "@/lib/order-status";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import { browserUtcOffsetMinutes, formatUtcOffset } from "@/lib/order-window";
 import { normalizePaymentSource } from "@/lib/payment-source";
 import {
   getRecordCapabilities,
@@ -63,6 +67,7 @@ import {
   RefreshCw,
   Search,
   UserCheck,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
@@ -213,13 +218,22 @@ const sameDay = (a, b) => {
 // ============================================================
 
 /*
- * The orders list filters server-side on a UTC half-open range
- * (`>= from` AND `< to`) against COALESCE("scheduledAt","createdAt").
+ * The orders list filters server-side on a half-open instant range
+ * (`>= from` AND `< to`) against the record's fulfillment moment —
+ * COALESCE("scheduledAt","createdAt"), parsed as a timestamp rather than
+ * compared as text.
  *
  * "Today" has to mean today *where the business owner is sitting*, so the
  * browser's local calendar day is converted to UTC instants before being
  * put in the URL. Sending a bare `YYYY-MM-DD` would slice on the UTC date
  * and quietly drop or duplicate orders around midnight.
+ *
+ * The list also sends this browser's UTC offset as `tz`. `scheduledAt` is a
+ * text column holding a mix of shapes, some of them offset-free
+ * (`2026-10-04T20:00`), and a server reading those has to be told which
+ * clock they were typed on — see lib/order-window.js. Without it the server
+ * falls back to the database's own zone, which is right on this deployment
+ * and quietly wrong for anyone whose browser is set elsewhere.
  */
 
 const startOfDayUtc = (date) =>
@@ -1022,6 +1036,16 @@ export default function BusinessOrders() {
       params.set("outletId", outletId);
     }
 
+    /*
+     * The zone to read offset-less timestamps in. Resolved inside the memo so
+     * it is sampled the same way as the date window it belongs to — the two
+     * have to describe one clock, and a memo that captured the offset hours
+     * ago would quietly disagree with a freshly resolved "today".
+     */
+    const utcOffset = formatUtcOffset(browserUtcOffsetMinutes());
+
+    if (utcOffset) params.set("tz", utcOffset);
+
     if (searchTerm) params.set("search", searchTerm);
 
     if (isCalendarView) {
@@ -1226,13 +1250,6 @@ export default function BusinessOrders() {
   const [draftPaymentSource, setDraftPaymentSource] = useState("membership");
 
   /*
-   * Releases the lock so another source can be picked. Only meaningful
-   * before any money has moved — once a draw exists the source cannot
-   * change until that money is returned, which the server enforces.
-   */
-  const [sourceUnlocked, setSourceUnlocked] = useState(false);
-
-  /*
    * Server-computed membership preview for the in-progress items draft
    * (null when the draft matches the saved order). The discount is
    * scope-aware and capped by the member's balance, so it can only be
@@ -1294,6 +1311,37 @@ export default function BusinessOrders() {
   const [availabilityChecking, setAvailabilityChecking] = useState(false);
 
   /*
+   * The customer the payment rail reads money for: the DRAFT link, not the
+   * stored one.
+   *
+   * Picking someone in the directory fills the link banner immediately,
+   * but the record is only linked server-side once the phone is saved, so
+   * reading `selectedOrder.customerId` left the rail contradicting the
+   * banner right above it — "Link a customer to this record first", ₹0
+   * balance, no draw button, on a record it had just been told was linked
+   * to RAJ. Every other part of the link is already draft-reactive (the
+   * membership fetch keys on `draftCustomerId`, the discount preview on
+   * the draft phone); this is the one that was left on the saved id.
+   *
+   * Falls back to the stored link so clearing the draft does not blank a
+   * record that is still linked on the server — the unlink button only
+   * clears the draft, and an unchanged phone leaves `customerId` alone.
+   */
+  const paymentCustomerId =
+    draftCustomerId || selectedOrder?.customerId || null;
+
+  /*
+   * The pot this record is being settled from, as the owner currently sees
+   * it — the draft, not the stored `paymentSource`.
+   *
+   * Declared at component scope because the membership discount now depends
+   * on it from an effect, and the detail view reads this same value rather
+   * than re-deriving it. One pot, one meaning, so the discount can never be
+   * automatic under one derivation and manual under another.
+   */
+  const chosenPaymentPot = normalizePaymentSource(draftPaymentSource);
+
+  /*
    * POS membership consent — opt-in off by default. When a linked
    * directory customer has an active membership, the owner may choose
    * to deduct the discount from the member's balance.
@@ -1307,15 +1355,104 @@ export default function BusinessOrders() {
    * creation; the edit view needs the same control so an owner can apply
    * or withdraw a member's discount on a record that is still open.
    */
-  const [useDraftMembership, setUseDraftMembership] = useState(false);
   const [draftCustomerMembership, setDraftCustomerMembership] = useState(null);
+
+  /*
+   * Which customer's run is currently in `draftCustomerMembership`.
+   *
+   * The membership fetch is async, so for a moment after linking a customer
+   * the answer is "not yet", and `draftCustomerMembership === null` cannot
+   * tell that apart from "this customer has no membership" — two completely
+   * different situations that must not be allowed to look the same. Without
+   * this marker, a save landing inside that window reads the missing run as
+   * "no discount" and withdraws one the record already had.
+   *
+   * An id rather than a boolean, and for the reason `draftsSeededFor` is one:
+   * re-linking swaps the customer without an intervening `false`, so a plain
+   * "have we loaded" flag would still read true from the previous customer.
+   * Comparing ids makes a stale answer impossible to mistake for a fresh one.
+   */
+  const [draftMembershipFor, setDraftMembershipFor] = useState(null);
+
+  /*
+   * THE MEMBERSHIP DISCOUNT IS A FUNCTION OF THE CHOSEN WALLET. Not a toggle.
+   *
+   * This was state plus an effect, and the effect was the bug: it fired on a
+   * dependency list that could not see the thing it was actually gating on,
+   * so choosing the membership wallet left the discount OFF (and the record
+   * re-priced at full price while the UI showed it selected), while choosing
+   * any other wallet left the owner free to tick a discount the pot had no
+   * claim to. Both directions were wrong, and both came from the same cause
+   * — deriving a value that is already a pure function of state, by way of a
+   * second piece of state that has to be kept in sync with the first.
+   *
+   * So there is now one rule, read in one place:
+   *
+   *   membership wallet chosen  → the discount is ON  (locked, not a choice)
+   *   any other wallet chosen   → the discount is OFF
+   *
+   * The gate is the run having actually ARRIVED, not merely the id being
+   * known: the fetch is async, and deriving "off" from a run that has not
+   * answered would withdraw a discount the record already carries. So an
+   * unresolved fetch falls through to the stored value rather than to false.
+   *
+   * `canEditMembership` keeps a settled record out of it. A completed or
+   * cancelled record carries its discount as a stored fact and is not
+   * re-derivable — the server refuses a consent change there, so offering
+   * one the save cannot send would be a control that silently does nothing.
+   *
+   * Consequences, stated rather than discovered:
+   *
+   *   - A member paying cash does NOT get the discount. That was the
+   *     opposite of the earlier rule here, and it is a real change: this is
+   *     the membership's benefit being spent as a discount only when the
+   *     member settles from the membership itself.
+   *   - Picking a non-membership wallet on a record whose discount is
+   *     already stored makes `consentChanged` true, so the next save
+   *     withdraws it and the bill re-prices UP. The row below says so, with
+   *     the rupee figure, before the save — not after.
+   *
+   * While the run is still in flight there is no opinion to derive from, so
+   * the STORED value stands rather than defaulting to off. Deriving "off"
+   * from a fetch that has not answered would make every save inside that
+   * window withdraw the discount — the same class of bug as the one this
+   * replaced, just with the network in the wrong role.
+   */
+  const draftMembershipResolved =
+    Boolean(draftCustomerId) &&
+    draftMembershipFor === String(draftCustomerId);
+
+  const membershipDiscountOn = draftMembershipResolved
+    ? chosenPaymentPot === "membership" &&
+      Boolean(draftCustomerMembership) &&
+      canEditMembership(selectedOrder)
+    : selectedOrder?.membershipApplied === true;
 
   // Detail-view activity timeline.
   const [historyEvents, setHistoryEvents] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
+  /*
+   * Which record the drafts currently belong to, published by the re-seed
+   * effect below once it has written them.
+   *
+   * Effects run in declaration order, so on the commit that opens a different
+   * record this effect runs BEFORE the re-seed has written anything — and an
+   * effect later in that same commit still reads the PREVIOUS record's drafts.
+   * Anything that has to reason about a whole bill therefore needs to know
+   * whether the drafts it can see belong to the open record yet, and that is
+   * not something it can infer from the values themselves: a settled previous
+   * record and a settled new one look identical. Publishing the id is the
+   * honest signal, and it costs one render on record open.
+   */
+  const [draftsSeededFor, setDraftsSeededFor] = useState(null);
+
   useEffect(() => {
-    if (!selectedOrder) return;
+    if (!selectedOrder) {
+      setDraftsSeededFor(null);
+
+      return;
+    }
 
     const customerData = selectedOrder.customer || {};
 
@@ -1329,7 +1466,6 @@ export default function BusinessOrders() {
     setDraftPaymentAmount(Number(selectedOrder.paymentAmount || 0));
     setDraftPaymentStatus(selectedOrder.paymentStatus || "unpaid");
     setDraftPaymentSource(normalizePaymentSource(selectedOrder.paymentSource));
-    setSourceUnlocked(false);
     setDraftStaffId(selectedOrder.assignedStaffId || "");
     setDraftCustomerId(selectedOrder.customerId || null);
     setDraftCustomer({
@@ -1343,8 +1479,35 @@ export default function BusinessOrders() {
       selectedOrder.scheduledAt ? toLocalValue(selectedOrder.scheduledAt) : "",
     );
     setDraftAvailability(null);
-    setUseDraftMembership(selectedOrder.membershipApplied === true);
-    setDraftCustomerMembership(null);
+
+    /*
+     * `draftCustomerMembership` is deliberately NOT cleared here.
+     *
+     * The membership run belongs to the CUSTOMER, not to the record, and the
+     * fetch above is keyed on `draftCustomerId` alone. Clearing it on a record
+     * swap therefore wiped the run without ever causing a refetch, because the
+     * customer did not change — and the run stayed null until the page was
+     * reloaded.
+     *
+     * That was survivable while the discount was separate state seeded off the
+     * order. It is not survivable now that the discount is DERIVED from this
+     * run, because a null run derives "no discount": the bill re-prices upward
+     * by the discount, `amountDue` climbs back above zero, the bill stops
+     * reading settled, and the record can never auto-complete — leaving a
+     * paid record stuck on `pending` with a cancelled invoice. Observed doing
+     * exactly that: a ₹149 membership draw, the discount withdrawn twelve
+     * seconds later by nothing the owner touched, and no completion.
+     *
+     * The only thing that clears it is the membership fetch's `!draftCustomerId`
+     * branch — a record with no linked customer has no run to speak of. That
+     * branch used to be reachable by unlinking; it is not any more, because the
+     * link is permanent. It still fires for records that never had a customer,
+     * which is why it stays.
+     */
+
+    // Last, and only now: the drafts above belong to this record. Stored as a
+    // string so it compares directly against the ids consumers derive.
+    setDraftsSeededFor(String(selectedOrder.id));
   }, [selectedOrder]);
 
   // Load the order's activity timeline when the detail view opens.
@@ -1388,12 +1551,13 @@ export default function BusinessOrders() {
   /*
    * Load the linked customer's active membership so the detail view can
    * offer the same "Apply membership discount" toggle the counter shows
-   * at creation. Keyed on the linked id alone, so opening a record,
-   * re-linking a different customer and unlinking all resolve here.
+   * at creation. Keyed on the linked id alone, so opening a record and
+   * re-linking a different customer both resolve here.
    */
   useEffect(() => {
     if (!draftCustomerId) {
       setDraftCustomerMembership(null);
+      setDraftMembershipFor(null);
       return;
     }
 
@@ -1409,10 +1573,16 @@ export default function BusinessOrders() {
     )
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!cancelled) setDraftCustomerMembership(data?.membership || null);
+        if (cancelled) return;
+
+        setDraftCustomerMembership(data?.membership || null);
+        setDraftMembershipFor(String(draftCustomerId));
       })
       .catch(() => {
-        if (!cancelled) setDraftCustomerMembership(null);
+        if (cancelled) return;
+
+        setDraftCustomerMembership(null);
+        setDraftMembershipFor(String(draftCustomerId));
       });
 
     return () => {
@@ -1491,6 +1661,24 @@ export default function BusinessOrders() {
 
   // Only owners / managers / super admins can assign staff.
   const canAssignStaff = ["owner", "manager", "super_admin"].includes(me?.role);
+
+  /* --------------------------------------------------------
+     SETTLED RECORDS ARE READ-ONLY
+
+     One flag behind every lock on this screen. `completed` and `cancelled`
+     have issued an invoice, deducted stock and moved money out of a
+     wallet, so nothing about the record can change afterwards — the items,
+     the customer, the schedule, the price, all of it.
+
+     It reads the STORED status, not `draftStatus`, deliberately. The draft
+     is what the owner is editing, so trusting it would mean a status that
+     has merely been typed is treated as a fact about the record, and the
+     locks would flicker on and off while typing. The PATCH route refuses
+     the same writes server-side, so this is the visible half of one rule
+     rather than the only half.
+  -------------------------------------------------------- */
+
+  const recordLocked = Boolean(selectedOrder) && !canEditRecord(selectedOrder);
 
   const staffNameById = (staffId) => {
     return staffList.find((member) => member.id === staffId)?.name || null;
@@ -1639,13 +1827,17 @@ export default function BusinessOrders() {
     setDraftItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const addDraftItemFromCatalog = (product) => {
+  /*
+   * The quantity is decided in the picker, at the moment the item is chosen,
+   * so it arrives here rather than being corrected afterwards on the line.
+   */
+  const addDraftItemFromCatalog = (product, qty = 1) => {
     setDraftItems((prev) => [
       ...prev,
       {
         name: product.name,
         unitPrice: Number(product.discountPrice ?? product.price) || 0,
-        qty: 1,
+        qty: Math.max(1, Math.trunc(Number(qty) || 1)),
         catalogId: product.id,
       },
     ]);
@@ -1682,11 +1874,12 @@ export default function BusinessOrders() {
       });
 
     /*
-     * Flipping the membership toggle re-prices the record on its own,
-     * so an untouched item list can't short-circuit the preview.
+     * Changing the chosen wallet re-prices the record on its own, because
+     * the wallet decides the discount — so an untouched item list can't
+     * short-circuit the preview.
      */
     const consentChanged =
-      (selectedOrder.membershipApplied === true) !== useDraftMembership;
+      (selectedOrder.membershipApplied === true) !== membershipDiscountOn;
 
     if (unchanged && !consentChanged) {
       setDiscountPreview(null);
@@ -1708,7 +1901,7 @@ export default function BusinessOrders() {
           },
           body: JSON.stringify({
             preview: true,
-            applyMembership: useDraftMembership,
+            applyMembership: membershipDiscountOn,
             /*
              * Price against the member this save would link, not the one
              * currently stored — otherwise the estimate jumps the moment
@@ -1746,7 +1939,30 @@ export default function BusinessOrders() {
 
       clearTimeout(timer);
     };
-  }, [draftItems, useDraftMembership, draftCustomer?.phone, selectedOrder]);
+  }, [draftItems, membershipDiscountOn, draftCustomer?.phone, selectedOrder]);
+
+  /*
+   * The customer block a save would send, and whether to send it at all.
+   *
+   * Name and phone are read-only from the directory now, so on a linked record
+   * this is a copy of what the directory already says and there is nothing for
+   * the owner to get wrong. On an unlinked one it is whatever the record
+   * happened to carry — which for a genuinely customerless booking may be
+   * nothing at all, and an empty block is refused by the server.
+   */
+  const customerPayload = {
+    ...draftCustomer,
+    name: String(draftCustomer.name || "").trim(),
+    phone: String(draftCustomer.phone || "").trim(),
+  };
+
+  const customerPayloadWorthSending = [
+    customerPayload.name,
+    customerPayload.phone,
+    customerPayload.address,
+    customerPayload.tableNumber,
+    customerPayload.googleMapsUrl,
+  ].some((value) => String(value ?? "").trim() !== "");
 
   /*
    * Can this save carry a membership consent?
@@ -1778,30 +1994,75 @@ export default function BusinessOrders() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          items: draftItems.map((item) => ({
-            ...item,
-            name: String(item.name || "").trim(),
-            qty: Math.max(1, Number(item.qty) || 1),
-            unitPrice: Math.max(0, Number(item.unitPrice) || 0),
-          })),
-          customer: {
-            ...draftCustomer,
-            name: String(draftCustomer.name || "").trim(),
-            phone: String(draftCustomer.phone || "").trim(),
-          },
-          scheduledAt: fromLocalValue(draftScheduledAt),
+          /*
+           * A settled record is read-only, so its save carries nothing but
+           * the money-bookkeeping fields. Sending the drafts anyway would
+           * now be refused outright — and rightly: the server cannot tell
+           * an untouched draft from a re-priced one, so it has to refuse
+           * both.
+           *
+           * The Save button is hidden on a settled record rather than
+           * disabled, so this is a belt-and-braces guard for the paths that
+           * can still reach a save — the keyboard, a stale click.
+           */
+          ...(recordLocked
+            ? {}
+            : {
+                items: draftItems.map((item) => ({
+                  ...item,
+                  name: String(item.name || "").trim(),
+                  qty: Math.max(1, Number(item.qty) || 1),
+                  unitPrice: Math.max(0, Number(item.unitPrice) || 0),
+                })),
+                /*
+                 * Omitted entirely when there is nothing in it.
+                 *
+                 * The server refuses a customer block with no name and no
+                 * phone — a sensible rule when the page used to let you type
+                 * both. It is now a dead end instead: a record with no linked
+                 * customer has no name field to fill and no way to reach one,
+                 * so Save would bounce off that guard on a draft the owner
+                 * never asked to be rejected.
+                 *
+                 * The test is "is any of this worth writing", not "does it
+                 * have a customer in it" — a booking with a typed address and
+                 * no customer still needs that address saved, and dropping the
+                 * whole block on an empty name would throw it away.
+                 */
+                ...(customerPayloadWorthSending ? { customer: customerPayload } : {}),
+                scheduledAt: fromLocalValue(draftScheduledAt),
+                paymentType: draftPaymentType,
+                paymentAmount: Number(draftPaymentAmount) || 0,
+                paymentSource: normalizePaymentSource(draftPaymentSource),
+                // Only owners/managers may assign or clear staff.
+                ...(canAssignStaff
+                  ? { assignedStaffId: draftStaffId || null }
+                  : {}),
+              }),
           status: draftStatus,
-          paymentType: draftPaymentType,
-          paymentAmount: Number(draftPaymentAmount) || 0,
-          paymentStatus: draftPaymentStatus,
-          paymentSource: normalizePaymentSource(draftPaymentSource),
-          // Only owners/managers may assign or clear staff.
-          ...(canAssignStaff ? { assignedStaffId: draftStaffId || null } : {}),
+          /*
+           * A bill with nothing owing on it is paid, whatever the dropdown
+           * says — and the dropdown is not asked, because a record that the
+           * screen has just marked completed while still reading "unpaid" is
+           * a contradiction every downstream consumer has to resolve.
+           *
+           * The server derives the same thing after a wallet draw; this is
+           * the save half. Both read the same figure (`amountDue`), so a
+           * discount that covered the bill in full, a prepaid booking and a
+           * fully-drawn wallet all land on `paid` the same way.
+           *
+           * Anything still owing falls through to the stored value, so the
+           * manual override still works for a genuinely partial payment.
+           */
+          paymentStatus:
+            amountDue <= 0 && draftItems.length > 0
+              ? "paid"
+              : draftPaymentStatus,
           // Only sent while the record is still open and actually linked
           // to a member — the server refuses a consent change on a
           // completed/cancelled bill or an unlinked record.
           ...(canSubmitMembershipConsent
-            ? { applyMembership: useDraftMembership }
+            ? { applyMembership: membershipDiscountOn }
             : {}),
         }),
       });
@@ -1822,15 +2083,6 @@ export default function BusinessOrders() {
 
       setSelectedOrder(updatedOrder);
 
-      // Re-lock so the new selection becomes the single fixed choice
-      // again, unless the server refused to take it.
-      if (
-        normalizePaymentSource(updatedOrder?.paymentSource) ===
-        normalizePaymentSource(draftPaymentSource)
-      ) {
-        setSourceUnlocked(false);
-      }
-
       toast.success("Record updated");
     } catch (error) {
       console.error("Order update error:", error);
@@ -1845,18 +2097,69 @@ export default function BusinessOrders() {
   ============================================================ */
 
   /*
-   * Load the linked customer's spendable balance whenever the open record
+   * Re-read both pots for a customer. Shared with the post-draw refresh,
+   * because a draw moves the balance this screen is showing: the figure it
+   * predicted is the PRE-draw one, and membership credit in particular is
+   * capped server-side, so the remainder has to come back from the source
+   * rather than be arithmetic-ed here.
+   *
+   * Returns the payload instead of applying it, so a caller that races
+   * another request can drop a stale answer — which is the whole point of
+   * the effect's `cancelled` flag below, and impossible once the fetch
+   * owns the setters.
+   */
+  const fetchCustomerBalances = useCallback(async (customerId) => {
+    if (!customerId) return null;
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(
+        `/api/business/customers/${customerId}/wallet`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (!res.ok) return null;
+
+      return await res.json();
+    } catch {
+      // Balance is an aid, not a blocker — the server re-checks it.
+      return null;
+    }
+  }, []);
+
+  const applyCustomerBalances = useCallback((data) => {
+    if (!data) return;
+
+    setWalletEnabled(Boolean(data.walletEnabled));
+
+    setMembershipFeatureActive(Boolean(data.membershipEnabled));
+
+    setWalletBalance(data.wallet ? Number(data.wallet.balance || 0) : null);
+
+    setMembershipAvailable(
+      data.wallet ? Number(data.wallet.membershipAvailable || 0) : 0,
+    );
+  }, []);
+
+  /*
+   * Load the linked customer's spendable balance whenever the record's link
    * changes.
    *
-   * The endpoint now always returns the stored figures and reports feature
-   * state alongside them, so a lapsed wallet still shows what the customer
-   * is owed. Resetting the flags on every record change matters: they
-   * describe the tenant, but they arrive attached to a customer, and
-   * switching to a record with no linked customer must not leave the
-   * previous customer's feature state behind.
+   * Keyed on `paymentCustomerId` — the DRAFT link — not the stored one, so
+   * choosing someone in the directory resolves their balance, credit and
+   * feature state straight away instead of leaving the rail describing a
+   * link the screen has already announced. Relinking to a different
+   * customer, and clearing the link, both land here too.
+   *
+   * The endpoint always returns the stored figures and reports feature state
+   * alongside them, so a lapsed wallet still shows what the customer is owed.
+   * Resetting the flags on every change matters: they describe the tenant,
+   * but they arrive attached to a customer, so a record with no linked
+   * customer must not leave the previous customer's figures behind.
    */
   useEffect(() => {
-    const customerId = selectedOrder?.customerId || null;
+    const customerId = paymentCustomerId;
 
     setWalletBalance(null);
     setWalletAmount("");
@@ -1871,45 +2174,35 @@ export default function BusinessOrders() {
     let cancelled = false;
 
     (async () => {
-      try {
-        const token = localStorage.getItem("indocia-token");
+      const data = await fetchCustomerBalances(customerId);
 
-        const res = await fetch(
-          `/api/business/customers/${customerId}/wallet`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
+      if (cancelled) return;
 
-        if (!res.ok) return;
-
-        const data = await res.json();
-
-        if (cancelled) return;
-
-        setWalletEnabled(Boolean(data.walletEnabled));
-
-        setMembershipFeatureActive(Boolean(data.membershipEnabled));
-
-        setWalletBalance(data.wallet ? Number(data.wallet.balance || 0) : null);
-
-        setMembershipAvailable(
-          data.wallet ? Number(data.wallet.membershipAvailable || 0) : 0,
-        );
-      } catch {
-        // Balance is an aid, not a blocker — the server re-checks it.
-      }
+      applyCustomerBalances(data);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [selectedOrder?.customerId]);
+  }, [paymentCustomerId, fetchCustomerBalances, applyCustomerBalances]);
 
   /*
-   * One action for both directions. The server caps the amount, so what is
-   * confirmed here is a ceiling, not the final figure — the response says
-   * what was actually moved and that is what gets shown.
+   * One action for both directions, and for either pot.
+   *
+   * The server caps the amount at the outstanding bill and at the pot's own
+   * balance, so what is confirmed here is a ceiling, not the final figure —
+   * the response says what was actually moved and that is what gets shown.
+   *
+   * `walletPot` names the balance to move. Membership credit used to be
+   * reachable only by completing the record; it is now a pot like any other,
+   * so a bill can be settled from credit while it is still open.
+   *
+   * Deliberately does NOT switch the record's stored `paymentSource`. That
+   * is the bill's settling intent, chosen by the owner through the picker
+   * and saved with the record — a payment is not a request to re-point it,
+   * and the completion draw keys off it.
    */
-  const moveWallet = async ({ type, amount }) => {
+  const moveWallet = async ({ type, amount, pot = "wallet" }) => {
     if (!selectedOrder || walletBusy) return;
 
     const value = Number(amount);
@@ -1933,7 +2226,9 @@ export default function BusinessOrders() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(
-          isDraw ? { walletDraw: value } : { walletReturn: value },
+          isDraw
+          ? { walletDraw: value, walletPot: pot }
+          : { walletReturn: value },
         ),
       });
 
@@ -1959,18 +2254,42 @@ export default function BusinessOrders() {
         setWalletBalance(data.wallet.balanceAfter);
       }
 
+      /*
+       * A membership draw comes out of the run, not the wallet, so no
+       * balanceAfter comes back with it — re-read both pots. This also
+       * covers the general wallet, whose authoritative remaining balance is
+       * only known once the transaction committed.
+       */
+      if (paymentCustomerId) {
+        applyCustomerBalances(await fetchCustomerBalances(paymentCustomerId));
+      }
+
       setWalletAmount("");
 
       const moved = Number(data.wallet?.moved || value);
 
+      const potLabel = pot === "membership" ? "membership wallet" : "wallet";
+
+      /*
+       * The server now derives paymentStatus from what the draw settled, so
+       * the settled state is stated here rather than left to be noticed —
+       * a silent status flip read as the payment not registering.
+       */
+      const settledStatus = String(
+        updatedOrder?.paymentStatus || draftPaymentStatus,
+      ).toLowerCase();
+
+      const settledNote =
+        settledStatus === "paid" ? " · bill fully covered" : "";
+
       if (data.wallet?.clamped) {
         toast.warning(
-          `Applied ${inr(moved)} — less than the ${inr(value)} requested`,
+          `Applied ${inr(moved)} — less than the ${inr(value)} requested${settledNote}`,
         );
       } else {
         toast.success(
           isDraw
-            ? `Paid ${inr(moved)} from wallet`
+            ? `Paid ${inr(moved)} from ${potLabel}${settledNote}`
             : `Returned ${inr(moved)} to wallet`,
         );
       }
@@ -1979,6 +2298,152 @@ export default function BusinessOrders() {
       toast.error(error.message || "Wallet payment failed");
     } finally {
       setWalletBusy(false);
+    }
+  };
+
+  /*
+   * CONFIRMATION FOR ANY MOVEMENT OF MONEY.
+   *
+   * Every draw and every return routes through here rather than
+   * window.confirm, which is not what the rest of the app asks about
+   * anything irreversible — a native modal drops the app's own chrome,
+   * cannot be styled, and on some platforms sits outside the window that
+   * owns the record being edited. ConfirmDialog is the shared component
+   * every other destructive action in this codebase already uses, and a
+   * counter taking a customer's money should not be the one screen where
+   * the pattern changes.
+   *
+   * The pending movement is held in state rather than bound to the button
+   * that opened it, so the dialog renders from one place and the amount it
+   * names is the amount that gets sent — the figure cannot drift between
+   * the prompt and the PATCH.
+   */
+  const [walletConfirm, setWalletConfirm] = useState(null);
+
+  const askWalletMove = ({ title, message, confirmText, type, amount, pot }) => {
+    setWalletConfirm({ title, message, confirmText, type, amount, pot });
+  };
+
+  const closeWalletConfirm = () => setWalletConfirm(null);
+
+  const confirmWalletMove = () => {
+    const pending = walletConfirm;
+
+    /*
+     * Closed first: the dialog must not survive the request it authorised,
+     * and moveWallet already guards on walletBusy so a double confirm
+     * cannot double-draw.
+     */
+    setWalletConfirm(null);
+
+    if (!pending) return;
+
+    moveWallet({
+      type: pending.type,
+      amount: pending.amount,
+      pot: pending.pot,
+    });
+  };
+
+  /* ============================================================
+     HARD RESET — put a settled record back to pending
+     ============================================================
+
+     The one way back out of `completed` or `cancelled`, and the only
+     action on this screen that reverses something irreversible: money
+     returns to a wallet, a membership run is rewound, an issued invoice
+     is voided, stock goes back on the shelf, loyalty points are taken
+     back and lifetime spend is given back.
+
+     That list is why it is behind a dialog that names every one of them
+     rather than a generic "are you sure", and why the server re-checks
+     the role and the target status rather than trusting this button. The
+     dialog is the explanation; the server is the guarantee.
+
+     Deliberately NOT reachable by picking a different status. That used to
+     be enough, and it fired all of the above silently on an ordinary save.
+  */
+
+  const [recordResetting, setRecordResetting] = useState(false);
+
+  const [recordResetOpen, setRecordResetOpen] = useState(false);
+
+  const closeRecordReset = () => setRecordResetOpen(false);
+
+  const confirmRecordReset = async () => {
+    setRecordResetOpen(false);
+
+    if (!selectedOrder || recordResetting) return;
+
+    setRecordResetting(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        /*
+         * Nothing but the flag and the target. The drafts are deliberately
+         * not forwarded: a reset returns the record to pending, it does not
+         * save whatever happened to be in the edit form, and sending them
+         * would re-price the record on the very request meant to un-price it.
+         *
+         * `paymentStatus` goes back to unpaid because the reversal takes the
+         * money with it — leaving "paid" on a pending record is the one piece
+         * of state the server cannot infer, since it has no figure to derive
+         * it from.
+         */
+        body: JSON.stringify({
+          hardReset: true,
+          status: DEFAULT_ORDER_STATUS,
+          paymentStatus: "unpaid",
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to reset record");
+      }
+
+      const updatedOrder = data.order;
+
+      setOrders((prev) =>
+        prev.map((order) =>
+          order.id === updatedOrder?.id ? updatedOrder : order,
+        ),
+      );
+
+      setSelectedOrder(updatedOrder);
+
+      /*
+       * The one-way latch is per record id, so it has to be released by hand:
+       * a reset makes the bill owing again, and without this the record could
+       * not be auto-completed a second time even after it was paid off again.
+       */
+      autoCompletedFor.current = null;
+
+      /*
+       * And the in-flight guard, for the same reason. A completion request
+       * that is still open when the reset lands would write `completed` over
+       * the `pending` this reset just asked for — its response replacing the
+       * record a moment later, as if the reset had never happened. Clearing
+       * the flag cannot stop that request, but it stops the latch from
+       * treating its arrival as this record's completion, so a bill settled
+       * again afterwards gets a decision of its own.
+       */
+      setAutoCompleting(false);
+
+      toast.success("Record reset to pending");
+    } catch (error) {
+      console.error("Record reset error:", error);
+      toast.error(error.message || "Failed to reset record");
+    } finally {
+      setRecordResetting(false);
     }
   };
 
@@ -2275,17 +2740,35 @@ export default function BusinessOrders() {
         })
         .catch(() => setCreateCustomerMembership(null));
     } else {
+      /*
+       * Address is deliberately NOT overwritten.
+       *
+       * Both branches used to blank it, because the directory search
+       * projection doesn't return one — there is no address column on
+       * `customers` at all. But the address on an order is the booking's
+       * location (where the service happens, where the customer is going),
+       * not the customer's home, so re-linking the customer had nothing to
+       * do with it. "Change link" silently wiped a typed-in location, and
+       * the wipe persisted on the next save.
+       *
+       * `...prev` keeps it, alongside tableNumber and googleMapsUrl, which
+       * are order-scoped for the same reason.
+       */
       setDraftCustomer((prev) => ({
         ...prev,
         name: customer.name || "",
         phone: customer.phone || "",
-        address: "",
       }));
       setDraftCustomerId(customer.id);
       setDraftAvailability(null);
-      // A newly linked customer must not inherit the previous record's
-      // consent — the discount belongs to the member, not the order.
-      setUseDraftMembership(false);
+      /*
+       * Nothing to reset here any more. The discount used to be consent that
+       * had to be explicitly withdrawn on re-link, because it was state that
+       * survived the customer changing underneath it — which is exactly how a
+       * previous customer's discount ended up on this record. Deriving it from
+       * the linked run makes that unrepresentable: the fetch keyed on the new
+       * id replaces `draftCustomerMembership`, and the derivation follows.
+       */
     }
 
     setCustomerPickerOpen(false);
@@ -2309,7 +2792,7 @@ export default function BusinessOrders() {
     }));
   };
 
-  const addCreateItemFromCatalog = (product) => {
+  const addCreateItemFromCatalog = (product, qty = 1) => {
     setCreateForm((prev) => ({
       ...prev,
       items: [
@@ -2317,7 +2800,7 @@ export default function BusinessOrders() {
         {
           name: product.name,
           unitPrice: Number(product.discountPrice ?? product.price) || 0,
-          qty: 1,
+          qty: Math.max(1, Math.trunc(Number(qty) || 1)),
           catalogId: product.id,
         },
       ],
@@ -2454,6 +2937,420 @@ export default function BusinessOrders() {
     return orders.filter((order) => getRecordType(order) === typeFilter);
   }, [orders, typeFilter]);
 
+  // ============================================================
+  // BILL ARITHMETIC — component scope, single source of truth
+  // ============================================================
+
+  /*
+   * Deliberately lifted out of the detail view below, and deliberately named
+   * exactly as it was there so nothing downstream had to be rewritten.
+   *
+   * These figures ARE what the owner reads on screen — "Final amount payable"
+   * and "Amount to be paid" render straight from them. The auto-complete effect
+   * below has to ask the same question the bill asks ("is anything still
+   * owed?"), and a second copy of this arithmetic would eventually answer
+   * differently from the number printed beside it — completing a record
+   * against a total nobody can see.
+   *
+   * So there is one calculation, here, read by both.
+   *
+   * With no record open these are zero/empty rather than undefined, which keeps
+   * every consumer below free of null checks it does not need.
+   */
+
+  const draftSubtotal =
+    draftItems.length > 0
+      ? draftItems.reduce(
+          (sum, item) =>
+            sum + (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
+          0,
+        )
+      : Number(selectedOrder?.subtotal || 0);
+
+  const showDeliveryFee = supportsDelivery(tenantTemplate);
+
+  const draftTotal =
+    draftSubtotal +
+    (showDeliveryFee ? Number(selectedOrder?.deliveryFee || 0) : 0);
+
+  // Ignore a preview that belongs to a different record.
+  const activePreview =
+    selectedOrder && discountPreview?.orderId === selectedOrder.id
+      ? discountPreview
+      : null;
+
+  const membershipDiscount =
+    activePreview?.membershipDiscount ??
+    Number(selectedOrder?.membershipDiscount || 0);
+
+  /*
+   * The membership discount and the membership wallet are SEPARATE, and
+   * neither is a reduction of the other:
+   *
+   *   membershipDiscount    benefit granted on the bill (a discount)
+   *   membershipWalletPaid  credit drawn to PAY that bill (a payment)
+   *
+   * The credit covers the post-discount payable, not the discount — so on a
+   * ₹1000 bill with a ₹200 discount the member's wallet is charged ₹800.
+   *
+   * walletApplied is the running total of BOTH pots, which is what the bill
+   * reduces against. membershipWalletPaid is the membership slice of it, kept
+   * so a refund can return the credit to the membership rather than to the
+   * general wallet.
+   */
+  const membershipWalletPaid = Math.max(
+    0,
+    Number(selectedOrder?.membershipWalletPaid || 0),
+  );
+
+  const walletPaid = Math.max(0, Number(selectedOrder?.walletApplied || 0));
+
+  const generalWalletPaid = Math.max(0, walletPaid - membershipWalletPaid);
+
+  /*
+   * Bill after the discount — the amount the member's credit is applied to.
+   *
+   *   subtotal         ₹1000
+   *   membership       -₹200
+   *   final payable      ₹800
+   */
+  const finalBill = Math.max(0, draftTotal - membershipDiscount);
+
+  /*
+   * "Amount to be paid" — and THE FIGURE THE AUTO-COMPLETE READS.
+   *
+   * Zero means the bill is settled: by a wallet draw, by a discount that
+   * covered it in full, or by the record having been created at zero. The
+   * server's preview is deliberately NOT preferred here even though the
+   * display above prefers it — the preview arrives up to 400ms after the
+   * items change, and completing a record off a figure that is still in
+   * flight would settle against a total the owner has not seen. A stale
+   * preview delays the completion by a render, which is the harmless way to
+   * be wrong.
+   */
+  const amountDue = Math.max(0, finalBill - walletPaid);
+
+  /*
+   * Nothing is owed on this record, and there is real work on it rather than
+   * an empty draft.
+   *
+   * The gate on the automatic completion below, and on the locks in the
+   * detail view. Kept as its own name because three separate consumers ask
+   * slightly different questions of it, and folding them together has
+   * already produced one bug: the note under the status control has to stay
+   * true after the status has moved, so it cannot be the same flag as
+   * "should the status move".
+   *
+   * `draftItems.length` matters as much as the figure does. An empty draft
+   * totals zero, so without it an empty record reads as settled — would
+   * auto-complete, lock its (empty) items and offer a reset.
+   */
+  const billSettled = Boolean(
+    selectedOrder && draftItems.length > 0 && amountDue <= 0,
+  );
+
+  // True when this bill actually carries a membership discount, as opposed to
+  // merely being linked to a member. Gates the credit-draw note.
+  const hasFinalDiscount = membershipDiscount > 0;
+
+  /*
+   * Only relevant when a stored wallet deduction exceeds the current bill —
+   * e.g. an order completed against a larger bill, then edited. Positive
+   * money is stranded on the record and the owner has to be told, because the
+   * bill reading zero is otherwise indistinguishable from a clean settlement
+   * (and, being zero, will now also auto-complete the record).
+   */
+  const walletOverpaid = Math.max(0, walletPaid - finalBill);
+
+  /* ============================================================
+     NOTHING OWING MEANS THE RECORD IS FIXED
+     ============================================================
+
+     Two independent ways for a record to stop being editable, and they
+     have to agree, because between them they cover the whole of req 4/5:
+
+       recordLocked   the stored status is completed or cancelled. The
+                      record has already been through every irreversible
+                      effect.
+
+       billSettled    nothing is owed on it. This is the EARLIER of the
+                      two, and it is the one that matters: a wallet draw
+                      commits the moment it is pressed, so for the round
+                      trip between that draw and the completion landing
+                      the record is holding the customer's money while its
+                      status is still `pending`.
+
+     Locking only on `recordLocked` left a window in which the money had
+     gone but the items were still editable — adding a line would re-price
+     a bill that was already collected. Locking on `billSettled` closes it,
+     which is what "no more products can be added once payment is made"
+     actually asks for.
+
+     The cost of closing it is a dead end, so the reset is widened to match:
+     see `canResetRecord` below. Locking without an exit would be worse than
+     the gap it fixes.
+  */
+
+  const recordFixed = recordLocked || billSettled;
+
+  /*
+   * A record the current user may put back to pending.
+   *
+   * Every route into `recordFixed` has something to reverse — a completed or
+   * cancelled status, money out of a wallet, or a discount that covered the
+   * bill — so this no longer insists that money actually moved.
+   *
+   * It used to. That was correct while the status dropdown stayed live on a
+   * settled-but-unsaved bill, because the owner could always drag it back by
+   * hand. Locking the dropdown (see the control above) removed that escape,
+   * and leaving the reset gated on `walletPaid > 0` would have stranded a
+   * discount-covered bill: locked, un-re-statusable, and un-resettable. A
+   * bill the member's own credit paid in full is the MOST fixed record on
+   * the screen, so making it the one with no way out was exactly backwards.
+   *
+   * The role set matches staff assignment and the server's own check: the
+   * same list, asked the same way.
+   */
+  const canResetRecord =
+    recordFixed && ["owner", "manager", "super_admin"].includes(me?.role);
+
+  /*
+   * Whether a reset has anything real to undo, which is not the same question
+   * as whether one is allowed.
+   *
+   * A bill settled entirely by the member's own discount reaches the reset
+   * button having moved no money and issued no invoice — the only thing that
+   * happened is the status completing itself. Listing "the invoice is voided"
+   * and "stock goes back on the shelf" there describes work that never
+   * happened, which is how a confirmation ends up being read as boilerplate
+   * right up until the one that matters.
+   *
+   * `invoiceId` is the whole test, on purpose. The invoice, the stock
+   * deduction and the points award are issued together by completion, so its
+   * presence means all three landed and its absence means none did. Anything
+   * money-side is checked separately by the figures themselves.
+   */
+  const resetVoidsInvoice = Boolean(selectedOrder?.invoiceId);
+
+  const resetReversesSomething =
+    resetVoidsInvoice || generalWalletPaid > 0 || membershipWalletPaid > 0;
+
+  // ============================================================
+  // AUTO-COMPLETE A FULLY-PAID BILL
+  // ============================================================
+
+  /*
+   * A bill with nothing left on it is finished, whatever the counter has
+   * remembered about the status field.
+   *
+   * The status stays a DRAFT, saved with everything else the owner has been
+   * editing. Deliberately NOT fired off the back of a wallet draw: completing
+   * an order issues an invoice, deducts stock, awards loyalty points, grows
+   * lifetime spend and can pay a referral, and all of it is irreversible.
+   * Burying that inside one "Pay" press would make the most consequential
+   * things this screen does happen without being asked for — and the copy on
+   * that button promises the opposite, that the bill is settled and the record
+   * is untouched. The owner sees the status change and confirms it, which is
+   * the one thing that makes an irreversible effect defensible here.
+   *
+   * The gates, each for a reason:
+   *
+   *   items           an empty draft totals zero. Completing it would issue an
+   *                   invoice for nothing and close a record with no work in
+   *                   it, and "nothing owing" is not the same claim as
+   *                   "finished".
+   *   not cancelled   leaving a cancelled record is not a completion, and the
+   *                   server will not walk one back into completed anyway.
+   *   not completed   the flip is idempotent, but not re-asserting it keeps
+   *                   the effect off records it has already done its work on.
+   *
+   * Bookings complete on payment like orders do. This used to exclude them,
+   * on the reasoning that a ₹0 appointment is an appointment for the future
+   * and completing it fires stock and loyalty against work that has not
+   * happened. That was right about the risk and wrong about the rule the
+   * counter actually works to: a booking is paid when it is booked, and a
+   * paid booking that stays open is a booking the till thinks is still owed.
+   * The record being settled is what the owner wants to see.
+   *
+   * What that costs is stated rather than hidden — stock comes off the shelf
+   * and the invoice is issued when the payment lands, not when the service
+   * does. For a booking that sells no stock that costs nothing; for one that
+   * bundles products, the reset below is the way back.
+   */
+  const draftStatusKey = String(draftStatus || "").toLowerCase();
+
+  const autoCompleteEligible = Boolean(
+    billSettled &&
+      draftStatusKey !== "cancelled" &&
+      draftStatusKey !== "completed",
+  );
+
+  /*
+   * One-way latch, per record.
+   *
+   * Without it the owner cannot leave the status on anything else: setting it
+   * back to "confirmed" re-arms `autoCompleteEligible` on the next render and
+   * the effect puts it straight back to completed, so the select becomes
+   * impossible to use for as long as the bill reads zero. Latching makes the
+   * automatic completion happen once, on the transition, and hands the status
+   * back to the owner afterwards — including when they deliberately take the
+   * record back out of completed.
+   *
+   * Cleared when the record changes, so the next one gets its own decision,
+   * and cleared again once the bill owes something, so a reopened bill can be
+   * completed a second time rather than stranding the record on a stale
+   * decision.
+   */
+  const autoCompletedFor = useRef(null);
+
+  /*
+   * A completion being written, as opposed to decided.
+   *
+   * Separate from the latch because they answer different questions: the
+   * latch says "this record has had its one automatic completion", this says
+   * "there is a request in the air". The latch must survive the request
+   * succeeding, this must not survive it — and conflating them is how a
+   * record ends up able to complete itself twice, or not at all.
+   */
+  const [autoCompleting, setAutoCompleting] = useState(false);
+
+  useEffect(() => {
+    if (!selectedOrder) {
+      autoCompletedFor.current = null;
+
+      return;
+    }
+
+    const orderId = String(selectedOrder.id);
+
+    /*
+     * The drafts on screen are still the last record's until the re-seed has
+     * published this one. Acting before that would complete record B because
+     * record A was settled — and the latch would then hold B as "already
+     * decided", so the wrong status would stick with no way to correct it.
+     * Waiting a render is free; being wrong here is not.
+     */
+    if (draftsSeededFor !== orderId) {
+      return;
+    }
+
+    if (autoCompletedFor.current === orderId) {
+      return;
+    }
+
+    /*
+     * One request at a time. `selectedOrder` is replaced by the response, which
+     * re-runs this effect with the latch already set, so the guard is belt to
+     * that latch's braces — but a slow response landing after the owner has
+     * reset the record would otherwise write `completed` over their `pending`.
+     */
+    if (autoCompleting) {
+      return;
+    }
+
+    if (!autoCompleteEligible) {
+      if (amountDue > 0) {
+        autoCompletedFor.current = null;
+      }
+
+      return;
+    }
+
+    autoCompletedFor.current = orderId;
+
+    setDraftStatus("completed");
+
+    /*
+     * COMMIT IT, rather than leaving it staged on a Save button.
+     *
+     * The completion used to be a draft edit, which made it the one thing on a
+     * fully-locked record still waiting for a press. That is wrong in a way the
+     * rest of the lock is not: everything else on the screen is locked
+     * BECAUSE the money is gone, and this was asking the owner to go and
+     * confirm that a consequence they had already caused. Left staged, any
+     * interruption stranded the record — money taken, bill reading zero,
+     * status still `pending`, and no invoice, because the invoice is issued by
+     * the completion. Observed: a ₹149 membership draw on a settled bill that
+     * sat pending indefinitely with a cancelled invoice, purely because nobody
+     * pressed Save.
+     *
+     * What this writes is not a figure the owner chose. It is the single
+     * transition that "nothing is owed" implies, it carries no items, prices,
+     * customer or payment fields — so it cannot re-price or re-point anything
+     * — and the server still refuses it unless the transition is legal and the
+     * caller is allowed to make it. The money-moving action stays exactly as
+     * gated as it was: the draw was already confirmed, once, before it moved
+     * anything.
+     */
+    const commitCompletion = async () => {
+      setAutoCompleting(true);
+
+      try {
+        const token = localStorage.getItem("indocia-token");
+
+        const res = await fetch(`/api/business/orders/${orderId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            status: "completed",
+            /*
+             * The bill is settled by definition here — that is the only way
+             * into this effect — so "unpaid" alongside a completed status
+             * would be the contradiction the server cannot infer its way out
+             * of. Same rule as the manual save, same reason.
+             */
+            paymentStatus: "paid",
+          }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to complete the record");
+        }
+
+        /*
+         * The response is the record as completed, so `recordLocked` goes true
+         * with it and every control locks in the same render the invoice
+         * appears. Reconciling to it — rather than to the local status — is
+         * what makes the server's view the one on screen.
+         */
+        if (data.order) {
+          setOrders((prev) =>
+            prev.map((order) => (order.id === data.order.id ? data.order : order)),
+          );
+
+          setSelectedOrder(data.order);
+        }
+
+        toast.success("Bill settled — record marked completed");
+      } catch (error) {
+        /*
+         * The draft is already staged as completed and the Save button is
+         * still there, because `recordLocked` never became true. So this
+         * degrades to exactly the manual flow it replaced rather than to a
+         * record stuck half-changed with no way forward — and the latch stays
+         * set so a failure cannot become a retry loop against the server.
+         */
+        toast.error(
+          error.message || "Could not mark the record completed — save it to retry",
+        );
+      } finally {
+        setAutoCompleting(false);
+      }
+    };
+
+    commitCompletion();
+  }, [
+    selectedOrder,
+    draftsSeededFor,
+    autoCompleteEligible,
+    autoCompleting,
+    amountDue,
+  ]);
   // ============================================================
   // CALENDAR RECORDS
   // ============================================================
@@ -2595,34 +3492,30 @@ export default function BusinessOrders() {
     // Public, customer-openable invoice link for this order.
     const invoiceShareUrl = buildInvoiceShareUrl(tenantSlug, o.invoiceId);
 
-    const draftSubtotal =
-      draftItems.length > 0
-        ? draftItems.reduce(
-            (sum, item) =>
-              sum + (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
-            0,
-          )
-        : Number(o.subtotal || 0);
-
-    const showDeliveryFee = supportsDelivery(tenantTemplate);
-    const draftTotal =
-      draftSubtotal + (showDeliveryFee ? Number(o.deliveryFee || 0) : 0);
-
-    // Ignore a preview that belongs to a different record.
-    const activePreview =
-      discountPreview?.orderId === o.id ? discountPreview : null;
-
-    const membershipDiscount =
-      activePreview?.membershipDiscount ?? Number(o.membershipDiscount || 0);
-
+    // The manual/points discount the counter entered. Distinct from the
+    // membership discount above, and both are already off the stored total.
     const pointsDiscount = Number(o.discount || 0);
+
+    // Items the membership discount was apportioned across, for the
+    // itemised breakdown. Only meaningful while a record is open.
+    const membershipItems =
+      activePreview?.membershipItems ?? o.membershipItems ?? [];
 
     /*
      * The membership toggle is the counter's opt-in control, made
      * available on an open record. It needs a linked member, and it is
      * locked once the bill is settled or reversed.
+     *
+     * `recordFixed` rather than `canEditMembership(o)` alone. The discount
+     * is what the bill is settled AGAINST, so ticking or unticking it moves
+     * the amount payable — and on a record holding a payment, that is a
+     * re-price of something the money has already been taken for. The
+     * server's own guard keys off the STORED status, so it cannot see this
+     * window; `recordFixed` closes it on the client's side, which is the
+     * only side that knows the payment is in.
      */
     const membershipEditable =
+      !recordFixed &&
       canEditMembership(o) &&
       Boolean(draftCustomerId) &&
       Boolean(draftCustomerMembership);
@@ -2634,7 +3527,7 @@ export default function BusinessOrders() {
      */
     const draftMembershipEstimate =
       activePreview?.membershipDiscount ??
-      (useDraftMembership && draftCustomerMembership
+      (membershipDiscountOn && draftCustomerMembership
         ? Math.min(
             Math.round(
               (Number(draftCustomerMembership.discountPercent || 0) / 100) *
@@ -2644,95 +3537,34 @@ export default function BusinessOrders() {
           )
         : 0);
 
-    /*
-     * The membership discount and the membership wallet are SEPARATE,
-     * and neither is a reduction of the other:
-     *
-     *   membershipDiscount    benefit granted on the bill (a discount)
-     *   membershipWalletPaid  credit drawn to PAY that bill (a payment)
-     *
-     * The credit is drawn when the order is completed and covers the
-     * post-discount payable, not the discount — so on a ₹1000 bill with
-     * a ₹200 discount the member's wallet is charged ₹800.
-     *
-     * walletApplied is the running total of both pots, which is what the
-     * bill reduces against. membershipWalletPaid is the membership slice
-     * of it, kept so a refund can return the credit to the membership
-     * rather than to the general wallet.
-     */
-    const membershipWalletPaid = Math.max(
-      0,
-      Number(o.membershipWalletPaid || 0),
-    );
-
-    const walletPaid = Math.max(0, Number(o.walletApplied || 0));
-
-    const generalWalletPaid = Math.max(0, walletPaid - membershipWalletPaid);
-
-    const membershipItems =
-      activePreview?.membershipItems ?? o.membershipItems ?? [];
-
-    /*
-     * Bill after the discount — the amount the member's credit is
-     * applied to.
-     *
-     *   subtotal         ₹1000
-     *   membership       -₹200
-     *   final payable      ₹800
-     */
-    const finalBill =
-      activePreview?.total ?? Math.max(0, draftTotal - membershipDiscount);
-
-    /*
-     * Amount to be paid = final payable − wallet already applied.
-     */
-    const amountDue = Math.max(0, finalBill - walletPaid);
-
-    /*
-     * Only relevant when a stored wallet deduction exceeds the current
-     * bill — e.g. an order completed against a larger bill, then edited.
-     */
-    const walletOverpaid = Math.max(0, walletPaid - finalBill);
-
-    const hasFinalDiscount = membershipDiscount > 0;
-
     /* --------------------------------------------------------
        PAYMENT SOURCE
 
-       One pot settles the record. Each option is disabled until
-       the record is unlocked, and unavailable sources say why
-       rather than just greying out.
+       One pot settles the record, and all three are always listed.
+       The ones that cannot be used say why rather than greying out
+       silently, so the choice reads the same way whether it is
+       available, waiting on a save, or impossible.
 
-       `paymentSource` is what the record is actually saved with, and
-       is what every money figure below is derived from — the server
-       validates against the stored value, so a not-yet-saved pick
-       must not be allowed to look spendable. `chosenSource` is the
-       pick being edited; it stays on screen after the picker is
-       collapsed, so a selection never looks reverted on Done.
+       `paymentSource` is what the record is actually saved with.
+       `chosenSource` is the pick being edited and is what the
+       controls below act on, so a fresh pick takes effect at once
+       rather than only after a save.
     -------------------------------------------------------- */
 
     const paymentSource = normalizePaymentSource(o.paymentSource);
 
-    const sourceLocked = !sourceUnlocked;
-
     /*
-     * Follows the draft whether or not the picker is open. Collapsing the
-     * picker is meant to hide the radios, not the choice — re-locking used
-     * to snap this back to the stored source, so a fresh pick reverted the
-     * moment you pressed Done and read as though it had been discarded.
+     * The pot the owner is looking at right now — the draft, not the stored
+     * value. Follows a pick immediately and stays put after one, so a
+     * selection never reads as reverted.
      *
-     * A save the server refuses leaves the picker open anyway (the re-lock
-     * is conditional on the stored value having taken the pick), so the
-     * rejection is still visible on screen.
+     * Read from the component-scope derivation rather than recomputed, so
+     * this and the membership-discount row above cannot disagree about which
+     * pot has been chosen — the discount is a function of exactly this value,
+     * and two copies of "which pot" is two chances to get it wrong.
      */
-    const chosenSource = normalizePaymentSource(draftPaymentSource);
+    const chosenSource = chosenPaymentPot;
 
-    /*
-     * The membership pot only exists when the record actually carries a
-     * membership discount — that is the exact condition under which the
-     * completion draw runs, so this cannot offer a pot that would draw
-     * nothing.
-     */
     /*
      * Membership credit is available from EITHER source: a discount the
      * record already carries (the normal case, feature on), or live credit
@@ -2754,10 +3586,27 @@ export default function BusinessOrders() {
      * Debits are permitted in the grace case by moveOrderWallet; credits
      * stay gated, which is why the feature flag is still consulted when
      * deciding whether a RETURN is offered.
+     *
+     * Gated on the draft link, not the stored one — picking RAJ makes the
+     * customer real on this screen immediately, and refusing to show their
+     * balance until the record is saved left the rail telling the counter
+     * to link a customer it was already displaying as linked.
      */
-    const canUseWallet = Boolean(selectedOrder.customerId)
+    const canUseWallet = Boolean(paymentCustomerId)
       ? walletEnabled || hasWalletBalance
       : false;
+
+    /*
+     * Whether that link has actually landed on the record.
+     *
+     * The figures above can be live ahead of the save — they are read-only.
+     * The draw cannot be: moveOrderWallet debits the record's STORED
+     * customerId and refuses with "Link a customer to this record before
+     * moving wallet balance", so an unsaved link has to hold the button
+     * rather than promise a debit against the wrong customer.
+     */
+    const linkSaved =
+      paymentCustomerId === (selectedOrder.customerId || null);
 
     const membershipWillDraw = Math.min(
       finalBill,
@@ -2765,83 +3614,176 @@ export default function BusinessOrders() {
     );
 
     /*
-     * The membership draw is reserved up front, so the wallet figure
-     * shown here is what is genuinely spendable without competing with
-     * credit that is still going to be applied at completion.
+     * The membership draw is reserved up front, so the wallet method can say
+     * how much of the bill is already spoken for. Only while membership is
+     * the method the record settles from — the reservation exists to stop the
+     * two pots competing for the same rupee, and a method the owner is not
+     * paying with is not competing for anything.
      */
     const reservedForMembership =
       paymentSource === "membership" ? membershipWillDraw : 0;
 
-    const walletSpendable = Math.max(
-      0,
-      finalBill - walletPaid - reservedForMembership,
-    );
-
-    /*
-     * Unavailability has to be explained accurately, and the two causes
-     * need different words. With the Membership feature off and no credit
-     * to fall back on, the old single string blamed the customer ("Not a
-     * member on this record") for a feature the tenant never bought.
+/*
+     * THE THREE WAYS THIS BILL CAN BE PAID — one list, and the only
+     * description of payment in this card.
+     *
+     * It replaces a collapsed "Paid using" picker, a separate row of settle
+     * buttons and a panel per balance pot: four surfaces for one three-way
+     * choice, each with its own copy of the balance and its own idea of what
+     * was selected. That is what made the rail hard to read — the answer to
+     * "how is this bill being paid?" was spread across all four.
+     *
+     * Every entry answers the same questions, so a method reads the same way
+     * everywhere it can appear:
+     *
+     *   available  can this method be chosen at all?
+     *   reason     if not, the one thing standing in the way
+     *   figure     what it holds, as the number the decision turns on
+     *   willPay    what one press of its button would move, capped by figure
+     *
+     * `available` is about CHOOSING the method, `willPay` about PRESSING its
+     * button. They are allowed to disagree — a wallet can be selectable with
+     * nothing left in it, and saying so on the row beats hiding the method
+     * and leaving the owner wondering whether it exists.
+     *
+     * `canPay` additionally waits for the save. Both balance pots debit the
+     * record's STORED customerId, so an unsaved link must hold the button
+     * rather than move the previously linked customer's money.
      */
-    const membershipBlockedReason = !membershipFeatureActive
-      ? "Membership is not enabled for your plan"
-      : "Not a member on this record";
+    const membershipWillPay = Math.min(amountDue, membershipSpendable);
+
+    const walletWillPay = Math.min(amountDue, Math.max(0, walletBalance ?? 0));
 
     /*
-     * Spendable from a lapsed feature. Deliberately a neutral note, not
-     * an error: the money is real and staff are allowed to settle it, so
-     * this must not read as a frozen pot.
+     * Spendable from a lapsed feature. Deliberately a neutral note, not an
+     * error: the money is real and staff are allowed to settle it, so this
+     * must not read as a frozen pot.
      */
     const lapsedMembershipNote =
       !membershipFeatureActive && canUseMembership
         ? "Membership feature is off — settling from credit the customer already paid for"
         : null;
 
-    const sourceOptions = [
+    const paymentMethods = [
       {
         value: "membership",
         label: "Membership wallet",
-        available: canUseMembership,
-        blockedReason: canUseMembership ? null : membershipBlockedReason,
+        /*
+         * The active run, NOT `canUseMembership`. That gate asks "should this
+         * bill settle from membership at COMPLETION?", which needs a discount
+         * on the record because the completion draw is what consumes it. A
+         * press of this method's button draws credit now, and a member with
+         * credit is spendable whether or not this bill carried a discount —
+         * reusing the completion gate refused exactly the records that had
+         * nothing to discount.
+         *
+         * `draftCustomerMembership` is the precondition the server enforces,
+         * so a row that is available here is a row the PATCH will accept.
+         */
+        available: Boolean(draftCustomerMembership),
+        reason: !paymentCustomerId
+          ? "Link a customer to this record first"
+          : !draftCustomerMembership
+            /*
+             * Also what a lapsed membership feature looks like: the run
+             * stops being reported, so there is nothing to draw and the
+             * credit stops being spendable with it. The grace period below
+             * covers the opposite case — a run the customer is still on
+             * while the feature is off — and is a note, not a block, because
+             * that money was paid for before the feature lapsed.
+             */
+            ? "This customer has no active membership to draw from"
+            : null,
+        figure: `${inr(membershipSpendable)} credit`,
+        willPay: membershipWillPay,
+        canPay:
+          linkSaved && !recordFixed && amountDue > 0 && membershipWillPay > 0,
         note: lapsedMembershipNote,
-        detail: canUseMembership
-          ? `${inr(membershipAvailable)} credit available — applied when this record is completed`
-          : null,
+        /*
+         * What choosing this method does to the BILL, as opposed to to the
+         * balance. The discount is implied by this pot (the completion draw
+         * only fires on a record that carries one), so an owner watching the
+         * rupee figures has no other way to see that it landed — and a
+         * discount that silently re-prices is exactly the thing that should
+         * be stated rather than inferred.
+         *
+         * `draftTotal` is the bill before the discount and `finalBill` the
+         * discounted one, so this is the real delta rather than a promise of
+         * one. Null unless the discount is actually on the draft, which keeps
+         * the row quiet for a member whose discount came out at zero.
+         */
+        reprice:
+          membershipDiscountOn && finalBill < draftTotal
+            ? { from: draftTotal, to: finalBill }
+            : null,
       },
       {
         value: "wallet",
         label: "Customer wallet",
         available: canUseWallet,
-        blockedReason: canUseWallet
-          ? null
-          : selectedOrder.customerId
-            ? walletEnabled
-              ? "Nothing left to take from this wallet"
-              : "Wallet is not enabled for your plan"
-            : "Link a customer to this record first",
+        reason: !paymentCustomerId
+          ? "Link a customer to this record first"
+          : walletEnabled
+            ? "Nothing left to take from this wallet"
+            : "Wallet is not enabled for your plan",
+        figure: `${inr(walletBalance ?? 0)} balance`,
+        willPay: walletWillPay,
+        canPay:
+          linkSaved && !recordFixed && amountDue > 0 && walletWillPay > 0,
+        /*
+         * Only meaningful while this is NOT the chosen method. The server
+         * reserves the completion draw off the SAVED paymentSource, so with
+         * membership still saved this is a real cap on the take below — and
+         * picking the wallet is what lifts it.
+         */
+        reserved: reservedForMembership,
         note:
           !walletEnabled && canUseWallet
             ? "Wallet feature is off — spending balance the customer already paid for"
             : null,
-        detail: canUseWallet
-          ? `${inr(walletBalance ?? 0)} available${
-              reservedForMembership > 0
-                ? ` · ${inr(reservedForMembership)} reserved for membership credit`
-                : ""
-            }`
-          : null,
       },
       {
         value: "external",
         label: "Cash / UPI / Card",
         available: true,
-        blockedReason: null,
-        detail:
-          amountDue > 0
-            ? `${inr(amountDue)} to collect`
-            : "Nothing left to collect outside the platform",
+        reason: null,
+        figure: `${inr(amountDue)} to collect`,
+        willPay: 0,
+        canPay: false,
+        note: null,
       },
     ];
+
+    /*
+     * The one unsaved-change warning for the whole card.
+     *
+     * Choosing a method changes the record's stored paymentSource, which the
+     * save sends — but the money movement underneath it does NOT, so the two
+     * are different actions and saying so once here beats repeating it in
+     * every per-method panel.
+     *
+     * Paid from a balance reads the STORED source, not the draft: that is the
+     * pot a completion draw would use, and it is what the record settles
+     * against once saved.
+     */
+    const methodPickUnsaved = chosenSource !== paymentSource;
+
+    /*
+     * A cancelled record has already unwound its draws, and the server refuses
+     * new ones against it. The balance controls are withdrawn rather than
+     * shown disabled: a button that can only ever answer "no" is noise, and
+     * the record's status is already stated in the header.
+     */
+    const recordCancelled = o.status === "cancelled";
+
+    const paidFromBalance =
+      paymentSource === "membership"
+        ? membershipWalletPaid > 0
+          ? `${inr(membershipWalletPaid)} has been paid from membership credit`
+          : null
+        : walletPaid > 0
+          ? `${inr(walletPaid)} has been paid from the customer's wallet`
+          : null;
 
     return (
       <div className="space-y-2">
@@ -2907,6 +3849,18 @@ export default function BusinessOrders() {
               type="button"
               size="sm"
               onClick={saveOrderChanges}
+              /*
+               * Hidden rather than disabled on a settled record. Every
+               * control that could change the record is already locked, so
+               * a Save here would carry nothing but the payment status — and
+               * showing it green and clickable on a completed record invites
+               * the belief that something is still waiting to be written.
+               *
+               * Also hidden while the automatic completion is in flight: it
+               * is writing that same transition, and a Save pressed alongside
+               * it would race a request that is already correct.
+               */
+              hidden={recordLocked || autoCompleting}
               disabled={orderSaving}
               className="h-8 shrink-0 bg-gradient-to-r from-orange-500 to-rose-500 px-2.5 text-xs"
             >
@@ -2981,6 +3935,7 @@ export default function BusinessOrders() {
                       setCustomerPickerFor("edit");
                       setCustomerPickerOpen(true);
                     }}
+                    disabled={recordFixed}
                     className="h-7 px-2 text-xs"
                   >
                     <User className="mr-1 h-3 w-3" />
@@ -2996,6 +3951,28 @@ export default function BusinessOrders() {
                 </div>
               </div>
 
+              {/*
+                THE LINKED STATE.
+
+                There is deliberately no way to UNLINK from here.
+
+                The link used to carry a cross, and pressing it did nothing at
+                all: the server derives the link from the phone on the record
+                and re-attaches on the next save, so the cross cleared the id in
+                the browser and the record walked straight back into it. A
+                control that appears to remove a link and does not is worse than
+                no control — it teaches the owner that this record has no
+                customer when the directory still says it has one.
+
+                What replaces it is a swap, not a removal. "Change link" above
+                re-points the record at a different customer, which is the only
+                correction that was ever wanted: a bill belongs to somebody, and
+                if that somebody is wrong the answer is to name the right one.
+
+                Unchanged in the create dialog below, where the record does not
+                exist yet and crossing the link out is genuinely just undoing a
+                selection.
+              */}
               {draftCustomerId && (
                 <div className="mb-2 flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-[11px]">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -3012,90 +3989,194 @@ export default function BusinessOrders() {
                       </>
                     ) : null}
                   </span>
-
-                  <button
-                    type="button"
-                    className="shrink-0 text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      setDraftCustomerId(null);
-                      setUseDraftMembership(false);
-                    }}
-                    aria-label="Unlink customer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
                 </div>
               )}
 
-              {/* MEMBERSHIP CONSENT — same opt-in control as the counter */}
+              {/*
+                THE UNLINKED STATE.
 
-              {membershipEditable && (
-                <div className="mb-2 rounded-md border bg-neutral-50 px-2 py-1.5 dark:bg-neutral-900/40">
-                  <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px]">
-                    <span className="flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        checked={useDraftMembership}
-                        onChange={(e) => setUseDraftMembership(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-green-600"
-                      />
-                      Apply membership discount
-                    </span>
+                Unlinking used to reveal empty Name and Phone boxes, which put
+                the record back into customer creation — the one thing this
+                page is not supposed to be able to do. Typing a name and phone
+                here wrote a second, looser copy of a person: the order would
+                carry details that were not on the directory record, so
+                lifetime spend, membership and wallet history would all belong
+                to a customer who did not exist as far as the directory was
+                concerned. That is the bug the directory was introduced to
+                remove, and unlinking walked straight back into it.
 
-                    <span className="font-bold text-green-700">
-                      −{inr(draftMembershipEstimate)}
-                    </span>
-                  </label>
+                So there are no fields to fill here. A record with no customer
+                means the bill has nobody attached to it, and the way out is to
+                link someone who already exists or to go and create one
+                properly — both of which end up in the same place, which is the
+                point.
+              */}
+              {!draftCustomerId && !recordFixed && (
+                <div className="mb-2 rounded-md border border-dashed px-3 py-3">
+                  <div className="flex items-start gap-2">
+                    <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
 
-                  <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
-                    {draftCustomerMembership.planName || "Membership"} ·{" "}
-                    {inr(draftCustomerMembership.remaining)} balance left · the
-                    discount is deducted when the record is completed.
-                  </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium">
+                        No customer on this record
+                      </div>
+
+                      <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                        Customer details are kept in one place — the customer
+                        directory — so they can’t be typed in here. Use{" "}
+                        <span className="font-medium text-foreground">
+                          Link existing
+                        </span>{" "}
+                        above to attach somebody who is already on file, or make
+                        them properly and come back.{" "}
+                        {type === "booking"
+                          ? "The address below still belongs to this booking."
+                          : ""}
+                      </p>
+
+                      {/*
+                        Only the "make them properly" route gets a button.
+
+                        "Link existing" is already the primary action in this
+                        card's header, and two buttons that open the same
+                        picker a few centimetres apart reads as a mistake rather
+                        than as emphasis.
+                      */}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        asChild
+                        className="mt-1.5 h-7 px-2 text-xs"
+                      >
+                        {/*
+                          `?add=1` opens the add dialog on arrival, so the owner
+                          lands on the form rather than on the list and having
+                          to find the button. They will need to come back and
+                          link the customer they just made — this page cannot do
+                          that for them, and pretending otherwise is exactly what
+                          typing the name in here implied.
+                        */}
+                        <Link href="/business/customers?add=1">
+                          <Plus className="mr-1 h-3 w-3" />
+                          Add new customer
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               )}
+
+              {/*
+                Why a linked customer's name and phone are greyed out. Stated
+                here rather than left as a mystery, because the fields look
+                identical either way and a locked field with no reason reads
+                as a broken screen rather than a deliberate rule.
+
+                Also the escape hatch is named: edit the person on the customer
+                directory, not on the order.
+              */}
+              {draftCustomerId && !recordFixed && (
+                <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                  Name and phone come from the customer directory, so they can’t
+                  be changed here — edit them on the customer instead. The
+                  address and table below belong to this booking.
+                </p>
+              )}
+
+              {/*
+                The membership discount toggle used to live here, directly
+                under the link banner. It has moved to the Record payment
+                card: it is a pricing decision the bill is settled against,
+                and sitting on the customer card it read as a property of
+                the customer rather than of this record's money — which is
+                exactly the confusion the payment rail's own commentary
+                ("a benefit granted on the bill", "credit drawn to PAY that
+                bill") exists to prevent.
+              */}
 
               <div className="grid gap-2 sm:grid-cols-2">
-                <div>
-                  <div className="mb-1 text-[11px] text-muted-foreground">
-                    Name
-                  </div>
+                {/*
+                  Name and phone only ever appear for a LINKED record, and even
+                  then read-only — they belong to the customer, not the order.
 
-                  <Input
-                    value={draftCustomer.name || ""}
-                    onChange={(e) =>
-                      setDraftCustomer((prev) => ({
-                        ...prev,
-                        name: e.target.value,
-                      }))
-                    }
-                    placeholder="Customer name"
-                    className="h-8 text-xs"
-                  />
-                </div>
+                  Unlinked, they are gone rather than blank. A disabled pair of
+                  fields for somebody who is not there is noise, and an editable
+                  pair is worse: it invites a name to be typed that belongs to no
+                  directory record, and every downstream figure — lifetime
+                  spend, membership, wallet — would then be attributed to a
+                  person the directory has never heard of. The unlinked panel
+                  above says so in words and offers the two real ways forward.
+                */}
+                {draftCustomerId && (
+                  <>
+                    <div>
+                      <div className="mb-1 text-[11px] text-muted-foreground">
+                        Name
+                      </div>
 
-                <div>
-                  <div className="mb-1 text-[11px] text-muted-foreground">
-                    Phone
-                  </div>
+                      <Input
+                        value={draftCustomer.name || ""}
+                        onChange={(e) =>
+                          setDraftCustomer((prev) => ({
+                            ...prev,
+                            name: e.target.value,
+                          }))
+                        }
+                        placeholder="Customer name"
+                        readOnly
+                        aria-label="Customer name, from the customer directory"
+                        className="h-8 bg-muted/40 text-xs"
+                      />
+                    </div>
 
-                  <Input
-                    value={draftCustomer.phone || ""}
-                    onChange={(e) =>
-                      setDraftCustomer((prev) => ({
-                        ...prev,
-                        phone: e.target.value,
-                      }))
-                    }
-                    placeholder="Mobile number"
-                    className="h-8 text-xs"
-                  />
-                </div>
+                    <div>
+                      <div className="mb-1 text-[11px] text-muted-foreground">
+                        Phone
+                      </div>
 
+                      <Input
+                        value={draftCustomer.phone || ""}
+                        onChange={(e) =>
+                          setDraftCustomer((prev) => ({
+                            ...prev,
+                            phone: e.target.value,
+                          }))
+                        }
+                        placeholder="Mobile number"
+                        readOnly
+                        aria-label="Customer phone, from the customer directory"
+                        className="h-8 bg-muted/40 text-xs"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {/*
+                  Address and table stay editable even for a linked
+                  customer, and that asymmetry is deliberate.
+
+                  Name and phone are the customer's identity: they are held
+                  on the directory record, and typing a different one here
+                  would put a name on the order that no longer matches the
+                  customer it is linked to. Address and table are not — they
+                  only exist on this order. A booking's address is where the
+                  service happens or where the customer is going, which has
+                  nothing to do with the customer's home, and there is no
+                  column for it on the customer at all.
+
+                  So the lock follows ownership of the field, not whether a
+                  customer happens to be attached.
+
+                  Neither is required. A booking is identified by name and
+                  phone plus the scheduled time; the location is something
+                  the counter adds when there is one to add, and requiring it
+                  would block every in-salon appointment.
+                */}
                 {type === "booking" && (
                   <div className="sm:col-span-2">
                     <div className="mb-1 text-[11px] text-muted-foreground">
-                      Booking address / location
+                      Booking address / location (optional)
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -3109,7 +4190,8 @@ export default function BusinessOrders() {
                             address: e.target.value,
                           }))
                         }
-                        placeholder="Address or booking location"
+                        placeholder="Only if the service happens elsewhere"
+                        disabled={recordFixed}
                         className="h-8 text-xs"
                       />
                     </div>
@@ -3120,7 +4202,7 @@ export default function BusinessOrders() {
                   draftCustomer.tableNumber !== undefined && (
                     <div>
                       <div className="mb-1 text-[11px] text-muted-foreground">
-                        Table / spot
+                        Table / spot (optional)
                       </div>
 
                       <Input
@@ -3132,6 +4214,7 @@ export default function BusinessOrders() {
                           }))
                         }
                         placeholder="Optional"
+                        disabled={recordFixed}
                         className="h-8 text-xs"
                       />
                     </div>
@@ -3156,17 +4239,21 @@ export default function BusinessOrders() {
                   : "Order information"}
               </h2>
 
+              {/*
+                The record's own UUID is deliberately not shown here.
+
+                It used to lead this section, and it was the one field nobody
+                could act on: a database key, in full, at the top of the card
+                — occupying the most prominent position in the record while
+                contributing nothing the owner needs. It reads as the
+                record's identity, but the invoice number is the thing a
+                customer quotes, and that is already shown further down.
+
+                The shortened form in the list (`#F1334E21`) still carries it
+                for anyone reconciling against a log, so the reference is not
+                lost — it is just no longer the first thing on the page.
+              */}
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="min-w-0">
-                  <div className="text-[11px] text-muted-foreground">
-                    {type === "booking" ? "Booking ID" : "Order ID"}
-                  </div>
-
-                  <div className="break-all text-sm font-medium">
-                    {String(o.id).toUpperCase()}
-                  </div>
-                </div>
-
                 <div>
                   <div className="text-[11px] text-muted-foreground">
                     Status
@@ -3175,7 +4262,31 @@ export default function BusinessOrders() {
                   <select
                     value={draftStatus}
                     onChange={(e) => setDraftStatus(e.target.value)}
-                    className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs capitalize outline-none focus:ring-2 focus:ring-ring"
+                    /*
+                     * Locked on ANY fixed record, not only a stored-terminal
+                     * one.
+                     *
+                     * `recordLocked` reads the stored status, and that left a
+                     * window open in the middle of the flow the screen is
+                     * built around: a wallet draw commits the instant it is
+                     * pressed, the bill reads zero, the status completes
+                     * itself and everything else greys out — but nothing is
+                     * saved yet, so the stored status was still `pending` and
+                     * this dropdown was the one control on the page still
+                     * live. Which is not a window, it is a state: "completed
+                     * and locked" is what the owner is looking at, so the
+                     * status cannot be one of the editable parts of it.
+                     *
+                     * Locking on `recordLocked` was deliberate once — the
+                     * automatic completion has to be saveable. It still is:
+                     * the effect writes `draftStatus` directly, and the Save
+                     * button is gated on `recordLocked` alone, so the
+                     * automatic move can always be saved. What is lost is
+                     * hand-picking a different status on a settled bill,
+                     * which is what the reset is for.
+                     */
+                    disabled={recordFixed}
+                    className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs capitalize outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {ALLOWED_STATUSES.map((status) => (
                       <option key={status} value={status}>
@@ -3183,6 +4294,67 @@ export default function BusinessOrders() {
                       </option>
                     ))}
                   </select>
+
+                  {/*
+                    A bill with nothing owing on it marks itself completed,
+                    and this is the control that moves. Saying so here —
+                    rather than letting the owner find a status they did not
+                    set — is the difference between the behaviour reading as
+                    the app agreeing with them and reading as the app having
+                    done something on its own.
+
+                    It used to end "Setting it back is fine", which was true
+                    while this dropdown was still live on an unsaved settled
+                    bill — and it sat directly above a panel saying the record
+                    was fixed. Two adjacent notes giving opposite instructions
+                    about the same control. Now that the dropdown locks with
+                    everything else, the reset below is the way back, and this
+                    only has to explain what is about to happen and why.
+                  */}
+                  {billSettled && !recordLocked && (
+                    <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                      Nothing left to pay on this bill, so it marks itself
+                      completed.
+                    </p>
+                  )}
+
+                  {recordFixed && (
+                    <div className="mt-1 rounded-md border border-dashed px-2 py-1.5">
+                      <div className="text-[10px] leading-snug text-muted-foreground">
+                        {recordLocked ? (
+                          <>
+                            This record is {o.status}, so it is fixed — the
+                            items, the price, the schedule and the customer are
+                            all locked. Nothing on it can be changed.
+                          </>
+                        ) : (
+                          <>
+                            This bill is paid in full, so the record is fixed —
+                            the items, the price, the schedule and the
+                            customer are locked the moment the money is taken.
+                          </>
+                        )}{" "}
+                        {canResetRecord
+                          ? "If that was wrong, reset it below — that is the only way to reopen a fixed record, and it undoes the money as well."
+                          : "Ask the owner or a manager to reset it if it was recorded wrong."}
+                      </div>
+
+                      {canResetRecord && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={recordResetting}
+                          onClick={() => setRecordResetOpen(true)}
+                          className="mt-1.5 h-7 w-full text-xs text-destructive hover:text-destructive"
+                        >
+                          {recordResetting
+                            ? "Resetting…"
+                            : `Reset to ${DEFAULT_ORDER_STATUS}`}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -3240,7 +4412,8 @@ export default function BusinessOrders() {
                       type="datetime-local"
                       value={draftScheduledAt}
                       onChange={(e) => setDraftScheduledAt(e.target.value)}
-                      className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
+                      disabled={recordFixed}
+                      className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </div>
                 )}
@@ -3295,7 +4468,14 @@ export default function BusinessOrders() {
                             onChange={(e) =>
                               setDraftStaffId(e.target.value)
                             }
-                            className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring sm:max-w-xs"
+                            /*
+                             * Who served the customer is part of the record,
+                             * so it locks with everything else — the server
+                             * refuses `assignedStaffId` on a settled record
+                             * for the same reason it refuses the items.
+                             */
+                            disabled={recordFixed}
+                            className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:max-w-xs"
                           >
                             <option value="">Unassigned</option>
 
@@ -3383,113 +4563,167 @@ export default function BusinessOrders() {
                 </span>
               </div>
 
+{/*
+                  THE LIST — one line per item.
+
+                  Arranged as a single row because that is the shape of the
+                  thing: a name, the arithmetic that produced its figure, and
+                  that figure. `₹99 × 1 = ₹99` needs no caption to be read,
+                  because the operators are the caption.
+
+                  Which is why there is no column header. The earlier version
+                  put "Qty" and "Price (₹)" in every row, then moved them to
+                  a header above the list — but a receipt line does not label
+                  its own columns at all. Spelling the arithmetic out sidesteps
+                  the whole question: there is nothing left to label, so there
+                  is nothing to repeat, at two items or at twenty.
+
+                  The expression is also the only layout where the total can
+                  be checked without opening anything. A bare `₹247` is a
+                  number to be believed; `₹99 × 3` is a number to be checked,
+                  and a wrong quantity on an order is exactly the mistake that
+                  otherwise surfaces from the customer.
+              */}
               <div className="space-y-1">
                 {draftItems.length > 0 ? (
-                  draftItems.map((item, index) => (
-                    <div key={index} className="rounded-md border p-1.5">
-                      <div className="grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_56px_88px_auto_28px] sm:items-center">
-                        <div className="min-w-0">
-                          <Input
-                            value={item.name || ""}
-                            onChange={(e) =>
-                              updateDraftItem(index, "name", e.target.value)
-                            }
-                            placeholder="Item / service name"
-                            className="h-8 text-xs font-medium"
-                          />
+                  draftItems.map((item, index) => {
+                    const lineTotal =
+                      (Number(item.unitPrice) || 0) * (Number(item.qty) || 1);
 
-                          {(item.variantLabel || item.eggChoice) && (
-                            <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                              {[
-                                item.variantLabel,
-                                item.eggChoice
-                                  ? `Egg choice: ${item.eggChoice}`
-                                  : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 sm:block">
-                          <div className="mb-1 hidden text-[10px] text-muted-foreground sm:block">
-                            Qty
-                          </div>
-
-                          <Input
-                            type="number"
-                            min={1}
-                            value={item.qty || 1}
-                            onChange={(e) =>
-                              updateDraftItem(
-                                index,
-                                "qty",
-                                Number(e.target.value) || 1,
+                    /*
+                     * Everything that qualifies the name but is not the name:
+                     * the variant, a chosen option, and any add-ons. Folded
+                     * onto the line beneath the title rather than given rows
+                     * of their own, which would stop the item being one row.
+                     */
+                    const itemMeta = [
+                      item.variantLabel,
+                      item.eggChoice ? `Egg choice: ${item.eggChoice}` : null,
+                      ...(Array.isArray(item.addons) && item.addons.length > 0
+                        ? [
+                            `+ ${item.addons
+                              .map((addon) =>
+                                addon.price
+                                  ? `${addon.name} (${inr(addon.price)})`
+                                  : addon.name,
                               )
-                            }
-                            className="h-8 text-xs"
-                          />
-                        </div>
+                              .join(", ")}`,
+                          ]
+                        : []),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
 
-                        <div className="flex items-center gap-1 sm:block">
-                          <div className="mb-1 hidden text-[10px] text-muted-foreground sm:block">
-                            Price (₹)
-                          </div>
+                    return (
+                      <div
+                        key={index}
+                        className="flex items-center gap-1.5 rounded-md border px-1.5 py-1"
+                      >
+                        {/*
+                            The line number, so a row can be referred to
+                            without describing it. The cell is always
+                            rendered, empty on a single item, so the row does
+                            not reflow when the second line is added.
+                        */}
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-semibold tabular-nums text-muted-foreground">
+                          {draftItems.length > 1 ? index + 1 : null}
+                        </span>
 
-                          <Input
-                            type="number"
-                            min={0}
-                            value={item.unitPrice ?? 0}
-                            onChange={(e) =>
-                              updateDraftItem(
-                                index,
-                                "unitPrice",
-                                Number(e.target.value) || 0,
-                              )
-                            }
-                            className="h-8 text-xs"
-                          />
-                        </div>
-
-                        <div className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">
-                          {inr(
-                            (Number(item.unitPrice) || 0) *
-                              (Number(item.qty) || 1),
-                          )}
-                        </div>
-
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeDraftItem(index)}
-                          aria-label="Remove item"
-                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-
-                      {Array.isArray(item.addons) && item.addons.length > 0 && (
-                        <div className="mt-1.5 space-y-0.5 border-t pt-1.5">
-                          {item.addons.map((addon, addonIndex) => (
+                        <div className="min-w-0 flex-1">
+                          {recordFixed ? (
                             <div
-                              key={addonIndex}
-                              className="flex justify-between text-[11px] text-muted-foreground"
+                              className="truncate text-xs font-semibold"
+                              title={String(item.name || "")}
                             >
-                              <span className="truncate">
-                                {addon.name}
-                              </span>
-                              <span className="tabular-nums">
-                                {inr(addon.price)}
-                              </span>
+                              {String(item.name || "").trim() || "Untitled item"}
                             </div>
-                          ))}
+                          ) : (
+                            <Input
+                              value={item.name || ""}
+                              onChange={(e) =>
+                                updateDraftItem(index, "name", e.target.value)
+                              }
+                              placeholder="Item / service name"
+                              aria-label={`Name for line ${index + 1}`}
+                              className="h-6 border-0 bg-transparent p-0 text-xs font-semibold shadow-none focus-visible:ring-1"
+                            />
+                          )}
+
+                          {itemMeta && (
+                            <div
+                              className="truncate text-[10px] text-muted-foreground"
+                              title={itemMeta}
+                            >
+                              {itemMeta}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ))
+
+                        {/*
+                            The arithmetic. `shrink-0` so it never gives way to
+                            a long name — the figures are the part that must
+                            stay legible; the name ellipsises instead.
+                        */}
+                        {/*
+                            The arithmetic, and nothing editable in it.
+
+                            Both numbers here are read-only now. The unit price
+                            is the catalogue's, not the order's — letting it be
+                            retyped on the line meant the figure on the invoice
+                            could disagree with the product it was sold as,
+                            and nothing on the record showed that it had. The
+                            quantity is chosen in the picker, where the item is
+                            picked, so it is decided once rather than
+                            corrected after the fact.
+
+                            Which leaves this a statement of what was chosen,
+                            not a form: `₹99 × 3 = ₹297` is checkable at a
+                            glance, and there is no field on the line that can
+                            quietly disagree with it.
+
+                            The name stays editable, and it is the only thing
+                            left that is — a line can be a free-text custom
+                            item with no catalogue entry behind it, and the
+                            picker is not where a name gets written.
+                        */}
+                        <div className="flex shrink-0 items-center gap-1 tabular-nums text-xs text-muted-foreground">
+                          <span className="w-16 text-right">
+                            {inr(item.unitPrice ?? 0)}
+                          </span>
+
+                          <span className="text-[10px]">×</span>
+
+                          <span className="w-10 text-center">{item.qty || 1}</span>
+
+                          <span className="text-[10px]">=</span>
+
+                          <span className="w-16 text-right text-sm font-semibold text-foreground">
+                            {inr(lineTotal)}
+                          </span>
+                        </div>
+
+                        {/*
+                            Removed rather than disabled once the record is
+                            fixed — a dead control per row telling the owner
+                            something they already know. With twenty items
+                            that is twenty greyed buttons in the way of the
+                            figures they opened the record to read.
+                        */}
+                        {!recordFixed && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeDraftItem(index)}
+                            aria-label={`Remove ${String(item.name || "item")}`}
+                            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })
                 ) : (
                   <div className="text-xs text-muted-foreground">
                     No items found.
@@ -3498,19 +4732,52 @@ export default function BusinessOrders() {
               </div>
 
               <div className="mt-2 border-t pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setPickerTarget("edit");
-                    setPickerOpen(true);
-                  }}
-                  className="h-7 px-2 text-xs"
-                >
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Add {isSalon ? "service" : "product"}
-                </Button>
+                {recordFixed ? (
+                  /*
+                   * The button is replaced rather than disabled. A greyed
+                   * "Add product" next to a bill that has already been paid
+                   * reads as something temporarily unavailable; naming what
+                   * happened reads as the reason, and points at the way out.
+                   *
+                   * Wording differs by cause, because the two are not the
+                   * same situation: one is a finished record, the other is a
+                   * payment taken but not yet confirmed as complete — and
+                   * the second is the one where the owner is most likely to
+                   * have made a mistake and most likely not to know it yet.
+                   */
+                  <div className="text-[11px] leading-snug text-muted-foreground">
+                    {recordLocked ? (
+                      <>
+                        This {o.status} record is settled — the items are
+                        fixed, because changing them would re-price a bill
+                        that has already been paid and invoiced.
+                      </>
+                    ) : (
+                      <>
+                        This bill is paid in full, so the items are fixed —
+                        adding to it now would re-price a bill the money has
+                        already been taken for. The record closes itself.
+                      </>
+                    )}{" "}
+                    {canResetRecord
+                      ? "If that payment was wrong, reset it from the status above — the money goes back and the record reopens."
+                      : ""}
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setPickerTarget("edit");
+                      setPickerOpen(true);
+                    }}
+                    className="h-7 px-2 text-xs"
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" />
+                    Add {isSalon ? "service" : "product"}
+                  </Button>
+                )}
               </div>
             </Card>
 
@@ -3576,11 +4843,52 @@ export default function BusinessOrders() {
                               ? "bg-emerald-500"
                               : event.eventType === "payment_changed"
                                 ? "bg-amber-400"
-                                : "bg-muted-foreground/50",
+                                : event.eventType === "record_reset"
+                                  ? "bg-destructive"
+                                  : "bg-muted-foreground/50",
                         ].join(" ")}
                       />
 
                       <div className="text-xs font-medium">{event.summary}</div>
+
+                      {/*
+                        A reset is the one event where the money figures are
+                        the point — the summary line says a status went back to
+                        pending, which on its own sounds like nothing happened.
+                        Naming what came back is what makes the trail readable
+                        a month later.
+                      */}
+                      {event.eventType === "record_reset" &&
+                        (Number(event.detail?.generalWalletRefunded || 0) > 0 ||
+                          Number(event.detail?.membershipCreditReturned || 0) >
+                            0) && (
+                          <div className="text-[10px] text-muted-foreground">
+                            {Number(event.detail?.generalWalletRefunded || 0) >
+                              0 && (
+                              <>
+                                {inr(event.detail.generalWalletRefunded)}{" "}
+                                to the wallet
+                              </>
+                            )}
+
+                            {Number(event.detail?.generalWalletRefunded || 0) >
+                              0 &&
+                              Number(event.detail?.membershipCreditReturned ||
+                                0) > 0 && (
+                              <>
+                                {" · "}
+                              </>
+                            )}
+
+                            {Number(event.detail?.membershipCreditReturned || 0) >
+                              0 && (
+                              <>
+                                {inr(event.detail.membershipCreditReturned)}{" "}
+                                of membership credit
+                              </>
+                            )}
+                          </div>
+                        )}
 
                       <div className="text-[10px] text-muted-foreground">
                         {event.changedByName || "System"}
@@ -3758,487 +5066,668 @@ export default function BusinessOrders() {
               </h2>
 
               {/*
-                Label-left rows rather than a three-column grid: the payment
-                rail is ~300px, so a 3-up grid squeezed "Payment status" into
-                a ~90px select. Same setters, same options, full width.
+                WHAT IS OWED.
+
+                One line, because every figure below is relative to it. It replaces
+                the scattered "₹X to collect" / "₹Y available" / "₹Z credit"
+                captions that used to sit inside whichever pot panel happened to be
+                expanded, so the total was never in one place — you could not answer
+                "what does this bill still need?" without opening the panel that
+                mentioned it.
               */}
-              <div className="space-y-1">
-                {/*
-                  Method and amount only mean something for the external pot.
-                  A wallet or membership draw is not typed and not typed-in —
-                  it is computed from the balance — so asking for them there
-                  invites a number that the server will never use. They are
-                  hidden, not cleared: the drafts stay loaded and go back up
-                  with the save if the pot moves back to external.
-                */}
-                {chosenSource === "external" && (
-                  <>
-                    <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-1.5">
-                      <span className="text-[11px] text-muted-foreground">
-                        Type
-                      </span>
+              <div className="mb-2 flex items-baseline justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs">
+                <span className="text-muted-foreground">
+                  {amountDue > 0 ? "Due now" : "Nothing left to collect"}
+                </span>
 
-                      <select
-                        value={draftPaymentType}
-                        onChange={(e) => setDraftPaymentType(e.target.value)}
-                        className="h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring"
-                      >
-                        <option value="">Not set</option>
-                        <option value="UPI">UPI</option>
-                        <option value="Cash">Cash</option>
-                        <option value="Card">Card</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-1.5">
-                      <span className="text-[11px] text-muted-foreground">
-                        Amount (₹)
-                      </span>
-
-                      <Input
-                        type="number"
-                        min={0}
-                        value={draftPaymentAmount}
-                        onChange={(e) =>
-                          setDraftPaymentAmount(Number(e.target.value) || 0)
-                        }
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-1.5">
-                  <span className="text-[11px] text-muted-foreground">
-                    Status
-                  </span>
-
-                  <select
-                    value={draftPaymentStatus}
-                    onChange={(e) => setDraftPaymentStatus(e.target.value)}
-                    className="h-8 w-full rounded-md border bg-background px-2 py-1 text-xs capitalize outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    <option value="unpaid">Unpaid</option>
-                    <option value="pending">Pending</option>
-                    <option value="paid">Paid</option>
-                  </select>
-                </div>
+                <span className="tabular-nums font-semibold">{inr(amountDue)}</span>
               </div>
 
+              {paidFromBalance && (
+                <p className="-mt-1 mb-2 text-[10px] leading-snug text-muted-foreground">
+                  {paidFromBalance}
+                </p>
+              )}
+
               {/*
-                One pot settles this record. Changing the pot is part of the
-                normal record save — it moves no money. Taking or returning
-                wallet balance is a separate action because it commits its own
-                transaction, so a failed save cannot leave a customer debited
-                against an unsaved bill.
+                THE THREE METHODS.
 
-                Only the selected pot is expanded. The other two are neither
-                shown nor offered, because their controls are irrelevant to
-                the bill being settled — three inert radio rows said nothing
-                that the one selected row does not already say.
+                All three are always visible. A method that cannot be used is
+                shown greyed out carrying its reason, rather than dropped —
+                three permanently absent rows left the owner unable to tell
+                "this method does not exist for me" from "it is there and I
+                cannot reach it", and made a fixed list of options look
+                variable.
 
-                "Change" opens the picker, which lists the pots that are
-                actually selectable plus the stored one (so there is always a
-                visible way back). Unavailable pots drop to a single footnote
-                carrying their existing blockedReason, rather than three
-                permanently dead rows.
+                Only the chosen method expands. The other two keep their
+                figure and their reason and nothing else: their controls are
+                irrelevant to the bill being settled, and two inert panels
+                said nothing the selected one did not already say.
+
+                Choosing a method moves no money. It edits the record's
+                paymentSource and is saved with everything else — the draw
+                underneath it is a separate action that commits its own
+                transaction, so a declined save cannot leave a customer
+                debited against an unsaved bill.
               */}
-              <div className="mt-2 rounded-md border border-dashed p-2">
-                {sourceLocked ? (
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      {chosenSource === "wallet" || chosenSource === "membership" ? (
-                        <Wallet className="h-3.5 w-3.5 shrink-0 text-primary" />
-                      ) : (
-                        <CreditCard className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <div className="space-y-1.5">
+                {paymentMethods.map((method) => {
+                  const isChosen = chosenSource === method.value;
+
+                  const MethodIcon =
+                    method.value === "membership"
+                      ? Crown
+                      : method.value === "wallet"
+                        ? Wallet
+                        : CreditCard;
+
+                  return (
+                    <div
+                      key={method.value}
+                      className={[
+                        "rounded-md border px-2 py-1.5",
+                        isChosen
+                          ? "border-primary bg-primary/5"
+                          : "border-border",
+                        !method.available && "opacity-60",
+                        /*
+                         * A fixed record dims the WHOLE list, including the
+                         * row that is currently chosen. Dimming only the
+                         * unavailable ones would leave a live-looking radio
+                         * group on a completed record — which is exactly the
+                         * contradiction the rest of the screen is now
+                         * avoiding, in the one place it is most tempting to
+                         * press.
+                         */
+                        recordFixed && "opacity-60",
+                      ].join(" ")}
+                    >
+                      <label
+                        className={`flex items-center gap-2 text-xs ${
+                          method.available && !recordFixed
+                            ? "cursor-pointer"
+                            : "cursor-not-allowed"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value={method.value}
+                          checked={isChosen}
+                          /*
+                           * `recordFixed`, not `recordLocked`. The stored
+                           * status only goes terminal once the completion
+                           * request lands, so keying off it left the radios
+                           * live in the round trip between a wallet draw
+                           * committing and that landing — a record holding
+                           * the customer's money that still offered to be
+                           * settled from a different pot.
+                           */
+                          disabled={recordFixed || !method.available}
+                          onChange={() =>
+                            setDraftPaymentSource(method.value)
+                          }
+                          className="shrink-0"
+                        />
+
+                        <MethodIcon
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            method.available
+                              ? "text-primary"
+                              : "text-muted-foreground"
+                          }`}
+                        />
+
+                        <span className="min-w-0 flex-1 truncate font-medium">
+                          {method.label}
+                        </span>
+
+                        <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
+                          {method.available ? method.figure : "—"}
+                        </span>
+                      </label>
+
+                      {!method.available && method.reason && (
+                        <p className="mt-1 pl-5 text-[10px] leading-snug text-muted-foreground">
+                          {method.reason}
+                        </p>
                       )}
 
-                      <span className="min-w-0 flex-1 truncate text-xs font-semibold">
-                        {sourceOptions.find(
-                          (option) => option.value === chosenSource,
-                        )?.label || "Cash / UPI / Card"}
-                      </span>
+                      {method.note && (
+                        <p className="mt-1 pl-5 text-[10px] leading-snug text-amber-700">
+                          {method.note}
+                        </p>
+                      )}
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 shrink-0 px-1.5 text-[10px]"
-                        onClick={() => setSourceUnlocked(true)}
-                      >
-                        Change
-                      </Button>
-                    </div>
+                      {/* -----------------------------------------------
+                          MEMBERSHIP WALLET — draw credit now.
 
-                    <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
-                      {chosenSource === "membership" && canUseMembership
-                        ? `${inr(membershipWillDraw)} will be drawn from membership credit when this record is completed.`
-                        : chosenSource === "wallet"
-                          ? walletPaid > 0
-                            ? `${inr(walletPaid)} taken from the customer's wallet so far.`
-                            : (sourceOptions.find(
-                                (option) => option.value === chosenSource,
-                              )?.detail ?? null)
-                          : (sourceOptions.find(
-                              (option) => option.value === chosenSource,
-                            )?.detail ?? null)}
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-semibold">Paid using</div>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-1.5 text-[10px]"
-                        onClick={() => setSourceUnlocked(false)}
-                      >
-                        Done
-                      </Button>
-                    </div>
-
-                    <div className="space-y-1">
-                      {sourceOptions
-                        .filter(
-                          (option) =>
-                            option.available ||
-                            option.value === paymentSource,
-                        )
-                        .map((option) => {
-                          const isActive = chosenSource === option.value;
-
-                          const activeDetail =
-                            option.value === "membership" && canUseMembership
-                              ? `${inr(membershipWillDraw)} will be drawn from membership credit when this record is completed.`
-                              : option.value === "wallet"
-                                ? walletPaid > 0
-                                  ? `${inr(walletPaid)} taken from the customer's wallet so far.`
-                                  : option.detail
-                                : option.detail;
-
-                          return (
-                            <label
-                              key={option.value}
-                              className={[
-                                "flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1.5 text-xs",
-                                isActive
-                                  ? "border-primary bg-primary/5"
-                                  : "hover:border-primary/50",
-                              ].join(" ")}
+                          This is the whole control for the pot. It used to
+                          have none: credit was only ever drawn at
+                          completion, which made "settle this from the
+                          member's balance" and "close this order" the same
+                          irreversible click.
+                      ------------------------------------------------ */}
+                      {isChosen &&
+                        method.value === "membership" &&
+                        method.available &&
+                        !recordCancelled && (
+                          <div className="mt-1.5 pl-5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={walletBusy || !method.canPay}
+                              onClick={() =>
+                                askWalletMove({
+                                  title: "Pay from membership credit?",
+                                  message: (
+                                    <>
+                                      Take{" "}
+                                      <span className="font-semibold text-foreground">
+                                        {inr(method.willPay)}
+                                      </span>{" "}
+                                      from this customer&apos;s membership
+                                      credit to settle this record? This moves
+                                      real money and is recorded on the
+                                      record&apos;s ledger.
+                                    </>
+                                  ),
+                                  confirmText: "Pay it",
+                                  type: "debit",
+                                  amount: method.willPay,
+                                  pot: "membership",
+                                })
+                              }
+                              className="h-8 w-full justify-between px-2 text-xs"
                             >
-                              <input
-                                type="radio"
-                                name="paymentSource"
-                                value={option.value}
-                                checked={isActive}
-                                onChange={() =>
-                                  setDraftPaymentSource(option.value)
-                                }
-                                className="mt-0.5"
-                              />
-
-                              <div className="min-w-0 flex-1">
-                                <div className="font-medium">
-                                  {option.label}
-                                </div>
-
-                                <div className="text-[10px] leading-snug text-muted-foreground">
-                                  {isActive
-                                    ? activeDetail
-                                    : (option.blockedReason ?? option.detail)}
-                                </div>
-
-                                {/*
-                                  * Shown even when the option is picked, so
-                                  * a lapsed feature stays visible on the
-                                  * pot actually being settled. Amber, not
-                                  * red: this pot is spendable.
-                                */}
-                                {option.note && (
-                                  <div className="mt-0.5 text-[10px] leading-snug text-amber-700">
-                                    {option.note}
-                                  </div>
+                              <span className="flex items-center gap-1.5">
+                                {walletBusy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Crown className="h-3.5 w-3.5" />
                                 )}
+
+                                Pay {inr(method.willPay)} from credit
+                              </span>
+                            </Button>
+
+                            {/*
+                              THE RE-PRICING, shown where the choice is
+                              made.
+
+                              Picking this method ticks the discount (the
+                              completion draw only fires on a record that
+                              carries one), which lowers the bill before a
+                              rupee is drawn. Stating the before and after
+                              here is what makes that automatic rather than
+                              merely silent — otherwise the only evidence it
+                              happened is a checkbox further down the card,
+                              and the figures above still look untouched.
+
+                              Both numbers are real, not projections:
+                              `draftTotal` is the bill as drafted and
+                              `finalBill` is the discounted one, from the
+                              server's preview when it has answered and the
+                              same arithmetic when it has not.
+                            */}
+                            {method.reprice && (
+                              <div className="mt-1 flex items-baseline justify-between gap-2 rounded-sm bg-green-50 px-1.5 py-1 text-[10px] text-green-800 dark:bg-green-950/40 dark:text-green-300">
+                                <span className="flex items-center gap-1">
+                                  <Check className="h-3 w-3 shrink-0" />
+                                  Membership discount applied
+                                </span>
+
+                                <span className="shrink-0 tabular-nums">
+                                  <span className="line-through opacity-60">
+                                    {inr(method.reprice.from)}
+                                  </span>
+                                  {" → "}
+                                  <span className="font-semibold">
+                                    {inr(method.reprice.to)}
+                                  </span>
+                                </span>
                               </div>
-                            </label>
-                          );
-                        })}
-                    </div>
+                            )}
 
-                    {(() => {
-                      const unavailable = sourceOptions.filter(
-                        (option) =>
-                          !option.available && option.value !== paymentSource,
-                      );
+                            {/*
+                              Gated on `membershipDiscountOn` rather than just
+                              the absence of a re-price: the discount can be
+                              on and still come out at zero — a percentage
+                              that rounds away on a small bill, or a run with
+                              no remaining allowance left to give. In that case
+                              the credit is real but there is nothing to
+                              discount, and saying so beats showing a missing
+                              re-price line that reads like a failed apply.
+                            */}
+                            {!method.reprice && membershipDiscountOn && (
+                              <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                                The discount on this bill comes out at zero, so
+                                only the credit itself is available to draw.
+                              </p>
+                            )}
 
-                      if (unavailable.length === 0) return null;
+                            {/*
+                              Two limits that are not the owner's fault and
+                              so must be stated, not just disabled: the link
+                              has not landed on the record yet, and the credit
+                              is smaller than the bill.
+                            */}
+                            {!linkSaved && (
+                              <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                                Save the record to link{" "}
+                                <span className="font-semibold text-foreground">
+                                  {String(
+                                    draftCustomer.name || "this customer",
+                                  ).trim()}
+                                </span>{" "}
+                                before taking their credit.
+                              </p>
+                            )}
 
-                      return (
-                        <div className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
-                          <p>
-                            Not available:{" "}
-                            {unavailable
-                              .map(
-                                (option) =>
-                                  `${option.label} (${option.blockedReason})`,
-                              )
-                              .join(" · ")}
-                          </p>
+                            {linkSaved && !method.canPay && (
+                              <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                                {recordFixed
+                                  ? "This record is settled. Reset it to change how it was paid."
+                                  : amountDue <= 0
+                                    ? "Nothing is left to pay on this record."
+                                    : "No membership credit is left to draw against it."}
+                              </p>
+                            )}
 
-                          {/*
-                           * Only when the pot is unavailable AND holds
-                           * nothing to settle from. With live credit and the
-                           * feature off the option is usable, so an
-                           * upsell here would contradict the UI sitting
-                           * right above it. "Not a member" is about this
-                           * record's customer and is fixed by enrolling
-                           * them, not by buying anything.
-                         */}
-                          {!membershipFeatureActive &&
-                            !canUseMembership && (
-                            <p className="mt-1">
-                              <Link
-                                href="/business/features"
-                                className="font-semibold text-orange-600 underline-offset-2 hover:underline"
+                            {/*
+                              What this press does to the BILL and to the
+                              RECORD, which are not the same thing. A draw
+                              that covers everything settles the bill and
+                              then, separately and visibly, marks the record
+                              completed — the status control above has
+                              already moved. Completion issues the invoice
+                              and deducts stock, so it is the owner's save
+                              that does it, never this button.
+                            */}
+                            {method.canPay && (
+                              <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                                Pays {inr(amountDue)} of this bill —{" "}
+                                {method.willPay >= amountDue
+                                  ? "which is all of it, so the record is marked completed"
+                                  : `leaving ${inr(amountDue - method.willPay)} to pay`}
+                                . Save to apply.
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                      {/* -----------------------------------------------
+                          CUSTOMER WALLET — amount, take, return.
+
+                          The amount defaults to everything the wallet can
+                          cover, so the common case is one press, and a
+                          partial take is a matter of typing over it.
+                      ------------------------------------------------ */}
+                      {isChosen &&
+                        method.value === "wallet" &&
+                        method.available &&
+                        !recordCancelled && (
+                          <div className="mt-1.5 pl-5">
+                            {method.reserved > 0 && (
+                              <p className="mb-1 text-[10px] leading-snug text-muted-foreground">
+                                {inr(method.reserved)} of this bill is still
+                                reserved for membership credit, because that is
+                                the record&apos;s saved method. Taking more now
+                                needs the save below.
+                              </p>
+                            )}
+
+                            {!linkSaved && (
+                              <p className="mb-1 text-[10px] leading-snug text-muted-foreground">
+                                Save the record to link{" "}
+                                <span className="font-semibold text-foreground">
+                                  {String(
+                                    draftCustomer.name || "this customer",
+                                  ).trim()}
+                                </span>{" "}
+                                before taking from their wallet.
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-end gap-1.5">
+                              <div className="w-28">
+                                <div className="mb-0.5 text-[10px] text-muted-foreground">
+                                  Amount (₹)
+                                </div>
+
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  step="1"
+                                  placeholder={String(
+                                    Math.round(method.willPay),
+                                  )}
+                                  value={walletAmount}
+                                  onChange={(e) =>
+                                    setWalletAmount(e.target.value)
+                                  }
+                                  disabled={walletBusy || recordFixed}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={walletBusy || !method.canPay}
+                                onClick={() => {
+                                  const amount =
+                                    Number(walletAmount) > 0
+                                      ? Number(walletAmount)
+                                      : method.willPay;
+
+                                  askWalletMove({
+                                    title: "Take from this customer's wallet?",
+                                    message: (
+                                      <>
+                                        Take{" "}
+                                        <span className="font-semibold text-foreground">
+                                          {inr(amount)}
+                                        </span>{" "}
+                                        from this customer&apos;s wallet balance
+                                        to settle this record? This moves real
+                                        money and is recorded on the
+                                        record&apos;s ledger.
+                                      </>
+                                    ),
+                                    confirmText: "Take it",
+                                    type: "debit",
+                                    amount,
+                                  });
+                                }}
+                                className="h-8 px-2 text-xs"
                               >
-                                Activate Membership
-                              </Link>{" "}
-                              to settle records from membership credit.
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })()}
+                                {walletBusy ? (
+                                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Wallet className="mr-1 h-3.5 w-3.5" />
+                                )}
+                                Take
+                              </Button>
+                            </div>
 
-                    <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
-                      {chosenSource === paymentSource
-                        ? "Pick a method, then save the record. Changing the method does not move money."
-                        : `Save the record to switch to ${
-                            sourceOptions.find(
-                              (o) => o.value === chosenSource,
-                            )?.label
-                          }. Changing the method does not move money.`}
-                    </p>
-                  </div>
-                )}
+                            {!method.canPay && linkSaved && (
+                              <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                                {recordFixed
+                                  ? "This record is settled. Reset it to change how it was paid."
+                                  : amountDue <= 0
+                                    ? "Nothing is left to pay on this record."
+                                    : "This wallet has no balance left to draw against the bill."}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                      {/* -----------------------------------------------
+                          CASH / UPI / CARD — nothing is stored.
+
+                          Method and amount are the whole of this pot, and
+                          both are plain record fields: no money moves until
+                          the record is saved.
+                      ------------------------------------------------ */}
+                      {isChosen && method.value === "external" && (
+                        <div className="mt-1.5 grid gap-1.5 pl-5 sm:grid-cols-2">
+                          <div>
+                            <div className="mb-0.5 text-[10px] text-muted-foreground">
+                              Type
+                            </div>
+
+                            <select
+                              value={draftPaymentType}
+                              onChange={(e) =>
+                                setDraftPaymentType(e.target.value)
+                              }
+                              disabled={recordFixed}
+                              className="h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <option value="">Not set</option>
+                              <option value="UPI">UPI</option>
+                              <option value="Cash">Cash</option>
+                              <option value="Card">Card</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <div className="mb-0.5 text-[10px] text-muted-foreground">
+                              Amount (₹)
+                            </div>
+
+                            <Input
+                              type="number"
+                              min={0}
+                              value={draftPaymentAmount}
+                              onChange={(e) =>
+                                setDraftPaymentAmount(
+                                  Number(e.target.value) || 0,
+                                )
+                              }
+                              disabled={recordFixed}
+                              className="h-8 text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
-              {/*
-                The wallet block is scoped to the states in which it has
-                something to say: the wallet is the pot being settled, or there
-                is a general draw still to hand back. Returning money does not
-                require the pot to stay put, which is why the second case
-                stands on its own.
+              {/* -------------------------------------------------------
+                  MEMBERSHIP DISCOUNT — a consequence of the chosen wallet,
+                  not a choice.
 
-                Gating reads `chosenSource`, not `paymentSource` — this block
-                is about the pot the counter is looking at, and a pick that
-                hasn't been saved yet still has to hide the pots it replaced.
-                The money guards below deliberately keep reading the SAVED
-                `paymentSource`, so an unsaved pick can never make a balance
-                look spendable before the server will accept a draw against it.
+                  It used to be a checkbox the owner could tick in either
+                  direction, which meant the wallet and the discount could
+                  disagree: the membership wallet selected with the discount
+                  off (so the completion draw had nothing to consume and the
+                  bill read unpaid against credit the member had), and the
+                  wallet left on membership with the discount on (so the
+                  record carried a benefit the selected wallet had no claim
+                  to).
 
-                `walletEnabled || hasWalletBalance` rather than the feature
-                alone: with the feature off but a balance on the account the
-                option is still selectable, so the control that actually takes
-                the money has to be on screen to match.
-              */}
-              {(walletEnabled || hasWalletBalance) &&
-                selectedOrder.customerId &&
-                o.status !== "cancelled" &&
-                (chosenSource === "wallet" || generalWalletPaid > 0) && (
-                <div className="mt-2 rounded-md border border-dashed p-2">
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold">
-                      <Wallet className="h-3.5 w-3.5" />
-                      Customer wallet
-                    </div>
+                  So there is one rule, and this row reports it. The
+                  checkbox is always disabled and always reflects
+                  `membershipDiscountOn` — it is there so the re-pricing is
+                  visible before any save, not to be operated.
 
-                    <div className="text-[11px] text-muted-foreground">
-                      Balance{" "}
-                      <span className="font-semibold text-foreground">
-                        {inr(walletBalance ?? 0)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {chosenSource !== "wallet" && (
-                    <p className="mb-1.5 text-[10px] leading-snug text-amber-700">
-                      {inr(generalWalletPaid)} is currently taken from this
-                      wallet. Return it before recording a different payment
-                      method.
-                    </p>
-                  )}
-
-                  {chosenSource === "wallet" &&
-                    paymentSource !== "wallet" && (
-                      <p className="mb-1.5 text-[10px] leading-snug text-muted-foreground">
-                        Save the record to switch this bill to the customer
-                        wallet — the draw itself is a separate action.
-                      </p>
-                    )}
-
-                  {chosenSource === "wallet" &&
-                    paymentSource === "wallet" &&
-                    walletSpendable <= 0 && (
-                      <p className="mb-1.5 text-[10px] leading-snug text-muted-foreground">
-                        {reservedForMembership > 0
-                          ? `Nothing is left for the wallet — ${inr(
-                              reservedForMembership,
-                            )} of this bill is reserved for membership credit, which is applied first.`
-                          : "Nothing further is payable from the wallet on this record."}
-                      </p>
-                    )}
-
-                  <div className="flex flex-wrap items-end gap-1.5">
-                    <div className="w-32">
-                      <div className="mb-1 text-[11px] text-muted-foreground">
-                        Amount (₹)
-                      </div>
-
-                      <Input
-                        type="number"
-                        min={0}
-                        step="1"
-                        placeholder={
-                          chosenSource === "wallet" &&
-                          paymentSource === "wallet" &&
-                          walletSpendable > 0
-                            ? String(Math.round(walletSpendable))
-                            : String(Math.round(generalWalletPaid))
-                        }
-                        value={walletAmount}
-                        onChange={(e) => setWalletAmount(e.target.value)}
-                        disabled={walletBusy}
-                        className="h-8 text-xs"
+                  `readOnly` rather than `disabled` on the input: a disabled
+                  checkbox drops out of the tab order and reads as broken to
+                  a screen reader, whereas this is a control with a known
+                  value that simply cannot be changed here. The
+                  `aria-disabled` says the same thing to assistive tech.
+              ------------------------------------------------------- */}
+              {membershipEditable && (
+                <div
+                  className={[
+                    "mt-2 rounded-md border border-dashed px-2 py-1.5",
+                    membershipDiscountOn ? "border-green-600/40" : "",
+                  ].join(" ")}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={membershipDiscountOn}
+                        readOnly
+                        aria-disabled="true"
+                        aria-label="Apply membership discount"
+                        className="h-3.5 w-3.5 accent-green-600"
                       />
-                    </div>
+                      Apply membership discount
+                    </span>
 
-                    {chosenSource === "wallet" &&
-                      paymentSource === "wallet" &&
-                      walletSpendable > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={walletBusy}
-                        onClick={() => {
-                          const amount =
-                            Number(walletAmount) > 0
-                              ? Number(walletAmount)
-                              : walletSpendable;
-
-                          if (
-                            !window.confirm(
-                              `Take ${inr(amount)} from this customer's wallet balance?\n\n` +
-                                `This moves real money and is recorded on the record's ledger.`,
-                            )
-                          ) {
-                            return;
-                          }
-
-                          moveWallet({ type: "debit", amount });
-                        }}
-                        className="h-8 px-2 text-xs"
-                      >
-                        {walletBusy ? (
-                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Wallet className="mr-1 h-3.5 w-3.5" />
-                        )}
-                        Take from wallet
-                      </Button>
-                    )}
-
-                    {/*
-                      Return is a CREDIT, and credits stay gated on the
-                      feature — the grace period only covers spending what
-                      the customer already holds. Offering the button while
-                      the server would refuse it turns a lapsed feature into
-                      a dead control, so it is hidden and the reason shown
-                      instead.
-                    */}
-                    {generalWalletPaid > 0 &&
-                      (!walletEnabled ? (
-                        <p className="text-[10px] leading-snug text-amber-700">
-                          {inr(generalWalletPaid)} was taken from this wallet.
-                          Reactivating the wallet feature is needed to return
-                          it.
-                        </p>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={walletBusy}
-                          onClick={() => {
-                            const amount =
-                              Number(walletAmount) > 0
-                                ? Number(walletAmount)
-                                : generalWalletPaid;
-
-                            if (
-                              !window.confirm(
-                                `Return ${inr(amount)} to this customer's wallet balance?\n\n` +
-                                  `The membership portion is not included and stays with the membership.`,
-                              )
-                            ) {
-                              return;
-                            }
-
-                            moveWallet({ type: "credit", amount });
-                          }}
-                          className="h-8 px-2 text-xs"
-                        >
-                          Return to wallet
-                        </Button>
-                      ))}
+                    <span
+                      className={
+                        membershipDiscountOn
+                          ? "font-bold text-green-700"
+                          : "font-bold text-muted-foreground"
+                      }
+                    >
+                      −{inr(draftMembershipEstimate)}
+                    </span>
                   </div>
 
-                  <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
-                    Saved separately from the record fields above — changing
-                    the status or items and saving will not move wallet
-                    balance.
+                  {/*
+                    Both directions are stated, because both change the bill
+                    and only one of them is obvious. Switching TO the
+                    membership wallet adds the discount; switching away
+                    takes it off again on the next save, which re-prices the
+                    bill upward — and that is the one that used to happen
+                    silently.
+                  */}
+                  <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                    {draftCustomerMembership.planName || "Membership"} ·{" "}
+                    {inr(draftCustomerMembership.remaining)} left
+                    {chosenSource === "membership" ? (
+                      " · applied automatically for the membership wallet"
+                    ) : (
+                      " · switch to the membership wallet to apply it"
+                    )}
                   </p>
                 </div>
               )}
 
               {/*
-                The membership pot has no action of its own — credit is drawn
-                when the record completes, not from this screen. It gets a
-                block for symmetry with the wallet so that picking it swaps
-                the panel rather than leaving whatever was there before.
+                PAYMENT STATUS.
+
+                Orthogonal to the method — the same select applied by a cash
+                payment, a wallet draw or an owner's judgement — so it sits
+                below the list rather than inside any one method. The server
+                also derives it after a draw; this is the manual override,
+                and it is labelled as such rather than left looking like the
+                source of truth it is not.
               */}
-              {chosenSource === "membership" && (
-                <div className="mt-2 rounded-md border border-dashed p-2">
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold">
-                      <Crown className="h-3.5 w-3.5" />
-                      Membership wallet
+              <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2 text-[11px]">
+                <span className="text-muted-foreground">Payment status</span>
+
+                <select
+                  value={draftPaymentStatus}
+                  onChange={(e) => setDraftPaymentStatus(e.target.value)}
+                  disabled={recordFixed}
+                  className="h-7 rounded-md border bg-background px-2 py-1 text-[11px] capitalize outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <option value="unpaid">Unpaid</option>
+                  <option value="pending">Pending</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </div>
+
+              {/* -------------------------------------------------------
+                  THE ONE UNSAVED-CHANGE WARNING.
+
+                  Picking a method is a record edit; the draw underneath it
+                  is not. Every per-method panel used to restate this, so it
+                  appeared three or four times. Stated once, here.
+              ------------------------------------------------------- */}
+              {methodPickUnsaved && (
+                <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                  Save the record to settle this bill from{" "}
+                  <span className="font-semibold text-foreground">
+                    {
+                      paymentMethods.find(
+                        (m) => m.value === chosenSource,
+                      )?.label
+                    }
+                  </span>
+                  . Changing the method does not move money.
+                </p>
+              )}
+
+              {/* -------------------------------------------------------
+                  RETURN MONEY.
+
+                  Deliberately OUTSIDE the method list. Returning a draw is
+                  not paying by that method — it is undoing a payment the
+                  record already carries — and it has to stay reachable
+                  whatever method is now chosen, because a draw taken under
+                  the old method still has to be handed back before a
+                  different one is used.
+              ------------------------------------------------------- */}
+              {generalWalletPaid > 0 && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-dashed px-2 py-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px]">
+                      {inr(generalWalletPaid)} taken from the wallet
                     </div>
 
-                    <div className="text-[11px] text-muted-foreground">
-                      Credit{" "}
-                      <span className="font-semibold text-foreground">
-                        {inr(membershipAvailable)}
-                      </span>
+                    {/*
+                      A return is a CREDIT, and credits stay gated on the
+                      feature — the grace period only covers spending money the
+                      customer already holds. Saying so beats offering a
+                      button the server would refuse.
+                    */}
+                    <div className="text-[10px] leading-snug text-muted-foreground">
+                      {!walletEnabled
+                        ? "Reactivating the wallet feature is needed to return it."
+                        : recordLocked
+                          ? "This record is settled. Reset it instead — a plain return would hand the money back while leaving the invoice live, the stock deducted and the points awarded."
+                          : !linkSaved
+                            ? "It came from the previously linked customer — return it before settling from anyone else."
+                            : "Returned money goes back to the wallet, not to the membership."}
                     </div>
                   </div>
 
-                  {canUseMembership ? (
-                    <p className="text-[10px] leading-snug text-muted-foreground">
-                      {inr(membershipWillDraw)} will be drawn from membership
-                      credit when this record is completed. Nothing to collect
-                      from the customer — this bill is already covered.
-                    </p>
-                  ) : (
-                    <p className="text-[10px] leading-snug text-muted-foreground">
-                      Not a member on this record, so no membership credit
-                      applies. Save with Cash / UPI / Card to settle it
-                      externally.
-                    </p>
+                  {/*
+                   * Available on a bill that is paid but NOT yet completed.
+                   *
+                   * That is the window the owner most needs an exit from: the
+                   * wallet draw committed the moment it was pressed, the
+                   * items are now locked, and if the order was wrong the only
+                   * way back is to hand the money over. Returning it drops
+                   * `walletApplied`, which puts an amount back on the bill and
+                   * un-locks the record — a cashier can do this without being
+                   * an owner.
+                   *
+                   * Withdrawn once the record is COMPLETED, because by then a
+                   * return is no longer a complete undo: the invoice is live,
+                   * the stock is off the shelf and the loyalty points are
+                   * awarded, and none of those come back. The reset reverses
+                   * all of it together. Offering the partial one here would
+                   * leave the record claiming to be unpaid while four other
+                   * systems still described a completed sale.
+                   */}
+                  {walletEnabled && !recordLocked && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={walletBusy}
+                      onClick={() =>
+                        askWalletMove({
+                          title: "Return to this customer's wallet?",
+                          message: (
+                            <>
+                              Return{" "}
+                              <span className="font-semibold text-foreground">
+                                {inr(generalWalletPaid)}
+                              </span>{" "}
+                              to this customer&apos;s wallet balance. The membership
+                              portion is not included — it stays with the
+                              membership.
+                            </>
+                          ),
+                          confirmText: "Return it",
+                          type: "credit",
+                          /*
+                           * Always the whole general slice. The amount input
+                           * belongs to the take above and its figure means
+                           * nothing here, and leaving part of a draw on the
+                           * record strands it: the bill is still short and the
+                           * balance is still committed to it.
+                           */
+                          amount: generalWalletPaid,
+                        })
+                      }
+                      className="h-7 shrink-0 px-2 text-[11px]"
+                    >
+                      Return
+                    </Button>
                   )}
                 </div>
               )}
@@ -4269,6 +5758,7 @@ export default function BusinessOrders() {
             type="button"
             size="sm"
             onClick={saveOrderChanges}
+            hidden={recordLocked || autoCompleting}
             disabled={orderSaving}
             className="h-8 flex-1 bg-gradient-to-r from-orange-500 to-rose-500 text-xs"
           >
@@ -4309,6 +5799,121 @@ export default function BusinessOrders() {
           results={customerResults}
           searching={customerSearching}
           onSelect={applyCustomerPick}
+        />
+
+        {/*
+          Confirmation for anything that moves money.
+
+          One dialog for every entry point — the settle buttons, the
+          partial take and the return — because they differ only in which pot
+          and which direction, and a shared component is the whole reason the
+          app has one. `destructive` stays on: each one spends or hands back
+          money the customer owns, and that deserves the stronger visual even
+          for a take the owner asked for.
+        */}
+        <ConfirmDialog
+          open={Boolean(walletConfirm)}
+          title={walletConfirm?.title ?? ""}
+          message={walletConfirm?.message}
+          confirmText={walletConfirm?.confirmText ?? "Confirm"}
+          cancelText="Cancel"
+          destructive
+          onCancel={closeWalletConfirm}
+          onConfirm={confirmWalletMove}
+        />
+
+        {/*
+          The reset dialog. `destructive` is the least of it — this is the
+          only control on the screen that unwinds something already done, and
+          it is irreversible in the other direction: once the money is back in
+          the wallet and the invoice is void there is no second reset.
+
+          So the message enumerates the reversals instead of saying "are you
+          sure". A tenant deciding whether a record was recorded wrong needs
+          to know what "wrong" costs to undo, and the answer is a list, not a
+          reassurance.
+
+          Every line is gated on something observable, because a bill whose
+          discount covered it in full reaches this button with nothing at all
+          undone yet — no invoice issued, no stock off the shelf, no points
+          awarded, only the status that completed itself. Listing those
+          reversals anyway would teach the owner that this dialog is padding,
+          and the one time it names a real rupee figure they would have no
+          reason to believe it.
+
+          `invoiceId` is the signal for all three of the completion effects,
+          deliberately. They are issued together, in one place, by one action:
+          if there is an invoice then the record completed, and a record that
+          completed deducted stock and awarded points. Deriving them
+          separately would mean three independent guesses about one event.
+        */}
+        <ConfirmDialog
+          open={recordResetOpen}
+          title={
+            resetReversesSomething
+              ? `Reset this ${selectedOrder?.status} record to ${DEFAULT_ORDER_STATUS}?`
+              : `Put this record back to ${DEFAULT_ORDER_STATUS}?`
+          }
+          message={
+            <>
+              {resetReversesSomething ? (
+                <>
+                  This record was already settled, so resetting it undoes
+                  everything that happened when it was:
+                </>
+              ) : (
+                <>
+                  Nothing has been recorded yet — this bill was covered in
+                  full by the membership discount, so no money has moved and
+                  no invoice has been issued. All that has happened is that
+                  the status marked itself {selectedOrder?.status === "pending"
+                    ? "settled"
+                    : selectedOrder?.status}
+                  , and this puts it back to {DEFAULT_ORDER_STATUS} so you
+                  can correct it.
+                </>
+              )}
+              {generalWalletPaid > 0 && (
+                <span className="mt-1.5 block">
+                  · {inr(generalWalletPaid)} goes back to the customer&apos;s
+                  wallet
+                </span>
+              )}
+              {membershipWalletPaid > 0 && (
+                <span className="mt-1 block">
+                  · {inr(membershipWalletPaid)} of membership credit goes back
+                  to the membership run, and the usage is removed
+                </span>
+              )}
+              {membershipDiscount > 0 && (
+                <span className="mt-1 block">
+                  · the {inr(membershipDiscount)} membership discount is taken
+                  off the bill
+                </span>
+              )}
+              {resetVoidsInvoice && (
+                <>
+                  <span className="mt-1 block">· the invoice is voided</span>
+                  <span className="mt-1 block">
+                    · stock goes back on the shelf
+                  </span>
+                  <span className="mt-1 block">
+                    · loyalty points and lifetime spend are taken back
+                  </span>
+                </>
+              )}
+
+              <span className="mt-2 block">
+                Use this when the record was recorded wrong. It cannot be
+                undone from here.
+              </span>
+            </>
+          }
+          confirmText="Reset the record"
+          cancelText="Keep it as it is"
+          destructive
+          onCancel={closeRecordReset}
+          onConfirm={confirmRecordReset}
         />
       </div>
     );
@@ -5421,59 +7026,67 @@ export default function BusinessOrders() {
                   </div>
                 )}
 
-                {createForm.items.map((item, index) => (
-                  <div key={index} className="rounded-lg border p-3">
-                    <div className="grid grid-cols-[1fr_56px_76px_32px] items-center gap-2">
+                {createForm.items.map((item, index) => {
+                  const lineTotal =
+                    (Number(item.unitPrice) || 0) * (Number(item.qty) || 1);
+
+                  return (
+                    <div
+                      key={index}
+                      className="flex items-center gap-1.5 rounded-md border px-1.5 py-1"
+                    >
+                      {createForm.items.length > 1 && (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-semibold tabular-nums text-muted-foreground">
+                          {index + 1}
+                        </span>
+                      )}
+
                       <Input
                         value={item.name || ""}
                         onChange={(e) =>
                           updateCreateItem(index, "name", e.target.value)
                         }
                         placeholder="Item name"
-                        className="font-medium"
+                        aria-label={`Name for line ${index + 1}`}
+                        className="h-6 min-w-0 flex-1 border-0 bg-transparent p-0 text-xs font-semibold shadow-none focus-visible:ring-1"
                       />
 
-                      <Input
-                        type="number"
-                        min={1}
-                        value={item.qty || 1}
-                        onChange={(e) =>
-                          updateCreateItem(
-                            index,
-                            "qty",
-                            Number(e.target.value) || 1,
-                          )
-                        }
-                        placeholder="Qty"
-                      />
+                      {/*
+                          Read-only, same as the order lines. The unit price is
+                          the catalogue's and the quantity was set in the
+                          picker — so this row reports what was added rather
+                          than offering a second, conflicting way to change
+                          it.
+                      */}
+                      <div className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                        <span className="w-14 text-right">
+                          {inr(item.unitPrice ?? 0)}
+                        </span>
 
-                      <Input
-                        type="number"
-                        min={0}
-                        value={item.unitPrice ?? 0}
-                        onChange={(e) =>
-                          updateCreateItem(
-                            index,
-                            "unitPrice",
-                            Number(e.target.value) || 0,
-                          )
-                        }
-                        placeholder="Price"
-                      />
+                        <span className="text-[10px]">×</span>
+
+                        <span className="w-8 text-center">{item.qty || 1}</span>
+
+                        <span className="text-[10px]">=</span>
+
+                        <span className="w-16 text-right text-sm font-semibold text-foreground">
+                          {inr(lineTotal)}
+                        </span>
+                      </div>
 
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         onClick={() => removeCreateItem(index)}
-                        aria-label="Remove item"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        aria-label={`Remove ${String(item.name || "item")}`}
+                        className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
                       >
-                        <X className="h-4 w-4" />
+                        <X className="h-3.5 w-3.5" />
                       </Button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <Button

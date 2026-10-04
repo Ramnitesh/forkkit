@@ -17,6 +17,7 @@ import { moveOrderWallet } from "@/lib/order-wallet";
 import { getMembershipAllowance } from "@/lib/membership";
 import { getRecordAccess } from "@/lib/record-access";
 import { PAYMENT_SOURCES, normalizePaymentSource } from "@/lib/payment-source";
+import { bindFulfillmentInstant } from "@/lib/order-window";
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -103,21 +104,44 @@ export async function GET(request) {
       where += ` AND status = $${params.length}`;
     }
 
-    // Fulfillment date, falling back to when the order was placed. Both
-    // columns are `text` holding toISOString() UTC output, so a
-    // full-string comparison is both correct and index-friendly. Do not
-    // wrap these in DATE() — that would defeat the expression index.
+    /*
+     * Fulfillment date, falling back to when the order was placed.
+     *
+     * Compared as parsed instants, NOT as text. `scheduledAt` is a `text`
+     * column holding several different shapes — naive `2026-10-04T20:00`,
+     * `2026-10-04T17:30:00`, `...+05:30`, `...000Z` — and a string comparison
+     * against a UTC boundary reads the naive ones as UTC. An 8pm booking then
+     * sorts past the end of its own IST day, which is `18:30Z`, and "Today"
+     * drops it. See lib/order-window.js for the full account.
+     *
+     * The zone for offset-less values comes from the caller, because the naive
+     * strings were typed on the clock of whoever entered them and read back on
+     * the same clock. It falls back to the database session zone.
+     */
     const from = searchParams.get("from");
     const to = searchParams.get("to");
 
-    if (from) {
-      params.push(from);
-      where += ` AND COALESCE("scheduledAt", "createdAt") >= $${params.length}`;
-    }
+    if (from || to) {
+      const { expression } = bindFulfillmentInstant(
+        params,
+        searchParams.get("tz"),
+      );
 
-    if (to) {
-      params.push(to);
-      where += ` AND COALESCE("scheduledAt", "createdAt") < $${params.length}`;
+      // `::timestamptz` on the bound value is not optional. Every value in
+      // `params` arrives as text, and Postgres will not compare a `timestamp`
+      // against a `text` — it only ever worked here because both sides used to
+      // be text. Without the cast this throws "operator does not exist" on the
+      // first filtered request rather than returning wrong rows, which at least
+      // fails loudly.
+      if (from) {
+        params.push(from);
+        where += ` AND ${expression} >= $${params.length}::timestamptz`;
+      }
+
+      if (to) {
+        params.push(to);
+        where += ` AND ${expression} < $${params.length}::timestamptz`;
+      }
     }
 
     // Deep-link support: /business/orders?search= matches the order
