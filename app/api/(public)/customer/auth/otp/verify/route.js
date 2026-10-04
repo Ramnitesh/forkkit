@@ -2,6 +2,7 @@ import { v4 as uuid } from "uuid";
 
 import { verifyLoginOtp } from "@/lib/phone-auth";
 import { getDb, ensureSchema } from "@/lib/mongodb";
+import { bindReferral } from "@/lib/referrals";
 
 import { json, err } from "@/api/_lib/helpers";
 import { signCustomerToken } from "@/api/_lib/customer-auth";
@@ -13,11 +14,11 @@ import { signCustomerToken } from "@/api/_lib/customer-auth";
  * plus the profile. The customer row is auto-created on first login —
  * storefront login never requires a separate signup step.
  *
- * Body: { phone: "10-digit", code: "123456", tenantSlug: "store-slug" }
+ * Body: { phone: "10-digit", code: "123456", tenantSlug: "store-slug", referralCode? }
  */
 export async function POST(request) {
   try {
-    const { phone, code, tenantSlug } = await request.json();
+    const { phone, code, tenantSlug, referralCode } = await request.json();
 
     const cleanPhone = String(phone || "").replace(/\D/g, "");
 
@@ -59,6 +60,11 @@ export async function POST(request) {
      */
     let customer;
 
+    /* Referral outcome for an account's first login, echoed to the storefront
+       so it can confirm "your ₹X is in your wallet". Null when no code was
+       supplied, or when the account already has a referral. */
+    let referral = null;
+
     const { rows: existingRows } = await db.query(
       `
         SELECT id, "tenantId", phone, name, email, "walletBalance",
@@ -93,10 +99,53 @@ export async function POST(request) {
       customer = insertedRows[0];
     }
 
+    /*
+     * REFERRAL REWARDS — bind on the first login of an account that has no
+     * referral yet.
+     *
+     * This deliberately runs for an EXISTING customer row too, not only one
+     * this request created. A referred friend usually does not sign up before
+     * ordering: they tap the link, browse, and check out as a guest, and
+     * guest checkout calls ensureCustomerRecord, which creates the customers
+     * row first. Binding only on row creation therefore dropped the code for
+     * the most likely journey there is — silently, with nothing shown to
+     * either party. If they ever logged in afterwards the code was still in
+     * localStorage and was refused for the same reason.
+     *
+     * Farming is not weakened by this. bindReferral owns the real guard: it
+     * refuses any customer that already has a referral row, and
+     * customer_referrals is unique on ("tenantId","referredCustomerId"), so an
+     * account can be attributed exactly once, ever. The old check here was a
+     * stricter approximation of that same invariant, in the wrong layer.
+     *
+     * The code is resolved from the database inside bindReferral, so nothing
+     * about who is being credited is trusted from the client. A rejected code
+     * (self-referral, same phone, already referred) must not block login, so
+     * the result is only reported back.
+     */
+    if (referralCode) {
+      const bound = await bindReferral({
+        tenantId: tenant.id,
+        code: referralCode,
+        referredCustomerId: customer.id,
+      });
+
+      referral = bound.ok
+        ? {
+            applied: true,
+            /* The bonus is already in their wallet, so the storefront can say
+               so immediately rather than promising it later. Zero means the
+               tenant runs a referrer-only program. */
+            bonusAmount: bound.bonus?.credited ? bound.bonus.amount : 0,
+          }
+        : { applied: false, reason: bound.code, message: bound.error };
+    }
+
     const token = signCustomerToken(customer, tenant);
 
     return json({
       accessToken: token,
+      ...(referral ? { referral } : {}),
       customer: {
         id: customer.id,
         phone: customer.phone,

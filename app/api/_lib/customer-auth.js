@@ -18,6 +18,10 @@ export function signCustomerToken(customer, tenant) {
     customerId: customer.id,
     tenantId: customer.tenantId,
     tenantSlug: tenant?.slug || null,
+    /* Used by the referral share message so a customer invites friends to
+       their own store by name. Tokens minted before this claim existed
+       simply fall back to a generic name. */
+    tenantName: tenant?.name || null,
     phone: customer.phone,
     name: customer.name || null,
   });

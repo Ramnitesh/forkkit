@@ -13,9 +13,11 @@ import {
   adjustCustomerPoints,
   computePointsDiscount,
   getTenantEnabledModules,
+  getCustomerWalletBalance,
 } from "@/lib/wallet";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { applyMembershipDiscount } from "@/lib/membership";
+import { getHeldReferredBonus, applyReferredBonusToOrder } from "@/lib/referrals";
 
 /** POST /api/checkout — customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -224,6 +226,7 @@ export async function POST(request) {
   let pointsRedeemed = 0;
   let pointsDiscount = 0;
   let walletBalanceAfter = null;
+  let referralBonusApplied = 0;
 
   if (jwtCustomerId) {
     customerId = jwtCustomerId;
@@ -233,7 +236,42 @@ export async function POST(request) {
       const requestedWallet = Math.max(0, Number(body.walletApplied || 0));
       const requestedPoints = Math.max(0, Math.floor(Number(body.pointsRedeemed || 0)));
 
-      if (requestedWallet > 0 || requestedPoints > 0) {
+      /*
+       * A referred customer's signup bonus is spent on their order without
+       * them touching a toggle. It is already in the wallet (credited at bind
+       * time), so without this it just sits there and the whole point of
+       * paying a referred customer immediately is lost — they would have to
+       * find and tick a control they have no reason to know about.
+       *
+       * Only the bonus amount is applied, never the balance. A wallet mixes
+       * this reward with the customer's own topped-up cash, and taking that
+       * silently is not what "use the referral bonus" means.
+       *
+       * Clamped to the balance the customer actually has. The held bonus and
+       * the balance can legitimately disagree — an admin adjustment can take
+       * a wallet negative while `referredCreditedAt` is still set — and
+       * unlike a customer ticking a toggle with a stale figure, a failed debit
+       * here must not block the order. Clamping up front means the auto path
+       * can never be the thing that 400s the checkout.
+       *
+       * `referralBonusOptOut` is the storefront's "don't apply my bonus", so
+       * unticking the toggle in the UI actually turns this off.
+       */
+      const heldBonus = body.referralBonusOptOut
+        ? null
+        : await getHeldReferredBonus(tenant.id, jwtCustomerId);
+
+      if (heldBonus) {
+        const available = await getCustomerWalletBalance({
+          tenantId: tenant.id,
+          customerId: jwtCustomerId,
+          db,
+        });
+
+        referralBonusApplied = Math.min(heldBonus.amount, available);
+      }
+
+      if (requestedWallet > 0 || requestedPoints > 0 || referralBonusApplied > 0) {
         /*
          * Points → discount (capped at the order total).
          */
@@ -251,11 +289,20 @@ export async function POST(request) {
         }
 
         /*
-         * Wallet covers part of what remains.
+         * Wallet covers part of what remains. Whichever is larger — what the
+         * customer asked for, or the bonus that applies itself — is what gets
+         * spent, and either way it cannot exceed what is due.
          */
         const dueAfterPoints = Math.max(0, total - pointsDiscount);
 
-        walletApplied = Math.min(requestedWallet, dueAfterPoints);
+        walletApplied = Math.min(
+          Math.max(requestedWallet, referralBonusApplied),
+          dueAfterPoints,
+        );
+
+        /* What the bonus actually contributed, which is less than the bonus
+           when the order is cheaper than the bonus. */
+        referralBonusApplied = Math.min(referralBonusApplied, walletApplied);
 
         if (pointsRedeemed > 0) {
           const result = await adjustCustomerPoints(
@@ -291,6 +338,21 @@ export async function POST(request) {
           }
 
           walletBalanceAfter = result.balance;
+        }
+
+        /*
+         * Stop offering the bonus now that it has been drawn. Without this
+         * the next order would offer it again, and the balance clamp would
+         * quietly take the customer's own topped-up cash while reporting it
+         * as the reward.
+         */
+        if (heldBonus && referralBonusApplied > 0) {
+          await applyReferredBonusToOrder({
+            tenantId: tenant.id,
+            referralId: heldBonus.referralId,
+            amount: referralBonusApplied,
+            db,
+          });
         }
       }
     }
@@ -477,6 +539,15 @@ export async function POST(request) {
     lines.push(`💳 Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}`);
   }
 
+  /* Named separately so the tenant can see a referral bonus came off an
+     order they were never told about, and so the customer recognises where
+     the reduction came from. */
+  if (referralBonusApplied > 0) {
+    lines.push(
+      `🎁 Referral bonus applied: -₹${referralBonusApplied.toLocaleString("en-IN")}`,
+    );
+  }
+
   /*
    * total is already the discounted total (membership discount was
    * subtracted above), so only points and wallet remain to settle.
@@ -510,6 +581,7 @@ export async function POST(request) {
     message,
     total,
     walletApplied,
+    referralBonusApplied,
     pointsRedeemed,
     pointsDiscount,
     membershipDiscount,

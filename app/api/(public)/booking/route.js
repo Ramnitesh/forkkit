@@ -15,7 +15,9 @@ import {
   applyWalletTransaction,
   getTenantEnabledModules,
   tenantHasWallet,
+  getCustomerWalletBalance,
 } from "@/lib/wallet";
+import { getHeldReferredBonus, applyReferredBonusToOrder } from "@/lib/referrals";
 import { logOrderEvent } from "@/lib/order-events";
 
 /** POST /api/booking — reservations / appointments with WhatsApp notification. */
@@ -441,13 +443,50 @@ export async function POST(request) {
 
   let walletBalanceAfter = null;
 
+  let referralBonusApplied = 0;
+
   if (jwtCustomerId && payable > 0) {
     const hasWallet = await tenantHasWallet(tenant.id);
 
     if (hasWallet) {
       const requestedWallet = Math.max(0, Number(body.walletApplied || 0));
 
-      walletApplied = Math.min(requestedWallet, payable);
+      /*
+       * A referred customer's signup bonus pays for their booking without
+       * them touching a toggle — it is credited at bind time, so leaving it
+       * in the wallet here is what strands the reward. Only the bonus is
+       * applied, never the whole balance: a wallet mixes this reward with
+       * the customer's own topped-up cash, and spending that unasked is not
+       * what "use the referral bonus" means.
+       *
+       * Clamped to the balance actually held, because the bonus and the
+       * balance can disagree (an admin adjustment can take a wallet negative
+       * while the referral still reads as held) and a debit failure here must
+       * never block the booking. `referralBonusOptOut` is the storefront's
+       * "don't apply my bonus".
+       */
+      const heldBonus = body.referralBonusOptOut
+        ? null
+        : await getHeldReferredBonus(tenant.id, jwtCustomerId);
+
+      if (heldBonus) {
+        const available = await getCustomerWalletBalance({
+          tenantId: tenant.id,
+          customerId: jwtCustomerId,
+          db,
+        });
+
+        referralBonusApplied = Math.min(heldBonus.amount, available);
+      }
+
+      walletApplied = Math.min(
+        Math.max(requestedWallet, referralBonusApplied),
+        payable,
+      );
+
+      /* What the bonus actually contributed, which is less than the bonus
+         when the booking costs less than the bonus. */
+      referralBonusApplied = Math.min(referralBonusApplied, walletApplied);
 
       if (walletApplied > 0) {
         const result = await applyWalletTransaction({
@@ -464,6 +503,18 @@ export async function POST(request) {
         }
 
         walletBalanceAfter = result.balance;
+      }
+
+      /* Stop offering the bonus now that it has been drawn, so the next
+         booking cannot quietly take the customer's own topped-up cash while
+         calling it the reward. */
+      if (heldBonus && referralBonusApplied > 0) {
+        await applyReferredBonusToOrder({
+          tenantId: tenant.id,
+          referralId: heldBonus.referralId,
+          amount: referralBonusApplied,
+          db,
+        });
       }
     }
   }
@@ -736,6 +787,14 @@ export async function POST(request) {
       lines.push(`💳 *Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}*`);
     }
 
+    /* Named separately so the tenant sees a referral bonus come off a
+       booking they were never told about. */
+    if (referralBonusApplied > 0) {
+      lines.push(
+        `🎁 *Referral bonus applied:* -₹${referralBonusApplied.toLocaleString("en-IN")}`,
+      );
+    }
+
     const dueAtVenue = Math.max(0, payable - walletApplied);
 
     if (dueAtVenue > 0) {
@@ -797,6 +856,8 @@ export async function POST(request) {
     payable,
 
     walletApplied,
+
+    referralBonusApplied,
 
     walletBalanceAfter,
 

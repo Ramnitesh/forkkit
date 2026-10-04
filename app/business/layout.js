@@ -20,6 +20,9 @@ import {
   Contact,
   Sparkles,
   ShieldOff,
+  Gift,
+  Wallet,
+  Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
@@ -368,11 +371,36 @@ export default function BusinessLayout({ children }) {
             </NavItem>
           )}
           {/*
-            * Customer Wallet and Membership have no entry of their own: their
-            * setup is reached from the matching feature's Manage panel on
-            * /business/features, which is where the activation that unlocks
-            * them lives. The standalone routes still resolve for old links.
+            * The customer-facing modules (Wallet, Membership, Referrals) get
+            * sidebar entries of their own. They are also reachable from the
+            * Feature page's Manage panel — that is where the activation that
+            * unlocks them lives — but those pages hold live data a business
+            * works from daily (balances, tiers, who has qualified), so
+            * burying them behind a settings panel makes a paid feature look
+            * like it did not activate.
+            *
+            * Note the deliberate key asymmetry: the permission key is `wallet`
+            * while the feature key is `customerWallet`. hasModule() reads the
+            * feature mirror; canAccess() reads the permission grant.
             */}
+          {canAccess(permissions, "wallet", "read") &&
+            hasModule("customerWallet") && (
+              <NavItem href="/business/wallet" icon={Wallet}>
+                Wallet
+              </NavItem>
+            )}
+          {canAccess(permissions, "membership", "read") &&
+            hasModule("membership") && (
+              <NavItem href="/business/membership" icon={Crown}>
+                Membership
+              </NavItem>
+            )}
+          {canAccess(permissions, "referrals", "read") &&
+            hasModule("referrals") && (
+              <NavItem href="/business/referrals" icon={Gift}>
+                Referrals
+              </NavItem>
+            )}
           {canAccess(permissions, "invoices", "read") && hasModule("invoices") && (
             <NavItem href="/business/invoices" icon={ReceiptText}>
               Invoices

@@ -28,6 +28,10 @@ import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
 import { moveOrderWallet } from "@/lib/order-wallet";
+import {
+  processReferralRewardForOrder,
+  clawbackReferredBonus,
+} from "@/lib/referrals";
 import { ALLOWED_STATUSES } from "@/lib/order-status";
 import {
   PAYMENT_SOURCES,
@@ -1240,6 +1244,24 @@ export async function PATCH(request, { params }) {
       } catch (stockError) {
         console.error("Stock deduction failed:", stockError);
       }
+
+      /*
+       * REFERRAL REWARDS — when this completing order/booking is the
+       * referred customer's first qualifying one, credit both sides of
+       * the referral into their customer wallets.
+       *
+       * Best-effort like invoice and inventory: a wallet write must never
+       * stop an order completing. The payout is idempotent and keyed off
+       * the order row, so re-completing retries only what is still owed.
+       *
+       * Bookings are order rows with a booking mode, so this one hook
+       * covers orders and bookings together.
+       */
+      try {
+        await processReferralRewardForOrder(user.tenantId, orderId);
+      } catch (referralError) {
+        console.error("Referral reward failed:", referralError);
+      }
     }
 
     if (nowCancelled) {
@@ -1366,6 +1388,45 @@ export async function PATCH(request, { params }) {
         );
       } catch (refundError) {
         console.error("Order cancel refund effects failed:", refundError);
+      }
+    }
+
+    /*
+     * REFERRAL BONUS CLAWBACK
+     *
+     * The referred customer is credited their bonus the moment a code binds,
+     * which is what lets them spend it on this very order. If the order is
+     * cancelled that bonus has to go back, or every signup is worth a free
+     * bonus to the tenant.
+     *
+     * Deliberately a separate block from the refund above, and NOT gated on
+     * "refundProcessed". Two reasons:
+     *
+     *   - it has its own idempotency (`referredClawbackedAt`), so it must not
+     *     inherit a flag that belongs to a different movement. An order that
+     *     completed, refunded, was re-completed and then cancelled would skip
+     *     the whole refund block, and the bonus would survive.
+     *
+     *   - the rules in evaluateClawback decide whether this cancellation
+     *     actually matters. A referral that already qualified keeps its
+     *     bonus even if an unrelated later order is cancelled.
+     *
+     * Best-effort, like every other effect here: a failed clawback is logged
+     * and must not block the status change the tenant actually asked for.
+     */
+    if (nowCancelled || wasCompleted) {
+      try {
+        const clawbackCustomerId = before.customerId;
+
+        if (clawbackCustomerId) {
+          await clawbackReferredBonus({
+            tenantId: user.tenantId,
+            customerId: clawbackCustomerId,
+            orderId,
+          });
+        }
+      } catch (clawbackError) {
+        console.error("Referral clawback failed:", clawbackError);
       }
     }
   }

@@ -14,6 +14,7 @@ import {
   Users,
   Boxes,
   Building2,
+  Gift,
   Check,
   Settings2,
   BadgeIndianRupee,
@@ -32,6 +33,7 @@ import { FEATURES } from "@/lib/modules";
 
 import WalletPanel from "@/components/business/WalletPanel";
 import MembershipPanel from "@/components/business/MembershipPanel";
+import ReferralPanel from "@/components/business/ReferralPanel";
 
 const indocia_UPI_ID = process.env.NEXT_PUBLIC_INDOCIA_UPI_ID;
 const indocia_UPI_NAME = process.env.NEXT_PUBLIC_INDOCIA_UPI_NAME;
@@ -46,15 +48,16 @@ const ICONS = {
   Users,
   Boxes,
   Building2,
+  Gift,
 };
 
 /*
  * Features that own configuration, not just an on/off switch.
  *
- * Customer Wallet and Membership are dependent on the customer feature set, so
- * their setup lives here beside the activation that unlocks them — the Manage
- * panel on the feature card opens the matching panel below the grid. Keys must
- * match the catalog in lib/modules.js.
+ * Customer Wallet, Membership and Referral Rewards are dependent on the
+ * customer feature set, so their setup lives here beside the activation that
+ * unlocks them — the Manage panel on the feature card opens the matching panel
+ * below the grid. Keys must match the catalog in lib/modules.js.
  */
 const CONFIGURABLE = {
   customerWallet: {
@@ -64,6 +67,10 @@ const CONFIGURABLE = {
   membership: {
     label: "Membership",
     Component: MembershipPanel,
+  },
+  referrals: {
+    label: "Referral Rewards",
+    Component: ReferralPanel,
   },
 };
 

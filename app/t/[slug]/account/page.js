@@ -19,6 +19,10 @@ import {
   Users,
   BadgeCheck,
   CheckCircle2,
+  XCircle,
+  Gift,
+  Copy,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -39,16 +43,66 @@ const tokenKey = (slug) => `indocia-customer-token-${slug}`;
 const customerKey = (slug) => `indocia-customer-${slug}`;
 
 /*
+ * A referral code captured from a shared `?ref=` link, waiting to be claimed
+ * at signup. Per-tenant for the same reason the token is: one browser can hold
+ * accounts for several stores, and a code from one store must never be spent
+ * at another.
+ */
+const pendingRefKey = (slug) => `indocia-referral-${slug}`;
+
+export function captureReferralCode(slug) {
+  if (typeof window === "undefined" || !slug) return null;
+
+  try {
+    const code = new URLSearchParams(window.location.search).get("ref");
+
+    if (!code) return null;
+
+    const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 32);
+
+    if (!clean) return null;
+
+    localStorage.setItem(pendingRefKey(slug), clean);
+
+    return clean;
+  } catch {
+    return null;
+  }
+}
+
+export function readPendingReferralCode(slug) {
+  if (typeof window === "undefined" || !slug) return null;
+
+  try {
+    return localStorage.getItem(pendingRefKey(slug));
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingReferralCode(slug) {
+  if (typeof window === "undefined" || !slug) return;
+
+  try {
+    localStorage.removeItem(pendingRefKey(slug));
+  } catch {
+    /* ignore */
+  }
+}
+
+/*
  * Account tabs. Declared at module level so the `?tab=` deep link below
  * can validate against the same source of truth as the tab strip.
  *
- * "Membership" is the long label, so the strip tightens its padding and
- * truncates rather than letting a fourth tab overflow a max-w-md row.
+ * "Membership" and "Referrals" are the long labels, so the strip scrolls
+ * horizontally on narrow screens rather than squeezing five labels into one
+ * row until they truncate to nothing.
  */
 const ACCOUNT_TABS = [
   { key: "orders", label: "Orders", icon: Package },
   { key: "wallet", label: "Wallet", icon: Wallet },
   { key: "membership", label: "Membership", icon: Crown },
+  { key: "referrals", label: "Referrals", icon: Gift },
   { key: "profile", label: "Profile", icon: UserRound },
 ];
 
@@ -78,6 +132,102 @@ function LoginView({ slug, onLoggedIn }) {
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
 
+  /* Set when the visitor arrived on a shared ?ref= link, so the login
+     screen can confirm the code is being claimed rather than silently
+     applying it after the fact. */
+  const [referral, setReferral] = useState(null);
+
+  /* The code itself, editable by hand. Kept separate from `referral` so
+     typing into the box can correct a captured code rather than only
+     showing one. */
+  const [referralInput, setReferralInput] = useState("");
+  const [referralField, setReferralField] = useState(false);
+  /* "checking" | "valid" | "invalid" | null — drives the hint under the box.
+     Without this the field is a black box: a typo would only surface at OTP
+     verification, after they had already typed a phone number and waited
+     for an SMS. */
+  const [referralCheck, setReferralCheck] = useState(null);
+  const [invitedBy, setInvitedBy] = useState(null);
+
+  useEffect(() => {
+    const captured = captureReferralCode(slug);
+
+    if (captured) {
+      /* A link already carries the code, so show the field open and
+         pre-filled rather than making them hunt for it. */
+      setReferral(captured);
+      setReferralInput(captured);
+      setReferralField(true);
+    }
+  }, [slug]);
+
+  /* Check the code against the store while they type. Debounced, and only
+     once the field is long enough to plausibly be complete, so this does
+     not fire a request per keystroke. */
+  useEffect(() => {
+    const code = referralInput.trim();
+
+    if (code.length < 6) {
+      setReferralCheck(null);
+      setInvitedBy(null);
+
+      return;
+    }
+
+    let cancelled = false;
+
+    setReferralCheck("checking");
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/customer/referrals/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tenantSlug: slug, code }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (cancelled) return;
+
+        if (data.valid) {
+          setReferralCheck("valid");
+          setInvitedBy(data.invitedBy || null);
+        } else {
+          setReferralCheck("invalid");
+          setInvitedBy(null);
+        }
+      } catch {
+        /* A failed check must not block signup — the code is re-resolved
+           server-side on verify anyway. Just stop showing a verdict. */
+        if (!cancelled) setReferralCheck(null);
+      }
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [referralInput, slug]);
+
+  /* Whatever ends up in the box is what gets sent, whether it came from a
+     link or was typed. Persist it so it survives the OTP step. */
+  const commitReferralInput = () => {
+    const clean = referralInput.trim().toUpperCase();
+
+    if (!clean) {
+      clearPendingReferralCode(slug);
+
+      return;
+    }
+
+    try {
+      localStorage.setItem(`indocia-referral-${slug}`, clean);
+    } catch {
+      /* storage disabled — the code still goes out in this request */
+    }
+  };
+
   const sendOtp = async () => {
     const clean = phone.replace(/\D/g, "");
 
@@ -89,6 +239,10 @@ function LoginView({ slug, onLoggedIn }) {
     setSending(true);
 
     try {
+      /* Persist before the OTP round-trip so the typed code is still there
+         when the user comes back to enter the OTP. */
+      commitReferralInput();
+
       const res = await fetch("/api/customer/auth/otp/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -117,6 +271,13 @@ function LoginView({ slug, onLoggedIn }) {
     setVerifying(true);
 
     try {
+      /* The server binds the code to the customer row — creating it if this
+         is a first-time signup, or using the row guest checkout already made
+         if it is not — and credits their bonus there. An
+         already-referred customer is refused by the same one-per-account
+         guard as everyone else, so re-logging in cannot claim a second one. */
+      const referralCode = readPendingReferralCode(slug);
+
       const res = await fetch("/api/customer/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -124,6 +285,7 @@ function LoginView({ slug, onLoggedIn }) {
           phone: phone.replace(/\D/g, ""),
           code,
           tenantSlug: slug,
+          ...(referralCode ? { referralCode } : {}),
         }),
       });
 
@@ -134,7 +296,27 @@ function LoginView({ slug, onLoggedIn }) {
       localStorage.setItem(tokenKey(slug), data.accessToken);
       localStorage.setItem(customerKey(slug), JSON.stringify(data.customer));
 
-      toast.success(`Welcome${data.customer?.name ? `, ${data.customer.name}` : ""}!`);
+      /* The code has been spent either way — accepted or rejected — so it
+         must not be offered again on a later visit. */
+      clearPendingReferralCode(slug);
+
+      if (data.referral?.applied) {
+        /* The bonus is credited server-side before this response, so saying
+           "on the way" would be wrong — it is already spendable. Zero means
+           the store runs a referrer-only program, so there is nothing to
+           announce. */
+        toast.success(
+          data.referral.bonusAmount > 0
+            ? `Referral applied — ${inr(data.referral.bonusAmount)} added to your wallet`
+            : "Referral applied",
+        );
+      } else if (data.referral?.message) {
+        toast.error(data.referral.message);
+      } else {
+        toast.success(
+          `Welcome${data.customer?.name ? `, ${data.customer.name}` : ""}!`,
+        );
+      }
 
       onLoggedIn(data.customer);
     } catch (error) {
@@ -162,6 +344,13 @@ function LoginView({ slug, onLoggedIn }) {
           : `Enter the code sent to +91 ${phone}`}
       </p>
 
+      {referral && (
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-green-50 px-3 py-2 text-xs font-semibold text-green-800">
+          <Gift className="h-3.5 w-3.5 shrink-0" />
+          Referral code <span className="font-mono">{referral}</span> applied
+        </div>
+      )}
+
       <div className="mt-6 space-y-4">
         {step === "phone" ? (
           <>
@@ -185,6 +374,102 @@ function LoginView({ slug, onLoggedIn }) {
                 />
               </div>
             </div>
+
+            {/* =====================================================
+                REFERRAL CODE
+
+                Most people arrive via the shared link, which pre-fills this.
+                But a referral is usually forwarded as plain text — "use my
+                code ABC123" on WhatsApp — and links get stripped, so the code
+                has to be typeable by hand too. Without this the only way in
+                was a link, and a forwarded code was a dead end.
+            ===================================================== */}
+
+            {referralField ? (
+              <div className="space-y-2">
+                <Label htmlFor="customer-referral">
+                  Referral code
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    (optional)
+                  </span>
+                </Label>
+
+                <Input
+                  id="customer-referral"
+                  type="text"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="ABC123"
+                  className="font-mono uppercase tracking-widest"
+                  value={referralInput}
+                  maxLength={32}
+                  onChange={(e) =>
+                    setReferralInput(
+                      e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, "")
+                        .slice(0, 32),
+                    )
+                  }
+                />
+
+                <p className="text-xs text-muted-foreground">
+                  {referralCheck === "checking" ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Checking that code…
+                    </span>
+                  ) : referralCheck === "valid" ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-500">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {invitedBy
+                        ? `Invited by ${invitedBy}`
+                        : "Referral code accepted"}
+                    </span>
+                  ) : referralCheck === "invalid" ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
+                      <XCircle className="h-3.5 w-3.5" />
+                      That code isn&apos;t valid here — check it with your friend
+                    </span>
+                  ) : referralInput ? (
+                    "Keep typing…"
+                  ) : (
+                    "Got a code from a friend? Enter it here."
+                  )}
+                </p>
+
+                {referralCheck === "valid" && (
+                  <p className="text-xs text-muted-foreground">
+                    Your wallet is credited as soon as you sign in, so you can
+                    spend it on this order.
+                  </p>
+                )}
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto w-full p-0 text-xs text-muted-foreground"
+                  onClick={() => {
+                    setReferralField(false);
+                    setReferralInput("");
+                    setReferralCheck(null);
+                    setInvitedBy(null);
+                  }}
+                >
+                  Remove code
+                </Button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setReferralField(true)}
+                className="flex w-full items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+              >
+                <Gift className="h-3.5 w-3.5" />
+                Have a referral code?
+              </button>
+            )}
 
             <Button
               className="w-full bg-gradient-to-r from-orange-500 to-rose-500"
@@ -1083,6 +1368,345 @@ function MembershipTab({ slug }) {
    ACCOUNT PAGE
 ========================================================= */
 
+/* =========================================================
+   REFERRALS TAB
+
+   The customer's own share code, the friends they have brought in, and
+   the wallet credit those referrals have actually paid. Only shows when
+   the store runs a referral program — the API sends isActive: false
+   otherwise, so the tab renders nothing rather than an empty shell.
+   ========================================================= */
+
+const REFERRAL_STATUS_STYLES = {
+  pending: "bg-amber-100 text-amber-800",
+  qualified: "bg-blue-100 text-blue-800",
+  credited: "bg-green-100 text-green-800",
+  expired: "bg-neutral-100 text-neutral-600",
+  rejected: "bg-red-100 text-red-700",
+};
+
+const REFERRAL_STATUS_LABELS = {
+  pending: "Joined — waiting for their first order",
+  qualified: "Order completed — reward on the way",
+  credited: "Reward credited",
+  expired: "Expired before their first order",
+  rejected: "Not eligible",
+};
+
+function ReferralsTab({ slug }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  /* Guards a double-tap on Share. Two taps would mint the code twice and
+     open two share sheets. */
+  const [sharing, setSharing] = useState(false);
+
+  const load = useCallback(async () => {
+    const stored = getStoredCustomer(slug);
+
+    if (!stored) {
+      setLoading(false);
+
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/customer/referrals", {
+        headers: { Authorization: `Bearer ${stored.token}` },
+      });
+
+      const result = await res.json();
+
+      setData(res.ok ? result : { isActive: false });
+    } catch {
+      setData({ isActive: false });
+    } finally {
+      setLoading(false);
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!data?.isActive) {
+    return (
+      <Card className="p-8 text-center">
+        <Gift className="mx-auto h-10 w-10 text-muted-foreground/40" />
+        <p className="mt-3 text-sm text-muted-foreground">
+          This store doesn&apos;t run a referral program.
+        </p>
+      </Card>
+    );
+  }
+
+  /*
+   * The message comes from the server rather than being assembled here.
+   * There used to be two copies of this sentence — one in the client and one
+   * behind /api/customer/referrals/share — which drift apart the moment either
+   * is edited. Asking the endpoint also mints the code on demand, so this
+   * works for a customer who has never shared before.
+   */
+  const share = async () => {
+    setSharing(true);
+
+    try {
+      const res = await fetch("/api/customer/referrals/share", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getStoredCustomer(slug)?.token}` },
+      });
+
+      if (!res.ok) throw new Error("Could not build your referral link");
+
+      const { code, message } = await res.json();
+
+      /* Prefer the native sheet so the customer can pick WhatsApp directly,
+         which is where these links actually travel in this market. */
+      if (typeof navigator !== "undefined" && navigator.share) {
+        try {
+          /* `message` already ends with the link, so it must not also be
+             passed as `url` — the sheet would render it twice. */
+          await navigator.share({ title: "Referral", text: message });
+
+          return;
+        } catch (error) {
+          /* A dismissed share sheet is not a failure worth reporting. */
+          if (error?.name === "AbortError") return;
+        }
+      }
+
+      try {
+        await navigator.clipboard.writeText(message);
+
+        toast.success("Referral copied to clipboard");
+      } catch {
+        toast.error("Could not copy — your code is " + code);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(data.code);
+      toast.success("Code copied");
+    } catch {
+      toast.error("Could not copy the code");
+    }
+  };
+
+  const referrals = data.referrals || [];
+  const stats = data.stats || {};
+
+  return (
+    <div className="space-y-4">
+      {/* THE CODE THAT BROUGHT THIS CUSTOMER IN */}
+      {data.referredBy && (
+        <Card className="border-green-200 bg-green-50 p-4">
+          <div className="flex items-start gap-3">
+            <Gift className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
+
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-green-900">
+                {data.referredBy.referrerCredited
+                  ? `${data.referredBy.firstName} referred you`
+                  : "You were referred by " + data.referredBy.firstName}
+              </p>
+
+              {/* The bonus is credited the moment the code binds, so the
+                  honest thing to say is "in your wallet" — not "will be
+                  credited after your first order". It stops being there if
+                  an order is cancelled, and it drops as it is spent, so the
+                  amount shown is what is genuinely left rather than the
+                  original reward. */}
+              {data.referredBy.rewardAmount > 0 &&
+                (data.referredBy.bonusAvailable > 0 ? (
+                  <p className="mt-1 text-xs text-green-800">
+                    {inr(data.referredBy.bonusAvailable)} is in your wallet
+                    {data.referredBy.bonusApplied > 0
+                      ? ` — ${inr(data.referredBy.bonusApplied)} of your ${inr(
+                          data.referredBy.rewardAmount,
+                        )} bonus has been used.`
+                      : " — use it on your next order."}
+                  </p>
+                ) : data.referredBy.bonusHeld ? (
+                  /* Credited, not reversed, and none of it left: spent. */
+                  <p className="mt-1 text-xs text-green-800">
+                    Your {inr(data.referredBy.rewardAmount)} bonus has been
+                    used. Thanks for ordering with us.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-amber-800">
+                    Your {inr(data.referredBy.rewardAmount)} bonus was
+                    reversed when an order was cancelled. It comes back if you
+                    complete an order.
+                  </p>
+                ))}
+
+              {!data.referredBy.referrerCredited && data.referredBy.bonusHeld && (
+                <p className="mt-1 text-xs text-green-800">
+                  {data.referredBy.firstName} gets{" "}
+                  {inr(data.referredBy.referrerRewardAmount)} once you complete
+                  your first order.
+                </p>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* SHARE CARD */}
+      <Card className="bg-gradient-to-br from-orange-500 to-rose-500 p-5 text-white">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-white/80">
+          <Gift className="h-4 w-4" />
+          Your referral code
+        </div>
+
+        <div className="mt-2 flex items-center gap-3">
+          <span className="font-mono text-3xl font-bold tracking-[0.2em]">
+            {data.code || "—"}
+          </span>
+
+          {data.code && (
+            <button
+              type="button"
+              onClick={copyCode}
+              aria-label="Copy referral code"
+              className="rounded-lg bg-white/20 p-2 transition hover:bg-white/30"
+            >
+              <Copy className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {data.program?.referrerRewardAmount > 0 && (
+          <p className="mt-3 text-sm text-white/90">
+            You earn{" "}
+            <span className="font-bold">
+              {inr(data.program.referrerRewardAmount)}
+            </span>{" "}
+            in wallet credit every time a friend you referred completes their
+            first order.
+          </p>
+        )}
+
+        {data.program?.referredRewardAmount > 0 && (
+          <p className="mt-1 text-xs text-white/80">
+            They get {inr(data.program.referredRewardAmount)} in their wallet
+            straight away.
+          </p>
+        )}
+
+        {data.code && (
+          <Button
+            variant="secondary"
+            className="mt-4 w-full bg-white text-orange-600 hover:bg-white/90"
+            onClick={share}
+            disabled={sharing}
+          >
+            {sharing ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Share2 className="mr-2 h-4 w-4" />
+            )}
+            {sharing ? "Preparing…" : "Share your code"}
+          </Button>
+        )}
+      </Card>
+
+      {/* STATS */}
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl border p-3">
+          <p className="text-[10px] uppercase text-muted-foreground">Friends</p>
+          <p className="mt-0.5 text-xl font-bold">{stats.total || 0}</p>
+        </div>
+
+        <div className="rounded-xl border p-3">
+          <p className="text-[10px] uppercase text-muted-foreground">Rewarded</p>
+          <p className="mt-0.5 text-xl font-bold text-green-600">
+            {stats.credited || 0}
+          </p>
+        </div>
+
+        <div className="rounded-xl border p-3">
+          <p className="text-[10px] uppercase text-muted-foreground">Earned</p>
+          <p className="mt-0.5 text-xl font-bold">{inr(stats.earned || 0)}</p>
+        </div>
+      </div>
+
+      {/* REFERRAL LIST */}
+      {referrals.length === 0 ? (
+        <Card className="p-8 text-center">
+          <Users className="mx-auto h-10 w-10 text-muted-foreground/40" />
+          <p className="mt-3 text-sm text-muted-foreground">
+            No referrals yet — share your code to get started.
+          </p>
+        </Card>
+      ) : (
+        <Card className="p-4">
+          <h2 className="mb-2 text-sm font-bold">Your referrals</h2>
+
+          <div className="divide-y">
+            {referrals.map((referral) => (
+              <div key={referral.id} className="py-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {referral.referredName || "New customer"}
+                    </p>
+
+                    <span
+                      className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        REFERRAL_STATUS_STYLES[referral.status] ||
+                        "bg-neutral-100 text-neutral-600"
+                      }`}
+                    >
+                      {REFERRAL_STATUS_LABELS[referral.status] ||
+                        referral.status}
+                    </span>
+                  </div>
+
+                  <div className="shrink-0 text-right text-xs">
+                    {referral.referrerCreditedAt ? (
+                      <>
+                        <p className="text-sm font-bold text-green-600">
+                          +{inr(referral.referrerRewardAmount)}
+                        </p>
+                        <p className="text-muted-foreground">to your wallet</p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        {inr(referral.referrerRewardAmount)} pending
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {data.program?.minOrderValue > 0 && (
+        <p className="text-center text-xs text-muted-foreground">
+          Your friend&apos;s first order must be at least{" "}
+          {inr(data.program.minOrderValue)} for the reward to apply.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function CustomerAccountPage() {
   const { slug } = useParams();
 
@@ -1216,24 +1840,25 @@ export default function CustomerAccountPage() {
 
             {/* TABS */}
             {/*
-              Four labels in a max-w-md strip: "Membership" is the long
-              one, so the padding and icon gap are tightened and the
-              label truncates rather than wrapping or overflowing.
+              Five labels, two of them long ("Membership", "Referrals").
+              The strip scrolls horizontally and the labels no longer
+              shrink, so nothing truncates to an unreadable stub on a
+              narrow phone — the tab strip scrolls instead.
             */}
-            <div className="mb-4 flex gap-1 rounded-xl bg-white p-1 shadow-sm">
+            <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm">
               {ACCOUNT_TABS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-xs font-semibold transition ${
+                  className={`flex shrink-0 items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                     tab === key
                       ? "bg-neutral-900 text-white"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{label}</span>
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
@@ -1241,6 +1866,7 @@ export default function CustomerAccountPage() {
             {tab === "orders" && <OrdersTab slug={slug} />}
             {tab === "wallet" && <WalletTab customer={activeCustomer} slug={slug} />}
             {tab === "membership" && <MembershipTab slug={slug} />}
+            {tab === "referrals" && <ReferralsTab slug={slug} />}
             {tab === "profile" && (
               <ProfileTab customer={activeCustomer} onSaved={setCustomer} />
             )}

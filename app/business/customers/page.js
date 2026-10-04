@@ -14,6 +14,7 @@ import {
   BadgeCheck,
   XCircle,
   RefreshCw,
+  Gift,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -106,18 +107,22 @@ export default function BusinessCustomersPage() {
   const [topupAmount, setTopupAmount] = useState("");
   const [topupPayment, setTopupPayment] = useState(RENEW_PAYMENT_TYPE);
 
+  /* Applying a referral code on the customer's behalf */
+  const [referralCode, setReferralCode] = useState("");
+  const [applyingReferral, setApplyingReferral] = useState(false);
+
   /*
-   * Membership actions POST to /api/business/membership, which gates on
-   * the "membership" module. Read the module list off the tenant the
-   * business layout already stored, and load this user's grants so a
-   * read-only staff member never sees buttons that would 403.
+   * Both dialog actions (membership renew/cancel, applying a referral code)
+   * POST to endpoints that gate on a module. Read the module list off the
+   * tenant the business layout already stored, and load this user's grants
+   * so a read-only staff member never sees buttons that would 403.
    */
   const enabledModules = useTenantStore((state) =>
     Array.isArray(state.tenant?.enabledModules)
       ? state.tenant.enabledModules
       : [],
   );
-  const [membershipPermissions, setMembershipPermissions] = useState(null);
+  const [permissions, setPermissions] = useState(null);
 
   useEffect(() => {
     const token = localStorage.getItem("indocia-token");
@@ -127,21 +132,32 @@ export default function BusinessCustomersPage() {
       .then((payload) => {
         if (!payload?.user) return;
 
-        setMembershipPermissions(
+        setPermissions(
           Array.isArray(payload.user.permissions)
             ? payload.user.permissions
             : [],
         );
       })
       .catch(() => {
-        setMembershipPermissions([]);
+        setPermissions([]);
       });
   }, []);
 
   const hasMembershipModule = enabledModules.includes("membership");
   const canManageMembership =
-    canAccess(membershipPermissions, "membership", "edit") &&
+    canAccess(permissions, "membership", "edit") &&
     hasMembershipModule;
+
+  /*
+   * The apply-a-code action is gated the same way the endpoint is: the
+   * referrals module plus the referrals "create" grant. Membership reads its
+   * module list off the tenant the business layout already stored, so this
+   * reuses that rather than adding a second fetch.
+   */
+  const hasReferralModule = enabledModules.includes("referrals");
+  const canApplyReferral =
+    hasReferralModule &&
+    canAccess(permissions, "referrals", "create");
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -323,6 +339,77 @@ export default function BusinessCustomersPage() {
       load();
     } catch (error) {
       toast.error(error.message);
+    }
+  }
+
+  /**
+   * Apply a referral code on this customer's behalf.
+   *
+   * Worth confirming first: this credits the customer's wallet immediately
+   * and commits the account to that referrer for good. There is no undo —
+   * removing a referral means editing the database, which is not something a
+   * staff member should do because they typed the wrong code.
+   */
+  async function applyReferral() {
+    const code = referralCode.trim();
+
+    if (!code) {
+      toast.error("Enter a referral code");
+
+      return;
+    }
+
+    const name = detail.customer.name || detail.customer.phone;
+
+    if (
+      !confirm(
+        `Apply referral code ${code} to ${name}? Their wallet is credited immediately, and this account can only be referred once.`,
+      )
+    ) {
+      return;
+    }
+
+    setApplyingReferral(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch("/api/business/referrals/apply", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ customerId: detail.customer.id, code }),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Could not apply that code");
+
+      /*
+       * Name the money explicitly. "Applied" alone reads like a flag flipped;
+       * the useful part of this action is that the customer can spend the
+       * bonus on their next order straight away.
+       */
+      const bonus = Number(payload.bonus?.amount || 0);
+
+      toast.success(
+        bonus > 0
+          ? `Code applied — ${inr(bonus)} added to their wallet`
+          : "Referral code applied",
+      );
+
+      setReferralCode("");
+
+      /* Reload so the dialog shows the new referral and its wallet credit. */
+      if (detail?.customer?.id) await openDetail(detail.customer.id);
+
+      load();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setApplyingReferral(false);
     }
   }
 
@@ -771,6 +858,144 @@ export default function BusinessCustomersPage() {
               </div>
             </div>
 
+            {/* Referral */}
+            <h3 className="mt-6 flex items-center gap-2 text-sm font-bold">
+              <Gift className="h-4 w-4" /> Referral
+            </h3>
+            {detail.referredBy ? (
+              <div className="mt-2 rounded-xl border p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">
+                    Referred by {detail.referredBy.referrerName || "a friend"}
+                  </span>
+                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-600">
+                    Code {detail.referredBy.code}
+                  </span>
+                  {detail.referredBy.boundBy === "staff" && (
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                      Entered by staff
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div className={TILE}>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Joined via
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold">
+                      {formatDate(detail.referredBy.referredAt)}
+                    </p>
+                  </div>
+                  <div className={TILE}>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Their bonus
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold">
+                      {inr(detail.referredBy.referredRewardAmount)}
+                    </p>
+                  </div>
+                  <div className={TILE}>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Bonus status
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold">
+                      {detail.referredBy.referrerCredited
+                        ? "Referrer paid"
+                        : detail.referredBy.bonusHeld
+                          ? "In wallet"
+                          : "Reversed"}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {detail.referredBy.referrerCredited
+                    ? "Their first order qualified, so the referrer has been paid. This account has no further referral to claim."
+                    : "Their first order has not qualified yet, so cancelling an order reverses the bonus."}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                No referral code applied to this account.
+              </p>
+            )}
+
+            {/* The entry point. Hidden once a code is bound, because one
+                account can only ever be referred once and the API would
+                refuse — no reason to offer a button that cannot work. */}
+            {!detail.referredBy && canApplyReferral && (
+              <div className="mt-3 rounded-xl border border-dashed p-3">
+                <Label className="text-xs">Apply a referral code</Label>
+                <div className="mt-1.5 flex gap-2">
+                  <Input
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") applyReferral();
+                    }}
+                    placeholder="e.g. 7KQ2MP"
+                    maxLength={12}
+                    autoCapitalize="characters"
+                    className="uppercase"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={applyingReferral || !referralCode.trim()}
+                    onClick={applyReferral}
+                  >
+                    {applyingReferral && (
+                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Apply
+                  </Button>
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Their wallet is credited as soon as the code is applied, and
+                  the bonus is reversed if their order is cancelled.
+                </p>
+              </div>
+            )}
+
+            {!detail.referredBy && !canApplyReferral && hasReferralModule && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                You do not have permission to apply referral codes.
+              </p>
+            )}
+
+            {detail.referred?.length ? (
+              <div className="mt-3">
+                <p className="text-xs text-muted-foreground">
+                  Referred {detail.referred.length}{" "}
+                  {detail.referred.length === 1 ? "customer" : "customers"} ·{" "}
+                  {inr(detail.referralEarned)} paid to their wallet
+                </p>
+                <div className="mt-1.5 divide-y rounded-xl border">
+                  {detail.referred.map((referral) => (
+                    <div
+                      key={referral.id}
+                      className="flex items-center justify-between p-3 text-sm"
+                    >
+                      <span className="truncate pr-2">
+                        {referral.referredName || referral.referredPhone || "—"}
+                      </span>
+                      <span
+                        className={`shrink-0 text-xs font-semibold ${
+                          referral.referrerCreditedAt
+                            ? "text-green-600"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {referral.referrerCreditedAt
+                          ? `+${inr(referral.referrerRewardAmount)}`
+                          : "pending"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             {/* Orders */}
             <h3 className="mt-6 flex items-center gap-2 text-sm font-bold">
               <ShoppingBag className="h-4 w-4" /> Recent orders
@@ -970,7 +1195,7 @@ export default function BusinessCustomersPage() {
                 })}
 
                 {hasMembershipModule &&
-                  canAccess(membershipPermissions, "membership", "read") && (
+                  canAccess(permissions, "membership", "read") && (
                     <Link
                       href="/business/membership"
                       className="inline-block text-xs font-medium text-orange-600 underline-offset-2 hover:underline"

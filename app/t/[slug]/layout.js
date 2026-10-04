@@ -1,6 +1,8 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 
+import ReferralCapture from "@/components/slug/referral-capture";
+
 const iconVersion = "v=20260918";
 const ROOT_DOMAIN = "indocia.in";
 
@@ -394,6 +396,9 @@ export default async function TenantLayout({ children, params }) {
 
   return (
     <>
+      {/* Picks up ?ref=CODE from a shared referral link. Renders nothing. */}
+      <ReferralCapture slug={slug} />
+
       {structuredData && (
         <script
           type="application/ld+json"

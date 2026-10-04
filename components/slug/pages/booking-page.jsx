@@ -552,7 +552,21 @@ export default function BookingPage({ data }) {
       }
 
       if (walletResult.status === "fulfilled") {
-        setWallet(walletResult.value?.wallet || null);
+        const walletData = walletResult.value?.wallet || null;
+
+        setWallet(walletData);
+
+        /*
+         * A referred customer's signup bonus is applied to this booking by the
+         * server whether or not they tick anything. Pre-ticking the toggle is
+         * not what makes that happen — it only means the reduction appears in
+         * the total they are about to confirm, with a reason, instead of
+         * arriving later as an unexplained debit. Unticking sends
+         * referralBonusOptOut, which is how they keep it for next time.
+         */
+        if (Number(walletData?.referralBonus?.amount || 0) > 0) {
+          setUseWallet(true);
+        }
       }
 
       if (membershipResult.status === "fulfilled") {
@@ -1119,6 +1133,17 @@ export default function BookingPage({ data }) {
 
         ...(customerAuth?.token && walletApplied > 0
           ? { walletApplied }
+          : {}),
+
+        /*
+         * Sent whenever a referral bonus is held, not only when the toggle is
+         * on. Unticking is how the customer keeps the bonus for the next
+         * booking, and this is the only signal that says so — without it the
+         * server applies the bonus they just declined.
+         */
+        ...(customerAuth?.token &&
+        Number(wallet?.referralBonus?.amount || 0) > 0
+          ? { referralBonusOptOut: !useWallet }
           : {}),
 
         /*
@@ -2553,9 +2578,13 @@ export default function BookingPage({ data }) {
                           />
 
                           <span className="text-sm">
-                            Pay from wallet (₹
-                            {Number(wallet.balance || 0).toLocaleString("en-IN")}
-                            )
+                            {Number(wallet?.referralBonus?.amount || 0) > 0
+                              ? `Apply your referral bonus (₹${Number(
+                                  wallet.referralBonus.amount,
+                                ).toLocaleString("en-IN")})`
+                              : `Pay from wallet (₹${Number(
+                                  wallet.balance || 0,
+                                ).toLocaleString("en-IN")})`}
                           </span>
                         </span>
 
@@ -2563,6 +2592,15 @@ export default function BookingPage({ data }) {
                           −₹{walletApplied.toLocaleString("en-IN")}
                         </span>
                       </label>
+                    )}
+
+                  {wallet &&
+                    Number(wallet.referralBonus?.amount || 0) > 0 && (
+                      <div className="text-xs text-neutral-500">
+                        {useWallet
+                          ? "Your welcome bonus is covering this booking."
+                          : "Untick to keep your welcome bonus for your next booking."}
+                      </div>
                     )}
 
                   {/*
