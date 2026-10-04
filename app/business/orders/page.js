@@ -571,11 +571,15 @@ const getPaymentState = (order) => {
 
 const PAYMENT_STATE_STYLES = {
   paid: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300",
-  partial: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300",
-  pending: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
-  wallet: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300",
+  partial:
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300",
+  pending:
+    "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
+  wallet:
+    "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300",
   membership: "border-primary/30 bg-primary/10 text-primary",
-  unpaid: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300",
+  unpaid:
+    "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300",
 };
 
 /**
@@ -618,8 +622,7 @@ function PaymentStateChip({ order, className = "" }) {
       */}
       {membershipDiscount > 0 && (
         <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
-          <Crown className="h-2.5 w-2.5" />
-          −{inr(membershipDiscount)}
+          <Crown className="h-2.5 w-2.5" />−{inr(membershipDiscount)}
         </span>
       )}
 
@@ -1419,8 +1422,7 @@ export default function BusinessOrders() {
    * replaced, just with the network in the wrong role.
    */
   const draftMembershipResolved =
-    Boolean(draftCustomerId) &&
-    draftMembershipFor === String(draftCustomerId);
+    Boolean(draftCustomerId) && draftMembershipFor === String(draftCustomerId);
 
   const membershipDiscountOn = draftMembershipResolved
     ? chosenPaymentPot === "membership" &&
@@ -1817,12 +1819,6 @@ export default function BusinessOrders() {
     };
   }, [draftStaffId, draftScheduledAt, selectedOrder?.id]);
 
-  const updateDraftItem = (index, key, value) => {
-    setDraftItems((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
-    );
-  };
-
   const removeDraftItem = (index) => {
     setDraftItems((prev) => prev.filter((_, i) => i !== index));
   };
@@ -2029,7 +2025,9 @@ export default function BusinessOrders() {
                  * no customer still needs that address saved, and dropping the
                  * whole block on an empty name would throw it away.
                  */
-                ...(customerPayloadWorthSending ? { customer: customerPayload } : {}),
+                ...(customerPayloadWorthSending
+                  ? { customer: customerPayload }
+                  : {}),
                 scheduledAt: fromLocalValue(draftScheduledAt),
                 paymentType: draftPaymentType,
                 paymentAmount: Number(draftPaymentAmount) || 0,
@@ -2114,10 +2112,9 @@ export default function BusinessOrders() {
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch(
-        `/api/business/customers/${customerId}/wallet`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+      const res = await fetch(`/api/business/customers/${customerId}/wallet`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       if (!res.ok) return null;
 
@@ -2197,12 +2194,26 @@ export default function BusinessOrders() {
    * reachable only by completing the record; it is now a pot like any other,
    * so a bill can be settled from credit while it is still open.
    *
-   * Deliberately does NOT switch the record's stored `paymentSource`. That
-   * is the bill's settling intent, chosen by the owner through the picker
-   * and saved with the record — a payment is not a request to re-point it,
-   * and the completion draw keys off it.
+   * `paymentSource` and `applyMembership` are OPTIONAL companions, and both
+   * are sent for exactly one case: settling from the general wallet on a
+   * record whose saved method is still membership.
+   *
+   * They have to travel WITH the draw rather than in a preceding save. The
+   * server's general-wallet cap reserves the membership draw off the SAVED
+   * `paymentSource`, so a record sitting on membership reserves its whole bill
+   * against itself and caps the take to zero — and no save afterwards repairs a
+   * draw that was already refused. Sending both here is also the only way the
+   * cap and the re-priced total agree: withdrawing the discount raises the
+   * bill, and a draw capped against the discounted figure would take ₹47 of a
+   * ₹79 bill and leave ₹32 owing on a record the owner was told it had settled.
    */
-  const moveWallet = async ({ type, amount, pot = "wallet" }) => {
+  const moveWallet = async ({
+    type,
+    amount,
+    pot = "wallet",
+    paymentSource,
+    applyMembership,
+  }) => {
     if (!selectedOrder || walletBusy) return;
 
     const value = Number(amount);
@@ -2227,8 +2238,15 @@ export default function BusinessOrders() {
         },
         body: JSON.stringify(
           isDraw
-          ? { walletDraw: value, walletPot: pot }
-          : { walletReturn: value },
+            ? {
+                walletDraw: value,
+                walletPot: pot,
+                ...(paymentSource ? { paymentSource } : {}),
+                ...(typeof applyMembership === "boolean"
+                  ? { applyMembership }
+                  : {}),
+              }
+            : { walletReturn: value },
         ),
       });
 
@@ -2320,8 +2338,26 @@ export default function BusinessOrders() {
    */
   const [walletConfirm, setWalletConfirm] = useState(null);
 
-  const askWalletMove = ({ title, message, confirmText, type, amount, pot }) => {
-    setWalletConfirm({ title, message, confirmText, type, amount, pot });
+  const askWalletMove = ({
+    title,
+    message,
+    confirmText,
+    type,
+    amount,
+    pot,
+    paymentSource,
+    applyMembership,
+  }) => {
+    setWalletConfirm({
+      title,
+      message,
+      confirmText,
+      type,
+      amount,
+      pot,
+      paymentSource,
+      applyMembership,
+    });
   };
 
   const closeWalletConfirm = () => setWalletConfirm(null);
@@ -2342,6 +2378,8 @@ export default function BusinessOrders() {
       type: pending.type,
       amount: pending.amount,
       pot: pending.pot,
+      paymentSource: pending.paymentSource,
+      applyMembership: pending.applyMembership,
     });
   };
 
@@ -2776,15 +2814,6 @@ export default function BusinessOrders() {
     setCustomerResults([]);
   };
 
-  const updateCreateItem = (index, key, value) => {
-    setCreateForm((prev) => ({
-      ...prev,
-      items: prev.items.map((item, i) =>
-        i === index ? { ...item, [key]: value } : item,
-      ),
-    }));
-  };
-
   const removeCreateItem = (index) => {
     setCreateForm((prev) => ({
       ...prev,
@@ -3031,6 +3060,25 @@ export default function BusinessOrders() {
   const amountDue = Math.max(0, finalBill - walletPaid);
 
   /*
+   * The bill with NO membership discount on it, net of what has already been
+   * paid.
+   *
+   * Needed because `amountDue` is not a safe basis for a money-moving button.
+   * It moves under the owner: the debounced preview is sent with
+   * `applyMembership: membershipDiscountOn`, so the moment a non-membership pot
+   * is picked the server answers `membershipDiscount: 0` and `amountDue` jumps
+   * from the discounted figure to the full one 400ms later. A button labelled
+   * with it would change its own amount while being looked at.
+   *
+   * This cannot move, because there is no discount to wait for. And it is
+   * exactly what the server computes for a request that sends
+   * `applyMembership: false` — `recomputedTotal = subtotal + deliveryFee - 0`.
+   * So the amount a button quotes, the cap the draw is measured against and
+   * the total the order UPDATE writes are all one figure.
+   */
+  const undiscountedDue = Math.max(0, draftTotal - walletPaid);
+
+  /*
    * Nothing is owed on this record, and there is real work on it rather than
    * an empty draft.
    *
@@ -3181,8 +3229,8 @@ export default function BusinessOrders() {
 
   const autoCompleteEligible = Boolean(
     billSettled &&
-      draftStatusKey !== "cancelled" &&
-      draftStatusKey !== "completed",
+    draftStatusKey !== "cancelled" &&
+    draftStatusKey !== "completed",
   );
 
   /*
@@ -3320,7 +3368,9 @@ export default function BusinessOrders() {
          */
         if (data.order) {
           setOrders((prev) =>
-            prev.map((order) => (order.id === data.order.id ? data.order : order)),
+            prev.map((order) =>
+              order.id === data.order.id ? data.order : order,
+            ),
           );
 
           setSelectedOrder(data.order);
@@ -3336,7 +3386,8 @@ export default function BusinessOrders() {
          * set so a failure cannot become a retry loop against the server.
          */
         toast.error(
-          error.message || "Could not mark the record completed — save it to retry",
+          error.message ||
+            "Could not mark the record completed — save it to retry",
         );
       } finally {
         setAutoCompleting(false);
@@ -3605,25 +3656,33 @@ export default function BusinessOrders() {
      * moving wallet balance", so an unsaved link has to hold the button
      * rather than promise a debit against the wrong customer.
      */
-    const linkSaved =
-      paymentCustomerId === (selectedOrder.customerId || null);
-
-    const membershipWillDraw = Math.min(
-      finalBill,
-      Math.max(0, membershipAvailable),
-    );
+    const linkSaved = paymentCustomerId === (selectedOrder.customerId || null);
 
     /*
-     * The membership draw is reserved up front, so the wallet method can say
-     * how much of the bill is already spoken for. Only while membership is
-     * the method the record settles from — the reservation exists to stop the
-     * two pots competing for the same rupee, and a method the owner is not
-     * paying with is not competing for anything.
+     * The bill AS STORED — the figure the server's cap is measured against.
+     *
+     * Not the draft, and that distinction is the whole fix. `moveOrderWallet`
+     * reserves `min(before.total, before.membershipAllowance)`, where
+     * `before.total` is the total ON THE ROW. Measuring the same reservation
+     * against the draft instead makes the two disagree by exactly the discount:
+     * the row reads a bill of ₹47 carrying ₹32 of discount, while the draft
+     * already reads ₹79 because the owner has picked the customer wallet. The
+     * server then reserves ₹47, this screen reserves ₹79, and the wallet
+     * button offers to take `min(draft − reserved)` = ₹0 — which is arithmetically
+     * consistent and completely wrong.
+     *
+     * Read off the stored value deliberately, because the reservation is real
+     * until the method is saved. That is also why the combined action below
+     * exists: it is the one press that lifts it.
      */
-    const reservedForMembership =
-      paymentSource === "membership" ? membershipWillDraw : 0;
+    const storedBill = Math.max(0, Number(o.total || 0));
 
-/*
+    const reservedForMembership =
+      paymentSource === "membership"
+        ? Math.min(storedBill, Math.max(0, membershipAvailable))
+        : 0;
+
+    /*
      * THE THREE WAYS THIS BILL CAN BE PAID — one list, and the only
      * description of payment in this card.
      *
@@ -3652,7 +3711,29 @@ export default function BusinessOrders() {
      */
     const membershipWillPay = Math.min(amountDue, membershipSpendable);
 
-    const walletWillPay = Math.min(amountDue, Math.max(0, walletBalance ?? 0));
+    /*
+     * The general wallet's take, computed as the server computes it.
+     *
+     * This is the figure that used to be wrong. It was `min(amountDue,
+     * balance)` while the server capped the same draw by
+     * `total - walletApplied - membershipReserved` — so the row promised the
+     * whole bill and the button took none of it. The reservation was rendered
+     * right above the button, in prose, as the reason to save first, while the
+     * button itself stayed live; the owner read the warning, pressed anyway,
+     * confirmed a dialog quoting the impossible figure, and only then met the
+     * refusal.
+     *
+     * `storedBill` rather than `amountDue`, because the cap reads the row's
+     * total — see `storedBill`. Netting the reservation here makes this the
+     * same arithmetic as `moveOrderWallet`, so a press either moves the number
+     * on screen or the button is not there.
+     */
+    const walletCap = Math.max(
+      0,
+      storedBill - walletPaid - reservedForMembership,
+    );
+
+    const walletWillPay = Math.min(walletCap, Math.max(0, walletBalance ?? 0));
 
     /*
      * Spendable from a lapsed feature. Deliberately a neutral note, not an
@@ -3684,15 +3765,15 @@ export default function BusinessOrders() {
         reason: !paymentCustomerId
           ? "Link a customer to this record first"
           : !draftCustomerMembership
-            /*
-             * Also what a lapsed membership feature looks like: the run
-             * stops being reported, so there is nothing to draw and the
-             * credit stops being spendable with it. The grace period below
-             * covers the opposite case — a run the customer is still on
-             * while the feature is off — and is a note, not a block, because
-             * that money was paid for before the feature lapsed.
-             */
-            ? "This customer has no active membership to draw from"
+            ? /*
+               * Also what a lapsed membership feature looks like: the run
+               * stops being reported, so there is nothing to draw and the
+               * credit stops being spendable with it. The grace period below
+               * covers the opposite case — a run the customer is still on
+               * while the feature is off — and is a note, not a block, because
+               * that money was paid for before the feature lapsed.
+               */
+              "This customer has no active membership to draw from"
             : null,
         figure: `${inr(membershipSpendable)} credit`,
         willPay: membershipWillPay,
@@ -3728,15 +3809,52 @@ export default function BusinessOrders() {
             : "Wallet is not enabled for your plan",
         figure: `${inr(walletBalance ?? 0)} balance`,
         willPay: walletWillPay,
-        canPay:
-          linkSaved && !recordFixed && amountDue > 0 && walletWillPay > 0,
+        canPay: linkSaved && !recordFixed && amountDue > 0 && walletWillPay > 0,
         /*
-         * Only meaningful while this is NOT the chosen method. The server
-         * reserves the completion draw off the SAVED paymentSource, so with
-         * membership still saved this is a real cap on the take below — and
-         * picking the wallet is what lifts it.
+         * How much of the bill the membership draw already holds, because that
+         * is the record's SAVED method. Non-zero here is what makes the plain
+         * button below unavailable — `walletWillPay` is net of it — and it is
+         * also what the combined action exists to clear.
          */
         reserved: reservedForMembership,
+        /*
+         * THE COMBINED ACTION: change the record's method and settle from the
+         * general wallet in one confirmed request.
+         *
+         * Present only when the reservation is what stands in the way, and only
+         * when this record can carry the consent that withdrawing the discount
+         * needs — `canSubmitMembershipConsent` is the same precondition the
+         * toggle is gated on, so a row offering this can always deliver it.
+         *
+         *   from   what membership holds right now (the reservation)
+         *   to     the wallet take this would move
+         *   given  the discount the save takes off the bill
+         *
+         * `to` is `undiscountedDue`, not `amountDue - from`. Withdrawing the
+         * discount RAISES the bill, so the two pots were never competing over
+         * one pot of money: the ₹47 membership held and the ₹79 the wallet pays
+         * are different sums, and subtracting one from the other would offer to
+         * settle a ₹79 bill for ₹0. Nor is it `amountDue`, which the preview
+         * moves under the owner — see `undiscountedDue`.
+         *
+         * `given` reads the discount ON THE RECORD rather than the derived one,
+         * for the same reason: by the time a non-membership pot is picked the
+         * derived figure has already collapsed to zero, which is the moment the
+         * owner most needs to be told what giving it up costs.
+         *
+         * `full` is whether the wallet can cover the whole re-priced bill. When
+         * it cannot, this is still a partial take — legitimate, but it does not
+         * settle the record and the dialog says so rather than implying it does.
+         */
+        combine:
+          reservedForMembership > 0 && canSubmitMembershipConsent
+            ? {
+                from: reservedForMembership,
+                to: Math.min(undiscountedDue, Math.max(0, walletBalance ?? 0)),
+                given: Math.max(0, Number(o.membershipDiscount || 0)),
+                full: walletBalance >= undiscountedDue,
+              }
+            : null,
         note:
           !walletEnabled && canUseWallet
             ? "Wallet feature is off — spending balance the customer already paid for"
@@ -3942,10 +4060,7 @@ export default function BusinessOrders() {
                     {draftCustomerId ? "Change link" : "Link existing"}
                   </Button>
 
-                  <Badge
-                    variant="outline"
-                    className="px-1.5 py-0 text-[10px]"
-                  >
+                  <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                     {getTypeLabel(o)}
                   </Badge>
                 </div>
@@ -4330,8 +4445,8 @@ export default function BusinessOrders() {
                         ) : (
                           <>
                             This bill is paid in full, so the record is fixed —
-                            the items, the price, the schedule and the
-                            customer are locked the moment the money is taken.
+                            the items, the price, the schedule and the customer
+                            are locked the moment the money is taken.
                           </>
                         )}{" "}
                         {canResetRecord
@@ -4381,7 +4496,9 @@ export default function BusinessOrders() {
                   </div>
 
                   <div className="text-sm font-medium">
-                    {o.createdAt ? formatDateTime(o.createdAt) : "Not available"}
+                    {o.createdAt
+                      ? formatDateTime(o.createdAt)
+                      : "Not available"}
                   </div>
                 </div>
 
@@ -4465,9 +4582,7 @@ export default function BusinessOrders() {
                         {staffList.length > 0 ? (
                           <select
                             value={draftStaffId}
-                            onChange={(e) =>
-                              setDraftStaffId(e.target.value)
-                            }
+                            onChange={(e) => setDraftStaffId(e.target.value)}
                             /*
                              * Who served the customer is part of the record,
                              * so it locks with everything else — the server
@@ -4563,7 +4678,7 @@ export default function BusinessOrders() {
                 </span>
               </div>
 
-{/*
+              {/*
                   THE LIST — one line per item.
 
                   Arranged as a single row because that is the shape of the
@@ -4630,24 +4745,38 @@ export default function BusinessOrders() {
                         </span>
 
                         <div className="min-w-0 flex-1">
-                          {recordFixed ? (
-                            <div
-                              className="truncate text-xs font-semibold"
-                              title={String(item.name || "")}
-                            >
-                              {String(item.name || "").trim() || "Untitled item"}
-                            </div>
-                          ) : (
-                            <Input
-                              value={item.name || ""}
-                              onChange={(e) =>
-                                updateDraftItem(index, "name", e.target.value)
-                              }
-                              placeholder="Item / service name"
-                              aria-label={`Name for line ${index + 1}`}
-                              className="h-6 border-0 bg-transparent p-0 text-xs font-semibold shadow-none focus-visible:ring-1"
-                            />
-                          )}
+                          {/*
+                              The name is the catalogue's, like the price
+                              beside it.
+
+                              Was the last editable field on the line, on the
+                              argument that a line might be free text with no
+                              catalogue entry behind it. It cannot: both lists
+                              are filled only by the picker, which carries the
+                              product's name, and the picker also supplied the
+                              price that is already read-only. So there was
+                              never a custom item to name here — only a second
+                              place to retype a product's name, where the
+                              invoice could then disagree with the product it
+                              was sold as and nothing on the record would say
+                              so.
+
+                              It is also what makes the line a statement rather
+                              than a form: `Shampoo × 3 = ₹897` can be checked
+                              at a glance, and no field on the row can quietly
+                              disagree with it.
+
+                              `recordFixed` used to pick a different branch for
+                              this. Same markup now for both states — a
+                              settled record's line was never editable either,
+                              so there is nothing left to branch on.
+                          */}
+                          <div
+                            className="truncate text-xs font-semibold"
+                            title={String(item.name || "")}
+                          >
+                            {String(item.name || "").trim() || "Untitled item"}
+                          </div>
 
                           {itemMeta && (
                             <div
@@ -4667,24 +4796,23 @@ export default function BusinessOrders() {
                         {/*
                             The arithmetic, and nothing editable in it.
 
-                            Both numbers here are read-only now. The unit price
-                            is the catalogue's, not the order's — letting it be
-                            retyped on the line meant the figure on the invoice
-                            could disagree with the product it was sold as,
-                            and nothing on the record showed that it had. The
-                            quantity is chosen in the picker, where the item is
-                            picked, so it is decided once rather than
-                            corrected after the fact.
+                            Neither number is a field, and neither is the name.
+                            All three are the catalogue's — the unit price is
+                            the price the product sells at, the quantity was
+                            chosen in the picker where the item was picked, and
+                            the name is the product's own. Letting any of them
+                            be retyped on the line meant the invoice could
+                            disagree with the product it was sold as, with
+                            nothing on the record to show that it had.
 
-                            Which leaves this a statement of what was chosen,
-                            not a form: `₹99 × 3 = ₹297` is checkable at a
-                            glance, and there is no field on the line that can
+                            Which leaves the row a statement of what was chosen
+                            rather than a form: `₹99 × 3 = ₹297` is checkable at
+                            a glance, and there is no field on the line that can
                             quietly disagree with it.
 
-                            The name stays editable, and it is the only thing
-                            left that is — a line can be a free-text custom
-                            item with no catalogue entry behind it, and the
-                            picker is not where a name gets written.
+                            To change any of it, change it in the catalogue —
+                            or remove the line and add it again, which is the
+                            one correction this screen still allows.
                         */}
                         <div className="flex shrink-0 items-center gap-1 tabular-nums text-xs text-muted-foreground">
                           <span className="w-16 text-right">
@@ -4693,7 +4821,9 @@ export default function BusinessOrders() {
 
                           <span className="text-[10px]">×</span>
 
-                          <span className="w-10 text-center">{item.qty || 1}</span>
+                          <span className="w-10 text-center">
+                            {item.qty || 1}
+                          </span>
 
                           <span className="text-[10px]">=</span>
 
@@ -4748,9 +4878,9 @@ export default function BusinessOrders() {
                   <div className="text-[11px] leading-snug text-muted-foreground">
                     {recordLocked ? (
                       <>
-                        This {o.status} record is settled — the items are
-                        fixed, because changing them would re-price a bill
-                        that has already been paid and invoiced.
+                        This {o.status} record is settled — the items are fixed,
+                        because changing them would re-price a bill that has
+                        already been paid and invoiced.
                       </>
                     ) : (
                       <>
@@ -4866,25 +4996,23 @@ export default function BusinessOrders() {
                             {Number(event.detail?.generalWalletRefunded || 0) >
                               0 && (
                               <>
-                                {inr(event.detail.generalWalletRefunded)}{" "}
-                                to the wallet
+                                {inr(event.detail.generalWalletRefunded)} to the
+                                wallet
                               </>
                             )}
 
                             {Number(event.detail?.generalWalletRefunded || 0) >
                               0 &&
-                              Number(event.detail?.membershipCreditReturned ||
-                                0) > 0 && (
-                              <>
-                                {" · "}
-                              </>
-                            )}
+                              Number(
+                                event.detail?.membershipCreditReturned || 0,
+                              ) > 0 && <>{" · "}</>}
 
-                            {Number(event.detail?.membershipCreditReturned || 0) >
-                              0 && (
+                            {Number(
+                              event.detail?.membershipCreditReturned || 0,
+                            ) > 0 && (
                               <>
-                                {inr(event.detail.membershipCreditReturned)}{" "}
-                                of membership credit
+                                {inr(event.detail.membershipCreditReturned)} of
+                                membership credit
                               </>
                             )}
                           </div>
@@ -4924,9 +5052,7 @@ export default function BusinessOrders() {
                 {showDeliveryFee && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">Delivery fee</span>
-                    <span className="tabular-nums">
-                      {inr(o.deliveryFee)}
-                    </span>
+                    <span className="tabular-nums">{inr(o.deliveryFee)}</span>
                   </div>
                 )}
 
@@ -5042,9 +5168,8 @@ export default function BusinessOrders() {
                   o.status !== "completed" &&
                   o.status !== "cancelled" && (
                     <p className="text-[11px] leading-snug text-muted-foreground">
-                      Membership credit is applied when this order is
-                      completed — up to {inr(finalBill)}, or whatever the
-                      member has left.
+                      Membership credit is applied when this order is completed
+                      — up to {inr(finalBill)}, or whatever the member has left.
                     </p>
                   )}
 
@@ -5080,7 +5205,9 @@ export default function BusinessOrders() {
                   {amountDue > 0 ? "Due now" : "Nothing left to collect"}
                 </span>
 
-                <span className="tabular-nums font-semibold">{inr(amountDue)}</span>
+                <span className="tabular-nums font-semibold">
+                  {inr(amountDue)}
+                </span>
               </div>
 
               {paidFromBalance && (
@@ -5164,9 +5291,7 @@ export default function BusinessOrders() {
                            * settled from a different pot.
                            */
                           disabled={recordFixed || !method.available}
-                          onChange={() =>
-                            setDraftPaymentSource(method.value)
-                          }
+                          onChange={() => setDraftPaymentSource(method.value)}
                           className="shrink-0"
                         />
 
@@ -5246,7 +5371,6 @@ export default function BusinessOrders() {
                                 ) : (
                                   <Crown className="h-3.5 w-3.5" />
                                 )}
-
                                 Pay {inr(method.willPay)} from credit
                               </span>
                             </Button>
@@ -5368,14 +5492,140 @@ export default function BusinessOrders() {
                         method.available &&
                         !recordCancelled && (
                           <div className="mt-1.5 pl-5">
-                            {method.reserved > 0 && (
-                              <p className="mb-1 text-[10px] leading-snug text-muted-foreground">
-                                {inr(method.reserved)} of this bill is still
-                                reserved for membership credit, because that is
-                                the record&apos;s saved method. Taking more now
-                                needs the save below.
-                              </p>
-                            )}
+                            {/*
+                              THE WAY OUT OF A RESERVED BILL.
+
+                              Replaces what used to be here: a sentence saying
+                              "₹X of this bill is still reserved for membership
+                              credit … taking more now needs the save below",
+                              sitting directly above a button that was enabled
+                              anyway, because `willPay` did not net off the
+                              reservation. So the row said one thing and offered
+                              another, and the disagreement only surfaced as a
+                              refusal — after a confirm dialog had already quoted
+                              the impossible figure.
+
+                              Now the reservation IS the reason, and this button
+                              is the resolution: one press, one dialog that names
+                              the re-price, one request that moves the money and
+                              changes the saved method together.
+
+                              The amount is the RE-PRICED bill, not the reserved
+                              one, and not what the row above quotes. ₹47 is held
+                              for credit while the bill the wallet will actually
+                              be asked for is ₹79 — the discount comes off as the
+                              method changes, so the wallet pays the larger sum,
+                              not the smaller. Taking ₹47 would leave the record
+                              owing a difference it had just been told it had
+                              paid.
+
+                              Gated on a non-zero take: with an empty wallet there
+                              is nothing to confirm, and a live ₹0 button would
+                              be the same dead end in a different shape.
+                            */}
+                            {method.combine &&
+                              linkSaved &&
+                              method.combine.to > 0 && (
+                                <div className="mb-2 rounded-md border border-amber-300 bg-amber-50/60 px-2 py-2">
+                                  <p className="text-[10px] leading-snug text-amber-900">
+                                    {inr(method.combine.from)} of this bill is
+                                    held for membership credit, because
+                                    Membership wallet is the record&apos;s saved
+                                    method.
+                                    {method.combine.given > 0 && (
+                                      <>
+                                        {" "}
+                                        Paying from the customer wallet gives up
+                                        the {inr(method.combine.given)}{" "}
+                                        membership discount, so the bill settles
+                                        at {inr(undiscountedDue)} instead.
+                                      </>
+                                    )}
+                                  </p>
+
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={walletBusy}
+                                    onClick={() =>
+                                      askWalletMove({
+                                        title:
+                                          "Settle from the customer wallet?",
+                                        message: (
+                                          <>
+                                            Take{" "}
+                                            <span className="font-semibold text-foreground">
+                                              {inr(method.combine.to)}
+                                            </span>{" "}
+                                            from the customer&apos;s wallet
+                                            balance ({inr(walletBalance ?? 0)}{" "}
+                                            &rarr;{" "}
+                                            {inr(
+                                              Math.max(
+                                                0,
+                                                Number(walletBalance ?? 0) -
+                                                  method.combine.to,
+                                              ),
+                                            )}
+                                            )
+                                            {method.combine.full
+                                              ? " and settle this record in full."
+                                              : ` and leave ${inr(
+                                                  Math.max(
+                                                    0,
+                                                    undiscountedDue -
+                                                      method.combine.to,
+                                                  ),
+                                                )} of the bill still to pay
+                                              from another method.`}
+                                            {method.combine.given > 0 && (
+                                              <>
+                                                {" "}
+                                                The {inr(
+                                                  method.combine.given,
+                                                )}{" "}
+                                                membership discount on this bill
+                                                is given up, so the bill goes{" "}
+                                                {inr(storedBill)} &rarr;{" "}
+                                                {inr(undiscountedDue)}.
+                                              </>
+                                            )}{" "}
+                                            The record&apos;s saved method
+                                            changes from Membership wallet to
+                                            Customer wallet, so no membership
+                                            credit is drawn when it completes.
+                                            {method.combine.full
+                                              ? " This moves real money and is recorded on the record's ledger."
+                                              : " This is a partial payment: it saves the method you just chose and records the money on the record's ledger."}
+                                          </>
+                                        ),
+                                        confirmText: method.combine.full
+                                          ? "Save & settle"
+                                          : "Save & pay",
+                                        type: "debit",
+                                        amount: method.combine.to,
+                                        pot: "wallet",
+                                        paymentSource: "wallet",
+                                        applyMembership: false,
+                                      })
+                                    }
+                                    className="mt-1.5 h-8 w-full justify-between px-2 text-xs"
+                                  >
+                                    <span className="flex items-center gap-1.5">
+                                      {walletBusy ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <Wallet className="h-3.5 w-3.5" />
+                                      )}
+
+                                      {method.combine.full
+                                        ? "Save method & settle "
+                                        : "Save method & pay "}
+                                      {inr(method.combine.to)}
+                                    </span>
+                                  </Button>
+                                </div>
+                              )}
 
                             {!linkSaved && (
                               <p className="mb-1 text-[10px] leading-snug text-muted-foreground">
@@ -5389,7 +5639,7 @@ export default function BusinessOrders() {
                               </p>
                             )}
 
-                            <div className="flex flex-wrap items-end gap-1.5">
+                            {/* <div className="flex flex-wrap items-end gap-1.5">
                               <div className="w-28">
                                 <div className="mb-0.5 text-[10px] text-muted-foreground">
                                   Amount (₹)
@@ -5449,15 +5699,32 @@ export default function BusinessOrders() {
                                 )}
                                 Take
                               </Button>
-                            </div>
+                            </div> */}
 
-                            {!method.canPay && linkSaved && (
+                            {!method.canPay && linkSaved && !method.combine && (
+                              /*
+                               * Suppressed while the combined panel is showing:
+                               * it explains the same disabled button, and says
+                               * what to press instead of only what is wrong.
+                               *
+                               * The `reserved` branch is what keeps this honest
+                               * in the one case the panel cannot cover — the
+                               * reservation holds but the record may not carry
+                               * the method change. The general wording would
+                               * claim the wallet was empty, which is the same
+                               * false explanation this note used to give for
+                               * every blocked take.
+                               */
                               <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                                 {recordFixed
                                   ? "This record is settled. Reset it to change how it was paid."
                                   : amountDue <= 0
                                     ? "Nothing is left to pay on this record."
-                                    : "This wallet has no balance left to draw against the bill."}
+                                    : method.reserved > 0
+                                      ? `${inr(
+                                          method.reserved,
+                                        )} of this bill is held for membership credit, and this record cannot be saved with a different payment method.`
+                                      : "This wallet has no balance left to draw against the bill."}
                               </p>
                             )}
                           </div>
@@ -5542,7 +5809,7 @@ export default function BusinessOrders() {
                   value that simply cannot be changed here. The
                   `aria-disabled` says the same thing to assistive tech.
               ------------------------------------------------------- */}
-              {membershipEditable && (
+              {membershipEditable && membershipDiscountOn && (
                 <div
                   className={[
                     "mt-2 rounded-md border border-dashed px-2 py-1.5",
@@ -5584,11 +5851,9 @@ export default function BusinessOrders() {
                   <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
                     {draftCustomerMembership.planName || "Membership"} ·{" "}
                     {inr(draftCustomerMembership.remaining)} left
-                    {chosenSource === "membership" ? (
-                      " · applied automatically for the membership wallet"
-                    ) : (
-                      " · switch to the membership wallet to apply it"
-                    )}
+                    {chosenSource === "membership"
+                      ? " · applied automatically for the membership wallet"
+                      : " · switch to the membership wallet to apply it"}
                   </p>
                 </div>
               )}
@@ -5630,9 +5895,8 @@ export default function BusinessOrders() {
                   Save the record to settle this bill from{" "}
                   <span className="font-semibold text-foreground">
                     {
-                      paymentMethods.find(
-                        (m) => m.value === chosenSource,
-                      )?.label
+                      paymentMethods.find((m) => m.value === chosenSource)
+                        ?.label
                     }
                   </span>
                   . Changing the method does not move money.
@@ -5707,9 +5971,9 @@ export default function BusinessOrders() {
                               <span className="font-semibold text-foreground">
                                 {inr(generalWalletPaid)}
                               </span>{" "}
-                              to this customer&apos;s wallet balance. The membership
-                              portion is not included — it stays with the
-                              membership.
+                              to this customer&apos;s wallet balance. The
+                              membership portion is not included — it stays with
+                              the membership.
                             </>
                           ),
                           confirmText: "Return it",
@@ -5863,14 +6127,15 @@ export default function BusinessOrders() {
                 </>
               ) : (
                 <>
-                  Nothing has been recorded yet — this bill was covered in
-                  full by the membership discount, so no money has moved and
-                  no invoice has been issued. All that has happened is that
-                  the status marked itself {selectedOrder?.status === "pending"
+                  Nothing has been recorded yet — this bill was covered in full
+                  by the membership discount, so no money has moved and no
+                  invoice has been issued. All that has happened is that the
+                  status marked itself{" "}
+                  {selectedOrder?.status === "pending"
                     ? "settled"
                     : selectedOrder?.status}
-                  , and this puts it back to {DEFAULT_ORDER_STATUS} so you
-                  can correct it.
+                  , and this puts it back to {DEFAULT_ORDER_STATUS} so you can
+                  correct it.
                 </>
               )}
               {generalWalletPaid > 0 && (
@@ -5904,8 +6169,8 @@ export default function BusinessOrders() {
               )}
 
               <span className="mt-2 block">
-                Use this when the record was recorded wrong. It cannot be
-                undone from here.
+                Use this when the record was recorded wrong. It cannot be undone
+                from here.
               </span>
             </>
           }
@@ -6031,7 +6296,9 @@ export default function BusinessOrders() {
                   className={[
                     "min-h-[44px] border-b border-r p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
                     "hover:bg-muted/50",
-                    isSelected ? "bg-primary/5 ring-2 ring-inset ring-primary" : "",
+                    isSelected
+                      ? "bg-primary/5 ring-2 ring-inset ring-primary"
+                      : "",
                   ].join(" ")}
                 >
                   <div className="flex items-center justify-between gap-0.5">
@@ -6103,10 +6370,7 @@ export default function BusinessOrders() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <Badge
-                variant="outline"
-                className="px-1.5 py-0 text-[10px]"
-              >
+              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                 {selectedDayRecords.length}{" "}
                 {isSalon ? "appointment" : "booking"}
                 {selectedDayRecords.length === 1 ? "" : "s"}
@@ -6197,12 +6461,13 @@ export default function BusinessOrders() {
                               </span>
                             )}
 
-                          {Array.isArray(record.items) && record.items.length && (
-                            <span>
-                              {record.items.length} item
-                              {record.items.length === 1 ? "" : "s"}
-                            </span>
-                          )}
+                          {Array.isArray(record.items) &&
+                            record.items.length && (
+                              <span>
+                                {record.items.length} item
+                                {record.items.length === 1 ? "" : "s"}
+                              </span>
+                            )}
 
                           <span>{getDurationMinutes(record)} min</span>
                         </div>
@@ -6347,7 +6612,9 @@ export default function BusinessOrders() {
 
         <Select
           value={statusFilter || "all"}
-          onValueChange={(value) => setStatusFilter(value === "all" ? null : value)}
+          onValueChange={(value) =>
+            setStatusFilter(value === "all" ? null : value)
+          }
         >
           <SelectTrigger
             className="h-8 w-[112px] shrink-0 text-xs"
@@ -6483,8 +6750,7 @@ export default function BusinessOrders() {
                 : "records"}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Nothing matches{" "}
-            {describeDateRange(dateFrom, dateTo).toLowerCase()}
+            Nothing matches {describeDateRange(dateFrom, dateTo).toLowerCase()}
             {statusFilter ? ` with status ${statusFilter}` : ""}.
           </p>
           {hasActiveFilters && (
@@ -7041,15 +7307,22 @@ export default function BusinessOrders() {
                         </span>
                       )}
 
-                      <Input
-                        value={item.name || ""}
-                        onChange={(e) =>
-                          updateCreateItem(index, "name", e.target.value)
-                        }
-                        placeholder="Item name"
-                        aria-label={`Name for line ${index + 1}`}
-                        className="h-6 min-w-0 flex-1 border-0 bg-transparent p-0 text-xs font-semibold shadow-none focus-visible:ring-1"
-                      />
+                      <div className="min-w-0 flex-1">
+                        {/*
+                            Read-only, same as the order lines. The picker is
+                            the only way an item gets here, so the name is the
+                            catalogue's — the same name the price beside it was
+                            read from. Retyping it would let the order
+                            disagree with the product it was sold as, and the
+                            error would only surface from the customer.
+                        */}
+                        <div
+                          className="truncate text-xs font-semibold"
+                          title={String(item.name || "")}
+                        >
+                          {String(item.name || "").trim() || "Untitled item"}
+                        </div>
+                      </div>
 
                       {/*
                           Read-only, same as the order lines. The unit price is

@@ -633,8 +633,10 @@ export async function PATCH(request, { params }) {
 
   /*
    * The bill as this request re-prices it. Null until the block below has
-   * run, and only ever read by a membership draw — which is what guarantees
-   * the block has run by then.
+   * run, and only ever read by a wallet draw — which is what guarantees the
+   * block has run by then: `membershipDrawRequested` is one of the block's
+   * three triggers, and a general draw only reads it after sending a consent
+   * of its own, which is the second.
    */
   let recomputedTotal = null;
 
@@ -1201,30 +1203,69 @@ export async function PATCH(request, { params }) {
     }
 
     /*
-     * What the draw is allowed to believe the record looks like.
+     * WHICH POT THE RECORD IS SETTLED FROM, as the draw sees it.
      *
-     * For a general-wallet draw this is just the snapshot. For a membership
-     * draw it is the snapshot as this request has re-priced it, because the
-     * pot only exists once the run is attached and the discount is on — and
-     * neither has reached the row yet.
+     * `beforeSnapshot.paymentSource` is not the answer when the request says
+     * otherwise. It is the PRE-update snapshot, so it is always one step behind
+     * an explicit `paymentSource` already pushed into the SET clause above —
+     * and that one step is a deadlock rather than a cosmetic lag.
      *
-     * `total` is the important one. `moveMembershipCredit` caps the draw at
-     * the outstanding bill, so handing it the pre-discount total would let it
-     * take credit for the discount as well as the bill: the member's whole
-     * allowance spent against a figure they were never charged, with the
-     * order UPDATE landing a moment later writing back the smaller bill. The
-     * money would be gone and the record would look correct.
+     * The general-wallet cap in moveOrderWallet reserves
+     * `drawsMembershipAtCompletion(source) ? min(total, allowance) : 0`. So on a
+     * record whose saved method is membership, a general draw reserves the
+     * whole bill and caps itself to zero, while an explicit
+     * `paymentSource: "wallet"` sits unread in the same request. The owner is
+     * told to switch to the wallet; they did; the switch is in the body; and
+     * the draw is still refused. Nothing in the request can clear a
+     * reservation the request is not allowed to see the end of.
+     *
+     * Reachable after a hard reset in particular: the reset zeroes the money
+     * but leaves `paymentSource` alone (there is no "undecided" member in
+     * PAYMENT_SOURCES, and "membership" is the default), so the record
+     * re-opens with a live reservation over a bill it no longer owes.
+     *
+     * So the draw is told the source this request is about to persist. The
+     * explicit-source auto-record further down already intends exactly this —
+     * it just sits behind a refusal it could never get past.
+     *
+     * A MEMBERSHIP draw is the exception and is pinned to "membership". It is
+     * drawing the very pot that reservation protects, so it must always see
+     * itself as the settling source — a membership draw carrying
+     * `paymentSource: "wallet"` would release its own reservation and then
+     * overdraw the outstanding bill.
+     *
+     * `total` moves for a general draw too, and for the same class of reason.
+     * Settling from the general wallet means the membership discount is
+     * withdrawn, so this request re-prices the bill upward — but a draw that
+     * capped against the DISCOUNTED total would take ₹47 of a ₹79 bill, write
+     * `walletApplied` 47, and leave ₹32 owing on a record the owner was told
+     * they had just settled. The cap has to be the same figure the order
+     * UPDATE below is about to write, or the money and the record disagree.
+     *
+     * Null until the block above has run, which is why it falls back to the
+     * snapshot: a plain draw that touches neither items nor consent still
+     * prices itself against the stored total, exactly as before.
      */
-    const walletOrderState = membershipDrawRequested
-      ? {
-          ...beforeSnapshot,
-          membershipAllowance,
-          membershipId: membership?.membershipId || null,
-          membershipPlanId: membership?.membershipPlanId || null,
-          membershipApplied: membership?.membershipApplied === true,
-          total: recomputedTotal,
-        }
-      : { ...beforeSnapshot, membershipAllowance };
+    const walletOrderState = {
+      ...beforeSnapshot,
+      paymentSource: membershipDrawRequested
+        ? "membership"
+        : body.paymentSource !== undefined
+          ? normalizePaymentSource(body.paymentSource)
+          : normalizePaymentSource(beforeSnapshot.paymentSource),
+      total:
+        typeof recomputedTotal === "number"
+          ? recomputedTotal
+          : Number(beforeSnapshot.total || 0),
+      membershipAllowance,
+      ...(membershipDrawRequested
+        ? {
+            membershipId: membership?.membershipId || null,
+            membershipPlanId: membership?.membershipPlanId || null,
+            membershipApplied: membership?.membershipApplied === true,
+          }
+        : {}),
+    };
 
     walletResult = await moveOrderWallet({
       db,
