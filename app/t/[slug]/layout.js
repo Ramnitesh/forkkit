@@ -2,6 +2,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 
 import ReferralCapture from "@/components/slug/referral-capture";
+import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
 
 const iconVersion = "v=20260918";
 const ROOT_DOMAIN = "indocia.in";
@@ -408,7 +409,19 @@ export default async function TenantLayout({ children, params }) {
         />
       )}
 
-      {children}
+      {/*
+        Brand colours for the whole tenant subtree, keyed off the slug that
+        was just resolved above. Handing the fields down as props keeps
+        `children` server-rendered -- only the provider itself is client.
+      */}
+      <TenantThemeProvider
+        primary={tenant?.primaryColor}
+        accent={tenant?.accentColor}
+        tint={tenant?.bgTint}
+        template={tenant?.template}
+      >
+        {children}
+      </TenantThemeProvider>
     </>
   );
 }

@@ -8,7 +8,6 @@ import {
   Phone,
   ShieldQuestion,
   Wallet,
-  Sparkles,
   Package,
   ArrowLeft,
   LogOut,
@@ -31,8 +30,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { getTenantUrl } from "@/lib/navigation";
+import { getReadableColor } from "@/lib/utils";
+import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+/*
+ * Translucent version of a foreground colour, for the small controls that sit
+ * on a brand-filled card. Expressed as an 8-digit hex rather than a
+ * `bg-current/20` utility, because `current` carries no alpha channel for
+ * Tailwind to modify. `color` here is always the 6-digit hex that
+ * getReadableColor returns, so appending alpha is safe.
+ */
+const tintOver = (color, alpha) =>
+  `${color}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
 
 /* =========================================================
    LOCAL STORAGE KEYS (per-tenant so one browser can hold
@@ -95,7 +106,7 @@ export function clearPendingReferralCode(slug) {
  * can validate against the same source of truth as the tab strip.
  *
  * "Membership" and "Referrals" are the long labels, so the strip scrolls
- * horizontally on narrow screens rather than squeezing five labels into one
+ * horizontally on narrow screens rather than squeezing every label into one
  * row until they truncate to nothing.
  */
 const ACCOUNT_TABS = [
@@ -103,8 +114,19 @@ const ACCOUNT_TABS = [
   { key: "wallet", label: "Wallet", icon: Wallet },
   { key: "membership", label: "Membership", icon: Crown },
   { key: "referrals", label: "Referrals", icon: Gift },
-  { key: "profile", label: "Profile", icon: UserRound },
 ];
+
+/*
+ * Profile is a real tab -- it owns a panel, the sign-out control and a
+ * `?tab=profile` deep link -- but it is not one of the ACCOUNT_TABS above.
+ * It is reached from the avatar in the header instead, which keeps the tab
+ * strip and the mobile bottom bar down to the four sections a customer
+ * actually moves between while browsing their account.
+ */
+const PROFILE_TAB_KEY = "profile";
+
+/* Everything `?tab=` will accept, including the header-only Profile tab. */
+const VALID_TAB_KEYS = [...ACCOUNT_TABS.map((t) => t.key), PROFILE_TAB_KEY];
 
 export function getStoredCustomer(slug) {
   if (typeof window === "undefined" || !slug) return null;
@@ -126,6 +148,8 @@ export function getStoredCustomer(slug) {
 ========================================================= */
 
 function LoginView({ slug, onLoggedIn }) {
+  const { primary } = useTenantTheme();
+
   const [step, setStep] = useState("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -329,7 +353,13 @@ function LoginView({ slug, onLoggedIn }) {
   return (
     <Card className="mx-auto w-full max-w-sm p-6">
       <div className="mb-5 flex items-center justify-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-white">
+        <div
+          className="flex h-14 w-14 items-center justify-center rounded-2xl"
+          style={{
+            background: primary,
+            color: getReadableColor(primary),
+          }}
+        >
           <UserRound className="h-7 w-7" />
         </div>
       </div>
@@ -472,7 +502,11 @@ function LoginView({ slug, onLoggedIn }) {
             )}
 
             <Button
-              className="w-full bg-gradient-to-r from-orange-500 to-rose-500"
+              className="w-full border-0"
+              style={{
+                background: primary,
+                color: getReadableColor(primary),
+              }}
               onClick={sendOtp}
               disabled={sending}
             >
@@ -504,7 +538,11 @@ function LoginView({ slug, onLoggedIn }) {
             </div>
 
             <Button
-              className="w-full bg-gradient-to-r from-orange-500 to-rose-500"
+              className="w-full border-0"
+              style={{
+                background: primary,
+                color: getReadableColor(primary),
+              }}
               onClick={verifyOtp}
               disabled={verifying}
             >
@@ -544,6 +582,10 @@ function LoginView({ slug, onLoggedIn }) {
 const TX_ICONS = { credit: "＋", debit: "－" };
 
 function WalletTab({ customer, slug }) {
+  const { primary } = useTenantTheme();
+
+  const onBrand = getReadableColor(primary);
+
   const [wallet, setWallet] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [topups, setTopups] = useState([]);
@@ -640,25 +682,36 @@ function WalletTab({ customer, slug }) {
   return (
     <div className="space-y-3">
       {/* BALANCE CARD */}
-      <Card className="bg-gradient-to-br from-orange-500 to-rose-500 p-5 text-white">
+      {/*
+        Muted text inside the card uses opacity rather than a fixed white
+        tint: the card's foreground comes from getReadableColor, so it can be
+        dark on a light brand and a hardcoded text-white/80 would vanish.
+      */}
+      <Card
+        className="border-0 p-5"
+        style={{
+          background: primary,
+          color: onBrand,
+        }}
+      >
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs uppercase tracking-wide text-white/80">
+            <div className="text-xs uppercase tracking-wide opacity-80">
               Wallet balance
             </div>
             <div className="mt-1 text-3xl font-bold">{inr(balance)}</div>
           </div>
-          <Wallet className="h-10 w-10 text-white/70" />
+          <Wallet className="h-10 w-10 opacity-70" />
         </div>
 
-        <div className="mt-4 flex items-center gap-4 border-t border-white/20 pt-4">
+        <div className="mt-4 flex items-center gap-4 border-t border-current/20 pt-4 opacity-95">
           <div>
-            <div className="text-xs text-white/80">Loyalty points</div>
+            <div className="text-xs opacity-80">Loyalty points</div>
             <div className="text-lg font-bold">{wallet?.points ?? 0}</div>
           </div>
-          <div className="h-8 w-px bg-white/20" />
+          <div className="h-8 w-px bg-current opacity-20" />
           <div>
-            <div className="text-xs text-white/80">Lifetime spend</div>
+            <div className="text-xs opacity-80">Lifetime spend</div>
             <div className="text-lg font-bold">
               {inr(wallet?.lifetimeSpend ?? 0)}
             </div>
@@ -703,7 +756,11 @@ function WalletTab({ customer, slug }) {
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              className="flex-1 border-0"
+              style={{
+                background: primary,
+                color: onBrand,
+              }}
               onClick={submitTopup}
               disabled={submitting}
             >
@@ -716,7 +773,11 @@ function WalletTab({ customer, slug }) {
         </Card>
       ) : (
         <Button
-          className="w-full bg-gradient-to-r from-orange-500 to-rose-500"
+          className="w-full border-0"
+          style={{
+            background: primary,
+            color: onBrand,
+          }}
           onClick={() => setShowTopup(true)}
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -777,10 +838,38 @@ function WalletTab({ customer, slug }) {
    PROFILE TAB
 ========================================================= */
 
-function ProfileTab({ customer, onSaved }) {
+function ProfileTab({ customer, onSaved, onLogout, onBack, backLabel }) {
+  const { primary } = useTenantTheme();
+
   const [name, setName] = useState(customer.name || "");
   const [email, setEmail] = useState(customer.email || "");
   const [saving, setSaving] = useState(false);
+
+  /*
+   * Signing out drops the session token from localStorage, which cannot be
+   * undone and drops the customer back to the login view. On a phone the
+   * button sits within thumb reach of the new bottom bar, so a single stray
+   * tap should not do it -- first tap arms, second tap within the window
+   * commits, and the timer disarms on its own.
+   */
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
+
+  useEffect(() => {
+    if (!confirmingLogout) return undefined;
+
+    const timer = setTimeout(() => setConfirmingLogout(false), 4000);
+
+    return () => clearTimeout(timer);
+  }, [confirmingLogout]);
+
+  const handleLogout = () => {
+    if (!confirmingLogout) {
+      setConfirmingLogout(true);
+      return;
+    }
+
+    onLogout();
+  };
 
   const save = async () => {
     setSaving(true);
@@ -813,7 +902,22 @@ function ProfileTab({ customer, onSaved }) {
   };
 
   return (
-    <Card className="space-y-4 p-5">
+    <>
+      {/*
+        Profile has no button in the tab strip or the bottom bar any more, so
+        it needs its own way out. The header avatar also toggles back, but
+        relying on that alone would leave the view looking like a dead end.
+      */}
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to {backLabel || "account"}
+      </button>
+
+      <Card className="space-y-4 p-5">
       <div className="space-y-2">
         <Label htmlFor="profile-name">Name</Label>
         <Input
@@ -844,7 +948,11 @@ function ProfileTab({ customer, onSaved }) {
       </div>
 
       <Button
-        className="w-full bg-gradient-to-r from-orange-500 to-rose-500"
+        className="w-full border-0"
+        style={{
+          background: primary,
+          color: getReadableColor(primary),
+        }}
         onClick={save}
         disabled={saving}
       >
@@ -855,7 +963,27 @@ function ProfileTab({ customer, onSaved }) {
         )}
         Save changes
       </Button>
-    </Card>
+
+      {/* Sign out lives here rather than in the sticky header so every
+          destructive account action sits in one place. */}
+      <div className="border-t pt-4">
+        <Button
+          variant="outline"
+          className={`w-full ${confirmingLogout ? "border-red-300 text-red-700" : ""}`}
+          onClick={handleLogout}
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          {confirmingLogout ? "Tap again to sign out" : "Sign out"}
+        </Button>
+
+        {confirmingLogout && (
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            This clears your saved details on this device.
+          </p>
+        )}
+      </div>
+      </Card>
+    </>
   );
 }
 
@@ -1040,6 +1168,8 @@ const memberLabel = (name, phone) => {
 };
 
 function MembershipTab({ slug }) {
+  const { primary } = useTenantTheme();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -1104,7 +1234,11 @@ function MembershipTab({ slug }) {
         <Link href={getTenantUrl(slug, "/membership")}>
           <Button
             size="sm"
-            className="mt-4 bg-gradient-to-r from-orange-500 to-rose-500"
+            className="mt-4 border-0"
+            style={{
+              background: primary,
+              color: getReadableColor(primary),
+            }}
           >
             Browse plans
           </Button>
@@ -1394,6 +1528,10 @@ const REFERRAL_STATUS_LABELS = {
 };
 
 function ReferralsTab({ slug }) {
+  const { primary } = useTenantTheme();
+
+  const onBrand = getReadableColor(primary);
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   /* Guards a double-tap on Share. Two taps would mint the code twice and
@@ -1566,8 +1704,14 @@ function ReferralsTab({ slug }) {
       )}
 
       {/* SHARE CARD */}
-      <Card className="bg-gradient-to-br from-orange-500 to-rose-500 p-5 text-white">
-        <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-white/80">
+      <Card
+        className="border-0 p-5"
+        style={{
+          background: primary,
+          color: onBrand,
+        }}
+      >
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wide opacity-80">
           <Gift className="h-4 w-4" />
           Your referral code
         </div>
@@ -1582,7 +1726,14 @@ function ReferralsTab({ slug }) {
               type="button"
               onClick={copyCode}
               aria-label="Copy referral code"
-              className="rounded-lg bg-white/20 p-2 transition hover:bg-white/30"
+              className="rounded-lg p-2 transition"
+              style={{ background: tintOver(onBrand, 0.2) }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = tintOver(onBrand, 0.3);
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = tintOver(onBrand, 0.2);
+              }}
             >
               <Copy className="h-4 w-4" />
             </button>
@@ -1590,7 +1741,7 @@ function ReferralsTab({ slug }) {
         </div>
 
         {data.program?.referrerRewardAmount > 0 && (
-          <p className="mt-3 text-sm text-white/90">
+          <p className="mt-3 text-sm opacity-90">
             You earn{" "}
             <span className="font-bold">
               {inr(data.program.referrerRewardAmount)}
@@ -1601,7 +1752,7 @@ function ReferralsTab({ slug }) {
         )}
 
         {data.program?.referredRewardAmount > 0 && (
-          <p className="mt-1 text-xs text-white/80">
+          <p className="mt-1 text-xs opacity-80">
             They get {inr(data.program.referredRewardAmount)} in their wallet
             straight away.
           </p>
@@ -1710,9 +1861,19 @@ function ReferralsTab({ slug }) {
 export default function CustomerAccountPage() {
   const { slug } = useParams();
 
+  const { primary, tint } = useTenantTheme();
+
   const [bootstrapped, setBootstrapped] = useState(false);
   const [customer, setCustomer] = useState(null);
   const [tab, setTab] = useState("orders");
+
+  /*
+   * Profile has no button in the tab strip, so opening it from the header
+   * has to remember where the customer came from -- otherwise leaving the
+   * profile view would dump them back on Orders no matter which of the four
+   * tabs they had actually been reading.
+   */
+  const [returnTab, setReturnTab] = useState("orders");
 
   useEffect(() => {
     const stored = getStoredCustomer(slug);
@@ -1731,7 +1892,7 @@ export default function CustomerAccountPage() {
 
     const requested = new URLSearchParams(window.location.search).get("tab");
 
-    if (requested && ACCOUNT_TABS.some((t) => t.key === requested)) {
+    if (requested && VALID_TAB_KEYS.includes(requested)) {
       setTab(requested);
     }
   }, [bootstrapped]);
@@ -1776,9 +1937,33 @@ export default function CustomerAccountPage() {
     toast.success("Logged out");
   };
 
+  /* Moving between the four browsable tabs also records where to go back to. */
+  const goToTab = (key) => {
+    setReturnTab(key);
+    setTab(key);
+  };
+
+  /*
+   * The header avatar doubles as the Profile entry point and its way back
+   * out: tapping it while already in the profile view returns to the last
+   * browsable tab.
+   */
+  const toggleProfile = () => {
+    if (tab === PROFILE_TAB_KEY) {
+      setTab(returnTab);
+      return;
+    }
+
+    setReturnTab(tab);
+    setTab(PROFILE_TAB_KEY);
+  };
+
   if (!bootstrapped) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-neutral-50">
+      <main
+        className="flex min-h-screen items-center justify-center"
+        style={{ background: tint }}
+      >
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </main>
     );
@@ -1786,28 +1971,102 @@ export default function CustomerAccountPage() {
 
   const activeCustomer = customer ? { ...customer, _slug: slug } : null;
 
+  /*
+   * First letter of the customer's name for the header avatar. Customers
+   * have no photo to show, and the name is optional until they fill in their
+   * profile -- hence the icon fallback.
+   */
+  const initial = (activeCustomer?.name || "").trim().charAt(0).toUpperCase();
+
+  const profileActive = tab === PROFILE_TAB_KEY;
+
+  /*
+   * Active state for the header avatar is drawn with box-shadow rather than
+   * a `ring-2` utility plus --tw-ring-* overrides: the brand colour is only
+   * known at runtime, and spelling the ring out keeps it independent of how
+   * Tailwind happens to define those custom properties.
+   */
+  /*
+   * The avatar always fills with the brand colour and always takes its
+   * foreground from getReadableColor, in both states -- a pale brand on a
+   * pale tint left the letter invisible. The active Profile view is signalled
+   * by the ring alone, so the fill never has to change.
+   *
+   * The ring is drawn with box-shadow rather than a `ring-2` utility plus
+   * --tw-ring-* overrides: the brand colour is only known at runtime, and
+   * spelling the shadow out keeps it independent of how Tailwind happens to
+   * define those custom properties.
+   */
+  const avatarStyle = {
+    background: primary,
+    color: getReadableColor(primary),
+    ...(profileActive
+      ? { boxShadow: `0 0 0 2px #ffffff, 0 0 0 4px ${primary}` }
+      : {}),
+  };
+
   return (
-    <main className="min-h-screen bg-neutral-50 pb-10">
+    <main
+      className="min-h-screen pb-28 md:pb-10"
+      style={{ background: tint }}
+    >
       {/* HEADER */}
+      {/*
+        Fixed identity bar: the same back link, name and avatar on every
+        tab. Only the panel below changes, so the customer's name and the
+        way into their profile never scroll away or move between tabs.
+      */}
       <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-md items-center justify-between px-4">
+        <div className="mx-auto flex min-h-16 max-w-md items-center gap-3 px-4 py-2">
           <Link
             href={getTenantUrl(slug, "")}
-            className="flex items-center gap-2 text-sm font-bold"
+            aria-label="Back to store"
+            className="shrink-0"
           >
             <ArrowLeft className="h-5 w-5" />
-            Back to store
           </Link>
 
-          {customer && (
-            <button
-              type="button"
-              onClick={logout}
-              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Logout
-            </button>
+          {customer ? (
+            <>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-bold">
+                  {activeCustomer.name || "Your account"}
+                </div>
+
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="truncate">+91 {activeCustomer.phone}</span>
+
+                  {activeCustomer.tierName ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      <Crown className="h-3 w-3" />
+                      {activeCustomer.tierName}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Customers have no uploaded photo -- the customers table has
+                  no image column -- so the avatar is the first letter of
+                  their name, falling back to the generic icon. */}
+              <button
+                type="button"
+                onClick={toggleProfile}
+                aria-label={profileActive ? "Back to account" : "Profile and settings"}
+                aria-current={profileActive ? "page" : undefined}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold transition hover:opacity-90"
+                style={avatarStyle}
+              >
+                {initial ? (
+                  initial
+                ) : (
+                  <UserRound className="h-5 w-5" aria-hidden="true" />
+                )}
+              </button>
+            </>
+          ) : (
+            <div className="min-w-0 flex-1 truncate text-sm font-bold">
+              Sign in
+            </div>
           )}
         </div>
       </header>
@@ -1817,45 +2076,34 @@ export default function CustomerAccountPage() {
           <LoginView slug={slug} onLoggedIn={(c) => setCustomer({ ...c, _slug: slug })} />
         ) : (
           <>
-            {/* GREETING */}
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-white">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <div className="min-w-0">
-                <div className="truncate text-lg font-bold">
-                  Hi{activeCustomer.name ? `, ${activeCustomer.name}` : ""} 👋
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  +91 {activeCustomer.phone}
-                  {activeCustomer.tierName ? (
-                    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                      <Crown className="h-3 w-3" />
-                      {activeCustomer.tierName}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
             {/* TABS */}
             {/*
-              Five labels, two of them long ("Membership", "Referrals").
-              The strip scrolls horizontally and the labels no longer
-              shrink, so nothing truncates to an unreadable stub on a
-              narrow phone — the tab strip scrolls instead.
+              Desktop keeps the original scrolling pill strip -- "Membership"
+              and "Referrals" are long enough that they would otherwise
+              truncate on a narrow window.
+
+              Phones get the same four entries as a fixed bottom bar instead,
+              which is where a thumb expects tab navigation to live. The two
+              are separated by CSS rather than a width check in JS: a
+              matchMedia-driven render would paint the strip first and then
+              swap after hydration, flashing the wrong navigation. Only the
+              four buttons are duplicated; the panels below are shared.
             */}
-            <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm">
+            <div className="mb-4 hidden gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm md:flex">
               {ACCOUNT_TABS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setTab(key)}
+                  onClick={() => goToTab(key)}
+                  aria-current={tab === key ? "page" : undefined}
                   className={`flex shrink-0 items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                    tab === key
-                      ? "bg-neutral-900 text-white"
-                      : "text-muted-foreground hover:text-foreground"
+                    tab === key ? "" : "text-muted-foreground hover:text-foreground"
                   }`}
+                  style={
+                    tab === key
+                      ? { background: primary, color: getReadableColor(primary) }
+                      : undefined
+                  }
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>{label}</span>
@@ -1867,12 +2115,64 @@ export default function CustomerAccountPage() {
             {tab === "wallet" && <WalletTab customer={activeCustomer} slug={slug} />}
             {tab === "membership" && <MembershipTab slug={slug} />}
             {tab === "referrals" && <ReferralsTab slug={slug} />}
-            {tab === "profile" && (
-              <ProfileTab customer={activeCustomer} onSaved={setCustomer} />
+            {tab === PROFILE_TAB_KEY && (
+              <ProfileTab
+                customer={activeCustomer}
+                onSaved={setCustomer}
+                onLogout={logout}
+                onBack={toggleProfile}
+                backLabel={ACCOUNT_TABS.find((t) => t.key === returnTab)?.label}
+              />
             )}
           </>
         )}
       </div>
+
+      {/* MOBILE BOTTOM BAR */}
+      {customer && (
+        <nav
+          aria-label="Account sections"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-neutral-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        >
+          <div className="grid grid-cols-4">
+            {ACCOUNT_TABS.map(({ key, label, icon: Icon }) => {
+              const isActive = tab === key;
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => goToTab(key)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`flex flex-col items-center gap-1 py-2 text-[10px] font-semibold transition ${
+                    isActive ? "" : "text-muted-foreground"
+                  }`}
+                  /*
+                    Active fills with the brand colour and takes its
+                    foreground from getReadableColor. Tinting the label with
+                    raw `primary` instead left it invisible on the white bar
+                    whenever a store picked a pale brand colour.
+                  */
+                  style={
+                    isActive
+                      ? {
+                          background: primary,
+                          color: getReadableColor(primary),
+                          borderRadius: "0.75rem",
+                          margin: "0.25rem",
+                          padding: "0.5rem 0",
+                        }
+                      : undefined
+                  }
+                >
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <span className="leading-none">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </main>
   );
 }
