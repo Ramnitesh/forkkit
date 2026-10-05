@@ -1212,6 +1212,7 @@ export default function BusinessOrders() {
   // ============================================================
 
   const [draftItems, setDraftItems] = useState([]);
+  const [draftDeliveryFee, setDraftDeliveryFee] = useState(undefined);
   const [draftStatus, setDraftStatus] = useState("");
   const [draftPaymentType, setDraftPaymentType] = useState("");
   const [draftPaymentAmount, setDraftPaymentAmount] = useState(0);
@@ -1463,6 +1464,7 @@ export default function BusinessOrders() {
         ? selectedOrder.items.map((item) => ({ ...item }))
         : [],
     );
+    setDraftDeliveryFee(selectedOrder.deliveryFee);
     setDraftStatus(selectedOrder.status || "pending");
     setDraftPaymentType(selectedOrder.paymentType || "");
     setDraftPaymentAmount(Number(selectedOrder.paymentAmount || 0));
@@ -2990,20 +2992,34 @@ export default function BusinessOrders() {
    * every consumer below free of null checks it does not need.
    */
 
-  const draftSubtotal =
-    draftItems.length > 0
-      ? draftItems.reduce(
-          (sum, item) =>
-            sum + (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
-          0,
-        )
-      : Number(selectedOrder?.subtotal || 0);
+  /*
+   * `draftsSeededFor` is what distinguishes "the drafts for this record have
+   * not landed yet" from "the owner has emptied the draft".
+   *
+   * The fallback to the stored subtotal is only correct in the first case. It
+   * used to hang off `draftItems.length`, which cannot tell the two apart —
+   * so removing the last line left the bill quoting the backend's saved
+   * subtotal, and "Amount to be paid" carried on showing money for an order
+   * with nothing on it. The one-render gap between `selectedOrder` landing and
+   * the seed effect publishing is the only window the fallback is for.
+   */
+  const draftsPending = Boolean(
+    selectedOrder && draftsSeededFor !== String(selectedOrder.id),
+  );
+
+  const draftSubtotal = draftsPending
+    ? Number(selectedOrder?.subtotal || 0)
+    : draftItems.reduce(
+        (sum, item) =>
+          sum + (Number(item.unitPrice) || 0) * (Number(item.qty) || 1),
+        0,
+      );
 
   const showDeliveryFee = supportsDelivery(tenantTemplate);
 
   const draftTotal =
     draftSubtotal +
-    (showDeliveryFee ? Number(selectedOrder?.deliveryFee || 0) : 0);
+    (showDeliveryFee ? Number(draftDeliveryFee !== undefined ? draftDeliveryFee : selectedOrder?.deliveryFee || 0) : 0);
 
   // Ignore a preview that belongs to a different record.
   const activePreview =
@@ -3011,9 +3027,17 @@ export default function BusinessOrders() {
       ? discountPreview
       : null;
 
+  /*
+   * A discount is a reduction on eligible lines, so an empty draft cannot
+   * carry one. Without this the stored discount stayed on screen after the
+   * last line was removed and discounted "Final amount payable" below it —
+   * both figures then describing an order that no longer exists.
+   */
   const membershipDiscount =
     activePreview?.membershipDiscount ??
-    Number(selectedOrder?.membershipDiscount || 0);
+    (draftsPending || draftItems.length === 0
+      ? 0
+      : Number(selectedOrder?.membershipDiscount || 0));
 
   /*
    * The membership discount and the membership wallet are SEPARATE, and
@@ -3658,12 +3682,59 @@ export default function BusinessOrders() {
      * Whether that link has actually landed on the record.
      *
      * The figures above can be live ahead of the save — they are read-only.
-     * The draw cannot be: moveOrderWallet debits the record's STORED
+     * The draw cannot: `moveOrderWallet` debits the record's STORED
      * customerId and refuses with "Link a customer to this record before
-     * moving wallet balance", so an unsaved link has to hold the button
-     * rather than promise a debit against the wrong customer.
+     * moving wallet balance".
+     *
+     * That used to be answered by REFUSING the press — `canPay` carried this,
+     * so an unsaved link produced no live control and a note telling the owner
+     * to go and save. Which is a worse answer than it looks: the save is
+     * already inside the press, because picking a different pot saves the
+     * record on the way to the dialog. Changing the customer is the same kind
+     * of unsaved edit, so refusing here made the owner do in two steps what
+     * the button could do in one, and made it read as though paying from a
+     * newly picked customer were somehow not allowed yet.
+     *
+     * So this no longer blocks anything. It selects between two labels and
+     * two dialogs — see `payNeedsSave` — and the ordering that makes it safe
+     * is: save, then draw. `moveOrderWallet` re-reads the row it is debiting,
+     * so by the time it runs the link is committed.
      */
     const linkSaved = paymentCustomerId === (selectedOrder.customerId || null);
+
+    const linkPending = !linkSaved;
+
+    /*
+     * What to say about an unsaved link, in one place.
+     *
+     * Stated on the row as well as in the panels, because the panels only
+     * render once the pot is the CHOSEN one — a record still set to Cash/UPI
+     * showed nothing at all, so the owner could not tell an unsaved link from
+     * a row that had simply stopped working.
+     *
+     * Phrased as what the press WILL do rather than as an instruction to go
+     * and save separately, which is the whole point of the change above.
+     * Split around the name so the customer keeps the emphasis that marks out
+     * whose balance is about to be debited.
+     */
+    const linkPendingName = String(
+      draftCustomer.name || "this customer",
+    ).trim();
+
+    const linkPendingTail = {
+      membership: "their membership credit.",
+      wallet: "their wallet.",
+    };
+
+    const LinkPendingNote = ({ pot }) => (
+      <>
+        Paying here saves the record first, linking{" "}
+        <span className="font-semibold text-foreground">
+          {linkPendingName}
+        </span>{" "}
+        before taking from {linkPendingTail[pot]}
+      </>
+    );
 
     /*
      * The bill AS STORED — the figure the server's cap is measured against.
@@ -3716,7 +3787,7 @@ export default function BusinessOrders() {
      * record's STORED customerId, so an unsaved link must hold the button
      * rather than move the previously linked customer's money.
      */
-    const membershipWillPay = Math.min(amountDue, membershipSpendable);
+    const membershipWillPay = Math.min(Math.max(0, draftTotal - membershipDiscount - walletPaid), membershipSpendable);
 
     /*
      * The general wallet's take, computed as the server computes it.
@@ -3758,6 +3829,23 @@ export default function BusinessOrders() {
      * save and take the money.
      */
     const methodPickUnsaved = chosenSource !== paymentSource;
+
+    /*
+     * Whether a press of a take button has to write the record before it moves
+     * money. Two independent unsaved edits can require it, and they are the
+     * same kind of thing — a draft change on screen that the row does not yet
+     * carry:
+     *
+     *   the pot          picking a different method
+     *   the customer     picking a different person to pay from
+     *
+     * The pot case already saved on the way to the dialog. The customer case
+     * refused instead, which turned one press into two for no safety gained:
+     * `moveOrderWallet` re-reads the row it debits, so saving first is exactly
+     * as safe as making the owner do it, and the dialog that follows is the
+     * confirmation the two-step version was reaching for anyway.
+     */
+    const payNeedsSave = methodPickUnsaved || linkPending;
 
     const switchingFromMembership =
       chosenSource === "wallet" &&
@@ -3807,7 +3895,13 @@ export default function BusinessOrders() {
             : null,
         figure: `${inr(membershipSpendable)} credit`,
         willPay: membershipWillPay,
-        canPay: linkSaved && !recordFixed && membershipWillPay > 0,
+        canPay: !recordFixed && membershipWillPay > 0,
+        /*
+         * An unsaved link is no longer a block — the press saves first. Kept
+         * only so the row can say so, because a button that quietly does more
+         * than its label claims is its own kind of surprise.
+         */
+        linkPending,
         note: lapsedMembershipNote,
         /*
          * What choosing this method does to the BILL, as opposed to to the
@@ -3838,8 +3932,8 @@ export default function BusinessOrders() {
             : "Wallet is not enabled for your plan",
         figure: `${inr(walletBalance ?? 0)} balance`,
         willPay: walletWillPay,
+        linkPending,
         canPay:
-          linkSaved &&
           !recordFixed &&
           (methodPickUnsaved && paymentSource === "membership"
             ? undiscountedDue > 0 && Math.max(0, Number(walletBalance ?? 0)) > 0
@@ -5046,7 +5140,7 @@ export default function BusinessOrders() {
                 {showDeliveryFee && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">Delivery fee</span>
-                    <span className="tabular-nums">{inr(o.deliveryFee)}</span>
+                    <span className="tabular-nums">{inr(draftDeliveryFee !== undefined ? draftDeliveryFee : selectedOrder?.deliveryFee || 0)}</span>
                   </div>
                 )}
 
@@ -5312,6 +5406,28 @@ export default function BusinessOrders() {
                         </p>
                       )}
 
+                      {/*
+                        * Blocked for a reason other than the pot missing.
+                        *
+                        * Separate from `reason` above because that one is gated
+                        * on `!method.available`, and an unsaved link hits the
+                        * opposite case: the row IS available, shows a real
+                        * balance, and is drawn with live-looking figures. Its
+                        * only tell was the missing button, which reads as a
+                        * broken control rather than a pending save.
+                        *
+                        * Suppressed once the pot is chosen, because the panel
+                        * underneath then says it with the button it belongs to —
+                        * two copies of one sentence stacked on each other is
+                        * noise, and the panel's is the one positioned to
+                        * explain what to press.
+                        */}
+                      {!isChosen && method.linkPending && (
+                        <p className="mt-1 pl-5 text-[10px] leading-snug text-muted-foreground">
+                          <LinkPendingNote pot={method.value} />
+                        </p>
+                      )}
+
                       {method.note && (
                         <p className="mt-1 pl-5 text-[10px] leading-snug text-amber-700">
                           {method.note}
@@ -5335,8 +5451,25 @@ export default function BusinessOrders() {
                             <Button
                               type="button"
                               size="sm"
-                              disabled={walletBusy || !method.canPay}
-                              onClick={() =>
+                              disabled={walletBusy || orderSaving || !method.canPay}
+                              onClick={async () => {
+                                /*
+                                 * Save first, then ask.
+                                 *
+                                 * The draw debits the record's STORED
+                                 * customerId, so an unsaved link has to be
+                                 * committed before `moveOrderWallet` runs. Doing
+                                 * it here rather than refusing the press keeps
+                                 * this one action, and the dialog below is still
+                                 * the confirmation — it just happens after the
+                                 * save instead of instead of it.
+                                 */
+                                if (payNeedsSave) {
+                                  const saved = await saveOrderChanges();
+
+                                  if (!saved) return;
+                                }
+
                                 askWalletMove({
                                   title: "Pay from membership credit?",
                                   message: (
@@ -5349,23 +5482,34 @@ export default function BusinessOrders() {
                                       credit to settle this record? This moves
                                       real money and is recorded on the
                                       record&apos;s ledger.
+                                      {linkPending && (
+                                        <>
+                                          {" "}
+                                          The record will be linked to{" "}
+                                          <span className="font-semibold text-foreground">
+                                            {linkPendingName}
+                                          </span>
+                                          .
+                                        </>
+                                      )}
                                     </>
                                   ),
                                   confirmText: "Pay it",
                                   type: "debit",
                                   amount: method.willPay,
                                   pot: "membership",
-                                })
-                              }
+                                });
+                              }}
                               className="h-8 w-full justify-between px-2 text-xs"
                             >
                               <span className="flex items-center gap-1.5">
-                                {walletBusy ? (
+                                {walletBusy || orderSaving ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 ) : (
                                   <Crown className="h-3.5 w-3.5" />
                                 )}
-                                Pay {inr(method.willPay)} from credit
+                                {payNeedsSave ? "Save & pay" : "Pay"}{" "}
+                                {inr(method.willPay)} from credit
                               </span>
                             </Button>
 
@@ -5432,17 +5576,20 @@ export default function BusinessOrders() {
                             */}
                             {!linkSaved && (
                               <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                                Save the record to link{" "}
-                                <span className="font-semibold text-foreground">
-                                  {String(
-                                    draftCustomer.name || "this customer",
-                                  ).trim()}
-                                </span>{" "}
-                                before taking their credit.
+                                <LinkPendingNote pot="membership" />
                               </p>
                             )}
 
-                            {linkSaved && !method.canPay && (
+                            {/*
+                               Was `linkSaved && !method.canPay`, which was
+                               correct only while `canPay` itself carried
+                               `linkSaved`. Now that an unsaved link does not
+                               block the take, keeping the guard would leave a
+                               genuinely blocked row with neither note — the
+                               link note is suppressed by its own condition and
+                               this one by this.
+                             */}
+                            {!method.canPay && (
                               <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                                 {recordFixed
                                   ? "This record is settled. Reset it to change how it was paid."
@@ -5519,7 +5666,6 @@ export default function BusinessOrders() {
                             */}
                             {isChosen &&
                               method.canPay &&
-                              linkSaved &&
                               !recordFixed && (
                                 <Button
                                   type="button"
@@ -5551,7 +5697,7 @@ export default function BusinessOrders() {
                                       return;
                                     }
 
-                                    if (methodPickUnsaved) {
+                                    if (payNeedsSave) {
                                       const saved = await saveOrderChanges();
                                       if (!saved) return;
                                     }
@@ -5581,6 +5727,27 @@ export default function BusinessOrders() {
                                               The membership discount is removed
                                               because you switched this record
                                               to the customer wallet.
+                                            </>
+                                          )}
+                                          {/*
+                                            * Naming the customer whose balance is
+                                            * about to be debited. The save above
+                                            * has already linked them by the time
+                                            * this is read, so this is a statement
+                                            * of fact rather than a warning — but
+                                            * it is the last point at which the
+                                            * owner can see that the person they
+                                            * picked a moment ago is the person
+                                            * about to be charged.
+                                            */}
+                                          {linkPending && (
+                                            <>
+                                              {" "}
+                                              This record will be linked to{" "}
+                                              <span className="font-semibold text-foreground">
+                                                {linkPendingName}
+                                              </span>
+                                              .
                                             </>
                                           )}
                                         </>
@@ -5614,13 +5781,22 @@ export default function BusinessOrders() {
                                     ) : (
                                       <Wallet className="h-3.5 w-3.5" />
                                     )}
-                                    {methodPickUnsaved
+                                    {/*
+                                      * The label names the work the press is
+                                      * about to do, because it now does the
+                                      * save too. "Pay" over a button that also
+                                      * commits a customer link would be
+                                      * understating it — and the one case where
+                                      * that matters is the case where the owner
+                                      * just changed who they were taking from.
+                                      */}
+                                    {payNeedsSave
                                       ? selectedMethodAmount >=
                                         (switchingFromMembership
                                           ? undiscountedDue
                                           : selectedMethodPayable)
-                                        ? "Save method & settle"
-                                        : "Save method & pay"
+                                        ? "Save & settle"
+                                        : "Save & pay"
                                       : selectedMethodAmount >=
                                           selectedMethodPayable
                                         ? "Settle"
@@ -5632,17 +5808,18 @@ export default function BusinessOrders() {
 
                             {!linkSaved && (
                               <p className="mb-1 text-[10px] leading-snug text-muted-foreground">
-                                Save the record to link{" "}
-                                <span className="font-semibold text-foreground">
-                                  {String(
-                                    draftCustomer.name || "this customer",
-                                  ).trim()}
-                                </span>{" "}
-                                before taking from their wallet.
+                                <LinkPendingNote pot="wallet" />
                               </p>
                             )}
 
-                            {!method.canPay && linkSaved && (
+                            {/*
+                               Same reason as the membership panel: this was
+                               `linkSaved &&`, which only made sense while
+                               `canPay` carried `linkSaved`. Left as it was, a
+                               blocked take on an unsaved link would show
+                               neither note.
+                             */}
+                            {!method.canPay && (
                               /*
                                * Suppressed while the combined panel is showing:
                                * it explains the same disabled button, and says

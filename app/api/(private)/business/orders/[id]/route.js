@@ -345,10 +345,30 @@ export async function PATCH(request, { params }) {
   const storedPhone = String(beforeSnapshot.customer?.phone ?? "").trim();
   const requestedPhone = incomingPhone || storedPhone;
 
+  /*
+   * A CHANGED phone is a re-link, and it has to be resolved up here for the
+   * same reason the unlinked case is.
+   *
+   * The guard used to read `!effectiveCustomerId` alone, so the lookup only
+   * ever ran for a record carrying no customer at all. Switching a record from
+   * a non-member to a member therefore priced the membership against the
+   * customer the record was LEAVING: both the preview and the save answered
+   * `membershipDiscount: 0`, and the screen said exactly that — "the discount
+   * on this bill comes out at zero" — on a bill that did carry one. The
+   * relink further down did still happen, but only after the discount had
+   * already been decided, so a save put the member on the record and left the
+   * benefit unpriced.
+   *
+   * `ensureCustomerRecord` is find-or-create by phone, so this stays
+   * idempotent and cannot duplicate a directory entry.
+   */
+  const customerRelinking =
+    Boolean(incomingPhone) && incomingPhone !== storedPhone;
+
   let effectiveCustomerId = beforeSnapshot.customerId || null;
   let newlyLinkedCustomerId = null;
 
-  if (!effectiveCustomerId && requestedPhone) {
+  if (requestedPhone && (!effectiveCustomerId || customerRelinking)) {
     newlyLinkedCustomerId = await ensureCustomerRecord({
       tenantId: user.tenantId,
       phone: requestedPhone,
@@ -357,7 +377,7 @@ export async function PATCH(request, { params }) {
       source: "walkin",
     });
 
-    effectiveCustomerId = newlyLinkedCustomerId || null;
+    effectiveCustomerId = newlyLinkedCustomerId || effectiveCustomerId;
   }
 
   /* -------------------------------------------------------
@@ -368,6 +388,13 @@ export async function PATCH(request, { params }) {
      the next save. Deliberately placed before any write: the preview
      runs the same recompute as the real edit below and returns early
      without persisting a thing.
+
+     One thing does reach the database ahead of it — the find-or-create
+     above, when the owner has picked a customer this record was not on.
+     That row is what the save is about to create anyway, so a preview
+     arriving first changes nothing but the order of two identical
+     writes. Worth stating rather than leaving to be rediscovered as
+     "the preview is not read-only after all".
   ------------------------------------------------------- */
 
   if (body.preview === true) {
