@@ -22,6 +22,8 @@ import {
   Gift,
   Copy,
   Share2,
+  Receipt,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -1123,6 +1125,44 @@ function OrdersTab({ slug }) {
                 </div>
               </div>
             </div>
+
+            {/*
+              * The invoice for this order, once one exists.
+              *
+              * Issued automatically the moment the order is completed, so this
+              * is the row a customer comes back to when they want a receipt —
+              * and there was nowhere to get one. The page itself has always
+              * existed at /t/[slug]/invoice/[id] and already authorizes the
+              * logged-in owner, but nothing in the account ever linked to it,
+              * so the only way to read an invoice was for the business to send
+              * the WhatsApp link.
+              *
+              * No `key` in the URL. The invoice route accepts the share key
+              * because a business needs to reach someone with no account at
+              * all; a customer standing in their own account already holds a
+              * token that proves ownership, which is the stronger of the two
+              * paths and does not put a shareable secret in a page URL.
+              *
+              * Voided invoices are deliberately not linked. A cancelled order
+              * keeps its invoice row for the business's audit trail, but
+              * handing the customer a document stamped CANCELLED reads as a
+              * charge they still owe.
+              */}
+            {order.invoiceId && order.invoiceStatus === "issued" && (
+              <Link
+                href={getTenantUrl(slug, `/invoice/${order.invoiceId}`)}
+                className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-xs font-medium text-primary hover:underline"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Receipt className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {order.invoiceNumber || "Invoice"}
+                  </span>
+                </span>
+
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+              </Link>
+            )}
           </Card>
         );
       })}

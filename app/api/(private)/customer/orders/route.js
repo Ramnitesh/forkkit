@@ -3,6 +3,22 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 
+/*
+ * An order gets exactly one invoice (unique index on invoices."orderId"),
+ * created automatically when the order is completed. Joined in as a LATERAL
+ * so a completed order can offer a direct link to its invoice — the same
+ * join the business order list uses, for the same reason.
+ */
+const INVOICE_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT i.id, i.number, i.status
+    FROM invoices i
+    WHERE i."orderId" = orders.id
+      AND i."tenantId" = orders."tenantId"
+    LIMIT 1
+  ) inv ON TRUE
+`;
+
 /**
  * GET /api/customer/orders
  *
@@ -56,14 +72,17 @@ export async function GET(request) {
           "paymentType",
           "paymentStatus",
           "scheduledAt",
-          "createdAt"
+          "createdAt",
+          inv.id AS "invoiceId",
+          inv.number AS "invoiceNumber",
+          inv.status AS "invoiceStatus"
         FROM orders
         WHERE "tenantId" = $1
           AND ("customerId" = $2 OR ("customerId" IS NULL AND customer->>'phone' = $3))
           ${statusClause}
         ORDER BY "createdAt" DESC
         LIMIT ${limit}
-      `,
+      ` + INVOICE_JOIN,
       params,
     );
 
