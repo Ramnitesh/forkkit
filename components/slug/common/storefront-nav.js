@@ -31,6 +31,15 @@ import { isServiceTemplate } from "@/lib/product-types";
  * store reached on the main domain (`/t/<slug>/cart`).
  */
 
+/*
+ * Window event the More sheet dispatches when a customer taps an account
+ * section. The sheet is global (mounted by the chrome), so it cannot call into
+ * the account page's state directly; the event lets the account page react
+ * when it is already mounted, while the accompanying navigation still handles
+ * arriving from any other page.
+ */
+export const ACCOUNT_TAB_EVENT = "storefront:account-tab";
+
 export function getStorefrontNav(slug, template) {
   const isService = isServiceTemplate(template);
   const hasOrders = !isService && supportsOrders(template);

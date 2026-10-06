@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
-import { ShoppingBag, Store } from "lucide-react";
+import { Menu, ShoppingBag, Store } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
@@ -11,45 +10,38 @@ import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 import StorefrontAccountButton from "./storefront-account-button";
-import { getActiveSection, getStorefrontNav } from "./storefront-nav";
 
 /**
  * The desktop storefront header.
  *
  * Desktop only (`md` and up); phones get the fixed avatar + bottom bar from
- * `StorefrontChrome` instead. Holds the store identity on the left, the
- * primary nav links in the middle and the cart + account controls on the
- * right, so the profile is always in the top-right corner as the brand
- * expects.
+ * `StorefrontChrome` instead.
+ *
+ * The header is deliberately minimal: the store identity and a menu button on
+ * the left, and the cart + profile on the right. The primary destinations and
+ * the account sections all live in the one right-hand menu sheet, opened from
+ * the menu button — the same sheet the mobile bottom bar opens — so the two
+ * breakpoints can never disagree about what the menu contains.
  *
  * `/order` and `/services` keep their own top bar on phones (back, store name,
  * booking CTA) but collapse it on desktop, where this header is the single
- * source of navigation — one sticky bar instead of two stacked ones.
+ * sticky bar.
  */
-export default function StorefrontHeader({ slug, store }) {
-  const pathname = usePathname();
-
-  const { primary, template } = useTenantTheme();
+export default function StorefrontHeader({ slug, store, onOpenMore }) {
+  const { primary } = useTenantTheme();
 
   const { items } = useCart();
-
-  const section = getActiveSection(pathname, slug);
 
   const totalItems = items.reduce(
     (sum, item) => sum + Number(item.qty || 0),
     0,
   );
 
-  /* Cart is the right-hand control, not a link in the middle. */
-  const links = getStorefrontNav(slug, template).filter(
-    (item) => item.key !== "cart",
-  );
-
   const name = store?.name || "Store";
 
   return (
     <header className="sticky top-0 z-[100] hidden border-b border-neutral-200 bg-white/95 backdrop-blur md:block">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-6">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-6">
         <Link
           href={getTenantUrl(slug, "")}
           className="flex shrink-0 items-center gap-2"
@@ -71,36 +63,19 @@ export default function StorefrontHeader({ slug, store }) {
             </span>
           )}
 
-          <span className="max-w-[10rem] truncate text-sm font-black">
+          <span className="max-w-[12rem] truncate text-sm font-black">
             {name}
           </span>
         </Link>
 
-        <nav className="flex items-center gap-1">
-          {links.map(({ key, label, href }) => {
-            const active = section === key;
-
-            return (
-              <Link
-                key={key}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                  active
-                    ? ""
-                    : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
-                }`}
-                style={
-                  active
-                    ? { background: primary, color: getReadableColor(primary) }
-                    : undefined
-                }
-              >
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
+        <button
+          type="button"
+          onClick={onOpenMore}
+          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+        >
+          <Menu className="h-4 w-4" />
+          Menu
+        </button>
 
         <div className="ml-auto flex items-center gap-2">
           <Link

@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -11,7 +9,6 @@ import { useCart } from "@/lib/cart-store";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
-import StorefrontMoreSheet from "./storefront-more-sheet";
 import { getActiveSection, getStorefrontNav } from "./storefront-nav";
 
 /**
@@ -19,21 +16,20 @@ import { getActiveSection, getStorefrontNav } from "./storefront-nav";
  *
  * One fixed, thumb-reachable bar shared by every storefront page, so a
  * customer can always move between the store's real destinations no matter
- * how deep a product or the cart took them. The fifth slot opens the More
- * sheet rather than a sixth destination, which keeps every target wide enough
- * to hit.
+ * how deep a product or the cart took them. The fifth slot opens the shared
+ * More sheet (owned by `StorefrontChrome` so the desktop header can open the
+ * same one) rather than a sixth destination, which keeps every target wide
+ * enough to hit.
  *
  * Capability-driven: a store with no bookings simply has one fewer tab, and
  * the grid is sized from the list rather than hardcoded to five columns.
  */
-export default function StorefrontBottomNav({ slug, store }) {
+export default function StorefrontBottomNav({ slug, onOpenMore }) {
   const pathname = usePathname();
 
   const { primary, template } = useTenantTheme();
 
   const { items } = useCart();
-
-  const [moreOpen, setMoreOpen] = useState(false);
 
   const section = getActiveSection(pathname, slug);
 
@@ -100,7 +96,7 @@ export default function StorefrontBottomNav({ slug, store }) {
 
           <button
             type="button"
-            onClick={() => setMoreOpen(true)}
+            onClick={onOpenMore}
             aria-label="More"
             className="flex flex-col items-center gap-1 py-2 text-[10px] font-semibold text-muted-foreground transition"
           >
@@ -109,13 +105,6 @@ export default function StorefrontBottomNav({ slug, store }) {
           </button>
         </div>
       </nav>
-
-      <StorefrontMoreSheet
-        slug={slug}
-        store={store}
-        open={moreOpen}
-        onOpenChange={setMoreOpen}
-      />
     </>
   );
 }

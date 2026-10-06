@@ -35,6 +35,7 @@ import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import { ACCOUNT_TAB_EVENT } from "@/components/slug/common/storefront-nav";
 import OrderSuccessBanner from "@/components/slug/common/order-success-banner";
 import {
   captureReferralCode,
@@ -1961,10 +1962,10 @@ export default function CustomerAccountPage() {
   const [successPayload, setSuccessPayload] = useState(null);
 
   /*
-   * Profile has no button in the tab strip, so opening it from the header
-   * has to remember where the customer came from -- otherwise leaving the
-   * profile view would dump them back on Orders no matter which of the four
-   * tabs they had actually been reading.
+   * Profile is opened from the menu sheet rather than a tab of its own, so
+   * entering it has to remember where the customer came from -- otherwise
+   * leaving the profile view would dump them back on Orders no matter which
+   * section they had actually been reading.
    */
   const [returnTab, setReturnTab] = useState("orders");
 
@@ -2005,6 +2006,32 @@ export default function CustomerAccountPage() {
       setTab(requested);
     }
   }, [bootstrapped, successPayload]);
+
+  /*
+   * The menu sheet is global: it navigates to `?tab=` for every section, but
+   * when the customer is already on this page a query-only change does not
+   * remount it, so the effect above never re-runs. The sheet therefore also
+   * dispatches this event, which lets the section switch in place. A return
+   * target is only recorded for the browsable sections, so Profile's back
+   * button still points at wherever the customer came from.
+   */
+  useEffect(() => {
+    const onAccountTab = (event) => {
+      const requested = event?.detail;
+
+      if (!requested || !VALID_TAB_KEYS.includes(requested)) return;
+
+      if (requested !== PROFILE_TAB_KEY) {
+        setReturnTab(requested);
+      }
+
+      setTab(requested);
+    };
+
+    window.addEventListener(ACCOUNT_TAB_EVENT, onAccountTab);
+
+    return () => window.removeEventListener(ACCOUNT_TAB_EVENT, onAccountTab);
+  }, []);
 
   /*
    * Refresh profile (wallet / points may have changed since last visit).
@@ -2057,22 +2084,9 @@ export default function CustomerAccountPage() {
   };
 
   /*
-   * Moving between the browsable tabs records where Back should return to.
-   * Profile is excluded: it is a destination, not a place to return *to*, and
-   * remembering it would make the panel's back button point at itself.
-   */
-  const goToTab = (key) => {
-    if (key !== PROFILE_TAB_KEY) {
-      setReturnTab(key);
-    }
-
-    setTab(key);
-  };
-
-  /*
-   * The header avatar doubles as the Profile entry point and its way back
-   * out: tapping it while already in the profile view returns to the last
-   * browsable tab.
+   * Leaving the profile view returns to whichever browsable section the
+   * customer was reading before opening it; the menu sheet records that
+   * return target when it dispatches the account-tab event.
    */
   const toggleProfile = () => {
     if (tab === PROFILE_TAB_KEY) {
@@ -2199,41 +2213,16 @@ export default function CustomerAccountPage() {
               />
             )}
 
-            {/* TABS */}
             {/*
-              One scrolling pill strip at every width. It used to be desktop
-              only, with the same four entries duplicated as a fixed bottom
-              bar on phones; the global storefront bottom bar now owns that
-              space, so the account sections live up here instead. Profile
-              joins the strip, which is how it stays reachable now that the
-              separate header avatar is gone.
+              The account sections are no longer listed here. They live in the
+              storefront menu sheet (the mobile "More" tab and the desktop
+              header's Menu button), which is the single place a customer
+              switches between them; the heading below just names the section
+              they are currently reading so the page still feels oriented.
             */}
-            <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm">
-              {ACCOUNT_TABS.map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => goToTab(key)}
-                  aria-current={tab === key ? "page" : undefined}
-                  className={`flex shrink-0 items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                    tab === key
-                      ? ""
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                  style={
-                    tab === key
-                      ? {
-                          background: primary,
-                          color: getReadableColor(primary),
-                        }
-                      : undefined
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
+            <h2 className="mb-3 text-sm font-bold">
+              {ACCOUNT_TABS.find((t) => t.key === tab)?.label || "Account"}
+            </h2>
 
             {/*
               A scroll anchor for the confirmation banner above. It is a

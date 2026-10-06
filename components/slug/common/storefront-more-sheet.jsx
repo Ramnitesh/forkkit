@@ -2,20 +2,7 @@
 
 import Link from "next/link";
 
-import {
-  Crown,
-  Gift,
-  LogIn,
-  MapPin,
-  MessageCircle,
-  Package,
-  Phone,
-  Share2,
-  UserRound,
-  Wallet,
-} from "lucide-react";
-
-import { toast } from "sonner";
+import { Crown, Gift, LogIn, Package, UserRound, Wallet } from "lucide-react";
 
 import {
   Sheet,
@@ -23,32 +10,37 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { getTenantOrigin, getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
+import { getStorefrontNav } from "./storefront-nav";
 import { useStorefrontSession } from "./storefront-session-provider";
 
 /*
- * Sections of the account screen, reached from the More sheet rather than
- * from the bottom bar itself. Orders/Wallet/Membership/Referrals are `?tab=`
- * deep links into the account page, which already knows how to honour them.
+ * The signed-in sections of the account screen. Profile is not repeated here;
+ * it owns the identity header at the top of the sheet and the sign-out control
+ * lives inside it.
  */
 const ACCOUNT_LINKS = [
   { key: "orders", label: "Your orders", icon: Package },
   { key: "wallet", label: "Wallet & points", icon: Wallet },
   { key: "membership", label: "Membership", icon: Crown },
   { key: "referrals", label: "Referrals", icon: Gift },
-  { key: "profile", label: "Profile & settings", icon: UserRound },
 ];
 
 /**
- * The "More" sheet behind the fifth slot of the mobile bottom bar.
+ * The storefront menu sheet.
  *
- * The account page still owns those sections; this is a shortcut into them
- * plus the handful of store actions a storefront accumulates in the footer
- * (call, WhatsApp, directions, share). Using a sheet rather than a separate
- * page is what keeps the bottom bar to five thumb-sized targets.
+ * Opened from the "More" tab in the mobile bottom bar and from the top-left
+ * menu button in the desktop header, so both breakpoints share one menu. It
+ * slides in from the right.
+ *
+ * The profile identity sits at the very top, followed by the signed-in account
+ * sections, then the store's own destinations (Home / Menu / Book / Cart). The
+ * account links deep-link with `?tab=`; while already on the account page the
+ * URL change alone would not remount the page, so they also dispatch
+ * `storefront:account-tab` for it to switch in place.
  */
 export default function StorefrontMoreSheet({
   slug,
@@ -56,139 +48,125 @@ export default function StorefrontMoreSheet({
   open,
   onOpenChange,
 }) {
-  const { primary } = useTenantTheme();
+  const { primary, template } = useTenantTheme();
 
   const { session } = useStorefrontSession();
 
-  const signedIn = Boolean(session?.customer);
+  const customer = session?.customer || null;
 
-  const name = store?.name || "Store";
+  const initial = (customer?.name || "").trim().charAt(0).toUpperCase();
 
-  const close = () => onOpenChange?.(false);
+  const nav = getStorefrontNav(slug, template);
 
-  /*
-   * Share leaves the app, so it needs the canonical origin rather than the
-   * relative path `getTenantUrl` returns on a tenant subdomain.
-   */
-  const shareStore = async () => {
-    const url = getTenantOrigin(slug, "/");
-
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: name, url });
-      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-        toast.success("Link copied");
-      }
-    } catch {
-      /* user dismissed the share sheet */
-    }
-
-    close();
-  };
-
-  const actions = [
-    store?.phone
-      ? {
-          key: "call",
-          label: "Call store",
-          icon: Phone,
-          href: `tel:+91-${store.phone}`,
-        }
-      : null,
-    store?.whatsappNumber
-      ? {
-          key: "whatsapp",
-          label: "WhatsApp",
-          icon: MessageCircle,
-          href: `https://wa.me/${store.whatsappNumber}`,
-        }
-      : null,
-    store?.address
-      ? {
-          key: "directions",
-          label: "Directions",
-          icon: MapPin,
-          href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-            `${name}, ${store.address}`,
-          )}`,
-        }
-      : null,
-  ].filter(Boolean);
+  const close = () => onOpenChange(false);
 
   const itemClass =
-    "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition hover:bg-neutral-100";
+    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-neutral-100";
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        side="bottom"
-        className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+1.5rem)]"
+        side="right"
+        className="flex w-full max-w-xs flex-col gap-0 p-0 sm:max-w-sm"
       >
-        <SheetTitle className="text-left text-base font-bold">
-          {name}
+        <SheetTitle className="sr-only">
+          {store?.name ? `${store.name} menu` : "Store menu"}
         </SheetTitle>
 
         <SheetDescription className="sr-only">
-          Account sections and store actions
+          Your account and store navigation.
         </SheetDescription>
 
-        <div className="mt-4 space-y-1">
-          {signedIn ? (
-            ACCOUNT_LINKS.map(({ key, label, icon: Icon }) => (
-              <Link
-                key={key}
-                href={getTenantUrl(slug, `/account?tab=${key}`)}
-                onClick={close}
-                className={itemClass}
-              >
-                <span
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
-                  style={{
-                    background: primary,
-                    color: getReadableColor(primary),
-                  }}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-                {label}
-              </Link>
-            ))
-          ) : (
+        {/* Profile always sits at the top of the menu. */}
+        <Link
+          href={getTenantUrl(slug, "/account?tab=profile")}
+          onClick={() => {
+            window.dispatchEvent(
+              new CustomEvent("storefront:account-tab", {
+                detail: "profile",
+              }),
+            );
+
+            close();
+          }}
+          className="flex items-center gap-3 border-b px-4 py-4"
+        >
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
+            style={{ background: primary, color: getReadableColor(primary) }}
+          >
+            {customer?.name ? initial : <UserRound className="h-5 w-5" />}
+          </span>
+
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">
+              {customer?.name || "Your profile"}
+            </span>
+
+            <span className="block truncate text-xs text-muted-foreground">
+              {customer
+                ? customer.phone || "View account"
+                : "Sign in or create an account"}
+            </span>
+          </span>
+        </Link>
+
+        <div className="flex-1 overflow-y-auto p-2">
+          {!customer && (
             <Link
               href={getTenantUrl(slug, "/account")}
               onClick={close}
               className={itemClass}
-              style={{ color: primary }}
             >
-              <LogIn className="h-5 w-5 shrink-0" />
-              Sign in or create account
+              <LogIn className="h-4 w-4 shrink-0" />
+
+              <span>Sign in</span>
             </Link>
           )}
-        </div>
 
-        {/* Share is always offered, even for a store with no phone or
-            address on file; the contact actions above it are conditional. */}
-        <div className="mt-3 space-y-1 border-t pt-3">
-          {actions.map(({ key, label, icon: Icon, href }) => (
-            <a
-              key={key}
-              href={href}
-              target={key === "directions" ? "_blank" : undefined}
-              rel="noopener noreferrer"
-              onClick={close}
-              className={itemClass}
-            >
+          {customer && (
+            <>
+              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Your account
+              </p>
+
+              {ACCOUNT_LINKS.map(({ key, label, icon: Icon }) => (
+                <Link
+                  key={key}
+                  href={getTenantUrl(slug, `/account?tab=${key}`)}
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new CustomEvent("storefront:account-tab", {
+                        detail: key,
+                      }),
+                    );
+
+                    close();
+                  }}
+                  className={itemClass}
+                >
+                  <Icon
+                    className="h-4 w-4 shrink-0"
+                    style={{ color: primary }}
+                  />
+
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </>
+          )}
+
+          <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Browse
+          </p>
+
+          {nav.map(({ key, label, icon: Icon, href }) => (
+            <Link key={key} href={href} onClick={close} className={itemClass}>
               <Icon className="h-4 w-4 shrink-0" style={{ color: primary }} />
 
               <span>{label}</span>
-            </a>
+            </Link>
           ))}
-
-          <button type="button" onClick={shareStore} className={itemClass}>
-            <Share2 className="h-5 w-5 shrink-0" style={{ color: primary }} />
-            <span>Share this store</span>
-          </button>
         </div>
       </SheetContent>
     </Sheet>
