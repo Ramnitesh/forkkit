@@ -1,6 +1,7 @@
 import { v4 as uuid } from "uuid";
 
 import { verifyLoginOtp } from "@/lib/phone-auth";
+import { normalizePhone } from "@/lib/phone";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { bindReferral } from "@/lib/referrals";
 
@@ -20,9 +21,9 @@ export async function POST(request) {
   try {
     const { phone, code, tenantSlug, referralCode } = await request.json();
 
-    const cleanPhone = String(phone || "").replace(/\D/g, "");
+    const cleanPhone = normalizePhone(phone);
 
-    if (!cleanPhone || cleanPhone.length !== 10) {
+    if (!cleanPhone) {
       return err("Please enter a valid 10-digit mobile number", 400);
     }
 

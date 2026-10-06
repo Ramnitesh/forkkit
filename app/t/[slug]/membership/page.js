@@ -15,9 +15,9 @@ import { toast } from "sonner";
 
 import { getTenantUrl } from "@/lib/navigation";
 
-const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+import { tokenKey } from "@/lib/customer-session";
 
-const tokenKey = (slug) => `indocia-customer-token-${slug}`;
+const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 function formatDate(value) {
   if (!value) return "—";
@@ -158,7 +158,8 @@ export default function StorefrontMembershipPage() {
 
       const result = await res.json();
 
-      if (!res.ok) throw new Error(result.error || "Unable to add contribution");
+      if (!res.ok)
+        throw new Error(result.error || "Unable to add contribution");
 
       toast.success("Contribution added! 🎉");
 
@@ -187,11 +188,10 @@ export default function StorefrontMembershipPage() {
    * matches the balance the group actually draws from. Falls back to the
    * member's own numbers if the cohort failed to load.
    */
-  const sharedPool =
-    data?.myMembership?.sharedRun?.pool || {
-      contributed: data?.myMembership?.contributed || 0,
-      remaining: data?.myMembership?.remaining || 0,
-    };
+  const sharedPool = data?.myMembership?.sharedRun?.pool || {
+    contributed: data?.myMembership?.contributed || 0,
+    remaining: data?.myMembership?.remaining || 0,
+  };
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-10">
@@ -244,7 +244,7 @@ export default function StorefrontMembershipPage() {
                       {data.myMembership.discountPercent}% off
                       {data.myMembership.applicableNames?.length
                         ? " eligible items"
-                        : " every order & booking"}{' '}
+                        : " every order & booking"}{" "}
                       · valid till {formatDate(data.myMembership.expiresAt)}
                     </p>
                   </div>
@@ -253,8 +253,7 @@ export default function StorefrontMembershipPage() {
                 {data.myMembership.usesRemaining !== null && (
                   <p className="mt-2 rounded-xl bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
                     {data.myMembership.usesRemaining} use
-                    {data.myMembership.usesRemaining === 1 ? "" : "s"}{" "}
-                    remaining
+                    {data.myMembership.usesRemaining === 1 ? "" : "s"} remaining
                   </p>
                 )}
 
@@ -353,10 +352,7 @@ export default function StorefrontMembershipPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <Crown
-                            size={16}
-                            style={{ color: primary }}
-                          />
+                          <Crown size={16} style={{ color: primary }} />
                           <p className="font-bold text-neutral-900">
                             {plan.name}
                           </p>
@@ -402,19 +398,23 @@ export default function StorefrontMembershipPage() {
                       </p>
                     ) : null}
 
-                    {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
-                      <ul className="mt-2 space-y-1">
-                        {plan.benefits.map((benefit) => (
-                          <li
-                            key={benefit}
-                            className="flex items-start gap-1.5 text-xs text-neutral-600"
-                          >
-                            <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-green-600" />
-                            {benefit}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    {Array.isArray(plan.benefits) &&
+                      plan.benefits.length > 0 && (
+                        <ul className="mt-2 space-y-1">
+                          {plan.benefits.map((benefit) => (
+                            <li
+                              key={benefit}
+                              className="flex items-start gap-1.5 text-xs text-neutral-600"
+                            >
+                              <CheckCircle2
+                                size={13}
+                                className="mt-0.5 shrink-0 text-green-600"
+                              />
+                              {benefit}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
 
                     {!data.myMembership && (
                       <button
@@ -424,10 +424,7 @@ export default function StorefrontMembershipPage() {
                         style={{ backgroundColor: primary }}
                       >
                         {joining === plan.id ? (
-                          <Loader2
-                            size={16}
-                            className="mx-auto animate-spin"
-                          />
+                          <Loader2 size={16} className="mx-auto animate-spin" />
                         ) : plan.price > 0 ? (
                           `Join for ${inr(plan.price)} — from wallet`
                         ) : (

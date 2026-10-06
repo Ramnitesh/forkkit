@@ -34,6 +34,16 @@ import { Card } from "@/components/ui/card";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import OrderSuccessBanner from "@/components/slug/common/order-success-banner";
+import {
+  captureReferralCode,
+  clearPendingReferralCode,
+  clearStoredOrderSuccess,
+  getStoredCustomer,
+  readPendingReferralCode,
+  readStoredOrderSuccess,
+} from "@/lib/customer-session";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -45,63 +55,9 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
  * getReadableColor returns, so appending alpha is safe.
  */
 const tintOver = (color, alpha) =>
-  `${color}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
-
-/* =========================================================
-   LOCAL STORAGE KEYS (per-tenant so one browser can hold
-   accounts for multiple stores)
-========================================================= */
-
-const tokenKey = (slug) => `indocia-customer-token-${slug}`;
-const customerKey = (slug) => `indocia-customer-${slug}`;
-
-/*
- * A referral code captured from a shared `?ref=` link, waiting to be claimed
- * at signup. Per-tenant for the same reason the token is: one browser can hold
- * accounts for several stores, and a code from one store must never be spent
- * at another.
- */
-const pendingRefKey = (slug) => `indocia-referral-${slug}`;
-
-export function captureReferralCode(slug) {
-  if (typeof window === "undefined" || !slug) return null;
-
-  try {
-    const code = new URLSearchParams(window.location.search).get("ref");
-
-    if (!code) return null;
-
-    const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 32);
-
-    if (!clean) return null;
-
-    localStorage.setItem(pendingRefKey(slug), clean);
-
-    return clean;
-  } catch {
-    return null;
-  }
-}
-
-export function readPendingReferralCode(slug) {
-  if (typeof window === "undefined" || !slug) return null;
-
-  try {
-    return localStorage.getItem(pendingRefKey(slug));
-  } catch {
-    return null;
-  }
-}
-
-export function clearPendingReferralCode(slug) {
-  if (typeof window === "undefined" || !slug) return;
-
-  try {
-    localStorage.removeItem(pendingRefKey(slug));
-  } catch {
-    /* ignore */
-  }
-}
+  `${color}${Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, "0")}`;
 
 /*
  * Account tabs. Declared at module level so the `?tab=` deep link below
@@ -119,8 +75,8 @@ const ACCOUNT_TABS = [
 ];
 
 /*
- * Profile is a real tab -- it owns a panel, the sign-out control and a
- * `?tab=profile` deep link -- but it is not one of the ACCOUNT_TABS above.
+ * Profile is a real tab — it owns a panel, the sign-out control and a
+ * `?tab=profile` deep link — but it is not one of the ACCOUNT_TABS above.
  * It is reached from the avatar in the header instead, which keeps the tab
  * strip and the mobile bottom bar down to the four sections a customer
  * actually moves between while browsing their account.
@@ -130,20 +86,26 @@ const PROFILE_TAB_KEY = "profile";
 /* Everything `?tab=` will accept, including the header-only Profile tab. */
 const VALID_TAB_KEYS = [...ACCOUNT_TABS.map((t) => t.key), PROFILE_TAB_KEY];
 
-export function getStoredCustomer(slug) {
-  if (typeof window === "undefined" || !slug) return null;
+/* =========================================================
+   SESSION
 
-  try {
-    const token = localStorage.getItem(tokenKey(slug));
-    const customer = localStorage.getItem(customerKey(slug));
+   The keys and the read/write helpers now live in
+   `lib/customer-session`. They used to be declared here, which meant the
+   cart, the booking flow and the tenant chrome each imported them from a
+   page module to stay in step -- one rename away from the three of them
+   quietly holding different sessions for the same customer.
 
-    if (!token || !customer) return null;
+   Re-exported so a page that has not been updated yet keeps working — the
+   booking flow in particular — and because this screen is where a session is
+   earned in the first place.
+   ========================================================= */
 
-    return { token, customer: JSON.parse(customer) };
-  } catch {
-    return null;
-  }
-}
+export {
+  getStoredCustomer,
+  captureReferralCode,
+  readPendingReferralCode,
+  clearPendingReferralCode,
+};
 
 /* =========================================================
    LOGIN VIEW
@@ -151,6 +113,13 @@ export function getStoredCustomer(slug) {
 
 function LoginView({ slug, onLoggedIn }) {
   const { primary } = useTenantTheme();
+
+  /*
+   * Written through the tenant-wide session rather than straight to storage,
+   * so the account avatar in the corner updates on this same render instead of
+   * waiting for the next navigation to notice.
+   */
+  const { adoptSession } = useStorefrontSession();
 
   const [step, setStep] = useState("phone");
   const [phone, setPhone] = useState("");
@@ -319,8 +288,10 @@ function LoginView({ slug, onLoggedIn }) {
 
       if (!res.ok) throw new Error(data.error || "Invalid OTP");
 
-      localStorage.setItem(tokenKey(slug), data.accessToken);
-      localStorage.setItem(customerKey(slug), JSON.stringify(data.customer));
+      adoptSession({
+        accessToken: data.accessToken,
+        customer: data.customer,
+      });
 
       /* The code has been spent either way — accepted or rejected — so it
          must not be offered again on a later visit. */
@@ -462,7 +433,8 @@ function LoginView({ slug, onLoggedIn }) {
                   ) : referralCheck === "invalid" ? (
                     <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                       <XCircle className="h-3.5 w-3.5" />
-                      That code isn&apos;t valid here — check it with your friend
+                      That code isn&apos;t valid here — check it with your
+                      friend
                     </span>
                   ) : referralInput ? (
                     "Keep typing…"
@@ -841,6 +813,12 @@ function WalletTab({ customer, slug }) {
 ========================================================= */
 
 function ProfileTab({ customer, onSaved, onLogout, onBack, backLabel }) {
+  /*
+   * Saving a name has to go through the shared session too. Writing the key
+   * here alone is what left the account header showing the old name until the
+   * next page load, while this screen already showed the new one.
+   */
+  const { adoptSession } = useStorefrontSession();
   const { primary } = useTenantTheme();
 
   const [name, setName] = useState(customer.name || "");
@@ -892,7 +870,7 @@ function ProfileTab({ customer, onSaved, onLogout, onBack, backLabel }) {
 
       if (!res.ok) throw new Error(data.error || "Failed to save");
 
-      localStorage.setItem(customerKey(customer._slug), JSON.stringify(data.customer));
+      adoptSession({ accessToken: token, customer: data.customer });
 
       toast.success("Profile saved");
       onSaved(data.customer);
@@ -920,70 +898,70 @@ function ProfileTab({ customer, onSaved, onLogout, onBack, backLabel }) {
       </button>
 
       <Card className="space-y-4 p-5">
-      <div className="space-y-2">
-        <Label htmlFor="profile-name">Name</Label>
-        <Input
-          id="profile-name"
-          placeholder="Your name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="profile-email">Email (optional)</Label>
-        <Input
-          id="profile-email"
-          type="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>Phone</Label>
-        <div className="flex items-center gap-2 rounded-lg border bg-neutral-50 px-3 py-2 text-sm text-muted-foreground">
-          <Phone className="h-4 w-4" />
-          +91 {customer.phone}
+        <div className="space-y-2">
+          <Label htmlFor="profile-name">Name</Label>
+          <Input
+            id="profile-name"
+            placeholder="Your name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
-      </div>
 
-      <Button
-        className="w-full border-0"
-        style={{
-          background: primary,
-          color: getReadableColor(primary),
-        }}
-        onClick={save}
-        disabled={saving}
-      >
-        {saving ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        ) : (
-          <Pencil className="mr-2 h-4 w-4" />
-        )}
-        Save changes
-      </Button>
+        <div className="space-y-2">
+          <Label htmlFor="profile-email">Email (optional)</Label>
+          <Input
+            id="profile-email"
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
 
-      {/* Sign out lives here rather than in the sticky header so every
-          destructive account action sits in one place. */}
-      <div className="border-t pt-4">
+        <div className="space-y-2">
+          <Label>Phone</Label>
+          <div className="flex items-center gap-2 rounded-lg border bg-neutral-50 px-3 py-2 text-sm text-muted-foreground">
+            <Phone className="h-4 w-4" />
+            +91 {customer.phone}
+          </div>
+        </div>
+
         <Button
-          variant="outline"
-          className={`w-full ${confirmingLogout ? "border-red-300 text-red-700" : ""}`}
-          onClick={handleLogout}
+          className="w-full border-0"
+          style={{
+            background: primary,
+            color: getReadableColor(primary),
+          }}
+          onClick={save}
+          disabled={saving}
         >
-          <LogOut className="mr-2 h-4 w-4" />
-          {confirmingLogout ? "Tap again to sign out" : "Sign out"}
+          {saving ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Pencil className="mr-2 h-4 w-4" />
+          )}
+          Save changes
         </Button>
 
-        {confirmingLogout && (
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            This clears your saved details on this device.
-          </p>
-        )}
-      </div>
+        {/* Sign out lives here rather than in the sticky header so every
+          destructive account action sits in one place. */}
+        <div className="border-t pt-4">
+          <Button
+            variant="outline"
+            className={`w-full ${confirmingLogout ? "border-red-300 text-red-700" : ""}`}
+            onClick={handleLogout}
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            {confirmingLogout ? "Tap again to sign out" : "Sign out"}
+          </Button>
+
+          {confirmingLogout && (
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              This clears your saved details on this device.
+            </p>
+          )}
+        </div>
       </Card>
     </>
   );
@@ -1005,24 +983,76 @@ const STATUS_STYLES = {
 function OrdersTab({ slug }) {
   const [orders, setOrders] = useState(null);
 
+  /*
+   * Set when the request itself failed, as opposed to returning no rows.
+   *
+   * These two used to be the same state: any response without an `orders`
+   * key — including a 500 — fell through to `setOrders([])` and rendered
+   * "No orders yet." A broken history endpoint therefore looked exactly
+   * like a customer who has never ordered, which is how a malformed SQL
+   * join went unnoticed while orders were plainly visible to the store.
+   */
+  const [loadError, setLoadError] = useState(null);
+
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     const stored = getStoredCustomer(slug);
 
     if (!stored) return;
 
+    let cancelled = false;
+
+    setOrders(null);
+
+    setLoadError(null);
+
     fetch("/api/customer/orders?limit=50", {
       headers: { Authorization: `Bearer ${stored.token}` },
     })
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data.orders)) {
-          setOrders(data.orders);
-        } else {
-          setOrders([]);
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+
+        if (cancelled) return;
+
+        if (!r.ok) {
+          setLoadError(data.error || "Could not load your orders");
+
+          return;
         }
+
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
       })
-      .catch(() => setOrders([]));
-  }, [slug]);
+      .catch(() => {
+        if (!cancelled) {
+          setLoadError("Could not reach the store. Check your connection.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, attempt]);
+
+  if (loadError) {
+    return (
+      <Card className="p-8 text-center">
+        <XCircle className="mx-auto h-10 w-10 text-destructive/50" />
+        <p className="mt-3 text-sm font-medium">{loadError}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          This is not the same as having no orders — please try again.
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-4"
+          onClick={() => setAttempt((n) => n + 1)}
+        >
+          Try again
+        </Button>
+      </Card>
+    );
+  }
 
   if (orders === null) {
     return (
@@ -1113,7 +1143,8 @@ function OrdersTab({ slug }) {
 
                 <span
                   className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700"
+                    STATUS_STYLES[order.status] ||
+                    "bg-neutral-100 text-neutral-700"
                   }`}
                 >
                   {order.status || "pending"}
@@ -1127,27 +1158,27 @@ function OrdersTab({ slug }) {
             </div>
 
             {/*
-              * The invoice for this order, once one exists.
-              *
-              * Issued automatically the moment the order is completed, so this
-              * is the row a customer comes back to when they want a receipt —
-              * and there was nowhere to get one. The page itself has always
-              * existed at /t/[slug]/invoice/[id] and already authorizes the
-              * logged-in owner, but nothing in the account ever linked to it,
-              * so the only way to read an invoice was for the business to send
-              * the WhatsApp link.
-              *
-              * No `key` in the URL. The invoice route accepts the share key
-              * because a business needs to reach someone with no account at
-              * all; a customer standing in their own account already holds a
-              * token that proves ownership, which is the stronger of the two
-              * paths and does not put a shareable secret in a page URL.
-              *
-              * Voided invoices are deliberately not linked. A cancelled order
-              * keeps its invoice row for the business's audit trail, but
-              * handing the customer a document stamped CANCELLED reads as a
-              * charge they still owe.
-              */}
+             * The invoice for this order, once one exists.
+             *
+             * Issued automatically the moment the order is completed, so this
+             * is the row a customer comes back to when they want a receipt —
+             * and there was nowhere to get one. The page itself has always
+             * existed at /t/[slug]/invoice/[id] and already authorizes the
+             * logged-in owner, but nothing in the account ever linked to it,
+             * so the only way to read an invoice was for the business to send
+             * the WhatsApp link.
+             *
+             * No `key` in the URL. The invoice route accepts the share key
+             * because a business needs to reach someone with no account at
+             * all; a customer standing in their own account already holds a
+             * token that proves ownership, which is the stronger of the two
+             * paths and does not put a shareable secret in a page URL.
+             *
+             * Voided invoices are deliberately not linked. A cancelled order
+             * keeps its invoice row for the business's audit trail, but
+             * handing the customer a document stamped CANCELLED reads as a
+             * charge they still owe.
+             */}
             {order.invoiceId && order.invoiceStatus === "issued" && (
               <Link
                 href={getTenantUrl(slug, `/invoice/${order.invoiceId}`)}
@@ -1366,8 +1397,7 @@ function MembershipTab({ slug }) {
 
             <p className="mt-1 text-xs text-muted-foreground">
               {shared.memberCount} member
-              {shared.memberCount === 1 ? "" : "s"} contributing to one
-              balance.
+              {shared.memberCount === 1 ? "" : "s"} contributing to one balance.
             </p>
 
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -1460,10 +1490,7 @@ function MembershipTab({ slug }) {
                   <div key={entry.id} className="rounded-xl bg-neutral-50 p-3">
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 truncate text-sm font-medium">
-                        {memberLabel(
-                          entry.customerName,
-                          entry.customerPhone,
-                        )}
+                        {memberLabel(entry.customerName, entry.customerPhone)}
                         {entry.isSelf ? (
                           <span className="ml-1.5 text-[10px] font-bold uppercase text-muted-foreground">
                             You
@@ -1725,19 +1752,20 @@ function ReferralsTab({ slug }) {
                   </p>
                 ) : (
                   <p className="mt-1 text-xs text-amber-800">
-                    Your {inr(data.referredBy.rewardAmount)} bonus was
-                    reversed when an order was cancelled. It comes back if you
-                    complete an order.
+                    Your {inr(data.referredBy.rewardAmount)} bonus was reversed
+                    when an order was cancelled. It comes back if you complete
+                    an order.
                   </p>
                 ))}
 
-              {!data.referredBy.referrerCredited && data.referredBy.bonusHeld && (
-                <p className="mt-1 text-xs text-green-800">
-                  {data.referredBy.firstName} gets{" "}
-                  {inr(data.referredBy.referrerRewardAmount)} once you complete
-                  your first order.
-                </p>
-              )}
+              {!data.referredBy.referrerCredited &&
+                data.referredBy.bonusHeld && (
+                  <p className="mt-1 text-xs text-green-800">
+                    {data.referredBy.firstName} gets{" "}
+                    {inr(data.referredBy.referrerRewardAmount)} once you
+                    complete your first order.
+                  </p>
+                )}
             </div>
           </div>
         </Card>
@@ -1823,7 +1851,9 @@ function ReferralsTab({ slug }) {
         </div>
 
         <div className="rounded-xl border p-3">
-          <p className="text-[10px] uppercase text-muted-foreground">Rewarded</p>
+          <p className="text-[10px] uppercase text-muted-foreground">
+            Rewarded
+          </p>
           <p className="mt-0.5 text-xl font-bold text-green-600">
             {stats.credited || 0}
           </p>
@@ -1903,9 +1933,28 @@ export default function CustomerAccountPage() {
 
   const { primary, tint } = useTenantTheme();
 
+  /*
+   * The session is owned by the tenant layout, which is also what the avatar in
+   * the corner reads. Signing in, signing out and refreshing the profile all go
+   * through it so the header here and the chrome there cannot drift apart.
+   */
+  const { adoptSession, signOut } = useStorefrontSession();
+
   const [bootstrapped, setBootstrapped] = useState(false);
   const [customer, setCustomer] = useState(null);
   const [tab, setTab] = useState("orders");
+
+  /*
+   * The confirmation for an order or booking placed in this browser, read once
+   * on arrival.
+   *
+   * Null in the common case — the customer is not arriving straight from a
+   * checkout — so the whole thing is a single storage read on mount rather
+   * than anything that has to be kept in step. It is dropped from storage the
+   * moment it is dismissed, because the order itself is on the server and
+   * this only says it has not been acknowledged yet.
+   */
+  const [successPayload, setSuccessPayload] = useState(null);
 
   /*
    * Profile has no button in the tab strip, so opening it from the header
@@ -1917,7 +1966,11 @@ export default function CustomerAccountPage() {
 
   useEffect(() => {
     const stored = getStoredCustomer(slug);
+
     setCustomer(stored?.customer || null);
+
+    setSuccessPayload(readStoredOrderSuccess(slug));
+
     setBootstrapped(true);
   }, [slug]);
 
@@ -1926,16 +1979,28 @@ export default function CustomerAccountPage() {
    * the Membership tab instead of the default Orders list. Read from
    * window.location rather than useSearchParams to keep the page out of
    * the static-rendering bailout that hook requires.
+   *
+   * A freshly placed order outranks a deep link, though. Someone arriving here
+   * from checkout wants to see what they just did, and the confirmation is only
+   * on the Orders tab — honouring `?tab=wallet` over it would hide the very
+   * message they came for.
    */
   useEffect(() => {
     if (!bootstrapped) return;
+
+    if (successPayload) {
+      setTab("orders");
+      setReturnTab("orders");
+
+      return;
+    }
 
     const requested = new URLSearchParams(window.location.search).get("tab");
 
     if (requested && VALID_TAB_KEYS.includes(requested)) {
       setTab(requested);
     }
-  }, [bootstrapped]);
+  }, [bootstrapped, successPayload]);
 
   /*
    * Refresh profile (wallet / points may have changed since last visit).
@@ -1955,13 +2020,20 @@ export default function CustomerAccountPage() {
       const data = await res.json();
 
       if (data.customer) {
-        localStorage.setItem(customerKey(slug), JSON.stringify(data.customer));
+        /*
+         * Written through the shared session, not straight to storage. This
+         * refresh is where the wallet and points figures get corrected after
+         * an order, and the avatar in the corner is drawn from the same copy
+         * — two writers to one key is how those two start disagreeing.
+         */
+        adoptSession({ accessToken: stored.token, customer: data.customer });
+
         setCustomer({ ...data.customer, _slug: slug });
       }
     } catch {
       /* offline — keep cached copy */
     }
-  }, [slug]);
+  }, [slug, adoptSession]);
 
   useEffect(() => {
     if (customer) {
@@ -1971,9 +2043,12 @@ export default function CustomerAccountPage() {
   }, [customer?.id]);
 
   const logout = () => {
-    localStorage.removeItem(tokenKey(slug));
-    localStorage.removeItem(customerKey(slug));
+    /* Drops the stored keys and the provider's copy in one move, so the avatar
+       does not stay filled in for the rest of this visit. */
+    signOut();
+
     setCustomer(null);
+
     toast.success("Logged out");
   };
 
@@ -2046,10 +2121,7 @@ export default function CustomerAccountPage() {
   };
 
   return (
-    <main
-      className="min-h-screen pb-28 md:pb-10"
-      style={{ background: tint }}
-    >
+    <main className="min-h-screen pb-28 md:pb-10" style={{ background: tint }}>
       {/* HEADER */}
       {/*
         Fixed identity bar: the same back link, name and avatar on every
@@ -2091,7 +2163,9 @@ export default function CustomerAccountPage() {
               <button
                 type="button"
                 onClick={toggleProfile}
-                aria-label={profileActive ? "Back to account" : "Profile and settings"}
+                aria-label={
+                  profileActive ? "Back to account" : "Profile and settings"
+                }
                 aria-current={profileActive ? "page" : undefined}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold transition hover:opacity-90"
                 style={avatarStyle}
@@ -2113,9 +2187,43 @@ export default function CustomerAccountPage() {
 
       <div className="mx-auto max-w-md px-4 py-6">
         {!customer ? (
-          <LoginView slug={slug} onLoggedIn={(c) => setCustomer({ ...c, _slug: slug })} />
+          <LoginView
+            slug={slug}
+            onLoggedIn={(c) => setCustomer({ ...c, _slug: slug })}
+          />
         ) : (
           <>
+            {/* CONFIRMATION */}
+            {/*
+              Only ever shown to a signed-in customer, because only a signed-in
+              customer can reach this page with something to confirm — a guest
+              is verified at the submit button before an order is created, so by
+              the time they land here they have an account and the order is
+              already attached to it.
+            */}
+            {successPayload && tab === "orders" && (
+              <OrderSuccessBanner
+                payload={successPayload}
+                primary={primary}
+                onDismiss={() => {
+                  clearStoredOrderSuccess(slug);
+
+                  setSuccessPayload(null);
+                }}
+                onViewOrders={() => {
+                  /*
+                   * The Orders list is already mounted underneath this. Nudging
+                   * it into view is what makes the banner worth having: it is
+                   * the one place a customer can see the order sitting in the
+                   * history the banner is announcing.
+                   */
+                  document
+                    .getElementById("account-orders-panel")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              />
+            )}
+
             {/* TABS */}
             {/*
               Desktop keeps the original scrolling pill strip -- "Membership"
@@ -2137,11 +2245,16 @@ export default function CustomerAccountPage() {
                   onClick={() => goToTab(key)}
                   aria-current={tab === key ? "page" : undefined}
                   className={`flex shrink-0 items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                    tab === key ? "" : "text-muted-foreground hover:text-foreground"
+                    tab === key
+                      ? ""
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                   style={
                     tab === key
-                      ? { background: primary, color: getReadableColor(primary) }
+                      ? {
+                          background: primary,
+                          color: getReadableColor(primary),
+                        }
                       : undefined
                   }
                 >
@@ -2151,8 +2264,19 @@ export default function CustomerAccountPage() {
               ))}
             </div>
 
-            {tab === "orders" && <OrdersTab slug={slug} />}
-            {tab === "wallet" && <WalletTab customer={activeCustomer} slug={slug} />}
+            {/*
+              A scroll anchor for the confirmation banner above. It is a
+              wrapper rather than an id inside `OrdersTab` because that
+              component returns four different shapes — loading, error, empty
+              and list — and all four are the panel the banner is pointing at.
+            */}
+            <div id="account-orders-panel" className="scroll-mt-20">
+              {tab === "orders" && <OrdersTab slug={slug} />}
+            </div>
+
+            {tab === "wallet" && (
+              <WalletTab customer={activeCustomer} slug={slug} />
+            )}
             {tab === "membership" && <MembershipTab slug={slug} />}
             {tab === "referrals" && <ReferralsTab slug={slug} />}
             {tab === PROFILE_TAB_KEY && (

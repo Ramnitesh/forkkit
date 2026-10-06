@@ -15,7 +15,8 @@ import {
   getTenantEnabledModules,
   getCustomerWalletBalance,
 } from "@/lib/wallet";
-import { ensureCustomerRecord } from "@/lib/customers";
+import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
+import { normalizePhone } from "@/lib/phone";
 import { applyMembershipDiscount } from "@/lib/membership";
 import { getHeldReferredBonus, applyReferredBonusToOrder } from "@/lib/referrals";
 
@@ -43,25 +44,28 @@ export async function POST(request) {
    * Attach the order to the logged-in customer (optional).
    *
    * The storefront sends its customer JWT; we resolve it here instead of
-   * trusting a raw customerId from the body.
+   * trusting a raw customerId from the body. Nothing else can stand in for
+   * it: when this is set, it is the only thing that decides which account
+   * the order and its wallet/points movement belong to.
+   *
+   * Also limits wallet/points to logged-in accounts — every order still gets
+   * linked to a customer record below (guests included).
    */
-  let customerId = null;
-
   const authHeader = request.headers.get("authorization") || "";
+
+  let jwtCustomerId = null;
+  let jwtPhone = null;
+  let jwtName = null;
 
   if (authHeader.startsWith("Bearer ")) {
     const payload = verifyToken(authHeader.slice(7));
 
     if (payload?.role === "customer" && payload.customerId) {
-      customerId = payload.customerId;
+      jwtCustomerId = payload.customerId;
+      jwtPhone = normalizePhone(payload.phone);
+      jwtName = payload.name || null;
     }
   }
-
-  /*
-   * Wallet/points stay limited to logged-in accounts; every order
-   * still gets linked to a customer record below (guests included).
-   */
-  const jwtCustomerId = customerId;
 
   if (
     !tenantSlug ||
@@ -74,7 +78,31 @@ export async function POST(request) {
 
   if (mode === "dine-in" && !customer?.tableNumber) {
     return err("table number is required", 400);
-  }    const { rows: tenantRows } = await db.query(
+  }
+
+  /*
+   * One canonical phone for the whole order.
+   *
+   * This value is what gets snapshotted into `orders.customer->>'phone'`,
+   * what `ensureCustomerRecord` resolves an account from, and — after the
+   * OTP gate below — the only number the order can be attached to. Storing
+   * the raw string the customer typed here while the lookup normalized it
+   * was enough on its own to strand orders in history nobody could load, so
+   * the snapshot and the lookup are now the same value by construction.
+   *
+   * Rejected rather than coerced: an unreadable number is a mistake worth
+   * surfacing, and guessing at one risks attaching the order to somebody
+   * else's account.
+   */
+  const customerPhone = normalizePhone(customer.phone);
+
+  if (!customerPhone) {
+    return err("Please enter a valid 10-digit mobile number", 400);
+  }
+
+  const typedName = String(customer.name || "").trim();
+
+  const { rows: tenantRows } = await db.query(
       `
       SELECT
         id,
@@ -147,12 +175,96 @@ export async function POST(request) {
      on the subtotal when the membership module is active.
   ========================================================= */
 
+  /*
+   * OTP GATE — required when this number already belongs to an account.
+   *
+   * Order history is keyed to a phone number, so an order placed with an
+   * unverified number can only ever be claimed by whoever later logs in
+   * with that number. Two failures came out of that:
+   *
+   *   - a customer who ordered on one number and logged in on another saw
+   *     neither history, with nothing on screen to explain why
+   *   - anyone could type somebody else's number at checkout and silently
+   *     inherit their order history, points and wallet balance
+   *
+   * So when the number is already a known customer at this store, the order
+   * is refused until the person proves they hold it. The storefront answers
+   * with an OTP step and retries this request with the resulting customer
+   * token, at which point the linking below is taken from that token rather
+   * than from the form.
+   *
+   * A number with no account yet is left alone on purpose: making every
+   * first-time guest verify would put an SMS round-trip in front of every
+   * walk-in order, which is a far bigger cost than the problem it solves.
+   * There is no history to steal in that case, and `ensureCustomerRecord`
+   * creates the account the order belongs to.
+   */
+  const accountRow = await findCustomerByPhone({
+    tenantId: tenant.id,
+    phone: customerPhone,
+  });
+
+  if (!jwtCustomerId && accountRow) {
+    return err(
+      "Please verify the OTP sent to this number to continue",
+      409,
+      "otp_required",
+    );
+  }
+
+  /*
+   * A verified token and a freshly typed number must describe the same
+   * person, or the order gets an identity that contradicts itself: linked to
+   * the token's account, but stamped with a number the owner of that account
+   * has never heard of.
+   *
+   * This is not hypothetical — a signed-in customer who edits the prefilled
+   * phone field produces exactly that order, and neither account can then
+   * make sense of it. So it is refused with an actionable message instead,
+   * and the storefront offers to put their own number back.
+   */
+  if (jwtCustomerId && jwtPhone && jwtPhone !== customerPhone) {
+    return err(
+      "You are signed in with a different number. Use your own number, or sign out to order with another one.",
+      409,
+      "phone_mismatch",
+    );
+  }
+
+  /*
+   * The name is a label on the phone, not part of the identity.
+   *
+   * The forms ask for it only when the number is new, so a repeat customer
+   * submits no name at all. Take it from the account instead of failing the
+   * order — and never let an unverified caller's typed name stand in for the
+   * account's, so nobody can relabel a known customer's orders by typing a
+   * different name at checkout.
+   */
+  const resolvedName = typedName || accountRow?.name || jwtName || "";
+
+  if (!resolvedName) {
+    return err("Please enter your name", 400, "name_required");
+  }
+
+  const customerDetails = {
+    ...customer,
+    phone: customerPhone,
+    name: resolvedName,
+  };
+
   const orderCustomerId = await ensureCustomerRecord({
     tenantId: tenant.id,
-    phone: customer.phone,
-    name: customer.name || null,
+    phone: customerPhone,
+    name: resolvedName,
     email: customer.email || null,
     source: jwtCustomerId ? "signup" : "order",
+    /*
+     * Holding a token for this number means an OTP was cleared for it, so the
+     * name typed here is the account holder naming themselves and is allowed
+     * to correct the directory. Unverified guest orders keep the conservative
+     * behaviour and can only fill in a blank name.
+     */
+    verified: Boolean(jwtCustomerId),
   });
 
   let membershipApplied = null;
@@ -229,7 +341,6 @@ export async function POST(request) {
   let referralBonusApplied = 0;
 
   if (jwtCustomerId) {
-    customerId = jwtCustomerId;
     const hasWallet = await tenantHasWallet(tenant.id);
 
     if (hasWallet) {
@@ -307,7 +418,7 @@ export async function POST(request) {
         if (pointsRedeemed > 0) {
           const result = await adjustCustomerPoints(
             tenant.id,
-            customerId,
+            jwtCustomerId,
             -pointsRedeemed,
           );
 
@@ -319,7 +430,7 @@ export async function POST(request) {
         if (walletApplied > 0) {
           const result = await applyWalletTransaction({
             tenantId: tenant.id,
-            customerId,
+            customerId: jwtCustomerId,
             type: "debit",
             amount: walletApplied,
             reason: "Order payment",
@@ -331,7 +442,7 @@ export async function POST(request) {
              * Reverse the points debit so nothing is half-charged.
              */
             if (pointsRedeemed > 0) {
-              await adjustCustomerPoints(tenant.id, customerId, pointsRedeemed);
+              await adjustCustomerPoints(tenant.id, jwtCustomerId, pointsRedeemed);
             }
 
             return err(result.error || "Wallet payment failed", 400);
@@ -397,9 +508,22 @@ export async function POST(request) {
       orderId,
       tenant.id,
       tenantSlug,
-      orderCustomerId || customerId,
+      /*
+       * The token's customer id wins over the resolved one, and the form's
+       * phone never gets a say. After the OTP gate, a verified token and the
+       * typed number describe the same person; without that check the two
+       * could disagree and attach the order to a different account than the
+       * one whose wallet was just spent.
+       */
+      jwtCustomerId || orderCustomerId,
       outletId,
-      jsonValue(customer),
+      /*
+       * The normalized snapshot, not the raw body. This is the value the
+       * history fallback matches on when an order predates customerId
+       * linking, so it has to be the same canonical form `normalizePhone`
+       * produces everywhere else.
+       */
+      jsonValue(customerDetails),
       mode,
       scheduledAt || null,
       occasion || null,

@@ -1,5 +1,6 @@
 import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
 import { getDb, ensureSchema } from "@/lib/mongodb";
+import { normalizePhone } from "@/lib/phone";
 import { supabase, toE164 } from "@/lib/supabase";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -17,9 +18,9 @@ export async function POST(request) {
   try {
     const { phone, tenantSlug } = await request.json();
 
-    const cleanPhone = String(phone || "").replace(/\D/g, "");
+    const cleanPhone = normalizePhone(phone);
 
-    if (!cleanPhone || cleanPhone.length !== 10) {
+    if (!cleanPhone) {
       return err("Please enter a valid 10-digit mobile number", 400);
     }
 

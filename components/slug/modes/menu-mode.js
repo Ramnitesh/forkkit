@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 
 /* =========================================================
@@ -53,6 +54,9 @@ function CategorySection({
   const products = category.products || [];
 
   const boxed = categoryIndex % 2 === 0;
+
+  /* Product names open the detail sheet instead of navigating. */
+  const { openProduct } = useStorefrontSession();
 
   return (
     <motion.section
@@ -161,6 +165,14 @@ function CategorySection({
 
                 <Link
                   href={productUrl}
+                  onClick={(event) => {
+                    event.preventDefault();
+
+                    openProduct({
+                      productId: p.id,
+                      catIcon: category.icon,
+                    });
+                  }}
                   className={[
                     "min-w-0 flex-1",
                     "font-sans font-medium uppercase",
@@ -240,7 +252,17 @@ function CategorySection({
                       Unavailable
                     </span>
                   ) : requiresCustomization ? (
-                    <Link href={productUrl}>
+                    <Link
+                      href={productUrl}
+                      onClick={(event) => {
+                        event.preventDefault();
+
+                        openProduct({
+                          productId: p.id,
+                          catIcon: category.icon,
+                        });
+                      }}
+                    >
                       <Button
                         size="sm"
                         className={[

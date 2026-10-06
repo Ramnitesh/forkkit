@@ -7,7 +7,8 @@ import { supportsBookings } from "@/lib/business-capabilities";
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
-import { ensureCustomerRecord } from "@/lib/customers";
+import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
+import { normalizePhone } from "@/lib/phone";
 import {
   applyMembershipDiscount,
 } from "@/lib/membership";
@@ -267,12 +268,94 @@ export async function POST(request) {
     VALIDATION
   ------------------------------------------------------- */
 
-  if (!tenantSlug || !customer?.name || !customer?.phone || !scheduledAt) {
+  if (!tenantSlug || !customer?.phone || !scheduledAt) {
     return err("missing required booking fields", 400);
   }
 
-  if (!/^\d{10}$/.test(String(customer.phone))) {
+  /*
+   * The same canonical phone the order path stores. Bookings live in the
+   * orders table and are read back by the customer's own history tab, so a
+   * booking written with the raw typed string was just as unreachable from
+   * that history as a mis-linked order.
+   */
+  const customerPhone = normalizePhone(customer.phone);
+
+  if (!customerPhone) {
     return err("invalid phone number", 400);
+  }
+
+  const typedName = String(customer.name || "").trim();
+
+  /*
+   * The signed-in customer, resolved from the storefront's JWT — never from a
+   * raw customerId in the body. Also gates wallet payment and loyalty
+   * crediting further down, so it is read once, here.
+   */
+  let jwtCustomerId = null;
+  let jwtPhone = null;
+  let jwtName = null;
+
+  const authHeader = request.headers.get("authorization") || "";
+
+  if (authHeader.startsWith("Bearer ")) {
+    const payload = verifyToken(authHeader.slice(7));
+
+    if (payload?.role === "customer" && payload.customerId) {
+      jwtCustomerId = payload.customerId;
+      jwtPhone = normalizePhone(payload.phone);
+      jwtName = payload.name || null;
+    }
+  }
+
+  /*
+   * Resolve who this booking belongs to BEFORE normalizing the customer
+   * block, because the name this order is filed under is decided here and
+   * `normalizedCustomer` is what carries it into the orders row.
+   *
+   * Same identity rules as POST /api/checkout, and for the same reason. A
+   * booking lands in the orders table, is credited with loyalty points, can
+   * spend a membership balance and can draw on a wallet — all keyed to the
+   * phone number. So without this gate, booking is simply the way around the
+   * checkout OTP: book a table under somebody else's number and their
+   * history, points and membership all move. Both order-creating paths have
+   * to agree, or the stricter one is theatre.
+   */
+  const bookingAccount = await findCustomerByPhone({
+    tenantId: tenant.id,
+    phone: customerPhone,
+  });
+
+  if (!jwtCustomerId && bookingAccount) {
+    return err(
+      "Please verify the OTP sent to this number to continue",
+      409,
+      "otp_required",
+    );
+  }
+
+  /*
+   * A verified token and the typed number must be the same person — see the
+   * matching block in app/api/(public)/checkout/route.js. Here it matters
+   * more: the phone is also how the membership discount is scoped, so a
+   * mismatch would silently decide whether the member's plan applies.
+   */
+  if (jwtCustomerId && jwtPhone && jwtPhone !== customerPhone) {
+    return err(
+      "You are signed in with a different number. Use your own number, or sign out to book with another one.",
+      409,
+      "phone_mismatch",
+    );
+  }
+
+  /*
+   * The name is a label on the phone, not part of the identity. The form asks
+   * for it only when the number is new, so a repeat customer submits none and
+   * it comes from the account instead.
+   */
+  const resolvedName = typedName || bookingAccount?.name || jwtName || "";
+
+  if (!resolvedName) {
+    return err("Please enter your name", 400, "name_required");
   }
 
   const allowedBookingTypes = ["table", "spot", "appointment", "delivery"];
@@ -286,8 +369,8 @@ export async function POST(request) {
   ------------------------------------------------------- */
 
   const normalizedCustomer = {
-    name: String(customer.name).trim(),
-    phone: String(customer.phone).trim(),
+    name: resolvedName,
+    phone: customerPhone,
 
     /*
      * Guest count is stored in customer JSON.
@@ -350,24 +433,13 @@ export async function POST(request) {
     here (never trusting a raw customerId from the body).
   ------------------------------------------------------- */
 
-  let jwtCustomerId = null;
-
-  const authHeader = request.headers.get("authorization") || "";
-
-  if (authHeader.startsWith("Bearer ")) {
-    const payload = verifyToken(authHeader.slice(7));
-
-    if (payload?.role === "customer" && payload.customerId) {
-      jwtCustomerId = payload.customerId;
-    }
-  }
-
   const bookingCustomerId = await ensureCustomerRecord({
     tenantId: tenant.id,
-    phone: customer.phone,
-    name: customer.name || null,
+    phone: customerPhone,
+    name: resolvedName,
     email: customer.email || null,
     source: "booking",
+    verified: Boolean(jwtCustomerId),
   });
 
   let membershipApplied = null;

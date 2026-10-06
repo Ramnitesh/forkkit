@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -12,7 +12,6 @@ import {
   MessageCircle,
   ShoppingBag,
   CircleCheckBig,
-  ExternalLink,
   MapPin,
   CalendarDays,
   ChevronLeft,
@@ -30,12 +29,12 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
-import { getStoredCustomer } from "@/app/t/[slug]/account/page";
 import {
-  getDayShifts,
-  getDayKey,
-  WEEK_DAYS,
-} from "@/lib/business-hours";
+  getStoredCustomer,
+  writeStoredOrderSuccess,
+} from "@/lib/customer-session";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import { getDayShifts, getDayKey, WEEK_DAYS } from "@/lib/business-hours";
 
 const DAY_LABELS = Object.fromEntries(
   WEEK_DAYS.map(({ key, label }) => [key, label]),
@@ -529,8 +528,8 @@ function SimpleDateTimePicker({
                     String(calendarDate.getDate()).padStart(2, "0"),
                   ].join("-");
 
-                  const isClosedDay =
-                    !getDayShifts(businessHours, dateKey).length;
+                  const isClosedDay = !getDayShifts(businessHours, dateKey)
+                    .length;
 
                   const disabled = isPast || isClosedDay;
 
@@ -684,6 +683,14 @@ export default function CartPage() {
   const { slug } = useParams();
 
   /*
+   * The gate in front of the submit button. Only `openSoftLogin` is needed
+   * here — the session it hands back arrives as a callback argument, because
+   * the token has to reach `placeOrder` in the same tick and state does not
+   * get there in time.
+   */
+  const { openSoftLogin } = useStorefrontSession();
+
+  /*
    * Outlet choice made on the storefront (localStorage, per slug).
    * Sent along at checkout so the order lands on the right branch.
    */
@@ -720,7 +727,6 @@ export default function CartPage() {
   const [placing, setPlacing] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState(null);
 
   /*
    * Logged-in customer (if any) — prefills the contact form and links
@@ -741,6 +747,34 @@ export default function CartPage() {
    * the scope-aware amount and its eligible items at checkout).
    */
   const [myMembership, setMyMembership] = useState(null);
+
+  /*
+   * Has the server asked for a name?
+   *
+   * The name is a label on the phone, and a label the store already holds
+   * should never be typed twice — worse, typing it lets one person's order be
+   * filed under a spelling their account doesn't use. So it isn't asked for
+   * up front: the phone is submitted on its own, and /api/checkout either
+   * takes the name from the account or answers 400 `name_required`, which is
+   * the only thing that reveals this field.
+   *
+   * There is deliberately no client-side check for whether the number is on
+   * file. That question was asked here before, and asking it made the form
+   * announce "we already have your details" to anyone who typed a number —
+   * including someone who simply mistyped and landed on a real customer. The
+   * phone is not a credential, so the form has nothing to say about it until
+   * the number is proved.
+   */
+  const [nameAsked, setNameAsked] = useState(false);
+
+  /*
+   * A signed-in customer already has both fields answered, so they aren't
+   * shown at all. The number comes from the verified token, which is the
+   * whole reason /api/checkout trusts it over anything typed here.
+   */
+  const isLinked = Boolean(
+    customerAuth?.token && customerAuth?.customer?.phone,
+  );
 
   const isSalon = tenant?.template === "salon";
 
@@ -780,8 +814,6 @@ export default function CartPage() {
         submitLabel: "Place order via WhatsApp",
       };
 
-  const orderStorageKey = slug ? `indocia-order-success-${String(slug)}` : null;
-
   useEffect(() => {
     if (!slug) return;
 
@@ -812,6 +844,75 @@ export default function CartPage() {
   }, [tenant]);
 
   /*
+   * Wallet, points and membership — the checkout toggles only a session can
+   * show.
+   *
+   * Split out of the prefill effect below because a guest who verifies their
+   * number at the submit button gets a session without a page load. Without
+   * this, their wallet balance and membership discount would first appear on
+   * their *next* visit, on an order they are placing right now.
+   */
+  /*
+   * Returns a promise, so the submit path can *wait* for the figures to land
+   * before sending the request that uses them. Without the await, a guest who
+   * verified their number at the submit button would place the order (and pay
+   * for it on a fresh wallet debit) a few hundred milliseconds before the
+   * balance their toggles depend on had arrived — the very "next-visit" bug
+   * this was split out to prevent.
+   */
+  const loadCustomerExtras = useCallback(
+    (token) => {
+      if (!token) return Promise.resolve();
+
+      /*
+       * Load wallet/points summary for checkout options.
+       */
+      const walletPromise = fetch("/api/customer/wallet", {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data?.wallet) return;
+
+          setWallet(data.wallet);
+
+          /*
+           * A referred customer's signup bonus is applied to this order by the
+           * server whether or not they tick anything. Pre-ticking the toggle
+           * here is not what makes that happen — it only means the reduction
+           * shows up in the total they are about to confirm, with a reason,
+           * instead of arriving as an unexplained debit later.
+           *
+           * Unticking it sends referralBonusOptOut, which is the only way to
+           * keep the bonus in the wallet for next time.
+           */
+          if (Number(data.wallet.referralBonus?.amount || 0) > 0) {
+            setUseWallet(true);
+          }
+        })
+        .catch(() => {});
+
+      /*
+       * Load the active membership for the display-only discount line.
+       */
+      const membershipPromise = fetch(
+        `/api/tenant/${encodeURIComponent(slug)}/membership`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.myMembership) setMyMembership(data.myMembership);
+        })
+        .catch(() => {});
+
+      return Promise.all([walletPromise, membershipPromise]);
+    },
+    [slug],
+  );
+
+  /*
    * Prefill the form from the logged-in customer's saved profile.
    */
   useEffect(() => {
@@ -823,131 +924,34 @@ export default function CartPage() {
 
     setCustomerAuth(stored);
 
+    /*
+     * The session wins over anything restored from a previous cart, and not
+     * the other way round.
+     *
+     * It used to be `prev.phone || stored.customer.phone`, which left a stale
+     * restored number in place while the request carried a token for a
+     * different one. The order would then be filed under a phone the account
+     * has never heard of, and /api/checkout rejects it as phone_mismatch —
+     * the customer is signed in and still cannot order, for a reason that
+     * looks like an application bug.
+     *
+     * Address still prefers the restored value: it is not part of identity,
+     * and a half-filled delivery address is worth keeping.
+     */
     setForm((prev) => ({
       ...prev,
-      name: prev.name || stored.customer.name || "",
-      phone: prev.phone || stored.customer.phone || "",
+      name: stored.customer.name || prev.name || "",
+      phone: stored.customer.phone || prev.phone || "",
       address:
         prev.address ||
-        (Array.isArray(stored.customer.addresses) && stored.customer.addresses[0]
+        (Array.isArray(stored.customer.addresses) &&
+        stored.customer.addresses[0]
           ? stored.customer.addresses[0]
           : ""),
     }));
 
-    /*
-     * Load wallet/points summary for checkout options.
-     */
-    fetch("/api/customer/wallet", {
-      headers: { Authorization: `Bearer ${stored.token}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data?.wallet) return;
-
-        setWallet(data.wallet);
-
-        /*
-         * A referred customer's signup bonus is applied to this order by the
-         * server whether or not they tick anything. Pre-ticking the toggle
-         * here is not what makes that happen — it only means the reduction
-         * shows up in the total they are about to confirm, with a reason,
-         * instead of arriving as an unexplained debit later.
-         *
-         * Unticking it sends referralBonusOptOut, which is the only way to
-         * keep the bonus in the wallet for next time.
-         */
-        if (Number(data.wallet.referralBonus?.amount || 0) > 0) {
-          setUseWallet(true);
-        }
-      })
-      .catch(() => {});
-
-    /*
-     * Load the active membership for the display-only discount line.
-     */
-    fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
-      headers: { Authorization: `Bearer ${stored.token}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.myMembership) setMyMembership(data.myMembership);
-      })
-      .catch(() => {});
-  }, [slug]);
-
-  useEffect(() => {
-    if (!orderStorageKey || !tenant) return;
-
-    try {
-      const saved = localStorage.getItem(orderStorageKey);
-
-      if (!saved) return;
-
-      const parsed = JSON.parse(saved);
-
-      if (parsed?.order) {
-        setOrderSuccess(parsed);
-
-        if (isSalon) {
-          setMode("appointment");
-        } else if (parsed.mode) {
-          setMode(parsed.mode);
-        }
-
-        if (parsed.form) {
-          setForm(parsed.form);
-        }
-      }
-    } catch (error) {
-      console.error("Failed to restore order summary:", error);
-
-      try {
-        localStorage.removeItem(orderStorageKey);
-      } catch {}
-    }
-  }, [orderStorageKey, tenant, isSalon]);
-
-  useEffect(() => {
-    if (!orderStorageKey || !orderSuccess) return;
-
-    try {
-      localStorage.setItem(
-        orderStorageKey,
-        JSON.stringify({
-          ...orderSuccess,
-          mode: isSalon ? "appointment" : mode,
-          form,
-        }),
-      );
-    } catch (error) {
-      console.error("Failed to save order summary:", error);
-    }
-  }, [orderSuccess, mode, form, orderStorageKey, isSalon]);
-
-  const clearSavedOrderSummary = () => {
-    if (orderStorageKey) {
-      try {
-        localStorage.removeItem(orderStorageKey);
-      } catch (error) {
-        console.error("Failed to clear order summary:", error);
-      }
-    }
-
-    setOrderSuccess(null);
-
-    setForm({
-      name: "",
-      phone: "",
-      address: "",
-      tableNumber: "",
-      notes: "",
-      occasion: "",
-      scheduledAt: "",
-      googleMapsUrl: "",
-    });
-
-    setMode(orderConfig.defaultMode);
-  };
+    loadCustomerExtras(stored.token);
+  }, [slug, loadCustomerExtras]);
 
   const handleGetCurrentLocation = async () => {
     try {
@@ -966,323 +970,6 @@ export default function CartPage() {
       setLoadingLocation(false);
     }
   };
-
-  if (orderSuccess) {
-    const order = orderSuccess.order;
-
-    const successMode = isSalon ? "appointment" : orderSuccess.mode || mode;
-
-    const successForm = orderSuccess.form || form;
-
-    const orderItems = order?.items?.length > 0 ? order.items : [];
-
-    const orderSubtotal =
-      order?.subtotal ??
-      orderItems.reduce(
-        (sum, item) =>
-          sum + Number(item.unitPrice || 0) * Number(item.qty || 0),
-        0,
-      );
-
-    const orderDeliveryFee =
-      order?.deliveryFee ??
-      (!isSalon && successMode === "delivery"
-        ? Number(tenant.deliveryFee || 0)
-        : 0);
-
-    const orderTotal =
-      order?.total ?? orderSubtotal + Number(orderDeliveryFee || 0);
-
-    return (
-      <div
-        className="min-h-screen"
-        style={{
-          background: tenant.bgTint || "#fafafa",
-        }}
-      >
-        <div className="container mx-auto max-w-2xl px-4 py-8 sm:py-12">
-          <motion.div
-            initial={{
-              opacity: 0,
-              y: 20,
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-            }}
-            transition={{
-              duration: 0.4,
-            }}
-          >
-            <Card className="overflow-hidden">
-              <div
-                className="px-6 py-10 text-center text-white sm:px-10"
-                style={{
-                  background: "linear-gradient(135deg, #0c9a40, #48c268)",
-                }}
-              >
-                <motion.div
-                  initial={{
-                    scale: 0.5,
-                    opacity: 0,
-                  }}
-                  animate={{
-                    scale: 1,
-                    opacity: 1,
-                  }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 200,
-                    damping: 15,
-                  }}
-                  className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/20 backdrop-blur"
-                >
-                  <CircleCheckBig className="h-11 w-11 text-white" />
-                </motion.div>
-
-                <h1 className="mt-5 text-3xl font-black">
-                  {isSalon ? "Appointment Created! 🎉" : "Order Created! 🎉"}
-                </h1>
-
-                <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/90">
-                  {isSalon
-                    ? "Your appointment request has been created successfully. WhatsApp has been opened so you can confirm your appointment directly with the salon."
-                    : "Your order has been created successfully. WhatsApp has been opened so you can send your order directly to the store."}
-                </p>
-              </div>
-
-              <div className="p-5 sm:p-6">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-bold">
-                    {isSalon ? "Your appointment" : "Your order"}
-                  </h2>
-
-                  <span
-                    className="rounded-full px-3 py-1 text-xs font-semibold"
-                    style={{
-                      background: `${tenant.primaryColor || "#f97316"}15`,
-                      color: tenant.primaryColor || "#f97316",
-                    }}
-                  >
-                    {isSalon
-                      ? "📅 Appointment"
-                      : successMode === "delivery"
-                        ? "🚚 Delivery"
-                        : successMode === "dine-in"
-                          ? "🍽️ Dine-in"
-                          : "🏪 Pickup"}
-                  </span>
-                </div>
-
-                <div className="space-y-4">
-                  {orderItems.length > 0 ? (
-                    orderItems.map((item, index) => (
-                      <div
-                        key={`${item.productId || item.name || "item"}-${index}`}
-                        className="flex items-start justify-between gap-4"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-medium text-slate-900">
-                            {item.qty} × {item.name}
-                          </div>
-
-                          {item.variantLabel && (
-                            <div className="mt-0.5 text-xs text-muted-foreground">
-                              {item.variantLabel}
-                            </div>
-                          )}
-
-                          {item.addons?.length > 0 && (
-                            <div className="mt-0.5 text-xs text-muted-foreground">
-                              + {item.addons.map((a) => a.name).join(", ")}
-                            </div>
-                          )}
-
-                          {item.cakeMessage && !isSalon && (
-                            <div className="mt-0.5 text-xs italic text-muted-foreground">
-                              “{item.cakeMessage}”
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="shrink-0 font-semibold">
-                          {inr(
-                            Number(item.unitPrice || 0) * Number(item.qty || 0),
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="rounded-xl bg-slate-50 p-4 text-center text-sm text-muted-foreground">
-                      {isSalon
-                        ? "Your appointment services have been successfully added."
-                        : "Your order items have been successfully added."}
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-6 space-y-2 border-t pt-4 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      {isSalon ? "Services" : "Subtotal"}
-                    </span>
-
-                    <span>{inr(orderSubtotal)}</span>
-                  </div>
-
-                  {!isSalon && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {successMode === "delivery"
-                          ? "Delivery"
-                          : successMode === "dine-in"
-                            ? "Dine-in"
-                            : "Pickup"}
-                      </span>
-
-                      <span>{inr(orderDeliveryFee)}</span>
-                    </div>
-                  )}
-
-                  <div className="flex justify-between border-t pt-3 text-base font-black">
-                    <span>Total</span>
-
-                    <span>{inr(orderTotal)}</span>
-                  </div>
-                </div>
-
-                <div className="mt-6 rounded-xl bg-slate-50 p-4">
-                  <h3 className="mb-3 text-sm font-bold">
-                    {isSalon ? "Appointment details" : "Order details"}
-                  </h3>
-
-                  <div className="space-y-2 text-sm">
-                    {successForm.name && (
-                      <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Name</span>
-
-                        <span className="max-w-[65%] text-right font-medium">
-                          {successForm.name}
-                        </span>
-                      </div>
-                    )}
-
-                    {successForm.phone && (
-                      <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Phone</span>
-
-                        <span className="font-medium">{successForm.phone}</span>
-                      </div>
-                    )}
-
-                    {!isSalon &&
-                      successMode === "delivery" &&
-                      successForm.address && (
-                        <div className="flex justify-between gap-4">
-                          <span className="text-muted-foreground">Address</span>
-
-                          <span className="max-w-[65%] text-right font-medium">
-                            {successForm.address}
-                          </span>
-                        </div>
-                      )}
-
-                    {!isSalon &&
-                      successMode === "dine-in" &&
-                      successForm.tableNumber && (
-                        <div className="flex justify-between gap-4">
-                          <span className="text-muted-foreground">
-                            Table number
-                          </span>
-
-                          <span className="font-medium">
-                            {successForm.tableNumber}
-                          </span>
-                        </div>
-                      )}
-
-                    {successForm.scheduledAt && (
-                      <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          {isSalon ? "Appointment" : "Scheduled"}
-                        </span>
-
-                        <span className="max-w-[65%] text-right font-medium">
-                          {new Date(successForm.scheduledAt).toLocaleString(
-                            "en-IN",
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    {successForm.notes && (
-                      <div className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Notes</span>
-
-                        <span className="max-w-[65%] text-right font-medium">
-                          {successForm.notes}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {orderSuccess.whatsappUrl && (
-                  <Button
-                    onClick={() => {
-                      window.open(orderSuccess.whatsappUrl, "_blank");
-                    }}
-                    className="mt-6 h-12 w-full text-base font-bold"
-                    style={{
-                      background: "#25D366",
-                      color: "white",
-                    }}
-                  >
-                    <MessageCircle className="mr-2 h-5 w-5" />
-                    Open WhatsApp Again
-                    <ExternalLink className="ml-2 h-4 w-4" />
-                  </Button>
-                )}
-
-                <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">
-                  {isSalon
-                    ? "Please send the WhatsApp message to confirm your appointment with the salon."
-                    : "Please send the WhatsApp message to confirm your order with the store."}
-                </p>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    clearSavedOrderSummary();
-                    router.back();
-                  }}
-                  className="mt-4 w-full"
-                  style={{
-                    borderColor: tenant.primaryColor,
-                    color: tenant.primaryColor,
-                  }}
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  {isSalon ? "Back to salon" : "Continue shopping"}
-                </Button>
-              </div>
-            </Card>
-
-            <div className="mt-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Thank you for choosing{" "}
-                <span className="font-semibold text-foreground">
-                  {tenant.name}
-                </span>{" "}
-                ❤️
-              </p>
-            </div>
-          </motion.div>
-        </div>
-      </div>
-    );
-  }
 
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0),
@@ -1303,9 +990,7 @@ export default function CartPage() {
    * remaining balance.
    */
   const membershipDiscount =
-    customerAuth &&
-    myMembership &&
-    Number(myMembership.remaining || 0) > 0
+    customerAuth && myMembership && Number(myMembership.remaining || 0) > 0
       ? Math.min(
           Math.round(
             (Number(myMembership.discountPercent || 0) / 100) * subtotal,
@@ -1355,7 +1040,126 @@ export default function CartPage() {
     mode === "delivery" &&
     subtotal < Number(tenant.minOrder || 0);
 
-  const placeOrder = async () => {
+  /* =========================================================
+     IDENTITY GATE
+     ========================================================= */
+
+  /*
+   * Prove the number before the order goes out.
+   *
+   * The sheet opens here rather than after a rejection. /api/checkout answers
+   * 409 `otp_required` whenever the number already belongs to an account,
+   * which meant a first-time guest and a returning customer got visibly
+   * different treatment for the same button press — and only the second was
+   * told why. Gating up front gives everyone the same step, and the 409
+   * handling further down now only fires for a session that went stale while
+   * the cart was open.
+   *
+   * The name is not asked for here, and that is deliberate. The sheet collects
+   * it only after the number has been proved, and only when the account turns
+   * out to have none. Asking earlier tells anyone who mistyped into a real
+   * customer's number that it was one.
+   */
+  const askForVerification = (phone) => {
+    openSoftLogin({
+      initialPhone: phone || form.phone || "",
+      reason: isSalon
+        ? "Verify your number to book your appointment."
+        : "Verify your number to place your order.",
+
+      onVerified: ({ token, customer }) =>
+        withVerifiedSession({ token, customer }),
+    });
+  };
+
+  /*
+   * Carry on with a session the customer has just proved.
+   *
+   * The token is handed to `placeOrder` as an argument rather than left to
+   * arrive through `customerAuth`.
+   *
+   * `setCustomerAuth` does not change `customerAuth` until React re-renders,
+   * and this continues in the same tick — so a retry that read the state, the
+   * obvious way to write it, sends no Authorization header at all. The server
+   * sees an existing number with no token, answers 409 `otp_required` a second
+   * time, and the sheet reopens and re-sends the SMS. Clicking the button
+   * again repeats exactly that, which reads to the customer as a dead button.
+   */
+  const withVerifiedSession = async ({ token, customer }) => {
+    setCustomerAuth({ token, customer });
+
+    setNameAsked(false);
+
+    /*
+     * Identity is the session's, not the form's, so the verified number wins
+     * over whatever was sitting in the field before.
+     */
+    setForm((prev) => ({
+      ...prev,
+      name: customer?.name || prev.name || "",
+      phone: customer?.phone || prev.phone || "",
+    }));
+
+    /*
+     * This customer may have a wallet balance and an active membership that
+     * were invisible a moment ago, and both change what they are about to be
+     * charged. Reload them now rather than on their next visit.
+     */
+    await loadCustomerExtras(token);
+
+    await placeOrder({ authToken: token, customer });
+  };
+
+  /*
+   * The submit button.
+   *
+   * A signed-in customer goes straight through. Everyone else proves their
+   * number first and the order goes out the moment it checks out — there is no
+   * second confirmation click, because the form and the WhatsApp message are
+   * already filled in by then.
+   */
+  const handlePlaceOrder = () => {
+    if (!customerAuth?.token) {
+      return askForVerification(form.phone);
+    }
+
+    return placeOrder();
+  };
+
+  const placeOrder = async ({ authToken, customer } = {}) => {
+    /*
+     * The token the request carries, resolved here rather than read at each
+     * use. `authToken` is how the soft-login sheet hands over a token it has
+     * only just received — see `withVerifiedSession` for why that cannot go
+     * through state.
+     */
+    const token = authToken || customerAuth?.token;
+
+    /*
+     * Who the order is for, for the same reason.
+     *
+     * `withVerifiedSession` cannot rely on the form having caught up: it calls
+     * this in the same tick as its `setForm`, so `form.phone` is still whatever
+     * was typed before the sheet opened — empty, if the customer had not
+     * touched the field at all, which is the normal case. Reading it would fail
+     * the validation below with "enter a valid 10 digit phone number" for a
+     * customer who had just proved exactly that.
+     *
+     * A verified identity also outranks the field by definition. This is the
+     * same preference the server applies when a token is present, which is why
+     * `phone_mismatch` exists at all — sending the stale form value alongside a
+     * token for a different number is how that error gets triggered at all.
+     */
+    const linked = customer || customerAuth?.customer || null;
+
+    const identity = {
+      name: linked?.name || form.name,
+      phone: linked?.phone || form.phone,
+      address: form.address,
+      tableNumber: form.tableNumber,
+      googleMapsUrl: form.googleMapsUrl,
+    };
+
     if (!tenant) {
       return toast.error("Please wait while the store is loading");
     }
@@ -1364,12 +1168,26 @@ export default function CartPage() {
       return toast.error(isSalon ? "No services selected" : "Cart is empty");
     }
 
-    if (!form.phone) {
+    if (!identity.phone) {
       return toast.error("Phone number is required");
     }
 
-    if (!/^\d{10}$/.test(form.phone)) {
+    if (!/^\d{10}$/.test(identity.phone)) {
       return toast.error("Please enter a valid 10 digit phone number");
+    }
+
+    /*
+     * A name is required only once the server has said this order has none —
+     * it keeps its own and would use that, or refuse with 400 `name_required`.
+     *
+     * Checking it any earlier asks a returning customer to re-type a label
+     * the store already holds, and the new spelling is what their order gets
+     * filed under. So the field stays hidden until `name_required` reveals
+     * it, and this guard only ever runs on a second submit with the field
+     * visible.
+     */
+    if (nameAsked && !identity.name?.trim()) {
+      return toast.error("Please enter your name");
     }
 
     if (!isSalon && mode === "delivery" && !form.address) {
@@ -1401,16 +1219,14 @@ export default function CartPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(customerAuth?.token
-            ? { Authorization: `Bearer ${customerAuth.token}` }
-            : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           tenantSlug: slug,
 
           ...(outletId ? { outletId } : {}),
 
-          ...(customerAuth?.token && (useWallet || usePoints)
+          ...(token && (useWallet || usePoints)
             ? {
                 walletApplied: useWallet ? walletApplied : 0,
                 pointsRedeemed: usePoints ? Number(wallet?.points || 0) : 0,
@@ -1425,19 +1241,19 @@ export default function CartPage() {
            * declined, and the total they confirmed is not the total they
            * were charged.
            */
-          ...(customerAuth?.token &&
-          Number(wallet?.referralBonus?.amount || 0) > 0
+          ...(token && Number(wallet?.referralBonus?.amount || 0) > 0
             ? { referralBonusOptOut: !useWallet }
             : {}),
 
-          ...(customerAuth?.token ? { applyMembership: useMembership } : {}),
+          ...(token ? { applyMembership: useMembership } : {}),
 
           customer: {
-            name: form.name,
-            phone: form.phone,
-            address: isSalon ? "" : form.address,
-            tableNumber: !isSalon && mode === "dine-in" ? form.tableNumber : "",
-            googleMapsUrl: isSalon ? "" : form.googleMapsUrl || "",
+            name: identity.name,
+            phone: identity.phone,
+            address: isSalon ? "" : identity.address,
+            tableNumber:
+              !isSalon && mode === "dine-in" ? identity.tableNumber : "",
+            googleMapsUrl: isSalon ? "" : identity.googleMapsUrl || "",
           },
 
           mode: checkoutMode,
@@ -1469,6 +1285,55 @@ export default function CartPage() {
       const data = await res.json();
 
       if (!res.ok) {
+        /*
+         * The server is asking for proof of this number before it will
+         * attach the order to the account it belongs to. Not an error —
+         * open the OTP step and let the retry carry the token.
+         */
+        if (res.status === 409 && data.code === "otp_required") {
+          /*
+           * A stale session: this page thought it was signed in as one number
+           * and the server disagreed. Re-open the sheet for the number actually
+           * typed — the same path the submit button takes when nobody is signed
+           * in at all, so there is one way to prove a number here and one place
+           * the retry comes from.
+           */
+          askForVerification(form.phone);
+
+          return;
+        }
+
+        /*
+         * The server wants a name for this order, which is the only thing
+         * that reveals the field. No message about why — whether the number
+         * is new or just unlinked is not something this page can say before
+         * the number is proved.
+         */
+        if (res.status === 400 && data.code === "name_required") {
+          setNameAsked(true);
+          toast.error("Please enter your name");
+
+          return;
+        }
+
+        /*
+         * Signed in as one number, ordering with another. The server refuses
+         * rather than attaching the order to whichever it guessed.
+         *
+         * Unreachable while the two fields are hidden, since a signed-in
+         * customer's `form.phone` is their token's phone — kept as a plain
+         * toast because a stale stored session can still outlive the
+         * prefill, and an error the customer can read beats a silent no-op.
+         */
+        if (res.status === 409 && data.code === "phone_mismatch") {
+          toast.error(
+            data.error ||
+              "That number is not the one you're signed in with. Unlink and try again.",
+          );
+
+          return;
+        }
+
         throw new Error(data.error || "Failed to create order");
       }
 
@@ -1499,8 +1364,18 @@ export default function CartPage() {
         id: data.order?.id || data.orderId || data.id || null,
       };
 
-      const successData = {
-        order: createdOrder,
+      /*
+       * The confirmation lives on the account page from here.
+       *
+       * It used to be a full-page success screen owned by this file. That
+       * meant a customer who ordered as a guest had no history to return to:
+       * the only record of what they bought was one screen, reachable only
+       * until they left it. Every order is now attached to a verified account,
+       * so the account's Orders tab carries the confirmation — and the
+       * WhatsApp button — above the history it joins.
+       */
+      writeStoredOrderSuccess(slug, {
+        kind: "order",
 
         orderId: data.order?.id || data.orderId || data.id || null,
 
@@ -1508,20 +1383,32 @@ export default function CartPage() {
 
         mode: checkoutMode,
 
+        isSalon,
+
+        total: createdOrder.total ?? total,
+
+        itemCount: (createdOrder.items || []).reduce(
+          (sum, item) => sum + Number(item.qty || 0),
+          0,
+        ),
+
+        items: (createdOrder.items || []).map((item) => ({
+          name: item.name,
+          qty: Number(item.qty || 0),
+          unitPrice: Number(item.unitPrice || 0),
+          variantLabel: item.variantLabel || null,
+        })),
+
+        /*
+         * The identity the order was actually placed with, not whatever the
+         * form still holds — after a soft login that is the verified account's
+         * number and name, not the empty field the customer never touched.
+         */
         form: {
           ...form,
+          ...identity,
         },
-      };
-
-      if (orderStorageKey) {
-        try {
-          localStorage.setItem(orderStorageKey, JSON.stringify(successData));
-        } catch (storageError) {
-          console.error("Failed to persist order summary:", storageError);
-        }
-      }
-
-      setOrderSuccess(successData);
+      });
 
       clear();
 
@@ -1531,9 +1418,20 @@ export default function CartPage() {
           : "Order created successfully!",
       );
 
+      /*
+       * Opened before navigating, not after.
+       *
+       * A `window.open` issued once a client-side navigation has committed has
+       * no user gesture behind it and is treated as a pop-up, which is the one
+       * part of this flow that cannot be recovered from — the WhatsApp message
+       * is what actually reaches the store. So the window goes out first,
+       * while the click that created the order is still the gesture.
+       */
       if (data.whatsappUrl) {
         window.open(data.whatsappUrl, "_blank");
       }
+
+      router.push(getTenantUrl(slug, "/account?tab=orders"));
     } catch (error) {
       console.error(error);
 
@@ -1757,41 +1655,86 @@ export default function CartPage() {
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <Label>Name</Label>
+                    {/*
+                      A verified session has already answered both questions
+                      this form could ask, so it asks neither. The number comes
+                      from the token, which is why it cannot be edited here
+                      without breaking the identity the order is filed under.
+                    */}
+                    {isLinked ? (
+                      <div className="sm:col-span-2 flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+                        <CircleCheckBig className="h-3.5 w-3.5 text-emerald-600" />
 
-                      <Input
-                        value={form.name}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            name: e.target.value,
-                          }))
-                        }
-                        placeholder="Your name"
-                      />
-                    </div>
+                        <span>
+                          Ordering as{" "}
+                          <span className="font-medium text-foreground">
+                            {customerAuth?.customer?.name ||
+                              `+91 ${form.phone}`}
+                          </span>{" "}
+                          · +91 {form.phone}
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <Label>Phone*</Label>
 
-                    <div>
-                      <Label>Phone*</Label>
+                          <Input
+                            value={form.phone}
+                            onChange={(e) => {
+                              const value = e.target.value.replace(/\D/g, "");
 
-                      <Input
-                        value={form.phone}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(/\D/g, "");
+                              if (value.length <= 10) {
+                                setForm((prev) => ({
+                                  ...prev,
+                                  phone: value,
+                                }));
 
-                          if (value.length <= 10) {
-                            setForm((prev) => ({
-                              ...prev,
-                              phone: value,
-                            }));
-                          }
-                        }}
-                        maxLength={10}
-                        type="tel"
-                        placeholder="Enter phone number"
-                      />
-                    </div>
+                                /*
+                                 * A different number is a different identity,
+                                 * so whatever the server asked for last time no
+                                 * longer applies.
+                                 */
+                                setNameAsked(false);
+                              }
+                            }}
+                            maxLength={10}
+                            type="tel"
+                            placeholder="Enter phone number"
+                            autoComplete="tel"
+                          />
+                        </div>
+
+                        {/*
+                          NAME — revealed only by the server.
+
+                          Sent empty on the first submit. /api/checkout either
+                          stamps the order from the account it finds or
+                          answers 400 `name_required`, and only that answer
+                          puts this field on screen. Nothing here checks
+                          whether the number is on file: asking that before
+                          the number is proved told anyone who mistyped into a
+                          real customer's number that it was one.
+                        */}
+                        {nameAsked && (
+                          <div>
+                            <Label>Name*</Label>
+
+                            <Input
+                              value={form.name}
+                              onChange={(e) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  name: e.target.value,
+                                }))
+                              }
+                              placeholder="Your name"
+                              autoComplete="name"
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
 
                     <SimpleDateTimePicker
                       isSalon={isSalon}
@@ -1937,86 +1880,93 @@ export default function CartPage() {
                   </div>
 
                   {/* MEMBERSHIP (opt-in) — logged-in members with balance left */}
-                  {customerAuth && myMembership && Number(myMembership.remaining || 0) > 0 && (
-                    <div className="mt-3 rounded-xl border bg-neutral-50 p-3">
-                      <label className="flex cursor-pointer items-center justify-between gap-2">
-                        <span className="flex items-center gap-2 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={useMembership}
-                            onChange={(e) => setUseMembership(e.target.checked)}
-                            className="h-4 w-4 accent-green-600"
-                          />
-                          Use membership discount
-                        </span>
+                  {customerAuth &&
+                    myMembership &&
+                    Number(myMembership.remaining || 0) > 0 && (
+                      <div className="mt-3 rounded-xl border bg-neutral-50 p-3">
+                        <label className="flex cursor-pointer items-center justify-between gap-2">
+                          <span className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={useMembership}
+                              onChange={(e) =>
+                                setUseMembership(e.target.checked)
+                              }
+                              className="h-4 w-4 accent-green-600"
+                            />
+                            Use membership discount
+                          </span>
 
-                        <span className="text-sm font-bold text-green-700">
-                          −{inr(membershipDiscount)}
-                        </span>
-                      </label>
+                          <span className="text-sm font-bold text-green-700">
+                            −{inr(membershipDiscount)}
+                          </span>
+                        </label>
 
-                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                        👑 {myMembership.planName || "Membership"} ·{" "}
-                        {inr(myMembership.remaining)} balance left · up to{" "}
-                        {inr(membershipDiscount)} off eligible items. It is
-                        deducted only when the order is completed.
-                      </p>
-                    </div>
-                  )}
+                        <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                          👑 {myMembership.planName || "Membership"} ·{" "}
+                          {inr(myMembership.remaining)} balance left · up to{" "}
+                          {inr(membershipDiscount)} off eligible items. It is
+                          deducted only when the order is completed.
+                        </p>
+                      </div>
+                    )}
 
                   {/* WALLET + POINTS (logged-in customers on wallet plans) */}
-                  {customerAuth && wallet && (Number(wallet.balance) > 0 || Number(wallet.points) > 0) && (
-                    <div className="mt-3 space-y-2 rounded-xl border bg-neutral-50 p-3">
-                      {Number(wallet.points) > 0 && (
-                        <label className="flex cursor-pointer items-center justify-between gap-2">
-                          <span className="flex items-center gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              checked={usePoints}
-                              onChange={(e) => setUsePoints(e.target.checked)}
-                              className="h-4 w-4 accent-orange-500"
-                            />
-                            Redeem {wallet.points} points
-                          </span>
-                          <span className="text-sm font-bold text-green-700">
-                            −{inr(pointsValue)}
-                          </span>
-                        </label>
-                      )}
+                  {customerAuth &&
+                    wallet &&
+                    (Number(wallet.balance) > 0 ||
+                      Number(wallet.points) > 0) && (
+                      <div className="mt-3 space-y-2 rounded-xl border bg-neutral-50 p-3">
+                        {Number(wallet.points) > 0 && (
+                          <label className="flex cursor-pointer items-center justify-between gap-2">
+                            <span className="flex items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={usePoints}
+                                onChange={(e) => setUsePoints(e.target.checked)}
+                                className="h-4 w-4 accent-orange-500"
+                              />
+                              Redeem {wallet.points} points
+                            </span>
+                            <span className="text-sm font-bold text-green-700">
+                              −{inr(pointsValue)}
+                            </span>
+                          </label>
+                        )}
 
-                      {Number(wallet.balance) > 0 && (
-                        <label className="flex cursor-pointer items-center justify-between gap-2">
-                          <span className="flex items-center gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              checked={useWallet}
-                              onChange={(e) => setUseWallet(e.target.checked)}
-                              className="h-4 w-4 accent-orange-500"
-                            />
-                            {Number(wallet.referralBonus?.amount || 0) > 0
-                              ? `Apply your referral bonus (${inr(wallet.referralBonus.amount)})`
-                              : `Use wallet (${inr(wallet.balance)})`}
-                          </span>
-                          <span className="text-sm font-bold text-green-700">
-                            −{inr(walletApplied)}
-                          </span>
-                        </label>
-                      )}
+                        {Number(wallet.balance) > 0 && (
+                          <label className="flex cursor-pointer items-center justify-between gap-2">
+                            <span className="flex items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={useWallet}
+                                onChange={(e) => setUseWallet(e.target.checked)}
+                                className="h-4 w-4 accent-orange-500"
+                              />
+                              {Number(wallet.referralBonus?.amount || 0) > 0
+                                ? `Apply your referral bonus (${inr(wallet.referralBonus.amount)})`
+                                : `Use wallet (${inr(wallet.balance)})`}
+                            </span>
+                            <span className="text-sm font-bold text-green-700">
+                              −{inr(walletApplied)}
+                            </span>
+                          </label>
+                        )}
 
-                      {Number(wallet.referralBonus?.amount || 0) > 0 && (
-                        <div className="text-xs text-muted-foreground">
-                          {useWallet
-                            ? "Your welcome bonus is covering this order."
-                            : "Untick to keep your welcome bonus for your next order."}
+                        {Number(wallet.referralBonus?.amount || 0) > 0 && (
+                          <div className="text-xs text-muted-foreground">
+                            {useWallet
+                              ? "Your welcome bonus is covering this order."
+                              : "Untick to keep your welcome bonus for your next order."}
+                          </div>
+                        )}
+
+                        <div className="flex justify-between border-t pt-2 text-sm font-bold">
+                          <span>To pay</span>
+                          <span>{inr(payable)}</span>
                         </div>
-                      )}
-
-                      <div className="flex justify-between border-t pt-2 text-sm font-bold">
-                        <span>To pay</span>
-                        <span>{inr(payable)}</span>
                       </div>
-                    </div>
-                  )}
+                    )}
                 </div>
 
                 {belowMin && (
@@ -2035,7 +1985,7 @@ export default function CartPage() {
 
                 <Button
                   disabled={placing || belowMin || !tenant}
-                  onClick={placeOrder}
+                  onClick={handlePlaceOrder}
                   className="mt-4 h-12 w-full font-semibold"
                   style={{
                     background: tenant?.primaryColor,

@@ -2,6 +2,8 @@ import { cache } from "react";
 import { headers } from "next/headers";
 
 import ReferralCapture from "@/components/slug/referral-capture";
+import StorefrontChrome from "@/components/slug/common/storefront-chrome";
+import { StorefrontSessionProvider } from "@/components/slug/common/storefront-session-provider";
 import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
 
 const iconVersion = "v=20260918";
@@ -13,24 +15,69 @@ const ROOT_DOMAIN = "indocia.in";
 
 const getTenant = cache(async (slug, host, protocol) => {
   if (!host) {
-    throw new Error("Unable to determine request host");
+    return null;
   }
 
-  const response = await fetch(
-    `${protocol}://${host}/api/tenant/${encodeURIComponent(slug)}`,
-    {
-      cache: "no-store",
-    },
-  );
+  try {
+    const response = await fetch(
+      `${protocol}://${host}/api/tenant/${encodeURIComponent(slug)}`,
+      {
+        cache: "no-store",
+      },
+    );
 
-  if (!response.ok) {
-    throw new Error("Unable to load tenant metadata");
+    /*
+     * A non-OK response is an expected storefront state, not a failure:
+     * 404 is a store that does not exist and 403 is one the platform has
+     * suspended. The page renders its own "Store not found" / "Temporarily
+     * unavailable" screen for both, so metadata and structured data must
+     * degrade to their generic defaults rather than turning this ordinary
+     * case into a console error.
+     */
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = await response.json();
+
+    return data?.tenant || null;
+  } catch {
+    /* Unreachable store API (DNS, refused connection, bad JSON). Also a
+       non-event for a storefront shell that has its own unavailable state. */
+    return null;
   }
-
-  const data = await response.json();
-
-  return data?.tenant || null;
 });
+
+/*
+ * Metadata for a store we cannot describe — an unknown slug, a suspended
+ * store, or a store API that is momentarily unreachable. Generic and
+ * noindex, which is what a page that renders its own "Store not found" /
+ * "Temporarily unavailable" screen should advertise.
+ */
+function fallbackMetadata(slug) {
+  const icon = `/t/${encodeURIComponent(slug)}/icon?${iconVersion}`;
+
+  return {
+    title: "Indocia",
+
+    description: "Your business, online in 60 seconds.",
+
+    robots: {
+      index: false,
+      follow: false,
+    },
+
+    icons: {
+      icon,
+      shortcut: icon,
+      apple: icon,
+    },
+
+    manifest: "/manifest.webmanifest",
+
+    themeColor: "#111827",
+  };
+}
 
 /* =========================================================
    HELPERS
@@ -245,7 +292,12 @@ export async function generateMetadata({ params }) {
     const tenant = await getTenant(slug, host, protocol);
 
     if (!tenant) {
-      throw new Error("Unable to load tenant metadata");
+      /*
+       * Unknown or suspended store. The page renders its own unavailable
+       * screen; metadata stays generic instead of logging an error for what
+       * is an ordinary storefront state.
+       */
+      return fallbackMetadata(slug);
     }
 
     const businessName = tenant.name || "Indocia";
@@ -344,28 +396,13 @@ export async function generateMetadata({ params }) {
       },
     };
   } catch (error) {
+    /*
+     * Only reached for genuinely unexpected failures now — a missing tenant
+     * returns early above. Keep the log, because this one is not routine.
+     */
     console.error("Tenant metadata error:", error);
 
-    return {
-      title: "Indocia",
-
-      description: "Your business, online in 60 seconds.",
-
-      robots: {
-        index: false,
-        follow: false,
-      },
-
-      icons: {
-        icon,
-        shortcut: icon,
-        apple: icon,
-      },
-
-      manifest: "/manifest.webmanifest",
-
-      themeColor: "#111827",
-    };
+    return fallbackMetadata(slug);
   }
 }
 
@@ -420,7 +457,18 @@ export default async function TenantLayout({ children, params }) {
         tint={tenant?.bgTint}
         template={tenant?.template}
       >
-        {children}
+        {/*
+          One session, one set of controls, one place a guest is asked to
+          verify a number -- for every tenant page rather than for the
+          storefront alone. All three are client components with no rendered
+          output of their own until they are used, so nothing here delays the
+          page.
+        */}
+        <StorefrontSessionProvider slug={slug}>
+          <StorefrontChrome slug={slug} />
+
+          {children}
+        </StorefrontSessionProvider>
       </TenantThemeProvider>
     </>
   );

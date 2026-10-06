@@ -26,6 +26,7 @@ import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -75,6 +76,19 @@ export default function ClassicTemplate({
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
+
+  /*
+   * Product cards open the detail sheet rather than navigating. The `Link`
+   * underneath is kept and only prevented, so middle-click, "open in new tab"
+   * and a JavaScript-less load still land on the real product page.
+   */
+  const { openProduct } = useStorefrontSession();
+
+  const showProduct = (event, product, catIcon) => {
+    event.preventDefault();
+
+    openProduct({ productId: product.id, catIcon });
+  };
 
   const filterConfig = isSalon
     ? {
@@ -685,8 +699,13 @@ export default function ClassicTemplate({
                               <Link
                                 href={getTenantUrl(
                                   slug,
-                                  `/product/${p.id}?cat=${c.icon}`,
+                                  `/product/${p.id}?cat=${encodeURIComponent(
+                                    c.icon || "",
+                                  )}`,
                                 )}
+                                onClick={(event) =>
+                                  showProduct(event, p, c.icon)
+                                }
                               >
                                 <div className="relative h-full w-full">
                                   {p.images?.[0] ? (
@@ -763,8 +782,13 @@ export default function ClassicTemplate({
                                     <Link
                                       href={getTenantUrl(
                                         slug,
-                                        `/product/${p.id}?cat=${c.icon}`,
+                                        `/product/${p.id}?cat=${encodeURIComponent(
+                                          c.icon || "",
+                                        )}`,
                                       )}
+                                      onClick={(event) =>
+                                        showProduct(event, p, c.icon)
+                                      }
                                       className="min-w-0 text-[15px] font-semibold leading-[1.3] text-slate-900 line-clamp-2 hover:underline"
                                     >
                                       {p.name}
@@ -807,8 +831,13 @@ export default function ClassicTemplate({
                                     <Link
                                       href={getTenantUrl(
                                         slug,
-                                        `/product/${p.id}?cat=${c.icon}`,
+                                        `/product/${p.id}?cat=${encodeURIComponent(
+                                          c.icon || "",
+                                        )}`,
                                       )}
+                                      onClick={(event) =>
+                                        showProduct(event, p, c.icon)
+                                      }
                                     >
                                       <Button
                                         className="mt-2 w-full"

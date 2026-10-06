@@ -9,14 +9,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import TemplateRenderer from "@/components/slug/templates/template-renderer";
 
-import StorefrontAccountButton from "@/components/slug/common/storefront-account-button";
-
 import { ShoppingBag, MapPin, Phone, Instagram, Facebook } from "lucide-react";
 import { Building2 } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
-import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { getReadableColor } from "@/lib/utils";
 
 /* =========================================================
    PAGE
@@ -367,80 +365,11 @@ export default function StorefrontPage() {
       )}
 
       {/* =====================================================
-          FIXED TOP CONTROLS
-
-          These stay common to every template.
-      ===================================================== */}
-
-      <div className="fixed right-4 top-4 z-[100] flex items-center gap-2">
-        {/* MODE SWITCH */}
-
-        {/* <button
-          type="button"
-          onClick={() => {
-            const nextMode = storefrontMode === "web" ? "menu" : "web";
-
-            setStorefrontMode(nextMode);
-
-            sessionStorage.setItem(
-              "indocia-storefront-mode",
-              nextMode
-            );
-
-            const url = new URL(window.location.href);
-
-            if (nextMode === "menu") {
-              url.searchParams.set("mode", "menu");
-            } else {
-              url.searchParams.delete("mode");
-            }
-
-            window.history.replaceState({}, "", url.toString());
-          }}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-lg transition-transform hover:scale-105 active:scale-95"
-          aria-label={
-            storefrontMode === "web"
-              ? "Open menu view"
-              : "Open web view"
-          }
-        >
-          {storefrontMode === "web" ? "📖" : "🌐"}
-        </button> */}
-
-        {/* CART */}
-
-        <Link href={getTenantUrl(slug, "/cart")}>
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-lg">
-            <ShoppingBag
-              className="h-5 w-5"
-              style={{
-                color: getReadableTextColor(t.primaryColor),
-              }}
-            />
-
-            {totalItems > 0 && (
-              <span
-                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white"
-                style={{
-                  background: t.primaryColor,
-                  color: getReadableColor(t.primaryColor),
-                }}
-              >
-                {totalItems}
-              </span>
-            )}
-          </div>
-        </Link>
-
-        {/* ACCOUNT */}
-
-        <StorefrontAccountButton primaryColor={t.primaryColor} />
-      </div>
-
-      {/* =====================================================
           TEMPLATE RENDERER
 
-          This replaces the old huge web/menu JSX.
+          The floating cart and account controls used to live here. They are
+          now in the tenant layout, so every page of the store has them --
+          this markup was a second copy on one page of it.
       ===================================================== */}
 
       <TemplateRenderer
@@ -484,18 +413,16 @@ export default function StorefrontPage() {
           }}
           className="fixed bottom-4 left-4 right-4 z-30 md:left-1/2 md:w-96 md:-translate-x-1/2"
         >
-          <Link
-            href={getTenantUrl(slug, "/cart")}
-            onClick={() => {
-              const orderStorageKey = slug
-                ? `indocia-order-success-${String(slug)}`
-                : null;
+          {/*
+            Deliberately no longer clears the stored order summary.
 
-              if (orderStorageKey) {
-                localStorage.removeItem(orderStorageKey);
-              }
-            }}
-          >
+            It used to, because the cart rendered the success screen from that
+            value and going back to the menu meant it had served its purpose.
+            The success state now lives on the account page and is dismissed
+            by the customer on the banner itself -- clearing it here would
+            throw away a message they had not seen yet.
+          */}
+          <Link href={getTenantUrl(slug, "/cart")}>
             <div
               className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 text-white shadow-2xl"
               style={{

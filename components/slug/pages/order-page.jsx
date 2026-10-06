@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
@@ -74,6 +75,13 @@ export default function OrderPage({
   const canBook = supportsBookings(t.template);
   const categories = data?.categories || [];
   const products = data?.products || [];
+
+  /*
+   * Cards open the product sheet rather than navigating. The `Link` is kept
+   * underneath and only prevented, so a shared or middle-clicked URL still
+   * resolves to the product page.
+   */
+  const { openProduct } = useStorefrontSession();
 
   const [q, setQ] = useState("");
   const [activeCat, setActiveCat] = useState("all");
@@ -741,7 +749,16 @@ export default function OrderPage({
                                     onClick={(event) => {
                                       if (!product.available) {
                                         event.preventDefault();
+
+                                        return;
                                       }
+
+                                      event.preventDefault();
+
+                                      openProduct({
+                                        productId: product.id,
+                                        catIcon: category.icon,
+                                      });
                                     }}
                                   >
                                     <div className="relative h-full w-full">
@@ -826,6 +843,14 @@ export default function OrderPage({
                                       {product.available ? (
                                         <Link
                                           href={productUrl}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+
+                                            openProduct({
+                                              productId: product.id,
+                                              catIcon: category.icon,
+                                            });
+                                          }}
                                           className="min-w-0 line-clamp-2 text-[15px] font-semibold leading-[1.3] text-slate-900 hover:underline"
                                         >
                                           {product.name}
@@ -877,7 +902,17 @@ export default function OrderPage({
                                           Unavailable
                                         </Button>
                                       ) : hasCustomization ? (
-                                        <Link href={productUrl}>
+                                        <Link
+                                          href={productUrl}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+
+                                            openProduct({
+                                              productId: product.id,
+                                              catIcon: category.icon,
+                                            });
+                                          }}
+                                        >
                                           <Button
                                             className="mt-2 w-full"
                                             size="sm"

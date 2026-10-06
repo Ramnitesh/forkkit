@@ -16,8 +16,15 @@ export const publicJson = (data, maxAge = 60) =>
     },
   });
 
-export const err = (msg, status = 400) =>
-  NextResponse.json({ error: msg }, { status });
+/**
+ * `code` is an optional machine-readable discriminator alongside the
+ * human-readable `error`. Clients switch on it to decide what to do next
+ * (e.g. POST /api/checkout answers 409 `otp_required` and the storefront
+ * opens an OTP step). Omit it for ordinary validation failures — the
+ * message is all those callers have ever looked at.
+ */
+export const err = (msg, status = 400, code = null) =>
+  NextResponse.json(code ? { error: msg, code } : { error: msg }, { status });
 
 export function jsonValue(value) {
   if (value === undefined || value === null) return null;

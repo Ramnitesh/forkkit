@@ -1,36 +1,51 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+
 import { UserRound } from "lucide-react";
 
-import { getStoredCustomer } from "@/app/t/[slug]/account/page";
+import { getTenantUrl } from "@/lib/navigation";
+
+import { useStorefrontSession } from "./storefront-session-provider";
 
 /**
- * Floating account button for the storefront (next to the cart button).
+ * The account avatar, for the storefront chrome.
  *
- * Shows the customer's initial when logged in, a plain user icon when
- * logged out. Links to the per-tenant account page which handles login,
- * orders, wallet and profile.
+ * Shows the customer's initial when there is a session and a plain icon when
+ * there isn't. The session comes from the tenant-wide provider rather than from
+ * localStorage, so an avatar appears the moment a guest soft-logs-in during
+ * checkout instead of waiting for the next page load — which is the whole
+ * reason that flow exists.
+ *
+ * Links to the per-tenant account page, which handles login, orders, wallet
+ * and profile.
  */
-export default function StorefrontAccountButton({ primaryColor }) {
+export default function StorefrontAccountButton({ slug, primaryColor }) {
   const params = useParams();
 
-  const slug = params?.slug;
+  const { session } = useStorefrontSession();
 
-  const [customer, setCustomer] = useState(null);
+  /*
+   * The slug is a prop because the route params do not carry it on a tenant
+   * subdomain — there the host names the store and the path is just `/account`.
+   * The params fallback keeps this usable from anywhere else it is mounted.
+   */
+  const storeSlug = slug || params?.slug;
 
-  useEffect(() => {
-    const stored = getStoredCustomer(slug);
-
-    setCustomer(stored?.customer || null);
-  }, [slug]);
-
-  const initial = String(customer?.name || "").trim().charAt(0).toUpperCase();
+  const initial = String(session?.customer?.name || "")
+    .trim()
+    .charAt(0)
+    .toUpperCase();
 
   return (
-    <Link href={`/t/${slug}/account`} aria-label="Your account">
+    <Link
+      href={getTenantUrl(storeSlug, "/account")}
+      aria-label="Your account"
+      title={
+        session?.customer?.phone ? `+91 ${session.customer.phone}` : "Sign in"
+      }
+    >
       <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-lg">
         {initial ? (
           <span

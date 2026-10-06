@@ -1,4 +1,5 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
+import { normalizePhone } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
@@ -8,10 +9,23 @@ import { requireCustomer } from "@/api/_lib/customer-auth";
  * created automatically when the order is completed. Joined in as a LATERAL
  * so a completed order can offer a direct link to its invoice — the same
  * join the business order list uses, for the same reason.
+ *
+ * This is interpolated IMMEDIATELY AFTER `FROM orders`, never appended to the
+ * end of the statement. It used to be concatenated after the LIMIT clause,
+ * which built `... LIMIT 50 LEFT JOIN LATERAL (...)` — a syntax error, so
+ * every request 500'd and the storefront rendered the failure as "No orders
+ * yet." Compare `FROM orders ${INVOICE_JOIN} WHERE ...` in
+ * app/api/(private)/business/orders/route.js.
+ *
+ * The subquery aliases its three columns to invoiceId/invoiceNumber/
+ * invoiceStatus rather than id/number/status. A LATERAL join puts those
+ * names in the same scope as the orders columns the projection selects
+ * unqualified, and `id` / `status` would then be ambiguous. This is why the
+ * business route aliases the same way — keep the two in step.
  */
 const INVOICE_JOIN = `
   LEFT JOIN LATERAL (
-    SELECT i.id, i.number, i.status
+    SELECT i.id AS "invoiceId", i.number AS "invoiceNumber", i.status AS "invoiceStatus"
     FROM invoices i
     WHERE i."orderId" = orders.id
       AND i."tenantId" = orders."tenantId"
@@ -22,9 +36,16 @@ const INVOICE_JOIN = `
 /**
  * GET /api/customer/orders
  *
- * Order history for the logged-in storefront customer. Guest orders placed
- * with the same phone (before login existed) are included via the customer
- * jsonb phone match so history feels complete.
+ * Order history for the logged-in storefront customer. Orders placed before
+ * the account existed were stored without a customerId, so they are picked
+ * up by matching the phone captured on the order against the one on the
+ * verified token.
+ *
+ * The phone match runs through `normalizePhone` on BOTH sides, because the
+ * stored value is whatever text sat in `orders.customer->>'phone'` when the
+ * order was written. Older builds wrote the raw string the customer typed
+ * ("+91 87698 86969"), so comparing it to a normalized token value dropped
+ * orders that were demonstrably the same person's.
  *
  * Supports ?limit= (default 20) and ?status= filter.
  */
@@ -44,7 +65,7 @@ export async function GET(request) {
 
     const status = url.searchParams.get("status");
 
-    const params = [customer.tenantId, customer.customerId, customer.phone];
+    const params = [customer.tenantId, customer.customerId, normalizePhone(customer.phone)];
 
     let statusClause = "";
 
@@ -73,16 +94,24 @@ export async function GET(request) {
           "paymentStatus",
           "scheduledAt",
           "createdAt",
-          inv.id AS "invoiceId",
-          inv.number AS "invoiceNumber",
-          inv.status AS "invoiceStatus"
+          inv."invoiceId",
+          inv."invoiceNumber",
+          inv."invoiceStatus"
         FROM orders
+        ${INVOICE_JOIN}
         WHERE "tenantId" = $1
-          AND ("customerId" = $2 OR ("customerId" IS NULL AND customer->>'phone' = $3))
+          AND (
+            "customerId" = $2
+            OR (
+              "customerId" IS NULL
+              AND $3 <> ''
+              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = $3
+            )
+          )
           ${statusClause}
         ORDER BY "createdAt" DESC
         LIMIT ${limit}
-      ` + INVOICE_JOIN,
+      `,
       params,
     );
 

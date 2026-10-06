@@ -4,15 +4,19 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 
 /* =========================================================
    PRODUCT
 ========================================================= */
 
 function ThaliProduct({ product, category, slug, accentColor, textColor }) {
+  /* The name opens the detail sheet; the link is kept as the deep-link path. */
+  const { openProduct } = useStorefrontSession();
+
   const productUrl = getTenantUrl(
     slug,
-    `/product/${product.id}?cat=${encodeURIComponent(category?.name || "")}`,
+    `/product/${product.id}?cat=${encodeURIComponent(category?.icon || "")}`,
   );
 
   return (
@@ -34,6 +38,17 @@ function ThaliProduct({ product, category, slug, accentColor, textColor }) {
         <div className="min-w-0 flex-1">
           <Link
             href={productUrl}
+            onClick={(event) => {
+              if (!product.available) {
+                event.preventDefault();
+
+                return;
+              }
+
+              event.preventDefault();
+
+              openProduct({ productId: product.id, catIcon: category?.icon });
+            }}
             className={[
               "block",
               "font-sans",

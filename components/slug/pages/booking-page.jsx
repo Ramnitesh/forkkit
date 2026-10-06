@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -9,11 +9,8 @@ import {
   CalendarDays,
   Clock,
   Users,
-  CheckCircle2,
   Phone,
   MapPin,
-  MessageCircle,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -22,7 +19,13 @@ import {
 
 import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
-import { getStoredCustomer } from "@/app/t/[slug]/account/page";
+import {
+  customerKey,
+  getStoredCustomer,
+  tokenKey,
+  writeStoredOrderSuccess,
+} from "@/lib/customer-session";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getReadableTextColor } from "@/lib/utils";
 import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
 import {
@@ -257,6 +260,15 @@ export default function BookingPage({ data }) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
+  /*
+   * The gate in front of the submit button, and the one owner of the stored
+   * link — `openSoftLogin` because the session it hands back arrives as a
+   * callback argument (the token has to reach `submitBooking` in the same tick,
+   * and state does not get there in time), and `signOut` so unlinking here
+   * empties the avatar in the corner too.
+   */
+  const { openSoftLogin, signOut } = useStorefrontSession();
+
   const t = data?.tenant || {};
 
   const template = t.template || "restaurant";
@@ -283,14 +295,40 @@ export default function BookingPage({ data }) {
 
   const [dateWindowStart, setDateWindowStart] = useState(0);
 
-  const [submitted, setSubmitted] = useState(false);
   const [placing, setPlacing] = useState(false);
 
-  const [whatsappUrl, setWhatsappUrl] = useState("");
-  const [orderId, setOrderId] = useState("");
+  /*
+   * Latched the moment the booking exists, and never cleared.
+   *
+   * This is what switches off the "save my incomplete form" effect. Checking
+   * `placing` would not do: the effect that wipes the stored form runs while
+   * `placing` is still true, so the very next render — the one that clears it
+   * — would write the same form straight back and hand the customer's next
+   * visit a booking that already happened.
+   */
+  const [placed, setPlaced] = useState(false);
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+
+  /*
+   * Has the server asked for a name?
+   *
+   * The name is a label on the phone, and a label the salon already holds
+   * should never be typed twice — worse, typing it files the booking under a
+   * spelling the account doesn't use. So it isn't asked for up front: the
+   * phone is submitted on its own, and /api/booking either takes the name
+   * from the account or answers 400 `name_required`, which is the only thing
+   * that reveals the field.
+   *
+   * There is deliberately no client-side check for whether the number is on
+   * file. That question was asked here before, and asking it made the form
+   * announce "we already have your details" to anyone who typed a number —
+   * including someone who simply mistyped and landed on a real customer. The
+   * phone is not a credential, so the form has nothing to say about it until
+   * the number is proved.
+   */
+  const [nameAsked, setNameAsked] = useState(false);
 
   const [date, setDate] = useState(today);
   const [time, setTime] = useState("");
@@ -490,10 +528,85 @@ export default function BookingPage({ data }) {
   }, [slug]);
 
   /*
-   * Logged-in customer? Load their wallet balance and active membership
-   * so the booking summary can offer wallet payment and show the plan
-   * discount. Display only — /api/booking re-computes and enforces the
-   * scope-aware discount and the wallet debit cap authoritatively.
+   * Wallet balance and active membership for the summary below. Display only —
+   * /api/booking re-computes and enforces the scope-aware discount and the
+   * wallet debit cap authoritatively.
+   *
+   * Both calls are needed before the summary can be drawn, so they settle
+   * together, and one failure must not hide the other — the wallet and the
+   * membership are independent features.
+   *
+   * Takes the token rather than reading the session, because a guest who
+   * verifies their number at the submit button has one by the time they are
+   * halfway through this booking, and their benefits belong in the total they
+   * are about to confirm rather than in their next visit.
+   *
+   * `isStale` lets the mount effect drop a response that arrives after the
+   * slug has changed. Called with no guard — from the submit button — it has
+   * nothing to be stale against.
+   */
+  const loadCustomerExtras = useCallback(
+    async (token, isStale) => {
+      if (!token) {
+        setCustomerAuthResolved(true);
+
+        return;
+      }
+
+      const [walletResult, membershipResult] = await Promise.allSettled([
+        fetch("/api/customer/wallet", {
+          headers: { Authorization: `Bearer ${token}` },
+        }).then((r) => (r.ok ? r.json() : null)),
+
+        fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }).then((r) => (r.ok ? r.json() : null)),
+      ]);
+
+      for (const [label, result] of [
+        ["wallet", walletResult],
+        ["membership", membershipResult],
+      ]) {
+        if (result.status === "rejected") {
+          console.error(
+            `Booking page: ${label} request failed:`,
+            result.reason,
+          );
+        }
+      }
+
+      if (isStale?.()) return;
+
+      if (walletResult.status === "fulfilled") {
+        const walletData = walletResult.value?.wallet || null;
+
+        setWallet(walletData);
+
+        /*
+         * A referred customer's signup bonus is applied to this booking by the
+         * server whether or not they tick anything. Pre-ticking the toggle is
+         * not what makes that happen — it only means the reduction appears in
+         * the total they are about to confirm, with a reason, instead of
+         * arriving later as an unexplained debit. Unticking sends
+         * referralBonusOptOut, which is how they keep it for next time.
+         */
+        if (Number(walletData?.referralBonus?.amount || 0) > 0) {
+          setUseWallet(true);
+        }
+      }
+
+      if (membershipResult.status === "fulfilled") {
+        setMyMembership(membershipResult.value?.myMembership || null);
+      }
+
+      setCustomerAuthResolved(true);
+    },
+    [slug],
+  );
+
+  /*
+   * Logged-in customer? Resolve the session so the summary can offer wallet
+   * payment and show the plan discount.
    *
    * This effect can both set AND clear: a missing link must wipe the
    * cached wallet/membership, otherwise the summary keeps rendering a
@@ -521,62 +634,24 @@ export default function BookingPage({ data }) {
 
     setCustomerAuth(stored);
 
-    async function loadCustomerExtras() {
-      /*
-       * Both calls are needed before the summary can be drawn, so settle
-       * them together. One failure must not hide the other — the wallet
-       * and the membership are independent features.
-       */
-      const [walletResult, membershipResult] = await Promise.allSettled([
-        fetch("/api/customer/wallet", {
-          headers: { Authorization: `Bearer ${stored.token}` },
-        }).then((r) => (r.ok ? r.json() : null)),
-
-        fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
-          headers: { Authorization: `Bearer ${stored.token}` },
-        }).then((r) => (r.ok ? r.json() : null)),
-      ]);
-
-      if (cancelled) return;
-
-      for (const [label, result] of [
-        ["wallet", walletResult],
-        ["membership", membershipResult],
-      ]) {
-        if (result.status === "rejected") {
-          console.error(
-            `Booking page: ${label} request failed:`,
-            result.reason,
-          );
-        }
-      }
-
-      if (walletResult.status === "fulfilled") {
-        const walletData = walletResult.value?.wallet || null;
-
-        setWallet(walletData);
-
-        /*
-         * A referred customer's signup bonus is applied to this booking by the
-         * server whether or not they tick anything. Pre-ticking the toggle is
-         * not what makes that happen — it only means the reduction appears in
-         * the total they are about to confirm, with a reason, instead of
-         * arriving later as an unexplained debit. Unticking sends
-         * referralBonusOptOut, which is how they keep it for next time.
-         */
-        if (Number(walletData?.referralBonus?.amount || 0) > 0) {
-          setUseWallet(true);
-        }
-      }
-
-      if (membershipResult.status === "fulfilled") {
-        setMyMembership(membershipResult.value?.myMembership || null);
-      }
-
-      setCustomerAuthResolved(true);
+    /*
+     * The session fills in the identity the fields are hidden behind.
+     *
+     * Without this the phone field stays blank for a signed-in customer, and
+     * then two things break at once: `validateForm` refuses the booking for a
+     * missing phone, and `isCustomerLinked` compares an empty string against
+     * the linked number, so the membership opt-in is silently dropped and the
+     * member pays more than they should.
+     */
+    if (stored.customer.phone) {
+      setPhone(stored.customer.phone);
     }
 
-    loadCustomerExtras().catch((error) => {
+    if (stored.customer.name) {
+      setName(stored.customer.name);
+    }
+
+    loadCustomerExtras(stored.token, () => cancelled).catch((error) => {
       console.error("Booking page: customer extras error:", error);
 
       if (!cancelled) {
@@ -587,7 +662,7 @@ export default function BookingPage({ data }) {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, loadCustomerExtras]);
 
   /*
    * The account page (or another tab) can clear the stored link while
@@ -598,10 +673,15 @@ export default function BookingPage({ data }) {
     if (!slug) return;
 
     function onStorage(event) {
+      /*
+       * Compared against the shared key builders rather than the literals, so
+       * the two cannot drift. These keys are the contract between the login
+       * screen, the cart, this form and every other surface of the store.
+       */
       if (
         event.key &&
-        event.key !== `indocia-customer-token-${slug}` &&
-        event.key !== `indocia-customer-${slug}`
+        event.key !== tokenKey(slug) &&
+        event.key !== customerKey(slug)
       ) {
         return;
       }
@@ -637,11 +717,22 @@ export default function BookingPage({ data }) {
       if (saved) {
         const parsed = JSON.parse(saved);
 
-        if (parsed.name !== undefined) {
+        /*
+         * The draft does not overwrite the identity of a linked customer.
+         *
+         * Restoring it here would put back a number the verified token does
+         * not carry, and the booking would be refused as phone_mismatch —
+         * signed in and still unable to book, for a reason that looks like an
+         * application bug. The link effect sets these too, and since it is
+         * declared above this one its state lands last.
+         */
+        const linked = getStoredCustomer(slug)?.customer;
+
+        if (parsed.name !== undefined && !linked?.phone) {
           setName(parsed.name);
         }
 
-        if (parsed.phone !== undefined) {
+        if (parsed.phone !== undefined && !linked?.phone) {
           setPhone(parsed.phone);
         }
 
@@ -685,10 +776,15 @@ export default function BookingPage({ data }) {
   }, [slug, storageKey]);
 
   /*
-   * Save incomplete booking form.
+   * Save incomplete booking form, so a half-filled one survives a reload or a
+   * trip to the menu to look at something else.
+   *
+   * Stopped once the booking exists — `clearSavedForm` removes the key at that
+   * point, and this effect would otherwise write the form straight back on the
+   * next render, handing the next visit a booking that has already happened.
    */
   useEffect(() => {
-    if (!formLoaded || !slug || submitted) return;
+    if (!formLoaded || !slug || placed) return;
 
     try {
       sessionStorage.setItem(
@@ -710,7 +806,7 @@ export default function BookingPage({ data }) {
   }, [
     formLoaded,
     slug,
-    submitted,
+    placed,
     storageKey,
     name,
     phone,
@@ -1051,18 +1147,95 @@ export default function BookingPage({ data }) {
     }
   }
 
-  function validateForm() {
-    if (!name.trim()) {
+  /* =========================================================
+     IDENTITY GATE
+     ========================================================= */
+
+  /*
+   * Prove the number before the booking goes out.
+   *
+   * The sheet opens here rather than after a rejection. /api/booking answers
+   * 409 `otp_required` whenever the number already belongs to an account, which
+   * meant a first-time guest and a returning customer got visibly different
+   * treatment for the same button press — and only the second was told why.
+   * Gating up front gives everyone the same step, and the 409 handling further
+   * down now only fires for a session that went stale while the form was open.
+   *
+   * The name is not asked for here, and that is deliberate. The sheet collects
+   * it only after the number has been proved, and only when the account turns
+   * out to have none. Asking earlier tells anyone who mistyped into a real
+   * customer's number that it was one.
+   */
+  function askForVerification(target) {
+    openSoftLogin({
+      initialPhone: target || phone || "",
+      reason: "Verify your number to confirm your booking.",
+
+      onVerified: ({ token, customer }) =>
+        withVerifiedSession({ token, customer }),
+    });
+  }
+
+  /*
+   * Carry on with a session the customer has just proved.
+   *
+   * Adopting it is the point — the booking is attached to an account, so their
+   * history tab is signed in afterwards without a second login, and the retry
+   * can carry the token the server asks for.
+   */
+  async function withVerifiedSession({ token, customer }) {
+    setCustomerAuth({ token, customer });
+
+    setNameAsked(false);
+
+    /* Identity is the session's, not the form's, so the verified number and
+       name win over whatever was sitting in the fields before. */
+    setPhone(customer?.phone || phone);
+    setName(customer?.name || name);
+
+    /* A newly linked customer may have a wallet balance and an active
+       membership that were invisible a moment ago, and both change what they
+       are about to be charged. Reloaded *before* the request goes out, and
+       awaited, so the wallet debit they just opted into is not racing the
+       submit that spends it. */
+    await loadCustomerExtras(token);
+
+    await submitBooking({ authToken: token, customer });
+  }
+
+  /*
+   * `identity` overrides the name and number this checks.
+   *
+   * The fields are the source of truth for a first press, but not for a retry
+   * straight after a soft login: the verified number reaches
+   * `submitBooking` as an argument in the same tick as the `setPhone` that
+   * would put it in state, so reading state here would validate the empty
+   * field the customer never touched and refuse a booking they had just proved
+   * they were allowed to make.
+   */
+  function validateForm(identity) {
+    const checkName = identity?.name ?? name;
+    const checkPhone = identity?.phone ?? phone;
+
+    /*
+     * A name is required only once the server has said this booking has none.
+     *
+     * Checking it any earlier asks a returning customer to re-type a label the
+     * salon already holds, and the new spelling is what the booking gets filed
+     * under. So the field stays hidden until `name_required` reveals it, and
+     * this guard only ever runs on a second submit with the field visible.
+     */
+    if (nameAsked && !checkName.trim()) {
       toast.error("Please enter your name.");
       return false;
     }
 
-    if (!phone.trim()) {
+    if (!checkPhone.trim()) {
       toast.error("Please enter your phone number.");
       return false;
     }
 
-    const cleanPhone = phone.replace(/\D/g, "");
+    const cleanPhone = checkPhone.replace(/\D/g, "");
 
     if (cleanPhone.length < 10) {
       toast.error("Please enter a valid phone number.");
@@ -1100,10 +1273,76 @@ export default function BookingPage({ data }) {
     return true;
   }
 
+  /*
+   * The submit button.
+   *
+   * A linked customer goes straight through. Everyone else proves their number
+   * first, and the booking goes out the moment it checks out — the form is
+   * already filled in, so there is no second confirmation click.
+   */
   async function handleSubmit(event) {
     event.preventDefault();
 
     if (!validateForm()) return;
+
+    if (!customerAuth?.token) {
+      return askForVerification(phone);
+    }
+
+    await submitBooking();
+  }
+
+  /*
+   * The booking request.
+   *
+   * Split out of `handleSubmit` because the OTP gate needs to run it again the
+   * moment it holds a token, and the obvious way to do that —
+   * `handleSubmit(new Event("submit"))` — reaches into a form handler to reuse
+   * a function that never needed a form.
+   *
+   * `authToken` is passed rather than read from `customerAuth` for the same
+   * reason the cart does it: `setCustomerAuth` does not change `customerAuth`
+   * until React re-renders, so a caller that has just set it still holds the
+   * previous value. Reading it here would resend without the token, the server
+   * would answer 409 `otp_required` a second time, and the gate would re-send
+   * the SMS — clicking again repeating it, which reads as a dead button.
+   */
+  async function submitBooking({ authToken, customer } = {}) {
+    const token = authToken || customerAuth?.token;
+
+    /*
+     * Who the booking is for, for the same reason the token is passed rather
+     * than read from state.
+     *
+     * `withVerifiedSession` calls this in the same tick as its `setPhone`, so
+     * the `phone` state is still whatever was typed before the sheet opened —
+     * empty, in the normal case where the customer never touched the field.
+     *
+     * A verified identity outranks the field by definition: this is the same
+     * preference the server applies when a token is present, and sending the
+     * stale form value next to a token for a different number is precisely what
+     * triggers `phone_mismatch`.
+     */
+    const linked = customer || customerAuth?.customer || null;
+
+    const identity = {
+      name: (linked?.name || name).trim(),
+      phone: (linked?.phone || phone).trim(),
+      address,
+    };
+
+    if (!validateForm(identity)) return;
+
+    /*
+     * Digits only, for the OTP gate below.
+     *
+     * `validateForm` has its own copy, and reading that one from here would
+     * be a ReferenceError — different function. It would fire exactly when
+     * the server answers `otp_required`, so the gate would never open: the
+     * request would throw instead, and the customer would see the red toast
+     * for the crash rather than the OTP step.
+     */
+    const cleanPhone = identity.phone.replace(/\D/g, "");
 
     setPlacing(true);
 
@@ -1112,9 +1351,9 @@ export default function BookingPage({ data }) {
         tenantSlug: slug,
 
         customer: {
-          name: name.trim(),
-          phone: phone.trim(),
-          address: address.trim(),
+          name: identity.name,
+          phone: identity.phone,
+          address: identity.address.trim(),
         },
 
         bookingType: config.bookingType,
@@ -1131,9 +1370,7 @@ export default function BookingPage({ data }) {
 
         occasion: "",
 
-        ...(customerAuth?.token && walletApplied > 0
-          ? { walletApplied }
-          : {}),
+        ...(token && walletApplied > 0 ? { walletApplied } : {}),
 
         /*
          * Sent whenever a referral bonus is held, not only when the toggle is
@@ -1141,8 +1378,7 @@ export default function BookingPage({ data }) {
          * booking, and this is the only signal that says so — without it the
          * server applies the bonus they just declined.
          */
-        ...(customerAuth?.token &&
-        Number(wallet?.referralBonus?.amount || 0) > 0
+        ...(token && Number(wallet?.referralBonus?.amount || 0) > 0
           ? { referralBonusOptOut: !useWallet }
           : {}),
 
@@ -1178,9 +1414,7 @@ export default function BookingPage({ data }) {
         headers: {
           "Content-Type": "application/json",
 
-          ...(customerAuth?.token
-            ? { Authorization: `Bearer ${customerAuth.token}` }
-            : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
 
         body: JSON.stringify(payload),
@@ -1189,6 +1423,57 @@ export default function BookingPage({ data }) {
       const result = await response.json();
 
       if (!response.ok) {
+        /*
+         * Neither of these is a failure. The order was never wrong — the
+         * server is asking a question the form has to answer, so each one
+         * returns instead of throwing, and the customer sees the OTP panel or
+         * the name field rather than a red toast about a booking that did not
+         * happen.
+         */
+        if (response.status === 409 && result?.code === "otp_required") {
+          /*
+           * A stale session: this form thought it was signed in as one number
+           * and the server disagreed. Re-open the sheet for the number actually
+           * typed — the same path the submit button takes when nobody is signed
+           * in at all, so there is one way to prove a number here and one place
+           * the retry comes from.
+           */
+          askForVerification(cleanPhone);
+
+          return;
+        }
+
+        /*
+         * The server wants a name for this booking, which is the only thing
+         * that reveals the field. No reason is given for why it is asking:
+         * whether the number is new or merely unlinked is not something this
+         * page can say before the number has been proved.
+         */
+        if (response.status === 400 && result?.code === "name_required") {
+          setNameAsked(true);
+          toast.error("Please enter your name.");
+
+          return;
+        }
+
+        /*
+         * Signed in as one number, booking with another. The server refuses
+         * rather than guessing whose booking this is.
+         *
+         * Unreachable while the fields are hidden, since a linked customer's
+         * `phone` is their token's phone. Kept as a toast rather than removed
+         * because a stale stored session can outlive the prefill, and a
+         * readable error beats a silent no-op.
+         */
+        if (response.status === 409 && result?.code === "phone_mismatch") {
+          toast.error(
+            result?.error ||
+              "That number is not the one you're signed in with. Unlink and try again.",
+          );
+
+          return;
+        }
+
         throw new Error(
           result?.error || result?.message || "Unable to place booking.",
         );
@@ -1200,15 +1485,62 @@ export default function BookingPage({ data }) {
       const bookingReference =
         result?.bookingId || result?.orderId || result?.id || "";
 
-      setWhatsappUrl(whatsapp);
-      setOrderId(bookingReference);
-      setSubmitted(true);
-
       clearSavedForm();
 
+      toast.success("Booking request received");
+
+      /*
+       * The confirmation lives on the account page from here.
+       *
+       * It used to be a whole screen owned by this file, which meant a guest
+       * who booked had no history to come back to and nothing to show the
+       * salon if they lost the WhatsApp message. The number is proved before a
+       * booking is created, so there is always an account to file it under and
+       * an Orders tab to announce it in.
+       */
+      writeStoredOrderSuccess(slug, {
+        kind: "booking",
+
+        bookingId: bookingReference || null,
+
+        whatsappUrl: whatsapp || null,
+
+        serviceName: selectedService?.name || selectedService?.title || null,
+
+        staffName:
+          staffList.find((member) => member.id === selectedStaffId)?.name ||
+          null,
+
+        date: date || null,
+        time: time || null,
+
+        /*
+         * Stored as a real timestamp rather than left as a date and a time
+         * string. `date` is a local "YYYY-MM-DD" and `time` is whatever the
+         * slot list printed, so the pair means nothing without the store's own
+         * timezone behind it — which is exactly what the banner has to resolve
+         * when it shows this back on the account page tomorrow.
+         */
+        scheduledAt:
+          date && time ? new Date(`${date}T${time}:00`).toISOString() : null,
+      });
+
+      setPlaced(true);
+
+      /*
+       * Opened before navigating, not after.
+       *
+       * A `window.open` issued once a client-side navigation has committed has
+       * no user gesture behind it and is treated as a pop-up, which is the one
+       * part of this flow that cannot be recovered from — the WhatsApp message
+       * is what actually reaches the salon. So the window goes out first,
+       * while the click that created the booking is still the gesture.
+       */
       if (whatsapp) {
         window.open(whatsapp, "_blank", "noopener,noreferrer");
       }
+
+      router.push(`${getTenantUrl(slug, "/account")}?tab=orders`);
     } catch (error) {
       console.error(error);
 
@@ -1227,27 +1559,33 @@ export default function BookingPage({ data }) {
   /*
    * Drop the stored customer link for this tenant.
    *
-   * Uses the same localStorage keys as the account page's logout, so the
-   * two stay in sync and other open tabs pick it up via the `storage`
-   * event. The opt-ins are cleared too — otherwise the discount box would
-   * stay ticked with nothing behind it.
+   * Goes through the shared session rather than deleting the keys directly, so
+   * the avatar in the corner empties on the same render and other open tabs
+   * pick it up via the `storage` event. The opt-ins are cleared too —
+   * otherwise the discount box would stay ticked with nothing behind it.
    */
   function unlinkCustomer() {
     if (!slug) return;
 
-    try {
-      localStorage.removeItem(`indocia-customer-token-${slug}`);
-
-      localStorage.removeItem(`indocia-customer-${slug}`);
-    } catch {
-      // Ignore storage errors — the in-memory reset below still applies.
-    }
+    signOut();
 
     setCustomerAuth(null);
     setWallet(null);
     setMyMembership(null);
     setUseMembership(false);
     setUseWallet(false);
+
+    /*
+     * The identity goes with the link.
+     *
+     * Both fields were filled from the session rather than typed, so leaving
+     * them would put a verified number back in front of someone who has just
+     * asked to be unlinked, still marked as theirs. The point of unlinking is
+     * to book as a guest, which means the guest flow starts empty.
+     */
+    setPhone("");
+    setName("");
+    setNameAsked(false);
 
     toast.success("Customer account unlinked");
   }
@@ -1343,164 +1681,6 @@ export default function BookingPage({ data }) {
       : 0;
 
   const payable = Math.max(0, payableBeforeWallet - walletApplied);
-
-  if (submitted) {
-    return (
-      <main className="min-h-screen bg-neutral-50 px-4 py-6">
-        <div className="mx-auto flex min-h-[85vh] max-w-lg items-center justify-center">
-          <div className="w-full rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex flex-col items-center text-center">
-              <div
-                className="mb-5 flex h-16 w-16 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor: `${t.primaryColor || "#111827"}15`,
-                  color: t.primaryColor || "#111827",
-                }}
-              >
-                <CheckCircle2 size={34} />
-              </div>
-
-              <h1 className="text-2xl font-bold text-neutral-900">
-                Booking Confirmed
-              </h1>
-
-              <p className="mt-2 text-sm text-neutral-500">
-                Your booking request has been received.
-              </p>
-            </div>
-
-            <div className="mt-7 space-y-3 rounded-2xl bg-neutral-50 p-4">
-              <div className="flex items-start gap-3">
-                <CalendarDays
-                  size={18}
-                  className="mt-0.5 shrink-0 text-neutral-500"
-                />
-
-                <div>
-                  <p className="text-xs text-neutral-500">Date</p>
-
-                  <p className="text-sm font-medium text-neutral-900">
-                    {parseLocalDate(date)?.toLocaleDateString("en-IN", {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Clock size={18} className="mt-0.5 shrink-0 text-neutral-500" />
-
-                <div>
-                  <p className="text-xs text-neutral-500">Time</p>
-
-                  <p className="text-sm font-medium text-neutral-900">
-                    {formatTime(time)}
-                  </p>
-                </div>
-              </div>
-
-              {config.showGuests && (
-                <div className="flex items-start gap-3">
-                  <Users
-                    size={18}
-                    className="mt-0.5 shrink-0 text-neutral-500"
-                  />
-
-                  <div>
-                    <p className="text-xs text-neutral-500">
-                      {config.guestsLabel}
-                    </p>
-
-                    <p className="text-sm font-medium text-neutral-900">
-                      {guests}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {selectedService && (
-                <div className="flex items-start gap-3">
-                  <CheckCircle2
-                    size={18}
-                    className="mt-0.5 shrink-0 text-neutral-500"
-                  />
-
-                  <div>
-                    <p className="text-xs text-neutral-500">Service</p>
-
-                    <p className="text-sm font-medium text-neutral-900">
-                      {selectedService.name ||
-                        selectedService.title ||
-                        "Service"}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {address && (
-                <div className="flex items-start gap-3">
-                  <MapPin
-                    size={18}
-                    className="mt-0.5 shrink-0 text-neutral-500"
-                  />
-
-                  <div>
-                    <p className="text-xs text-neutral-500">Address</p>
-
-                    <p className="text-sm font-medium text-neutral-900">
-                      {address}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {whatsappUrl && (
-              <a
-                href={whatsappUrl}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-semibold text-white transition hover:opacity-90"
-                style={{
-                  backgroundColor: "#25D366",
-                }}
-              >
-                <MessageCircle size={19} />
-                Continue on WhatsApp
-                <ExternalLink size={16} />
-              </a>
-            )}
-
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <Link
-                href={getTenantUrl(slug)}
-                className="flex flex-1 items-center justify-center rounded-xl border border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
-              >
-                Back to {t.name || "Home"}
-              </Link>
-
-              {t.phone && (
-                <a
-                  href={`tel:${t.phone}`}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
-                >
-                  <Phone size={17} />
-                  Call
-                </a>
-              )}
-            </div>
-
-            {orderId && (
-              <p className="mt-5 text-center text-xs text-neutral-400">
-                Reference: {orderId}
-              </p>
-            )}
-          </div>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-10">
@@ -1980,7 +2160,8 @@ export default function BookingPage({ data }) {
                 {/* Period selector */}
                 <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-100 p-1">
                   {PERIODS.map((period) => {
-                    const count = groupedAvailableTimeSlots[period.id]?.length || 0;
+                    const count =
+                      groupedAvailableTimeSlots[period.id]?.length || 0;
 
                     const selected = activePeriod === period.id;
 
@@ -2022,8 +2203,9 @@ export default function BookingPage({ data }) {
                   </div>
                 ) : availablePeriodSlots.length === 0 ? (
                   <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
-                    All {activePeriod.toLowerCase()} times are booked. Please pick another
-                    time{resources.length > 1 ? ` or ${resourceNoun}` : ""}.
+                    All {activePeriod.toLowerCase()} times are booked. Please
+                    pick another time
+                    {resources.length > 1 ? ` or ${resourceNoun}` : ""}.
                   </div>
                 ) : (
                   <>
@@ -2040,8 +2222,11 @@ export default function BookingPage({ data }) {
 
                       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                         {visibleTimeSlots.map((slot) => {
-                          const { available, remaining, capacity: slotCapacity } =
-                            getSlotStatus(slot);
+                          const {
+                            available,
+                            remaining,
+                            capacity: slotCapacity,
+                          } = getSlotStatus(slot);
 
                           const unavailable = !available;
                           const selected = time === slot;
@@ -2156,21 +2341,84 @@ export default function BookingPage({ data }) {
             </div>
 
             <div className="space-y-4">
-              {/* Name */}
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
-                  Name
-                </label>
+              {/*
+                A verified or linked session has already answered both
+                questions this form could ask, so it asks neither. The number
+                comes from the token, which is why it can't be edited here
+                without breaking the identity the booking is filed under — the
+                summary below shows it instead.
+              */}
+              {isCustomerLinked ? null : (
+                <>
+                  {/* Phone — asked first, because it is the identity */}
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                      Phone number
+                    </label>
 
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Enter your name"
-                  autoComplete="name"
-                  className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
-                />
-              </div>
+                    <div className="relative">
+                      <Phone
+                        size={17}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                      />
+
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        value={phone}
+                        maxLength={10}
+                        onChange={(e) => {
+                          const nextPhone = e.target.value.replace(/\D/g, "");
+
+                          setPhone(nextPhone);
+
+                          /*
+                           * A different number is a different identity, so
+                           * whatever the server asked for last time no longer
+                           * applies.
+                           */
+                          setNameAsked(false);
+                        }}
+                        placeholder="10-digit mobile number"
+                        autoComplete="tel"
+                        className="w-full rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-3.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
+                      />
+                    </div>
+                  </div>
+
+                  {/*
+                    NAME — revealed only by the server.
+
+                    Sent empty on the first submit. /api/booking either stamps
+                    the booking from the account it finds or answers 400
+                    `name_required`, and only that answer puts this field on
+                    screen. Nothing here checks whether the number is on file:
+                    asking that before the number is proved told anyone who
+                    mistyped into a real customer's number that it was one.
+                  */}
+                  {nameAsked && (
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                        Name
+                      </label>
+
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder="Enter your name"
+                        autoComplete="name"
+                        className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/*
+                OTP gate — inline, so the number it applies to stays on
+                screen. A dialog that covered the form would hide the very
+                thing being confirmed.
 
               {/* LINKED ACCOUNT — makes the membership link visible and clearable */}
               {customerAuthResolved && customerAuth && (
@@ -2181,7 +2429,6 @@ export default function BookingPage({ data }) {
                     </span>{" "}
                     {customerAuth.customer?.name || "customer"} ·{" "}
                     <span className="font-mono">{maskPhone(linkedPhone)}</span>
-
                     {!isCustomerLinked && (
                       <span className="mt-0.5 block text-[10px] text-amber-700">
                         Phone doesn’t match — your membership won’t apply.
@@ -2199,41 +2446,11 @@ export default function BookingPage({ data }) {
                 </div>
               )}
 
-              {/* Phone */}
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
-                  Phone number
-                </label>
-
-                <div className="relative">
-                  <Phone
-                    size={17}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
-                  />
-
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    value={phone}
-                    maxLength={10}
-                    onChange={(e) => {
-                      const nextPhone = e.target.value.replace(/\D/g, "");
-
-                      setPhone(nextPhone);
-                    }}
-                    placeholder="10-digit mobile number"
-                    autoComplete="tel"
-                    className="w-full rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-3.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
-                  />
-                </div>
-              </div>
-
               {/* RESOURCE PICKER (tables/rooms/beds when configured) */}
               {resources.length > 0 && (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
-                    Choose your {resourceNoun}
-                    {" "}
+                    Choose your {resourceNoun}{" "}
                     <span className="font-normal text-neutral-400">
                       (optional)
                     </span>
@@ -2301,8 +2518,7 @@ export default function BookingPage({ data }) {
                       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
                         {resources
                           .find(
-                            (resource) =>
-                              resource.id === selectedResourceId,
+                            (resource) => resource.id === selectedResourceId,
                           )
                           .images.map((src, index) => (
                             <img
@@ -2326,8 +2542,7 @@ export default function BookingPage({ data }) {
               {staffList.length > 0 && (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
-                    Prefer a team member?
-                    {" "}
+                    Prefer a team member?{" "}
                     <span className="font-normal text-neutral-400">
                       (optional)
                     </span>
@@ -2594,14 +2809,13 @@ export default function BookingPage({ data }) {
                       </label>
                     )}
 
-                  {wallet &&
-                    Number(wallet.referralBonus?.amount || 0) > 0 && (
-                      <div className="text-xs text-neutral-500">
-                        {useWallet
-                          ? "Your welcome bonus is covering this booking."
-                          : "Untick to keep your welcome bonus for your next booking."}
-                      </div>
-                    )}
+                  {wallet && Number(wallet.referralBonus?.amount || 0) > 0 && (
+                    <div className="text-xs text-neutral-500">
+                      {useWallet
+                        ? "Your welcome bonus is covering this booking."
+                        : "Untick to keep your welcome bonus for your next booking."}
+                    </div>
+                  )}
 
                   {/*
                    * Total only means something once there's a price to
@@ -2639,8 +2853,7 @@ export default function BookingPage({ data }) {
                     {maskPhone(linkedPhone)}
                   </span>
                   ) to use your{" "}
-                  {myMembership ? "membership discount" : "wallet"}
-                  .
+                  {myMembership ? "membership discount" : "wallet"}.
                 </p>
 
                 <button

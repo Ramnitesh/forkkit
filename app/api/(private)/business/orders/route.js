@@ -8,6 +8,7 @@ import { supportsDelivery } from "@/lib/business-capabilities";
 import { getEffectiveTenantSubscription } from "@/lib/subscription";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
+import { normalizePhone } from "@/lib/phone";
 import { logOrderEvent } from "@/lib/order-events";
 import {
   applyMembershipDiscount,
@@ -350,9 +351,18 @@ export async function POST(request) {
       return err("Customer name is required", 400);
     }
 
+    /*
+     * Canonical phone, same as the storefront. This used to be a plain
+     * `.trim()`, so anything an operator pasted with a country code or
+     * spacing went into `orders.customer->>'phone'` verbatim while
+     * `ensureCustomerRecord` below resolved the account from the
+     * digits-only form. The order's own snapshot and the account it was
+     * linked to could then describe two different people, and the customer
+     * could never load that order from their own history.
+     */
     const customer = {
       name: customerName,
-      phone: String(body.customer?.phone || "").trim(),
+      phone: normalizePhone(body.customer?.phone),
       address: String(body.customer?.address || "").trim(),
       tableNumber: String(body.customer?.tableNumber || "").trim(),
       googleMapsUrl: String(body.customer?.googleMapsUrl || "").trim(),

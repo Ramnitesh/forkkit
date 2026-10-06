@@ -36,6 +36,7 @@ const toMinutes = (time) => {
 };
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 
 export default function BusinessTemplate({
   data,
@@ -43,6 +44,9 @@ export default function BusinessTemplate({
   businessType = "restaurant",
 }) {
   const t = data?.tenant || {};
+
+  /* Featured cards open the product sheet instead of navigating. */
+  const { openProduct } = useStorefrontSession();
   const products = data?.products || [];
   const categories = data?.categories || [];
 
@@ -634,7 +638,12 @@ export default function BusinessTemplate({
               >
                 <Link
                   href={tenantUrl(`/product/${product.id}`)}
-                  className="group block"
+                  onClick={(event) => {
+                    event.preventDefault();
+
+                    openProduct({ productId: product.id });
+                  }}
+                  className="group block block w-full text-left"
                 >
                   <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-neutral-100">
                     <img
