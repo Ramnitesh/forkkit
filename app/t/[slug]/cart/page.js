@@ -1446,7 +1446,7 @@ export default function CartPage() {
 
   return (
     <div
-      className="min-h-screen"
+      className="min-h-screen pb-24 md:pb-6"
       style={{
         background: tenant?.bgTint || "#fafafa",
       }}

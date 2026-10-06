@@ -419,7 +419,7 @@ export default function ClassicTemplate({
         </div>
       </div>
 
-      <div className="sticky top-0 z-20 mt-6 border-b bg-white/90 backdrop-blur">
+      <div className="sticky top-0 z-20 mt-6 border-b bg-white/90 backdrop-blur md:top-14">
         <div className="container mx-auto px-4 py-2">
           <div className="relative md:hidden">
             <button

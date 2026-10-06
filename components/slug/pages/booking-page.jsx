@@ -1683,7 +1683,7 @@ export default function BookingPage({ data }) {
   const payable = Math.max(0, payableBeforeWallet - walletApplied);
 
   return (
-    <main className="min-h-screen bg-neutral-50 pb-10">
+    <main className="min-h-screen bg-neutral-50 pb-28 md:pb-10">
       <div className="mx-auto w-full max-w-2xl px-4 pt-4 sm:px-6">
         {/* Header */}
         <div className="mb-5 flex items-center gap-3">

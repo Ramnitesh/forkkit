@@ -465,7 +465,26 @@ export default async function TenantLayout({ children, params }) {
           page.
         */}
         <StorefrontSessionProvider slug={slug}>
-          <StorefrontChrome slug={slug} />
+          {/*
+            The shell's own fields — name for the header and More sheet, logo
+            for the header, and the contact details the More sheet offers as
+            actions. Passed as plain props so the whole subtree stays
+            server-rendered; only the chrome itself is client.
+          */}
+          <StorefrontChrome
+            slug={slug}
+            store={
+              tenant
+                ? {
+                    name: tenant.name,
+                    logo: tenant.logo,
+                    phone: tenant.phone,
+                    whatsappNumber: tenant.whatsappNumber,
+                    address: tenant.address,
+                  }
+                : null
+            }
+          />
 
           {children}
         </StorefrontSessionProvider>

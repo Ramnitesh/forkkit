@@ -332,7 +332,8 @@ export default function StorefrontPage() {
 
   return (
     <div
-      className="min-h-screen"
+      /* Clears the fixed mobile bottom bar so the footer is not covered. */
+      className="min-h-screen pb-24 md:pb-0"
       style={{
         background:
           storefrontMode === "web" ? t.accentColor || "#fafafa" : "#f4efe5",
@@ -343,7 +344,7 @@ export default function StorefrontPage() {
       ===================================================== */}
 
       {outlets.length > 1 && (
-        <div className="sticky top-0 z-40 flex items-center gap-2 overflow-x-auto bg-black/80 px-4 py-2 text-white backdrop-blur">
+        <div className="sticky top-0 z-40 flex items-center gap-2 overflow-x-auto bg-black/80 px-4 py-2 text-white backdrop-blur md:top-14">
           <Building2 className="h-4 w-4 shrink-0" />
 
           {outlets.map((outlet) => (
@@ -411,7 +412,12 @@ export default function StorefrontPage() {
           animate={{
             y: 0,
           }}
-          className="fixed bottom-4 left-4 right-4 z-30 md:left-1/2 md:w-96 md:-translate-x-1/2"
+          /*
+            Phones carry the cart in the global bottom bar now, so this
+            floating bar would sit on top of it; it is desktop-only from
+            here on, where the header cart is the only other way in.
+          */
+          className="fixed bottom-4 left-4 right-4 z-30 hidden md:left-1/2 md:block md:w-96 md:-translate-x-1/2"
         >
           {/*
             Deliberately no longer clears the stored order summary.

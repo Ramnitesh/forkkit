@@ -51,8 +51,8 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
   const bookingLabel = isSalon || isSpa ? "Book Appointment" : "Book";
 
   return (
-    <main className="min-h-screen bg-neutral-50 pb-12">
-      <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur">
+    <main className="min-h-screen bg-neutral-50 pb-28 md:pb-12">
+      <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur md:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link
             href={getTenantUrl(slug, "")}
@@ -65,7 +65,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
 
           <Link
             href={getTenantUrl(slug, "/booking")}
-            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white"
+            className="hidden items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white md:flex"
             style={{
               backgroundColor: getReadableTextColor(
                 t.primaryColor || "#111827",

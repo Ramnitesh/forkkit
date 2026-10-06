@@ -252,7 +252,7 @@ export default function OrderPage({
       {/* =====================================================
           HERO
       ===================================================== */}
-      <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur md:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link
             href={getTenantUrl(slug, "")}
@@ -266,7 +266,7 @@ export default function OrderPage({
           {canBook && (
             <Link
               href={getTenantUrl(slug, "/booking")}
-              className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white"
+              className="hidden items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white md:flex"
               style={{
                 backgroundColor: t.primaryColor || "#111827",
                 color: getReadableColor(t.primaryColor),
@@ -429,7 +429,7 @@ export default function OrderPage({
       ===================================================== */}
 
       {categories.length > 0 && (
-        <div className="sticky top-0 z-20 mt-6 border-b bg-white/90 backdrop-blur">
+        <div className="sticky top-0 z-20 mt-6 border-b bg-white/90 backdrop-blur md:top-14">
           <div className="container max-w-6xl px-4 py-2">
             {/* =================================================
                 MOBILE

@@ -67,24 +67,28 @@ const tintOver = (color, alpha) =>
  * horizontally on narrow screens rather than squeezing every label into one
  * row until they truncate to nothing.
  */
+const PROFILE_TAB_KEY = "profile";
+
+/*
+ * The account's own sections. Declared at module level so the `?tab=` deep
+ * link, the segmented control and the More sheet's shortcuts all validate
+ * against one source of truth.
+ *
+ * Profile is a first-class entry now that the account screen no longer has a
+ * header avatar of its own: the top-right profile badge belongs to the global
+ * storefront chrome, so the sign-out control and the editable fields need a
+ * visible home in the strip instead.
+ */
 const ACCOUNT_TABS = [
   { key: "orders", label: "Orders", icon: Package },
   { key: "wallet", label: "Wallet", icon: Wallet },
   { key: "membership", label: "Membership", icon: Crown },
   { key: "referrals", label: "Referrals", icon: Gift },
+  { key: PROFILE_TAB_KEY, label: "Profile", icon: UserRound },
 ];
 
-/*
- * Profile is a real tab — it owns a panel, the sign-out control and a
- * `?tab=profile` deep link — but it is not one of the ACCOUNT_TABS above.
- * It is reached from the avatar in the header instead, which keeps the tab
- * strip and the mobile bottom bar down to the four sections a customer
- * actually moves between while browsing their account.
- */
-const PROFILE_TAB_KEY = "profile";
-
-/* Everything `?tab=` will accept, including the header-only Profile tab. */
-const VALID_TAB_KEYS = [...ACCOUNT_TABS.map((t) => t.key), PROFILE_TAB_KEY];
+/* Everything `?tab=` will accept. */
+const VALID_TAB_KEYS = ACCOUNT_TABS.map((t) => t.key);
 
 /* =========================================================
    SESSION
@@ -2052,9 +2056,16 @@ export default function CustomerAccountPage() {
     toast.success("Logged out");
   };
 
-  /* Moving between the four browsable tabs also records where to go back to. */
+  /*
+   * Moving between the browsable tabs records where Back should return to.
+   * Profile is excluded: it is a destination, not a place to return *to*, and
+   * remembering it would make the panel's back button point at itself.
+   */
   const goToTab = (key) => {
-    setReturnTab(key);
+    if (key !== PROFILE_TAB_KEY) {
+      setReturnTab(key);
+    }
+
     setTab(key);
   };
 
@@ -2087,59 +2098,58 @@ export default function CustomerAccountPage() {
   const activeCustomer = customer ? { ...customer, _slug: slug } : null;
 
   /*
-   * First letter of the customer's name for the header avatar. Customers
+   * First letter of the customer's name for the identity card. Customers
    * have no photo to show, and the name is optional until they fill in their
    * profile -- hence the icon fallback.
    */
   const initial = (activeCustomer?.name || "").trim().charAt(0).toUpperCase();
 
-  const profileActive = tab === PROFILE_TAB_KEY;
-
-  /*
-   * Active state for the header avatar is drawn with box-shadow rather than
-   * a `ring-2` utility plus --tw-ring-* overrides: the brand colour is only
-   * known at runtime, and spelling the ring out keeps it independent of how
-   * Tailwind happens to define those custom properties.
-   */
-  /*
-   * The avatar always fills with the brand colour and always takes its
-   * foreground from getReadableColor, in both states -- a pale brand on a
-   * pale tint left the letter invisible. The active Profile view is signalled
-   * by the ring alone, so the fill never has to change.
-   *
-   * The ring is drawn with box-shadow rather than a `ring-2` utility plus
-   * --tw-ring-* overrides: the brand colour is only known at runtime, and
-   * spelling the shadow out keeps it independent of how Tailwind happens to
-   * define those custom properties.
-   */
-  const avatarStyle = {
-    background: primary,
-    color: getReadableColor(primary),
-    ...(profileActive
-      ? { boxShadow: `0 0 0 2px #ffffff, 0 0 0 4px ${primary}` }
-      : {}),
-  };
-
   return (
     <main className="min-h-screen pb-28 md:pb-10" style={{ background: tint }}>
-      {/* HEADER */}
-      {/*
-        Fixed identity bar: the same back link, name and avatar on every
-        tab. Only the panel below changes, so the customer's name and the
-        way into their profile never scroll away or move between tabs.
-      */}
-      <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-md items-center gap-3 px-4 py-2">
-          <Link
-            href={getTenantUrl(slug, "")}
-            aria-label="Back to store"
-            className="shrink-0"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
+      <div className="mx-auto flex max-w-md items-center gap-3 px-4 pt-4 md:hidden">
+        <Link
+          href={getTenantUrl(slug, "")}
+          aria-label="Back to store"
+          className="shrink-0"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
 
-          {customer ? (
-            <>
+        <span className="text-sm font-bold">
+          {customer ? "Your account" : "Sign in"}
+        </span>
+      </div>
+
+      <div className="mx-auto max-w-md px-4 py-6">
+        {!customer ? (
+          <LoginView
+            slug={slug}
+            onLoggedIn={(c) => setCustomer({ ...c, _slug: slug })}
+          />
+        ) : (
+          <>
+            {/* IDENTITY */}
+            {/*
+              Name, number and tier used to live in this page's own header.
+              With that header folded into the global storefront chrome, this
+              is the one place a customer can still confirm which account they
+              are in.
+            */}
+            <div className="mb-4 flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+                style={{
+                  background: primary,
+                  color: getReadableColor(primary),
+                }}
+              >
+                {initial ? (
+                  initial
+                ) : (
+                  <UserRound className="h-5 w-5" aria-hidden="true" />
+                )}
+              </div>
+
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-bold">
                   {activeCustomer.name || "Your account"}
@@ -2156,43 +2166,8 @@ export default function CustomerAccountPage() {
                   ) : null}
                 </div>
               </div>
-
-              {/* Customers have no uploaded photo -- the customers table has
-                  no image column -- so the avatar is the first letter of
-                  their name, falling back to the generic icon. */}
-              <button
-                type="button"
-                onClick={toggleProfile}
-                aria-label={
-                  profileActive ? "Back to account" : "Profile and settings"
-                }
-                aria-current={profileActive ? "page" : undefined}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold transition hover:opacity-90"
-                style={avatarStyle}
-              >
-                {initial ? (
-                  initial
-                ) : (
-                  <UserRound className="h-5 w-5" aria-hidden="true" />
-                )}
-              </button>
-            </>
-          ) : (
-            <div className="min-w-0 flex-1 truncate text-sm font-bold">
-              Sign in
             </div>
-          )}
-        </div>
-      </header>
 
-      <div className="mx-auto max-w-md px-4 py-6">
-        {!customer ? (
-          <LoginView
-            slug={slug}
-            onLoggedIn={(c) => setCustomer({ ...c, _slug: slug })}
-          />
-        ) : (
-          <>
             {/* CONFIRMATION */}
             {/*
               Only ever shown to a signed-in customer, because only a signed-in
@@ -2226,18 +2201,14 @@ export default function CustomerAccountPage() {
 
             {/* TABS */}
             {/*
-              Desktop keeps the original scrolling pill strip -- "Membership"
-              and "Referrals" are long enough that they would otherwise
-              truncate on a narrow window.
-
-              Phones get the same four entries as a fixed bottom bar instead,
-              which is where a thumb expects tab navigation to live. The two
-              are separated by CSS rather than a width check in JS: a
-              matchMedia-driven render would paint the strip first and then
-              swap after hydration, flashing the wrong navigation. Only the
-              four buttons are duplicated; the panels below are shared.
+              One scrolling pill strip at every width. It used to be desktop
+              only, with the same four entries duplicated as a fixed bottom
+              bar on phones; the global storefront bottom bar now owns that
+              space, so the account sections live up here instead. Profile
+              joins the strip, which is how it stays reachable now that the
+              separate header avatar is gone.
             */}
-            <div className="mb-4 hidden gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm md:flex">
+            <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-sm">
               {ACCOUNT_TABS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
@@ -2291,52 +2262,6 @@ export default function CustomerAccountPage() {
           </>
         )}
       </div>
-
-      {/* MOBILE BOTTOM BAR */}
-      {customer && (
-        <nav
-          aria-label="Account sections"
-          className="fixed bottom-0 left-0 right-0 z-40 border-t border-neutral-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-        >
-          <div className="grid grid-cols-4">
-            {ACCOUNT_TABS.map(({ key, label, icon: Icon }) => {
-              const isActive = tab === key;
-
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => goToTab(key)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`flex flex-col items-center gap-1 py-2 text-[10px] font-semibold transition ${
-                    isActive ? "" : "text-muted-foreground"
-                  }`}
-                  /*
-                    Active fills with the brand colour and takes its
-                    foreground from getReadableColor. Tinting the label with
-                    raw `primary` instead left it invisible on the white bar
-                    whenever a store picked a pale brand colour.
-                  */
-                  style={
-                    isActive
-                      ? {
-                          background: primary,
-                          color: getReadableColor(primary),
-                          borderRadius: "0.75rem",
-                          margin: "0.25rem",
-                          padding: "0.5rem 0",
-                        }
-                      : undefined
-                  }
-                >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  <span className="leading-none">{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
     </main>
   );
 }
