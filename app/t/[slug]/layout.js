@@ -481,6 +481,7 @@ export default async function TenantLayout({ children, params }) {
                     phone: tenant.phone,
                     whatsappNumber: tenant.whatsappNumber,
                     address: tenant.address,
+                    businessHours: tenant.businessHours,
                   }
                 : null
             }

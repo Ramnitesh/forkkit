@@ -241,13 +241,13 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-t-3xl p-0"
+        className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-t-3xl p-0 md:bottom-6 md:mx-auto md:h-[85vh] md:max-h-[85vh] md:max-w-4xl md:rounded-2xl md:border"
       >
         {/* =====================================================
             HEADER
         ===================================================== */}
 
-        <div className="shrink-0 border-b bg-white px-4 pb-3 pt-3">
+        <div className="shrink-0 border-b bg-white px-4 pb-3 pt-3 md:sr-only">
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-neutral-300" />
 
           {p ? (
@@ -287,9 +287,9 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
             BODY
         ===================================================== */}
 
-        <div className="flex-1 overflow-y-auto overscroll-contain bg-neutral-50 px-4 py-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain bg-neutral-50 px-4 py-4 md:grid md:grid-cols-2 md:gap-6 md:overflow-hidden md:px-6 md:py-6">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
+            <div className="grid min-h-[240px] place-items-center md:col-span-2">
               <div className="flex flex-col items-center gap-3">
                 <Loader2 className="h-7 w-7 animate-spin text-neutral-400" />
 
@@ -299,7 +299,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
               </div>
             </div>
           ) : error ? (
-            <div className="grid min-h-[240px] place-items-center text-center">
+            <div className="grid min-h-[240px] place-items-center text-center md:col-span-2">
               <div>
                 <div className="text-5xl">🍽️</div>
 
@@ -319,6 +319,8 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
             </div>
           ) : p ? (
             <>
+              {/* LEFT COLUMN on desktop: the gallery, on its own scroll. */}
+              <div className="md:overflow-y-auto md:pr-1">
               {/* ===================================================
                   IMAGE
               =================================================== */}
@@ -388,12 +390,15 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                   ))}
                 </div>
               )}
+              </div>
 
+              {/* RIGHT COLUMN on desktop: everything that is not the gallery. */}
+              <div className="md:overflow-y-auto">
               {/* ===================================================
                   PRICE / DESCRIPTION / BADGES
               =================================================== */}
 
-              <div className="mt-4 rounded-2xl bg-white p-4">
+              <div className="mt-4 rounded-2xl bg-white p-4 md:mt-0">
                 {p.badges?.length > 0 && (
                   <div className="mb-2 flex flex-wrap gap-2">
                     {p.badges.map((badge) => (
@@ -542,6 +547,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                   </div>
                 </div>
               )}
+              </div>
             </>
           ) : null}
         </div>

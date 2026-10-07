@@ -1,12 +1,16 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import Link from "next/link";
 
-import { ShoppingBag, Store } from "lucide-react";
+import { CalendarDays, ShoppingBag, Store } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
+import { formatTimeShort, getDayShifts } from "@/lib/business-hours";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
+import { supportsBookings } from "@/lib/business-capabilities";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 import StorefrontAccountButton from "./storefront-account-button";
@@ -14,16 +18,28 @@ import StorefrontAccountButton from "./storefront-account-button";
 /**
  * The storefront header, on every breakpoint.
  *
- * The store identity sits on the left; the cart and the profile button sit on
- * the right. The profile button is the single entry point to the menu — there
- * is no separate hamburger — so this file stays the only place the top-right
- * cluster is defined.
+ * The store identity sits on the left; a page-appropriate action and the
+ * profile button sit on the right. The profile button is the single entry
+ * point to the menu — there is no separate hamburger — so this file stays the
+ * only place the top-right cluster is defined.
  *
- * `/order` and `/services` no longer render a header of their own, so this is
- * the single sticky bar across the whole storefront.
+ * On the storefront home the bar overlays the cover image (`overlay`): it is
+ * taken out of flow, painted transparent, and given a soft dark gradient so
+ * the white controls stay readable over an arbitrary banner. Everywhere else
+ * it keeps the solid sticky treatment.
+ *
+ * The right-hand action follows the page: a cart by default, a booking
+ * shortcut on the cart page itself (where the cart would be redundant), and
+ * only the profile button when the store has neither.
  */
-export default function StorefrontHeader({ slug, store, onOpenMore }) {
-  const { primary } = useTenantTheme();
+export default function StorefrontHeader({
+  slug,
+  store,
+  onOpenMore,
+  activeSection,
+  overlay = false,
+}) {
+  const { primary, template } = useTenantTheme();
 
   const { items } = useCart();
 
@@ -34,8 +50,53 @@ export default function StorefrontHeader({ slug, store, onOpenMore }) {
 
   const name = store?.name || "Store";
 
+  /*
+   * Today's opening hours, shown under the name. Resolved after mount so the
+   * server-rendered HTML never disagrees with the browser's clock across a
+   * timezone or a midnight boundary. Stores with no hours configured get no
+   * subtitle rather than a misleading "Closed today".
+   */
+  const businessHours = store?.businessHours || null;
+
+  const [todayHours, setTodayHours] = useState("");
+
+  useEffect(() => {
+    if (!businessHours || typeof businessHours !== "object") {
+      setTodayHours("");
+
+      return;
+    }
+
+    const shifts = getDayShifts(businessHours, new Date());
+
+    setTodayHours(
+      shifts.length
+        ? shifts
+            .map(
+              (shift) =>
+                `${formatTimeShort(shift.open)} – ${formatTimeShort(shift.close)}`,
+            )
+            .join(" · ")
+        : "Closed today",
+    );
+  }, [businessHours]);
+
+  const onCartPage = activeSection === "cart";
+  const showCart = !onCartPage;
+  const showBooking = onCartPage && supportsBookings(template);
+
+  const iconButton = `grid h-10 w-10 place-items-center rounded-full transition ${
+    overlay ? "text-white hover:bg-white/15" : "hover:bg-neutral-100"
+  }`;
+
   return (
-    <header className="sticky top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur">
+    <header
+      className={
+        overlay
+          ? "fixed inset-x-0 top-0 z-[100] bg-gradient-to-b from-black/60 via-black/30 to-transparent"
+          : "sticky top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur"
+      }
+    >
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 md:px-6">
         <Link
           href={getTenantUrl(slug, "")}
@@ -47,7 +108,9 @@ export default function StorefrontHeader({ slug, store, onOpenMore }) {
             <img
               src={store.logo}
               alt=""
-              className="h-8 w-8 shrink-0 rounded-full object-cover"
+              className={`h-8 w-8 shrink-0 rounded-full object-cover ${
+                overlay ? "ring-2 ring-white/80" : ""
+              }`}
             />
           ) : (
             <span
@@ -58,34 +121,63 @@ export default function StorefrontHeader({ slug, store, onOpenMore }) {
             </span>
           )}
 
-          <span className="max-w-[8rem] truncate text-sm font-black sm:max-w-[12rem]">
-            {name}
+          <span className="flex min-w-0 flex-col">
+            <span
+              className={`max-w-[8rem] truncate text-sm font-black leading-tight sm:max-w-[12rem] ${
+                overlay ? "text-white" : "text-neutral-900"
+              }`}
+            >
+              {name}
+            </span>
+
+            {todayHours && (
+              <span
+                className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${
+                  overlay ? "text-white/80" : "text-neutral-500"
+                }`}
+              >
+                {todayHours}
+              </span>
+            )}
           </span>
         </Link>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Link
-            href={getTenantUrl(slug, "/cart")}
-            aria-label="Your cart"
-            className="relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-neutral-100"
-          >
-            <ShoppingBag className="h-5 w-5" />
+          {showCart && (
+            <Link
+              href={getTenantUrl(slug, "/cart")}
+              aria-label="Your cart"
+              className={`relative ${iconButton}`}
+            >
+              <ShoppingBag className="h-5 w-5" />
 
-            {totalItems > 0 && (
-              <span
-                className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold"
-                style={{
-                  background: primary,
-                  color: getReadableColor(primary),
-                }}
-              >
-                {totalItems}
-              </span>
-            )}
-          </Link>
+              {totalItems > 0 && (
+                <span
+                  className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold"
+                  style={{
+                    background: primary,
+                    color: getReadableColor(primary),
+                  }}
+                >
+                  {totalItems}
+                </span>
+              )}
+            </Link>
+          )}
+
+          {showBooking && (
+            <Link
+              href={getTenantUrl(slug, "/booking")}
+              aria-label="Book an appointment"
+              className={iconButton}
+            >
+              <CalendarDays className="h-5 w-5" />
+            </Link>
+          )}
 
           <StorefrontAccountButton
             primaryColor={primary}
+            light={overlay}
             onPress={onOpenMore}
           />
         </div>

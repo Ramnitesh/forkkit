@@ -105,6 +105,20 @@ export function getAccountSections(template) {
   );
 }
 
+/*
+ * The same list, minus Profile.
+ *
+ * The menu's identity card now carries an "Edit profile" action, so the menu
+ * itself no longer lists Profile as a row. Profile stays in ACCOUNT_TABS (and
+ * so in `?tab=` and the section sheet's heading) — only the menu's copy drops
+ * it, which is why this is a filter rather than an edit to the source list.
+ */
+export function getMenuSections(template) {
+  return getAccountSections(template).filter(
+    (section) => section.key !== PROFILE_TAB_KEY,
+  );
+}
+
 /* The label for one section key, relabelled for booking businesses. */
 export function getAccountSectionLabel(key, template) {
   return (

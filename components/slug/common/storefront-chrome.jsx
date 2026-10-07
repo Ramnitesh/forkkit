@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import StorefrontHeader from "./storefront-header";
 import StorefrontMoreSheet from "./storefront-more-sheet";
 import AccountSectionSheet from "./account-section-sheet";
-import { getStorefrontPath } from "./storefront-nav";
+import { getActiveSection, getStorefrontPath } from "./storefront-nav";
 
 /*
  * Routes that must not carry storefront navigation.
@@ -55,6 +55,13 @@ export default function StorefrontChrome({ slug, store }) {
 
   if (!slug || isBareRoute(pathname, slug)) return null;
 
+  /*
+   * The header overlays the banner on the storefront home and turns into a
+   * solid sticky bar everywhere else. `activeSection` also decides which
+   * action the header offers (cart vs booking).
+   */
+  const activeSection = getActiveSection(pathname, slug);
+
   const openSection = (key) => {
     /* A section was opened again before the last one's clear frame ran. */
     if (clearFrameRef.current !== null) {
@@ -89,6 +96,8 @@ export default function StorefrontChrome({ slug, store }) {
       <StorefrontHeader
         slug={slug}
         store={store}
+        activeSection={activeSection}
+        overlay={activeSection === "home"}
         onOpenMore={() => setMoreOpen(true)}
       />
 

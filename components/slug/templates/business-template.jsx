@@ -35,7 +35,6 @@ const toMinutes = (time) => {
   return (hours || 0) * 60 + (minutes || 0);
 };
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
-import TodayHours from "@/components/slug/common/today-hours";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 
 export default function BusinessTemplate({
@@ -335,42 +334,6 @@ export default function BusinessTemplate({
         <div className="absolute inset-0 bg-black/55" />
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />
-
-        {/* TOP NAV */}
-
-        <div className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 py-5 md:px-8">
-          {/* BRAND */}
-
-          <div className="flex min-w-0 items-center gap-3">
-            {t.logo ? (
-              <img
-                src={t.logo}
-                alt={t.name || "Logo"}
-                className="h-12 w-12 rounded-full border-2 border-white/80 object-cover shadow-xl md:h-14 md:w-14"
-              />
-            ) : (
-              <div
-                className="grid h-12 w-12 place-items-center rounded-full text-lg font-black text-white md:h-14 md:w-14"
-                style={{
-                  backgroundColor: t.primaryColor || "#111827",
-                }}
-              >
-                {(t.name || "B").charAt(0).toUpperCase()}
-              </div>
-            )}
-
-            <div className="min-w-0 text-white">
-              <div className="truncate text-lg font-black md:text-xl">
-                {t.name}
-              </div>
-
-              <TodayHours
-                businessHours={t.businessHours}
-                className="text-white/75"
-              />
-            </div>
-          </div>
-        </div>
 
         {/* HERO CONTENT */}
 

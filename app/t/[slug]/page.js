@@ -343,7 +343,7 @@ export default function StorefrontPage() {
       ===================================================== */}
 
       {outlets.length > 1 && (
-        <div className="sticky top-14 z-40 flex items-center gap-2 overflow-x-auto bg-black/80 px-4 py-2 text-white backdrop-blur">
+        <div className="sticky top-0 z-40 flex items-center gap-2 overflow-x-auto bg-black/80 px-4 py-2 text-white backdrop-blur">
           <Building2 className="h-4 w-4 shrink-0" />
 
           {outlets.map((outlet) => (

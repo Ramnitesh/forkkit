@@ -12,7 +12,11 @@ import { useStorefrontSession } from "./storefront-session-provider";
  * and opens the menu once that succeeds, so a visitor never lands on an empty
  * account menu.
  */
-export default function StorefrontAccountButton({ primaryColor, onPress }) {
+export default function StorefrontAccountButton({
+  primaryColor,
+  light = false,
+  onPress,
+}) {
   const { session, openSoftLogin } = useStorefrontSession();
 
   const customer = session?.customer || null;
@@ -41,11 +45,15 @@ export default function StorefrontAccountButton({ primaryColor, onPress }) {
       onClick={handlePress}
       aria-label="Your account"
       title={customer?.phone ? `+91 ${customer.phone}` : "Sign in"}
-      className="grid h-10 w-10 place-items-center rounded-full transition hover:bg-neutral-100"
+      className={`grid h-10 w-10 place-items-center rounded-full transition ${
+        light ? "hover:bg-white/15" : "hover:bg-neutral-100"
+      }`}
     >
       {initial ? (
         <span
-          className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold"
+          className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${
+            light ? "ring-2 ring-white/80" : ""
+          }`}
           style={{
             background: primaryColor || "#111827",
             color: "#fff",
@@ -55,9 +63,9 @@ export default function StorefrontAccountButton({ primaryColor, onPress }) {
         </span>
       ) : (
         <UserRound
-          className="h-5 w-5"
+          className={`h-5 w-5 ${light ? "text-white" : ""}`}
           style={{
-            color: primaryColor ? undefined : "#111827",
+            color: light ? undefined : primaryColor ? undefined : "#111827",
           }}
         />
       )}

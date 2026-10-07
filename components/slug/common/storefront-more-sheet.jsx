@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { ChevronRight, LogOut, UserRound } from "lucide-react";
+import { ChevronRight, LogOut, Pencil, UserRound } from "lucide-react";
 
 import {
   Sheet,
@@ -15,7 +15,7 @@ import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-import { getAccountSections } from "./account-sections";
+import { getMenuSections } from "./account-sections";
 import { useStorefrontSession } from "./storefront-session-provider";
 
 /**
@@ -51,7 +51,7 @@ export default function StorefrontMoreSheet({
 
   const close = () => onOpenChange(false);
 
-  const sections = getAccountSections(template);
+  const sections = getMenuSections(template);
 
   const itemClass =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-neutral-100";
@@ -124,46 +124,91 @@ export default function StorefrontMoreSheet({
           </SheetDescription>
         </div>
 
-        {/* Who is signed in, kept at the very top of the menu. */}
+        {/*
+         * Who is signed in, kept at the very top of the menu.
+         *
+         * The identity and its one action share a card: avatar, name and phone
+         * above, "Edit profile" below. That button is the menu's Profile entry
+         * now, so the row list below no longer carries one.
+         */}
         <div className="flex-1 overflow-y-auto p-2">
-          <div className="flex w-full items-center gap-3 border-b px-3 py-3">
-            <span
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
-              style={{ background: primary, color: getReadableColor(primary) }}
-            >
-              {customer?.name ? initial : <UserRound className="h-5 w-5" />}
-            </span>
+          {customer ? (
+            <div className="rounded-xl border bg-white p-3">
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
+                  style={{ background: primary, color: getReadableColor(primary) }}
+                >
+                  {customer.name ? initial : <UserRound className="h-5 w-5" />}
+                </span>
 
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">
-                {customer?.name || "Guest"}
-              </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">
+                    {customer.name || "Guest"}
+                  </span>
 
-              <span className="block truncate text-xs text-muted-foreground">
-                {customer
-                  ? customer.phone
-                    ? `+91 ${customer.phone}`
-                    : "View account"
-                  : "Not signed in"}
-              </span>
-            </span>
-          </div>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {customer.phone ? `+91 ${customer.phone}` : "View account"}
+                  </span>
+                </span>
+              </div>
 
-          {!customer && (
-            <Link
-              href={getTenantUrl(slug, "/account")}
-              onClick={close}
-              className={`${itemClass} mt-1`}
-            >
-              <UserRound
-                className="h-4 w-4 shrink-0"
-                style={{ color: primary }}
-              />
+              {isMobile ? (
+                <button
+                  type="button"
+                  onClick={() => openSection("profile")}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-neutral-100"
+                >
+                  <Pencil className="h-4 w-4 shrink-0" />
+                  Edit profile
+                </button>
+              ) : (
+                <Link
+                  href={getTenantUrl(slug, "/account?tab=profile")}
+                  onClick={() => openSection("profile")}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-neutral-100"
+                >
+                  <Pencil className="h-4 w-4 shrink-0" />
+                  Edit profile
+                </Link>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex w-full items-center gap-3 border-b px-3 py-3">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
+                  style={{ background: primary, color: getReadableColor(primary) }}
+                >
+                  <UserRound className="h-5 w-5" />
+                </span>
 
-              <span className="flex-1">Sign in</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">
+                    Guest
+                  </span>
 
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </Link>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    Not signed in
+                  </span>
+                </span>
+              </div>
+
+              <Link
+                href={getTenantUrl(slug, "/account")}
+                onClick={close}
+                className={`${itemClass} mt-1`}
+              >
+                <UserRound
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: primary }}
+                />
+
+                <span className="flex-1">Sign in</span>
+
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            </>
           )}
 
           {customer && (

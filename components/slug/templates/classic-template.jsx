@@ -218,33 +218,15 @@ export default function ClassicTemplate({
       >
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
 
-        <div className="absolute left-4 right-4 top-4 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-row items-center gap-2">
-            <div className="flex shrink-0 items-center gap-3">
-              {t.logo && (
-                <img
-                  src={t.logo}
-                  alt={t.name}
-                  className="h-14 w-14 shrink-0 rounded-full border-2 border-white object-cover"
-                />
-              )}
-            </div>
-
-            <div className="min-w-0">
-              <h1 className="text-3xl font-black text-white drop-shadow md:text-4xl">
-                {t.name}
-              </h1>
-
-              <p className="text-sm text-white opacity-90 md:text-base">
-                {t.tagline?.length > 50
-                  ? `${t.tagline.slice(0, 50)}...`
-                  : t.tagline}
-              </p>
-            </div>
-          </div>
-        </div>
-
         <div className="absolute bottom-8 left-4 right-4 text-white">
+          {t.tagline && (
+            <p className="mb-2 max-w-2xl text-sm text-white/90 drop-shadow md:text-base">
+              {t.tagline.length > 50
+                ? `${t.tagline.slice(0, 50)}...`
+                : t.tagline}
+            </p>
+          )}
+
           <div className="flex items-center gap-2 text-xs">
             <WeeklyHoursPopup businessHours={t.businessHours}>
               <button
