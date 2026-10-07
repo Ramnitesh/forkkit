@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
@@ -42,7 +42,47 @@ export default function StorefrontChrome({ slug, store }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [section, setSection] = useState(null);
 
+  /*
+   * Whether a section is stacked on the menu, readable synchronously from the
+   * menu's close handler. Closing a nested sheet makes Radix dismiss the whole
+   * layer stack on some pointer paths, which would tear the menu down too; the
+   * ref lets that handler ignore a close that arrives while a section is open.
+   * It is cleared one frame after the section closes so the menu can then be
+   * dismissed normally, but not in the same tick as the section's unmount.
+   */
+  const sectionOpenRef = useRef(false);
+  const clearFrameRef = useRef(null);
+
   if (!slug || isBareRoute(pathname, slug)) return null;
+
+  const openSection = (key) => {
+    /* A section was opened again before the last one's clear frame ran. */
+    if (clearFrameRef.current !== null) {
+      window.cancelAnimationFrame(clearFrameRef.current);
+      clearFrameRef.current = null;
+    }
+
+    sectionOpenRef.current = true;
+    setSection(key);
+  };
+
+  const closeSection = () => {
+    setSection(null);
+
+    /*
+     * Hold the ref for one more frame. If the section's unmount also makes the
+     * menu report a close, that report lands in the same frame and is ignored.
+     */
+    if (typeof window === "undefined") {
+      sectionOpenRef.current = false;
+      return;
+    }
+
+    clearFrameRef.current = window.requestAnimationFrame(() => {
+      clearFrameRef.current = null;
+      sectionOpenRef.current = false;
+    });
+  };
 
   return (
     <>
@@ -57,12 +97,19 @@ export default function StorefrontChrome({ slug, store }) {
         store={store}
         open={moreOpen}
         onOpenChange={(next) => {
+          /*
+           * The down-arrow on a section closes only that section; the menu it
+           * was stacked on must survive. Ignore a close that arrives while a
+           * section is still open.
+           */
+          if (!next && sectionOpenRef.current) return;
+
           setMoreOpen(next);
 
           /* Leaving the menu closes whatever section is stacked on it. */
-          if (!next) setSection(null);
+          if (!next) closeSection();
         }}
-        onSelect={(key) => setSection(key)}
+        onSelect={openSection}
       />
 
       <AccountSectionSheet
@@ -70,7 +117,7 @@ export default function StorefrontChrome({ slug, store }) {
         section={section}
         open={Boolean(section)}
         onOpenChange={(next) => {
-          if (!next) setSection(null);
+          if (!next) closeSection();
         }}
       />
     </>

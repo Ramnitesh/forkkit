@@ -2,7 +2,12 @@
 
 import { ChevronDown } from "lucide-react";
 
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 import {
@@ -49,9 +54,9 @@ export default function AccountSectionSheet({
       <SheetContent
         side="bottom"
         hideClose
-        className="flex h-[90dvh] flex-col gap-0 rounded-t-2xl p-0"
+        className="flex h-[100dvh] max-h-[100dvh] flex-col gap-0 rounded-none p-0"
       >
-        <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
+        <div className="flex shrink-0 items-center gap-3 border-b px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
           <button
             type="button"
             onClick={() => onOpenChange(false)}
@@ -62,9 +67,13 @@ export default function AccountSectionSheet({
           </button>
 
           <SheetTitle className="text-base font-bold">{title}</SheetTitle>
+
+          <SheetDescription className="sr-only">
+            Your {title.toLowerCase()} details
+          </SheetDescription>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain bg-neutral-50 p-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain bg-neutral-50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           {section === "orders" && <OrdersTab slug={slug} />}
 
           {section === "wallet" && customer && (

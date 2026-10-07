@@ -1683,7 +1683,7 @@ export default function BookingPage({ data }) {
   const payable = Math.max(0, payableBeforeWallet - walletApplied);
 
   return (
-    <main className="min-h-screen bg-neutral-50 pb-12">
+    <main className="min-h-screen bg-neutral-50 pb-32 md:pb-12">
       <div className="mx-auto w-full max-w-2xl px-4 pt-4 sm:px-6">
         {/* Header */}
         <div className="mb-5 flex items-center gap-3">
@@ -1829,7 +1829,11 @@ export default function BookingPage({ data }) {
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form
+          id="booking-form"
+          onSubmit={handleSubmit}
+          className="space-y-5"
+        >
           {/* DATE */}
           <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -2870,7 +2874,7 @@ export default function BookingPage({ data }) {
           <button
             type="submit"
             disabled={placing}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="hidden w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:flex"
             style={{
               backgroundColor: getReadableTextColor(
                 t.primaryColor || "#111827",
@@ -2895,6 +2899,36 @@ export default function BookingPage({ data }) {
             {t.name || "this business"} for booking confirmation.
           </p>
         </form>
+      </div>
+
+      {/*
+       * On a phone the form is a single long column, so the only way to finish
+       * would otherwise sit below every field. Pin the same submit to the bottom
+       * of the viewport instead, matching the cart's Place order footer. Desktop
+       * keeps the button in the form, where it is already in view.
+       */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden">
+        <button
+          type="submit"
+          form="booking-form"
+          disabled={placing}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          style={{
+            backgroundColor: getReadableTextColor(t.primaryColor || "#111827"),
+          }}
+        >
+          {placing ? (
+            <>
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              Confirming...
+            </>
+          ) : (
+            <>
+              <CalendarDays size={18} />
+              Confirm Booking
+            </>
+          )}
+        </button>
       </div>
     </main>
   );
