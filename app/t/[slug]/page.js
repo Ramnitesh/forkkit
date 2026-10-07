@@ -332,8 +332,7 @@ export default function StorefrontPage() {
 
   return (
     <div
-      /* Clears the fixed mobile bottom bar so the footer is not covered. */
-      className="min-h-screen pb-24 md:pb-0"
+      className="min-h-screen"
       style={{
         background:
           storefrontMode === "web" ? t.accentColor || "#fafafa" : "#f4efe5",
@@ -344,7 +343,7 @@ export default function StorefrontPage() {
       ===================================================== */}
 
       {outlets.length > 1 && (
-        <div className="sticky top-0 z-40 flex items-center gap-2 overflow-x-auto bg-black/80 px-4 py-2 text-white backdrop-blur md:top-14">
+        <div className="sticky top-14 z-40 flex items-center gap-2 overflow-x-auto bg-black/80 px-4 py-2 text-white backdrop-blur">
           <Building2 className="h-4 w-4 shrink-0" />
 
           {outlets.map((outlet) => (

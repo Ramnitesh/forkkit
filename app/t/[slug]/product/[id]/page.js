@@ -282,7 +282,7 @@ export default function ProductDetail() {
   const currentImageFailed = !!imageErrors[imgIdx];
 
   return (
-    <div className="min-h-screen bg-neutral-50 pb-24 md:pb-6">
+    <div className="min-h-screen bg-neutral-50 pb-6">
       <div className="container mx-auto px-4 py-6">
         {/* =====================================================
             BACK

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
@@ -51,33 +51,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
   const bookingLabel = isSalon || isSpa ? "Book Appointment" : "Book";
 
   return (
-    <main className="min-h-screen bg-neutral-50 pb-28 md:pb-12">
-      <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur md:hidden">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <Link
-            href={getTenantUrl(slug, "")}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="h-5 w-5" />
-
-            <span className="text-sm font-black">{t.name}</span>
-          </Link>
-
-          <Link
-            href={getTenantUrl(slug, "/booking")}
-            className="hidden items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white md:flex"
-            style={{
-              backgroundColor: getReadableTextColor(
-                t.primaryColor || "#111827",
-              ),
-            }}
-          >
-            <CalendarDays className="h-4 w-4" />
-            {bookingLabel}
-          </Link>
-        </div>
-      </header>
-
+    <main className="min-h-screen bg-neutral-50 pb-12">
       <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
         <p
           className="text-sm font-bold uppercase tracking-[0.18em]"

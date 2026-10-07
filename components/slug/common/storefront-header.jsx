@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { Menu, ShoppingBag, Store } from "lucide-react";
+import { ShoppingBag, Store } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
@@ -12,20 +12,15 @@ import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import StorefrontAccountButton from "./storefront-account-button";
 
 /**
- * The desktop storefront header.
+ * The storefront header, on every breakpoint.
  *
- * Desktop only (`md` and up); phones get the fixed avatar + bottom bar from
- * `StorefrontChrome` instead.
+ * The store identity sits on the left; the cart and the profile button sit on
+ * the right. The profile button is the single entry point to the menu — there
+ * is no separate hamburger — so this file stays the only place the top-right
+ * cluster is defined.
  *
- * The header is deliberately minimal: the store identity and a menu button on
- * the left, and the cart + profile on the right. The primary destinations and
- * the account sections all live in the one right-hand menu sheet, opened from
- * the menu button — the same sheet the mobile bottom bar opens — so the two
- * breakpoints can never disagree about what the menu contains.
- *
- * `/order` and `/services` keep their own top bar on phones (back, store name,
- * booking CTA) but collapse it on desktop, where this header is the single
- * sticky bar.
+ * `/order` and `/services` no longer render a header of their own, so this is
+ * the single sticky bar across the whole storefront.
  */
 export default function StorefrontHeader({ slug, store, onOpenMore }) {
   const { primary } = useTenantTheme();
@@ -40,11 +35,11 @@ export default function StorefrontHeader({ slug, store, onOpenMore }) {
   const name = store?.name || "Store";
 
   return (
-    <header className="sticky top-0 z-[100] hidden border-b border-neutral-200 bg-white/95 backdrop-blur md:block">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-6">
+    <header className="sticky top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 md:px-6">
         <Link
           href={getTenantUrl(slug, "")}
-          className="flex shrink-0 items-center gap-2"
+          className="flex min-w-0 shrink items-center gap-2"
           aria-label={`${name} home`}
         >
           {store?.logo ? (
@@ -52,32 +47,23 @@ export default function StorefrontHeader({ slug, store, onOpenMore }) {
             <img
               src={store.logo}
               alt=""
-              className="h-8 w-8 rounded-full object-cover"
+              className="h-8 w-8 shrink-0 rounded-full object-cover"
             />
           ) : (
             <span
-              className="grid h-8 w-8 place-items-center rounded-full"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
               style={{ background: primary, color: getReadableColor(primary) }}
             >
               <Store className="h-4 w-4" />
             </span>
           )}
 
-          <span className="max-w-[12rem] truncate text-sm font-black">
+          <span className="max-w-[8rem] truncate text-sm font-black sm:max-w-[12rem]">
             {name}
           </span>
         </Link>
 
-        <button
-          type="button"
-          onClick={onOpenMore}
-          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
-        >
-          <Menu className="h-4 w-4" />
-          Menu
-        </button>
-
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <Link
             href={getTenantUrl(slug, "/cart")}
             aria-label="Your cart"
@@ -98,7 +84,10 @@ export default function StorefrontHeader({ slug, store, onOpenMore }) {
             )}
           </Link>
 
-          <StorefrontAccountButton slug={slug} primaryColor={primary} />
+          <StorefrontAccountButton
+            primaryColor={primary}
+            onPress={onOpenMore}
+          />
         </div>
       </div>
     </header>

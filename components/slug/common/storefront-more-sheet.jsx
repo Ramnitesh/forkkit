@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { Crown, Gift, LogIn, Package, UserRound, Wallet } from "lucide-react";
+import { ChevronRight, LogOut, UserRound } from "lucide-react";
 
 import {
   Sheet,
@@ -13,161 +13,189 @@ import {
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-import { getStorefrontNav } from "./storefront-nav";
+import { getAccountSections } from "./account-sections";
 import { useStorefrontSession } from "./storefront-session-provider";
 
-/*
- * The signed-in sections of the account screen. Profile is not repeated here;
- * it owns the identity header at the top of the sheet and the sign-out control
- * lives inside it.
- */
-const ACCOUNT_LINKS = [
-  { key: "orders", label: "Your orders", icon: Package },
-  { key: "wallet", label: "Wallet & points", icon: Wallet },
-  { key: "membership", label: "Membership", icon: Crown },
-  { key: "referrals", label: "Referrals", icon: Gift },
-];
-
 /**
- * The storefront menu sheet.
+ * The profile menu — the parent navigation layer.
  *
- * Opened from the "More" tab in the mobile bottom bar and from the top-left
- * menu button in the desktop header, so both breakpoints share one menu. It
- * slides in from the right.
+ * Opened by the top-right profile button and nothing else. It is a right-side
+ * sheet on every screen; on a phone it grows to fill the viewport rather than
+ * a narrow drawer, because there is no room to show it beside the page.
  *
- * The profile identity sits at the very top, followed by the signed-in account
- * sections, then the store's own destinations (Home / Menu / Book / Cart). The
- * account links deep-link with `?tab=`; while already on the account page the
- * URL change alone would not remount the page, so they also dispatch
- * `storefront:account-tab` for it to switch in place.
+ * The signed-in rows switch sections. On a phone each row opens that section in
+ * the bottom sheet owned by the chrome, which keeps this menu mounted
+ * underneath so closing the section returns here. On desktop the rows are plain
+ * links into `/account?tab=…`, which is where the sections have always lived.
+ *
+ * Signed out, the only row is Sign in; the chrome raises the OTP sheet instead
+ * of ever showing an empty menu.
  */
 export default function StorefrontMoreSheet({
   slug,
-  store,
   open,
   onOpenChange,
+  onSelect,
 }) {
   const { primary, template } = useTenantTheme();
 
-  const { session } = useStorefrontSession();
+  const { session, signOut } = useStorefrontSession();
+
+  const isMobile = useIsMobile();
 
   const customer = session?.customer || null;
 
   const initial = (customer?.name || "").trim().charAt(0).toUpperCase();
 
-  const nav = getStorefrontNav(slug, template);
-
   const close = () => onOpenChange(false);
 
+  const sections = getAccountSections(template);
+
   const itemClass =
-    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-neutral-100";
+    "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-neutral-100";
+
+  /*
+   * One row of the menu. On a phone it asks the chrome to open the section's
+   * bottom sheet and leaves this menu open; on desktop it follows the deep
+   * link, dispatching the tab event so the account screen switches in place
+   * when it is already mounted.
+   */
+  const openSection = (key) => {
+    if (isMobile) {
+      onSelect?.(key);
+
+      return;
+    }
+
+    window.dispatchEvent(
+      new CustomEvent("storefront:account-tab", { detail: key }),
+    );
+
+    close();
+  };
+
+  const SectionRow = ({ sectionKey, label, Icon }) => {
+    const content = (
+      <>
+        <Icon className="h-4 w-4 shrink-0" style={{ color: primary }} />
+
+        <span className="flex-1">{label}</span>
+
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </>
+    );
+
+    if (isMobile) {
+      return (
+        <button
+          type="button"
+          onClick={() => openSection(sectionKey)}
+          className={itemClass}
+        >
+          {content}
+        </button>
+      );
+    }
+
+    return (
+      <Link
+        href={getTenantUrl(slug, `/account?tab=${sectionKey}`)}
+        onClick={() => openSection(sectionKey)}
+        className={itemClass}
+      >
+        {content}
+      </Link>
+    );
+  };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full max-w-xs flex-col gap-0 p-0 sm:max-w-sm"
+        className="flex w-full max-w-none flex-col gap-0 p-0 sm:max-w-none md:max-w-sm"
       >
-        <SheetTitle className="sr-only">
-          {store?.name ? `${store.name} menu` : "Store menu"}
-        </SheetTitle>
+        <div className="shrink-0 border-b px-4 pb-3 pt-4">
+          <SheetTitle className="text-base font-bold">Profile</SheetTitle>
 
-        <SheetDescription className="sr-only">
-          Your account and store navigation.
-        </SheetDescription>
+          <SheetDescription className="sr-only">
+            Your account sections
+          </SheetDescription>
+        </div>
 
-        {/* Profile always sits at the top of the menu. */}
-        <Link
-          href={getTenantUrl(slug, "/account?tab=profile")}
-          onClick={() => {
-            window.dispatchEvent(
-              new CustomEvent("storefront:account-tab", {
-                detail: "profile",
-              }),
-            );
-
-            close();
-          }}
-          className="flex items-center gap-3 border-b px-4 py-4"
-        >
-          <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
-            style={{ background: primary, color: getReadableColor(primary) }}
-          >
-            {customer?.name ? initial : <UserRound className="h-5 w-5" />}
-          </span>
-
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold">
-              {customer?.name || "Your profile"}
-            </span>
-
-            <span className="block truncate text-xs text-muted-foreground">
-              {customer
-                ? customer.phone || "View account"
-                : "Sign in or create an account"}
-            </span>
-          </span>
-        </Link>
-
+        {/* Who is signed in, kept at the very top of the menu. */}
         <div className="flex-1 overflow-y-auto p-2">
+          <div className="flex w-full items-center gap-3 border-b px-3 py-3">
+            <span
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
+              style={{ background: primary, color: getReadableColor(primary) }}
+            >
+              {customer?.name ? initial : <UserRound className="h-5 w-5" />}
+            </span>
+
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">
+                {customer?.name || "Guest"}
+              </span>
+
+              <span className="block truncate text-xs text-muted-foreground">
+                {customer
+                  ? customer.phone
+                    ? `+91 ${customer.phone}`
+                    : "View account"
+                  : "Not signed in"}
+              </span>
+            </span>
+          </div>
+
           {!customer && (
             <Link
               href={getTenantUrl(slug, "/account")}
               onClick={close}
-              className={itemClass}
+              className={`${itemClass} mt-1`}
             >
-              <LogIn className="h-4 w-4 shrink-0" />
+              <UserRound
+                className="h-4 w-4 shrink-0"
+                style={{ color: primary }}
+              />
 
-              <span>Sign in</span>
+              <span className="flex-1">Sign in</span>
+
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             </Link>
           )}
 
           {customer && (
-            <>
-              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Your account
-              </p>
-
-              {ACCOUNT_LINKS.map(({ key, label, icon: Icon }) => (
-                <Link
+            <div className="mt-1 space-y-0.5">
+              {sections.map(({ key, label, icon }) => (
+                <SectionRow
                   key={key}
-                  href={getTenantUrl(slug, `/account?tab=${key}`)}
-                  onClick={() => {
-                    window.dispatchEvent(
-                      new CustomEvent("storefront:account-tab", {
-                        detail: key,
-                      }),
-                    );
-
-                    close();
-                  }}
-                  className={itemClass}
-                >
-                  <Icon
-                    className="h-4 w-4 shrink-0"
-                    style={{ color: primary }}
-                  />
-
-                  <span>{label}</span>
-                </Link>
+                  sectionKey={key}
+                  label={label}
+                  Icon={icon}
+                />
               ))}
-            </>
+            </div>
           )}
-
-          <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Browse
-          </p>
-
-          {nav.map(({ key, label, icon: Icon, href }) => (
-            <Link key={key} href={href} onClick={close} className={itemClass}>
-              <Icon className="h-4 w-4 shrink-0" style={{ color: primary }} />
-
-              <span>{label}</span>
-            </Link>
-          ))}
         </div>
+
+        {/* Sign out stays fixed at the bottom of the menu — nowhere else. */}
+        {customer && (
+          <div className="shrink-0 border-t p-3">
+            <button
+              type="button"
+              onClick={() => {
+                signOut();
+                close();
+              }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

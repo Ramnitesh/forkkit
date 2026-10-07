@@ -1986,7 +1986,7 @@ export default function CartPage() {
                 <Button
                   disabled={placing || belowMin || !tenant}
                   onClick={handlePlaceOrder}
-                  className="mt-4 h-12 w-full font-semibold"
+                  className="mt-4 hidden h-12 w-full font-semibold md:inline-flex"
                   style={{
                     background: tenant?.primaryColor,
                     color: getReadableColor(tenant?.primaryColor),
@@ -2024,6 +2024,47 @@ export default function CartPage() {
           </div>
         )}
       </div>
+
+      {/*
+        Mobile is a single column, so the summary card's Place Order button
+        ends up far below the items. This pins the total and the same action to
+        the bottom of the screen instead, replacing the old global bottom bar.
+        The in-card button is hidden on phones (md:inline-flex) so there is only
+        ever one Place Order control in view.
+      */}
+      {items.length > 0 && tenant && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 border-t bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden">
+          <div className="mx-auto flex max-w-5xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs text-muted-foreground">To pay</div>
+
+              <div className="text-base font-black">{inr(payable)}</div>
+            </div>
+
+            <Button
+              disabled={placing || belowMin}
+              onClick={handlePlaceOrder}
+              className="h-12 shrink-0 px-6 font-semibold"
+              style={{
+                background: tenant?.primaryColor || "#111827",
+                color: getReadableColor(tenant?.primaryColor),
+              }}
+            >
+              {placing ? (
+                <>
+                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Placing…
+                </>
+              ) : (
+                <>
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  {orderConfig.submitLabel}
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

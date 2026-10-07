@@ -11,8 +11,6 @@ import {
   ChevronDown,
   Check,
   ChevronRight,
-  ArrowLeft,
-  CalendarDays,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -24,7 +22,6 @@ import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 import { getTenantUrl } from "@/lib/navigation";
-import { supportsBookings } from "@/lib/business-capabilities";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -72,7 +69,6 @@ export default function OrderPage({
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
-  const canBook = supportsBookings(t.template);
   const categories = data?.categories || [];
   const products = data?.products || [];
 
@@ -238,47 +234,12 @@ export default function OrderPage({
   };
   const title = "Our Products";
 
-  const bookingLabel =
-    t?.template === "bakery" || t?.template === "cafe"
-      ? "Reserve Spot"
-      : "Reserve Table";
-
   /* =========================================================
      RENDER
   ========================================================= */
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-32">
-      {/* =====================================================
-          HERO
-      ===================================================== */}
-      <header className="sticky top-0 z-50 border-b bg-white/95 backdrop-blur md:hidden">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <Link
-            href={getTenantUrl(slug, "")}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="h-5 w-5" />
-
-            <span className="text-sm font-black">{t.name}</span>
-          </Link>
-
-          {canBook && (
-            <Link
-              href={getTenantUrl(slug, "/booking")}
-              className="hidden items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white md:flex"
-              style={{
-                backgroundColor: t.primaryColor || "#111827",
-                color: getReadableColor(t.primaryColor),
-              }}
-            >
-              <CalendarDays className="h-4 w-4" />
-              {bookingLabel}
-            </Link>
-          )}
-        </div>
-      </header>
-
       <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
         <div className="mt-2 mb-2 flex items-end justify-between gap-2">
           <div>
@@ -429,7 +390,7 @@ export default function OrderPage({
       ===================================================== */}
 
       {categories.length > 0 && (
-        <div className="sticky top-0 z-20 mt-6 border-b bg-white/90 backdrop-blur md:top-14">
+        <div className="sticky top-14 z-20 mt-6 border-b bg-white/90 backdrop-blur">
           <div className="container max-w-6xl px-4 py-2">
             {/* =================================================
                 MOBILE
