@@ -34,6 +34,7 @@ import {
 } from "@/lib/business-hours";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -224,7 +225,7 @@ export default function RestaurantTemplate({
             <div
               className="h-full w-full"
               style={{
-                background: `linear-gradient(135deg, ${t.primaryColor || "#111827"}, #111827)`,
+                background: `linear-gradient(135deg, #111827, ${t.primaryColor || "#111827"})`,
               }}
             />
           )}
@@ -351,7 +352,10 @@ export default function RestaurantTemplate({
               className="group flex min-h-[82px] flex-col items-center justify-center rounded-2xl px-2 py-3 transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
               style={{
                 backgroundColor: `${t.primaryColor || "#111827"}10`,
-                color: t.primaryColor || "#111827",
+                color: getReadableTextColor(
+                  t.primaryColor || "#111827",
+                  "#ffffff",
+                ),
               }}
             >
               <Bike className="h-6 w-6 transition-transform group-hover:-translate-y-0.5 md:h-7 md:w-7" />
@@ -375,7 +379,10 @@ export default function RestaurantTemplate({
               <ShoppingBag
                 className="h-6 w-6 md:h-7 md:w-7"
                 style={{
-                  color: t.primaryColor || "#111827",
+                  color: getReadableTextColor(
+                    t.primaryColor || "#111827",
+                    "#ffffff",
+                  ),
                 }}
               />
 
@@ -396,6 +403,7 @@ export default function RestaurantTemplate({
               className="group flex min-h-[82px] flex-col items-center justify-center rounded-2xl px-2 py-3 text-white transition hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98]"
               style={{
                 background: t.primaryColor || "#111827",
+                color: getReadableColor(t.primaryColor || "#111827"),
               }}
             >
               <Utensils className="h-6 w-6 md:h-7 md:w-7" />
@@ -404,7 +412,13 @@ export default function RestaurantTemplate({
                 Book Table
               </span>
 
-              <span className="mt-0.5 hidden text-[10px] text-white/70 sm:block">
+              <span
+                className="mt-0.5 hidden text-[10px] text-white/70 sm:block"
+                style={{
+                  color: getReadableColor(t.primaryColor || "#111827"),
+                  opacity: 0.7,
+                }}
+              >
                 Reserve now
               </span>
             </button>
@@ -423,7 +437,10 @@ export default function RestaurantTemplate({
               className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl"
               style={{
                 backgroundColor: `${t.primaryColor || "#111827"}12`,
-                color: t.primaryColor || "#111827",
+                color: getReadableTextColor(
+                  t.primaryColor || "#111827",
+                  "#ffffff",
+                ),
               }}
             >
               <Clock className="h-4 w-4" />
@@ -446,7 +463,10 @@ export default function RestaurantTemplate({
               className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl"
               style={{
                 backgroundColor: `${t.primaryColor || "#111827"}12`,
-                color: t.primaryColor || "#111827",
+                color: getReadableTextColor(
+                  t.primaryColor || "#111827",
+                  "#ffffff",
+                ),
               }}
             >
               🍽️
@@ -466,7 +486,10 @@ export default function RestaurantTemplate({
               className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl"
               style={{
                 backgroundColor: `${t.primaryColor || "#111827"}12`,
-                color: t.primaryColor || "#111827",
+                color: getReadableTextColor(
+                  t.primaryColor || "#111827",
+                  "#ffffff",
+                ),
               }}
             >
               <Bike className="h-4 w-4" />
@@ -486,7 +509,10 @@ export default function RestaurantTemplate({
               className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl"
               style={{
                 backgroundColor: `${t.primaryColor || "#111827"}12`,
-                color: t.primaryColor || "#111827",
+                color: getReadableTextColor(
+                  t.primaryColor || "#111827",
+                  "#ffffff",
+                ),
               }}
             >
               <Star className="h-4 w-4" />
@@ -512,7 +538,7 @@ export default function RestaurantTemplate({
               <p
                 className="text-xs font-bold uppercase tracking-[0.18em]"
                 style={{
-                  color: t.primaryColor,
+                  color: getReadableTextColor(t.primaryColor, "#fafaf9"),
                 }}
               >
                 Customer favourites
@@ -532,7 +558,7 @@ export default function RestaurantTemplate({
               }
               className="hidden items-center gap-1 text-sm font-semibold sm:flex"
               style={{
-                color: t.primaryColor,
+                color: getReadableTextColor(t.primaryColor, "#fafaf9"),
               }}
             >
               View menu
@@ -579,7 +605,7 @@ export default function RestaurantTemplate({
           <p
             className="text-xs font-bold uppercase tracking-[0.18em]"
             style={{
-              color: t.primaryColor,
+              color: getReadableTextColor(t.primaryColor, "#fafaf9"),
             }}
           >
             Explore our menu
@@ -615,7 +641,9 @@ export default function RestaurantTemplate({
                 onClick={() => setMobileCategoryOpen((prev) => !prev)}
                 className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold shadow-sm"
                 style={{
-                  borderColor: mobileCategoryOpen ? t.primaryColor : "#e2e8f0",
+                  borderColor: mobileCategoryOpen
+                    ? getReadableTextColor(t.primaryColor, "#ffffff")
+                    : "#e2e8f0",
                 }}
               >
                 <span className="flex min-w-0 items-center gap-2">
@@ -624,7 +652,7 @@ export default function RestaurantTemplate({
                   <span
                     className="truncate"
                     style={{
-                      color: t.primaryColor,
+                      color: getReadableTextColor(t.primaryColor, "#ffffff"),
                     }}
                   >
                     {activeCategory.name}
@@ -726,7 +754,10 @@ export default function RestaurantTemplate({
                   onClick={() => setDietFilter("all")}
                   className="relative z-10 flex h-full flex-1 items-center justify-center text-[10px] font-bold"
                   style={{
-                    color: dietFilter === "all" ? t.primaryColor : "#64748b",
+                    color:
+                      dietFilter === "all"
+                        ? getReadableTextColor(t.primaryColor, "#ffffff")
+                        : "#64748b",
                   }}
                 >
                   All
@@ -866,7 +897,7 @@ export default function RestaurantTemplate({
               <p
                 className="text-xs font-bold uppercase tracking-[0.18em]"
                 style={{
-                  color: t.primaryColor,
+                  color: getReadableTextColor(t.primaryColor, "#ffffff"),
                 }}
               >
                 About us
@@ -888,7 +919,7 @@ export default function RestaurantTemplate({
                     <MapPin
                       className="mt-0.5 h-5 w-5 shrink-0"
                       style={{
-                        color: t.primaryColor,
+                        color: getReadableTextColor(t.primaryColor, "#f8fafc"),
                       }}
                     />
 
@@ -908,7 +939,7 @@ export default function RestaurantTemplate({
                   <Clock
                     className="mt-0.5 h-5 w-5 shrink-0"
                     style={{
-                      color: t.primaryColor,
+                      color: getReadableTextColor(t.primaryColor, "#f8fafc"),
                     }}
                   />
 
@@ -1052,7 +1083,7 @@ function CategoryOption({ active, icon, name, primaryColor, onClick }) {
         active
           ? {
               backgroundColor: `${primaryColor}12`,
-              color: primaryColor,
+              color: getReadableTextColor(primaryColor, "#ffffff"),
             }
           : {}
       }
@@ -1066,7 +1097,7 @@ function CategoryOption({ active, icon, name, primaryColor, onClick }) {
         <Check
           className="h-4 w-4"
           style={{
-            color: primaryColor,
+            color: getReadableTextColor(primaryColor, "#ffffff"),
           }}
         />
       )}
@@ -1092,6 +1123,7 @@ function CategoryPill({ active, icon, name, primaryColor, onClick }) {
         active
           ? {
               backgroundColor: primaryColor,
+              color: getReadableColor(primaryColor),
             }
           : {}
       }
@@ -1350,6 +1382,7 @@ function RestaurantProductCard({
                     className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold"
                     style={{
                       backgroundColor: tenant.primaryColor,
+                      color: getReadableColor(tenant.primaryColor || "#111827"),
                     }}
                   >
                     Customize
@@ -1393,7 +1426,7 @@ function ProductAction({
       <div
         className="flex h-8 shrink-0 overflow-hidden rounded-lg border"
         style={{
-          borderColor: tenant.primaryColor,
+          borderColor: getReadableTextColor(tenant.primaryColor, "#ffffff"),
         }}
       >
         <button
@@ -1426,6 +1459,7 @@ function ProductAction({
           className="flex w-8 items-center justify-center text-white"
           style={{
             backgroundColor: tenant.primaryColor,
+            color: getReadableColor(tenant.primaryColor),
           }}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -1441,7 +1475,7 @@ function ProductAction({
       onClick={() => quickAdd(product)}
       style={{
         backgroundColor: tenant.primaryColor,
-        color: "#fff",
+        color: getReadableColor(tenant.primaryColor || "#111827"),
       }}
     >
       <Plus className="mr-1 h-3.5 w-3.5" />

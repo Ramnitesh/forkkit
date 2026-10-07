@@ -26,7 +26,7 @@ import {
   writeStoredOrderSuccess,
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { getReadableTextColor } from "@/lib/utils";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
 import {
   estimateMembershipDiscount,
@@ -1759,7 +1759,9 @@ export default function BookingPage({ data }) {
                 <div
                   className="rounded-xl border border-dashed px-3.5 py-3"
                   style={{
-                    borderColor: `${t.primaryColor || "#111827"}40`,
+                    borderColor: `${getReadableTextColor(
+                      t.primaryColor || "#111827",
+                    )}40`,
                     backgroundColor: `${t.primaryColor || "#111827"}05`,
                   }}
                 >
@@ -1769,7 +1771,9 @@ export default function BookingPage({ data }) {
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
                         style={{
                           backgroundColor: `${t.primaryColor || "#111827"}12`,
-                          color: t.primaryColor || "#111827",
+                          color: getReadableTextColor(
+                            t.primaryColor || "#111827",
+                          ),
                         }}
                       >
                         <ShoppingBag size={17} />
@@ -1794,6 +1798,7 @@ export default function BookingPage({ data }) {
                       className="shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white transition hover:opacity-90"
                       style={{
                         backgroundColor: t.primaryColor || "#111827",
+                        color: getReadableColor(t.primaryColor || "#111827"),
                       }}
                     >
                       Select Service
@@ -2014,7 +2019,11 @@ export default function BookingPage({ data }) {
                           style={
                             isSelected
                               ? {
-                                  backgroundColor: t.primaryColor || "#111827",
+                                  backgroundColor:
+                                    t.primaryColor || "#111827",
+                                  color: getReadableColor(
+                                    t.primaryColor || "#111827",
+                                  ),
                                 }
                               : undefined
                           }
@@ -2025,7 +2034,9 @@ export default function BookingPage({ data }) {
                             <span
                               className="absolute bottom-1 h-1 w-1 rounded-full"
                               style={{
-                                backgroundColor: t.primaryColor || "#111827",
+                                backgroundColor: getReadableTextColor(
+                                  t.primaryColor || "#111827",
+                                ),
                               }}
                             />
                           )}
@@ -2056,7 +2067,9 @@ export default function BookingPage({ data }) {
                       style={
                         date !== today
                           ? {
-                              color: t.primaryColor || "#111827",
+                              color: getReadableTextColor(
+                                t.primaryColor || "#111827",
+                              ),
                             }
                           : undefined
                       }

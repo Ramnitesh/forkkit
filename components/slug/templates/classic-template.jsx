@@ -62,6 +62,7 @@ const getDiscountPercent = (product) => {
 export default function ClassicTemplate({
   data,
   slug,
+  storefrontMode,
   q,
   setQ,
   activeCat,
@@ -76,6 +77,14 @@ export default function ClassicTemplate({
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
+
+  /*
+   * The page wrapper behind this template is the tenant accent in web mode
+   * and a fixed beige otherwise (see app/t/[slug]/page.js), so headings that
+   * sit straight on it have to resolve against whichever surface is showing.
+   */
+  const pageBg =
+    storefrontMode === "web" ? t.accentColor || "#fafafa" : "#f4efe5";
 
   /*
    * Product cards open the detail sheet rather than navigating. The `Link`
@@ -489,7 +498,7 @@ export default function ClassicTemplate({
                       ${
                         activeCat === "all"
                           ? "font-semibold"
-                          : "text-slate-700 hover:bg-slate-50"
+                          : "hover:bg-slate-500/20"
                       }
                     `}
                     style={
@@ -498,7 +507,9 @@ export default function ClassicTemplate({
                             backgroundColor: `${t.primaryColor}12`,
                             color: getReadableColor(t.primaryColor),
                           }
-                        : {}
+                        : {
+                            color: getReadableColor(t.primaryColor),
+                          }
                     }
                   >
                     <span className="flex items-center gap-3">
@@ -530,7 +541,7 @@ export default function ClassicTemplate({
                         ${
                           activeCat === c.id
                             ? "font-semibold"
-                            : "text-slate-700 hover:bg-slate-50"
+                            : "hover:bg-slate-500/20"
                         }
                       `}
                       style={
@@ -539,7 +550,9 @@ export default function ClassicTemplate({
                               backgroundColor: `${t.primaryColor}12`,
                               color: getReadableColor(t.primaryColor),
                             }
-                          : {}
+                          : {
+                              color: getReadableColor(t.primaryColor),
+                            }
                       }
                     >
                       <span className="flex items-center gap-3">
@@ -633,7 +646,7 @@ export default function ClassicTemplate({
               <h2
                 className="mb-4 flex items-center gap-2 text-2xl font-bold"
                 style={{
-                  color: getReadableColor(t.accentColor),
+                  color: getReadableColor(pageBg),
                 }}
               >
                 <span>{c.icon}</span>
@@ -840,7 +853,10 @@ export default function ClassicTemplate({
                                         <div
                                           className="mt-2 flex h-8 overflow-hidden rounded-lg border md:w-1/2"
                                           style={{
-                                            borderColor: t.primaryColor,
+                                            borderColor: getReadableTextColor(
+                                              t.primaryColor,
+                                              "#ffffff",
+                                            ),
                                           }}
                                         >
                                           <button
@@ -919,7 +935,7 @@ export default function ClassicTemplate({
         })}
       </div>
 
-      <footer className="border-t bg-white/60 pt-10">
+      <footer className="border-t bg-white pt-10">
         <div className="container mx-auto grid gap-6 px-4 text-sm text-muted-foreground md:grid-cols-3">
           <div>
             <h3 className="text-base font-semibold text-foreground">

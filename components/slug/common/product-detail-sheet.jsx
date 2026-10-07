@@ -18,7 +18,7 @@ import { Loader2, Minus, Plus, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 
 import { useCart } from "@/lib/cart-store";
-import { getReadableColor } from "@/lib/utils";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -406,7 +406,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                         key={badge}
                         style={{
                           background: t.primaryColor,
-                          color: getReadableColor(t.primaryColor),
+                          color: getReadableColor(t.primaryColor || "#111827"),
                         }}
                       >
                         {badge}
@@ -463,8 +463,13 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                             selectedIndex === optionIndex
                               ? {
                                   background: t.primaryColor || "#111827",
-                                  borderColor: t.primaryColor || "#111827",
-                                  color: getReadableColor(t.primaryColor),
+                                  borderColor: getReadableTextColor(
+                                    t.primaryColor || "#111827",
+                                    "#ffffff",
+                                  ),
+                                  color: getReadableColor(
+                                    t.primaryColor || "#111827",
+                                  ),
                                 }
                               : { borderColor: "#D1D5DB" }
                           }
@@ -589,7 +594,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                 className="h-12 flex-1 text-base font-semibold"
                 style={{
                   background: t.primaryColor,
-                  color: getReadableColor(t.primaryColor),
+                  color: getReadableColor(t.primaryColor || "#111827"),
                 }}
                 onClick={addToCart}
               >

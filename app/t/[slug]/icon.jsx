@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 
+import { getReadableColor } from "@/lib/utils";
+
 export const size = {
   width: 128,
   height: 128,
@@ -102,7 +104,7 @@ export default async function TenantIcon({ params }) {
       ) : (
         <span
           style={{
-            color: "#ffffff",
+            color: getReadableColor(primaryColor),
             fontFamily: "Arial, Helvetica, sans-serif",
             fontSize: 68,
             fontWeight: 800,

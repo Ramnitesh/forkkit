@@ -153,6 +153,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                 className="mt-5 rounded-xl px-5 py-3 text-sm font-bold text-white"
                 style={{
                   backgroundColor: t.primaryColor || "#111827",
+                  color: getReadableColor(t.primaryColor || "#111827"),
                 }}
               >
                 View all

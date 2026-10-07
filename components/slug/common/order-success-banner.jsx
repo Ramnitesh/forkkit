@@ -12,6 +12,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 
+import { getReadableTextColor } from "@/lib/utils";
+
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 /*
@@ -136,7 +138,7 @@ export default function OrderSuccessBanner({
             className="inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold"
             style={{
               background: `${primary || "#f97316"}15`,
-              color: primary || "#f97316",
+              color: getReadableTextColor(primary, "#ffffff", "#f97316"),
             }}
           >
             {modeLabel}
@@ -260,8 +262,12 @@ export default function OrderSuccessBanner({
               onClick={onViewOrders}
               className="h-11 flex-1 font-semibold"
               style={{
-                borderColor: primary || "#d1d5db",
-                color: primary || "#111827",
+                borderColor: getReadableTextColor(
+                  primary,
+                  "#ffffff",
+                  "#d1d5db",
+                ),
+                color: getReadableTextColor(primary, "#ffffff", "#111827"),
               }}
             >
               View all orders

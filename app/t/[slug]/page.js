@@ -336,6 +336,14 @@ export default function StorefrontPage() {
       style={{
         background:
           storefrontMode === "web" ? t.accentColor || "#fafafa" : "#f4efe5",
+        /*
+         * The wrapper can become a black or white brand surface, so the
+         * inherited foreground has to follow it -- every template that does
+         * not paint its own root background picks this up.
+         */
+        color: getReadableColor(
+          storefrontMode === "web" ? t.accentColor || "#fafafa" : "#f4efe5",
+        ),
       }}
     >
       {/* =====================================================
@@ -429,7 +437,7 @@ export default function StorefrontPage() {
           */}
           <Link href={getTenantUrl(slug, "/cart")}>
             <div
-              className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 text-white shadow-2xl"
+              className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 shadow-2xl"
               style={{
                 background: t.primaryColor,
                 color: getReadableColor(t.primaryColor),

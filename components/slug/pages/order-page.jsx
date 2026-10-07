@@ -467,8 +467,8 @@ export default function OrderPage({
                               backgroundColor: `${
                                 t.primaryColor || "#111827"
                               }12`,
-                              color: getReadableColor(
-                                `${t.primaryColor || "#111827"}12`,
+                              color: getReadableTextColor(
+                                t.primaryColor || "#111827",
                               ),
                             }
                           : undefined
@@ -511,8 +511,8 @@ export default function OrderPage({
                                 backgroundColor: `${
                                   t.primaryColor || "#111827"
                                 }12`,
-                                color: getReadableColor(
-                                  `${t.primaryColor || "#111827"}12`,
+                                color: getReadableTextColor(
+                                  t.primaryColor || "#111827",
                                 ),
                               }
                             : undefined
@@ -899,8 +899,10 @@ export default function OrderPage({
                                           className="mt-2 flex h-8 overflow-hidden rounded-lg border md:w-1/2"
                                           style={{
                                             borderColor:
-                                              t.primaryColor || "#111827",
-                                            color: getReadableColor(
+                                              getReadableTextColor(
+                                                t.primaryColor || "#111827",
+                                              ),
+                                            color: getReadableTextColor(
                                               t.primaryColor || "#111827",
                                             ),
                                           }}
@@ -1003,6 +1005,7 @@ export default function OrderPage({
                     className="mt-5 rounded-xl px-4 py-2 text-sm font-bold text-white"
                     style={{
                       backgroundColor: t.primaryColor || "#111827",
+                      color: getReadableColor(t.primaryColor || "#111827"),
                     }}
                   >
                     Clear filters
@@ -1040,14 +1043,14 @@ export default function OrderPage({
                 className="mx-auto flex max-w-2xl items-center justify-between rounded-2xl px-5 py-4 text-white shadow-2xl"
                 style={{
                   backgroundColor: t.primaryColor || "#111827",
-                  color: getReadableColor(t.primaryColor),
+                  color: getReadableColor(t.primaryColor || "#111827"),
                 }}
               >
                 <div>
                   <div
                     className="text-sm font-bold"
                     style={{
-                      color: getReadableColor(t.primaryColor),
+                      color: getReadableColor(t.primaryColor || "#111827"),
                     }}
                   >
                     {cartCount} {cartCount === 1 ? "item" : "items"}
@@ -1056,7 +1059,7 @@ export default function OrderPage({
                   <div
                     className="text-xs text-white/70"
                     style={{
-                      color: getReadableColor(t.primaryColor),
+                      color: getReadableColor(t.primaryColor || "#111827"),
                     }}
                   >
                     {inr(cartTotal)}
@@ -1066,14 +1069,14 @@ export default function OrderPage({
                 <div
                   className="flex items-center gap-2 font-black"
                   style={{
-                    color: getReadableColor(t.primaryColor),
+                    color: getReadableColor(t.primaryColor || "#111827"),
                   }}
                 >
                   View Cart
                   <ChevronRight
                     className="h-5 w-5"
                     style={{
-                      color: getReadableColor(t.primaryColor),
+                      color: getReadableColor(t.primaryColor || "#111827"),
                     }}
                   />
                 </div>

@@ -11,7 +11,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { getTenantUrl } from "@/lib/navigation";
-import { getReadableColor } from "@/lib/utils";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -79,7 +79,10 @@ export default function StorefrontMoreSheet({
   const SectionRow = ({ sectionKey, label, Icon }) => {
     const content = (
       <>
-        <Icon className="h-4 w-4 shrink-0" style={{ color: primary }} />
+        <Icon
+          className="h-4 w-4 shrink-0"
+          style={{ color: getReadableTextColor(primary, "#ffffff") }}
+        />
 
         <span className="flex-1">{label}</span>
 
@@ -201,7 +204,7 @@ export default function StorefrontMoreSheet({
               >
                 <UserRound
                   className="h-4 w-4 shrink-0"
-                  style={{ color: primary }}
+                  style={{ color: getReadableTextColor(primary, "#ffffff") }}
                 />
 
                 <span className="flex-1">Sign in</span>

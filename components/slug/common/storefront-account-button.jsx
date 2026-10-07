@@ -2,6 +2,8 @@
 
 import { UserRound } from "lucide-react";
 
+import { getReadableColor } from "@/lib/utils";
+
 import { useStorefrontSession } from "./storefront-session-provider";
 
 /**
@@ -56,7 +58,7 @@ export default function StorefrontAccountButton({
           }`}
           style={{
             background: primaryColor || "#111827",
-            color: "#fff",
+            color: getReadableColor(primaryColor || "#111827"),
           }}
         >
           {initial}

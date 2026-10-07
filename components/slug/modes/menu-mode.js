@@ -9,6 +9,7 @@ import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 /* =========================================================
    HELPERS
@@ -109,12 +110,13 @@ function CategorySection({
           className={[
             "relative z-10 inline-block px-1",
             "font-serif font-medium",
-            "leading-none tracking-wide text-[#292522]",
+            "leading-none tracking-wide",
             "text-[clamp(14px,1.4vw,21px)]",
           ].join(" ")}
           style={{
             fontFamily:
               '"Segoe Script", "Brush Script MT", "Lucida Handwriting", cursive',
+            color: getReadableColor(t?.accentColor || "#ead9ca"),
           }}
         >
           {category.icon ? `${category.icon} ` : ""}
@@ -273,7 +275,7 @@ function CategorySection({
                         ].join(" ")}
                         style={{
                           background: t.primaryColor,
-                          color: "white",
+                          color: getReadableColor(t.primaryColor),
                         }}
                       >
                         Customize
@@ -286,7 +288,10 @@ function CategorySection({
                         "h-[clamp(21px,1.75vw,25px)]",
                       ].join(" ")}
                       style={{
-                        borderColor: t.primaryColor,
+                        borderColor: getReadableTextColor(
+                          t.primaryColor,
+                          "#ffffff",
+                        ),
                       }}
                     >
                       <button
@@ -332,11 +337,12 @@ function CategorySection({
                         aria-label={`Add another ${p.name}`}
                         onClick={() => quickAdd(p, category.icon)}
                         className={[
-                          "flex items-center justify-center text-white",
+                          "flex items-center justify-center",
                           "w-[clamp(20px,1.65vw,25px)]",
                         ].join(" ")}
                         style={{
                           background: t.primaryColor,
+                          color: getReadableColor(t.primaryColor),
                         }}
                       >
                         <Plus
@@ -359,7 +365,7 @@ function CategorySection({
                       ].join(" ")}
                       style={{
                         background: t.primaryColor,
-                        color: "white",
+                        color: getReadableColor(t.primaryColor),
                       }}
                     >
                       <Plus
@@ -1045,13 +1051,19 @@ export default function MenuMode({
                           <div
                             className="h-px flex-1"
                             style={{
-                              background: t?.accentColor || "#d4c4ae",
+                              background: getReadableTextColor(
+                                t?.accentColor || "#d4c4ae",
+                                "#fffdf7",
+                              ),
                             }}
                           />
 
                           <span
                             style={{
-                              color: t?.accentColor || "#d4c4ae",
+                              color: getReadableTextColor(
+                                t?.accentColor || "#d4c4ae",
+                                "#fffdf7",
+                              ),
                             }}
                             className="text-[clamp(6px,0.6vw,9px)]"
                           >
@@ -1061,7 +1073,10 @@ export default function MenuMode({
                           <div
                             className="h-px flex-1"
                             style={{
-                              background: t?.accentColor || "#d4c4ae",
+                              background: getReadableTextColor(
+                                t?.accentColor || "#d4c4ae",
+                                "#fffdf7",
+                              ),
                             }}
                           />
                         </div>
@@ -1251,7 +1266,10 @@ export default function MenuMode({
                     style={
                       index === currentPage
                         ? {
-                            background: t.primaryColor,
+                            background: getReadableTextColor(
+                              t.primaryColor,
+                              "#f8f2e8",
+                            ),
                           }
                         : {}
                     }

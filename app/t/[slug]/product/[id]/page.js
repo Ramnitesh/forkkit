@@ -485,8 +485,13 @@ export default function ProductDetail() {
                           selectedIndex === optionIndex
                             ? {
                                 background: t.primaryColor || "#111827",
-                                borderColor: t.primaryColor || "#111827",
-                                color: getReadableColor(t.primaryColor),
+                                borderColor: getReadableTextColor(
+                                  t.primaryColor || "#111827",
+                                  "#fafafa",
+                                ),
+                                color: getReadableColor(
+                                  t.primaryColor || "#111827",
+                                ),
                               }
                             : {
                                 borderColor: "#D1D5DB",

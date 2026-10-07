@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 
 import { getTenantUrl } from "@/lib/navigation";
+import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 import { tokenKey } from "@/lib/customer-session";
 
@@ -352,7 +353,10 @@ export default function StorefrontMembershipPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <Crown size={16} style={{ color: primary }} />
+                          <Crown
+                            size={16}
+                            style={{ color: getReadableTextColor(primary, "#ffffff") }}
+                          />
                           <p className="font-bold text-neutral-900">
                             {plan.name}
                           </p>
@@ -420,8 +424,11 @@ export default function StorefrontMembershipPage() {
                       <button
                         onClick={() => join(plan.id)}
                         disabled={joining === plan.id}
-                        className="mt-3 w-full rounded-xl px-4 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
-                        style={{ backgroundColor: primary }}
+                        className="mt-3 w-full rounded-xl px-4 py-3 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
+                        style={{
+                          backgroundColor: primary,
+                          color: getReadableColor(primary),
+                        }}
                       >
                         {joining === plan.id ? (
                           <Loader2 size={16} className="mx-auto animate-spin" />
@@ -482,8 +489,11 @@ export default function StorefrontMembershipPage() {
                 <button
                   type="submit"
                   disabled={topping}
-                  className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
-                  style={{ backgroundColor: primary }}
+                  className="rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
+                  style={{
+                    backgroundColor: primary,
+                    color: getReadableColor(primary),
+                  }}
                 >
                   {topping ? (
                     <Loader2 size={16} className="mx-auto animate-spin" />

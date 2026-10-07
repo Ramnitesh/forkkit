@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import { getReadableTextColor } from "@/lib/utils";
 
 /* =========================================================
    PRODUCT
@@ -92,7 +93,7 @@ function ThaliProduct({ product, category, slug, accentColor, textColor }) {
       <div
         className="mt-2 border-b border-dashed"
         style={{
-          borderColor: `${accentColor}90`,
+          borderColor: `${getReadableTextColor(accentColor, "#fffdf7")}90`,
         }}
       />
     </div>
@@ -168,7 +169,7 @@ function ThaliCategory({
             text-[clamp(15px,1.5vw,23px)]
           "
           style={{
-            color: primaryColor,
+            color: getReadableTextColor(primaryColor, "#fffdf7"),
           }}
         >
           {category.icon ? `${category.icon} ` : ""}
@@ -503,7 +504,7 @@ export default function ThaliMode({ data, slug }) {
                       tracking-wide
                     "
                     style={{
-                      color: primaryColor,
+                      color: getReadableTextColor(primaryColor, "#fffdf7"),
                     }}
                   >
                     {t?.name || "THALI"}
@@ -549,7 +550,7 @@ export default function ThaliMode({ data, slug }) {
                     tracking-tight
                   "
                   style={{
-                    color: primaryColor,
+                    color: getReadableTextColor(primaryColor, "#fffdf7"),
                   }}
                 >
                   {t?.thaliTitle || t?.name || "THALI"}
@@ -566,7 +567,7 @@ export default function ThaliMode({ data, slug }) {
                     leading-none
                   "
                   style={{
-                    color: accentColor,
+                    color: getReadableTextColor(accentColor, "#fffdf7"),
                     textShadow: `1px 1px 0 ${primaryColor}`,
                   }}
                 >
@@ -739,7 +740,7 @@ export default function ThaliMode({ data, slug }) {
               style={{
                 background: `${accentColor}35`,
 
-                borderColor: `${primaryColor}40`,
+                borderColor: `${getReadableTextColor(primaryColor, "#fffdf7")}40`,
               }}
             >
               {/* PHONE + ADDRESS */}
@@ -763,7 +764,7 @@ export default function ThaliMode({ data, slug }) {
                       font-black
                     "
                     style={{
-                      color: primaryColor,
+                      color: getReadableTextColor(primaryColor, "#fffdf7"),
                     }}
                   >
                     ☎ {phone}
@@ -801,7 +802,7 @@ export default function ThaliMode({ data, slug }) {
                       text-[clamp(9px,0.8vw,13px)]
                     "
                     style={{
-                      color: primaryColor,
+                      color: getReadableTextColor(primaryColor, "#fffdf7"),
                     }}
                   >
                     {date}

@@ -1480,7 +1480,7 @@ export default function CartPage() {
                 disabled={!tenant}
                 style={{
                   background: tenant?.primaryColor || "#111827",
-                  color: getReadableColor(tenant?.primaryColor),
+                  color: getReadableColor(tenant?.primaryColor || "#111827"),
                 }}
               >
                 {isSalon ? "Browse services" : "Browse menu"}
@@ -1622,7 +1622,10 @@ export default function CartPage() {
                           mode === m
                             ? {
                                 background: tenant.primaryColor,
-                                borderColor: tenant.primaryColor,
+                                borderColor: getReadableTextColor(
+                                  tenant.primaryColor,
+                                  "#ffffff",
+                                ),
                                 color: getReadableColor(tenant.primaryColor),
                               }
                             : {}
@@ -1636,10 +1639,17 @@ export default function CartPage() {
                         {isSalon && (
                           <span
                             className={`mt-0.5 block text-[10px] ${
-                              mode === m
-                                ? getReadableTextColor(tenant.primaryColor)
-                                : "text-muted-foreground"
+                              mode === m ? "" : "text-muted-foreground"
                             }`}
+                            style={
+                              mode === m
+                                ? {
+                                    color: getReadableColor(
+                                      tenant.primaryColor,
+                                    ),
+                                  }
+                                : undefined
+                            }
                           >
                             Select your preferred time
                           </span>
@@ -1988,8 +1998,8 @@ export default function CartPage() {
                   onClick={handlePlaceOrder}
                   className="mt-4 hidden h-12 w-full font-semibold md:inline-flex"
                   style={{
-                    background: tenant?.primaryColor,
-                    color: getReadableColor(tenant?.primaryColor),
+                    background: tenant?.primaryColor || "#111827",
+                    color: getReadableColor(tenant?.primaryColor || "#111827"),
                   }}
                 >
                   {!tenant ? (
@@ -1999,7 +2009,7 @@ export default function CartPage() {
                     </>
                   ) : placing ? (
                     <>
-                      <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
 
                       {isSalon
                         ? "Creating appointment..."
@@ -2047,12 +2057,12 @@ export default function CartPage() {
               className="h-12 shrink-0 px-6 font-semibold"
               style={{
                 background: tenant?.primaryColor || "#111827",
-                color: getReadableColor(tenant?.primaryColor),
+                color: getReadableColor(tenant?.primaryColor || "#111827"),
               }}
             >
               {placing ? (
                 <>
-                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                   Placing…
                 </>
               ) : (

@@ -5,20 +5,21 @@ import { getReadableColor } from "@/lib/utils";
 export default function IndociaFooter({ primaryColor }) {
   return (
     <div
-      className="mt-8 border-t border-white/20 px-4 py-5 text-center"
+      className="mt-8 border-t px-4 py-5 text-center"
       style={{
         backgroundColor: primaryColor || "#111827",
-        color: getReadableColor(primaryColor),
+        color: getReadableColor(primaryColor || "#111827"),
+        borderColor: `${getReadableColor(primaryColor || "#111827")}33`,
       }}
     >
       <p
         className="text-xs text-white/80"
-        style={{ color: getReadableColor(primaryColor) }}
+        style={{ color: getReadableColor(primaryColor || "#111827") }}
       >
         🇮🇳 Made with <span className="text-red-300">❤️</span> in India
         <span
           className="mx-2 text-white/30"
-          style={{ color: getReadableColor(primaryColor) }}
+          style={{ color: getReadableColor(primaryColor || "#111827") }}
         >
           ·
         </span>
@@ -28,7 +29,7 @@ export default function IndociaFooter({ primaryColor }) {
           target="_blank"
           rel="noopener noreferrer"
           className="font-semibold text-white transition-opacity hover:opacity-80"
-          style={{ color: getReadableColor(primaryColor) }}
+          style={{ color: getReadableColor(primaryColor || "#111827") }}
         >
           Indocia
         </a>
@@ -36,7 +37,7 @@ export default function IndociaFooter({ primaryColor }) {
 
       <p
         className="mt-2 text-[10px] text-white/50"
-        style={{ color: getReadableColor(primaryColor) }}
+        style={{ color: getReadableColor(primaryColor || "#111827") }}
       >
         © {new Date().getFullYear()} Indocia · All rights reserved
       </p>
