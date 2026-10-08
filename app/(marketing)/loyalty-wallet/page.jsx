@@ -1,0 +1,15 @@
+import InfoPage from "@/components/landing/info-page";
+import { getUseCase } from "@/lib/use-cases";
+import { pageMetadata } from "@/lib/seo";
+
+const page = getUseCase("loyalty-wallet");
+
+export const metadata = pageMetadata({
+  title: page.title,
+  description: page.description,
+  path: "/loyalty-wallet",
+});
+
+export default function Page() {
+  return <InfoPage page={page} />;
+}

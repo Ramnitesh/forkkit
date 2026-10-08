@@ -899,12 +899,7 @@ export default function OrderPage({
                                           className="mt-2 flex h-8 overflow-hidden rounded-lg border md:w-1/2"
                                           style={{
                                             borderColor:
-                                              getReadableTextColor(
-                                                t.primaryColor || "#111827",
-                                              ),
-                                            color: getReadableTextColor(
                                               t.primaryColor || "#111827",
-                                            ),
                                           }}
                                         >
                                           {/* MINUS */}

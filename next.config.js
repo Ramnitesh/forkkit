@@ -37,13 +37,11 @@ const nextConfig = {
     }
     return config;
   },
-  onDemandEntries: {
-    maxInactiveAge: 10000,
-    pagesBufferLength: 2,
-  },
   async headers() {
-    return [
-      {
+    const headers = [];
+
+    if (process.env.NODE_ENV === "production") {
+      headers.push({
         source: "/_next/static/:path*",
         headers: [
           {
@@ -51,7 +49,10 @@ const nextConfig = {
             value: "public, max-age=31536000, immutable",
           },
         ],
-      },
+      });
+    }
+
+    headers.push(
       {
         source: "/images/:path*",
         headers: [
@@ -77,7 +78,9 @@ const nextConfig = {
           { key: "Access-Control-Allow-Headers", value: "*" },
         ],
       },
-    ];
+    );
+
+    return headers;
   },
 };
 

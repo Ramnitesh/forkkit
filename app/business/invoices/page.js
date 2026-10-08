@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import PrintInvoiceButton from "@/components/print/print-invoice-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -248,6 +249,8 @@ export default function BusinessInvoicesPage() {
                     <MessageCircle className="mr-1 h-3.5 w-3.5" />
                     Share
                   </Button>
+
+                  <PrintInvoiceButton invoiceId={invoice.id} />
 
                   <Button
                     size="sm"

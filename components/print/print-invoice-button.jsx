@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { Printer, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { buildReceiptBytes } from "@/lib/escpos";
+import {
+  isDirectPrintSupported,
+  printToDevice,
+} from "@/lib/printer-transport";
+
+/**
+ * Print an invoice straight from the dashboard.
+ *
+ * Direct path: pairs over Web Bluetooth/USB (once) and pushes raw
+ * ESC/POS bytes to the thermal printer. Fallback: opens the shareable
+ * invoice view with ?print=1, which triggers the browser print dialog.
+ */
+export default function PrintInvoiceButton({
+  invoiceId,
+  size = "sm",
+  variant = "outline",
+  className = "",
+}) {
+  const [busy, setBusy] = useState(false);
+
+  const run = async () => {
+    if (busy) return;
+    setBusy(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch(`/api/business/invoices/${invoiceId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to load invoice");
+
+      if (isDirectPrintSupported()) {
+        try {
+          const bytes = buildReceiptBytes(payload, {
+            url: `${window.location.origin}${payload.shareUrl}`,
+          });
+          const deviceName = await printToDevice(bytes);
+
+          toast.success(`Printed on ${deviceName}`);
+          return;
+        } catch (error) {
+          console.error("Direct print failed:", error);
+
+          toast.info(
+            error?.code === "cancel"
+              ? "Printer not selected — opening print dialog instead"
+              : "Couldn't reach the printer — opening print dialog instead",
+          );
+        }
+      }
+
+      window.open(
+        `${window.location.origin}${payload.shareUrl}&print=1`,
+        "_blank",
+      );
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Button
+      size={size}
+      variant={variant}
+      className={className}
+      disabled={busy}
+      onClick={run}
+      aria-label="Print invoice"
+    >
+      {busy ? (
+        <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <Printer className="mr-1 h-3.5 w-3.5" />
+      )}
+      Print
+    </Button>
+  );
+}

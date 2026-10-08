@@ -21,6 +21,8 @@ import {
   Zap,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
+import { INDUSTRIES } from "@/lib/industries";
+import { getDemoFallbacks } from "@/lib/demo-fallbacks";
 
 function HeroPhone({ hero }) {
   return (
@@ -155,7 +157,7 @@ function HeroPhone({ hero }) {
   );
 }
 
-function Navbar({ config }) {
+export function Navbar({ config }) {
   return (
     <nav className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
       <div className="container mx-auto flex items-center justify-between px-6 py-3">
@@ -190,6 +192,34 @@ function Navbar({ config }) {
   );
 }
 
+function Breadcrumbs({ items }) {
+  if (!items?.length) return null;
+
+  return (
+    <nav aria-label="Breadcrumb" className="relative z-10 mb-8">
+      <ol className="container mx-auto flex flex-wrap items-center gap-1.5 px-6 text-xs text-white/50">
+        {items.map((item, index) => (
+          <li key={item.href} className="flex items-center gap-1.5">
+            {index > 0 && <span aria-hidden="true">/</span>}
+            {item.href && index < items.length - 1 ? (
+              <Link
+                href={item.href}
+                className="transition hover:text-white"
+              >
+                {item.name}
+              </Link>
+            ) : (
+              <span aria-current="page" className="text-white/80">
+                {item.name}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 function Hero({ config, heroRef, onMove }) {
   return (
     <section
@@ -197,6 +227,7 @@ function Hero({ config, heroRef, onMove }) {
       onMouseMove={onMove}
       className="relative overflow-hidden pb-24 pt-36"
     >
+      <Breadcrumbs items={config.breadcrumbs} />
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-40 -top-40 h-[500px] w-[500px] animate-pulse rounded-full bg-orange-500/30 blur-3xl" />
         <div
@@ -426,8 +457,103 @@ function WhatsAppDemo({ config }) {
   );
 }
 
+function Intro({ config }) {
+  if (!config.intro) return null;
+
+  const { heading, paragraphs } = config.intro;
+
+  return (
+    <section className="container mx-auto px-6 py-16">
+      <div className="mx-auto max-w-3xl">
+        {heading && (
+          <h2 className="text-3xl font-black leading-tight md:text-4xl">
+            {heading}
+          </h2>
+        )}
+
+        <div className="mt-5 space-y-4 text-base leading-7 text-white/65">
+          {paragraphs.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FAQ({ config }) {
+  if (!config.faq?.items?.length) return null;
+
+  return (
+    <section className="container mx-auto px-6 py-16">
+      <div className="mx-auto max-w-3xl">
+        <h2 className="text-center text-3xl font-black md:text-4xl">
+          {config.faq.title || "Frequently asked questions"}
+        </h2>
+
+        <div className="mt-10 divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/5">
+          {config.faq.items.map((item) => (
+            <details key={item.q} className="group p-5">
+              <summary className="cursor-pointer list-none text-sm font-semibold text-white md:text-base [&::-webkit-details-marker]:hidden">
+                <span className="flex items-start justify-between gap-4">
+                  {item.q}
+                  <span className="mt-0.5 shrink-0 text-orange-400 transition group-open:rotate-45">
+                    +
+                  </span>
+                </span>
+              </summary>
+              <p className="mt-3 text-sm leading-6 text-white/60">
+                {item.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Related({ config }) {
+  if (!config.related?.links?.length) return null;
+
+  return (
+    <section className="container mx-auto px-6 py-16">
+      <div className="mx-auto max-w-4xl">
+        <h2 className="text-center text-3xl font-black md:text-4xl">
+          {config.related.title || "Explore Indocia"}
+        </h2>
+
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {config.related.links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3.5 text-sm text-white/70 transition hover:border-orange-400/40 hover:bg-white/10 hover:text-white"
+            >
+              {link.icon && <span className="text-xl">{link.icon}</span>}
+              <span className="font-medium">{link.label}</span>
+              <ArrowRight className="ml-auto h-4 w-4 opacity-40 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Demos({ config, tenants }) {
-  const demos = tenants.slice(0, config.demos.limit || 4);
+  const limit = config.demos.limit || 4;
+  // The curated, industry-relevant demo set for this page. Live tenants are
+  // only allowed in if they belong to it, so e.g. the bakery page can never
+  // render a salon card just because the API returned one.
+  const allowed = getDemoFallbacks(config.slug);
+  const allowedSlugs = new Set(allowed.map((demo) => demo.slug));
+  const live = tenants.filter(
+    (tenant) => tenant && tenant.slug && allowedSlugs.has(tenant.slug),
+  );
+  const seen = new Set(live.map((tenant) => tenant.slug));
+  const fillers = allowed.filter((fallback) => !seen.has(fallback.slug));
+  const demos = [...live, ...fillers].slice(0, limit);
 
   return (
     <section id="demos" className="container mx-auto px-6 py-24">
@@ -531,8 +657,11 @@ function CTA({ config }) {
   );
 }
 
-function Footer({ config }) {
-  const businesses = config.footer.businesses || [];
+export function Footer({ config }) {
+  const CURATED = ["restaurant", "bakery", "salon", "boutique", "hotel"];
+  const businesses = CURATED.map((slug) =>
+    INDUSTRIES.find((industry) => industry.slug === slug)
+  );
 
   return (
     <footer className="relative mt-10 overflow-hidden border-t border-white/10 bg-neutral-950">
@@ -632,20 +761,36 @@ function Footer({ config }) {
             <h4 className="text-sm font-semibold text-white">Product</h4>
             <ul className="mt-5 space-y-3 text-sm">
               <li>
-                <a
-                  href="#features"
+                <Link
+                  href="/features"
                   className="text-white/50 transition hover:text-white"
                 >
                   Features
-                </a>
+                </Link>
               </li>
               <li>
-                <a
+                <Link
+                  href="/pricing"
+                  className="text-white/50 transition hover:text-white"
+                >
+                  Pricing
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/blog"
+                  className="text-white/50 transition hover:text-white"
+                >
+                  Blog
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="#demos"
                   className="text-white/50 transition hover:text-white"
                 >
                   Live demos
-                </a>
+                </Link>
               </li>
               <li>
                 <Link
@@ -673,21 +818,23 @@ function Footer({ config }) {
 
             <ul className="mt-5 space-y-3 text-sm">
               {businesses.map((business) => (
-                <li key={`${business.href}-${business.label}`}>
-                  {business.href === "#" ? (
-                    <span className="text-white/50">
-                      {business.icon} {business.label}
-                    </span>
-                  ) : (
-                    <Link
-                      href={business.href}
-                      className="text-white/50 transition hover:text-white"
-                    >
-                      {business.icon} {business.label}
-                    </Link>
-                  )}
+                <li key={business.slug}>
+                  <Link
+                    href={`/${business.slug}`}
+                    className="text-white/50 transition hover:text-white"
+                  >
+                    {business.icon} {business.label}
+                  </Link>
                 </li>
               ))}
+              <li>
+                <Link
+                  href="/industries"
+                  className="font-medium text-orange-400/80 transition hover:text-orange-400"
+                >
+                  All industries →
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -818,7 +965,10 @@ export default function IndustryLandingPage({ config }) {
       <Marquee items={config.marquee} />
       <Steps config={config} />
       <WhatsAppDemo config={config} />
+      <Intro config={config} />
+      <FAQ config={config} />
       <Demos config={config} tenants={tenants} />
+      <Related config={config} />
       <CTA config={config} />
       <Footer config={config} />
 

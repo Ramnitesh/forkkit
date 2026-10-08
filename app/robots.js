@@ -3,14 +3,7 @@ export default function robots() {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: [
-        "/business/",
-        "/platform/",
-        "/admin/",
-        "/api/",
-        "/login",
-        "/signup",
-      ],
+      disallow: ["/business/", "/platform/", "/admin/", "/api/", "/signup"],
     },
 
     sitemap: "https://indocia.in/sitemap.xml",

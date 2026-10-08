@@ -1,35 +1,7 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 
-function getIconImageUrl(logo) {
-  if (!logo) return "";
-
-  try {
-    const url = new URL(logo);
-
-    if (!url.hostname.endsWith("cloudinary.com")) {
-      return logo;
-    }
-
-    const uploadMarker = "/upload/";
-    const uploadIndex = url.pathname.indexOf(uploadMarker);
-
-    if (uploadIndex === -1) {
-      return logo;
-    }
-
-    url.pathname = `${url.pathname.slice(
-      0,
-      uploadIndex + uploadMarker.length,
-    )}f_png,w_192,h_192,c_fill/${url.pathname.slice(
-      uploadIndex + uploadMarker.length,
-    )}`;
-
-    return url.toString();
-  } catch {
-    return logo;
-  }
-}
+import { getTenantIconImageUrl } from "@/lib/tenant-icon-image";
 
 /*
  * The tile behind the fallback letter is the tenant brand colour, which can
@@ -81,7 +53,7 @@ export async function GET() {
     }
   }
 
-  const logo = getIconImageUrl(tenant?.logo || "");
+  const logo = getTenantIconImageUrl(tenant?.logo || "", 192);
   const primaryColor = tenant?.primaryColor || "#111827";
 
   const businessName = tenant?.name || "Indocia";

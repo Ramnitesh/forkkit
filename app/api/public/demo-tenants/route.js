@@ -1,6 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { publicJson } from "@/api/_lib/helpers";
+import { getDemoSlugs } from "@/lib/demo-fallbacks";
 
 /** GET /api/public/demo-tenants — demo storefronts for the landing page. */
 export async function GET(request) {
@@ -11,29 +12,10 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const industry = searchParams.get("industry");
 
-  const industryTemplates = {
-    general: [
-      "sunrisecafe",
-      "royalbakery",
-      "whatacut",
-      "rootzunisexsalon",
-      "classic",
-    ],
-
-    restaurant: ["sunrisecafe"],
-
-    bakery: ["royalbakery"],
-
-    salon: ["whatacut", "rootzunisexsalon", "classic", "wannacut"],
-
-    hotel: [],
-    boutique: [],
-    tiffin: [],
-    florist: [],
-    cafe: ["sunrisecafe"],
-  };
-
-  const templates = industry ? industryTemplates[industry] : [];
+  // Same per-industry lists the landing page falls back on: home gets every
+  // demo, bakery/cafe/restaurant/salon get only their own category, and the
+  // rest keep the mixed default set.
+  const slugs = getDemoSlugs(industry);
 
   const { rows: tenants } = await db.query(
     `
@@ -45,9 +27,9 @@ export async function GET(request) {
       banner
     FROM tenants
     WHERE slug = ANY($1::text[])
-    ORDER BY slug
+    ORDER BY array_position($1::text[], slug)
   `,
-    [templates],
+    [slugs],
   );
 
   return publicJson(

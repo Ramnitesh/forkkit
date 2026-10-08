@@ -251,21 +251,18 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-neutral-300" />
 
           {p ? (
-            <div className="flex items-start justify-between gap-3 pr-8">
-              <div className="min-w-0">
-                <SheetTitle className="truncate text-base font-bold text-neutral-900">
-                  {p.name}
-                </SheetTitle>
+            /*
+             * The name and price live in the card under the image, so the
+             * header carries no visible copy — only the dialog's accessible
+             * name, kept sr-only so Radix still labels the sheet.
+             */
+            <>
+              <SheetTitle className="sr-only">{p.name}</SheetTitle>
 
-                <SheetDescription className="sr-only">
-                  {p.description || p.name}
-                </SheetDescription>
-              </div>
-
-              <span className="shrink-0 text-base font-bold text-neutral-900">
-                {inr(total)}
-              </span>
-            </div>
+              <SheetDescription className="sr-only">
+                {p.description || p.name}
+              </SheetDescription>
+            </>
           ) : (
             /* Radix still wants an accessible name on the dialog while the
                product is loading (or the fetch failed). The title and

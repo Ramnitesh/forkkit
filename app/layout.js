@@ -2,17 +2,47 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { Toaster } from "sonner";
 import { PWARegister } from "@/components/pwa-register";
+import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/seo";
+
+const homeTitle = "Indocia - Your business, online in 60 seconds";
+const homeDescription =
+  "Beautiful websites for bakeries, cafés, restaurants, salons, hotels, boutiques and local shops. Customers order and book via WhatsApp.";
 
 export const metadata = {
-  title: "Indocia - Your business, online in 60 seconds",
-  description:
-    "Beautiful websites for bakeries, florists, cafés, tiffin services and coworking spaces. Customers order via WhatsApp.",
+  metadataBase: new URL(ROOT_DOMAIN),
+  title: homeTitle,
+  description: homeDescription,
+  keywords: [
+    "business website India",
+    "WhatsApp ordering",
+    "online store for small business",
+    "bakery website",
+    "restaurant website",
+    "salon booking website",
+    "local business website builder",
+    "Indocia",
+  ],
   icons: {
     icon: "/favicon.webp?v=20260918",
     shortcut: "/favicon.webp?v=20260918",
     apple: "/favicon.webp?v=20260918",
   },
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    title: homeTitle,
+    description: homeDescription,
+    url: ROOT_DOMAIN,
+    siteName: SITE_NAME,
+    locale: "en_IN",
+    type: "website",
+    images: [{ url: ogImageUrl(homeTitle), width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: homeTitle,
+    description: homeDescription,
+    images: [ogImageUrl(homeTitle)],
+  },
 };
 
 export default function RootLayout({ children }) {

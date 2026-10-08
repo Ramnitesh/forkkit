@@ -74,8 +74,6 @@ function fallbackMetadata(slug) {
     },
 
     manifest: "/manifest.webmanifest",
-
-    themeColor: "#111827",
   };
 }
 
@@ -273,6 +271,29 @@ function buildStructuredData(tenant, canonicalUrl) {
    METADATA
 ========================================================= */
 
+export async function generateViewport({ params }) {
+  const { slug } = await params;
+
+  try {
+    const requestHeaders = await headers();
+    const host = requestHeaders.get("host");
+    const protocol = requestHeaders.get("x-forwarded-proto") || "https";
+
+    if (!host) {
+      return { themeColor: "#111827" };
+    }
+
+    const tenant = await getTenant(slug, host, protocol);
+
+    return {
+      themeColor: tenant?.primaryColor || "#111827",
+    };
+  } catch (error) {
+    console.error("Tenant viewport error:", error);
+    return { themeColor: "#111827" };
+  }
+}
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
 
@@ -343,8 +364,6 @@ export async function generateMetadata({ params }) {
       },
 
       manifest: "/manifest.webmanifest",
-
-      themeColor: tenant.primaryColor || "#111827",
 
       openGraph: {
         title,

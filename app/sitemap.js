@@ -1,8 +1,59 @@
 import { getDb } from "@/lib/mongodb";
+import {
+  ROOT_DOMAIN,
+  staticMarketingPaths,
+  industryPathList,
+} from "@/lib/seo";
+import { INDUSTRIES_WITH_CITIES } from "@/lib/industries";
+import { CITIES } from "@/lib/cities";
+import { getAllPosts } from "@/lib/blog";
 
-const ROOT_DOMAIN = "https://indocia.in";
+function pathEntry(path, priority = 0.7, changeFrequency = "monthly") {
+  return {
+    url: path === "/" ? ROOT_DOMAIN : `${ROOT_DOMAIN}${path}`,
+    changeFrequency,
+    priority,
+  };
+}
+
+/*
+ * Every static marketing page. Kept outside the tenant query so the
+ * core pages stay in the sitemap even if the database is unreachable
+ * during the build.
+ */
+function staticEntries() {
+  const entries = staticMarketingPaths().map((entry) =>
+    pathEntry(entry.path, entry.priority, entry.changeFrequency)
+  );
+
+  for (const entry of industryPathList()) {
+    entries.push(pathEntry(entry.path, entry.priority, entry.changeFrequency));
+  }
+
+  /*
+   * City landing pages: /bakery/delhi, /salon/mumbai, ...
+   */
+  for (const industry of INDUSTRIES_WITH_CITIES) {
+    for (const city of CITIES) {
+      entries.push(
+        pathEntry(`/${industry.slug}/${city.slug}`, 0.6, "monthly")
+      );
+    }
+  }
+
+  /*
+   * Blog posts.
+   */
+  for (const post of getAllPosts()) {
+    entries.push(pathEntry(`/blog/${post.slug}`, 0.7, "yearly"));
+  }
+
+  return entries;
+}
 
 export default async function sitemap() {
+  const entries = staticEntries();
+
   try {
     const db = getDb();
 
@@ -15,25 +66,12 @@ export default async function sitemap() {
      */
     const result = await db.query(`
       SELECT
-        slug,
-        "seoTitle",
-        "seoDesc"
+        slug
       FROM tenants
       WHERE slug IS NOT NULL
         AND TRIM(slug) <> ''
       ORDER BY slug ASC
     `);
-
-    /*
-     * Main Indocia website.
-     */
-    const urls = [
-      {
-        url: ROOT_DOMAIN,
-        changeFrequency: "weekly",
-        priority: 1,
-      },
-    ];
 
     /*
      * Tenant storefront URLs.
@@ -53,27 +91,19 @@ export default async function sitemap() {
         continue;
       }
 
-      urls.push({
+      entries.push({
         url: `https://${slug}.indocia.in`,
         changeFrequency: "weekly",
         priority: 0.8,
       });
     }
-
-    return urls;
   } catch (error) {
-    console.error("Sitemap generation error:", error);
-
     /*
      * Keep the sitemap functional even if the tenant query
-     * temporarily fails.
+     * temporarily fails — static marketing pages are already included.
      */
-    return [
-      {
-        url: ROOT_DOMAIN,
-        changeFrequency: "weekly",
-        priority: 1,
-      },
-    ];
+    console.error("Sitemap tenant query error:", error);
   }
+
+  return entries;
 }
