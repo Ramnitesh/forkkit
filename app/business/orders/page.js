@@ -1685,7 +1685,22 @@ export default function BusinessOrders() {
   const recordLocked = Boolean(selectedOrder) && !canEditRecord(selectedOrder);
 
   const staffNameById = (staffId) => {
-    return staffList.find((member) => member.id === staffId)?.name || null;
+    if (!staffId) return null;
+
+    const member = staffList.find((candidate) => candidate.id === staffId);
+
+    if (member) return member.name;
+
+    /*
+     * The owner is a legitimate assignee — the DEFAULT while the team has
+     * no staff (see lib/assign-staff.js) — but /api/business/staff lists
+     * only `staff` and `manager`, so the owner is never in `staffList`.
+     * Without this fallback every owner-assigned record rendered as
+     * "Unassigned" while actually holding someone.
+     */
+    if (me?.id === staffId) return me?.name || "Owner";
+
+    return null;
   };
 
   // Debounced customer directory search (used by create + edit pickers).
@@ -1727,7 +1742,19 @@ export default function BusinessOrders() {
 
   // Advisory staff-availability check for the CREATE form.
   useEffect(() => {
-    if (!createStaffId || !createForm.scheduledAt) {
+    if (
+      !createStaffId ||
+      !createForm.scheduledAt ||
+      /*
+       * Advisory only against the roster the tenant actually has. The
+       * owner — the default assignee while there is no staff yet, see
+       * lib/assign-staff.js — and anyone who has since left the team are
+       * not on that roster, so the check could only ever come back "No
+       * shift covers this time": noise on every record of a new business
+       * that has no shifts to be covered by.
+       */
+      !staffList.some((member) => member.id === createStaffId)
+    ) {
       setCreateAvailability(null);
       return;
     }
@@ -1771,11 +1798,16 @@ export default function BusinessOrders() {
     return () => {
       cancelled = true;
     };
-  }, [createStaffId, createForm.scheduledAt]);
+  }, [createStaffId, createForm.scheduledAt, staffList]);
 
   // Advisory staff-availability check for the DETAIL draft (reschedule / reassign).
   useEffect(() => {
-    if (!draftStaffId || !draftScheduledAt) {
+    if (
+      !draftStaffId ||
+      !draftScheduledAt ||
+      // Same roster guard as the create form above.
+      !staffList.some((member) => member.id === draftStaffId)
+    ) {
       setDraftAvailability(null);
       return;
     }
@@ -1819,7 +1851,7 @@ export default function BusinessOrders() {
     return () => {
       cancelled = true;
     };
-  }, [draftStaffId, draftScheduledAt, selectedOrder?.id]);
+  }, [draftStaffId, draftScheduledAt, selectedOrder?.id, staffList]);
 
   const removeDraftItem = (index) => {
     setDraftItems((prev) => prev.filter((_, i) => i !== index));
@@ -3238,6 +3270,17 @@ export default function BusinessOrders() {
    *                   invoice for nothing and close a record with no work in
    *                   it, and "nothing owing" is not the same claim as
    *                   "finished".
+   *   paid            the payment has to be RECORDED, not merely absent.
+   *                   A bill reads zero either because money was taken — a
+   *                   wallet draw, a discount that covered it, or the save
+   *                   path deriving `paid` when nothing is owing — or
+   *                   because no price was ever put on the record. The
+   *                   booking route used to store a service with no `qty`
+   *                   and no `unitPrice`, so a ₹499 appointment opened as
+   *                   a ₹0 bill and completed itself — invoice, stock and
+   *                   the loyalty award included — the moment the owner
+   *                   looked at it, with nobody having taken a penny.
+   *                   "Nothing owing" now means settled, not merely empty.
    *   not cancelled   leaving a cancelled record is not a completion, and the
    *                   server will not walk one back into completed anyway.
    *   not completed   the flip is idempotent, but not re-asserting it keeps
@@ -3249,7 +3292,9 @@ export default function BusinessOrders() {
    * happened. That was right about the risk and wrong about the rule the
    * counter actually works to: a booking is paid when it is booked, and a
    * paid booking that stays open is a booking the till thinks is still owed.
-   * The record being settled is what the owner wants to see.
+   * The record being settled is what the owner wants to see — and the `paid`
+   * gate above is what makes "settled" the counter's own claim rather than
+   * something it inferred from a subtotal that happened to compute to zero.
    *
    * What that costs is stated rather than hidden — stock comes off the shelf
    * and the invoice is issued when the payment lands, not when the service
@@ -3258,8 +3303,13 @@ export default function BusinessOrders() {
    */
   const draftStatusKey = String(draftStatus || "").toLowerCase();
 
+  const draftPaymentStatusKey = String(
+    draftPaymentStatus || "",
+  ).toLowerCase();
+
   const autoCompleteEligible = Boolean(
     billSettled &&
+    draftPaymentStatusKey === "paid" &&
     draftStatusKey !== "cancelled" &&
     draftStatusKey !== "completed",
   );
@@ -4499,11 +4549,12 @@ export default function BusinessOrders() {
                   </select>
 
                   {/*
-                    A bill with nothing owing on it marks itself completed,
-                    and this is the control that moves. Saying so here —
-                    rather than letting the owner find a status they did not
-                    set — is the difference between the behaviour reading as
-                    the app agreeing with them and reading as the app having
+                    A bill with nothing owing on it marks itself completed —
+                    but only once the payment is RECORDED, so the note now
+                    says which of the two states this record is in. Telling
+                    an owner "it marks itself completed" over a bill the
+                    effect will not touch (nothing has been paid yet) is
+                    how an automatic behaviour reads as the app having
                     done something on its own.
 
                     It used to end "Setting it back is fine", which was true
@@ -4516,8 +4567,9 @@ export default function BusinessOrders() {
                   */}
                   {billSettled && !recordLocked && (
                     <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
-                      Nothing left to pay on this bill, so it marks itself
-                      completed.
+                      {draftPaymentStatusKey === "paid"
+                        ? "Nothing left to pay on this bill, so it marks itself completed."
+                        : "Nothing left to pay on this bill. Record the payment — Save does it when nothing is owing — and it marks itself completed."}
                     </p>
                   )}
 
@@ -4687,10 +4739,31 @@ export default function BusinessOrders() {
                                 {member.name}
                               </option>
                             ))}
+
+                            {/*
+                              An assignment the roster cannot name — the
+                              owner (the default while there is no staff),
+                              or someone who has since left the team — must
+                              still render as itself, or this select reads
+                              "Unassigned" over a record that very much has
+                              an assignee. Without this option the browser
+                              silently shows nothing for an unknown value.
+                            */}
+                            {draftStaffId &&
+                              !staffList.some(
+                                (member) => member.id === draftStaffId,
+                              ) && (
+                                <option key={draftStaffId} value={draftStaffId}>
+                                  {staffNameById(draftStaffId) || "Owner"}
+                                </option>
+                              )}
                           </select>
                         ) : (
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            No active staff members on this team yet.
+                            No active staff members on this team yet
+                            {draftStaffId
+                              ? ` — assigned to ${staffNameById(draftStaffId) || "the owner"}.`
+                              : ". Saving assigns the record to the owner."}
                           </p>
                         )}
 
@@ -7357,7 +7430,6 @@ export default function BusinessOrders() {
             {/* STAFF ASSIGNMENT (bookings / appointments only) */}
 
             {canAssignStaff &&
-              staffList.length > 0 &&
               ["booking", "appointment", "reservation"].includes(
                 createForm.mode,
               ) && (
@@ -7366,27 +7438,42 @@ export default function BusinessOrders() {
                     Assigned staff
                   </div>
 
-                  <select
-                    value={createStaffId}
-                    onChange={(e) => setCreateStaffId(e.target.value)}
-                    className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    <option value="">Unassigned</option>
+                  {staffList.length > 0 ? (
+                    <>
+                      <select
+                        value={createStaffId}
+                        onChange={(e) => setCreateStaffId(e.target.value)}
+                        className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      >
+                        <option value="">Unassigned</option>
 
-                    {staffList.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.name}
-                      </option>
-                    ))}
-                  </select>
+                        {staffList.map((member) => (
+                          <option key={member.id} value={member.id}>
+                            {member.name}
+                          </option>
+                        ))}
+                      </select>
 
-                  <div className="mt-2">
-                    <AvailabilityWarning
-                      availability={createAvailability}
-                      checking={availabilityChecking}
-                      compact
-                    />
-                  </div>
+                      <div className="mt-2">
+                        <AvailabilityWarning
+                          availability={createAvailability}
+                          checking={availabilityChecking}
+                          compact
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    /*
+                     * Said rather than left out. The record is assigned to
+                     * the owner on save (see lib/assign-staff.js), so an
+                     * empty panel would read as "nobody gets this booking"
+                     * — and the tenant has no staff to put there anyway.
+                     */
+                    <p className="text-xs text-muted-foreground">
+                      No active staff members on this team yet — the booking
+                      is assigned to you, the owner.
+                    </p>
+                  )}
                 </div>
               )}
 

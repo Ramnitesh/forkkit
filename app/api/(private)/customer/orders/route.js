@@ -3,6 +3,7 @@ import { normalizePhone } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
+import { normalizeOrderItems } from "@/lib/order-items";
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -116,8 +117,16 @@ export async function GET(request) {
     );
 
     return json({
+      /*
+       * Normalized on the way out so a row written before the booking
+       * route stored canonical lines (`{ name, price }` — no qty, no
+       * unitPrice) still prints "1 × Haircut & Styling" here instead of
+       * "undefined × ...", and its item count is a count rather than
+       * zero. See lib/order-items.js.
+       */
       orders: rows.map((row) => ({
         ...row,
+        items: normalizeOrderItems(row.items),
         subtotal: Number(row.subtotal || 0),
         deliveryFee: Number(row.deliveryFee || 0),
         total: Number(row.total || 0),

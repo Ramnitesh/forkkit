@@ -47,7 +47,14 @@ function buildAnalytics(orders) {
         continue;
       }
 
-      const quantity = Number(item.qty || 0);
+      /*
+       * `|| 1` rather than `|| 0`: a line with no quantity is one of
+       * something, not none. Rows written before the booking route
+       * stored canonical lines carry no `qty` at all, and counting them
+       * as zero printed the service that had just been booked into the
+       * chart as zero sales. See lib/order-items.js.
+       */
+      const quantity = Number(item.qty) || 1;
       productTotals[item.name] = (productTotals[item.name] || 0) + quantity;
     }
   }

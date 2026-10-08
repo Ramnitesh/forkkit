@@ -27,6 +27,8 @@ import {
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
+import { normalizeOrderItems } from "@/lib/order-items";
+import { resolveAssignedStaffId } from "@/lib/assign-staff";
 import { moveOrderWallet } from "@/lib/order-wallet";
 import {
   processReferralRewardForOrder,
@@ -128,15 +130,12 @@ const ORDER_PROJECTION = `
   FROM orders${INVOICE_JOIN}
 `;
 
-/** Normalise a client item list: trimmed names, whole qty >= 1, non-negative prices. */
-function normalizeOrderItems(items) {
-  return items.map((item) => ({
-    ...item,
-    name: String(item.name || "").trim(),
-    qty: Math.max(1, Math.floor(Number(item.qty || 1))),
-    unitPrice: Math.max(0, Number(item.unitPrice || 0)),
-  }));
-}
+/**
+ * Normalizing an item list is shared with the list/customer read paths —
+ * see lib/order-items.js. One implementation, because the local copy
+ * used to read `unitPrice` only, and saving a booking written before the
+ * booking route stored canonical lines zeroed its price permanently.
+ */
 
 /** Line subtotal for a normalised item list. */
 function itemsSubtotal(items) {
@@ -668,7 +667,14 @@ export async function PATCH(request, { params }) {
   let recomputedTotal = null;
 
   if (itemsProvided || consentProvided || membershipDrawRequested) {
-    const beforeItems = Array.isArray(beforeSnapshot.items) ? beforeSnapshot.items : [];
+    /*
+     * Normalized: when the request carries no item list, the bill is
+     * re-derived from what is STORED, and a booking written before the
+     * booking route stored canonical lines would otherwise re-price to
+     * ₹0 the moment anything else on it was touched — membership
+     * consent or a draw is enough to reach this block.
+     */
+    const beforeItems = normalizeOrderItems(beforeSnapshot.items);
 
     const normalizedItems = itemsProvided
       ? normalizeOrderItems(body.items)
@@ -1414,39 +1420,48 @@ export async function PATCH(request, { params }) {
   ------------------------------------------------------- */
 
   if (body.assignedStaffId !== undefined) {
-    const staffId = body.assignedStaffId
+    const requestedStaffId = body.assignedStaffId
       ? String(body.assignedStaffId)
-      : null;
+      : "";
 
     if (!["owner", "manager", "super_admin"].includes(user.role)) {
       return err("Only the owner or a manager can assign staff", 403);
     }
 
-    if (staffId) {
-      const { rows: staffRow } = await db.query(
-        `
-          SELECT id, name FROM users
-          WHERE id = $1
-            AND "tenantId" = $2
-            AND role IN ('staff', 'manager')
-            AND "isActive" = true
-          LIMIT 1
-        `,
-        [staffId, user.tenantId],
-      );
-
-      if (!staffRow.length) {
-        return err("Staff member not found", 400);
-      }
-    }
+    /*
+     * Resolved by the shared helper (see lib/assign-staff.js): the
+     * person asked for while they are still an active user of this
+     * tenant, the OWNER if that id no longer resolves (deleted or
+     * deactivated staff), and the OWNER by default while the tenant has
+     * no staff yet.
+     *
+     * It used to validate against `role IN ('staff', 'manager')` and
+     * fail the entire save with "Staff member not found" — which is what
+     * a booking made by a business with no staff always hit, because
+     * that booking carries the OWNER and the owner is not in that list.
+     * The save was refused with an error the tenant could not act on:
+     * there was no staff member to pick instead.
+     */
+    const staffId = await resolveAssignedStaffId({
+      tenantId: user.tenantId,
+      requestedId: requestedStaffId,
+    });
 
     setParts.push(`"assignedStaffId"=$${index++}`);
     values.push(staffId);
 
-    if (staffId !== beforeSnapshot.assignedStaffId) {
+    if (staffId !== (beforeSnapshot.assignedStaffId || null)) {
+      const assignedSummary = !staffId
+        ? "Staff assignment removed"
+        : staffId === requestedStaffId
+          ? "Staff member assigned"
+          : requestedStaffId
+            ? "Owner assigned (requested staff not found)"
+            : "Owner assigned (no staff yet)";
+
       events.push({
         eventType: "staff_changed",
-        summary: staffId ? "Staff member assigned" : "Staff assignment removed",
+        summary: assignedSummary,
         detail: {
           before: beforeSnapshot.assignedStaffId || null,
           after: staffId,
@@ -1677,15 +1692,18 @@ export async function PATCH(request, { params }) {
               planId: before.membershipPlanId || null,
               orderId,
               type: before.mode === "booking" ? "booking" : "order",
-              itemsUsed: (Array.isArray(before.items) ? before.items : []).map(
-                (item) => ({
-                  productId: String(item.productId || item.id || ""),
-                  name: item.name || "",
-                  qty: item.qty || 1,
-                  amount:
-                    Number(item.unitPrice || 0) * (Number(item.qty) || 1),
-                }),
-              ),
+              itemsUsed: normalizeOrderItems(before.items).map((item) => ({
+                productId: String(item.productId || item.id || ""),
+                name: item.name || "",
+                qty: item.qty,
+                /*
+                 * Read from the NORMALIZED line: a booking stored before
+                 * the booking route wrote canonical lines carries
+                 * `price`, not `unitPrice`, and this used to record the
+                 * member's usage as ₹0 against a ₹499 service.
+                 */
+                amount: item.unitPrice * item.qty,
+              })),
               discountAmount: Number(before.membershipDiscount || 0),
               walletUsed: 0,
               totalAmount: Number(before.total || 0),
@@ -2034,6 +2052,16 @@ export async function PATCH(request, { params }) {
     [orderId, user.tenantId],
   );
 
+  /*
+   * Normalized before it is handed back: this response re-seeds the edit
+   * screen's drafts, so a raw legacy item list coming back here would put
+   * the ₹0 subtotal on screen again — and re-arm every rule that reads it
+   * — even though the write itself was correct.
+   */
+  const updatedOrder = orderRows[0]
+    ? { ...orderRows[0], items: normalizeOrderItems(orderRows[0].items) }
+    : null;
+
   /* =========================================================
      AUDIT TRAIL — flush accumulated events (best-effort)
   ========================================================= */
@@ -2051,7 +2079,7 @@ export async function PATCH(request, { params }) {
 
   return json({
     success: true,
-    order: orderRows[0] || null,
+    order: updatedOrder,
     /*
      * The amount actually moved, which the server may have clamped to the
      * outstanding balance. The client reconciles to this rather than to

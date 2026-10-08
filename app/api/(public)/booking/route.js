@@ -404,25 +404,48 @@ export async function POST(request) {
   const bookingId = uuid();
 
   /*
-   * Store the selected service as JSON.
+   * Store the selected service as an ORDER LINE, in the same shape every
+   * other order path writes — `{ name, qty, unitPrice }` (see
+   * lib/order-items.js).
    *
-   * Example:
+   * It used to store the submitted service verbatim:
    *
-   * {
-   *   id: "...",
-   *   name: "Hair Cut",
-   *   price: 500
-   * }
+   *   { id, name, price, duration }
+   *
+   * with no `qty` and no `unitPrice`. Nothing failed loudly. The
+   * customer's history printed "undefined × Haircut & Styling", the
+   * business side recomputed the subtotal as ₹0 from the absent fields,
+   * read "nothing owing" and completed the appointment — invoice, stock
+   * and loyalty included — the moment the owner opened it. `qty: 1`
+   * matters as much as the price: a booking IS one service.
+   *
+   * `price` is kept alongside `unitPrice` because older readers fall
+   * back to it, and `duration` because the calendar reads it.
    */
-  const bookingItems = service ? [service] : [];
+  const servicePrice = service
+    ? Math.max(0, Number(service.price || service.unitPrice || 0) || 0)
+    : 0;
+
+  const bookingItems = service
+    ? [
+        {
+          id: service.id || null,
+          name: String(service.name || service.title || "Service").trim(),
+          qty: 1,
+          unitPrice: servicePrice,
+          price: servicePrice,
+          duration:
+            service.duration ?? service.durationMinutes ?? null,
+        },
+      ]
+    : [];
 
   /*
-   * Booking does not have an order total.
-   *
-   * If the selected service has a price, we can still
-   * store that amount for reference.
+   * Bookings do not have an order total in the checkout sense — the
+   * amount is what the service costs, held for reference and for the
+   * bill the business settles against.
    */
-  const total = service ? Number(service.price || service.unitPrice || 0) : 0;
+  const total = servicePrice;
 
   /* -------------------------------------------------------
     CUSTOMER CAPTURE + MEMBERSHIP DISCOUNT
@@ -478,7 +501,7 @@ export async function POST(request) {
                 productId: service.id || "",
                 name: service.name || "",
                 qty: 1,
-                unitPrice: Number(service.price || service.unitPrice || 0),
+                unitPrice: servicePrice,
               },
             ]
           : [],
@@ -793,8 +816,6 @@ export async function POST(request) {
     if (service.serviceType) {
       lines.push(`   👤 ${service.serviceType}`);
     }
-
-    const servicePrice = Number(service.price || service.unitPrice || 0);
 
     if (servicePrice > 0) {
       lines.push(`   💰 ₹${servicePrice.toLocaleString("en-IN")}`);

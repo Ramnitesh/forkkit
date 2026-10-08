@@ -1057,8 +1057,16 @@ function OrdersTab({ slug }) {
   return (
     <div className="space-y-3">
       {orders.map((order) => {
+        /*
+         * `qty || 1` rather than `qty || 0`: a line with no quantity is
+         * one of something, not none — the shape the booking route used
+         * to write has no `qty` at all, and counting those as zero printed
+         * "0 items" under a booking the customer had just made. The
+         * business list has always read it this way (see
+         * app/business/orders/page.js).
+         */
         const itemCount = (order.items || []).reduce(
-          (sum, item) => sum + Number(item.qty || 0),
+          (sum, item) => sum + Number(item.qty || 1),
           0,
         );
 
@@ -1073,7 +1081,7 @@ function OrdersTab({ slug }) {
                 <div className="mt-0.5 text-xs text-muted-foreground">
                   {(order.items || [])
                     .slice(0, 3)
-                    .map((item) => `${item.qty} × ${item.name}`)
+                    .map((item) => `${item.qty || 1} × ${item.name}`)
                     .join(", ")}
                   {(order.items || []).length > 3
                     ? ` +${order.items.length - 3} more`

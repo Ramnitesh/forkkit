@@ -3,6 +3,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
+import { normalizeOrderItems } from "@/lib/order-items";
 
 /**
  * GET /api/tenant/:slug/invoice/:id
@@ -84,7 +85,14 @@ export async function GET(request, { params }) {
         number: invoice.number,
         status: invoice.status,
         customer: invoice.customer,
-        items: invoice.items,
+        /*
+         * Normalized: an invoice snapshots the order's items verbatim, so
+         * one raised from a pre-canonical booking line would otherwise
+         * print "undefined × Haircut & Styling — ₹0" here. Read-side
+         * normalization keeps every already-issued invoice correct
+         * without touching a row. See lib/order-items.js.
+         */
+        items: normalizeOrderItems(invoice.items),
         subtotal: invoice.subtotal,
         deliveryFee: invoice.deliveryFee,
         discount: invoice.discount,

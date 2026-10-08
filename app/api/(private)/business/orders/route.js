@@ -73,6 +73,8 @@ const ORDER_PROJECTION = `
 `;
 
 import { ALLOWED_STATUSES, normalizeOrderStatus } from "@/lib/order-status";
+import { normalizeOrderItems } from "@/lib/order-items";
+import { resolveAssignedStaffId } from "@/lib/assign-staff";
 
 /** GET /api/business/orders — tenant's orders & bookings. */
 export async function GET(request) {
@@ -295,7 +297,19 @@ export async function GET(request) {
      */
 
     return json({
-      orders,
+      /*
+       * Items are normalized on the way out, not at the write alone.
+       * Rows written by older builds — bookings, chiefly — carry
+       * `{ name, price }` with no `qty`/`unitPrice`, and this list is
+       * what the order drawer seeds its bill from: read raw, one of
+       * those rows prices at ₹0, reads as settled and completes itself
+       * the moment it is opened. Normalizing here also means an edit
+       * saves a canonical line back, so the row heals as it is used.
+       */
+      orders: orders.map((order) => ({
+        ...order,
+        items: normalizeOrderItems(order.items),
+      })),
       // Lets the client show an accurate result count and pager. Without it
       // the UI cannot tell "3 results" from "3 of thousands".
       total,
@@ -404,46 +418,52 @@ export async function POST(request) {
        ASSIGNED STAFF (owner / manager only)
     ------------------------------------------------------- */
 
-    let assignedStaffId = null;
+    /*
+     * Who served the customer, resolved by the shared helper (see
+     * lib/assign-staff.js): the person asked for while they are still an
+     * active user of this tenant (the owner counts — the public booking
+     * route has always accepted them), the OWNER when that id no longer
+     * resolves, and the OWNER by default while the tenant has no active
+     * staff yet — the first record a new business creates should belong
+     * to the person actually doing the work, not to nobody.
+     *
+     * This used to 400 with "Staff member not found" whenever the id was
+     * not an active staff/manager, which is exactly what a business with
+     * no staff hit: it had nobody to pick from the dropdown and nobody
+     * to correct the record with.
+     *
+     * Only an EXPLICIT assignment is permission-gated, as before. The
+     * fallbacks are not a staff choice — they are the record defaulting
+     * to the owner — and a staff-role user's own record must not 403 on
+     * its way in.
+     */
+    const requestedStaffId = String(body.assignedStaffId || "").trim();
 
-    if (String(body.assignedStaffId || "").trim()) {
+    if (requestedStaffId) {
       if (!["owner", "manager", "super_admin"].includes(user.role)) {
         return err("Only the owner or a manager can assign staff", 403);
       }
-
-      const { rows: staffRows } = await db.query(
-        `
-          SELECT id FROM users
-          WHERE id = $1
-            AND "tenantId" = $2
-            AND role IN ('staff', 'manager')
-            AND "isActive" = true
-          LIMIT 1
-        `,
-        [String(body.assignedStaffId).trim(), user.tenantId],
-      );
-
-      if (!staffRows.length) {
-        return err("Staff member not found", 400);
-      }
-
-      assignedStaffId = staffRows[0].id;
     }
+
+    const assignedStaffId = await resolveAssignedStaffId({
+      tenantId: user.tenantId,
+      requestedId: requestedStaffId,
+    });
 
     /* -------------------------------------------------------
        ITEMS + TOTALS
     ------------------------------------------------------- */
 
-    const items = Array.isArray(body.items)
-      ? body.items
-          .map((item) => ({
-            ...item,
-            name: String(item.name || "").trim(),
-            qty: Math.max(1, Math.floor(Number(item.qty || 1))),
-            unitPrice: Math.max(0, Number(item.unitPrice || 0)),
-          }))
-          .filter((item) => item.name)
-      : [];
+    /*
+     * The shared normalizer (lib/order-items.js) is used rather than a
+     * third local copy: same trimmed name, whole qty >= 1, non-negative
+     * unit price — plus the `price` fallback, so an order line submitted
+     * in the shape the booking route used to store cannot be written
+     * back at ₹0.
+     */
+    const items = normalizeOrderItems(body.items).filter(
+      (item) => item.name,
+    );
 
     const subtotal = items.reduce(
       (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 1),
@@ -704,7 +724,15 @@ export async function POST(request) {
       tenantId: user.tenantId,
       orderId,
       eventType: "created",
-      summary: `Record created (${mode})${assignedStaffId ? " — staff assigned" : ""}${membershipDiscount > 0 ? ` — membership discount ₹${membershipDiscount}` : ""}`,
+      summary: `Record created (${mode})${
+        assignedStaffId
+          ? assignedStaffId === requestedStaffId
+            ? " — staff assigned"
+            : requestedStaffId
+              ? " — owner assigned (requested staff not found)"
+              : " — owner assigned (no staff yet)"
+          : ""
+      }${membershipDiscount > 0 ? ` — membership discount ₹${membershipDiscount}` : ""}`,
       detail: {
         mode,
         items: items.length,
