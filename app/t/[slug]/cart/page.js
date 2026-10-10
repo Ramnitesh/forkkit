@@ -795,20 +795,18 @@ export default function CartPage() {
         submitLabel: "Book via WhatsApp",
       }
     : {
-        modes: ["pickup", "delivery", "dine-in"],
+        modes: ["pickup", "delivery"],
         defaultMode: "pickup",
         labels: {
           pickup: "Pickup",
           delivery: "Delivery",
-          "dine-in": "Dine-in",
         },
         icons: {
           pickup: "🏪",
           delivery: "🚚",
-          "dine-in": "🍽️",
         },
         showDelivery: true,
-        showTable: true,
+        showTable: false,
         showDeliveryFee: true,
         showAddress: true,
         submitLabel: "Place order via WhatsApp",
@@ -1194,10 +1192,6 @@ export default function CartPage() {
       return toast.error("Delivery address is required");
     }
 
-    if (!isSalon && mode === "dine-in" && !form.tableNumber) {
-      return toast.error("Table number is required");
-    }
-
     if (!form.scheduledAt || !form.scheduledAt.includes("T")) {
       return toast.error(
         isSalon
@@ -1251,8 +1245,7 @@ export default function CartPage() {
             name: identity.name,
             phone: identity.phone,
             address: isSalon ? "" : identity.address,
-            tableNumber:
-              !isSalon && mode === "dine-in" ? identity.tableNumber : "",
+            tableNumber: "",
             googleMapsUrl: isSalon ? "" : identity.googleMapsUrl || "",
           },
 
@@ -1762,24 +1755,6 @@ export default function CartPage() {
                       }
                     />
 
-                    {!isSalon && mode === "dine-in" && (
-                      <div>
-                        <Label>Table Number*</Label>
-
-                        <Input
-                          value={form.tableNumber}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              tableNumber: e.target.value,
-                            }))
-                          }
-                          placeholder="e.g. 5"
-                          maxLength={10}
-                        />
-                      </div>
-                    )}
-
                     {!isSalon && mode === "delivery" && (
                       <div className="sm:col-span-2">
                         <Label>Complete Delivery Address*</Label>
@@ -1863,13 +1838,7 @@ export default function CartPage() {
 
                   {!isSalon && (
                     <div className="flex justify-between text-muted-foreground">
-                      <span>
-                        {mode === "delivery"
-                          ? "Delivery"
-                          : mode === "dine-in"
-                            ? "Dine-in"
-                            : "Pickup"}
-                      </span>
+                      <span>{mode === "delivery" ? "Delivery" : "Pickup"}</span>
 
                       <span>{inr(deliveryFee)}</span>
                     </div>
