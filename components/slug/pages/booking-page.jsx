@@ -337,6 +337,19 @@ export default function BookingPage({ data }) {
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
 
+  /*
+   * Chosen option index per variant, keyed by variant id (or its index).
+   * The first option is the default, matching the base service price.
+   */
+  const [variantIdx, setVariantIdx] = useState({});
+
+  /*
+   * Ticked add-ons, keyed by add-on id (or its index). A set of booleans
+   * rather than a list, because the same add-on is either on the booking
+   * or not — and a service can be booked with none.
+   */
+  const [selectedAddons, setSelectedAddons] = useState({});
+
   const [formLoaded, setFormLoaded] = useState(false);
 
   const [activePeriod, setActivePeriod] = useState("Morning");
@@ -406,6 +419,26 @@ export default function BookingPage({ data }) {
    * until we know whether there is anything to show.
    */
   const [customerAuthResolved, setCustomerAuthResolved] = useState(false);
+
+  /*
+   * Reset the variant and add-on picks whenever the selected service changes.
+   *
+   * The form survives a trip back to the services page, so the options
+   * chosen for the previous service must not follow the new one — a
+   * "Medium · +₹300" choice left over from another service would price and
+   * describe the wrong booking. Selecting a service starts it on its first
+   * option, which is also the base price, and with no add-ons ticked.
+   */
+  useEffect(() => {
+    const initial = {};
+
+    (selectedService?.variants || []).forEach((variant, index) => {
+      initial[variant.id || `variant-${index}`] = 0;
+    });
+
+    setVariantIdx(initial);
+    setSelectedAddons({});
+  }, [selectedService]);
 
   const storageKey = `indocia-booking-form-${slug}`;
 
@@ -1397,13 +1430,26 @@ export default function BookingPage({ data }) {
 
               name: selectedService.name || selectedService.title || "Service",
 
-              price:
-                selectedService.discountPrice || selectedService.price || 0,
+              price: servicePrice,
 
               duration:
                 selectedService.duration ||
                 selectedService.durationMinutes ||
                 null,
+
+              /*
+               * "Duration: 60 min | Style: Curly" — the salon needs to see
+               * which option the customer picked, since a booking stores a
+               * single combined line rather than one line per variant.
+               */
+              variantLabel: variantSelection.label || null,
+
+              /*
+               * The ticked add-ons, in the same `{ name, price }` shape the
+               * order lines use, so the booking reads back identically
+               * wherever an order line is rendered.
+               */
+              addons: variantSelection.addons,
             }
           : null,
       };
@@ -1507,6 +1553,10 @@ export default function BookingPage({ data }) {
 
         serviceName: selectedService?.name || selectedService?.title || null,
 
+        serviceVariant: variantSelection.label || null,
+
+        serviceAddons: variantSelection.addons,
+
         staffName:
           staffList.find((member) => member.id === selectedStaffId)?.name ||
           null,
@@ -1591,12 +1641,67 @@ export default function BookingPage({ data }) {
   }
 
   /*
+   * What the chosen options and ticked add-ons add to the base service price,
+   * and what the customer and the salon read back.
+   *
+   * A booking keeps a single line, so the variant choices are combined into
+   * one label; the add-ons are carried in the same `{ name, price }` shape an
+   * order line uses. Both deltas fold into the single unit price the bill
+   * arithmetic reads.
+   */
+  const variantSelection = useMemo(() => {
+    const labels = [];
+
+    let delta = 0;
+
+    (selectedService?.variants || []).forEach((variant, index) => {
+      const key = variant.id || `variant-${index}`;
+
+      const option = (variant.options || [])[variantIdx[key] ?? 0];
+
+      if (!option) return;
+
+      delta += Number(option.priceDelta || 0);
+
+      labels.push(`${variant.name}: ${option.label}`);
+    });
+
+    const addons = (selectedService?.addons || [])
+      .filter(
+        (addon, index) => !!selectedAddons[addon.id || `addon-${index}`],
+      )
+      .map((addon) => ({
+        name: addon.name,
+        price: Number(addon.price || 0),
+      }));
+
+    const addonTotal = addons.reduce(
+      (sum, addon) => sum + Number(addon.price || 0),
+      0,
+    );
+
+    return {
+      labels,
+      delta,
+      label: labels.join(" | "),
+      addons,
+      addonTotal,
+    };
+  }, [selectedService, variantIdx, selectedAddons]);
+
+  /*
    * Payment summary math (display only). The membership discount is an
    * estimate from the member's plan percentage, capped by their remaining
    * balance; the wallet debit is capped at the discounted payable.
+   *
+   * The base includes the chosen variant deltas and add-ons so the summary
+   * and the submitted price agree — /api/booking recomputes the membership
+   * discount from whatever this submits.
    */
   const servicePrice = selectedService
-    ? Number(selectedService.discountPrice || selectedService.price || 0)
+    ? Number(selectedService.discountPrice || selectedService.price || 0) +
+      variantSelection.delta +
+      variantSelection.addonTotal
     : 0;
 
   /*
@@ -1749,9 +1854,29 @@ export default function BookingPage({ data }) {
                     </button>
                   </div>
 
-                  {(selectedService.discountPrice || selectedService.price) && (
+                  {servicePrice > 0 && (
                     <p className="mt-2 text-sm font-semibold text-neutral-900">
-                      ₹{selectedService.discountPrice || selectedService.price}
+                      ₹{servicePrice.toLocaleString("en-IN")}
+                    </p>
+                  )}
+
+                  {variantSelection.labels.length > 0 && (
+                    <p className="mt-1 text-[11px] text-neutral-500">
+                      {variantSelection.labels.join(" · ")}
+                    </p>
+                  )}
+
+                  {variantSelection.addons.length > 0 && (
+                    <p className="mt-1 text-[11px] text-neutral-500">
+                      {variantSelection.addons
+                        .map((addon) =>
+                          addon.price
+                            ? `${addon.name} (+₹${addon.price.toLocaleString(
+                                "en-IN",
+                              )})`
+                            : addon.name,
+                        )
+                        .join(" · ")}
                     </p>
                   )}
                 </div>
@@ -1803,6 +1928,130 @@ export default function BookingPage({ data }) {
                     >
                       Select Service
                     </button>
+                  </div>
+                </div>
+              )}
+
+              {selectedService?.variants?.length > 0 && (
+                <div className="mt-3 space-y-3">
+                  {selectedService.variants.map((variant, variantIndex) => {
+                    const key = variant.id || `variant-${variantIndex}`;
+
+                    const options = variant.options || [];
+
+                    const selectedIndex = variantIdx[key] ?? 0;
+
+                    return (
+                      <div
+                        key={key}
+                        className="rounded-xl border border-neutral-200 bg-white p-3.5"
+                      >
+                        <p className="text-xs font-semibold text-neutral-700">
+                          {variant.name}
+                        </p>
+
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {options.map((option, optionIndex) => {
+                            const active = selectedIndex === optionIndex;
+
+                            const delta = Number(option.priceDelta || 0);
+
+                            return (
+                              <button
+                                key={option.id || optionIndex}
+                                type="button"
+                                onClick={() =>
+                                  setVariantIdx((previous) => ({
+                                    ...previous,
+                                    [key]: optionIndex,
+                                  }))
+                                }
+                                className="rounded-xl border px-3 py-2 text-xs font-medium transition"
+                                style={
+                                  active
+                                    ? {
+                                        backgroundColor:
+                                          t.primaryColor || "#111827",
+                                        borderColor:
+                                          t.primaryColor || "#111827",
+                                        color: getReadableColor(
+                                          t.primaryColor || "#111827",
+                                        ),
+                                      }
+                                    : {
+                                        borderColor: "#E5E5E5",
+                                        color: "#404040",
+                                      }
+                                }
+                              >
+                                {option.label}
+
+                                {delta !== 0
+                                  ? ` · ${delta > 0 ? "+" : "−"}₹${Math.abs(
+                                      delta,
+                                    ).toLocaleString("en-IN")}`
+                                  : ""}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {selectedService?.addons?.length > 0 && (
+                <div className="mt-3 rounded-xl border border-neutral-200 bg-white p-3.5">
+                  <p className="text-xs font-semibold text-neutral-700">
+                    Add-ons
+                  </p>
+
+                  <div className="mt-2 space-y-2">
+                    {selectedService.addons.map((addon, addonIndex) => {
+                      const key = addon.id || `addon-${addonIndex}`;
+
+                      const checked = !!selectedAddons[key];
+
+                      return (
+                        <label
+                          key={key}
+                          className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs transition"
+                          style={
+                            checked
+                              ? {
+                                  borderColor: t.primaryColor || "#111827",
+                                  backgroundColor: `${
+                                    t.primaryColor || "#111827"
+                                  }0D`,
+                                }
+                              : { borderColor: "#E5E5E5" }
+                          }
+                        >
+                          <span className="flex items-center gap-2 font-medium text-neutral-800">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(event) =>
+                                setSelectedAddons((previous) => ({
+                                  ...previous,
+                                  [key]: event.target.checked,
+                                }))
+                              }
+                              style={{
+                                accentColor: t.primaryColor || "#111827",
+                              }}
+                            />
+                            {addon.name}
+                          </span>
+
+                          <span className="font-semibold text-neutral-700">
+                            +₹
+                            {Number(addon.price || 0).toLocaleString("en-IN")}
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
               )}

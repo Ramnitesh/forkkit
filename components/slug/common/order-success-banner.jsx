@@ -166,6 +166,12 @@ export default function OrderSuccessBanner({
                       {item.variantLabel}
                     </span>
                   )}
+
+                  {Array.isArray(item.addons) && item.addons.length > 0 && (
+                    <span className="block text-xs text-muted-foreground">
+                      + {item.addons.map((addon) => addon.name).join(", ")}
+                    </span>
+                  )}
                 </span>
 
                 <span className="shrink-0 font-semibold">
@@ -192,7 +198,25 @@ export default function OrderSuccessBanner({
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground">For</span>
 
-                <span className="font-medium">{payload.serviceName}</span>
+                <span className="font-medium">
+                  {payload.serviceName}
+
+                  {payload.serviceVariant && (
+                    <span className="block text-xs text-muted-foreground">
+                      {payload.serviceVariant}
+                    </span>
+                  )}
+
+                  {Array.isArray(payload.serviceAddons) &&
+                    payload.serviceAddons.length > 0 && (
+                      <span className="block text-xs text-muted-foreground">
+                        +{" "}
+                        {payload.serviceAddons
+                          .map((addon) => addon.name)
+                          .join(", ")}
+                      </span>
+                    )}
+                </span>
               </div>
             )}
 

@@ -1860,15 +1860,31 @@ export default function BusinessOrders() {
   /*
    * The quantity is decided in the picker, at the moment the item is chosen,
    * so it arrives here rather than being corrected afterwards on the line.
+   *
+   * The variant and add-ons are decided there too, and arrive as `selection`:
+   * the base price with the chosen options already folded into it, plus the
+   * labels that qualify the name. They are stored on the line so the order
+   * says what was sold, and re-prices correctly wherever it is read.
    */
-  const addDraftItemFromCatalog = (product, qty = 1) => {
+  const addDraftItemFromCatalog = (product, qty = 1, selection = null) => {
+    const basePrice = Number(product.discountPrice ?? product.price) || 0;
+
     setDraftItems((prev) => [
       ...prev,
       {
         name: product.name,
-        unitPrice: Number(product.discountPrice ?? product.price) || 0,
+        unitPrice:
+          selection?.unitPrice != null
+            ? Number(selection.unitPrice)
+            : basePrice,
         qty: Math.max(1, Math.trunc(Number(qty) || 1)),
         catalogId: product.id,
+        ...(selection?.variantLabel
+          ? { variantLabel: selection.variantLabel }
+          : {}),
+        ...(Array.isArray(selection?.addons) && selection.addons.length > 0
+          ? { addons: selection.addons }
+          : {}),
       },
     ]);
   };
@@ -2858,16 +2874,27 @@ export default function BusinessOrders() {
     }));
   };
 
-  const addCreateItemFromCatalog = (product, qty = 1) => {
+  const addCreateItemFromCatalog = (product, qty = 1, selection = null) => {
+    const basePrice = Number(product.discountPrice ?? product.price) || 0;
+
     setCreateForm((prev) => ({
       ...prev,
       items: [
         ...prev.items,
         {
           name: product.name,
-          unitPrice: Number(product.discountPrice ?? product.price) || 0,
+          unitPrice:
+            selection?.unitPrice != null
+              ? Number(selection.unitPrice)
+              : basePrice,
           qty: Math.max(1, Math.trunc(Number(qty) || 1)),
           catalogId: product.id,
+          ...(selection?.variantLabel
+            ? { variantLabel: selection.variantLabel }
+            : {}),
+          ...(Array.isArray(selection?.addons) && selection.addons.length > 0
+            ? { addons: selection.addons }
+            : {}),
         },
       ],
     }));
@@ -7495,6 +7522,28 @@ export default function BusinessOrders() {
                   const lineTotal =
                     (Number(item.unitPrice) || 0) * (Number(item.qty) || 1);
 
+                  /*
+                   * The same qualifiers as the edit view — the variant and any
+                   * add-ons — folded under the name rather than given rows of
+                   * their own, so the item stays one row.
+                   */
+                  const itemMeta = [
+                    item.variantLabel,
+                    ...(Array.isArray(item.addons) && item.addons.length > 0
+                      ? [
+                          `+ ${item.addons
+                            .map((addon) =>
+                              addon.price
+                                ? `${addon.name} (${inr(addon.price)})`
+                                : addon.name,
+                            )
+                            .join(", ")}`,
+                        ]
+                      : []),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+
                   return (
                     <div
                       key={index}
@@ -7521,6 +7570,15 @@ export default function BusinessOrders() {
                         >
                           {String(item.name || "").trim() || "Untitled item"}
                         </div>
+
+                        {itemMeta && (
+                          <div
+                            className="truncate text-[10px] text-muted-foreground"
+                            title={itemMeta}
+                          >
+                            {itemMeta}
+                          </div>
+                        )}
                       </div>
 
                       {/*

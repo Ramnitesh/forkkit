@@ -1081,7 +1081,25 @@ function OrdersTab({ slug }) {
                 <div className="mt-0.5 text-xs text-muted-foreground">
                   {(order.items || [])
                     .slice(0, 3)
-                    .map((item) => `${item.qty || 1} × ${item.name}`)
+                    .map((item) => {
+                      /*
+                       * Everything that qualifies the name: the chosen
+                       * variant, then any add-ons. Brackets follow the name
+                       * only when there is something to put in them.
+                       */
+                      const qualifiers = [
+                        item.variantLabel,
+                        ...(Array.isArray(item.addons)
+                          ? item.addons.map((addon) => addon.name)
+                          : []),
+                      ].filter(Boolean);
+
+                      return `${item.qty || 1} × ${item.name}${
+                        qualifiers.length > 0
+                          ? ` (${qualifiers.join(", ")})`
+                          : ""
+                      }`;
+                    })
                     .join(", ")}
                   {(order.items || []).length > 3
                     ? ` +${order.items.length - 3} more`

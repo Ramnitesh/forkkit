@@ -426,6 +426,25 @@ export async function POST(request) {
     ? Math.max(0, Number(service.price || service.unitPrice || 0) || 0)
     : 0;
 
+  /*
+   * The customer's combined variant choice ("Duration: 60 min | Style:
+   * Curly") and any add-ons, when the service offered them. Kept on the
+   * single booking line so the customer's history and the business's order
+   * view can show them.
+   */
+  const serviceVariant = service
+    ? String(service.variantLabel || "").trim() || null
+    : null;
+
+  const serviceAddons = service && Array.isArray(service.addons)
+    ? service.addons
+        .map((addon) => ({
+          name: String(addon?.name || "").trim(),
+          price: Math.max(0, Number(addon?.price || 0) || 0),
+        }))
+        .filter((addon) => addon.name)
+    : [];
+
   const bookingItems = service
     ? [
         {
@@ -436,6 +455,8 @@ export async function POST(request) {
           price: servicePrice,
           duration:
             service.duration ?? service.durationMinutes ?? null,
+          variantLabel: serviceVariant,
+          ...(serviceAddons.length > 0 ? { addons: serviceAddons } : {}),
         },
       ]
     : [];
@@ -812,6 +833,22 @@ export async function POST(request) {
     lines.push("💆 *Selected Service*");
 
     lines.push(`🔹 *${service.name}*`);
+
+    if (serviceVariant) {
+      lines.push(`   🏷️ ${serviceVariant}`);
+    }
+
+    if (serviceAddons.length > 0) {
+      lines.push(
+        `   ➕ ${serviceAddons
+          .map((addon) =>
+            addon.price
+              ? `${addon.name} (+₹${addon.price.toLocaleString("en-IN")})`
+              : addon.name,
+          )
+          .join(", ")}`,
+      );
+    }
 
     if (service.serviceType) {
       lines.push(`   👤 ${service.serviceType}`);

@@ -76,6 +76,18 @@ export default function ServiceProductPicker({
   const [stagedQty, setStagedQty] = useState(1);
 
   /*
+   * The variant option chosen per variant (keyed by variant id, or its index)
+   * and the add-ons ticked, for the item currently staged.
+   *
+   * They are chosen here, where the item is chosen, for the same reason the
+   * quantity is: the line on the order is a statement of what was sold, and an
+   * option picked anywhere else would be a second, disagreeing answer to the
+   * same question.
+   */
+  const [stagedVariantIdx, setStagedVariantIdx] = useState({});
+  const [stagedAddons, setStagedAddons] = useState({});
+
+  /*
    * Ids added during this visit, so each row can confirm itself. Reset with the
    * dialog — the next time it opens the order has usually been saved, and a
    * stale tick would be a lie.
@@ -87,9 +99,30 @@ export default function ServiceProductPicker({
       setQuery("");
       setStaged(null);
       setStagedQty(1);
+      setStagedVariantIdx({});
+      setStagedAddons({});
       setAddedIds([]);
     }
   }, [open]);
+
+  /*
+   * Stage a product, starting its variants on the first option and its add-ons
+   * on none. A second pick is about a different item, so carrying the previous
+   * one's choices over is exactly the mistake nobody would notice on the bill.
+   */
+  const stageProduct = (product) => {
+    setStaged(product);
+    setStagedQty(1);
+
+    const initialVariants = {};
+
+    (product.variants || []).forEach((variant, index) => {
+      initialVariants[variant.id || `variant-${index}`] = 0;
+    });
+
+    setStagedVariantIdx(initialVariants);
+    setStagedAddons({});
+  };
 
   const categoryName = useMemo(() => {
     const map = {};
@@ -133,16 +166,64 @@ export default function ServiceProductPicker({
     );
   };
 
+  const stagedBase = staged ? priceOf(staged) : 0;
+
+  const stagedVariantList = staged?.variants || [];
+  const stagedAddonList = staged?.addons || [];
+
+  const stagedVariantLabels = [];
+
+  let stagedVariantDelta = 0;
+
+  stagedVariantList.forEach((variant, index) => {
+    const key = variant.id || `variant-${index}`;
+
+    const option = (variant.options || [])[stagedVariantIdx[key] ?? 0];
+
+    if (!option) return;
+
+    stagedVariantDelta += Number(option.priceDelta || 0);
+
+    stagedVariantLabels.push(`${variant.name}: ${option.label}`);
+  });
+
+  const stagedPickedAddons = stagedAddonList.filter(
+    (addon, index) => !!stagedAddons[addon.id || `addon-${index}`],
+  );
+
+  const stagedAddonTotal = stagedPickedAddons.reduce(
+    (sum, addon) => sum + Number(addon.price || 0),
+    0,
+  );
+
+  /* What one unit actually costs once the options are folded in. */
+  const stagedPrice = stagedBase + stagedVariantDelta + stagedAddonTotal;
+
+  const stagedLineTotal = stagedPrice * stagedQty;
+
   const confirmAdd = () => {
     if (!staged) return;
 
-    onSelect?.(staged, stagedQty);
+    /*
+     * The line carries the base price with the chosen options folded in — one
+     * unitPrice, because that is what the bill arithmetic reads — plus the
+     * variant label and add-ons, which qualify the name rather than the price.
+     */
+    onSelect?.(staged, stagedQty, {
+      unitPrice: stagedPrice,
+      variantLabel: stagedVariantLabels.join(" | ") || null,
+      addons: stagedPickedAddons.map((addon) => ({
+        name: addon.name,
+        price: Number(addon.price || 0),
+      })),
+    });
+
     setAddedIds((ids) => [...new Set([...ids, staged.id])]);
     setStaged(null);
     setStagedQty(1);
+    setStagedVariantIdx({});
+    setStagedAddons({});
   };
-
-  const stagedPrice = staged ? priceOf(staged) : 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -187,15 +268,7 @@ export default function ServiceProductPicker({
                       <button
                         key={product.id}
                         type="button"
-                        onClick={() => {
-                          setStaged(product);
-
-                          // Restage at 1 rather than keeping the last figure:
-                          // picking a second item is not "one more of the
-                          // last one", and a carried-over quantity is the
-                          // kind of thing nobody notices on the bill.
-                          setStagedQty(1);
-                        }}
+                        onClick={() => stageProduct(product)}
                         className={`flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition ${
                           isStaged
                             ? "border-primary bg-muted/50"
@@ -268,9 +341,102 @@ export default function ServiceProductPicker({
                 </div>
 
                 <div className="text-right text-sm font-semibold tabular-nums">
-                  {inr(stagedPrice * stagedQty)}
+                  {inr(stagedLineTotal)}
                 </div>
               </div>
+
+              {/*
+                Variants and add-ons, when the item offers them.
+
+                They fold into the line's unitPrice, so the choice has to be
+                made before the line exists — which is why they live with the
+                quantity rather than on the order row afterwards.
+              */}
+              {stagedVariantList.length > 0 && (
+                <div className="mt-2 max-h-[30vh] space-y-2 overflow-y-auto border-t pt-2">
+                  {stagedVariantList.map((variant, variantIndex) => {
+                    const key = variant.id || `variant-${variantIndex}`;
+
+                    const options = variant.options || [];
+
+                    const selectedIndex = stagedVariantIdx[key] ?? 0;
+
+                    return (
+                      <div key={key}>
+                        <div className="text-[11px] font-semibold text-muted-foreground">
+                          {variant.name}
+                        </div>
+
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {options.map((option, optionIndex) => {
+                            const active = selectedIndex === optionIndex;
+
+                            const delta = Number(option.priceDelta || 0);
+
+                            return (
+                              <button
+                                key={option.id || optionIndex}
+                                type="button"
+                                onClick={() =>
+                                  setStagedVariantIdx((previous) => ({
+                                    ...previous,
+                                    [key]: optionIndex,
+                                  }))
+                                }
+                                className={`rounded-md border px-2 py-1 text-xs transition ${
+                                  active
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "hover:bg-muted"
+                                }`}
+                              >
+                                {option.label}
+                                {delta !== 0 ? ` +${inr(delta)}` : ""}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {stagedAddonList.length > 0 && (
+                <div className="mt-2 max-h-[24vh] space-y-1 overflow-y-auto border-t pt-2">
+                  <div className="text-[11px] font-semibold text-muted-foreground">
+                    Add-ons
+                  </div>
+
+                  {stagedAddonList.map((addon, addonIndex) => {
+                    const key = addon.id || `addon-${addonIndex}`;
+
+                    return (
+                      <label
+                        key={key}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-md border px-2 py-1 text-xs hover:bg-muted/50"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={!!stagedAddons[key]}
+                            onChange={(event) =>
+                              setStagedAddons((previous) => ({
+                                ...previous,
+                                [key]: event.target.checked,
+                              }))
+                            }
+                          />
+                          {addon.name}
+                        </span>
+
+                        <span className="text-muted-foreground">
+                          +{inr(addon.price)}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="mt-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1">
@@ -330,6 +496,8 @@ export default function ServiceProductPicker({
                     onClick={() => {
                       setStaged(null);
                       setStagedQty(1);
+                      setStagedVariantIdx({});
+                      setStagedAddons({});
                     }}
                     className="h-8 text-xs"
                   >
