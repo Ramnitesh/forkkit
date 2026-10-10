@@ -581,6 +581,35 @@ export async function POST(request) {
     const outletId = outletCheck.outlet ? outletCheck.outlet.id : null;
 
     /* -------------------------------------------------------
+       RESOURCE (optional, bookings only)
+    ------------------------------------------------------- */
+
+    /*
+     * The chosen table/room/bed/seat, validated to belong to this tenant
+     * and still active — the same rules the storefront booking route uses,
+     * so a walk-in booking and a guest booking cannot disagree about what
+     * is bookable.
+     */
+    let resourceId = null;
+
+    if (String(body.resourceId || "").trim()) {
+      const { rows: resourceRows } = await db.query(
+        `
+          SELECT id FROM resources
+          WHERE id = $1 AND "tenantId" = $2 AND "isActive" = true
+          LIMIT 1
+        `,
+        [String(body.resourceId).trim(), user.tenantId],
+      );
+
+      if (!resourceRows.length) {
+        return err("Selected resource is not available", 400);
+      }
+
+      resourceId = resourceRows[0].id;
+    }
+
+    /* -------------------------------------------------------
        INSERT
     ------------------------------------------------------- */
 
@@ -606,6 +635,7 @@ export async function POST(request) {
           total,
           status,
           "assignedStaffId",
+          "resourceId",
           "membershipDiscount",
           "membershipPlanId",
           "membershipId",
@@ -615,7 +645,7 @@ export async function POST(request) {
           "paymentSource",
           "createdAt"
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
       `,
       [
         orderId,
@@ -635,6 +665,7 @@ export async function POST(request) {
         total,
         status,
         assignedStaffId,
+        resourceId,
         membershipDiscount,
         membershipPlanId,
         membershipRunId,

@@ -66,6 +66,7 @@ const SETTLED_RECORD_FIELDS = [
   "customer",
   "scheduledAt",
   "assignedStaffId",
+  "resourceId",
   "outletId",
   "paymentType",
   "paymentAmount",
@@ -115,6 +116,7 @@ const ORDER_PROJECTION = `
     "pointsEarned",
     "discount",
     "assignedStaffId",
+    "resourceId",
     "membershipApplied",
     "membershipItems",
     "membershipEligibleAmount",
@@ -1496,6 +1498,51 @@ export async function PATCH(request, { params }) {
         detail: {
           before: beforeSnapshot.outletId || null,
           after: nextOutletId,
+        },
+      });
+    }
+  }
+
+  /* -------------------------------------------------------
+     RESOURCE (optional, bookings)
+  ------------------------------------------------------- */
+
+  if (body.resourceId !== undefined) {
+    const requestedResourceId = body.resourceId
+      ? String(body.resourceId).trim()
+      : "";
+
+    let nextResourceId = null;
+
+    if (requestedResourceId) {
+      const { rows: resourceRows } = await db.query(
+        `
+          SELECT id FROM resources
+          WHERE id = $1 AND "tenantId" = $2 AND "isActive" = true
+          LIMIT 1
+        `,
+        [requestedResourceId, user.tenantId],
+      );
+
+      if (!resourceRows.length) {
+        return err("Selected resource is not available", 400);
+      }
+
+      nextResourceId = resourceRows[0].id;
+    }
+
+    setParts.push(`"resourceId"=$${index++}`);
+    values.push(nextResourceId);
+
+    if (nextResourceId !== (beforeSnapshot.resourceId || null)) {
+      events.push({
+        eventType: "resource_changed",
+        summary: nextResourceId
+          ? "Booking assigned to a table / spot"
+          : "Table / spot removed from booking",
+        detail: {
+          before: beforeSnapshot.resourceId || null,
+          after: nextResourceId,
         },
       });
     }

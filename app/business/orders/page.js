@@ -1296,6 +1296,9 @@ export default function BusinessOrders() {
   // Active staff list ({ id, name }) for assignment dropdowns.
   const [staffList, setStaffList] = useState([]);
 
+  // Bookable resources (tables, rooms, beds…) for the booking dropdown.
+  const [resourceList, setResourceList] = useState([]);
+
   // Customer directory search (create + edit customer picker).
   const [customerQuery, setCustomerQuery] = useState("");
   const [customerResults, setCustomerResults] = useState([]);
@@ -1306,6 +1309,10 @@ export default function BusinessOrders() {
   // Selected staff member on the create form / detail draft.
   const [createStaffId, setCreateStaffId] = useState("");
   const [draftStaffId, setDraftStaffId] = useState("");
+
+  // Resource chosen on the create form / detail draft (bookings only).
+  const [createResourceId, setCreateResourceId] = useState("");
+  const [draftResourceId, setDraftResourceId] = useState("");
 
   // Linked customer id (create form) + availability advisory.
   const [createCustomerId, setCreateCustomerId] = useState(null);
@@ -1472,6 +1479,7 @@ export default function BusinessOrders() {
     setDraftPaymentSource(normalizePaymentSource(selectedOrder.paymentSource));
     setDraftStaffId(selectedOrder.assignedStaffId || "");
     setDraftCustomerId(selectedOrder.customerId || null);
+    setDraftResourceId(selectedOrder.resourceId || "");
     setDraftCustomer({
       name: customerData.name || "",
       phone: customerData.phone || "",
@@ -1661,6 +1669,37 @@ export default function BusinessOrders() {
     };
 
     loadStaffContext();
+  }, []);
+
+  // Bookable resources for the Table / spot dropdown (bookings).
+  useEffect(() => {
+    const token = localStorage.getItem("indocia-token");
+
+    let cancelled = false;
+
+    const loadResources = async () => {
+      try {
+        const res = await fetch("/api/business/resources", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const data = await res.json();
+
+        if (!cancelled) {
+          setResourceList(
+            res.ok && Array.isArray(data.resources) ? data.resources : [],
+          );
+        }
+      } catch {
+        if (!cancelled) setResourceList([]);
+      }
+    };
+
+    loadResources();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Only owners / managers / super admins can assign staff.
@@ -2082,6 +2121,8 @@ export default function BusinessOrders() {
                   ? { customer: customerPayload }
                   : {}),
                 scheduledAt: fromLocalValue(draftScheduledAt),
+                // The chosen table/room/bed stays linked to the record.
+                resourceId: draftResourceId || null,
                 paymentType: draftPaymentType,
                 paymentAmount: Number(draftPaymentAmount) || 0,
                 paymentSource: normalizePaymentSource(draftPaymentSource),
@@ -2772,9 +2813,23 @@ export default function BusinessOrders() {
   // CREATE NEW ORDER / APPOINTMENT
   // ============================================================
 
+  /*
+   * Modes that produce a BOOKING record (reservation/appointment) rather
+   * than an order. Shared by the create form's gating and the submit
+   * validation so they can never disagree about what needs a schedule.
+   */
+  const bookingModes = ["booking", "appointment", "reservation"];
+
+  /*
+   * Modes that produce an ORDER record rather than a booking: the location
+   * fields in the customer section (address + table / spot) are offered for
+   * these, while bookings only get the table / spot picker.
+   */
+  const orderModes = ["pickup", "delivery", "dine-in"];
+
   const openCreateDialog = () => {
     setCreateForm({
-      customer: { name: "", phone: "", address: "" },
+      customer: { name: "", phone: "", address: "", tableNumber: "" },
       mode: recordCaps.isService ? "appointment" : "pickup",
       scheduledAt: "",
       notes: "",
@@ -2785,6 +2840,7 @@ export default function BusinessOrders() {
     setCreateCustomerMembership(null);
     setUseCreateMembership(false);
     setCreateStaffId("");
+    setCreateResourceId("");
     setCreateAvailability(null);
     setCustomerQuery("");
     setCustomerResults([]);
@@ -2805,9 +2861,9 @@ export default function BusinessOrders() {
       setCreateForm((prev) => ({
         ...prev,
         customer: {
+          ...prev.customer,
           name: customer.name || "",
           phone: customer.phone || "",
-          address: "",
         },
       }));
       setCreateCustomerId(customer.id);
@@ -2910,8 +2966,6 @@ export default function BusinessOrders() {
       return;
     }
 
-    const bookingModes = ["booking", "appointment", "reservation"];
-
     if (bookingModes.includes(createForm.mode) && !createForm.scheduledAt) {
       toast.error("Schedule time is required for bookings");
       return;
@@ -2933,10 +2987,16 @@ export default function BusinessOrders() {
             name: customerName,
             phone: String(createForm.customer.phone || "").trim(),
             address: String(createForm.customer.address || "").trim(),
+            tableNumber: String(createForm.customer.tableNumber || "").trim(),
           },
           ...(createCustomerId ? { customerId: createCustomerId } : {}),
           ...(createCustomerId ? { applyMembership: useCreateMembership } : {}),
           mode: createForm.mode || "pickup",
+          // A chosen resource is stored against the record so the booking
+          // stays linked to the table/room/bed it was made for.
+          ...(bookingModes.includes(createForm.mode) && createResourceId
+            ? { resourceId: createResourceId }
+            : {}),
           scheduledAt: fromLocalValue(createForm.scheduledAt),
           notes: createForm.notes,
           items: createForm.items.map((item) => ({
@@ -3648,6 +3708,19 @@ export default function BusinessOrders() {
     const o = selectedOrder;
     const type = getRecordType(o);
 
+    /*
+     * Which location fields the customer section offers, keyed off the
+     * record type (lib/record-access.js):
+     *
+     *   - booking (booking / appointment / reservation) → only "Table /
+     *     spot": a reservation reserves a place, so the address is not
+     *     offered there.
+     *   - order (pickup / delivery / dine-in) → only "Booking address /
+     *     location": the order has to reach a place; dine-in ordering is
+     *     not used, so no table picker here.
+     */
+    const isOrderRecord = type === "order";
+
     // Public, customer-openable invoice link for this order.
     const invoiceShareUrl = buildInvoiceShareUrl(tenantSlug, o.invoiceId);
 
@@ -4309,8 +4382,8 @@ export default function BusinessOrders() {
                         </span>{" "}
                         above to attach somebody who is already on file, or make
                         them properly and come back.{" "}
-                        {type === "booking"
-                          ? "The address below still belongs to this booking."
+                        {isOrderRecord
+                          ? "The address below still belongs to this order."
                           : ""}
                       </p>
 
@@ -4359,8 +4432,12 @@ export default function BusinessOrders() {
               {draftCustomerId && !recordFixed && (
                 <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
                   Name and phone come from the customer directory, so they can’t
-                  be changed here — edit them on the customer instead. The
-                  address and table below belong to this booking.
+                  be changed here — edit them on the customer instead.{" "}
+                  {type === "booking"
+                    ? "The table below belongs to this booking."
+                    : isOrderRecord
+                      ? "The address below belongs to this order."
+                      : ""}
                 </p>
               )}
 
@@ -4439,10 +4516,10 @@ export default function BusinessOrders() {
                   Name and phone are the customer's identity: they are held
                   on the directory record, and typing a different one here
                   would put a name on the order that no longer matches the
-                  customer it is linked to. Address and table are not — they
-                  only exist on this order. A booking's address is where the
-                  service happens or where the customer is going, which has
-                  nothing to do with the customer's home, and there is no
+                  customer it is linked to. Address and table are not — they only exist on this
+                  record. A booking's table is where the guest sits, and an
+                  order's address is where the order is taken — neither has
+                  anything to do with the customer's home, and there is no
                   column for it on the customer at all.
 
                   So the lock follows ownership of the field, not whether a
@@ -4453,7 +4530,7 @@ export default function BusinessOrders() {
                   the counter adds when there is one to add, and requiring it
                   would block every in-salon appointment.
                 */}
-                {type === "booking" && (
+                {isOrderRecord && (
                   <div className="sm:col-span-2">
                     <div className="mb-1 text-[11px] text-muted-foreground">
                       Booking address / location (optional)
@@ -4470,7 +4547,11 @@ export default function BusinessOrders() {
                             address: e.target.value,
                           }))
                         }
-                        placeholder="Only if the service happens elsewhere"
+                        placeholder={
+                          o.mode === "delivery"
+                            ? "Where should this order be delivered?"
+                            : "Where does this order happen?"
+                        }
                         disabled={recordFixed}
                         className="h-8 text-xs"
                       />
@@ -4478,13 +4559,60 @@ export default function BusinessOrders() {
                   </div>
                 )}
 
-                {type === "booking" &&
-                  draftCustomer.tableNumber !== undefined && (
-                    <div>
-                      <div className="mb-1 text-[11px] text-muted-foreground">
-                        Table / spot (optional)
-                      </div>
+                {type === "booking" && (
+                  <div>
+                    <div className="mb-1 text-[11px] text-muted-foreground">
+                      Table / spot (optional)
+                    </div>
 
+                    {/*
+                      Once the tenant has added resources, the table is
+                      picked from them rather than typed: a booking that
+                      points at a real resource stays linked to it for the
+                      calendar and the storefront. Without resources the
+                      free-text input remains, so a plain "Table 4" typed
+                      before any resource was added is still editable.
+                    */}
+                    {resourceList.length > 0 ? (
+                      <Select
+                        value={draftResourceId || "none"}
+                        onValueChange={(value) => {
+                          const resource =
+                            value === "none"
+                              ? null
+                              : resourceList.find((r) => r.id === value);
+
+                          setDraftResourceId(resource ? resource.id : "");
+
+                          setDraftCustomer((prev) => ({
+                            ...prev,
+                            tableNumber: resource ? resource.name : "",
+                          }));
+                        }}
+                        disabled={recordFixed}
+                      >
+                        <SelectTrigger className="h-8 w-full text-xs">
+                          <SelectValue
+                            placeholder={
+                              draftCustomer.tableNumber && !draftResourceId
+                                ? draftCustomer.tableNumber
+                                : "No table / spot selected"
+                            }
+                          />
+                        </SelectTrigger>
+
+                        <SelectContent>
+                          <SelectItem value="none">No table / spot</SelectItem>
+
+                          {resourceList.map((resource) => (
+                            <SelectItem key={resource.id} value={resource.id}>
+                              {resource.name}
+                              {resource.zone ? ` · ${resource.zone}` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
                       <Input
                         value={draftCustomer.tableNumber || ""}
                         onChange={(e) =>
@@ -4497,8 +4625,9 @@ export default function BusinessOrders() {
                         disabled={recordFixed}
                         className="h-8 text-xs"
                       />
-                    </div>
-                  )}
+                    )}
+                  </div>
+                )}
               </div>
             </Card>
 
@@ -7371,6 +7500,104 @@ export default function BusinessOrders() {
                   />
                 </div>
               </div>
+
+              {/*
+                Order-scoped location, exactly like the edit view: it belongs
+                to this record, not to the customer, so it is typed here and
+                never copied from the directory. Offered for order modes
+                (pickup / delivery / dine-in); bookings and appointments only
+                get the table / spot picker below.
+              */}
+              {orderModes.includes(createForm.mode) && (
+                <div className="mt-3">
+                  <div className="mb-1 text-xs text-muted-foreground">
+                    Booking address / location (optional)
+                  </div>
+
+                  <Input
+                    value={createForm.customer.address || ""}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        customer: {
+                          ...prev.customer,
+                          address: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder={
+                      createForm.mode === "delivery"
+                        ? "Where should this order be delivered?"
+                        : "Where does this order happen?"
+                    }
+                  />
+                </div>
+              )}
+
+              {bookingModes.includes(createForm.mode) && (
+                <div className="mt-3">
+                  <div className="mb-1 text-xs text-muted-foreground">
+                    Table / spot (optional)
+                  </div>
+
+                  {/*
+                    Dropdown of the tenant's resources once any exist;
+                    a free-text input otherwise. Either way the value lands
+                    in `tableNumber`, and the resource id travels alongside
+                    so the booking stays linked to the table it was made for.
+                  */}
+                  {resourceList.length > 0 ? (
+                    <Select
+                      value={createResourceId || "none"}
+                      onValueChange={(value) => {
+                        const resource =
+                          value === "none"
+                            ? null
+                            : resourceList.find((r) => r.id === value);
+
+                        setCreateResourceId(resource ? resource.id : "");
+
+                        setCreateForm((prev) => ({
+                          ...prev,
+                          customer: {
+                            ...prev.customer,
+                            tableNumber: resource ? resource.name : "",
+                          },
+                        }));
+                      }}
+                    >
+                      <SelectTrigger className="h-8 w-full text-xs">
+                        <SelectValue placeholder="No table / spot selected" />
+                      </SelectTrigger>
+
+                      <SelectContent>
+                        <SelectItem value="none">No table / spot</SelectItem>
+
+                        {resourceList.map((resource) => (
+                          <SelectItem key={resource.id} value={resource.id}>
+                            {resource.name}
+                            {resource.zone ? ` · ${resource.zone}` : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      value={createForm.customer.tableNumber || ""}
+                      onChange={(e) =>
+                        setCreateForm((prev) => ({
+                          ...prev,
+                          customer: {
+                            ...prev.customer,
+                            tableNumber: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder="Optional"
+                    />
+                  )}
+                </div>
+              )}
 
               {!createCustomerId && (
                 <p className="mt-2 text-[11px] text-muted-foreground">
