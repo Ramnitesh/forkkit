@@ -16,11 +16,12 @@ export const metadata = pageMetadata({
 });
 
 const GROUPS = [
-  { key: "food", label: "Food & drink" },
-  { key: "retail", label: "Retail & shopping" },
-  { key: "beauty", label: "Beauty & wellness" },
-  { key: "services", label: "Local services" },
-  { key: "stay", label: "Hotels & stays" },
+  { key: "food", label: "Food & Beverage" },
+  { key: "retail", label: "Retail & Lifestyle" },
+  { key: "beauty", label: "Beauty & Personal Care" },
+  { key: "health", label: "Health, Fitness & Pet Care" },
+  { key: "spaces", label: "Spaces & Accommodation" },
+  { key: "everyday", label: "Everyday & Home Services" },
 ];
 
 export default function IndustriesPage() {
