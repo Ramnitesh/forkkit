@@ -2133,18 +2133,15 @@ export default function BusinessOrders() {
               }),
           status: draftStatus,
           /*
-           * A bill with nothing owing on it is paid, whatever the dropdown
-           * says — and the dropdown is not asked, because a record that the
-           * screen has just marked completed while still reading "unpaid" is
-           * a contradiction every downstream consumer has to resolve.
+           * A bill with nothing owing on it is paid whatever was previously
+           * stored — a record the screen has just marked completed while
+           * still reading "unpaid" is a contradiction every downstream
+           * consumer has to resolve.
            *
            * The server derives the same thing after a wallet draw; this is
            * the save half. Both read the same figure (`amountDue`), so a
            * discount that covered the bill in full, a prepaid booking and a
            * fully-drawn wallet all land on `paid` the same way.
-           *
-           * Anything still owing falls through to the stored value, so the
-           * manual override still works for a genuinely partial payment.
            */
           paymentStatus:
             !paymentMethodChanged && amountDue <= 0 && draftItems.length > 0
@@ -4141,6 +4138,130 @@ export default function BusinessOrders() {
           ? `${inr(walletPaid)} has been paid from the customer's wallet`
           : null;
 
+    /*
+     * CASH / UPI / CARD — the "Mark as paid" press.
+     *
+     * Unlike the balance pots, nothing moves server-side: the type and
+     * amount are plain record fields and the press writes them together
+     * with the payment being marked PAID. The record is completed in the
+     * same press — the automatic outcome a fully-covering membership or
+     * wallet draw produces — rather than left on the manual status select
+     * to finish.
+     *
+     * `payNeedsSave` first. The completion refuses to ride along with a
+     * membership → external switch (the consent change and the transition
+     * are not combinable), so when the method or the customer link has not
+     * landed on the record yet, the press saves it once and completes it in
+     * a second request — exactly the ordering the balance pots already use.
+     */
+    const markExternalPaid = async () => {
+      if (!selectedOrder || orderSaving) return;
+
+      const amount = Number(draftPaymentAmount) || 0;
+
+      /*
+       * Which figure the press has to cover. Switching off the membership
+       * pot withdraws the discount, so the bill the owner must type out is
+       * the UNDISCOUNTED one — using `amountDue` there would accept the
+       * discounted amount, and the first save would silently raise the bill
+       * under a completion that had already been paid for at the lower
+       * figure. Every other case wants plain `amountDue`.
+       */
+      const switchingFromMembership =
+        chosenSource === "external" &&
+        paymentSource === "membership" &&
+        methodPickUnsaved;
+
+      const externalDue = switchingFromMembership
+        ? undiscountedDue
+        : amountDue;
+
+      if (externalDue <= 0) {
+        toast.error("Nothing is left to pay on this record");
+        return;
+      }
+
+      if (amount < externalDue) {
+        toast.error(
+          `${inr(amount)} covers only part of the ${inr(externalDue)} due — enter the full amount to mark this record paid`,
+        );
+        return;
+      }
+
+      try {
+        if (payNeedsSave) {
+          const saved = await saveOrderChanges();
+
+          if (!saved) return;
+        }
+
+        setOrderSaving(true);
+
+        const token = localStorage.getItem("indocia-token");
+
+        /*
+         * Same shape as the automatic completion's commit: status and
+         * payment status travel together so the record never reads
+         * "completed but unpaid", with the type and received amount it was
+         * paid with written in the same request.
+         */
+        const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            status: "completed",
+            paymentStatus: "paid",
+            paymentType: draftPaymentType,
+            paymentAmount: amount,
+            paymentSource: normalizePaymentSource(draftPaymentSource),
+          }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to mark the record as paid");
+        }
+
+        const updatedOrder = data.order;
+
+        if (updatedOrder) {
+          setOrders((prev) =>
+            prev.map((order) =>
+              order.id === updatedOrder.id ? updatedOrder : order,
+            ),
+          );
+
+          setSelectedOrder(updatedOrder);
+        }
+
+        toast.success("Record marked as paid");
+        return true;
+      } catch (error) {
+        console.error("Mark as paid error:", error);
+        toast.error(error.message || "Failed to mark the record as paid");
+        return false;
+      } finally {
+        setOrderSaving(false);
+      }
+    };
+
+    /*
+     * The press is offered when there is something to collect, and needs
+     * the full outstanding figure to be typed before it will complete.
+     * Read here (not in the handler) because the note under the button and
+     * the button's disabled state have to agree about the same number.
+     */
+    const externalDue =
+      chosenSource === "external" &&
+      paymentSource === "membership" &&
+      methodPickUnsaved
+        ? undiscountedDue
+        : amountDue;
+
     return (
       <div className="space-y-2">
         {/* ==============================================================
@@ -6078,53 +6199,102 @@ export default function BusinessOrders() {
                         )}
 
                       {/* -----------------------------------------------
-                          CASH / UPI / CARD — nothing is stored.
+                          CASH / UPI / CARD — a declared payment.
 
-                          Method and amount are the whole of this pot, and
-                          both are plain record fields: no money moves until
-                          the record is saved.
+                          Method and amount are plain record fields — no
+                          money moves server-side. The "Mark as paid"
+                          press is this pot's settle: it writes the
+                          payment as paid AND completes the record, the
+                          same automatic outcome a fully-covering
+                          membership or wallet draw produces.
                       ------------------------------------------------ */}
                       {isChosen && method.value === "external" && (
-                        <div className="mt-1.5 grid gap-1.5 pl-5 sm:grid-cols-2">
-                          <div>
-                            <div className="mb-0.5 text-[10px] text-muted-foreground">
-                              Type
+                        <div className="mt-1.5 pl-5">
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            <div>
+                              <div className="mb-0.5 text-[10px] text-muted-foreground">
+                                Type
+                              </div>
+
+                              <select
+                                value={draftPaymentType}
+                                onChange={(e) =>
+                                  setDraftPaymentType(e.target.value)
+                                }
+                                disabled={recordFixed}
+                                className="h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                <option value="">Not set</option>
+                                <option value="UPI">UPI</option>
+                                <option value="Cash">Cash</option>
+                                <option value="Card">Card</option>
+                                <option value="Other">Other</option>
+                              </select>
                             </div>
 
-                            <select
-                              value={draftPaymentType}
-                              onChange={(e) =>
-                                setDraftPaymentType(e.target.value)
-                              }
-                              disabled={recordFixed}
-                              className="h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              <option value="">Not set</option>
-                              <option value="UPI">UPI</option>
-                              <option value="Cash">Cash</option>
-                              <option value="Card">Card</option>
-                              <option value="Other">Other</option>
-                            </select>
-                          </div>
+                            <div>
+                              <div className="mb-0.5 text-[10px] text-muted-foreground">
+                                Amount (₹)
+                              </div>
 
-                          <div>
-                            <div className="mb-0.5 text-[10px] text-muted-foreground">
-                              Amount (₹)
+                              <Input
+                                type="number"
+                                min={0}
+                                value={draftPaymentAmount}
+                                onChange={(e) =>
+                                  setDraftPaymentAmount(
+                                    Number(e.target.value) || 0,
+                                  )
+                                }
+                                disabled={recordFixed}
+                                className="h-8 text-xs"
+                              />
                             </div>
-
-                            <Input
-                              type="number"
-                              min={0}
-                              value={draftPaymentAmount}
-                              onChange={(e) =>
-                                setDraftPaymentAmount(
-                                  Number(e.target.value) || 0,
-                                )
-                              }
-                              disabled={recordFixed}
-                              className="h-8 text-xs"
-                            />
                           </div>
+
+                          {/*
+                            THE SETTLE PRESS — nothing stored, so the
+                            amount the owner types IS the payment. Disabled
+                            once there is nothing to collect; the note below
+                            says why, and what still needs typing when the
+                            amount does not yet cover the bill.
+                          */}
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={
+                              recordFixed || orderSaving || externalDue <= 0
+                            }
+                            onClick={markExternalPaid}
+                            className="mt-1.5 h-8 w-full justify-between px-2 text-xs"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              {orderSaving ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5" />
+                              )}
+                              Mark as paid
+                            </span>
+
+                            <span className="shrink-0 tabular-nums">
+                              {inr(externalDue)}
+                            </span>
+                          </Button>
+
+                          {externalDue > 0 ? (
+                            <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                              {Number(draftPaymentAmount) >= externalDue
+                                ? "Covers the full amount due — this marks the record paid and completed."
+                                : Number(draftPaymentAmount) > 0
+                                  ? "Enter the full amount due to mark this record paid."
+                                  : "Enter the amount received, then mark the record paid."}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                              Nothing is left to pay on this record.
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
@@ -6206,29 +6376,17 @@ export default function BusinessOrders() {
               )}
 
               {/*
-                PAYMENT STATUS.
+                NO MANUAL PAYMENT STATUS.
 
-                Orthogonal to the method — the same select applied by a cash
-                payment, a wallet draw or an owner's judgement — so it sits
-                below the list rather than inside any one method. The server
-                also derives it after a draw; this is the manual override,
-                and it is labelled as such rather than left looking like the
-                source of truth it is not.
+                It used to be a dropdown here — the owner's override on top
+                of the server's derivation. Every path now sets the status
+                itself: a fully-covering membership or wallet draw derives
+                `paid` server-side and completes the record, and the
+                Cash / UPI / Card "Mark as paid" press above writes `paid`
+                with the completion in one request. A manually chosen
+                status could disagree with all three, so the override is
+                gone.
               */}
-              <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2 text-[11px]">
-                <span className="text-muted-foreground">Payment status</span>
-
-                <select
-                  value={draftPaymentStatus}
-                  onChange={(e) => setDraftPaymentStatus(e.target.value)}
-                  disabled={recordFixed}
-                  className="h-7 rounded-md border bg-background px-2 py-1 text-[11px] capitalize outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <option value="unpaid">Unpaid</option>
-                  <option value="pending">Pending</option>
-                  <option value="paid">Paid</option>
-                </select>
-              </div>
 
               {/* -------------------------------------------------------
                   THE ONE UNSAVED-CHANGE WARNING.
