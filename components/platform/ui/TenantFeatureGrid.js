@@ -179,6 +179,7 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
         {features.map((feature) => {
           const isActive = feature.state === "active";
           const isBase = feature.key === baseFeatureKey;
+          const isStorefrontPro = feature.key === "storefrontPro";
           const isDisabledGlobally = feature.status === "disabled";
           const isAdminGrant = feature.activation?.source === "admin";
           const isBusy = working && pending === feature.key;
@@ -226,11 +227,43 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
                   <div className="text-xs text-slate-400 mt-1">
                     {feature.isBase ? (
                       "Included with every business"
+                    ) : isStorefrontPro ? (
+                      <>
+                        The paid base plan (Business / Growth) — normally
+                        set via subscription payment approval; use Grant /
+                        Revoke here for comps and adjustments.{" "}
+                        <span className="whitespace-nowrap">
+                          ₹
+                          {Number(feature.yearlyPrice || 0).toLocaleString(
+                            "en-IN",
+                          )}{" "}
+                          / year
+                        </span>
+                        {feature.activation?.expiresAt && (
+                          <>
+                            {" "}
+                            · renews{" "}
+                            {new Date(
+                              feature.activation.expiresAt,
+                            ).toLocaleDateString("en-IN")}
+                          </>
+                        )}
+                      </>
                     ) : (
                       <>
-                        ₹{Number(feature.yearlyPrice || 0).toLocaleString("en-IN")} / year
+                        ₹
+                        {Number(feature.yearlyPrice || 0).toLocaleString(
+                          "en-IN",
+                        )}{" "}
+                        / year
                         {feature.activation?.expiresAt && (
-                          <> · renews {new Date(feature.activation.expiresAt).toLocaleDateString("en-IN")}</>
+                          <>
+                            {" "}
+                            · renews{" "}
+                            {new Date(
+                              feature.activation.expiresAt,
+                            ).toLocaleDateString("en-IN")}
+                          </>
                         )}
                       </>
                     )}

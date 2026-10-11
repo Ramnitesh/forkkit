@@ -213,7 +213,7 @@ export default function CheckoutPage() {
        * Redirect after successful activation/submission.
        */
       setTimeout(() => {
-        router.push("/business/subscription");
+        router.push("/business/features");
       }, 1500);
     } catch (err) {
       console.error("Subscription error:", err);
@@ -316,11 +316,11 @@ export default function CheckoutPage() {
     return (
       <div className="mx-auto max-w-3xl px-4 py-8">
         <Link
-          href="/business/subscription"
+          href="/business/features"
           className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Subscription
+          Back to Features
         </Link>
 
         <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-700">
@@ -340,11 +340,11 @@ export default function CheckoutPage() {
     return (
       <div className="mx-auto max-w-3xl px-4 py-8">
         <Link
-          href="/business/subscription"
+          href="/business/features"
           className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Subscription
+          Back to Features
         </Link>
 
         <div className="rounded-2xl border bg-card p-6">
@@ -377,11 +377,11 @@ export default function CheckoutPage() {
     <div className="mx-auto max-w-4xl px-4 py-6">
       {/* BACK */}
       <Link
-        href="/business/subscription"
+        href="/business/features"
         className="mb-6 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Subscription
+        Back to Features
       </Link>
 
       {/* HEADER */}

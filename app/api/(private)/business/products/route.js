@@ -2,9 +2,10 @@ import crypto from "crypto";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
 
-import { json } from "@/api/_lib/helpers";
+import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { validateOutletForWrite } from "@/lib/outlets";
+import { getImageLimit, getProductLimit } from "@/lib/plan-limits";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
@@ -141,6 +142,49 @@ export async function POST(request) {
 
     const outletId = outletCheck.outlet ? outletCheck.outlet.id : null;
 
+    /*
+     * Plan limits (server-authoritative): the free plan caps the number
+     * of products and the images per product. The business page blocks
+     * these client-side and deep-links to the Features page on
+     * PRODUCT_LIMIT_REACHED — this is the same boundary enforced here so
+     * API calls cannot punch through it. Existing data (e.g. from a
+     * downgrade) is never removed; only new additions are checked.
+     */
+    const images = Array.isArray(body.images) ? body.images : [];
+
+    const [productCount, productLimit, imageLimit] = await Promise.all([
+      db
+        .query(
+          `
+            SELECT COUNT(*)::int AS count
+            FROM products
+            WHERE "tenantId" = $1
+          `,
+          [user.tenantId],
+        )
+        .then((r) => Number(r.rows[0]?.count || 0)),
+      getProductLimit(user.tenantId),
+      getImageLimit(user.tenantId),
+    ]);
+
+    if (productCount >= productLimit) {
+      return err(
+        `Your plan allows up to ${productLimit} products. Enable the Storefront Pro feature to add more.`,
+        403,
+        "PRODUCT_LIMIT_REACHED",
+      );
+    }
+
+    if (images.length > imageLimit) {
+      return err(
+        `Your plan allows up to ${imageLimit} image${
+          imageLimit !== 1 ? "s" : ""
+        } per product. Enable the Storefront Pro feature to add more.`,
+        403,
+        "IMAGE_LIMIT_REACHED",
+      );
+    }
+
     const productId = crypto.randomUUID();
     const result = await db.query(
       `
@@ -188,7 +232,7 @@ export async function POST(request) {
         outletId,
         name,
         String(body.description || ""),
-        jsonValue(Array.isArray(body.images) ? body.images : []),
+        jsonValue(images),
         price,
         discountPrice,
         jsonValue(Array.isArray(body.badges) ? body.badges : []),

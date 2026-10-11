@@ -5,7 +5,10 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { supportsDelivery } from "@/lib/business-capabilities";
-import { getEffectiveTenantSubscription } from "@/lib/subscription";
+import {
+  getEffectiveTenantSubscription,
+  tenantHasStorefrontPro,
+} from "@/lib/subscription";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { normalizePhone } from "@/lib/phone";
@@ -249,11 +252,12 @@ export async function GET(request) {
       effectiveSubscription?.planSlug || "free",
     ).toLowerCase();
 
-    const isFreePlan = Boolean(
-      effectiveSubscription?.isFree ||
-        planSlug === "free" ||
-        Number(effectiveSubscription?.planPrice || 0) <= 0,
-    );
+    /*
+     * "Free" means "not Storefront Pro" — the same single predicate
+     * every paid-vs-free gate uses. Informational only on this page;
+     * the booking entitlement comes from getRecordAccess below.
+     */
+    const isFreePlan = !(await tenantHasStorefrontPro(user.tenantId));
 
     /*
      * Booking entitlement for the Orders & Appointments page.

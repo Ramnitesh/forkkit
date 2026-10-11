@@ -584,6 +584,9 @@ function WalletTab({ customer, slug }) {
   const [transactions, setTransactions] = useState([]);
   const [topups, setTopups] = useState([]);
   const [loading, setLoading] = useState(true);
+  /* False when the store hasn't enabled the customerWallet feature
+     (the route answers enabled:false) — mirrors the membership tab. */
+  const [enabled, setEnabled] = useState(true);
 
   const [showTopup, setShowTopup] = useState(false);
   const [topupAmount, setTopupAmount] = useState("");
@@ -603,6 +606,7 @@ function WalletTab({ customer, slug }) {
       const data = await res.json();
 
       if (res.ok) {
+        setEnabled(data.enabled !== false);
         setWallet(data.wallet);
         setTransactions(data.transactions || []);
         setTopups(data.topupRequests || []);
@@ -668,6 +672,17 @@ function WalletTab({ customer, slug }) {
       <div className="flex justify-center py-10">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
+    );
+  }
+
+  if (!enabled) {
+    return (
+      <Card className="p-8 text-center">
+        <Wallet className="mx-auto h-10 w-10 text-muted-foreground/40" />
+        <p className="mt-3 text-sm text-muted-foreground">
+          This store doesn&apos;t offer wallet.
+        </p>
+      </Card>
     );
   }
 

@@ -125,20 +125,53 @@ export default function FeaturesPage() {
   const [formError, setFormError] = useState("");
   const [upiQrCode, setUpiQrCode] = useState("");
 
+  /*
+   * Plan data from the same subscription API the old standalone
+   * /business/subscription page used. The Storefront Pro base plan is
+   * shown as the first card in the grid below — one page for the plan
+   * and the add-on modules, so nothing else has to be found under a
+   * separate menu entry.
+   */
+  const [planData, setPlanData] = useState(null); // current subscription
+  const [planList, setPlanList] = useState([]); // all plans (chooser)
+  const [pendingPlanPayment, setPendingPlanPayment] = useState(null);
+  const [showPlanChooser, setShowPlanChooser] = useState(false);
+  /* Storefront Pro — paid base plan as a feature, per-tenant server-side. */
+  const [isStorefrontPro, setIsStorefrontPro] = useState(false);
+
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
 
     try {
-      const res = await fetch("/api/business/subscription?action=features", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const [featuresRes, overviewRes] = await Promise.all([
+        fetch("/api/business/subscription?action=features", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch("/api/business/subscription?action=overview", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
 
-      const payload = await res.json();
+      const payload = await featuresRes.json();
 
-      if (!res.ok) throw new Error(payload.error || "Failed to load");
+      if (!featuresRes.ok) throw new Error(payload.error || "Failed to load");
 
       setFeatures(payload.features || []);
       setPendingRequest(payload.pendingRequest || null);
+
+      /*
+       * The plan overview is auxiliary to the module catalog: if it fails,
+       * the page still works fine — the Storefront Pro card just falls back
+       * to its neutral "no active plan" state.
+       */
+      if (overviewRes.ok) {
+        const planPayload = await overviewRes.json();
+
+        setPlanData(planPayload.subscription || null);
+        setPlanList(planPayload.plans || []);
+        setPendingPlanPayment(planPayload.pendingPayment || null);
+        setIsStorefrontPro(planPayload.storefrontPro === true);
+      }
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -418,6 +451,53 @@ export default function FeaturesPage() {
 
   const activeCount = features.filter((f) => f.state === "active").length;
 
+  /*
+   * STOREFRONT PRO — the base plan, rendered as the first card in the grid.
+   *
+   * The server's overview returns the current active subscription row (or
+   * null when there is none — a lapsed tenant), every plan for the chooser,
+   * any plan payment still awaiting confirmation, and the derived
+   * `storefrontPro` entitlement that decides the card's free-vs-paid state
+   * (it follows the EFFECTIVE plan, so a lapsed paid subscription already
+   * reads as free here).
+   */
+  const planPrice = Number(planData?.planPrice || 0);
+  const planIsFree = !isStorefrontPro;
+
+  /*
+   * Storefront Pro is a PAID plan — the card must never show the free
+   * plan's ₹0 / "lifetime" as if it were Storefront Pro's price. When
+   * the tenant is on Starter (or lapsed) the card advertises the
+   * entry-priced paid plan instead: "from ₹x,xxx / year".
+   */
+  const minPaidPrice = planList.reduce((min, plan) => {
+    const price = Number(plan.price || 0);
+    const isFreeRow = String(plan.slug || "").toLowerCase() === "free";
+    if (isFreeRow || price <= 0) return min;
+    return min === 0 || price < min ? price : min;
+  }, 0);
+  const planIsActive = isStorefrontPro;
+
+  /*
+   * The card state follows the Storefront Pro entitlement — a real
+   * feature row kept in step with the paid base plan, exactly like the
+   * marketplace features below (a tenant can turn it off and pay to
+   * reactivate; a lapsed plan reads as "Not active"). A payment still
+   * awaiting approval wins while it is in flight.
+   */
+  const planState = pendingPlanPayment
+    ? "pending"
+    : planIsActive
+      ? "active"
+      : "off";
+
+  /* Whether this tenant has had a paid plan before (the raw subscription
+   * row stays present after a lapse) — decides between "Reactivate" and
+   * "Enable Storefront Pro" in the off state. */
+  const previouslyPaid = Boolean(
+    planData && String(planData.planSlug || "").toLowerCase() !== "free",
+  );
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       {/* Header */}
@@ -427,18 +507,12 @@ export default function FeaturesPage() {
           <h1 className="text-2xl font-bold">Features</h1>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Add-on modules you pay for on top of your plan — Customer Login,
-          Wallet, Membership, Inventory, Multi-Outlet and more. Pay once for
-          the year and they appear in your menu as soon as we confirm the
-          payment. Turn things off anytime; your data is always kept. Your
-          base plan (Free/Starter/Business) is managed separately under{" "}
-          <Link
-            href="/business/subscription"
-            className="font-medium text-orange-600 underline underline-offset-2"
-          >
-            Subscription
-          </Link>
-          .
+          Everything billing lives here on one page — your Storefront Pro
+          base plan is the first card below, and the add-on modules you pay
+          for on top of it (Customer Login, Wallet, Membership, Inventory,
+          Multi-Outlet and more) follow it. Modules activate as soon as we
+          confirm the payment; turn anything off anytime and your data is
+          always kept.
         </p>
         {activeCount > 0 && (
           <p className="mt-2 text-xs font-medium text-muted-foreground">
@@ -492,6 +566,259 @@ export default function FeaturesPage() {
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {/* =====================================================
+                STOREFRONT PRO — the base plan.
+
+                The business's storefront plan, presented as the first
+                "feature" so the whole bill — base plan + add-on modules —
+                reads on one page. It matches the module cards in shape,
+                but its actions lead to the plan chooser (and from there
+                to the checkout page), never into the module cart below.
+            ===================================================== */}
+            <Card
+              className={`flex flex-col p-5 transition ${
+                planState === "active"
+                  ? "border-green-300 bg-green-50/40"
+                  : planState === "pending"
+                    ? "border-amber-300 bg-amber-50/30"
+                    : "border-slate-200"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                    planState === "active"
+                      ? "bg-green-100 text-green-700"
+                      : planState === "pending"
+                        ? "bg-amber-100 text-amber-700"
+                        : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  <Crown className="h-5 w-5" />
+                </div>
+
+                <div className="text-right">
+                  <p className="text-lg font-extrabold">
+                    {isStorefrontPro
+                      ? inr(planPrice)
+                      : minPaidPrice > 0
+                        ? `from ${inr(minPaidPrice)}`
+                        : "Paid"}
+                  </p>
+                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {minPaidPrice > 0 || isStorefrontPro ? "per year" : ""}
+                  </p>
+                </div>
+              </div>
+
+              <h3 className="mt-3 flex flex-wrap items-center gap-2 font-bold">
+                Storefront Pro
+                {planState === "active" && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
+                    <Check className="h-3 w-3" />
+                    Activated
+                  </span>
+                )}
+                {planState === "pending" && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                    <Clock3 className="h-3 w-3" />
+                    Awaiting approval
+                  </span>
+                )}
+                {planState === "off" && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                    Not active
+                  </span>
+                )}
+              </h3>
+
+              <p className="mt-1 flex-1 text-xs text-muted-foreground">
+                {planIsActive
+                  ? `Your base storefront plan — ${planData?.planName || "Starter"}. It covers what Indocia costs to run your store; the modules below extend it.`
+                  : "Your base storefront plan — what Indocia costs to run your store. Pick a plan below to switch it on."}
+              </p>
+
+              {showPlanChooser ? (
+                <div className="mt-3 space-y-1.5 rounded-xl border bg-white p-3 text-xs">
+                  {planIsActive && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Plan</span>
+                        <span className="font-semibold">
+                          {planData?.planName || "Starter"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">
+                          Renews / expires
+                        </span>
+                        <span className="font-semibold">
+                          {formatDate(planData?.expiresAt) || "Lifetime"}
+                        </span>
+                      </div>
+
+                      {Number(planData?.amount || 0) > 0 && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground">
+                            Last payment
+                          </span>
+                          <span className="font-semibold">
+                            {inr(planData.amount)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {pendingPlanPayment && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">UTR</span>
+                      <span className="max-w-[140px] truncate font-mono text-[10px]">
+                        {pendingPlanPayment.upiTransactionId || "—"}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="pt-1.5">
+                    <p className="mb-1.5 text-[11px] font-semibold text-muted-foreground">
+                      Choose your plan
+                    </p>
+
+                    <div className="space-y-1.5">
+                      {planList.length === 0 ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          Plans are currently unavailable.
+                        </p>
+                      ) : (
+                        planList.map((plan) => {
+                          const isCurrent =
+                            String(plan.id) === String(planData?.planId);
+                          const isFreePlan =
+                            String(plan.slug || "").toLowerCase() === "free";
+
+                          return (
+                            <div
+                              key={plan.id}
+                              className={`flex items-center justify-between gap-2 rounded-lg border p-2 ${
+                                isCurrent ? "border-green-300 bg-green-50" : ""
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold">
+                                  {plan.name}
+                                </p>
+                                <p className="text-[10px] text-muted-foreground">
+                                  {isFreePlan
+                                    ? "Free · lifetime"
+                                    : `₹${Number(plan.price || 0).toLocaleString("en-IN")} / ${Number(plan.durationDays || 365)} days`}
+                                </p>
+                              </div>
+
+                              {isCurrent ? (
+                                isFreePlan || planIsActive ? (
+                                  <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
+                                    Current
+                                  </span>
+                                ) : (
+                                  <Link
+                                    href={`/business/subscription/checkout?plan=${encodeURIComponent(plan.id)}`}
+                                  >
+                                    <Button size="sm" variant="outline">
+                                      Reactivate
+                                    </Button>
+                                  </Link>
+                                )
+                              ) : (
+                                <Link
+                                  href={`/business/subscription/checkout?plan=${encodeURIComponent(plan.id)}`}
+                                >
+                                  <Button size="sm" variant="outline">
+                                    Choose
+                                  </Button>
+                                </Link>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {!planIsFree && planData?.planId && (
+                      <Link
+                        href={`/business/subscription/checkout?plan=${encodeURIComponent(planData.planId)}`}
+                        className="mt-2 block text-center text-[11px] font-medium text-orange-600 underline underline-offset-2"
+                      >
+                        Renew {planData?.planName || "your plan"} for another
+                        year →
+                      </Link>
+                    )}
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setShowPlanChooser(false)}
+                  >
+                    Close
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-3 flex items-center gap-2">
+                  {planState === "pending" ? (
+                    <span className="flex-1 text-[11px] text-amber-700">
+                      Payment submitted — nothing more to do
+                    </span>
+                  ) : (
+                    <>
+                      <span className="flex-1 text-[11px] text-muted-foreground">
+                        {planState === "active"
+                          ? `Active · renews ${formatDate(planData?.expiresAt) || "—"}`
+                          : "Enable Storefront Pro to lift the free limits — your data is kept."}
+                      </span>
+
+                      {planState === "active" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600 hover:bg-red-50"
+                          disabled={busyKey === "storefrontPro"}
+                          onClick={() =>
+                            deactivate({
+                              key: "storefrontPro",
+                              label: "Storefront Pro",
+                            })
+                          }
+                        >
+                          <X className="mr-1 h-3.5 w-3.5" />
+                          Turn off
+                        </Button>
+                      )}
+
+                      <Button
+                        size="sm"
+                        variant={
+                          planState === "active" ? "outline" : "default"
+                        }
+                        className={
+                          planState === "active"
+                            ? ""
+                            : "bg-gradient-to-r from-orange-500 to-rose-500"
+                        }
+                        onClick={() => setShowPlanChooser(true)}
+                      >
+                        {planState === "off"
+                          ? previouslyPaid
+                            ? "Reactivate"
+                            : "Enable Storefront Pro"
+                          : "Manage"}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </Card>
+
             {features.map((feature) => {
               const Icon = ICONS[feature.icon] || Sparkles;
 

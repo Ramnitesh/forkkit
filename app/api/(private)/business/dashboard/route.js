@@ -4,6 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
 import { tenantHasFeature } from "@/lib/features";
+import { tenantHasStorefrontPro } from "@/lib/subscription";
 
 /** Only "completed" orders/bookings count towards revenue figures. */
 const REVENUE_STATUSES = ["completed"];
@@ -237,6 +238,13 @@ export async function GET(request) {
     --------------------------------------------------------- */
     const subscriptionRow = subscriptionRows.rows[0] || null;
 
+    /*
+     * Storefront Pro is derived from the EFFECTIVE subscription (a
+     * lapsed paid plan downgrades to free), not the raw joined row, so
+     * it cannot disagree with the limits/template gates.
+     */
+    const storefrontPro = await tenantHasStorefrontPro(user.tenantId);
+
     let subscription = {
       planName: "Starter",
       planSlug: "free",
@@ -247,6 +255,7 @@ export async function GET(request) {
       autoRenew: false,
       isFree: true,
       isExpired: false,
+      storefrontPro,
     };
 
     if (subscriptionRow) {
@@ -265,8 +274,10 @@ export async function GET(request) {
         startedAt: subscriptionRow.startedAt || null,
         expiresAt,
         autoRenew: Boolean(subscriptionRow.autoRenew),
-        isFree: Number(subscriptionRow.planPrice || 0) <= 0,
+        /* isFree is kept for compat; read storefrontPro for gating. */
+        isFree: !storefrontPro,
         isExpired: Boolean(expired),
+        storefrontPro,
       };
     }
 

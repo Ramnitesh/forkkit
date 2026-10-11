@@ -5,6 +5,7 @@ import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
 import { getEffectivePermissions } from "@/lib/permissions";
 import { getTenantPlanSlug } from "@/lib/wallet";
+import { tenantHasStorefrontPro } from "@/lib/subscription";
 import { getActiveFeatures } from "@/lib/features";
 
 /** GET /api/business/me — authenticated user + business profile. */
@@ -48,19 +49,25 @@ export async function GET(request) {
     /*
      * Authoritative feature set for nav gating: resolved from the
      * tenant's feature activations (Features marketplace). planSlug is
-     * kept only for legacy billing display.
+     * kept only for legacy billing display. `storefrontPro` is the
+     * derived paid-base-plan entitlement (lib/subscription.js) — the
+     * single value every paid-vs-free client check reads.
      */
     const planSlug = await getTenantPlanSlug(loggedInUser.tenantId);
 
     const enabledModules = await getActiveFeatures(loggedInUser.tenantId);
+
+    const storefrontPro = await tenantHasStorefrontPro(
+      loggedInUser.tenantId,
+    );
 
     return json({
       user: {
         ...loggedInUser,
         permissions: effectivePermissions,
       },
-      business: { ...tenant, planSlug, enabledModules },
-      tenant: { ...tenant, planSlug, enabledModules },
+      business: { ...tenant, planSlug, storefrontPro, enabledModules },
+      tenant: { ...tenant, planSlug, storefrontPro, enabledModules },
     });
   } catch (error) {
     console.error("Business profile error:", error);

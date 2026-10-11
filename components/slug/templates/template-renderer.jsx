@@ -32,27 +32,36 @@ export default function TemplateRenderer({
     );
   }
 
-  const planName = String(data.tenant?.planName).toLowerCase();
+  /*
+   * The storefront layout follows Storefront Pro — the paid base plan.
+   * Paid tenants (Business, Growth — anything with an active, priced
+   * plan) get the full Business template, Free and lapsed tenants get
+   * Classic.
+   *
+   * `storefrontPro` is computed server-side (app/api/_lib/tenant.js)
+   * from the subscription's active+priced+unexpired state, so renaming
+   * plans or adding a new paid tier can never silently drop a paying
+   * tenant to the free template.
+   */
+  const isStorefrontPro = data.tenant?.storefrontPro === true;
 
-  switch (planName) {
-    case "business":
-      return (
-        <BusinessTemplate
-          data={data}
-          slug={slug}
-          storefrontMode={storefrontMode}
-          {...props}
-        />
-      );
-
-    default:
-      return (
-        <ClassicTemplate
-          data={data}
-          slug={slug}
-          storefrontMode={storefrontMode}
-          {...props}
-        />
-      );
+  if (isStorefrontPro) {
+    return (
+      <BusinessTemplate
+        data={data}
+        slug={slug}
+        storefrontMode={storefrontMode}
+        {...props}
+      />
+    );
   }
+
+  return (
+    <ClassicTemplate
+      data={data}
+      slug={slug}
+      storefrontMode={storefrontMode}
+      {...props}
+    />
+  );
 }

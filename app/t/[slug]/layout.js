@@ -329,7 +329,7 @@ export async function generateMetadata({ params }) {
 
     const seoDescription = tenant.seoDesc?.trim() || tagline;
 
-    const isPaidPlan = tenant.isPaidPlan === true;
+    const isStorefrontPro = tenant.storefrontPro === true;
 
     const hostname = host.split(":")[0].toLowerCase();
 
@@ -344,7 +344,7 @@ export async function generateMetadata({ params }) {
 
     const title =
       seoTitle ||
-      (isPaidPlan
+      (isStorefrontPro
         ? `${businessName} - ${tagline}`
         : `${businessName} - Indocia`);
 

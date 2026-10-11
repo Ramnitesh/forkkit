@@ -1,7 +1,7 @@
 import { v4 as uuid } from "uuid";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getLoyaltySettings } from "@/lib/wallet";
+import { getLoyaltySettings, getTenantEnabledModules } from "@/lib/wallet";
 import { getHeldReferredBonus } from "@/lib/referrals";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -12,6 +12,12 @@ import { requireCustomer } from "@/api/_lib/customer-auth";
  *
  * Wallet summary + transaction ledger + recent top-up requests for the
  * logged-in storefront customer.
+ *
+ * The wallet is a feature the store pays for (customerWallet). When it is
+ * not active the route answers `enabled: false` with empty data — the same
+ * shape the membership route uses — so the storefront can render "This
+ * store doesn't offer wallet" instead of a zero-balance UI that asks for
+ * top-ups nobody can approve.
  */
 export async function GET(request) {
   const { customer, error } = await requireCustomer(request);
@@ -19,6 +25,17 @@ export async function GET(request) {
   if (error) return error;
 
   try {
+    const modules = await getTenantEnabledModules(customer.tenantId);
+
+    if (!modules.includes("customerWallet")) {
+      return json({
+        enabled: false,
+        wallet: null,
+        transactions: [],
+        topupRequests: [],
+      });
+    }
+
     await ensureSchema();
 
     const db = getDb();
@@ -111,6 +128,16 @@ export async function POST(request) {
   const { customer, error } = await requireCustomer(request);
 
   if (error) return error;
+
+  const modules = await getTenantEnabledModules(customer.tenantId);
+
+  if (!modules.includes("customerWallet")) {
+    return err(
+      "This store does not offer wallet top-ups.",
+      403,
+      "wallet_disabled",
+    );
+  }
 
   try {
     await ensureSchema();

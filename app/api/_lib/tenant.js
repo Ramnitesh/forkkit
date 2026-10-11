@@ -43,6 +43,14 @@ export async function getTenantById(db, tenantId) {
  * Public storefront payload for `/api/tenant/:slug` — the tenant row plus its
  * current plan name (falls back to "Starter").
  *
+ * `storefrontPro` is the public mirror of lib/subscription.js →
+ * tenantHasStorefrontPro: true when the Storefront Pro feature row is
+ * active (paid base plan), with a legacy fallback to the effective
+ * subscription for tenants who paid before the feature existed. The
+ * storefront uses it to pick the paid template and the SEO title; it is
+ * computed in SQL here so the public path stays a single cheap query
+ * with no module imports.
+ *
  * Also returns `status` / `suspensionReason` so callers can tell "no such
  * store" (404) apart from "suspended by the platform" (403) — see
  * lib/tenant-access.js.
@@ -86,7 +94,22 @@ export async function getPublicTenantBySlug(db, slug) {
         ELSE 'Starter'
       END AS "planName",
 
+      /*
+       * Storefront Pro mirrors lib/subscription.js → tenantHasStorefrontPro:
+       * once a feature row exists it is the live entitlement (a tenant can
+       * turn the base plan off and an admin can revoke it — both read as
+       * not-Pro here even while the paid subscription row stays on record).
+       * Tenants with no row yet fall back to the paid-subscription check so
+       * nothing flips off mid-migration.
+       */
       CASE
+        WHEN fa.id IS NOT NULL THEN (
+          fa.status = 'active'
+          AND (
+            fa."expiresAt" IS NULL
+            OR fa."expiresAt"::timestamptz > NOW()
+          )
+        )
         WHEN s.status = 'active'
           AND sp.active = TRUE
           AND (
@@ -96,7 +119,7 @@ export async function getPublicTenantBySlug(db, slug) {
           AND COALESCE(sp.price, 0) > 0
         THEN TRUE
         ELSE FALSE
-      END AS "isPaidPlan"
+      END AS "storefrontPro"
 
     FROM tenants t
 
@@ -111,6 +134,17 @@ export async function getPublicTenantBySlug(db, slug) {
 
     LEFT JOIN subscription_plans sp
       ON sp.id = s."planId"
+
+    LEFT JOIN LATERAL (
+      SELECT
+        fa.id,
+        fa.status,
+        fa."expiresAt"
+      FROM feature_activations fa
+      WHERE fa."tenantId" = t.id
+        AND fa."featureKey" = 'storefrontPro'
+      LIMIT 1
+    ) fa ON TRUE
 
     WHERE t.slug = $1
   `,

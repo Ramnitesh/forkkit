@@ -120,6 +120,17 @@ function getPlanSlug(tenant) {
 ========================================================= */
 
 function isFreePlan(tenant) {
+  /*
+   * Paid-vs-free is decided server-side and delivered as the derived
+   * `storefrontPro` entitlement (the subscription overview's top-level
+   * flag). A real boolean in the payload wins over slug sniffing; the
+   * old slug/price sniffing stays only as a fallback for stale cached
+   * tenants that don't carry the flag yet.
+   */
+  if (tenant && typeof tenant.storefrontPro === "boolean") {
+    return !tenant.storefrontPro;
+  }
+
   const planSlug = getPlanSlug(tenant);
 
   if (planSlug) {
@@ -403,6 +414,13 @@ function ProductsInner() {
         const normalizedTenant = {
           ...tenant,
 
+          /*
+           * The overview answers the derived Storefront Pro entitlement;
+           * it may be undefined on a stale response, in which case
+           * isFreePlan falls back to slug/price sniffing.
+           */
+          storefrontPro: subscriptionData.storefrontPro,
+
           subscription,
 
           subscriptionPlan: subscription
@@ -577,12 +595,12 @@ function ProductsInner() {
 
     if (items.length >= FREE_PRODUCT_LIMIT) {
       toast.error(
-        `Free plan allows up to ${FREE_PRODUCT_LIMIT} ${labels.items.toLowerCase()}.`,
+        `The free plan allows up to ${FREE_PRODUCT_LIMIT} ${labels.items.toLowerCase()}.`,
       );
 
-      toast.info("Upgrade your plan to add more.");
+      toast.info("Enable the Storefront Pro feature to add more.");
 
-      router.push("/business/subscription");
+      router.push("/business/features");
 
       return false;
     }
@@ -747,7 +765,7 @@ function ProductsInner() {
       );
 
       if (freePlan) {
-        toast.info("Upgrade your plan to add more images per item.");
+        toast.info("Enable the Storefront Pro feature to add more images per item.");
       }
 
       return;
@@ -1116,6 +1134,26 @@ function ProductsInner() {
       const d = await res.json();
 
       if (!res.ok) {
+        /*
+         * Plan/product/image limits are enforced server-side too; surface
+         * them with the same deep-link the category limit uses instead of
+         * a generic failure toast.
+         */
+        if (
+          res.status === 403 &&
+          (d?.code === "PRODUCT_LIMIT_REACHED" ||
+            d?.code === "IMAGE_LIMIT_REACHED")
+        ) {
+          toast.error(
+            d?.error ||
+              "Plan limit reached. Enable the Storefront Pro feature to add more.",
+          );
+
+          router.push("/business/features");
+
+          return;
+        }
+
         throw new Error(
           d.error || `Failed to save ${labels.item.toLowerCase()}`,
         );
@@ -1487,11 +1525,11 @@ function ProductsInner() {
 
               <div>
                 <p className="font-semibold text-orange-950">
-                  Free plan limit reached
+                  Storefront Pro not enabled
                 </p>
 
                 <p className="mt-1 text-sm text-orange-800">
-                  Free plan allows up to{" "}
+                  The free plan allows up to{" "}
                   <strong>
                     {items.length}/{FREE_PRODUCT_LIMIT}
                   </strong>{" "}
@@ -1500,17 +1538,17 @@ function ProductsInner() {
                 </p>
 
                 <p className="mt-1 text-xs text-orange-700">
-                  Upgrade your plan to add more {labels.items.toLowerCase()} and
-                  images.
+                  Enable the Storefront Pro feature to add more{" "}
+                  {labels.items.toLowerCase()} and images.
                 </p>
               </div>
             </div>
 
             <Button
-              onClick={() => router.push("/business/subscription")}
+              onClick={() => router.push("/business/features")}
               className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
             >
-              Upgrade plan
+              Enable Storefront Pro
               <ArrowUpRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

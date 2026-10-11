@@ -256,7 +256,8 @@ export default function BusinessCategories() {
         limitDescription:
           "You have used all 3 service categories included with your Free plan.",
 
-        limitUpgrade: "Upgrade your plan to create more service categories.",
+        limitUpgrade:
+          "Enable the Storefront Pro feature to create more service categories.",
       }
     : {
         pageTitle: "Categories",
@@ -335,7 +336,8 @@ export default function BusinessCategories() {
         limitDescription:
           "You have used all 3 categories included with your Free plan.",
 
-        limitUpgrade: "Upgrade your plan to create more categories.",
+        limitUpgrade:
+          "Enable the Storefront Pro feature to create more categories.",
       };
 
   /* =========================================================
@@ -410,9 +412,15 @@ export default function BusinessCategories() {
 
       setTenant(detectedTenant);
 
-      setSubscription(
-        subscriptionData?.subscription || subscriptionData || null,
-      );
+      /*
+       * Storefront Pro is the overview's top-level derived flag — merge
+       * it onto the subscription object so the free-vs-paid limit checks
+       * below read one value (`subscription.storefrontPro`).
+       */
+      setSubscription({
+        ...(subscriptionData?.subscription || subscriptionData || null),
+        storefrontPro: subscriptionData?.storefrontPro,
+      });
     } catch (error) {
       console.error("Failed to load categories:", error);
 
@@ -430,14 +438,12 @@ export default function BusinessCategories() {
      SUBSCRIPTION / LIMIT
   ========================================================= */
 
-  const planPrice = Number(
-    subscription?.planPrice ??
-      subscription?.price ??
-      subscription?.plan?.price ??
-      0,
-  );
-
-  const isFreePlan = planPrice === 0;
+  /*
+   * Paid-vs-free comes from the server-derived Storefront Pro flag
+   * (the overview's top-level entitlement); the legacy price sniffing
+   * is gone.
+   */
+  const isFreePlan = !(subscription?.storefrontPro === true);
 
   const hasReachedCategoryLimit =
     isFreePlan && cats.length >= FREE_CATEGORY_LIMIT;
@@ -452,7 +458,7 @@ export default function BusinessCategories() {
         description: `${labels.limitDescription} ` + labels.limitUpgrade,
       });
 
-      router.push("/business/subscription");
+      router.push("/business/features");
 
       return;
     }
@@ -528,7 +534,7 @@ export default function BusinessCategories() {
 
       setOpen(false);
 
-      router.push("/business/subscription");
+      router.push("/business/features");
 
       return;
     }
@@ -625,7 +631,7 @@ export default function BusinessCategories() {
 
           setOpen(false);
 
-          router.push("/business/subscription");
+          router.push("/business/features");
 
           return;
         }
@@ -938,10 +944,10 @@ export default function BusinessCategories() {
             </div>
 
             <Button
-              onClick={() => router.push("/business/subscription")}
+              onClick={() => router.push("/business/features")}
               className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
             >
-              Upgrade plan
+              Enable Storefront Pro
               <ArrowUpRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

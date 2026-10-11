@@ -4,6 +4,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
 import { requireAuth, requirePermission } from "@/api/_lib/auth";
+import { FREE_CATEGORY_LIMIT, isFreeTenant } from "@/lib/plan-limits";
 
 /** GET/POST /api/business/categories */
 export async function GET(request) {
@@ -63,6 +64,32 @@ export async function POST(request) {
 
   if (!name) {
     return err("Missing category name", 400);
+  }
+
+  /*
+   * Plan limit (server-authoritative): the free plan allows a fixed set
+   * of categories. The business page blocks this client-side too and
+   * deep-links to the Features page on CATEGORY_LIMIT_REACHED — this is
+   * the same boundary enforced here so API calls can't punch through it.
+   */
+  const { rows: countRows } = await db.query(
+    `
+      SELECT COUNT(*)::int AS count
+      FROM categories
+      WHERE "tenantId" = $1
+    `,
+    [user.tenantId],
+  );
+
+  if (
+    (await isFreeTenant(user.tenantId)) &&
+    Number(countRows[0]?.count || 0) >= FREE_CATEGORY_LIMIT
+  ) {
+    return err(
+      `The free plan allows up to ${FREE_CATEGORY_LIMIT} categories. Enable the Storefront Pro feature to add more.`,
+      403,
+      "CATEGORY_LIMIT_REACHED",
+    );
   }
 
   const { customVariants, customAddons, customFlags } =

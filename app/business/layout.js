@@ -425,16 +425,10 @@ export default function BusinessLayout({ children }) {
             </NavItem>
           )}
           {/*
-            * Subscription (the storefront plan) and Features (paid add-on
-            * modules) are two different billings, so they get separate menu
-            * entries. Subscription sits above Features so the reading order
-            * is "your plan first, then the extras you can buy on top".
+            * One entry for all billing: the Storefront Pro base plan is
+            * shown as the first card on the Features page, alongside the
+            * paid add-on modules — no separate Subscription menu anymore.
             */}
-          {["owner", "manager", "super_admin"].includes(user?.role) && (
-            <NavItem href="/business/subscription" icon={Crown}>
-              Subscription
-            </NavItem>
-          )}
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <NavItem href="/business/features" icon={Sparkles}>
               Features

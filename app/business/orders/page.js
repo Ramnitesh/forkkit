@@ -767,7 +767,7 @@ function BookingsUpgradeCard({ access }) {
         "manage features" route here would dead-end: the feature is not
         in the catalog to activate.
       */}
-      <Link href="/business/subscription">
+      <Link href="/business/features">
         <Button
           size="sm"
           className="mt-4 h-8 bg-gradient-to-r from-orange-500 to-rose-500"

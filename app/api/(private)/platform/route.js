@@ -30,7 +30,12 @@ import {
   approveFeatureRequest,
   rejectFeatureRequest,
 } from "@/lib/feature-payments";
-import { BASE_FEATURE_KEY } from "@/lib/modules";
+import { BASE_FEATURE_KEY, STOREFRONT_PRO_KEY } from "@/lib/modules";
+import {
+  tenantHasStorefrontPro,
+  setStorefrontProActivation,
+  hasStorefrontProActivation,
+} from "@/lib/subscription";
 
 /* =========================================================
    HELPERS
@@ -468,6 +473,21 @@ async function changeTenantSubscription(tenantId, planId) {
     [subscriptionId, tenantId],
   );
 
+  /*
+   * Keep the Storefront Pro feature row in step with the plan: a paid
+   * plan activates the base-plan feature (so the tenant can turn it off
+   * any time), a free plan / downgrade deactivates it when a row
+   * already exists.
+   */
+  if (Number(plan.price) > 0) {
+    await setStorefrontProActivation(tenantId, {
+      status: "active",
+      amount: Number(plan.price),
+    });
+  } else if (await hasStorefrontProActivation(tenantId)) {
+    await setStorefrontProActivation(tenantId, { status: "deactivated" });
+  }
+
   return getTenantSubscription(tenantId);
 }
 
@@ -725,6 +745,23 @@ export async function GET(request) {
 
       const catalog = await getPlatformFeatureCatalog();
 
+      /*
+       * Storefront Pro's card price lives on the plans, not the catalog:
+       * it is billed through subscription_plans, so the cheapest paid
+       * plan is its advertised "from" price (the static catalog anchor
+       * only applies when no paid plan exists).
+       */
+      const { rows: priceRows } = await db.query(
+        `
+          SELECT MIN(price)::numeric AS "minPaidPrice"
+          FROM subscription_plans
+          WHERE active = TRUE
+            AND price > 0
+        `,
+      );
+
+      const minPaidPrice = Number(priceRows[0]?.minPaidPrice || 0);
+
       const { rows: activationRows } = await db.query(
         `
           SELECT
@@ -740,6 +777,35 @@ export async function GET(request) {
         activationRows.map((row) => [row.featureKey, row]),
       );
 
+      /*
+       * Tenants who paid before the Storefront Pro feature existed have
+       * no activation row yet — the plan promises them Pro, so materialize
+       * it here (the same lazy pattern getEffectiveTenantSubscription uses
+       * for free subscriptions). Future payment approvals and plan changes
+       * write the row themselves, so this only ever runs for legacy rows.
+       */
+      if (!byKey[STOREFRONT_PRO_KEY] && (await tenantHasStorefrontPro(tenantId))) {
+        await setStorefrontProActivation(tenantId, {
+          status: "active",
+          amount: minPaidPrice || 0,
+        });
+
+        const { rows: proRows } = await db.query(
+          `
+            SELECT
+              "featureKey", status, "startedAt", "expiresAt",
+              amount, "paymentType", "paymentRef", source, "adminNote"
+            FROM feature_activations
+            WHERE "tenantId" = $1
+              AND "featureKey" = $2
+            LIMIT 1
+          `,
+          [tenantId, STOREFRONT_PRO_KEY],
+        );
+
+        if (proRows[0]) byKey[STOREFRONT_PRO_KEY] = proRows[0];
+      }
+
       return json({
         tenant: tenantRows[0],
         features: catalog.map((feature) => {
@@ -747,6 +813,10 @@ export async function GET(request) {
 
           return {
             ...feature,
+            yearlyPrice:
+              feature.key === STOREFRONT_PRO_KEY && minPaidPrice > 0
+                ? minPaidPrice
+                : feature.yearlyPrice,
             state: activation
               ? activation.status === "active"
                 ? "active"
@@ -2154,6 +2224,26 @@ export async function PUT(request) {
         );
 
         /*
+         * Keep the Storefront Pro feature row in step: an approved paid
+         * plan activates the base-plan feature inside the same
+         * transaction, so "payment approved, subscription activated"
+         * and "Storefront Pro is on" are one atomic unit.
+         */
+        if (Number(paymentRequest.planPrice || 0) > 0) {
+          await setStorefrontProActivation(
+            paymentRequest.tenantId,
+            {
+              status: "active",
+              amount: Number(
+                paymentRequest.amount || paymentRequest.planPrice || 0,
+              ),
+              paymentRef: paymentRequest.upiTransactionId || null,
+              client,
+            },
+          );
+        }
+
+        /*
          * Mark payment request approved.
          */
         const paymentResult = await client.query(
@@ -2407,6 +2497,18 @@ export async function PUT(request) {
     `,
         [subscriptionId, paymentRequest.tenantId],
       );
+
+      /*
+       * Keep the Storefront Pro feature row in step: an approved paid
+       * plan activates the base-plan feature alongside the subscription.
+       */
+      if (Number(paymentRequest.planPrice || 0) > 0) {
+        await setStorefrontProActivation(paymentRequest.tenantId, {
+          status: "active",
+          amount: requestAmount,
+          paymentRef: paymentRequest.upiTransactionId || null,
+        });
+      }
 
       /*
        * Mark payment request approved.

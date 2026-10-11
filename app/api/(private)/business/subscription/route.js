@@ -13,6 +13,11 @@ import {
   getTenantFeatureRequest,
   getPendingFeatureKeys,
 } from "@/lib/feature-payments";
+import {
+  deactivateStorefrontPro,
+  tenantHasStorefrontPro,
+} from "@/lib/subscription";
+import { STOREFRONT_PRO_KEY } from "@/lib/modules";
 
 /* =========================================================
    GET AUTHENTICATED BUSINESS USER
@@ -532,11 +537,20 @@ export async function GET(request) {
         ],
       );
 
+      /*
+       * Storefront Pro — the tenant's paid-base-plan entitlement,
+       * derived from the effective subscription (a lapsed paid plan
+       * downgrades to free). Every paid-vs-free client check reads
+       * this one value.
+       */
+      const storefrontPro = await tenantHasStorefrontPro(tenantId);
+
       return json({
         subscription,
         plans,
         pendingPayment,
         payments,
+        storefrontPro,
       });
     }
 
@@ -675,10 +689,19 @@ export async function POST(request) {
     }
 
     if (action === "deactivate-feature") {
-      const result = await deactivateFeature(
-        tenantId,
-        String(body.featureKey || ""),
-      );
+      const featureKey = String(body.featureKey || "");
+
+      /*
+       * Storefront Pro rides the paid base plan, so "turn off" goes
+       * through its own path: the entitlement row is materialised (or
+       * flipped) to deactivated and the tenant reads as free from then
+       * on, while the paid subscription stays on record for their
+       * payment history. Paying for a plan again reactivates it.
+       */
+      const result =
+        featureKey === STOREFRONT_PRO_KEY
+          ? await deactivateStorefrontPro(tenantId)
+          : await deactivateFeature(tenantId, featureKey);
 
       if (!result.ok) {
         return json({ error: result.error }, 400);

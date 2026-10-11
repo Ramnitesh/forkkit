@@ -3,6 +3,8 @@ import { v4 as uuid } from "uuid";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
 import { supportsBookings } from "@/lib/business-capabilities";
+import { planIncludesBookings } from "@/lib/record-access";
+import { getEffectiveTenantSubscription } from "@/lib/subscription";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
@@ -73,6 +75,45 @@ export async function POST(request) {
 
   if (!supportsBookings(tenant.template)) {
     return err("This business does not accept online bookings", 403);
+  }
+
+  /* -------------------------------------------------------
+     PLAN GATE — bookings ship with the Growth plan
+
+     The orders page already locks booking-capable tenants out of
+     processing when their plan doesn't include bookings (with a
+     grandfathered exception for tenants holding booking records). This
+     is the matching storefront-side enforcement so a Free/Business
+     tenant's customers cannot place bookings nobody can process.
+     Grandfathering mirrors lib/record-access: a tenant that already
+     has booking records keeps taking new ones even after a downgrade.
+  ------------------------------------------------------- */
+
+  const effective = await getEffectiveTenantSubscription(tenant.id);
+
+  const planSlug = String(effective?.planSlug || "free").toLowerCase();
+
+  if (!planIncludesBookings(planSlug)) {
+    const { rows: bookingCountRows } = await db.query(
+      `
+        SELECT COUNT(*)::int AS count
+        FROM orders
+        WHERE "tenantId" = $1
+          AND LOWER(COALESCE(mode, '')) IN
+              ('booking', 'appointment', 'reservation')
+      `,
+      [tenant.id],
+    );
+
+    const hasExistingBookings = Number(bookingCountRows[0]?.count || 0) > 0;
+
+    if (!hasExistingBookings) {
+      return err(
+        "Bookings are included in the Growth plan. Upgrade to start taking reservations.",
+        403,
+        "plan_required",
+      );
+    }
   }
 
   if (!tenant.whatsappNumber) {

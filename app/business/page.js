@@ -160,7 +160,9 @@ export default function BusinessDashboard() {
   const plan = subscription || {};
 
   const planIsExpired = Boolean(plan.isExpired);
-  const planIsFree = Boolean(plan.isFree || plan.planSlug === "free");
+
+  /* Paid-vs-free comes from the single derived `storefrontPro` flag. */
+  const planIsFree = !(plan.storefrontPro === true);
 
   const revenueByPeriod = (period) =>
     typeof stats.revenue === "object" && stats.revenue !== null
@@ -322,7 +324,7 @@ ${storefrontUrl}
             </Button>
           </Link>
 
-          <Link href="/business/subscription">
+          <Link href="/business/features">
             {planIsExpired ? (
               <Button className="bg-gradient-to-r from-red-500 to-orange-500">
                 <RotateCcw className="mr-2 h-4 w-4" />
@@ -331,7 +333,7 @@ ${storefrontUrl}
             ) : planIsFree ? (
               <Button className="bg-gradient-to-r from-orange-500 to-rose-500">
                 <Crown className="mr-2 h-4 w-4" />
-                Upgrade Plan
+                Enable Storefront Pro
               </Button>
             ) : (
               <Button variant="outline">
@@ -376,14 +378,14 @@ ${storefrontUrl}
               </p>
 
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link href="/business/subscription">
+                <Link href="/business/features">
                   <Button size="sm" className="bg-red-600 hover:bg-red-700">
                     <RotateCcw className="mr-2 h-4 w-4" />
                     Renew Plan
                   </Button>
                 </Link>
 
-                <Link href="/business/subscription">
+                <Link href="/business/features">
                   <Button size="sm" variant="outline">
                     View plans
                   </Button>
