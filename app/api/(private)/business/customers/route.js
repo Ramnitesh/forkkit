@@ -51,6 +51,7 @@ export async function GET(request) {
           c."isActive",
           c."createdAt",
           c."lastSeenAt",
+          c."lastLoginAt",
           mp.name AS "membershipName",
           cm."expiresAt" AS "membershipExpiresAt",
           (
@@ -63,7 +64,17 @@ export async function GET(request) {
             SELECT MAX(o."createdAt")
             FROM orders o
             WHERE o."customerId" = c.id
-          ) AS "lastOrderAt"
+          ) AS "lastOrderAt",
+          (
+            SELECT COUNT(*)::int
+            FROM storefront_visits v
+            WHERE v."customerId" = c.id
+          ) AS "visitsCount",
+          (
+            SELECT MAX(v."createdAt")
+            FROM storefront_visits v
+            WHERE v."customerId" = c.id
+          ) AS "lastVisitAt"
         FROM customers c
         LEFT JOIN LATERAL (
           SELECT m."planId", m."expiresAt"

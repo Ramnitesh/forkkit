@@ -4,6 +4,7 @@ import { verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone } from "@/lib/phone";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { bindReferral } from "@/lib/referrals";
+import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 
 import { json, err } from "@/api/_lib/helpers";
 import { signCustomerToken } from "@/api/_lib/customer-auth";
@@ -53,8 +54,24 @@ export async function POST(request) {
 
     /*
      * Throws on invalid/expired OTP (handled by the shared helper).
+     *
+     * A thrown verification is the interesting failure — the visitor held
+     * a real session and got the code wrong or let it expire — so it is
+     * recorded as a failed login before the error propagates.
      */
-    await verifyLoginOtp(cleanPhone, code);
+    try {
+      await verifyLoginOtp(cleanPhone, code);
+    } catch (otpError) {
+      await logAuthEvent({
+        tenantId: tenant.id,
+        eventType: AUTH_EVENT_TYPES.login_failed,
+        phone: cleanPhone,
+        reason: otpError?.message || "Invalid OTP",
+        request,
+      });
+
+      throw otpError;
+    }
 
     /*
      * Find or create the customer for this tenant + phone.
@@ -143,6 +160,30 @@ export async function POST(request) {
     }
 
     const token = signCustomerToken(customer, tenant);
+
+    /*
+     * Successful login: record it for the Activity page and stamp the
+     * customer's own last-login / last-seen. lastSeenAt is also touched by
+     * orders, so lastLoginAt is the field that only ever means a login.
+     */
+    const now = new Date().toISOString();
+
+    await logAuthEvent({
+      tenantId: tenant.id,
+      eventType: AUTH_EVENT_TYPES.login_success,
+      customerId: customer.id,
+      phone: cleanPhone,
+      request,
+    });
+
+    await db.query(
+      `
+        UPDATE customers
+        SET "lastSeenAt" = $2, "lastLoginAt" = $2
+        WHERE id = $1
+      `,
+      [customer.id, now],
+    );
 
     return json({
       accessToken: token,

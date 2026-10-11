@@ -2,6 +2,7 @@ import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { normalizePhone } from "@/lib/phone";
 import { supabase, toE164 } from "@/lib/supabase";
+import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 
 import { json, err } from "@/api/_lib/helpers";
 import { logTrafficEvent } from "@/lib/platform-analytics";
@@ -57,14 +58,13 @@ export async function POST(request) {
       product: "indocia",
     });
 
-    logTrafficEvent({
-      tenantSlug,
+    /* "Tried to login": recorded once the OTP was actually sent, so the
+       Activity page shows attempts even when the visitor never verifies. */
+    await logAuthEvent({
       tenantId: tenantRows[0].id,
-      eventType: "login_attempt",
-      pagePath: `/t/${tenantSlug}`,
-      userAgent: request.headers.get("user-agent") || undefined,
-      referrer: request.headers.get("referer") || undefined,
-      ip: clientIpFromRequest(request),
+      eventType: AUTH_EVENT_TYPES.otp_requested,
+      phone: cleanPhone,
+      request,
     });
 
     return json({ success: true });

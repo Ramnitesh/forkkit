@@ -2,6 +2,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 
 import ReferralCapture from "@/components/slug/referral-capture";
+import StorefrontVisitTracker from "@/components/slug/storefront-visit-tracker";
 import StorefrontChrome from "@/components/slug/common/storefront-chrome";
 import { StorefrontSessionProvider } from "@/components/slug/common/storefront-session-provider";
 import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
@@ -457,8 +458,8 @@ export default async function TenantLayout({ children, params }) {
       {/* Picks up ?ref=CODE from a shared referral link. Renders nothing. */}
       <ReferralCapture slug={slug} />
 
-      {/* Reports one anonymous page view per route to /api/track. */}
-      <VisitorTracker scope="store" slug={slug} />
+      {/* Best-effort storefront page-view beacon. Renders nothing. */}
+      <StorefrontVisitTracker slug={slug} />
 
       {structuredData && (
         <script

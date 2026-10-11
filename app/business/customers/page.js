@@ -680,6 +680,9 @@ export default function BusinessCustomersPage() {
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {customer.phone} · last seen{" "}
                   {formatDate(customer.lastSeenAt || customer.createdAt)}
+                  {customer.lastLoginAt && (
+                    <> · logged in {formatDate(customer.lastLoginAt)}</>
+                  )}
                 </p>
               </div>
 

@@ -23,6 +23,7 @@ import {
   Gift,
   Wallet,
   Crown,
+  Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
@@ -372,6 +373,11 @@ export default function BusinessLayout({ children }) {
           {canAccess(permissions, "customers", "read") && hasModule("customers") && (
             <NavItem href="/business/customers" icon={Contact}>
               Customers
+            </NavItem>
+          )}
+          {canAccess(permissions, "customers", "read") && hasModule("customers") && (
+            <NavItem href="/business/activity" icon={Activity}>
+              Activity
             </NavItem>
           )}
           {/*
