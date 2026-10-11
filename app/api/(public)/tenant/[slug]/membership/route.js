@@ -131,9 +131,23 @@ export async function GET(request, { params }) {
 
           const usesCount = Math.max(0, Number(membership.usesCount || 0));
 
+          /*
+           * Two different money figures, deliberately kept apart:
+           *   deducted — credit actually drawn from the prepaid
+           *     allowance (discountReceived), i.e. what left the plan.
+           *   saved — the discount benefit granted on those bills
+           *     (discountSaved). It can exceed the draw when the
+           *     allowance ran short.
+           * `used` mirrors `deducted` for existing callers.
+           */
           const contributed = Math.max(0, Number(membership.pricePaid || 0));
 
-          const used = Math.max(0, Number(membership.discountReceived || 0));
+          const deducted = Math.max(
+            0,
+            Number(membership.discountReceived || 0),
+          );
+
+          const saved = Math.max(0, Number(membership.discountSaved || 0));
 
           myMembership = {
             id: membership.id,
@@ -151,8 +165,12 @@ export async function GET(request, { params }) {
             sharedRunId: membership.sharedRunId || null,
             groupId: membership.groupId || null,
             contributed,
-            used,
-            remaining: Math.max(0, contributed - used),
+            used: deducted,
+            deducted,
+            saved,
+            spent: Math.max(0, Number(membership.totalSpend || 0)),
+            walletUsed: Math.max(0, Number(membership.walletUsed || 0)),
+            remaining: Math.max(0, contributed - deducted),
             /*
              * Who else is in the run, and what everyone has redeemed.
              * Only ever populated for a shared membership, and it

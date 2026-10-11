@@ -739,6 +739,7 @@ export default function MembershipPanel({ embedded = false }) {
                 memberCount: 0,
                 totalFunded: 0,
                 totalUsed: 0,
+                totalSaved: 0,
                 members: [],
               };
 
@@ -753,6 +754,8 @@ export default function MembershipPanel({ embedded = false }) {
 
             run.totalUsed += Number(m.discountReceived || 0);
 
+            run.totalSaved += Number(m.discountSaved || 0);
+
             run.members.push(m);
           }
 
@@ -764,9 +767,9 @@ export default function MembershipPanel({ embedded = false }) {
                     <div>
                       <p className="font-semibold">{run.planName}</p>
                       <p className="text-xs text-muted-foreground">
-                        Funded {inr(run.totalFunded)} · used{" "}
-                        {inr(run.totalUsed)} · remaining{" "}
-                        {inr(run.totalFunded - run.totalUsed)} ·{" "}
+                        Funded {inr(run.totalFunded)} · credit used{" "}
+                        {inr(run.totalUsed)} · discount {inr(run.totalSaved)} ·
+                        remaining {inr(run.totalFunded - run.totalUsed)} ·{" "}
                         {run.memberCount} member
                         {run.memberCount === 1 ? "" : "s"}
                       </p>
@@ -953,7 +956,7 @@ export default function MembershipPanel({ embedded = false }) {
                       </div>
                       <div className="min-w-0">
                         <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Saved
+                          Discount applied
                         </dt>
                         <dd className="font-semibold text-green-700">
                           {inr(membership.discountSaved)}
@@ -961,7 +964,7 @@ export default function MembershipPanel({ embedded = false }) {
                       </div>
                       <div className="min-w-0">
                         <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Credit used
+                          Amount deducted
                         </dt>
                         <dd className="font-semibold">
                           {inr(membership.discountReceived)}
@@ -969,7 +972,7 @@ export default function MembershipPanel({ embedded = false }) {
                       </div>
                       <div className="min-w-0">
                         <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Spent
+                          Spent via membership
                         </dt>
                         <dd className="font-semibold">
                           {inr(membership.totalSpend)}
@@ -1078,9 +1081,19 @@ export default function MembershipPanel({ embedded = false }) {
                     </p>
                   </div>
                   <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">Used</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Credit used
+                    </p>
                     <p className="font-bold">
                       {inr(usage.membership.used)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-neutral-50 p-3">
+                    <p className="text-[11px] text-muted-foreground">
+                      Discount applied
+                    </p>
+                    <p className="font-bold text-green-700">
+                      {inr(usage.membership.discountSaved)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-neutral-50 p-3">
@@ -1129,8 +1142,8 @@ export default function MembershipPanel({ embedded = false }) {
                           </div>
                           <p className="mt-0.5 text-xs text-muted-foreground">
                             contributed {inr(share.contributed)} · used{" "}
-                            {inr(share.used)} · remaining{" "}
-                            {inr(share.remaining)}
+                            {inr(share.used)} · discount {inr(share.saved)} ·
+                            remaining {inr(share.remaining)}
                           </p>
                         </div>
                       ))}
@@ -1177,8 +1190,12 @@ export default function MembershipPanel({ embedded = false }) {
                             </p>
                           )}
                         <p className="mt-0.5 text-xs">
+                          <span className="text-muted-foreground">
+                            {inr(entry.balanceDraw)} deducted
+                          </span>
                           <span className="text-green-700">
-                            −{inr(entry.discountAmount)} discount
+                            {" "}
+                            · {inr(entry.discountAmount)} discount
                           </span>
                           {entry.walletUsed > 0 && (
                             <span className="text-muted-foreground">

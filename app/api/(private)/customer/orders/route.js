@@ -88,6 +88,7 @@ export async function GET(request) {
           "membershipDiscount",
           "membershipApplied",
           "membershipItems",
+          "membershipWalletPaid",
           "walletApplied",
           "discount",
           total,

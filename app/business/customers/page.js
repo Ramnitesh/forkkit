@@ -1110,10 +1110,13 @@ export default function BusinessCustomersPage() {
                     },
                     { label: "Credit left", value: inr(remaining) },
                     creditUsed > 0 && {
-                      label: "Credit used",
+                      label: "Amount deducted",
                       value: inr(creditUsed),
                     },
-                    saved > 0 && { label: "Saved", value: inr(saved) },
+                    saved > 0 && {
+                      label: "Discount applied",
+                      value: inr(saved),
+                    },
                     walletUsed > 0 && {
                       label: "Wallet used",
                       value: inr(walletUsed),

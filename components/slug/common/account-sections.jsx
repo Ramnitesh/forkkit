@@ -1135,24 +1135,50 @@ function OrdersTab({ slug }) {
                 <div className="text-sm font-bold">{inr(order.total)}</div>
 
                 {(Number(order.membershipDiscount || 0) > 0 ||
+                  Number(order.membershipWalletPaid || 0) > 0 ||
                   Number(order.walletApplied || 0) > 0 ||
                   Number(order.discount || 0) > 0 ||
                   order.membershipApplied === false) && (
                   <div className="mt-1 space-y-0.5 text-[10px] leading-none text-muted-foreground">
                     {Number(order.membershipDiscount || 0) > 0 && (
                       <div>
-                        Membership −{inr(order.membershipDiscount)}
+                        Membership discount −{inr(order.membershipDiscount)}
                         {(order.membershipItems || []).length > 0
                           ? ` (${order.membershipItems.length} item${order.membershipItems.length !== 1 ? "s" : ""})`
                           : ""}
                       </div>
                     )}
+                    {/*
+                      The discount above is the benefit on the bill; this is
+                      the credit actually drawn from the membership balance.
+                      They differ on a short allowance, so both are shown.
+                    */}
+                    {Number(order.membershipWalletPaid || 0) > 0 && (
+                      <div>
+                        Membership credit used{" "}
+                        {inr(order.membershipWalletPaid)}
+                      </div>
+                    )}
                     {Number(order.membershipDiscount || 0) <= 0 &&
+                      Number(order.membershipWalletPaid || 0) <= 0 &&
                       order.membershipApplied === false && (
                         <div>Membership not applied</div>
                       )}
-                    {Number(order.walletApplied || 0) > 0 && (
-                      <div>Wallet {inr(order.walletApplied)}</div>
+                    {/*
+                      walletApplied includes the membership draw, so the
+                      general-wallet line nets it out to avoid showing the
+                      same rupees twice.
+                    */}
+                    {Number(order.walletApplied || 0) -
+                      Number(order.membershipWalletPaid || 0) >
+                      0 && (
+                      <div>
+                        Wallet{" "}
+                        {inr(
+                          Number(order.walletApplied || 0) -
+                            Number(order.membershipWalletPaid || 0),
+                        )}
+                      </div>
                     )}
                     {Number(order.discount || 0) > 0 && (
                       <div>Points −{inr(order.discount)}</div>
@@ -1419,7 +1445,7 @@ function MembershipTab({ slug }) {
               {shared.memberCount === 1 ? "" : "s"} contributing to one balance.
             </p>
 
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="mt-3 grid grid-cols-2 gap-2 text-center">
               <div className="rounded-xl bg-neutral-50 p-2.5">
                 <p className="text-[10px] uppercase text-muted-foreground">
                   Pooled
@@ -1431,22 +1457,34 @@ function MembershipTab({ slug }) {
 
               <div className="rounded-xl bg-neutral-50 p-2.5">
                 <p className="text-[10px] uppercase text-muted-foreground">
-                  Used
+                  Credit used
                 </p>
-                <p className="mt-0.5 text-sm font-bold text-green-700">
+                <p className="mt-0.5 text-sm font-bold text-red-600">
                   {inr(shared.pool.used)}
                 </p>
               </div>
 
               <div className="rounded-xl bg-neutral-50 p-2.5">
                 <p className="text-[10px] uppercase text-muted-foreground">
-                  Left
+                  Discount applied
                 </p>
-                <p className="mt-0.5 text-sm font-bold text-amber-700">
+                <p className="mt-0.5 text-sm font-bold text-green-700">
+                  {inr(shared.pool.saved)}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-green-50 p-2.5">
+                <p className="text-[10px] uppercase text-green-600">Left</p>
+                <p className="mt-0.5 text-sm font-bold text-green-700">
                   {inr(shared.pool.remaining)}
                 </p>
               </div>
             </div>
+
+            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              Credit used is money drawn from the pool; discount applied is
+              the benefit granted on those bills.
+            </p>
 
             {shared.pool.remaining <= 0 ? (
               <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
@@ -1461,12 +1499,19 @@ function MembershipTab({ slug }) {
 
             <div className="mt-3 divide-y rounded-xl border">
               {shared.members.map((member) => (
-                <div key={member.customerId} className="p-3">
+                <div
+                  key={member.customerId}
+                  className={`p-3 ${
+                    member.isSelf
+                      ? "rounded-lg bg-amber-50 ring-1 ring-amber-200"
+                      : ""
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <p className="min-w-0 truncate text-sm font-medium">
                       {memberLabel(member.name, member.phone)}
                       {member.isSelf ? (
-                        <span className="ml-1.5 text-[10px] font-bold uppercase text-muted-foreground">
+                        <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-900">
                           You
                         </span>
                       ) : null}
@@ -1485,7 +1530,15 @@ function MembershipTab({ slug }) {
 
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     contributed {inr(member.contributed)} · used{" "}
-                    {inr(member.used)} · {inr(member.remaining)} left
+                    <span className="font-semibold text-red-600">
+                      {inr(member.used)}
+                    </span>{" "}
+                    · discount <span className="font-semibold text-green-700">
+                      {inr(member.saved)}
+                    </span>{" "}
+                    · <span className="font-semibold text-green-700">
+                      {inr(member.remaining)} left
+                    </span>
                   </p>
                 </div>
               ))}
@@ -1496,7 +1549,8 @@ function MembershipTab({ slug }) {
             <h2 className="text-sm font-bold">Recent activity</h2>
 
             <p className="mt-1 text-xs text-muted-foreground">
-              Every benefit redeemed from the shared balance.
+              Every benefit redeemed from the shared balance — the credit
+              drawn from the pool, and the discount applied on the bill.
             </p>
 
             {!shared.activity.length ? (
@@ -1517,9 +1571,20 @@ function MembershipTab({ slug }) {
                         ) : null}
                       </p>
 
-                      <span className="shrink-0 text-sm font-bold text-green-700">
-                        −{inr(entry.discountAmount)}
-                      </span>
+                      {/*
+                        Credit drawn from the pool is the money movement;
+                        the discount is the benefit granted on the bill.
+                        They differ on a short allowance, so both are shown
+                        rather than labelling the discount as a deduction.
+                      */}
+                      <div className="shrink-0 text-right">
+                        <span className="block text-sm font-bold text-red-600">
+                          −{inr(entry.deducted)}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] font-semibold text-green-700">
+                          {inr(entry.discountAmount)} discount
+                        </span>
+                      </div>
                     </div>
 
                     {entry.items.length ? (
@@ -1550,7 +1615,7 @@ function MembershipTab({ slug }) {
         <Card className="p-5">
           <h2 className="text-sm font-bold">Your balance</h2>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-3 grid grid-cols-2 gap-2 text-center">
             <div className="rounded-xl bg-neutral-50 p-2.5">
               <p className="text-[10px] uppercase text-muted-foreground">
                 Paid
@@ -1562,22 +1627,34 @@ function MembershipTab({ slug }) {
 
             <div className="rounded-xl bg-neutral-50 p-2.5">
               <p className="text-[10px] uppercase text-muted-foreground">
-                Saved
+                Credit used
               </p>
-              <p className="mt-0.5 text-sm font-bold text-green-700">
-                {inr(mine.used)}
+              <p className="mt-0.5 text-sm font-bold text-red-600">
+                {inr(mine.deducted ?? mine.used)}
               </p>
             </div>
 
             <div className="rounded-xl bg-neutral-50 p-2.5">
               <p className="text-[10px] uppercase text-muted-foreground">
-                Left
+                Discount applied
               </p>
-              <p className="mt-0.5 text-sm font-bold text-amber-700">
+              <p className="mt-0.5 text-sm font-bold text-green-700">
+                {inr(mine.saved)}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-green-50 p-2.5">
+              <p className="text-[10px] uppercase text-green-600">Left</p>
+              <p className="mt-0.5 text-sm font-bold text-green-700">
                 {inr(mine.remaining)}
               </p>
             </div>
           </div>
+
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+            Credit used is what was drawn from your prepaid balance; discount
+            applied is the benefit you received on those bills.
+          </p>
         </Card>
       )}
     </div>
