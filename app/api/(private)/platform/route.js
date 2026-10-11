@@ -25,6 +25,14 @@ import {
   PLATFORM_AUDIT_ACTION_LABELS,
 } from "@/lib/platform-audit";
 import {
+  getTrafficSummary,
+  getTrafficVisitors,
+  getTrafficVisitorViews,
+  getTenantActivitySearch,
+  getTenantActivityTimeline,
+  getRecentActivity,
+} from "@/lib/platform-analytics";
+import {
   getFeatureRequests,
   countPendingFeatureRequests,
   approveFeatureRequest,
@@ -893,6 +901,119 @@ export async function GET(request) {
       });
     }
 
+    /* =====================================================
+       ANALYTICS — TRAFFIC
+
+       Platform-level visitor traffic: page views, unique visitors,
+       login/signup attempts, top stores and pages. Answers "who,
+       where and how many people are browsing the platform".
+    ===================================================== */
+
+    if (action === "analytics-traffic") {
+      const result = await getTrafficSummary({
+        days: url.searchParams.get("days") || 14,
+      });
+
+      return json(result);
+    }
+
+    /* =====================================================
+       ANALYTICS — UNIQUE VISITORS
+
+       One row per unique page-view visitor in the window, with
+       their geo label (country + timezone), device, view/pages
+       counts and first/last seen times. Searchable by visitor id
+       or page path.
+    ===================================================== */
+
+    if (action === "analytics-visitors") {
+      const result = await getTrafficVisitors({
+        days: url.searchParams.get("days") || 14,
+        query: url.searchParams.get("query") || "",
+        limit: url.searchParams.get("limit") || 50,
+        offset: url.searchParams.get("offset") || 0,
+      });
+
+      return json(result);
+    }
+
+    /* =====================================================
+       ANALYTICS — ONE VISITOR'S VIEWS
+
+       The full page-view timeline of a single unique visitor.
+    ===================================================== */
+
+    if (action === "analytics-visitor-views") {
+      const visitorId = url.searchParams.get("visitorId");
+
+      if (!visitorId) {
+        return json({ error: "visitorId is required." }, 400);
+      }
+
+      const result = await getTrafficVisitorViews({
+        visitorId,
+        limit: url.searchParams.get("limit") || 50,
+        offset: url.searchParams.get("offset") || 0,
+      });
+
+      return json(result);
+    }
+
+    /* =====================================================
+       ANALYTICS — TENANT ACTIVITY SEARCH
+
+       Every tenant with their login count, event count and last
+       activity, filtered by name/slug — the "which tenants are
+       engaged and how much" view.
+    ===================================================== */
+
+    if (action === "analytics-tenants") {
+      const result = await getTenantActivitySearch({
+        query: url.searchParams.get("query") || "",
+        limit: url.searchParams.get("limit") || 50,
+      });
+
+      return json(result);
+    }
+
+    /* =====================================================
+       ANALYTICS — ONE TENANT'S TIMELINE
+
+       Full activity timeline for a single tenant plus their
+       interest summary (how often each event type happened).
+    ===================================================== */
+
+    if (action === "analytics-tenant-activity") {
+      const tenantId = url.searchParams.get("tenantId");
+
+      if (!tenantId) {
+        return json({ error: "tenantId is required." }, 400);
+      }
+
+      const result = await getTenantActivityTimeline({
+        tenantId,
+        limit: url.searchParams.get("limit") || 50,
+        offset: url.searchParams.get("offset") || 0,
+      });
+
+      return json(result);
+    }
+
+    /* =====================================================
+       ANALYTICS — RECENT ACTIVITY
+
+       The latest tenant activity across all tenants — "what is
+       happening right now" feed.
+    ===================================================== */
+
+    if (action === "analytics-recent") {
+      const result = await getRecentActivity({
+        limit: url.searchParams.get("limit") || 20,
+      });
+
+      return json(result);
+    }
+
     if (action === "referral-codes") {
       const result = await db.query(`
         SELECT
@@ -1265,6 +1386,12 @@ export async function GET(request) {
           "tenant-features",
           "feature-requests",
           "audit-log",
+          "analytics-traffic",
+          "analytics-visitors",
+          "analytics-visitor-views",
+          "analytics-tenants",
+          "analytics-tenant-activity",
+          "analytics-recent",
           "bulk-data",
           "users",
           "subscriptions",

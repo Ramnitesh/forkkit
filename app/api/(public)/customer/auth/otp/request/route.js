@@ -4,6 +4,8 @@ import { normalizePhone } from "@/lib/phone";
 import { supabase, toE164 } from "@/lib/supabase";
 
 import { json, err } from "@/api/_lib/helpers";
+import { logTrafficEvent } from "@/lib/platform-analytics";
+import { clientIpFromRequest } from "@/lib/geo";
 
 /**
  * POST /api/customer/auth/otp/request
@@ -53,6 +55,16 @@ export async function POST(request) {
       supabase,
       phone: toE164(cleanPhone),
       product: "indocia",
+    });
+
+    logTrafficEvent({
+      tenantSlug,
+      tenantId: tenantRows[0].id,
+      eventType: "login_attempt",
+      pagePath: `/t/${tenantSlug}`,
+      userAgent: request.headers.get("user-agent") || undefined,
+      referrer: request.headers.get("referer") || undefined,
+      ip: clientIpFromRequest(request),
     });
 
     return json({ success: true });

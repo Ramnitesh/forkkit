@@ -35,6 +35,7 @@ import {
 } from "@/lib/outlet-context";
 import { isServiceTemplate } from "@/lib/product-types";
 import { canAccess } from "@/lib/permissions";
+import ActivityTracker from "@/components/analytics/ActivityTracker";
 
 export default function BusinessLayout({ children }) {
   const router = useRouter();
@@ -254,6 +255,9 @@ export default function BusinessLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-neutral-50">
+      {/* Reports dashboard page views for tenant activity analytics. */}
+      <ActivityTracker />
+
       {/* Mobile top bar */}
       <header className="lg:hidden sticky top-0 z-30 bg-white border-b flex items-center justify-between px-4 h-14">
         <button

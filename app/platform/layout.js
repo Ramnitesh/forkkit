@@ -17,6 +17,7 @@ import {
   Menu,
   X,
   UserCircle,
+  BarChart3,
 } from "lucide-react";
 
 const menu = [
@@ -73,6 +74,12 @@ const menu = [
     href: "/platform/audit-log",
     icon: History,
     match: (pathname) => pathname.startsWith("/platform/audit-log"),
+  },
+  {
+    label: "Analytics",
+    href: "/platform/analytics",
+    icon: BarChart3,
+    match: (pathname) => pathname.startsWith("/platform/analytics"),
   },
   {
     label: "Bulk Data",

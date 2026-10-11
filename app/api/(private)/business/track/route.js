@@ -1,0 +1,90 @@
+import { getDb, ensureSchema } from "@/lib/mongodb";
+import { extractToken, verifyToken } from "@/lib/auth";
+
+import { err, json } from "@/api/_lib/helpers";
+import {
+  TENANT_ACTIVITY_EVENT_TYPES,
+  logTenantActivity,
+} from "@/lib/platform-analytics";
+
+/* =========================================================
+   POST /api/business/track
+
+   Authenticated activity beacon for the business dashboard. The
+   dashboard layout and feature pages fire page views and interest
+   events (opening the plan chooser, opening a feature's settings)
+   through here. Server-side events — logins, payments, feature
+   requests — are written directly by their own routes instead.
+
+   Tracking is best-effort: it must never fail the page that fired
+   it, so auth failures are ignored silently and every write is
+   fire-and-forget.
+========================================================= */
+
+const CLIENT_EVENT_TYPES = {
+  page_view: TENANT_ACTIVITY_EVENT_TYPES.page_view,
+  plan_chooser_open: TENANT_ACTIVITY_EVENT_TYPES.plan_chooser_open,
+  feature_manage_open: TENANT_ACTIVITY_EVENT_TYPES.feature_manage_open,
+};
+
+const MAX_PAGE_PATH = 500;
+
+export async function POST(request) {
+  try {
+    await ensureSchema();
+
+    const token = extractToken(request);
+
+    const payload = token ? verifyToken(token) : null;
+
+    if (!payload || !payload.userId || !payload.tenantId) {
+      /* Unauthenticated — nothing to track. Return ok to keep the
+         beacon fire-and-forget from the client's perspective. */
+      return json({ ok: true });
+    }
+
+    const body = await request.json().catch(() => ({}));
+
+    const eventType = String(body.eventType || "");
+
+    if (!CLIENT_EVENT_TYPES[eventType]) {
+      return json({ ok: false }, { status: 400 });
+    }
+
+    const db = getDb();
+
+    const { rows } = await db.query(
+      `
+        SELECT id, "tenantId" AS "tenantId", name
+        FROM users
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [payload.userId],
+    );
+
+    const user = rows[0];
+
+    if (!user || user.tenantId !== payload.tenantId) {
+      return json({ ok: true });
+    }
+
+    await logTenantActivity({
+      tenantId: user.tenantId,
+      actorId: user.id,
+      actorName: user.name || null,
+      eventType,
+      pagePath: String(body.pagePath || "").slice(0, MAX_PAGE_PATH),
+    });
+
+    return json({ ok: true });
+  } catch (error) {
+    console.error("Business tracking failed:", error);
+
+    return json({ ok: true });
+  }
+}
+
+export function GET() {
+  return err("Method not allowed", 405);
+}

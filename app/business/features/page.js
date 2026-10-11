@@ -32,6 +32,8 @@ import { Card } from "@/components/ui/card";
 
 import { FEATURES } from "@/lib/modules";
 
+import { trackBusinessEvent } from "@/lib/client-track";
+
 import WalletPanel from "@/components/business/WalletPanel";
 import MembershipPanel from "@/components/business/MembershipPanel";
 import ReferralPanel from "@/components/business/ReferralPanel";
@@ -805,7 +807,11 @@ export default function FeaturesPage() {
                             ? ""
                             : "bg-gradient-to-r from-orange-500 to-rose-500"
                         }
-                        onClick={() => setShowPlanChooser(true)}
+                        onClick={() => {
+                          trackBusinessEvent("plan_chooser_open", "/business/features");
+
+                          setShowPlanChooser(true);
+                        }}
                       >
                         {planState === "off"
                           ? previouslyPaid
@@ -1018,7 +1024,11 @@ export default function FeaturesPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => setManageKey(feature.key)}
+                            onClick={() => {
+                              trackBusinessEvent("feature_manage_open", "/business/features");
+
+                              setManageKey(feature.key);
+                            }}
                           >
                             <Settings2 className="mr-1 h-3.5 w-3.5" />
                             Manage

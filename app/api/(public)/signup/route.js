@@ -7,6 +7,8 @@ import { hashPassword, signToken } from "@/lib/auth";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { checkSlug, normalizeSlug } from "@/api/_lib/slug";
+import { logTrafficEvent } from "@/lib/platform-analytics";
+import { clientIpFromRequest } from "@/lib/geo";
 
 /** POST /api/signup — email-based storefront signup. */
 export async function POST(request) {
@@ -219,6 +221,15 @@ export async function POST(request) {
 
     return err(databaseError?.message || "Signup failed", 500);
   }
+
+  logTrafficEvent({
+    tenantSlug: slug,
+    eventType: "signup_attempt",
+    pagePath: "/signup",
+    userAgent: request.headers.get("user-agent") || undefined,
+    referrer: request.headers.get("referer") || undefined,
+    ip: clientIpFromRequest(request),
+  });
 
   const token = signToken({
     userId,

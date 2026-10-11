@@ -8,6 +8,8 @@ import { signToken } from "@/lib/auth";
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { checkSlug, normalizeSlug, isReservedSlug } from "@/api/_lib/slug";
+import { logTrafficEvent } from "@/lib/platform-analytics";
+import { clientIpFromRequest } from "@/lib/geo";
 
 /** POST /api/signup/phone — OTP-verified phone signup. */
 export async function POST(request) {
@@ -210,6 +212,15 @@ export async function POST(request) {
       role: "owner",
       email,
       name: ownerName.trim(),
+    });
+
+    logTrafficEvent({
+      tenantSlug: cleanSlug,
+      eventType: "signup_attempt",
+      pagePath: "/signup",
+      userAgent: request.headers.get("user-agent") || undefined,
+      referrer: request.headers.get("referer") || undefined,
+      ip: clientIpFromRequest(request),
     });
 
     return json({

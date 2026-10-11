@@ -5,6 +5,7 @@ import ReferralCapture from "@/components/slug/referral-capture";
 import StorefrontChrome from "@/components/slug/common/storefront-chrome";
 import { StorefrontSessionProvider } from "@/components/slug/common/storefront-session-provider";
 import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
+import VisitorTracker from "@/components/analytics/VisitorTracker";
 
 const iconVersion = "v=20260918";
 const ROOT_DOMAIN = "indocia.in";
@@ -455,6 +456,9 @@ export default async function TenantLayout({ children, params }) {
     <>
       {/* Picks up ?ref=CODE from a shared referral link. Renders nothing. */}
       <ReferralCapture slug={slug} />
+
+      {/* Reports one anonymous page view per route to /api/track. */}
+      <VisitorTracker scope="store" slug={slug} />
 
       {structuredData && (
         <script

@@ -1,0 +1,73 @@
+import { NextResponse } from "next/server";
+
+import {
+  TRAFFIC_EVENT_TYPES,
+  logTrafficEvent,
+} from "@/lib/platform-analytics";
+import { clientIpFromRequest } from "@/lib/geo";
+
+/* =========================================================
+   POST /api/track
+
+   Anonymous traffic beacon fired by the storefront and platform
+   marketing pages. No auth, no PII — the visitor id is a random
+   UUID the client keeps in localStorage, so unique-visitor counts
+   are an approximation per device. The only shape allowed is a
+   small whitelist of event types; everything is clamped, validated
+   and best-effort so tracking can never slow or break a page.
+========================================================= */
+
+const MAX_PAGE_PATH = 500;
+const MAX_PAGE_TITLE = 300;
+const MAX_SLUG = 100;
+
+export async function POST(request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+
+    const eventType = String(body.eventType || "");
+
+    if (!TRAFFIC_EVENT_TYPES[eventType]) {
+      return NextResponse.json({ ok: false }, { status: 400 });
+    }
+
+    const headers = request.headers;
+
+    const referrer = String(headers.get("referer") || headers.get("referrer") || "");
+
+    const userAgent = String(headers.get("user-agent") || "");
+
+    const ua = userAgent.toLowerCase();
+
+    let deviceType = "desktop";
+
+    if (/mobile|android|iphone|ipad/i.test(ua)) {
+      deviceType = "mobile";
+    } else if (/tablet|ipad/i.test(ua)) {
+      deviceType = "tablet";
+    } else if (/bot|crawler|spider|slurp|bingpreview|facebookexternalhit/i.test(ua)) {
+      deviceType = "bot";
+    }
+
+    await logTrafficEvent({
+      visitorId: String(body.visitorId || "").slice(0, 200),
+      tenantSlug: String(body.tenantSlug || "").slice(0, MAX_SLUG),
+      tenantId: String(body.tenantId || "").slice(0, 100),
+      eventType,
+      pagePath: String(body.pagePath || "").slice(0, MAX_PAGE_PATH),
+      pageTitle: String(body.pageTitle || "").slice(0, MAX_PAGE_TITLE),
+      referrer,
+      userAgent,
+      deviceType,
+      ip: clientIpFromRequest(request),
+      timezone: String(body.timezone || "").slice(0, 80),
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Tracking beacon failed:", error);
+
+    /* Tracking must never break the page that fired it. */
+    return NextResponse.json({ ok: true });
+  }
+}

@@ -15,6 +15,7 @@ import {
   isPlatformAdmin,
   getEffectivePermissions,
 } from "@/lib/permissions";
+import { logTenantActivity } from "@/lib/platform-analytics";
 
 /** POST /api/business/login — OTP-verified phone login for owners/admins. */
 export async function POST(request) {
@@ -132,6 +133,14 @@ export async function POST(request) {
   if (access.status === "suspended") {
     return NextResponse.json(tenantSuspendedError(access), { status: 403 });
   }
+
+  logTenantActivity({
+    tenantId: user.tenantId,
+    actorId: user.id,
+    actorName: user.name || null,
+    eventType: "login",
+    pagePath: "/business/login",
+  });
 
   return json({
     token,

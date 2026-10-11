@@ -18,6 +18,7 @@ import {
   tenantHasStorefrontPro,
 } from "@/lib/subscription";
 import { STOREFRONT_PRO_KEY } from "@/lib/modules";
+import { logTenantActivity } from "@/lib/platform-analytics";
 
 /* =========================================================
    GET AUTHENTICATED BUSINESS USER
@@ -670,6 +671,17 @@ export async function POST(request) {
         return json({ error: result.error, request: result.request || null }, 400);
       }
 
+      logTenantActivity({
+        tenantId,
+        actorId: auth.user.id,
+        actorName: auth.user.name || null,
+        eventType: "feature_requested",
+        pagePath: "/business/features",
+        detail: {
+          featureKeys: Array.isArray(body.featureKeys) ? body.featureKeys : [],
+        },
+      });
+
       return json({
         success: true,
         message:
@@ -706,6 +718,15 @@ export async function POST(request) {
       if (!result.ok) {
         return json({ error: result.error }, 400);
       }
+
+      logTenantActivity({
+        tenantId,
+        actorId: auth.user.id,
+        actorName: auth.user.name || null,
+        eventType: "feature_deactivated",
+        pagePath: "/business/features",
+        detail: { key: featureKey },
+      });
 
       return json({ success: true });
     }
@@ -775,6 +796,15 @@ export async function POST(request) {
         );
       }
 
+      logTenantActivity({
+        tenantId,
+        actorId: auth.user.id,
+        actorName: auth.user.name || null,
+        eventType: "free_plan_activated",
+        pagePath: "/business/features",
+        detail: { planId: plan.id, planName: plan.name },
+      });
+
       return json(
         {
           success: true,
@@ -836,6 +866,15 @@ export async function POST(request) {
             404,
           );
         }
+
+        logTenantActivity({
+          tenantId,
+          actorId: auth.user.id,
+          actorName: auth.user.name || null,
+          eventType: "free_plan_activated",
+          pagePath: "/business/features",
+          detail: { planId: plan.id, planName: plan.name },
+        });
 
         return json(
           {
@@ -1046,6 +1085,19 @@ export async function POST(request) {
           [referral.code],
         );
       }
+
+      logTenantActivity({
+        tenantId,
+        actorId: auth.user.id,
+        actorName: auth.user.name || null,
+        eventType: "payment_submitted",
+        pagePath: "/business/features",
+        detail: {
+          planId: plan.id,
+          planName: plan.name,
+          amount: finalAmount,
+        },
+      });
 
       return json(
         {

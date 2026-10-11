@@ -7,6 +7,7 @@ import StatusBadge from "./StatusBadge";
 import RoleBadge from "./RoleBadge";
 import TenantAccessPanel from "./TenantAccessPanel";
 import TenantFeatureGrid from "./TenantFeatureGrid";
+import TenantActivityFeed from "./TenantActivityFeed";
 import { platformApi } from "./platformApi";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
@@ -25,6 +26,7 @@ const TABS = [
   { key: "overview", label: "Overview" },
   { key: "features", label: "Features" },
   { key: "access", label: "Access" },
+  { key: "activity", label: "Activity" },
 ];
 
 function businessTypeLabel(template) {
@@ -185,6 +187,10 @@ export default function TenantModal({ tenantId, onClose }) {
               tenant={data?.tenant}
               onChanged={() => loadTenant()}
             />
+          )}
+
+          {tab === "activity" && (
+            <TenantActivityFeed tenantId={tenantId} />
           )}
 
           {tab === "overview" && (
