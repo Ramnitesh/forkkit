@@ -13,13 +13,14 @@ import {
   Trash2,
   Pencil,
   FolderOpen,
-  History,
   RefreshCw,
   Search,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import { toast } from "sonner";
-
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -71,11 +72,19 @@ export default function MembershipPanel({ embedded = false }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [selectedPlanId, setSelectedPlanId] = useState(null);
+  const [planTabs, setPlanTabs] = useState({});
+  const [groupsExpanded, setGroupsExpanded] = useState(false);
 
   /* Plan dialog */
   const [showPlan, setShowPlan] = useState(false);
   const [editPlan, setEditPlan] = useState(null);
   const [planForm, setPlanForm] = useState(EMPTY_PLAN_FORM);
+
+  /* Confirmation dialogs */
+  const [membershipAction, setMembershipAction] = useState(null);
+  const [showDeletePlan, setShowDeletePlan] = useState(false);
 
   /* Enroll dialog */
   const [showEnroll, setShowEnroll] = useState(false);
@@ -124,7 +133,7 @@ export default function MembershipPanel({ embedded = false }) {
 
       setData(payload);
     } catch (error) {
-      toast.error(error.message);
+      setNotice({ type: "error", message: error.message });
     } finally {
       setLoading(false);
     }
@@ -152,8 +161,14 @@ export default function MembershipPanel({ embedded = false }) {
       const payload = await res.json();
 
       if (!res.ok) throw new Error(payload.error || "Action failed");
+      if (payload.success === false) {
+        const firstFailure = payload.failures?.[0]?.error;
+        throw new Error(firstFailure || "The membership action could not be completed.");
+      }
 
-      if (successMessage) toast.success(successMessage);
+      if (successMessage) {
+        setNotice({ type: "success", message: successMessage });
+      }
 
       setShowPlan(false);
       setEditPlan(null);
@@ -166,11 +181,11 @@ export default function MembershipPanel({ embedded = false }) {
       setContributions([]);
       setSharedCustomerSearch("");
 
-      load();
+      await load();
 
       return payload;
     } catch (error) {
-      toast.error(error.message);
+      setNotice({ type: "error", message: error.message });
       return null;
     } finally {
       setBusy(false);
@@ -250,27 +265,15 @@ export default function MembershipPanel({ embedded = false }) {
   }
 
   async function deletePlan(planId) {
-    if (!confirm("Delete this plan? Existing members stay enrolled.")) return;
-
     await post({ action: "delete-plan", planId }, "Plan deleted");
   }
 
   async function cancelMembership(membershipId) {
-    if (!confirm("Cancel this membership?")) return;
-
-    await post({ action: "cancel", membershipId }, "Membership cancelled");
+    return post({ action: "cancel", membershipId }, "Membership cancelled");
   }
 
   async function renewMembership(membership) {
-    if (
-      !confirm(
-        `Renew ${membership.planName} for ${membership.customerName || membership.customerPhone}? ${inr(membership.pricePaid)} will be charged the same way as before.`,
-      )
-    ) {
-      return;
-    }
-
-    await post(
+    return post(
       {
         action: "enroll",
         planId: membership.planId,
@@ -281,11 +284,23 @@ export default function MembershipPanel({ embedded = false }) {
     );
   }
 
+  async function confirmMembershipAction() {
+    if (!membershipAction || busy) return;
+
+    const { type, membership } = membershipAction;
+    try {
+      if (type === "cancel") await cancelMembership(membership.id);
+      else await renewMembership(membership);
+    } finally {
+      setMembershipAction(null);
+    }
+  }
+
   async function enroll(event) {
     event.preventDefault();
 
     if (!enrollCustomerIds.length) {
-      toast.error("Select at least one customer");
+      setNotice({ type: "error", message: "Select at least one customer." });
       return;
     }
 
@@ -357,7 +372,10 @@ export default function MembershipPanel({ embedded = false }) {
       .filter((c) => c.amount > 0);
 
     if (!sharedPlanId || !rows.length) {
-      toast.error("Pick a plan and add at least one contribution");
+      setNotice({
+        type: "error",
+        message: "Choose a plan and add at least one contribution.",
+      });
       return;
     }
 
@@ -397,7 +415,7 @@ export default function MembershipPanel({ embedded = false }) {
     const amount = Math.max(0, Number(topupAmount || 0));
 
     if (!topup || amount <= 0) {
-      toast.error("Enter an amount");
+      setNotice({ type: "error", message: "Enter an amount greater than zero." });
       return;
     }
 
@@ -420,6 +438,7 @@ export default function MembershipPanel({ embedded = false }) {
 
   async function openUsage(membershipId) {
     setUsageLoading(true);
+    setUsage(null);
 
     try {
       const token = localStorage.getItem("indocia-token");
@@ -435,7 +454,7 @@ export default function MembershipPanel({ embedded = false }) {
 
       setUsage(payload);
     } catch (error) {
-      toast.error(error.message);
+      setNotice({ type: "error", message: error.message });
     } finally {
       setUsageLoading(false);
     }
@@ -479,22 +498,6 @@ export default function MembershipPanel({ embedded = false }) {
     );
   });
 
-  const filteredMembers = memberships.filter((membership) => {
-    if (memberStatus !== "all" && membership.status !== memberStatus) {
-      return false;
-    }
-
-    if (!memberSearch.trim()) return true;
-
-    const q = memberSearch.toLowerCase();
-
-    return (
-      String(membership.customerName || "").toLowerCase().includes(q) ||
-      String(membership.customerPhone || "").includes(q) ||
-      String(membership.planName || "").toLowerCase().includes(q)
-    );
-  });
-
   function toggleScope(listName, id) {
     setPlanForm((current) => {
       const list = current[listName];
@@ -509,8 +512,17 @@ export default function MembershipPanel({ embedded = false }) {
   }
 
   return (
-    <div className={embedded ? "w-full" : "mx-auto max-w-6xl px-4 py-6"}>
+    <div
+      className={
+        selectedPlanId
+          ? "w-full min-w-0 py-3"
+          : embedded
+            ? "w-full"
+            : "mx-auto max-w-6xl px-4 py-6"
+      }
+    >
       {/* Header */}
+      {!selectedPlanId && (
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           {embedded ? null : (
@@ -538,9 +550,62 @@ export default function MembershipPanel({ embedded = false }) {
           </Button>
         </div>
       </div>
+      )}
+
+      {notice && (
+        <div
+          role={notice.type === "error" ? "alert" : "status"}
+          aria-live={notice.type === "error" ? "assertive" : "polite"}
+          className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+            notice.type === "error"
+              ? "border-red-200 bg-red-50 text-red-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+          }`}
+        >
+          <p className="font-medium">{notice.message}</p>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold hover:bg-black/5"
+            aria-label="Dismiss notification"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {!selectedPlanId && (
+        <div className="mb-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-y py-3 text-sm">
+          <p>
+            <span className="font-bold text-foreground">
+              {memberships.filter((membership) => membership.status === "active").length}
+            </span>{" "}
+            <span className="text-muted-foreground">active members</span>
+          </p>
+          <p>
+            <span className="font-bold text-foreground">
+              {memberships.filter((membership) => membership.sharedRunId).length}
+            </span>{" "}
+            <span className="text-muted-foreground">shared accounts</span>
+          </p>
+          <p>
+            <span className="font-bold text-foreground">
+              {plans.filter((plan) => plan.isActive).length}
+            </span>{" "}
+            <span className="text-muted-foreground">plans available</span>
+          </p>
+        </div>
+      )}
 
       {/* Plans */}
-      <h2 className="mb-3 text-lg font-bold">Plans</h2>
+      {!selectedPlanId && (
+        <div className="mb-3">
+          <h2 className="text-lg font-bold">Membership plans</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Compare the price, validity, discount scope and included benefits for each plan.
+          </p>
+        </div>
+      )}
 
       {!plans.length ? (
         <Card className="mb-8 p-8 text-center">
@@ -551,14 +616,79 @@ export default function MembershipPanel({ embedded = false }) {
           </p>
         </Card>
       ) : (
-        <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {plans.map((plan) => {
+        <div
+          className={
+            selectedPlanId
+              ? "mb-8 space-y-3"
+              : "mb-8 grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+          }
+        >
+          {plans
+            .filter(
+              (plan) =>
+                !selectedPlanId || String(plan.id) === selectedPlanId,
+            )
+            .map((plan) => {
             const scoped =
               (plan.applicableProductIds?.length || 0) > 0 ||
               (plan.applicableCategoryIds?.length || 0) > 0;
+            const planMemberships = memberships.filter(
+              (membership) => String(membership.planId) === String(plan.id),
+            );
+            const enrolledMemberships = planMemberships.filter(
+              (membership) => !membership.sharedRunId,
+            );
+            const sharedRunMap = new Map();
+            planMemberships
+              .filter((membership) => membership.sharedRunId)
+              .forEach((membership) => {
+                const runId = String(membership.sharedRunId);
+                if (!sharedRunMap.has(runId)) {
+                  sharedRunMap.set(runId, {
+                    runId,
+                    members: [],
+                    memberCount: 0,
+                    totalFunded: 0,
+                    totalUsed: 0,
+                    totalSaved: 0,
+                  });
+                }
+                const run = sharedRunMap.get(runId);
+                run.members.push(membership);
+                run.memberCount += 1;
+                run.totalFunded += Number(membership.pricePaid || 0);
+                run.totalUsed += Number(membership.discountReceived || 0);
+                run.totalSaved += Number(membership.discountSaved || 0);
+              });
+            const sharedRuns = [...sharedRunMap.values()];
+            const activeTab = planTabs[plan.id] || "enrolled";
+            const query = memberSearch.trim().toLowerCase();
+            const matchesMemberFilters = (membership) =>
+              (memberStatus === "all" || membership.status === memberStatus) &&
+              (!query ||
+                String(membership.customerName || "").toLowerCase().includes(query) ||
+                String(membership.customerPhone || "").includes(query));
+            const visibleEnrolled = enrolledMemberships.filter(matchesMemberFilters);
+            const visibleSharedRuns = sharedRuns
+              .map((run) => ({
+                ...run,
+                members: run.members.filter(matchesMemberFilters),
+              }))
+              .filter((run) => run.members.length > 0);
 
             return (
-              <Card key={plan.id} className="p-5">
+              <div key={plan.id} className="flex flex-col">
+              <Card
+                className={
+                  selectedPlanId
+                    ? "w-full rounded-none border-0 bg-transparent p-0 text-foreground shadow-none"
+                    : "overflow-hidden border-neutral-200 p-0 shadow-sm"
+                }
+              >
+                {!selectedPlanId && (
+                  <div className="h-1.5 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400" />
+                )}
+                <div className={selectedPlanId ? "w-full p-0" : "p-3 sm:p-5"}>
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center gap-2">
@@ -575,467 +705,544 @@ export default function MembershipPanel({ embedded = false }) {
                       </p>
                     )}
                   </div>
-                  <div className="flex gap-1">
+                  {selectedPlanId ? (
                     <button
-                      onClick={() => openPlanDialog(plan)}
-                      className="rounded-lg p-1.5 hover:bg-neutral-100"
+                      type="button"
+                      onClick={() => setSelectedPlanId(null)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-100"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <ChevronLeft className="h-4 w-4" />
+                      All plans
                     </button>
-                    <button
-                      onClick={() => deletePlan(plan.id)}
-                      className="rounded-lg p-1.5 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                    </button>
-                  </div>
+                  ) : (
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => openPlanDialog(plan)}
+                        aria-label={`Edit ${plan.name}`}
+                        className="rounded-lg p-1.5 hover:bg-neutral-100"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => deletePlan(plan.id)}
+                        aria-label={`Delete ${plan.name}`}
+                        className="rounded-lg p-1.5 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <p className="mt-3 text-2xl font-extrabold">
-                  {plan.price > 0 ? inr(plan.price) : "Free"}
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {plan.durationDays ? ` / ${plan.durationDays} days` : ""}
+                <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <p className="text-2xl font-extrabold tracking-tight text-foreground">
+                    {plan.price > 0 ? inr(plan.price) : "Free"}
+                  </p>
+                  <span className="text-xs text-muted-foreground">
+                    {plan.durationDays ? `${plan.durationDays} days validity` : "No expiry"}
                   </span>
-                </p>
-
-                <p className="mt-1 text-sm font-medium text-amber-600">
-                  {plan.discountPercent}% off{" "}
-                  {scoped ? "selected items" : "orders & bookings"}
-                </p>
-
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
-                  {plan.maxUsesPerMembership ? (
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700">
-                      {plan.maxUsesPerMembership} uses / member
-                    </span>
-                  ) : null}
-                  {plan.maxUsesPerItem ? (
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700">
-                      {plan.maxUsesPerItem}× per item
-                    </span>
-                  ) : null}
-                  {plan.walletCredit > 0 ? (
-                    <span className="rounded-full bg-green-50 px-2 py-0.5 text-green-700">
-                      {inr(plan.walletCredit)} wallet credit
-                    </span>
-                  ) : null}
+                  <span className="text-xs font-semibold text-emerald-700">
+                    {plan.discountPercent}% off
+                  </span>
                 </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Applies to {scoped ? "selected products or categories" : "eligible orders and bookings"}
+                </p>
 
                 {Array.isArray(plan.benefits) && plan.benefits.length > 0 && (
-                  <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-                    {plan.benefits.slice(0, 3).map((benefit) => (
-                      <li key={benefit}>✓ {benefit}</li>
-                    ))}
-                    {plan.benefits.length > 3 && (
-                      <li>+ {plan.benefits.length - 3} more</li>
-                    )}
-                  </ul>
+                  <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+                    Benefits: {plan.benefits.join(" · ")}
+                  </p>
                 )}
 
-                <div className="mt-3 flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground">
-                    {plan.activeMembers} active · {plan.totalMembers} total ·{" "}
-                    {inr(plan.totalRevenue)} collected
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setEnrollPlanId(plan.id);
-                      setEnrollPayment("manual");
-                      setShowEnroll(true);
-                    }}
+                {!selectedPlanId && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlanId(String(plan.id))}
+                    className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-violet-700 transition hover:gap-2 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Users className="mr-1 h-3.5 w-3.5" />
-                    Enroll
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => openSharedDialog(plan.id)}
-                  >
-                    <Users className="mr-1 h-3.5 w-3.5" />
-                    Share
-                  </Button>
+                    <span>More details</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                )}
+
+                {selectedPlanId && (
+                  <section className="mt-5 w-full border-t pt-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <h4 className="text-base font-bold text-foreground">
+                        {plan.name} members
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        {plan.maxUsesPerMembership
+                          ? `${plan.maxUsesPerMembership} benefits per member`
+                          : "No overall use limit"}
+                        {plan.maxUsesPerItem
+                          ? ` · ${plan.maxUsesPerItem} per item`
+                          : ""}
+                        {plan.walletCredit > 0
+                          ? ` · ${inr(plan.walletCredit)} wallet credit`
+                          : ""}
+                      </p>
+                    </div>
+
+                    <div
+                      role="tablist"
+                      aria-label={`${plan.name} membership type`}
+                      className="mt-4 flex gap-5 border-b"
+                    >
+                      {[
+                        {
+                          id: "enrolled",
+                          label: "Enrolled",
+                          count: enrolledMemberships.length,
+                        },
+                        {
+                          id: "shared",
+                          label: "Shared",
+                          count: sharedRuns.length,
+                        },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeTab === tab.id}
+                          onClick={() =>
+                            setPlanTabs((current) => ({
+                              ...current,
+                              [plan.id]: tab.id,
+                            }))
+                          }
+                          className={`border-b-2 px-1 py-2.5 text-sm font-semibold transition ${
+                            activeTab === tab.id
+                              ? "border-violet-600 text-violet-800"
+                              : "border-transparent text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {tab.label} ({tab.count})
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <div className="relative sm:max-w-xs sm:flex-1">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          value={memberSearch}
+                          onChange={(event) => setMemberSearch(event.target.value)}
+                          placeholder="Search members by name or phone"
+                          className="h-9 pl-8 text-sm"
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {[
+                          { value: "all", label: "All" },
+                          { value: "active", label: "Active" },
+                          { value: "expired", label: "Expired" },
+                          { value: "cancelled", label: "Cancelled" },
+                        ].map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setMemberStatus(option.value)}
+                            className={`rounded-md px-2 py-1.5 text-[11px] font-medium sm:px-2.5 sm:text-xs ${
+                              memberStatus === option.value
+                                ? "bg-neutral-900 text-white"
+                                : "bg-white text-muted-foreground hover:bg-neutral-100"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {activeTab === "enrolled" ? (
+                      visibleEnrolled.length ? (
+                        <div className="mt-3 w-full divide-y border-y bg-white">
+                          {visibleEnrolled.map((membership) => (
+                            <div
+                              key={membership.id}
+                              className="flex min-w-0 cursor-pointer items-center gap-2 px-1 py-2.5 hover:bg-neutral-50 sm:gap-3 sm:px-3.5"
+                              onClick={() => openUsage(membership.id)}
+                              onKeyDown={(event) => {
+                                if (
+                                  event.target === event.currentTarget &&
+                                  (event.key === "Enter" || event.key === " ")
+                                ) {
+                                  event.preventDefault();
+                                  openUsage(membership.id);
+                                }
+                              }}
+                              role="group"
+                              tabIndex={0}
+                              aria-label={`Open ${membership.customerName || "member"} details`}
+                            >
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:flex-none sm:text-sm">
+                                  {membership.customerName || "Unnamed member"}
+                                </p>
+                                <span
+                                  className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${
+                                    membership.status === "active"
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-neutral-100 text-neutral-600"
+                                  }`}
+                                >
+                                  {membership.status}
+                                </span>
+                                <span className="hidden min-w-0 truncate text-xs text-muted-foreground lg:inline">
+                                  {membership.customerPhone || "No phone"}
+                                </span>
+                                <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
+                                  {inr(membership.amountPaid)}
+                                </span>
+                                <span className="shrink-0 text-[10px] text-muted-foreground sm:hidden">
+                                  {inr(membership.amountPaid)}
+                                </span>
+                                <span className="hidden shrink-0 text-[11px] text-muted-foreground md:inline">
+                                  {membership.maxUsesPerMembership
+                                    ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
+                                    : `${membership.usesCount || 0} uses`}
+                                </span>
+                                <span className="hidden shrink-0 text-[11px] text-muted-foreground xl:inline">
+                                  {membership.expiresAt
+                                    ? `Until ${formatDate(membership.expiresAt)}`
+                                    : "No expiry"}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                                {membership.status === "active" && (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        setMembershipAction({ type: "renew", membership })
+                                      }}
+                                      aria-label="Renew membership"
+                                      title="Renew membership"
+                                      className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2.5 sm:text-xs"
+                                    >
+                                      <RefreshCw className="h-3.5 w-3.5 sm:hidden" />
+                                      <span className="hidden sm:inline">Renew</span>
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        setMembershipAction({ type: "cancel", membership })
+                                      }}
+                                      aria-label="Cancel membership"
+                                      title="Cancel membership"
+                                      className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2.5 sm:text-xs"
+                                    >
+                                      <XCircle className="h-3.5 w-3.5 sm:hidden" />
+                                      <span className="hidden sm:inline">Cancel</span>
+                                    </Button>
+                                  </>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label="View membership details"
+                                  title="View membership details"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openUsage(membership.id);
+                                  }}
+                                  className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2 sm:text-xs"
+                                >
+                                  <span className="hidden sm:inline">View details</span>
+                                  <ChevronRight className="ml-0.5 h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
+                          No enrolled members match this plan and filter.
+                        </p>
+                      )
+                    ) : visibleSharedRuns.length ? (
+                      <div className="mt-3 space-y-3">
+                        {visibleSharedRuns.map((run) => {
+                          const groupName = groups.find(
+                            (group) => group.id === run.members[0]?.groupId,
+                          )?.name;
+                          const poolBalance = Math.max(
+                            0,
+                            run.totalFunded - run.totalUsed,
+                          );
+
+                          return (
+                            <section
+                              key={run.runId}
+                              className="w-full overflow-hidden border-t border-neutral-200 bg-white first:border-t-0"
+                            >
+                            <div className="flex flex-wrap items-center justify-between gap-2 bg-transparent px-0 py-2.5 sm:gap-3 sm:bg-neutral-50 sm:px-3.5 sm:py-3">
+                              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                                <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 sm:flex">
+                                    <Users className="h-5 w-5" />
+                                  </span>
+                                  <div className="min-w-0">
+                                  <p className="truncate text-sm font-bold text-foreground sm:text-violet-950">
+                                      {groupName || `${plan.name} shared group`}
+                                    </p>
+                                  <p className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs sm:text-violet-800/75">
+                                      {run.memberCount} member{run.memberCount === 1 ? "" : "s"}
+                                      {run.members.length !== run.memberCount
+                                        ? ` · ${run.members.length} shown`
+                                        : ""}
+                                    </p>
+                                  </div>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => renewShared(run.runId)}
+                                  className="h-8 px-2 text-xs"
+                                >
+                                  <RefreshCw className="mr-1 h-3 w-3" />
+                                  Renew
+                                </Button>
+                              </div>
+                              <p className="flex flex-wrap gap-x-1.5 gap-y-0.5 border-b px-0 py-1.5 text-[11px] text-muted-foreground sm:px-3.5 sm:py-2 sm:text-xs">
+                                <span className="hidden sm:inline">Pool:</span>
+                                <span className="font-semibold text-foreground">
+                                  {inr(run.totalFunded)} funded
+                                </span>
+                                <span className="hidden text-neutral-300 sm:inline">·</span>
+                                <span className="font-semibold text-foreground">
+                                  {inr(run.totalUsed)} used
+                                </span>
+                                <span className="hidden text-neutral-300 sm:inline">·</span>
+                                <span className="font-semibold text-foreground">
+                                  {inr(poolBalance)} left
+                                </span>
+                                <span className="hidden text-neutral-300 sm:inline">·</span>
+                                <span className="hidden font-semibold text-emerald-700 sm:inline">
+                                  {inr(run.totalSaved)} saved
+                                </span>
+                              </p>
+
+                              <div className="divide-y bg-transparent">
+                                {run.members.map((membership) => (
+                                  <div
+                                    key={membership.id}
+                                    className="flex min-w-0 cursor-pointer items-center gap-2 px-1 py-2.5 hover:bg-neutral-50 sm:gap-3 sm:px-3"
+                                    onClick={() => openUsage(membership.id)}
+                                    onKeyDown={(event) => {
+                                      if (
+                                        event.target === event.currentTarget &&
+                                        (event.key === "Enter" || event.key === " ")
+                                      ) {
+                                        event.preventDefault();
+                                        openUsage(membership.id);
+                                      }
+                                    }}
+                                    role="group"
+                                    tabIndex={0}
+                                    aria-label={`Open ${membership.customerName || "shared member"} details`}
+                                  >
+                                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                                        <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:flex-none sm:text-sm">
+                                          {membership.customerName || "Unnamed member"}
+                                        </p>
+                                        <span
+                                          className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${
+                                            membership.status === "active"
+                                              ? "bg-emerald-50 text-emerald-700"
+                                              : "bg-neutral-100 text-neutral-600"
+                                          }`}
+                                        >
+                                          {membership.status}
+                                        </span>
+                                        <span className="hidden min-w-0 truncate text-xs text-muted-foreground lg:inline">
+                                          {membership.customerPhone || "No phone"}
+                                        </span>
+                                        <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
+                                          {inr(membership.remaining)} left
+                                        </span>
+                                        <span className="shrink-0 text-[10px] text-muted-foreground sm:hidden">
+                                          {inr(membership.remaining)} left
+                                        </span>
+                                        <span className="hidden shrink-0 text-[11px] text-muted-foreground md:inline">
+                                          {membership.maxUsesPerMembership
+                                            ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
+                                            : `${membership.usesCount || 0} uses`}
+                                        </span>
+                                        <span className="hidden shrink-0 text-[11px] text-muted-foreground xl:inline">
+                                          {membership.expiresAt
+                                            ? `Until ${formatDate(membership.expiresAt)}`
+                                            : "No expiry"}
+                                        </span>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                                      {membership.status === "active" && (
+                                        <>
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            aria-label="Add funds"
+                                            title="Add funds"
+                                            onClick={(event) => {
+                                              event.stopPropagation();
+                                              openTopup(membership);
+                                            }}
+                                            className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2 sm:text-xs"
+                                          >
+                                            <Plus className="h-3.5 w-3.5 sm:hidden" />
+                                            <span className="hidden sm:inline">Add funds</span>
+                                          </Button>
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            aria-label="Cancel membership"
+                                            title="Cancel membership"
+                                            onClick={(event) => {
+                                              event.stopPropagation();
+                                              setMembershipAction({
+                                                type: "cancel",
+                                                membership,
+                                              })
+                                            }}
+                                            className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2 sm:text-xs"
+                                          >
+                                            <XCircle className="h-3.5 w-3.5 sm:hidden" />
+                                            <span className="hidden sm:inline">Cancel</span>
+                                          </Button>
+                                        </>
+                                      )}
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        aria-label="View shared membership details"
+                                        title="View shared membership details"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          openUsage(membership.id);
+                                        }}
+                                        className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2 sm:text-xs"
+                                      >
+                                        <span className="hidden sm:inline">View details</span>
+                                        <ChevronRight className="ml-0.5 h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </section>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
+                        No shared memberships match this plan and filter.
+                      </p>
+                    )}
+                  </section>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3">
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-semibold text-foreground">{plan.activeMembers}</span>
+                      {" "}active · {plan.totalMembers} total
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEnrollPlanId(plan.id);
+                          setEnrollPayment("manual");
+                          setShowEnroll(true);
+                        }}
+                      >
+                        <Users className="mr-1 h-3.5 w-3.5" />
+                        Enroll
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openSharedDialog(plan.id)}
+                      >
+                        <Users className="mr-1 h-3.5 w-3.5" />
+                        Share
+                      </Button>
+                    </div>
+                </div>
+
                 </div>
               </Card>
+              </div>
             );
           })}
         </div>
       )}
 
       {/* Groups */}
-      {groups.length > 0 && (
-        <>
-          <h2 className="mb-3 text-lg font-bold">Groups</h2>
-          <div className="mb-8 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {groups.map((group) => (
-              <Card key={group.id} className="flex items-center justify-between p-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold">{group.name}</p>
-                    {group.isShared && (
-                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
-                        Shared
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {group.memberCount} customer
-                    {group.memberCount === 1 ? "" : "s"}
-                    {group.planName ? ` · ${group.planName}` : ""}
-                    {group.isShared
-                      ? ` · funded ${inr(group.funded)} / ${inr(
-                          group.planPrice || group.funded,
-                        )}`
-                      : ""}
-                  </p>
-                </div>
-                <button
-                  onClick={() => deleteGroup(group.id)}
-                  className="rounded-lg p-1.5 hover:bg-red-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                </button>
-              </Card>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* Shared memberships */}
-      <div className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Shared memberships</h2>
-          <Button size="sm" variant="outline" onClick={() => openSharedDialog()}>
-            <Users className="mr-1 h-3.5 w-3.5" />
-            New shared
-          </Button>
-        </div>
-
-        {(() => {
-          const shared = memberships.filter((m) => m.sharedRunId);
-
-          if (!shared.length) {
-            return (
-              <Card className="p-6 text-center text-sm text-muted-foreground">
-                One plan funded by several customers — each member chips in
-                their own share and uses their own balance.
-              </Card>
-            );
-          }
-
-          const runs = [];
-
-          const runIndex = new Map();
-
-          for (const m of shared) {
-            let run = runIndex.get(m.sharedRunId);
-
-            if (!run) {
-              run = {
-                runId: m.sharedRunId,
-                planName: m.planName,
-                memberCount: 0,
-                totalFunded: 0,
-                totalUsed: 0,
-                totalSaved: 0,
-                members: [],
-              };
-
-              runIndex.set(m.sharedRunId, run);
-
-              runs.push(run);
-            }
-
-            run.memberCount += 1;
-
-            run.totalFunded += Number(m.pricePaid || 0);
-
-            run.totalUsed += Number(m.discountReceived || 0);
-
-            run.totalSaved += Number(m.discountSaved || 0);
-
-            run.members.push(m);
-          }
-
-          return (
-            <div className="grid gap-3 md:grid-cols-2">
-              {runs.map((run) => (
-                <Card key={run.runId} className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">{run.planName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Funded {inr(run.totalFunded)} · credit used{" "}
-                        {inr(run.totalUsed)} · discount {inr(run.totalSaved)} ·
-                        remaining {inr(run.totalFunded - run.totalUsed)} ·{" "}
-                        {run.memberCount} member
-                        {run.memberCount === 1 ? "" : "s"}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => renewShared(run.runId)}
-                    >
-                      <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                      Renew run
-                    </Button>
-                  </div>
-
-                  <div className="mt-3 space-y-2">
-                    {run.members.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2 text-sm"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">
-                            {m.customerName || m.customerPhone}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {inr(m.pricePaid)} contributed ·{" "}
-                            {inr(m.remaining)} remaining
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-0.5">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => openUsage(m.id)}
-                          >
-                            <History className="h-3.5 w-3.5" />
-                          </Button>
-                          {m.status === "active" && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openTopup(m)}
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                              Top up
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* Members */}
-      <h2 className="mb-3 text-lg font-bold">Members</h2>
-
-      {!memberships.length ? (
-        <Card className="p-8 text-center">
-          <Users className="mx-auto h-10 w-10 text-muted-foreground/40" />
-          <h3 className="mt-3 font-semibold">No members yet</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Enroll customers manually or let them join from your storefront
-            (paid from their wallet).
-          </p>
-        </Card>
-      ) : (
-        <>
-          {/* Search + status filter — the list is capped at 300 rows by the API,
-              so filtering is what makes it navigable on a phone. */}
-          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative sm:max-w-xs sm:flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={memberSearch}
-                onChange={(e) => setMemberSearch(e.target.value)}
-                placeholder="Search member, phone or plan..."
-                className="pl-8"
-              />
-            </div>
-            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
-              {[
-                { value: "all", label: "All" },
-                { value: "active", label: "Active" },
-                { value: "expired", label: "Expired" },
-                { value: "cancelled", label: "Cancelled" },
-              ].map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setMemberStatus(option.value)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${
-                    memberStatus === option.value
-                      ? "bg-neutral-900 text-white"
-                      : "bg-neutral-100 text-muted-foreground hover:bg-neutral-200"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {!filteredMembers.length ? (
-            <Card className="p-8 text-center">
-              <Users className="mx-auto h-8 w-8 text-muted-foreground/40" />
-              <h3 className="mt-3 text-sm font-semibold">No members match</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {memberSearch
-                  ? `Nothing found for "${memberSearch}".`
-                  : `No ${memberStatus} members.`}
+      {!selectedPlanId && groups.length > 0 && (
+        <section className="mb-8 border-t pt-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-foreground">Customer groups</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Organize members and manage shared plans.
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-3"
-                onClick={() => {
-                  setMemberSearch("");
-                  setMemberStatus("all");
-                }}
-              >
-                Clear filters
-              </Button>
-            </Card>
-          ) : (
-            <Card className="divide-y">
-              {filteredMembers.map((membership) => (
+            </div>
+            <button
+              type="button"
+              aria-expanded={groupsExpanded}
+              onClick={() => setGroupsExpanded((expanded) => !expanded)}
+              className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {groupsExpanded ? "Hide groups" : `Show ${groups.length} groups`}
+            </button>
+          </div>
+          {groupsExpanded && (
+            <div className="divide-y border-y">
+              {groups.map((group) => (
                 <div
-                  key={membership.id}
-                  className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:gap-3"
+                  key={group.id}
+                  className="flex items-center justify-between gap-4 py-3"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold">
-                        {membership.customerName || membership.customerPhone}
-                      </p>
-                      <span className="max-w-[45%] truncate rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                        {membership.planName}
-                      </span>
-                      {membership.sharedRunId && (
-                        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
-                          Share · {inr(membership.remaining)} left
-                        </span>
-                      )}
-                      {membership.status === "active" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
-                          <BadgeCheck className="h-3 w-3" />
-                          Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold capitalize text-neutral-500">
-                          <XCircle className="h-3 w-3" />
-                          {membership.status}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold">{group.name}</p>
+                      {group.isShared && (
+                        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
+                          Shared
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {membership.customerPhone}
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {group.memberCount} customer
+                      {group.memberCount === 1 ? "" : "s"}
+                      {group.planName ? ` · ${group.planName}` : ""}
+                      {group.isShared
+                        ? ` · funded ${inr(group.funded)} / ${inr(
+                            group.planPrice || group.funded,
+                          )}`
+                        : ""}
                     </p>
-
-                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:grid-cols-3 lg:flex lg:flex-wrap lg:gap-x-4 lg:gap-y-1">
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Paid
-                        </dt>
-                        <dd className="font-semibold">
-                          {inr(membership.amountPaid)}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Used
-                        </dt>
-                        <dd className="font-semibold">
-                          {membership.usesCount}
-                          {membership.maxUsesPerMembership
-                            ? `/${membership.maxUsesPerMembership}`
-                            : ""}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Discount applied
-                        </dt>
-                        <dd className="font-semibold text-green-700">
-                          {inr(membership.discountSaved)}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Amount deducted
-                        </dt>
-                        <dd className="font-semibold">
-                          {inr(membership.discountReceived)}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Spent via membership
-                        </dt>
-                        <dd className="font-semibold">
-                          {inr(membership.totalSpend)}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Expires
-                        </dt>
-                        <dd className="font-semibold">
-                          {formatDate(membership.expiresAt)}
-                        </dd>
-                      </div>
-                    </dl>
                   </div>
-
-                  {/* 2-up grid on mobile so the actions sit in tidy rows and never
-                      crush the content; capped so buttons don't balloon on tablets;
-                      natural-width flex row again at lg. */}
-                  <div className="grid grid-cols-2 gap-1.5 sm:max-w-md lg:flex lg:max-w-none lg:shrink-0 lg:items-center">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => openUsage(membership.id)}
-                    >
-                      <History className="mr-1 h-3.5 w-3.5" />
-                      Usage
-                    </Button>
-                    {membership.status === "active" && (
-                      <>
-                        {membership.sharedRunId && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => openTopup(membership)}
-                          >
-                            <Plus className="mr-1 h-3.5 w-3.5" />
-                            Top up
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => renewMembership(membership)}
-                        >
-                          <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                          Renew
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelMembership(membership.id)}
-                        >
-                          Cancel
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteGroup(group.id)}
+                    aria-label={`Delete ${group.name}`}
+                    className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               ))}
-            </Card>
+            </div>
           )}
-        </>
+        </section>
       )}
 
       {/* Usage detail dialog */}
@@ -1949,6 +2156,45 @@ export default function MembershipPanel({ embedded = false }) {
           </Card>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(membershipAction)}
+        title={
+          membershipAction?.type === "cancel"
+            ? "Cancel this membership?"
+            : "Renew this membership?"
+        }
+        message={
+          membershipAction?.type === "cancel"
+            ? `Cancel ${membershipAction.membership.customerName || membershipAction.membership.customerPhone}'s ${membershipAction.membership.planName} membership? Their membership benefits will stop. Any unused balance is not automatically refunded.`
+            : (() => {
+                const membership = membershipAction?.membership;
+                const plan = plans.find((item) => item.id === membership?.planId);
+                const amount = Number(plan?.price ?? membership?.pricePaid ?? 0);
+                const paymentType = membership?.paymentType === "wallet"
+                  ? "charged from the customer's wallet"
+                  : "recorded as a counter payment";
+
+                return `Renew ${membership?.customerName || membership?.customerPhone}'s ${membership?.planName} membership for ${inr(amount)}? This will be ${paymentType}.`;
+              })()
+        }
+        confirmText={
+          busy
+            ? membershipAction?.type === "cancel"
+              ? "Cancelling..."
+              : "Renewing..."
+            : membershipAction?.type === "cancel"
+              ? "Confirm cancellation"
+              : "Confirm renewal"
+        }
+        cancelText="Go back"
+        destructive={membershipAction?.type === "cancel"}
+        busy={busy}
+        onCancel={() => {
+          if (!busy) setMembershipAction(null);
+        }}
+        onConfirm={confirmMembershipAction}
+      />
     </div>
   );
 }

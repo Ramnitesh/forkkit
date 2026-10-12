@@ -14,12 +14,13 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
   destructive = true,
+  busy = false,
 }) {
   useEffect(() => {
     if (!open) return;
 
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !busy) {
         onCancel();
       }
     };
@@ -29,7 +30,7 @@ export default function ConfirmDialog({
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, onCancel]);
+  }, [open, onCancel, busy]);
 
   if (!open) return null;
 
@@ -38,7 +39,9 @@ export default function ConfirmDialog({
       {/* Overlay */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onCancel}
+        onClick={() => {
+          if (!busy) onCancel();
+        }}
       />
 
       {/* Dialog */}
@@ -46,7 +49,8 @@ export default function ConfirmDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          disabled={busy}
+          className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <X className="h-4 w-4" />
         </button>
@@ -77,6 +81,7 @@ export default function ConfirmDialog({
               type="button"
               variant="outline"
               onClick={onCancel}
+              disabled={busy}
               className="rounded-xl"
             >
               {cancelText}
@@ -85,6 +90,7 @@ export default function ConfirmDialog({
             <Button
               type="button"
               onClick={onConfirm}
+              disabled={busy}
               className={`rounded-xl text-white ${
                 destructive
                   ? "bg-red-600 hover:bg-red-700"
