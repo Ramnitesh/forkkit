@@ -41,7 +41,8 @@ export async function GET(request) {
             diet,
             "allowCakeMessage",
             variants,
-            addons
+            addons,
+            "stockQty"
           FROM products
           WHERE "tenantId" = $1
             AND ($2::text IS NULL OR "outletId" = $2::text OR "outletId" IS NULL)
@@ -143,6 +144,27 @@ export async function POST(request) {
     const outletId = outletCheck.outlet ? outletCheck.outlet.id : null;
 
     /*
+     * Optional retail stock. `null` = not tracked; a whole number >= 0 is a
+     * real count, with 0 meaning out of stock on the storefront.
+     */
+    const rawStock = body.stockQty;
+
+    const stockQty =
+      rawStock === null || rawStock === undefined || rawStock === ""
+        ? null
+        : Math.floor(Number(rawStock));
+
+    if (
+      stockQty !== null &&
+      (!Number.isFinite(stockQty) || stockQty < 0)
+    ) {
+      return json(
+        { error: "Stock must be a whole number of zero or more." },
+        400,
+      );
+    }
+
+    /*
      * Plan limits (server-authoritative): the free plan caps the number
      * of products and the images per product. The business page blocks
      * these client-side and deep-links to the Features page on
@@ -204,9 +226,10 @@ export async function POST(request) {
           diet,
           "allowCakeMessage",
           variants,
-          addons
+          addons,
+          "stockQty"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb, $16)
         RETURNING
           id,
           "tenantId",
@@ -223,7 +246,8 @@ export async function POST(request) {
           diet,
           "allowCakeMessage",
           variants,
-          addons
+          addons,
+          "stockQty"
       `,
       [
         productId,
@@ -241,6 +265,7 @@ export async function POST(request) {
         body.allowCakeMessage === true,
         jsonValue(Array.isArray(body.variants) ? body.variants : []),
         jsonValue(Array.isArray(body.addons) ? body.addons : []),
+        stockQty,
       ],
     );
 

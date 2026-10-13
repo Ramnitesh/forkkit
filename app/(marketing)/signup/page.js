@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,82 +10,37 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import {
-  Cake,
-  ChefHat,
-  UtensilsCrossed,
-  Utensils,
-  Store,
   ArrowRight,
   ArrowLeft,
-  Leaf,
   Loader2,
+  Check,
+  Store,
+  Utensils,
+  ShoppingBag,
   Scissors,
+  Dumbbell,
+  BedDouble,
+  Wrench,
+  Sparkles,
+  Pencil,
 } from "lucide-react";
+import { getIndustry } from "@/lib/industries";
+import {
+  INDUSTRY_GROUPS,
+  getIndustriesByGroup,
+  getIndustryGroup,
+  getIndustrySetup,
+  getIndustryTemplate,
+  getDefaultIndustrySetup,
+  isKnownIndustry,
+} from "@/lib/industry-setup";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 
 const OTP_EXPIRY_SECONDS = 60;
 
-const TEMPLATES = [
-  {
-    id: "bakery",
-    label: "Bakery",
-    icon: Cake,
-    color: "#a0522d",
-    accent: "#d4a373",
-    tint: "#fdf6ec",
-  },
-  {
-    id: "restaurant",
-    label: "Restaurant",
-    icon: Utensils,
-    color: "#b91c1c",
-    accent: "#fca5a5",
-    tint: "#fef2f2",
-  },
-  {
-    id: "salon",
-    label: "Salon",
-    icon: Scissors,
-    color: "#b83de8",
-    accent: "#9a59e0",
-    tint: "#faf5ff",
-  },
-  {
-    id: "fresh_market",
-    label: "Fruits & Vegetables",
-    icon: Leaf,
-    color: "#16a34a",
-    accent: "#93dfa4",
-    tint: "#f0fdf4",
-  },
-  // {
-  //   id: "home_baker",
-  //   label: "Home baker",
-  //   icon: ChefHat,
-  //   color: "#c2410c",
-  //   accent: "#fed7aa",
-  //   tint: "#fff7ed",
-  // },
-  // {
-  //   id: "tiffin",
-  //   label: "Tiffin service",
-  //   icon: UtensilsCrossed,
-  //   color: "#065f46",
-  //   accent: "#a7f3d0",
-  //   tint: "#ecfdf5",
-  // },
-  // {
-  //   id: "cloud_kitchen",
-  //   label: "Cloud kitchen",
-  //   icon: Store,
-  //   color: "#0f766e",
-  //   accent: "#99f6e4",
-  //   tint: "#f0fdfa",
-  // },
-];
-
 const INITIAL_FORM = {
-  template: "bakery",
+  template: "",
+  industry: null,
   businessName: "",
   slug: "",
   tagline: "",
@@ -94,25 +49,45 @@ const INITIAL_FORM = {
   whatsappNumber: "",
   phone: "",
   address: "",
+  setup: {},
 };
 
 const DRAFT_KEY = "indocia-signup-draft";
 const STEP_KEY = "indocia-signup-step";
 
+/* Group → icon, used for the picker tiles and the theme preview. */
+const GROUP_ICON = {
+  food: Utensils,
+  retail: ShoppingBag,
+  beauty: Scissors,
+  health: Dumbbell,
+  spaces: BedDouble,
+  everyday: Wrench,
+};
+
+const FALLBACK_STYLE = {
+  color: "#ea580c",
+  tint: "#fff7ed",
+  icon: Store,
+};
+
+/* Splits a "Step N of 3" label so the intro step (no industry) still reads
+ * consistently with an industry-first signup. */
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const industryFromUrl = searchParams.get("industry");
-  const fromUrl = searchParams.get("from");
 
-  const validIndustryFromUrl = TEMPLATES.some(
-    (template) => template.id === industryFromUrl,
-  );
+  const isKnownIndustryFromUrl = isKnownIndustry(industryFromUrl);
 
-  const isIndustrySignup = validIndustryFromUrl;
+  const templateFromUrl = isKnownIndustryFromUrl
+    ? getIndustryTemplate(industryFromUrl)
+    : "";
 
-  const [step, setStep] = useState(validIndustryFromUrl ? 2 : 1);
+  const isIndustrySignup = Boolean(templateFromUrl);
+
+  const [step, setStep] = useState(isIndustrySignup ? 2 : 1);
   const [loading, setLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
@@ -127,30 +102,103 @@ function SignupForm() {
 
   const slugAvailableRef = useRef(null);
 
-  const [f, setF] = useState(() => ({
-    ...INITIAL_FORM,
-    ...(validIndustryFromUrl
-      ? {
-          template: industryFromUrl,
-        }
-      : {}),
-  }));
+  // Form state: industry + template + shared business details + setup answers.
+  const [f, setF] = useState(() => {
+    const base = {
+      ...INITIAL_FORM,
+    };
+
+    if (isIndustrySignup) {
+      base.template = templateFromUrl;
+      base.industry = industryFromUrl;
+      base.setup = getDefaultIndustrySetup(industryFromUrl);
+    }
+
+    return base;
+  });
 
   const formRef = useRef(f);
 
   const [isHydrated, setIsHydrated] = useState(false);
 
-  const t = TEMPLATES.find((x) => x.id === f.template) || TEMPLATES[0];
+  /*
+   * The industry picker is a two-level drill-down. `groupChoice` is `undefined`
+   * until the visitor acts (then we derive the open industry from any selected
+   * business type), or an explicit group key once they pick one — with `null`
+   * meaning "back to the full industry list".
+   */
+  const [groupChoice, setGroupChoice] = useState(undefined);
+
+  /*
+   * The industry behind the current selection. Derived rather than stored
+   * so picking a different industry on step 1 always refreshes the setup
+   * questions, title and theme without a second source of truth.
+   */
+  const industryMeta = useMemo(() => {
+    if (!f.industry || !isKnownIndustry(f.industry)) return null;
+
+    const setup = getIndustrySetup(f.industry);
+    const industry = getIndustry(f.industry);
+
+    if (!setup || !industry) return null;
+
+    return {
+      ...industry,
+      ...setup,
+      template: getIndustryTemplate(f.industry),
+    };
+  }, [f.industry]);
+
+  const theme = industryMeta
+    ? {
+        color: industryMeta.color,
+        tint: industryMeta.tint,
+        icon: GROUP_ICON[industryMeta.group] || Store,
+      }
+    : FALLBACK_STYLE;
 
   // ============================================================
   // SET FIELD
   // ============================================================
 
   const set = (k, v) => {
+    setF((prev) => ({ ...prev, [k]: v }));
+  };
+
+  const setSetupField = (key, value) => {
     setF((prev) => ({
       ...prev,
-      [k]: v,
+      setup: { ...(prev.setup || {}), [key]: value },
     }));
+  };
+
+  /*
+   * Selecting an industry resets the setup blob to that industry's
+   * defaults so answers from a previously picked industry never leak into
+   * a different one.
+   */
+  const chooseIndustry = (slug) => {
+    setF((prev) => ({
+      ...prev,
+      industry: slug,
+      template: getIndustryTemplate(slug),
+      setup: getDefaultIndustrySetup(slug),
+    }));
+  };
+
+  /*
+   * Open a broad industry in the picker. If a business type from a *different*
+   * industry was already selected, clear it so Continue can't carry a stale
+   * choice forward.
+   */
+  const chooseGroup = (key) => {
+    setGroupChoice(key);
+
+    setF((prev) =>
+      prev.industry && getIndustryGroup(prev.industry) !== key
+        ? { ...prev, industry: null, template: "", setup: {} }
+        : prev,
+    );
   };
 
   // ============================================================
@@ -167,7 +215,6 @@ function SignupForm() {
 
   // ============================================================
   // SLUGIFY
-  // Allows letters, numbers and "-"
   // ============================================================
 
   const slugify = (value) => {
@@ -186,10 +233,7 @@ function SignupForm() {
   const checkSlug = async (value) => {
     const slug = slugify(value);
 
-    setF((prev) => ({
-      ...prev,
-      slug,
-    }));
+    setF((prev) => ({ ...prev, slug }));
 
     setSlugAvailable(null);
     setSlugError("");
@@ -210,7 +254,7 @@ function SignupForm() {
 
     try {
       const res = await fetch(
-        `/api/check-slug?slug=${encodeURIComponent(slug)}`,
+        `/api/check-slug?slug=${encodeURIComponent(slug)}`
       );
 
       const data = await res.json();
@@ -440,6 +484,8 @@ function SignupForm() {
         body: JSON.stringify({
           accessToken,
           template: currentForm.template,
+          industry: currentForm.industry || null,
+          setup: currentForm.setup || {},
           businessName: currentForm.businessName,
           slug: currentForm.slug,
           tagline: currentForm.tagline,
@@ -495,7 +541,7 @@ function SignupForm() {
       toast.success("A new OTP was sent");
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Unable to resend OTP",
+        error instanceof Error ? error.message : "Unable to resend OTP"
       );
     } finally {
       setLoading(false);
@@ -531,30 +577,30 @@ function SignupForm() {
           restoredForm = {
             ...INITIAL_FORM,
             ...parsed,
+            setup: { ...(parsed.setup || {}) },
           };
         } catch (error) {
           console.error("Failed to parse signup draft:", error);
         }
       }
 
-      /*
-       * IMPORTANT:
-       * If industry is provided in the URL, it always wins over
-       * anything stored in localStorage.
-       */
-      if (validIndustryFromUrl) {
-        restoredForm.template = industryFromUrl;
+      /* IMPORTANT: if industry is provided in the URL, it always wins over
+       * anything stored in localStorage. */
+      if (isIndustrySignup) {
+        restoredForm.industry = industryFromUrl;
+        restoredForm.template = templateFromUrl;
+        restoredForm.setup = {
+          ...getDefaultIndustrySetup(industryFromUrl),
+          ...restoredForm.setup,
+        };
       }
 
       setF(restoredForm);
       formRef.current = restoredForm;
 
-      /*
-       * Industry signup always starts at Step 2.
-       *
-       * Normal signup continues restoring the saved step.
-       */
-      if (validIndustryFromUrl) {
+      /* Industry signup always starts at Step 2.
+       * Normal signup continues restoring the saved step. */
+      if (isIndustrySignup) {
         setStep(2);
       } else if (savedStep) {
         const parsedStep = Number(savedStep);
@@ -568,7 +614,7 @@ function SignupForm() {
     } finally {
       setIsHydrated(true);
     }
-  }, [industryFromUrl, validIndustryFromUrl]);
+  }, [industryFromUrl, isIndustrySignup, templateFromUrl]);
 
   // ============================================================
   // SAVE FORM AUTOMATICALLY
@@ -610,7 +656,7 @@ function SignupForm() {
 
       try {
         const res = await fetch(
-          `/api/check-slug?slug=${encodeURIComponent(slug)}`,
+          `/api/check-slug?slug=${encodeURIComponent(slug)}`
         );
 
         const data = await res.json();
@@ -648,11 +694,11 @@ function SignupForm() {
       cancelled = true;
       clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated]);
 
   // ============================================================
-  // WEB OTP API
-  // Automatically reads SMS OTP where supported
+  // WEB OTP API — automatically reads SMS OTP where supported
   // ============================================================
 
   useEffect(() => {
@@ -699,8 +745,7 @@ function SignupForm() {
           }, 200);
         }
       } catch {
-        // Web OTP is optional.
-        // Manual OTP entry will still work.
+        // Web OTP is optional. Manual OTP entry will still work.
       }
     };
 
@@ -718,7 +763,7 @@ function SignupForm() {
 
   const canNext = () => {
     if (step === 1) {
-      return !!f.template;
+      return Boolean(f.industry);
     }
 
     if (step === 2) {
@@ -738,13 +783,25 @@ function SignupForm() {
     return true;
   };
 
+  const industriesByGroup = useMemo(() => getIndustriesByGroup(), []);
+
+  /*
+   * Which broad industry is open in the picker. An explicit choice wins; when
+   * a business type is already selected (restored draft or ?industry=… in the
+   * URL) we fall back to its group so the right list opens directly.
+   */
+  const selectedGroupKey = f.industry ? getIndustryGroup(f.industry) : null;
+
+  const activeGroupKey = groupChoice === undefined ? selectedGroupKey : groupChoice;
+
+  const activeGroupMeta =
+    industriesByGroup.find((group) => group.key === activeGroupKey) || null;
+
   return (
     <>
       <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50 p-4">
         <div className="container mx-auto max-w-2xl py-8">
-          {/* =====================================================
-              BACK HOME
-          ====================================================== */}
+          {/* BACK HOME */}
 
           <button
             type="button"
@@ -754,9 +811,7 @@ function SignupForm() {
             ← Back home
           </button>
 
-          {/* =====================================================
-              HEADER
-          ====================================================== */}
+          {/* HEADER */}
 
           <div className="mt-4 mb-6 text-center">
             <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-xl font-black shadow-lg">
@@ -772,9 +827,7 @@ function SignupForm() {
             <p className="text-sm text-muted-foreground">Step {step} of 3</p>
           </div>
 
-          {/* =====================================================
-              PROGRESS
-          ====================================================== */}
+          {/* PROGRESS */}
 
           <div className="flex items-center gap-2 mb-6">
             {[1, 2, 3].map((s) => (
@@ -789,103 +842,171 @@ function SignupForm() {
             ))}
           </div>
 
-          {/* =====================================================
-              CARD
-          ====================================================== */}
+          {/* CARD */}
 
           <Card className="p-6 md:p-8">
             <AnimatePresence mode="wait">
-              {/* =================================================
-                  STEP 1
-              ================================================== */}
+              {/* STEP 1 — INDUSTRY PICKER */}
 
               {step === 1 && (
                 <motion.div
                   key="1"
-                  initial={{
-                    opacity: 0,
-                    x: 20,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    x: 0,
-                  }}
-                  exit={{
-                    opacity: 0,
-                    x: -20,
-                  }}
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
                 >
-                  <h2 className="text-xl font-bold mb-1">
-                    What kind of business?
-                  </h2>
+                  {!activeGroupMeta ? (
+                    <>
+                      <div className="mb-4">
+                        <h2 className="text-xl font-bold mb-1">
+                          Choose your industry
+                        </h2>
 
-                  <p className="text-sm text-muted-foreground mb-5">
-                    We'll set up sample categories and a matching theme.
-                  </p>
+                        <p className="text-sm text-muted-foreground">
+                          Pick the industry that fits you best — we&apos;ll then
+                          show the business types inside it.
+                        </p>
+                      </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {TEMPLATES.map((x) => (
-                      <button
-                        key={x.id}
-                        type="button"
-                        onClick={() => set("template", x.id)}
-                        className={`p-4 rounded-xl border-2 text-left transition ${
-                          f.template === x.id
-                            ? "shadow-md"
-                            : "hover:border-neutral-300"
-                        }`}
-                        style={
-                          f.template === x.id
-                            ? {
-                                borderColor: x.color,
-                                background: x.tint,
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {industriesByGroup.map((group) => {
+                          const GroupIcon = GROUP_ICON[group.key] || Sparkles;
+                          const groupSelected = selectedGroupKey === group.key;
+
+                          return (
+                            <button
+                              key={group.key}
+                              type="button"
+                              onClick={() => chooseGroup(group.key)}
+                              className="flex flex-col items-start gap-2 rounded-xl border-2 p-3 text-left transition hover:border-neutral-300"
+                              style={{
+                                borderColor: groupSelected
+                                  ? "#ea580c"
+                                  : "#e5e5e5",
+                              }}
+                              aria-pressed={groupSelected}
+                            >
+                              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-black/[0.04]">
+                                <GroupIcon className="h-4 w-4" />
+                              </span>
+
+                              <span className="text-sm font-semibold leading-tight">
+                                {group.label}
+                              </span>
+
+                              <span className="text-[11px] leading-tight text-muted-foreground">
+                                {group.blurb}
+                              </span>
+
+                              <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                {group.industries.length} business{" "}
+                                {group.industries.length === 1 ? "type" : "types"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="mb-4">
+                        <button
+                          type="button"
+                          onClick={() => setGroupChoice(null)}
+                          className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:underline"
+                        >
+                          <ArrowLeft className="h-3 w-3" />
+                          All industries
+                        </button>
+
+                        <h2 className="text-xl font-bold mb-1">
+                          {activeGroupMeta.label}
+                        </h2>
+
+                        <p className="text-sm text-muted-foreground">
+                          Choose your business type and we&apos;ll set up
+                          matching sample categories, products or services and a
+                          theme.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {activeGroupMeta.industries.map((industry) => {
+                          const setup = getIndustrySetup(industry.slug);
+                          const selected = f.industry === industry.slug;
+
+                          return (
+                            <button
+                              key={industry.slug}
+                              type="button"
+                              onClick={() => chooseIndustry(industry.slug)}
+                              className={`relative flex items-center gap-2 rounded-xl border-2 p-3 text-left transition ${
+                                selected
+                                  ? "shadow-md"
+                                  : "hover:border-neutral-300"
+                              }`}
+                              style={
+                                selected
+                                  ? {
+                                      borderColor:
+                                        setup?.color || "#ea580c",
+                                      background: setup?.tint || "#fff7ed",
+                                    }
+                                  : { borderColor: "#e5e5e5" }
                               }
-                            : {
-                                borderColor: "#e5e5e5",
-                              }
-                        }
-                      >
-                        <x.icon
-                          className="h-6 w-6"
-                          style={{
-                            color: x.color,
-                          }}
-                        />
+                              aria-pressed={selected}
+                            >
+                              <span
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg"
+                                style={{
+                                  backgroundColor: selected
+                                    ? "rgba(255,255,255,0.7)"
+                                    : "rgba(0,0,0,0.04)",
+                                }}
+                                aria-hidden="true"
+                              >
+                                {industry.icon}
+                              </span>
 
-                        <div className="mt-2 font-semibold text-sm">
-                          {x.label}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                              <span className="min-w-0 flex-1 text-xs font-semibold leading-tight">
+                                {industry.label}
+                              </span>
+
+                              {selected && (
+                                <Check
+                                  className="h-4 w-4 shrink-0"
+                                  style={{ color: setup?.color }}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
                 </motion.div>
               )}
 
-              {/* =================================================
-                  STEP 2
-              ================================================== */}
+              {/* STEP 2 — BUSINESS DETAILS + INDUSTRY SETUP */}
 
               {step === 2 && (
                 <motion.div
                   key="2"
-                  initial={{
-                    opacity: 0,
-                    x: 20,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    x: 0,
-                  }}
-                  exit={{
-                    opacity: 0,
-                    x: -20,
-                  }}
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
                 >
-                  <h2 className="text-xl font-bold mb-1">Business details</h2>
+                  <div className="mb-1">
+                    <h2 className="text-xl font-bold">
+                      {industryMeta
+                        ? `About your ${industryMeta.label}`
+                        : "Business details"}
+                    </h2>
 
-                  <p className="text-sm text-muted-foreground mb-5">
-                    This will appear on your business.
-                  </p>
+                    <p className="text-sm text-muted-foreground mb-5">
+                      This will appear on your storefront.
+                    </p>
+                  </div>
 
                   <div className="space-y-4">
                     {/* BUSINESS NAME */}
@@ -894,17 +1015,62 @@ function SignupForm() {
                       <Label>Business name *</Label>
 
                       <Input
-                        placeholder="e.g. Sweet Crumbs Bakery"
+                        placeholder={
+                          industryMeta
+                            ? `e.g. Your ${industryMeta.label}`
+                            : "e.g. Sweet Crumbs Bakery"
+                        }
                         value={f.businessName}
                         maxLength={50}
                         onChange={(e) => set("businessName", e.target.value)}
                       />
                     </div>
 
+                    {/* INDUSTRY BADGE */}
+
+                    {industryMeta && (
+                      <div
+                        className="flex items-center gap-3 rounded-xl border p-3"
+                        style={{ borderColor: theme.color + "40" }}
+                      >
+                        <span
+                          className="flex h-10 w-10 items-center justify-center rounded-lg text-lg"
+                          style={{
+                            backgroundColor: theme.color + "15",
+                          }}
+                          aria-hidden="true"
+                        >
+                          {industryMeta.icon}
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold">
+                            {industryMeta.label}
+                          </p>
+                          <p className="text-xs capitalize text-muted-foreground">
+                            {INDUSTRY_GROUPS.find(
+                              (g) => g.key === industryMeta.group
+                            )?.label || "Industry"}
+                          </p>
+                        </div>
+
+                        {!isIndustrySignup && (
+                          <button
+                            type="button"
+                            onClick={() => setStep(1)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:underline"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Change
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {/* SLUG */}
 
                     <div>
-                      <Label>Business name *</Label>
+                      <Label>Storefront link *</Label>
 
                       <div className="flex items-center gap-0">
                         <div className="flex h-10 items-center rounded-l-md border border-r-0 bg-muted px-3 text-sm text-muted-foreground">
@@ -955,13 +1121,13 @@ function SignupForm() {
                       </Label>
 
                       <Input
-                        placeholder="Enter whatsApp number"
+                        placeholder="Enter WhatsApp number"
                         value={f.whatsappNumber}
                         maxLength={10}
                         onChange={(e) =>
                           set(
                             "whatsappNumber",
-                            e.target.value.replace(/\D/g, ""),
+                            e.target.value.replace(/\D/g, "")
                           )
                         }
                       />
@@ -994,53 +1160,127 @@ function SignupForm() {
                     </div>
                   </div>
 
+                  {/* INDUSTRY-SPECIFIC SETUP FIELDS */}
+
+                  {industryMeta && industryMeta.fields?.length > 0 && (
+                    <div className="mt-5 space-y-3 rounded-xl border p-4">
+                      <h3 className="text-sm font-semibold">
+                        {industryMeta.setupTitle}
+                      </h3>
+
+                      <p className="text-xs text-muted-foreground">
+                        {industryMeta.setupDescription}
+                      </p>
+
+                      <div className="space-y-3">
+                        {industryMeta.fields.map((field) => (
+                          <div key={field.key}>
+                            {field.type === "checkbox" ? (
+                              <label className="flex items-start gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-primary focus:ring-primary"
+                                  checked={Boolean(f.setup?.[field.key])}
+                                  onChange={(e) =>
+                                    setSetupField(field.key, e.target.checked)
+                                  }
+                                />
+
+                                <span className="text-sm font-medium">
+                                  {field.label}
+                                  {field.hint && (
+                                    <span className="block text-xs font-normal text-muted-foreground">
+                                      {field.hint}
+                                    </span>
+                                  )}
+                                </span>
+                              </label>
+                            ) : (
+                              <>
+                                <Label className="text-xs">
+                                  {field.label}
+                                  {field.hint && (
+                                    <span className="ml-1 text-muted-foreground/70">
+                                      ({field.hint})
+                                    </span>
+                                  )}
+                                </Label>
+
+                                <Input
+                                  type={
+                                    field.type === "number" ? "number" : "text"
+                                  }
+                                  inputMode={
+                                    field.type === "number"
+                                      ? "numeric"
+                                      : "text"
+                                  }
+                                  placeholder={field.placeholder}
+                                  maxLength={field.type === "number" ? 10 : 80}
+                                  value={f.setup?.[field.key] ?? ""}
+                                  onChange={(e) =>
+                                    setSetupField(field.key, e.target.value)
+                                  }
+                                />
+                              </>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* RECOMMENDED FEATURES (informational only) */}
+
+                      {industryMeta.recommendedFeatures?.length > 0 && (
+                        <p className="pt-1 text-[11px] text-muted-foreground">
+                          Commonly activated for a {industryMeta.label}:{" "}
+                          <span className="capitalize">
+                            {industryMeta.recommendedFeatures
+                              .map((key) =>
+                                String(key)
+                                  .replace(/([A-Z])/g, " $1")
+                                  .trim()
+                              )
+                              .join(", ")}
+                          </span>
+                          . You can turn these on later from Features.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* PREVIEW URL */}
 
                   <div
                     className="mt-6 rounded-lg border p-3 flex items-center gap-3 text-sm"
                     style={{
-                      background: t.tint,
-                      borderColor: t.color + "40",
+                      background: theme.tint,
+                      borderColor: theme.color + "40",
                     }}
                   >
-                    <t.icon
+                    <theme.icon
                       className="h-5 w-5"
-                      style={{
-                        color: t.color,
-                      }}
+                      style={{ color: theme.color }}
                     />
 
                     <div>
                       Your business will be at{" "}
                       <b>
                         https://
-                        {f.slug || "your-shop"}
-                        .indocia.in
+                        {f.slug || "your-shop"}.indocia.in
                       </b>
                     </div>
                   </div>
                 </motion.div>
               )}
 
-              {/* =================================================
-                  STEP 3
-              ================================================== */}
+              {/* STEP 3 — OWNER + OTP */}
 
               {step === 3 && (
                 <motion.div
                   key="3"
-                  initial={{
-                    opacity: 0,
-                    x: 20,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    x: 0,
-                  }}
-                  exit={{
-                    opacity: 0,
-                    x: -20,
-                  }}
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
                 >
                   <h2 className="text-xl font-bold mb-1">Your details</h2>
 
@@ -1087,7 +1327,9 @@ function SignupForm() {
                           <Label>Enter OTP</Label>
 
                           <span className="text-sm font-medium text-muted-foreground">
-                            6-digit code
+                            {timeLeft > 0
+                              ? `Resend in ${timeLeft}s`
+                              : "6-digit code"}
                           </span>
                         </div>
 
@@ -1117,7 +1359,9 @@ function SignupForm() {
                               onChange={(e) =>
                                 handleOtpChange(index, e.target.value)
                               }
-                              onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                              onKeyDown={(e) =>
+                                handleOtpKeyDown(index, e)
+                              }
                               className="h-12 w-11 text-center text-lg font-semibold sm:h-14 sm:w-12"
                               aria-label={`OTP digit ${index + 1}`}
                             />
@@ -1135,9 +1379,7 @@ function SignupForm() {
               )}
             </AnimatePresence>
 
-            {/* ===================================================
-                NAVIGATION
-            ==================================================== */}
+            {/* NAVIGATION */}
 
             <div className="mt-8 flex items-center justify-between">
               {/* BACK */}
@@ -1156,9 +1398,7 @@ function SignupForm() {
                 <div />
               )}
 
-              {/* =================================================
-                  STEP 1 & STEP 2
-              ================================================== */}
+              {/* STEP 1 & STEP 2 */}
 
               {step < 3 && (
                 <Button
@@ -1172,10 +1412,7 @@ function SignupForm() {
                 </Button>
               )}
 
-              {/* =================================================
-                  STEP 3
-                  PHONE OTP BUTTON
-              ================================================== */}
+              {/* STEP 3 */}
 
               {step === 3 && (
                 <div
@@ -1214,7 +1451,8 @@ function SignupForm() {
                         className="text-primary underline"
                         onClick={resendSignupOtp}
                         disabled={
-                          loading || f.phone.replace(/\D/g, "").length !== 10
+                          loading ||
+                          f.phone.replace(/\D/g, "").length !== 10
                         }
                       >
                         Resend OTP
@@ -1230,9 +1468,7 @@ function SignupForm() {
             </div>
           </Card>
 
-          {/* =====================================================
-              LOGIN
-          ====================================================== */}
+          {/* LOGIN */}
 
           <p className="mt-4 text-xs text-muted-foreground text-center">
             Already have an account?{" "}

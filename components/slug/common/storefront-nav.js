@@ -41,9 +41,24 @@ import { isServiceTemplate } from "@/lib/product-types";
 export const ACCOUNT_TAB_EVENT = "storefront:account-tab";
 
 export function getStorefrontNav(slug, template) {
+  const normalizedTemplate = String(template || "").toLowerCase();
+
   const isService = isServiceTemplate(template);
   const hasOrders = !isService && supportsOrders(template);
   const hasBookings = supportsBookings(template);
+
+  /*
+   * Retail-style businesses keep the same order/cart flow as food, but
+   * "Menu" reads wrong in a boutique — the label follows the catalogue.
+   */
+  const isShop = [
+    "retail",
+    "boutique",
+    "florist",
+    "florist_shop",
+    "stationery",
+    "local_services",
+  ].includes(normalizedTemplate);
 
   const items = [
     {
@@ -66,17 +81,23 @@ export function getStorefrontNav(slug, template) {
   } else if (hasOrders) {
     items.push({
       key: "menu",
-      label: "Menu",
-      icon: UtensilsCrossed,
+      label: isShop ? "Shop" : "Menu",
+      icon: isShop ? ShoppingBag : UtensilsCrossed,
       path: "/order",
       href: getTenantUrl(slug, "/order"),
     });
   }
 
   if (hasBookings) {
+    /*
+     * A hotel books rooms rather than a vague "appointment", so the tab
+     * says what it does.
+     */
+    const isStay = ["hotel", "guest_house"].includes(normalizedTemplate);
+
     items.push({
       key: "booking",
-      label: "Book",
+      label: isStay ? "Rooms" : "Book",
       icon: CalendarDays,
       path: "/booking",
       href: getTenantUrl(slug, "/booking"),

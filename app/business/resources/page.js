@@ -44,6 +44,8 @@ export default function BusinessResourcesPage() {
     type: "table",
     zone: "",
     capacity: "2",
+    stockQty: "1",
+    price: "",
     images: [],
     outletId: "",
   });
@@ -200,6 +202,8 @@ export default function BusinessResourcesPage() {
           type: form.type,
           zone: form.zone.trim() || undefined,
           capacity: Number(form.capacity || 1),
+          stockQty: Number(form.stockQty || 1),
+          price: Number(form.price || 0),
           images: form.images,
           outletId: form.outletId || undefined,
         }),
@@ -217,6 +221,8 @@ export default function BusinessResourcesPage() {
         type: "table",
         zone: "",
         capacity: "2",
+        stockQty: "1",
+        price: "",
         images: [],
         outletId: "",
       });
@@ -340,8 +346,14 @@ export default function BusinessResourcesPage() {
                       </div>
                       <div className="text-xs text-muted-foreground capitalize">
                         {resource.type} · {resource.capacity} seat
-                        {resource.capacity !== 1 ? "s" : ""} ·{" "}
-                        {resource.bookingsToday} booking
+                        {resource.capacity !== 1 ? "s" : ""} · qty{" "}
+                        {resource.stockQty ?? 1}
+                        {Number(resource.price) > 0
+                          ? ` · ₹${Number(resource.price).toLocaleString(
+                              "en-IN",
+                            )}/night`
+                          : ""}{" "}
+                        · {resource.bookingsToday} booking
                         {resource.bookingsToday !== 1 ? "s" : ""} today
                       </div>
                     </div>
@@ -421,6 +433,41 @@ export default function BusinessResourcesPage() {
                     value={form.capacity}
                     onChange={(e) =>
                       setForm({ ...form, capacity: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              {/*
+               * Quantity is how many identical units exist (rooms of this
+               * type, tables in a zone). The storefront blocks one unit per
+               * night for a hotel stay, so a single "Room" row can sell
+               * several rooms without duplicating the row.
+               */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="res-stock">Quantity</Label>
+                  <Input
+                    id="res-stock"
+                    type="number"
+                    min="1"
+                    value={form.stockQty}
+                    onChange={(e) =>
+                      setForm({ ...form, stockQty: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="res-price">Price / night</Label>
+                  <Input
+                    id="res-price"
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={form.price}
+                    onChange={(e) =>
+                      setForm({ ...form, price: e.target.value })
                     }
                   />
                 </div>

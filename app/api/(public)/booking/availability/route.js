@@ -77,11 +77,25 @@ export async function GET(request) {
     const tenantSlug = searchParams.get("tenantSlug");
     const date = searchParams.get("date");
 
-    if (!tenantSlug || !date) {
+    const isDateValue = (value) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
+
+    /*
+     * A stay request carries `checkIn` + `checkOut` instead of `date`, so
+     * `date` is only required for the slot engine.
+     */
+    const stayCheckIn = searchParams.get("checkIn");
+
+    const stayCheckOut = searchParams.get("checkOut");
+
+    const isStayRequest =
+      isDateValue(stayCheckIn) && isDateValue(stayCheckOut);
+
+    if (!tenantSlug || (!date && !isStayRequest)) {
       return err("tenantSlug and date are required", 400);
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (date && !isDateValue(date)) {
       return err("invalid date", 400);
     }
 
@@ -104,6 +118,102 @@ export async function GET(request) {
 
     if (!supportsBookings(tenant.template)) {
       return err("This business does not accept online bookings", 403);
+    }
+
+    /* -------------------------------------------------------
+      STAY MODE (hotel / guest house)
+
+      `/booking` asks for a room across a date range rather than a
+      time slot. Presence of `checkIn` + `checkOut` switches the
+      response to a per-room remaining count, using the resource's
+      `stockQty` (number of identical rooms). A room is unavailable
+      when every night in [checkIn, checkOut) is already taken.
+
+      Kept above the slot engine so the two models never mix.
+    ------------------------------------------------------- */
+
+    if (isStayRequest) {
+      const inDate = new Date(`${stayCheckIn}T00:00:00`);
+
+      const outDate = new Date(`${stayCheckOut}T00:00:00`);
+
+      const nights = Math.round(
+        (outDate.getTime() - inDate.getTime()) / 86400000,
+      );
+
+      if (nights < 1) {
+        return err("check-out must be after check-in", 400);
+      }
+
+      const outletId = searchParams.get("outletId");
+
+      const { rows: resourceRows } = await db.query(
+        `
+          SELECT id, name, type, capacity, "stockQty", price, images
+          FROM resources
+          WHERE "tenantId" = $1
+            AND "isActive" = true
+            AND ($2::text IS NULL OR "outletId" = $2::text)
+          ORDER BY "orderIndex", name
+        `,
+        [tenant.id, outletId],
+      );
+
+      /*
+       * Existing stays that overlap the requested range. A row without
+       * an explicit `checkOut` is treated as a single night so legacy
+       * rows still occupy their date.
+       */
+      const { rows: stayRows } = await db.query(
+        `
+          SELECT "resourceId", COUNT(*)::int AS count
+          FROM orders
+          WHERE "tenantId" = $1
+            AND mode = 'booking'
+            AND status NOT IN ('cancelled')
+            AND "resourceId" IS NOT NULL
+            AND LEFT("scheduledAt", 10) < $2
+            AND COALESCE(
+                  "checkOut",
+                  (LEFT("scheduledAt", 10)::date + 1)::text
+                ) > $3
+          GROUP BY "resourceId"
+        `,
+        [tenant.id, stayCheckOut, stayCheckIn],
+      );
+
+      const bookedMap = Object.fromEntries(
+        stayRows.map((row) => [row.resourceId, Number(row.count || 0)]),
+      );
+
+      const rooms = resourceRows.map((resource) => {
+        const stockQty = Math.max(1, Number(resource.stockQty || 1));
+
+        const booked = bookedMap[resource.id] || 0;
+
+        const remaining = Math.max(0, stockQty - booked);
+
+        return {
+          id: resource.id,
+          name: resource.name,
+          type: resource.type,
+          capacity: resource.capacity,
+          stockQty,
+          price: resource.price,
+          images: resource.images || [],
+          booked,
+          remaining,
+          available: remaining > 0,
+        };
+      });
+
+      return json({
+        mode: "stay",
+        checkIn: stayCheckIn,
+        checkOut: stayCheckOut,
+        nights,
+        rooms,
+      });
     }
 
     /*

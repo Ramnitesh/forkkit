@@ -179,6 +179,12 @@ const BLANK = {
   variants: [],
   addons: [],
   allowCakeMessage: false,
+  /*
+   * Optional retail stock. Empty string means "not tracked" so the field
+   * stays blank for food and services; a number (including 0) turns on the
+   * out-of-stock state on the storefront.
+   */
+  stockQty: "",
 };
 
 /* =========================================================
@@ -244,6 +250,28 @@ function ProductsInner() {
    * not yet been populated.
    */
   const salonMode = isSalon;
+
+  /*
+   * Stock tracking. Only physical-goods businesses count inventory, so the
+   * stock field appears for retail-style templates and stays hidden for food
+   * (made to order) and salon (services). `stockQty` is left out of the
+   * payload entirely elsewhere so it is never touched.
+   */
+  const stockMode =
+    !salonMode &&
+    [
+      "retail",
+      "boutique",
+      "florist",
+      "florist_shop",
+      "stationery",
+      "grocery",
+      "supermarket",
+      "electronics",
+      "pharmacy",
+      "pet_store",
+      "bookstore",
+    ].includes(String(t?.template || "").toLowerCase());
 
   /* =========================================================
      DYNAMIC LABELS
@@ -699,6 +727,10 @@ function ProductsInner() {
       })),
 
       allowCakeMessage: !!p.allowCakeMessage,
+
+      /* Blank means untracked; 0 is a real, meaningful count. */
+      stockQty:
+        p.stockQty === null || p.stockQty === undefined ? "" : String(p.stockQty),
     });
 
     setOpen(true);
@@ -1101,6 +1133,19 @@ function ProductsInner() {
        */
       allowCakeMessage:
         !salonMode && s.showCakeMessage ? !!f.allowCakeMessage : false,
+
+      /*
+       * Only sent for stock-tracked templates. Omitted otherwise so a PATCH
+       * never clears a count and a POST simply leaves it null.
+       */
+      ...(stockMode
+        ? {
+            stockQty:
+              f.stockQty === "" || f.stockQty === null
+                ? null
+                : Math.max(0, Math.floor(Number(f.stockQty))),
+          }
+        : {}),
     };
 
     const url = editing
@@ -1872,6 +1917,34 @@ function ProductsInner() {
             </div>
 
             {/* =================================================
+                STOCK (retail only)
+            ================================================= */}
+
+            {stockMode && (
+              <div>
+                <Label>Stock quantity</Label>
+
+                <Input
+                  type="number"
+                  min="0"
+                  placeholder="Leave blank if not tracked"
+                  value={f.stockQty}
+                  onChange={(e) =>
+                    setF({
+                      ...f,
+                      stockQty: e.target.value,
+                    })
+                  }
+                />
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Set to 0 to mark it out of stock. Leave blank to sell
+                  without a limit.
+                </p>
+              </div>
+            )}
+
+            {/* =================================================
                 IMAGES
             ================================================= */}
 
@@ -2324,6 +2397,22 @@ function ProductRow({ p, onEdit, onDelete, salonMode }) {
 
             {p.available === false && (
               <span className="text-red-500">· unavailable</span>
+            )}
+
+            {p.stockQty !== null && p.stockQty !== undefined && (
+              <span
+                className={
+                  Number(p.stockQty) <= 0
+                    ? "text-red-500"
+                    : Number(p.stockQty) <= 3
+                      ? "text-amber-600"
+                      : ""
+                }
+              >
+                {Number(p.stockQty) <= 0
+                  ? "· out of stock"
+                  : `· ${p.stockQty} in stock`}
+              </span>
             )}
 
             {p.variants?.length > 0 && (

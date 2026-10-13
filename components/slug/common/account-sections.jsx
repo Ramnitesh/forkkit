@@ -1198,6 +1198,16 @@ function OrdersTab({ slug }) {
                 <div className="mt-1 text-[10px] text-muted-foreground capitalize">
                   {order.mode || "order"} · {itemCount} item
                   {itemCount !== 1 ? "s" : ""}
+                  {/*
+                    Stays carry a night count; slot bookings do not. Showing it
+                    here keeps the summary honest for a multi-night hotel stay
+                    where "1 item" alone reads like a one-night booking.
+                  */}
+                  {Number(order.nights) > 0
+                    ? ` · ${order.nights} night${
+                        Number(order.nights) === 1 ? "" : "s"
+                      }`
+                    : ""}
                 </div>
               </div>
             </div>

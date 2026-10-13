@@ -44,7 +44,7 @@ export async function GET(request) {
     const [resourceRows, bookingRows] = await Promise.all([
       db.query(
         `
-          SELECT id, name, type, zone, capacity, images, "isActive", "orderIndex"
+          SELECT id, name, type, zone, capacity, "stockQty", price, images, "isActive", "orderIndex"
           FROM resources
           WHERE "tenantId" = $1
           ORDER BY "orderIndex", name
@@ -123,6 +123,14 @@ export async function POST(request) {
     const capacity = Math.max(1, Math.trunc(Number(body.capacity || 1)));
 
     /*
+     * How many identical units this row represents. Tables/seats are 1;
+     * a room type can hold several rooms (e.g. 5 Deluxe Rooms).
+     */
+    const stockQty = Math.max(1, Math.trunc(Number(body.stockQty || 1)));
+
+    const price = Math.max(0, Number(body.price || 0) || 0);
+
+    /*
      * Photo gallery: array of Cloudinary URLs from the image upload
      * endpoint. Malformed entries are dropped defensively.
      */
@@ -156,10 +164,10 @@ export async function POST(request) {
     await db.query(
       `
         INSERT INTO resources (
-          id, "tenantId", name, type, zone, capacity, images,
+          id, "tenantId", name, type, zone, capacity, "stockQty", price, images,
           "outletId", "orderIndex", "createdAt"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)
       `,
       [
         id,
@@ -168,6 +176,8 @@ export async function POST(request) {
         type,
         String(body.zone || "").trim() || null,
         capacity,
+        stockQty,
+        price,
         JSON.stringify(images),
         outletId,
         Math.max(0, Math.trunc(Number(body.orderIndex || 0))),
@@ -184,6 +194,8 @@ export async function POST(request) {
           type,
           zone: body.zone || null,
           capacity,
+          stockQty,
+          price,
           images,
           outletId,
         },

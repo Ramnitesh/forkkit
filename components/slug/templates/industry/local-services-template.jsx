@@ -1,0 +1,175 @@
+"use client";
+
+/* ============================================================
+   LOCAL SERVICES  (service list + quotes)
+   ============================================================
+
+   Straightforward service list with enquiry/quote entry points.
+*/
+
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  BedDouble,
+  CalendarDays,
+  ChevronRight,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Scissors,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Store,
+  TrendingUp,
+  Truck,
+  Users,
+  Wrench,
+} from "lucide-react";
+import { getTenantUrl } from "@/lib/navigation";
+import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import {
+  BookingButton,
+  CategoryRail,
+  ContactCard,
+  Footer,
+  Hero,
+  ProductCard,
+  QuickActions,
+  SectionHeading,
+  UpgradeNotice,
+  fallbackColor,
+  formatInr,
+  useEntitlements,
+} from "./shared/ui";
+
+export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
+  const t = data?.tenant || {};
+  const categories = data?.categories || [];
+  const products = data?.products || [];
+  const ent = useEntitlements(t);
+  const { openProduct } = useStorefrontSession();
+
+  const catById = useMemo(
+    () => Object.fromEntries(categories.map((c) => [c.id, c])),
+    [categories],
+  );
+
+  const services = useMemo(
+    () =>
+      products
+        .filter((p) => p.available !== false)
+        .map((p) => ({ ...p, cat: catById[p.categoryId]?.name || p.cat || "" })),
+    [products, catById],
+  );
+
+  const open = (p) => openProduct({ productId: p.id, catIcon: "🔧" });
+  const add = (p) => {
+    if (quickAdd) quickAdd(p, "🔧");
+    else open(p);
+  };
+
+  const quote = () => {
+    if (!t.whatsappNumber) return;
+    window.open(
+      `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(
+        `Hi ${t.name}, I would like a quote.`,
+      )}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
+  return (
+    <main className="min-h-screen overflow-x-clip bg-stone-50 text-slate-900">
+      <section className="relative">
+        <Hero t={t} fallback="#1d4ed8" />
+
+        <QuickActions
+          t={t}
+          actions={[
+            { icon: Wrench, label: "Services", href: "#services" },
+            {
+              icon: CalendarDays,
+              label: "Book",
+              onClick: () =>
+                ent.bookings
+                  ? (window.location.href = getTenantUrl(slug, "/booking"))
+                  : quote(),
+            },
+            { icon: MessageCircle, label: "Quote", onClick: quote },
+            {
+              icon: Phone,
+              label: "Call",
+              href: t.phone ? `tel:+91${t.phone}` : "#contact",
+            },
+          ]}
+        />
+      </section>
+
+      <section
+        id="services"
+        className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 pt-12 md:px-8"
+      >
+        <SectionHeading
+          eyebrow="Services"
+          title="What we can do for you"
+          action="Request quote"
+        />
+
+        {services.length === 0 ? (
+          <p className="py-12 text-center text-sm text-slate-500">
+            Services are being added. Please check back soon.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {services.map((p, index) => (
+              <motion.div
+                key={p.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(index * 0.025, 0.2) }}
+              >
+                <ProductCard
+                  p={p}
+                  t={t}
+                  cta="Enquire"
+                  onOpen={open}
+                  onAdd={add}
+                  emoji="🔧"
+                  showRating={false}
+                />
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section
+        className="py-16 text-center text-white"
+        style={{ backgroundColor: t.primaryColor || "#1d4ed8" }}
+      >
+        <div className="mx-auto max-w-2xl px-4">
+          <h2 className="text-2xl font-black md:text-3xl">Get a free quote</h2>
+          <p className="mt-2 text-white/80">
+            Tell us what you need and we&apos;ll send an itemised quote on
+            WhatsApp.
+          </p>
+
+          {t.whatsappNumber && (
+            <Button size="lg" variant="secondary" className="mt-4" onClick={quote}>
+              <MessageCircle className="h-5 w-5" />
+              Send a quote request
+            </Button>
+          )}
+        </div>
+      </section>
+
+      <Footer t={t} />
+    </main>
+  );
+}

@@ -9,6 +9,11 @@ import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { checkSlug, normalizeSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
+import {
+  getIndustryTemplate,
+  isKnownIndustry,
+  sanitizeIndustrySetup,
+} from "@/lib/industry-setup";
 
 /** POST /api/signup — email-based storefront signup. */
 export async function POST(request) {
@@ -20,6 +25,8 @@ export async function POST(request) {
 
   const {
     template,
+    industry,
+    setup,
     businessName,
     slug: requestedSlug,
     tagline,
@@ -100,9 +107,19 @@ export async function POST(request) {
 
   const slug = generatedSlug;
 
-  /* TEMPLATE */
+  /* TEMPLATE + INDUSTRY */
 
-  const themeCfg = buildStarter(template || "bakery");
+  const cleanIndustry = isKnownIndustry(industry) ? industry : null;
+
+  const resolvedTemplate = cleanIndustry
+    ? getIndustryTemplate(cleanIndustry)
+    : template || "bakery";
+
+  const industrySetup = cleanIndustry
+    ? sanitizeIndustrySetup(cleanIndustry, setup)
+    : {};
+
+  const themeCfg = buildStarter(resolvedTemplate);
 
   if (!themeCfg) {
     return err("Invalid storefront template", 400);
@@ -131,6 +148,8 @@ export async function POST(request) {
           name,
           tagline,
           template,
+          industry,
+          "industrySetup",
           logo,
           banner,
           "primaryColor",
@@ -149,8 +168,8 @@ export async function POST(request) {
           "seoDesc"
         )
         VALUES (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
-          $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+          $15,$16,$17,$18,$19,$20,$21,$22,$23
         )
       `,
       [
@@ -158,7 +177,9 @@ export async function POST(request) {
         slug,
         businessName.trim(),
         tagline?.trim() || "Made with love",
-        template || "bakery",
+        resolvedTemplate,
+        cleanIndustry,
+        jsonValue(industrySetup),
         "",
         theme.banner,
         theme.primary,
@@ -185,7 +206,7 @@ export async function POST(request) {
       ],
     );
 
-    await createStarterCatalog(db, tenantId, template || "bakery");
+    await createStarterCatalog(db, tenantId, resolvedTemplate);
 
     /* USER */
 
@@ -261,7 +282,9 @@ export async function POST(request) {
       whatsappNumber: cleanBusinessWhatsapp,
       primaryColor: theme.primary,
       accentColor: theme.accent,
-      template: template || "bakery",
+      template: resolvedTemplate,
+      industry: cleanIndustry,
+      industrySetup,
     },
   });
 }

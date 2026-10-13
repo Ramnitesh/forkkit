@@ -31,6 +31,27 @@ export async function PUT(request, { params }) {
     body.diet = normalizeProductType(body.diet, tenantRows[0].template);
   }
 
+  /*
+   * Retail stock arrives from a number input, so it can be "", null or a
+   * float. Normalise to null (not tracked) or a whole number >= 0 before it
+   * reaches buildUpdate.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "stockQty")) {
+    const rawStock = body.stockQty;
+
+    if (rawStock === null || rawStock === undefined || rawStock === "") {
+      body.stockQty = null;
+    } else {
+      const parsed = Math.floor(Number(rawStock));
+
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return err("Stock must be a whole number of zero or more", 400);
+      }
+
+      body.stockQty = parsed;
+    }
+  }
+
   const allowed = [
     "categoryId",
     "name",
@@ -45,6 +66,7 @@ export async function PUT(request, { params }) {
     "allowCakeMessage",
     "variants",
     "addons",
+    "stockQty",
   ];
 
   const { set, values } = buildUpdate(body, allowed);

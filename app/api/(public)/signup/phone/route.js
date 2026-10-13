@@ -4,6 +4,11 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
 import { signToken } from "@/lib/auth";
+import {
+  getIndustryTemplate,
+  isKnownIndustry,
+  sanitizeIndustrySetup,
+} from "@/lib/industry-setup";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
@@ -23,6 +28,8 @@ export async function POST(request) {
     const {
       accessToken,
       template,
+      industry,
+      setup,
       businessName,
       slug,
       tagline,
@@ -90,7 +97,23 @@ export async function POST(request) {
       return err(slugCheck.error || "Storefront name is already taken", 409);
     }
 
-    const themeCfg = buildStarter(template);
+    /*
+     * Resolve the storefront template. An explicit industry always wins
+     * (the signup UI sends both so the tenant keeps its industry identity
+     * even when several industries share one layout). Unknown industries
+     * fall back to the requested template, then to bakery.
+     */
+    const cleanIndustry = isKnownIndustry(industry) ? industry : null;
+
+    const resolvedTemplate = cleanIndustry
+      ? getIndustryTemplate(cleanIndustry)
+      : template || "bakery";
+
+    const industrySetup = cleanIndustry
+      ? sanitizeIndustrySetup(cleanIndustry, setup)
+      : {};
+
+    const themeCfg = buildStarter(resolvedTemplate);
 
     if (!themeCfg) {
       return err("Invalid storefront template", 400);
@@ -117,6 +140,8 @@ export async function POST(request) {
             name,
             tagline,
             template,
+            industry,
+            "industrySetup",
             logo,
             banner,
             "primaryColor",
@@ -135,8 +160,8 @@ export async function POST(request) {
             "seoDesc"
           )
           VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
-            $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+            $15,$16,$17,$18,$19,$20,$21,$22,$23
           )
         `,
         [
@@ -144,7 +169,9 @@ export async function POST(request) {
           cleanSlug,
           businessName.trim(),
           tagline?.trim() || "Made with love",
-          template || "bakery",
+          resolvedTemplate,
+          cleanIndustry,
+          jsonValue(industrySetup),
           "",
           theme.banner,
           theme.primary,
@@ -171,7 +198,7 @@ export async function POST(request) {
         ],
       );
 
-      await createStarterCatalog(db, tenantId, template || "bakery");
+      await createStarterCatalog(db, tenantId, resolvedTemplate);
 
       await db.query(
         `
@@ -238,7 +265,9 @@ export async function POST(request) {
         id: tenantId,
         slug: cleanSlug,
         name: businessName.trim(),
-        template: template,
+        template: resolvedTemplate,
+        industry: cleanIndustry,
+        industrySetup,
         primaryColor: theme.primary,
         accentColor: theme.accent,
       },

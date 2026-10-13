@@ -28,7 +28,9 @@ export async function getTenantById(db, tenantId) {
         "socialLinks",
         "seoTitle",
         "seoDesc",
-        template
+        template,
+        industry,
+        "industrySetup"
       FROM tenants
       WHERE id = $1
       LIMIT 1
@@ -80,6 +82,8 @@ export async function getPublicTenantBySlug(db, slug) {
       t."seoTitle",
       t."seoDesc",
       t.template,
+      t.industry,
+      t."industrySetup",
       t.status,
       t."suspensionReason",
 
@@ -93,6 +97,22 @@ export async function getPublicTenantBySlug(db, slug) {
         THEN sp.name
         ELSE 'Starter'
       END AS "planName",
+
+      /*
+       * Effective plan slug, mirroring the planName CASE above. The
+       * storefront reads it to gate plan-bundled features (bookings ship
+       * with Growth — see lib/record-access.js). Falls back to 'free'.
+       */
+      CASE
+        WHEN s.status = 'active'
+          AND sp.active = TRUE
+          AND (
+            s."expiresAt" IS NULL
+            OR s."expiresAt"::timestamptz > NOW()
+          )
+        THEN COALESCE(sp.slug, 'free')
+        ELSE 'free'
+      END AS "planSlug",
 
       /*
        * Storefront Pro mirrors lib/subscription.js → tenantHasStorefrontPro:

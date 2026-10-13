@@ -4,13 +4,17 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { CalendarDays, ShoppingBag, Store } from "lucide-react";
+import { CalendarDays, Heart, ShoppingBag, Store } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
-import { formatTimeShort, getDayShifts } from "@/lib/business-hours";
+import { useWishlist } from "@/lib/wishlist-store";
+import { formatTimeShort, getDayShifts, isOpenAroundTheClock } from "@/lib/business-hours";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
-import { supportsBookings } from "@/lib/business-capabilities";
+import {
+  isAlwaysOpenTemplate,
+  supportsBookings,
+} from "@/lib/business-capabilities";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 import StorefrontAccountButton from "./storefront-account-button";
@@ -25,12 +29,13 @@ import StorefrontAccountButton from "./storefront-account-button";
  *
  * On the storefront home the bar overlays the cover image (`overlay`): it is
  * taken out of flow, painted transparent, and given a soft dark gradient so
- * the white controls stay readable over an arbitrary banner. Everywhere else
- * it keeps the solid sticky treatment.
+ * the white controls stay readable over an arbitrary banner. As soon as the
+ * page scrolls, the banner is behind us and the bar turns solid — otherwise
+ * the white controls would sit on the white page underneath.
  *
- * The right-hand action follows the page: a cart by default, a booking
- * shortcut on the cart page itself (where the cart would be redundant), and
- * only the profile button when the store has neither.
+ * The right-hand action follows the page: a wishlist shortcut on retail, a
+ * cart by default, a booking shortcut on the cart page itself (where the cart
+ * would be redundant), and only the profile button when the store has neither.
  */
 export default function StorefrontHeader({
   slug,
@@ -43,6 +48,8 @@ export default function StorefrontHeader({
 
   const { items } = useCart();
 
+  const wishlistCount = useWishlist((state) => state.ids.length);
+
   const totalItems = items.reduce(
     (sum, item) => sum + Number(item.qty || 0),
     0,
@@ -51,12 +58,50 @@ export default function StorefrontHeader({
   const name = store?.name || "Store";
 
   /*
+   * Retail gets a wishlist shortcut beside the cart. The template comes from
+   * the tenant theme (already resolved by the layout), so no extra fetch.
+   */
+  const isRetail = String(template || "").toLowerCase() === "retail";
+
+  /*
+   * The overlay header is only legible while the banner is behind it. Track the
+   * scroll position so it can turn solid the moment the page moves.
+   */
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!overlay) return undefined;
+
+    const onScroll = () => setScrolled(window.scrollY > 16);
+
+    onScroll();
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [overlay]);
+
+  const onLight = !overlay || scrolled;
+
+  /*
    * Today's opening hours, shown under the name. Resolved after mount so the
    * server-rendered HTML never disagrees with the browser's clock across a
    * timezone or a midnight boundary. Stores with no hours configured get no
    * subtitle rather than a misleading "Closed today".
    */
   const businessHours = store?.businessHours || null;
+
+  /*
+   * Opening hours are meaningless for storefronts that are open around the
+   * clock: retail takes online orders at any hour and a hotel desk never
+   * closes, so the subtitle would only ever add noise (or, worse, print a
+   * misleading "Closed today"). Skip it for those industries, and for any
+   * store whose schedule runs midnight to midnight.
+   */
+  const hideHours =
+    isAlwaysOpenTemplate(template) ||
+    isAlwaysOpenTemplate(store?.industry) ||
+    isOpenAroundTheClock(businessHours);
 
   const [todayHours, setTodayHours] = useState("");
 
@@ -86,17 +131,17 @@ export default function StorefrontHeader({
   const showBooking = onCartPage && supportsBookings(template);
 
   const iconButton = `grid h-10 w-10 place-items-center rounded-full transition ${
-    overlay ? "text-white hover:bg-white/15" : "hover:bg-neutral-100"
+    onLight ? "hover:bg-neutral-100" : "text-white hover:bg-white/15"
   }`;
 
+  const headerClass = overlay
+    ? scrolled
+      ? "fixed inset-x-0 top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur"
+      : "fixed inset-x-0 top-0 z-[100] bg-gradient-to-b from-black/60 via-black/30 to-transparent"
+    : "sticky top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur";
+
   return (
-    <header
-      className={
-        overlay
-          ? "fixed inset-x-0 top-0 z-[100] bg-gradient-to-b from-black/60 via-black/30 to-transparent"
-          : "sticky top-0 z-[100] border-b border-neutral-200 bg-white/95 backdrop-blur"
-      }
-    >
+    <header className={headerClass}>
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 md:px-6">
         <Link
           href={getTenantUrl(slug, "")}
@@ -109,7 +154,7 @@ export default function StorefrontHeader({
               src={store.logo}
               alt=""
               className={`h-8 w-8 shrink-0 rounded-full object-cover ${
-                overlay ? "ring-2 ring-white/80" : ""
+                onLight ? "" : "ring-2 ring-white/80"
               }`}
             />
           ) : (
@@ -124,16 +169,16 @@ export default function StorefrontHeader({
           <span className="flex min-w-0 flex-col">
             <span
               className={`max-w-[8rem] truncate text-sm font-black leading-tight sm:max-w-[12rem] ${
-                overlay ? "text-white" : "text-neutral-900"
+                onLight ? "text-neutral-900" : "text-white"
               }`}
             >
               {name}
             </span>
 
-            {todayHours && (
+            {todayHours && !hideHours && (
               <span
                 className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${
-                  overlay ? "text-white/80" : "text-neutral-500"
+                  onLight ? "text-neutral-500" : "text-white/80"
                 }`}
               >
                 {todayHours}
@@ -143,6 +188,22 @@ export default function StorefrontHeader({
         </Link>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          {isRetail && (
+            <Link
+              href={getTenantUrl(slug, "/wishlist")}
+              aria-label="Your wishlist"
+              className={`relative ${iconButton}`}
+            >
+              <Heart className="h-5 w-5" />
+
+              {wishlistCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+          )}
+
           {showCart && (
             <Link
               href={getTenantUrl(slug, "/cart")}
@@ -177,7 +238,7 @@ export default function StorefrontHeader({
 
           <StorefrontAccountButton
             primaryColor={primary}
-            light={overlay}
+            light={!onLight}
             onPress={onOpenMore}
           />
         </div>

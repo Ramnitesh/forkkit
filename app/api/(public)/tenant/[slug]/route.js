@@ -3,6 +3,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { publicJson, err } from "@/api/_lib/helpers";
 import { getPublicTenantBySlug } from "@/api/_lib/tenant";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
+import { getActiveFeatures } from "@/lib/features";
 
 /** GET /api/tenant/:slug — public storefront with categories + products. */
 export async function GET(request, { params }) {
@@ -25,6 +26,15 @@ export async function GET(request, { params }) {
   const suspended = await tenantSuspendedGuard(tenant.id);
 
   if (suspended) return suspended;
+
+  /*
+   * Authoritative feature set for the storefront. The storefront renders
+   * sections (wallet, membership, referrals, resources, ...) from the
+   * same entitlement list the dashboard uses, so a feature that is not
+   * active can never leak a working entry point. Resolved from the
+   * feature activations rather than the (possibly stale) cached mirror.
+   */
+  const enabledModules = await getActiveFeatures(tenant.id);
 
   const { rows: categories } = await db.query(
     `
@@ -60,7 +70,8 @@ export async function GET(request, { params }) {
         diet,
         "allowCakeMessage",
         variants,
-        addons
+        addons,
+        "stockQty"
       FROM products
       WHERE "tenantId"=$1
     `,
@@ -83,7 +94,7 @@ export async function GET(request, { params }) {
 
   return publicJson(
     {
-      tenant,
+      tenant: { ...tenant, enabledModules },
       outlets,
       categories,
       products,

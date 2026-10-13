@@ -4,6 +4,8 @@ import { json, err, buildUpdate } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 import { checkSlug } from "@/api/_lib/slug";
 import { getTenantById } from "@/api/_lib/tenant";
+import { ALLOWED_TEMPLATES } from "@/lib/templates";
+import { isKnownIndustry } from "@/lib/industry-setup";
 
 /** PUT /api/business/tenant — update the business's storefront settings. */
 export async function PUT(request) {
@@ -29,6 +31,29 @@ export async function PUT(request) {
     }
 
     body.slug = slugCheck.slug;
+  }
+
+  /*
+   * Storefront template switching. The template only decides which layout
+   * the storefront renders — switching it never touches categories,
+   * products, variants, pricing, orders or bookings, so a business can
+   * change look without losing data. Unknown templates are refused rather
+   * than silently coerced so a bad client cannot blank the storefront.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "template")) {
+    const nextTemplate = String(body.template || "").trim();
+
+    if (!ALLOWED_TEMPLATES.includes(nextTemplate)) {
+      return err("Invalid storefront template", 400);
+    }
+
+    body.template = nextTemplate;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(body, "industry")) {
+    if (body.industry !== null && !isKnownIndustry(body.industry)) {
+      return err("Invalid industry", 400);
+    }
   }
 
   const updateBody = {
@@ -64,6 +89,9 @@ export async function PUT(request) {
     "socialLinks",
     "seoTitle",
     "seoDesc",
+
+    "template",
+    "industry",
   ];
 
   const { set, values } = buildUpdate(updateBody, allowed);

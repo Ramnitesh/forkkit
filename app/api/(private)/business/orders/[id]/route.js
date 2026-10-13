@@ -125,6 +125,8 @@ const ORDER_PROJECTION = `
     "membershipId",
     "deliveryFee",
     "paymentSource",
+    "checkOut",
+    nights,
     "createdAt",
     inv."invoiceId",
     inv."invoiceNumber",

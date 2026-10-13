@@ -469,6 +469,61 @@ export async function POST(request) {
     }
   }
 
+  /*
+   * Retail stock check. Only products the business tracks (`stockQty` not
+   * null) are enforced; food and services have no count. Reject the whole
+   * order up front so nothing is written when something in the cart has
+   * sold out — the customer sees exactly which line is the problem.
+   */
+  const requestedByProduct = new Map();
+
+  for (const item of items) {
+    const productId = item?.productId
+      ? String(item.productId)
+      : item?.id
+        ? String(item.id)
+        : null;
+
+    if (!productId) continue;
+
+    const qty = Math.max(1, Number(item?.qty || 1));
+
+    requestedByProduct.set(
+      productId,
+      (requestedByProduct.get(productId) || 0) + qty,
+    );
+  }
+
+  if (requestedByProduct.size > 0) {
+    const productIds = [...requestedByProduct.keys()];
+
+    const { rows: stockRows } = await db.query(
+      `
+        SELECT id, name, "stockQty"
+        FROM products
+        WHERE "tenantId" = $1
+          AND id = ANY($2::text[])
+          AND "stockQty" IS NOT NULL
+      `,
+      [tenant.id, productIds],
+    );
+
+    for (const row of stockRows) {
+      const requested = requestedByProduct.get(row.id) || 0;
+
+      if (Number(row.stockQty) < requested) {
+        return err(
+          `"${row.name}" is out of stock (only ${Math.max(
+            0,
+            Number(row.stockQty),
+          )} left). Please update your cart.`,
+          409,
+          "out_of_stock",
+        );
+      }
+    }
+  }
+
   await db.query(
     `
       INSERT INTO orders (
@@ -546,6 +601,26 @@ export async function POST(request) {
       membershipEligibleAmount,
     ],
   );
+
+  /*
+   * Decrement tracked stock now the order exists. Guarded with
+   * `"stockQty" >= $3` so two concurrent orders can never drive a count
+   * below zero; the pre-check above is what produces a friendly message in
+   * the normal case.
+   */
+  for (const [productId, qty] of requestedByProduct) {
+    await db.query(
+      `
+        UPDATE products
+        SET "stockQty" = "stockQty" - $3
+        WHERE id = $1
+          AND "tenantId" = $2
+          AND "stockQty" IS NOT NULL
+          AND "stockQty" >= $3
+      `,
+      [productId, tenant.id, qty],
+    );
+  }
 
   /*
    * Membership usage is NOT recorded here — the discounted amount is

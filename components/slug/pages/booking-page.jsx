@@ -254,6 +254,42 @@ const bookingConfigs = {
     showGuests: false,
     showAddress: true,
   },
+
+  /*
+   * Hotel & guest house: a multi-night stay (not a slot). `stay: true`
+   * switches the form from a date + time grid to a check-in/check-out
+   * range plus room selection, and the server blocks the chosen room for
+   * every night in the range.
+   */
+  hotel: {
+    title: "Book Your Stay",
+    subtitle: "Check availability and reserve a room",
+    bookingType: "room",
+    guestsLabel: "Guests",
+    showGuests: true,
+    showAddress: false,
+    stay: true,
+  },
+
+  guest_house: {
+    title: "Book Your Stay",
+    subtitle: "Check availability and reserve a room",
+    bookingType: "room",
+    guestsLabel: "Guests",
+    showGuests: true,
+    showAddress: false,
+    stay: true,
+  },
+
+  resort: {
+    title: "Book Your Stay",
+    subtitle: "Check availability and reserve a room",
+    bookingType: "room",
+    guestsLabel: "Guests",
+    showGuests: true,
+    showAddress: false,
+    stay: true,
+  },
 };
 
 export default function BookingPage({ data }) {
@@ -333,6 +369,16 @@ export default function BookingPage({ data }) {
   const [date, setDate] = useState(today);
   const [time, setTime] = useState("");
 
+  /*
+   * Check-out date for a stay (hotel/guest house). Only used when
+   * `config.stay`; defaults to the night after check-in.
+   */
+  const [checkOut, setCheckOut] = useState(() => {
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    return getLocalDateString(next);
+  });
+
   const [guests, setGuests] = useState("2");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
@@ -375,6 +421,19 @@ export default function BookingPage({ data }) {
   const [slotAvailability, setSlotAvailability] = useState({});
 
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+
+  /*
+   * Stay availability, keyed by resource id:
+   * `{ [resourceId]: { stockQty, booked, remaining, available } }`.
+   * Populated only in stay mode (hotel/guest house).
+   */
+  const [roomAvailability, setRoomAvailability] = useState({});
+
+  /*
+   * Room types advertised on the storefront arrive as `?room=` (a resource
+   * id), so "Reserve" on a room card lands here with that room selected.
+   */
+  const requestedRoomId = searchParams.get("resourceId") || searchParams.get("room");
 
   /*
    * Bookable resources (tables/rooms/beds). Loaded once; the customer
@@ -443,7 +502,7 @@ export default function BookingPage({ data }) {
   const storageKey = `indocia-booking-form-${slug}`;
 
   useEffect(() => {
-    if (!slug || !date) return;
+    if (!slug || !date || config.stay) return;
 
     let cancelled = false;
 
@@ -517,6 +576,77 @@ export default function BookingPage({ data }) {
   }, [slug, date, selectedResourceId]);
 
   /*
+   * Stay availability (hotel/guest house). Re-queries when the dates
+   * change, returning the remaining count per room type across the whole
+   * [check-in, check-out) range.
+   */
+  useEffect(() => {
+    if (!slug || !config.stay || !date || !checkOut) return;
+
+    if (checkOut <= date) {
+      setRoomAvailability({});
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadStayAvailability() {
+      setAvailabilityLoading(true);
+
+      try {
+        const response = await fetch(
+          `/api/booking/availability?tenantSlug=${encodeURIComponent(
+            slug,
+          )}&checkIn=${encodeURIComponent(date)}&checkOut=${encodeURIComponent(
+            checkOut,
+          )}`,
+          { cache: "no-store" },
+        );
+
+        const result = await response.json().catch(() => ({}));
+
+        if (!cancelled && response.ok && result?.mode === "stay") {
+          const map = {};
+
+          for (const room of result.rooms || []) {
+            map[room.id] = {
+              stockQty: room.stockQty,
+              booked: room.booked,
+              remaining: room.remaining,
+              available: room.available,
+            };
+          }
+
+          setRoomAvailability(map);
+        }
+      } catch (error) {
+        console.error("Stay availability loading error:", error);
+
+        if (!cancelled) setRoomAvailability({});
+      } finally {
+        if (!cancelled) setAvailabilityLoading(false);
+      }
+    }
+
+    loadStayAvailability();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, config.stay, date, checkOut]);
+
+  /*
+   * Preselect the room a storefront card linked to (`?resourceId=`).
+   */
+  useEffect(() => {
+    if (!requestedRoomId) return;
+
+    if (resources.some((resource) => resource.id === requestedRoomId)) {
+      setSelectedResourceId((current) => current || requestedRoomId);
+    }
+  }, [requestedRoomId, resources]);
+
+  /*
    * Load bookable resources for this store (empty when the business
    * has none — the picker simply doesn't render).
    */
@@ -537,7 +667,6 @@ export default function BookingPage({ data }) {
           setResources([]);
         }
       });
-
     /*
      * Staff for the "choose your expert" picker. Empty response or
      * error simply means the picker doesn't render.
@@ -773,6 +902,10 @@ export default function BookingPage({ data }) {
           setDate(parsed.date);
         }
 
+        if (parsed.checkOut !== undefined) {
+          setCheckOut(parsed.checkOut);
+        }
+
         if (parsed.time !== undefined) {
           setTime(parsed.time);
 
@@ -826,6 +959,7 @@ export default function BookingPage({ data }) {
           name,
           phone,
           date,
+          checkOut,
           time,
           guests,
           address,
@@ -844,6 +978,7 @@ export default function BookingPage({ data }) {
     name,
     phone,
     date,
+    checkOut,
     time,
     guests,
     address,
@@ -1276,11 +1411,28 @@ export default function BookingPage({ data }) {
     }
 
     if (!date) {
-      toast.error("Please select a date.");
+      toast.error(
+        config.stay ? "Please select a check-in date." : "Please select a date.",
+      );
       return false;
     }
 
-    if (!time) {
+    if (config.stay) {
+      if (!checkOut) {
+        toast.error("Please select a check-out date.");
+        return false;
+      }
+
+      if (checkOut <= date) {
+        toast.error("Check-out must be after check-in.");
+        return false;
+      }
+
+      if (!selectedResourceId) {
+        toast.error("Please select a room.");
+        return false;
+      }
+    } else if (!time) {
       toast.error("Please select a time.");
       return false;
     }
@@ -1380,6 +1532,23 @@ export default function BookingPage({ data }) {
     setPlacing(true);
 
     try {
+      const selectedRoom = config.stay
+        ? resources.find(
+            (resource) => resource.id === selectedResourceId,
+          ) || null
+        : null;
+
+      const stayNightsValue = config.stay
+        ? Math.max(
+            1,
+            Math.round(
+              (new Date(`${checkOut}T00:00:00`).getTime() -
+                new Date(`${date}T00:00:00`).getTime()) /
+                86400000,
+            ),
+          )
+        : null;
+
       const payload = {
         tenantSlug: slug,
 
@@ -1395,7 +1564,9 @@ export default function BookingPage({ data }) {
 
         staffId: selectedStaffId || undefined,
 
-        scheduledAt: `${date}T${time}:00`,
+        scheduledAt: config.stay ? `${date}T12:00:00` : `${date}T${time}:00`,
+
+        ...(config.stay ? { checkOut } : {}),
 
         guests: config.showGuests ? Number(guests) : undefined,
 
@@ -1424,7 +1595,31 @@ export default function BookingPage({ data }) {
          */
         ...(isCustomerLinked ? { applyMembership: useMembership } : {}),
 
-        service: selectedService
+        service: config.stay && selectedRoom
+          ? {
+              id: selectedRoom.id,
+
+              name: selectedRoom.name || "Room",
+
+              /*
+               * The resource stores a per-night price; the booking line
+               * carries the full stay (price × nights) so the WhatsApp
+               * message and the invoice show what the guest actually pays.
+               */
+              price:
+                Math.max(0, Number(selectedRoom.price || 0) || 0) *
+                (stayNightsValue || 1),
+
+              duration: null,
+
+              variantLabel:
+                (stayNightsValue || 1) > 1
+                  ? `${stayNightsValue} nights`
+                  : "1 night",
+
+              addons: [],
+            }
+          : selectedService
           ? {
               id: selectedService.id,
 
@@ -1551,18 +1746,24 @@ export default function BookingPage({ data }) {
 
         whatsappUrl: whatsapp || null,
 
-        serviceName: selectedService?.name || selectedService?.title || null,
+        serviceName: config.stay
+          ? resources.find((r) => r.id === selectedResourceId)?.name || null
+          : selectedService?.name || selectedService?.title || null,
 
-        serviceVariant: variantSelection.label || null,
+        serviceVariant: config.stay
+          ? checkOut
+            ? `Stay until ${checkOut}`
+            : null
+          : variantSelection.label || null,
 
-        serviceAddons: variantSelection.addons,
+        serviceAddons: config.stay ? [] : variantSelection.addons,
 
         staffName:
           staffList.find((member) => member.id === selectedStaffId)?.name ||
           null,
 
         date: date || null,
-        time: time || null,
+        time: config.stay ? "12:00" : time || null,
 
         /*
          * Stored as a real timestamp rather than left as a date and a time
@@ -1572,7 +1773,9 @@ export default function BookingPage({ data }) {
          * when it shows this back on the account page tomorrow.
          */
         scheduledAt:
-          date && time ? new Date(`${date}T${time}:00`).toISOString() : null,
+          date && (time || config.stay)
+            ? new Date(`${date}T${config.stay ? "12:00" : time}:00`).toISOString()
+            : null,
       });
 
       setPlaced(true);
@@ -2093,11 +2296,13 @@ export default function BookingPage({ data }) {
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-neutral-900">
-                  Choose date
+                  {config.stay ? "Check-in date" : "Choose date"}
                 </h2>
 
                 <p className="mt-0.5 text-xs text-neutral-500">
-                  Select a convenient day
+                  {config.stay
+                    ? "Pick the day you arrive (check-in 12:00 PM)"
+                    : "Select a convenient day"}
                 </p>
               </div>
 
@@ -2339,7 +2544,167 @@ export default function BookingPage({ data }) {
             </div>
           </section>
 
+          {/* STAY (hotel / guest house) — check-out + room selection */}
+          {config.stay && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-neutral-900">
+                    Your stay
+                  </h2>
+
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    Check-out is 12:00 PM ·{" "}
+                    {(() => {
+                      const nights = Math.max(
+                        0,
+                        Math.round(
+                          (new Date(`${checkOut}T00:00:00`).getTime() -
+                            new Date(`${date}T00:00:00`).getTime()) /
+                            86400000,
+                        ),
+                      );
+
+                      return `${nights} ${nights === 1 ? "night" : "nights"}`;
+                    })()}
+                  </p>
+                </div>
+
+                <CalendarDays size={19} className="text-neutral-400" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                    Check-in
+                  </label>
+
+                  <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-3 text-sm font-medium text-neutral-900">
+                    {date}
+                    <span className="mt-0.5 block text-[10px] font-normal text-neutral-500">
+                      12:00 PM
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                    Check-out
+                  </label>
+
+                  <input
+                    type="date"
+                    value={checkOut}
+                    min={date}
+                    onChange={(event) => setCheckOut(event.target.value)}
+                    className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm font-medium text-neutral-900 outline-none transition focus:border-neutral-400"
+                  />
+                </div>
+              </div>
+
+              {/* Room selection */}
+              <div className="mt-5">
+                <p className="mb-2 text-xs font-semibold text-neutral-700">
+                  Choose a room
+                </p>
+
+                {resources.length === 0 ? (
+                  <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                    No rooms are listed yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {resources.map((room) => {
+                      const info = roomAvailability[room.id];
+
+                      const remaining =
+                        info && typeof info.remaining === "number"
+                          ? info.remaining
+                          : null;
+
+                      const soldOut = remaining !== null && remaining <= 0;
+
+                      const selected = selectedResourceId === room.id;
+
+                      const price = Number(room.price || 0);
+
+                      return (
+                        <button
+                          key={room.id}
+                          type="button"
+                          disabled={soldOut}
+                          onClick={() =>
+                            !soldOut && setSelectedResourceId(room.id)
+                          }
+                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
+                            selected
+                              ? "border-transparent shadow-sm"
+                              : "border-neutral-200 bg-white"
+                          } ${soldOut ? "cursor-not-allowed opacity-60" : ""}`}
+                          style={
+                            selected
+                              ? {
+                                  backgroundColor: `${
+                                    t.primaryColor || "#111827"
+                                  }14`,
+                                  borderColor: t.primaryColor || "#111827",
+                                }
+                              : undefined
+                          }
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-neutral-900">
+                              {room.name}
+                            </p>
+
+                            <p className="mt-0.5 text-[11px] text-neutral-500">
+                              {room.type || "room"}
+                              {Number(room.capacity) > 1
+                                ? ` · up to ${room.capacity} guests`
+                                : ""}
+                            </p>
+
+                            <span
+                              className={`mt-1 inline-block text-[11px] font-semibold ${
+                                soldOut
+                                  ? "text-rose-600"
+                                  : remaining !== null && remaining <= 3
+                                    ? "text-amber-600"
+                                    : "text-emerald-600"
+                              }`}
+                            >
+                              {soldOut
+                                ? "Sold out for these dates"
+                                : remaining !== null && remaining <= 3
+                                  ? `Only ${remaining} left`
+                                  : "Available"}
+                            </span>
+                          </div>
+
+                          <div className="shrink-0 text-right">
+                            {price > 0 && (
+                              <>
+                                <p className="text-sm font-bold text-neutral-900">
+                                  ₹{price.toLocaleString("en-IN")}
+                                </p>
+
+                                <p className="text-[10px] text-neutral-400">
+                                  per night
+                                </p>
+                              </>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
           {/* TIME */}
+          {!config.stay && (
           <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
@@ -2593,6 +2958,7 @@ export default function BookingPage({ data }) {
               </>
             )}
           </section>
+          )}
 
           {/* CUSTOMER DETAILS */}
           <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
@@ -2713,7 +3079,7 @@ export default function BookingPage({ data }) {
               )}
 
               {/* RESOURCE PICKER (tables/rooms/beds when configured) */}
-              {resources.length > 0 && (
+              {!config.stay && resources.length > 0 && (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
                     Choose your {resourceNoun}{" "}

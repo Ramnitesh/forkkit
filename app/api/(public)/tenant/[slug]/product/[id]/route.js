@@ -56,7 +56,8 @@ export async function GET(request, { params }) {
         diet,
         "allowCakeMessage",
         variants,
-        addons
+        addons,
+        "stockQty"
       FROM products
       WHERE id=$1
       AND "tenantId"=$2

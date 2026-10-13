@@ -13,8 +13,9 @@ import { ShoppingBag, MapPin, Phone, Instagram, Facebook } from "lucide-react";
 import { Building2 } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl, getTenantOrigin } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
+import { ALLOWED_TEMPLATES, getTemplateLabel } from "@/lib/templates";
 
 /* =========================================================
    PAGE
@@ -81,6 +82,16 @@ export default function StorefrontPage() {
   const [storefrontMode, setStorefrontMode] = useState("web");
 
   /* =======================================================
+     TEMPLATE PREVIEW
+
+     `?preview=<template>` renders a different layout for this
+     browser only. It is how the dashboard lets a business look
+     at a template before switching, without writing anything.
+  ======================================================= */
+
+  const [previewTemplate, setPreviewTemplate] = useState(null);
+
+  /* =======================================================
      MOBILE CATEGORY
   ======================================================= */
 
@@ -120,6 +131,25 @@ export default function StorefrontPage() {
     // } else {
     //   setStorefrontMode("web");
     // }
+  }, []);
+
+  /* =========================================================
+     LOAD TEMPLATE PREVIEW
+
+     Read from window rather than useSearchParams so this page
+     does not need a Suspense boundary.
+  ========================================================= */
+
+  useEffect(() => {
+    try {
+      const preview = new URLSearchParams(window.location.search).get("preview");
+
+      if (preview && ALLOWED_TEMPLATES.includes(preview)) {
+        setPreviewTemplate(preview);
+      }
+    } catch {
+      /* malformed query — no preview */
+    }
   }, []);
 
   /* =========================================================
@@ -373,6 +403,34 @@ export default function StorefrontPage() {
       )}
 
       {/* =====================================================
+          TEMPLATE PREVIEW BANNER
+
+          Only shown while previewing `?preview=<template>` so a
+          business can see which layout they are looking at and
+          how to keep or leave it.
+      ===================================================== */}
+
+      {previewTemplate && (
+        <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-slate-950 px-4 py-2 text-center text-xs text-white">
+          <span className="font-bold uppercase tracking-wide text-amber-300">
+            Preview
+          </span>
+          <span className="text-white/80">
+            You are viewing the{" "}
+            <b className="text-white">{getTemplateLabel(previewTemplate)}</b>{" "}
+            layout. Your live store still uses{" "}
+            <b className="text-white">{getTemplateLabel(t.template)}</b>.
+          </span>
+          <a
+            href={getTenantOrigin(slug)}
+            className="rounded-full bg-white/10 px-3 py-1 font-semibold text-white transition hover:bg-white/20"
+          >
+            Exit preview
+          </a>
+        </div>
+      )}
+
+      {/* =====================================================
           TEMPLATE RENDERER
 
           The floating cart and account controls used to live here. They are
@@ -386,6 +444,7 @@ export default function StorefrontPage() {
         outletId={outletId}
         selectedOutlet={selectedOutlet}
         storefrontMode={storefrontMode}
+        previewTemplate={previewTemplate}
         businessType={data?.tenant?.template || "restaurant"}
         q={q}
         setQ={setQ}

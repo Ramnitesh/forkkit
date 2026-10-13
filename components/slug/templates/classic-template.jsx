@@ -27,6 +27,8 @@ import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
+import { isOpenAroundTheClock } from "@/lib/business-hours";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -77,6 +79,16 @@ export default function ClassicTemplate({
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
+
+  /*
+   * Retail and hotels are effectively open around the clock (online orders and
+   * a 24-hour desk), so the "today's hours" chip is hidden for them — as it is
+   * for any store whose schedule already runs midnight to midnight.
+   */
+  const hideHours =
+    isAlwaysOpenTemplate(t.template) ||
+    isAlwaysOpenTemplate(t.industry) ||
+    isOpenAroundTheClock(t.businessHours);
 
   /*
    * The page wrapper behind this template is the tenant accent in web mode
@@ -237,15 +249,17 @@ export default function ClassicTemplate({
           )}
 
           <div className="flex items-center gap-2 text-xs">
-            <WeeklyHoursPopup businessHours={t.businessHours}>
-              <button
-                type="button"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 backdrop-blur transition-opacity hover:opacity-85"
-              >
-                <Clock className="h-3 w-3 shrink-0" />
-                <TodayHours businessHours={t.businessHours} />
-              </button>
-            </WeeklyHoursPopup>
+            {!hideHours && (
+              <WeeklyHoursPopup businessHours={t.businessHours}>
+                <button
+                  type="button"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 backdrop-blur transition-opacity hover:opacity-85"
+                >
+                  <Clock className="h-3 w-3 shrink-0" />
+                  <TodayHours businessHours={t.businessHours} />
+                </button>
+              </WeeklyHoursPopup>
+            )}
 
             {t.phone && (
               <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 backdrop-blur">

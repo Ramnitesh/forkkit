@@ -75,6 +75,16 @@ export async function PATCH(request, { params }) {
       values.push(Math.max(1, Math.trunc(Number(body.capacity || 1))));
     }
 
+    if (body.stockQty !== undefined) {
+      setParts.push(`"stockQty"=$${index++}`);
+      values.push(Math.max(1, Math.trunc(Number(body.stockQty || 1))));
+    }
+
+    if (body.price !== undefined) {
+      setParts.push(`"price"=$${index++}`);
+      values.push(Math.max(0, Number(body.price || 0) || 0));
+    }
+
     if (body.images !== undefined) {
       const images = Array.isArray(body.images)
         ? body.images
@@ -109,7 +119,7 @@ export async function PATCH(request, { params }) {
         SET ${setParts.join(", ")}
         WHERE id = $${values.length - 1}
           AND "tenantId" = $${values.length}
-        RETURNING id, name, type, zone, capacity, images, "isActive", "orderIndex"
+        RETURNING id, name, type, zone, capacity, "stockQty", price, images, "isActive", "orderIndex"
       `,
       values,
     );

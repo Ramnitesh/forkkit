@@ -36,6 +36,7 @@ export async function POST(request) {
     customer,
     bookingType,
     scheduledAt,
+    checkOut,
     notes,
     occasion,
     service,
@@ -43,6 +44,17 @@ export async function POST(request) {
     staffId,
     applyMembership,
   } = body;
+
+  /*
+   * A stay (hotel/guest house) supplies `checkOut` (a "YYYY-MM-DD" date).
+   * Everything else keeps the classic slot model. The distinction drives
+   * the availability check and the fields written on the order.
+   */
+  const checkOutDate = /^\d{4}-\d{2}-\d{2}$/.test(String(checkOut || ""))
+    ? String(checkOut)
+    : null;
+
+  const isStay = Boolean(checkOutDate);
 
   /* -------------------------------------------------------
     GET TENANT
@@ -219,13 +231,100 @@ export async function POST(request) {
   /*
    * Load overlap state.
    *
+   * Two models live here:
+   *   - Slot bookings (table/spot/appointment): a resource is free unless
+   *     an overlapping booking already occupies the slot window.
+   *   - Stays (hotel/guest house): the room is blocked for every night in
+   *     [checkIn, checkOut), and a resource row carries `stockQty` identical
+   *     rooms, so up to that many stays may overlap.
+   *
    * No resource chosen: guests can still get in while any table/room is
    * free, so no hard overlap check applies (resources are assigned by
    * the business once the request lands).
    */
   let overlappingBookings = [];
 
-  if (validatedResourceId) {
+  let stayNights = null;
+
+  if (isStay) {
+    /* Check-in is the date part of scheduledAt; check-out is its own date. */
+    const checkIn = String(scheduledAt).slice(0, 10);
+
+    const inDate = new Date(`${checkIn}T00:00:00`);
+
+    const outDate = new Date(`${checkOutDate}T00:00:00`);
+
+    if (Number.isNaN(inDate.getTime()) || Number.isNaN(outDate.getTime())) {
+      return err("invalid check-in or check-out date", 400);
+    }
+
+    stayNights = Math.round((outDate.getTime() - inDate.getTime()) / 86400000);
+
+    if (stayNights < 1) {
+      return err("check-out must be after check-in", 400);
+    }
+
+    if (validatedResourceId) {
+      /*
+       * `SELECT 1 WHERE (...)` returns *no rows* when the room still has
+       * stock, and one row when every identical room is taken for every
+       * night in [checkIn, checkOut). A plain boolean select would always
+       * return one row and make the rejection below fire on every booking.
+       */
+      const { rows } = await db.query(
+        `
+          SELECT 1
+          WHERE (
+            COALESCE(
+              (SELECT "stockQty" FROM resources WHERE id = $2 LIMIT 1),
+              1
+            )
+          ) <= (
+            SELECT COUNT(*)::int
+            FROM orders o
+            WHERE o."tenantId" = $1
+              AND o.mode = 'booking'
+              AND o."resourceId" = $2
+              AND o.status NOT IN ('cancelled')
+              AND LEFT(o."scheduledAt", 10) < $3
+              AND COALESCE(
+                    o."checkOut",
+                    (LEFT(o."scheduledAt", 10)::date + 1)::text
+                  ) > $4
+          )
+        `,
+        [tenant.id, validatedResourceId, checkOutDate, checkIn],
+      );
+
+      overlappingBookings = rows;
+    } else {
+      /* No room picked: fall back to the whole room pool's stock. */
+      const { rows } = await db.query(
+        `
+          SELECT 1
+          WHERE (
+            SELECT COALESCE(SUM("stockQty"), 0)::int
+            FROM resources
+            WHERE "tenantId" = $1 AND "isActive" = true
+          ) <= (
+            SELECT COUNT(*)::int
+            FROM orders o
+            WHERE o."tenantId" = $1
+              AND o.mode = 'booking'
+              AND o.status NOT IN ('cancelled')
+              AND LEFT(o."scheduledAt", 10) < $2
+              AND COALESCE(
+                    o."checkOut",
+                    (LEFT(o."scheduledAt", 10)::date + 1)::text
+                  ) > $3
+          )
+        `,
+        [tenant.id, checkOutDate, checkIn],
+      );
+
+      overlappingBookings = rows;
+    }
+  } else if (validatedResourceId) {
     const { rows } = await db.query(
       `
         SELECT id
@@ -300,7 +399,9 @@ export async function POST(request) {
 
   if (overlappingBookings.length > 0) {
     return err(
-      "This time slot is no longer available. Please choose another time.",
+      isStay
+        ? "These rooms are no longer available for the selected dates. Please choose another room or dates."
+        : "This time slot is no longer available. Please choose another time.",
       409,
     );
   }
@@ -399,7 +500,7 @@ export async function POST(request) {
     return err("Please enter your name", 400, "name_required");
   }
 
-  const allowedBookingTypes = ["table", "spot", "appointment", "delivery"];
+  const allowedBookingTypes = ["table", "spot", "appointment", "delivery", "room", "reservation"];
 
   if (bookingType && !allowedBookingTypes.includes(bookingType)) {
     return err("invalid booking type", 400);
@@ -690,6 +791,8 @@ export async function POST(request) {
        customer,
        mode,
        "scheduledAt",
+       "checkOut",
+       nights,
        occasion,
        "cakeMessage",
        notes,
@@ -711,7 +814,7 @@ export async function POST(request) {
      )
      VALUES (
        $1,$2,$3,$4,$5,$6,$7,$8,
-       $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25
+       $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27
      )
    `,
     [
@@ -727,6 +830,8 @@ export async function POST(request) {
       "booking",
 
       scheduledAt,
+      checkOutDate,
+      stayNights,
       occasion || null,
       null,
       notes || null,
@@ -781,6 +886,8 @@ export async function POST(request) {
       mode: "booking",
       bookingType,
       scheduledAt: scheduledAt || null,
+      checkOut: checkOutDate || null,
+      nights: stayNights,
       customerId: bookingCustomerId || null,
       resourceId: validatedResourceId || null,
       assignedStaffId: validatedStaffId || null,
@@ -828,6 +935,16 @@ export async function POST(request) {
       icon: "🍱",
     },
 
+    room: {
+      label: "Room Booking",
+      icon: "🏨",
+    },
+
+    reservation: {
+      label: "Reservation",
+      icon: "🏨",
+    },
+
     scheduled_order: {
       label: "Scheduled Order",
       icon: "🛵",
@@ -843,6 +960,37 @@ export async function POST(request) {
   ------------------------------------------------------- */
 
   lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAt)}`);
+
+  /* -------------------------------------------------------
+    STAY (check-out / nights)
+  ------------------------------------------------------- */
+
+  if (isStay) {
+    if (checkOutDate) {
+      lines.push(`🏨 *Check-out:* ${checkOutDate}`);
+    }
+
+    if (stayNights) {
+      lines.push(`🌙 *Nights:* ${stayNights}`);
+    }
+  }
+
+  /* -------------------------------------------------------
+    RESOURCE (room / table)
+  ------------------------------------------------------- */
+
+  if (validatedResourceId) {
+    const { rows: resourceNameRows } = await db.query(
+      `
+        SELECT name FROM resources WHERE id = $1 LIMIT 1
+      `,
+      [validatedResourceId],
+    );
+
+    if (resourceNameRows[0]?.name) {
+      lines.push(`🚪 *Room:* ${resourceNameRows[0].name}`);
+    }
+  }
 
   /* -------------------------------------------------------
     GUESTS
@@ -983,6 +1131,8 @@ export async function POST(request) {
     lines.push("🪑 *Please confirm the reservation availability.*");
   } else if (bookingType === "appointment") {
     lines.push("💆 *Please confirm the appointment availability.*");
+  } else if (bookingType === "room" || bookingType === "reservation" || isStay) {
+    lines.push("🏨 *Please confirm the room availability for the selected dates.*");
   } else {
     lines.push("📅 *Please confirm the booking.*");
   }
@@ -1031,6 +1181,11 @@ export async function POST(request) {
     referralBonusApplied,
 
     walletBalanceAfter,
+
+    /* Stay metadata, when this booking is a hotel/guest-house stay. */
+    checkOut: checkOutDate,
+
+    nights: stayNights,
 
     booking: true,
   });

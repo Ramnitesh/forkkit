@@ -186,6 +186,22 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
 
   const diet = p?.diet || "veg";
 
+  /*
+   * Retail stock. A null/undefined count means the product isn't tracked
+   * (food, services), so it stays orderable; 0 means sold out. `soldOut`
+   * merges the manual "unavailable" flag with the stock count so the button
+   * can never add more than what's left.
+   */
+  const trackStock = p?.stockQty !== null && p?.stockQty !== undefined;
+
+  const stockCount = trackStock ? Number(p.stockQty) : null;
+
+  const outOfStock = trackStock && stockCount <= 0;
+
+  const soldOut = !p?.available || outOfStock;
+
+  const maxQty = trackStock && stockCount > 0 ? stockCount : Infinity;
+
   const catIcon = product?.catIcon || "🍽️";
 
   /* =========================================================
@@ -578,7 +594,9 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQty((previous) => previous + 1)}
+                  onClick={() =>
+                    setQty((previous) => Math.min(maxQty, previous + 1))
+                  }
                   className="h-8 w-8 rounded-full hover:bg-neutral-100"
                 >
                   <Plus className="mx-auto h-4 w-4" />
@@ -587,7 +605,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
 
               <Button
                 type="button"
-                disabled={!p.available}
+                disabled={soldOut}
                 className="h-12 flex-1 text-base font-semibold"
                 style={{
                   background: t.primaryColor,
@@ -597,9 +615,19 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
               >
                 <ShoppingBag className="mr-2 h-5 w-5" />
 
-                {p.available ? `Add to cart — ${inr(total)}` : "Unavailable"}
+                {outOfStock
+                  ? "Out of stock"
+                  : !p.available
+                    ? "Unavailable"
+                    : `Add to cart — ${inr(total)}`}
               </Button>
             </div>
+
+            {trackStock && stockCount > 0 && stockCount <= 3 && (
+              <p className="mt-2 text-center text-xs font-semibold text-amber-600">
+                Hurry, only {stockCount} left
+              </p>
+            )}
           </div>
         )}
       </SheetContent>

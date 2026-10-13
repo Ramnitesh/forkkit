@@ -4952,7 +4952,13 @@ export default function BusinessOrders() {
                   </div>
                 )}
 
-                {o.scheduledAt && (
+                {/*
+                 * Stays are measured in nights, not minutes. A hotel booking
+                 * still has scheduledAt (check-in) but "Duration 1440 minutes"
+                 * and an "Ends" time are wrong for it, so those give way to
+                 * an explicit check-out date and night count.
+                 */}
+                {o.scheduledAt && !o.checkOut && (
                   <div>
                     <div className="text-[11px] text-muted-foreground">
                       Duration
@@ -4964,7 +4970,7 @@ export default function BusinessOrders() {
                   </div>
                 )}
 
-                {o.scheduledAt && (
+                {o.scheduledAt && !o.checkOut && (
                   <div>
                     <div className="text-[11px] text-muted-foreground">
                       Ends
@@ -4972,6 +4978,32 @@ export default function BusinessOrders() {
 
                     <div className="text-sm font-medium">
                       {formatTime(getScheduledEnd(o))}
+                    </div>
+                  </div>
+                )}
+
+                {o.checkOut && (
+                  <div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Check-out
+                    </div>
+
+                    <div className="text-sm font-medium">
+                      {formatCalendarDate(o.checkOut)}
+                    </div>
+                  </div>
+                )}
+
+                {o.checkOut && (
+                  <div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Nights
+                    </div>
+
+                    <div className="text-sm font-medium">
+                      {Number(o.nights) > 0
+                        ? `${o.nights} night${Number(o.nights) === 1 ? "" : "s"}`
+                        : "—"}
                     </div>
                   </div>
                 )}
@@ -6925,7 +6957,9 @@ export default function BusinessOrders() {
                         </div>
 
                         <div className="text-[10px] text-muted-foreground">
-                          to {formatTime(end)}
+                          {record.checkOut
+                            ? `→ ${formatCalendarDate(record.checkOut)}`
+                            : `to ${formatTime(end)}`}
                         </div>
                       </div>
 
@@ -6968,7 +7002,14 @@ export default function BusinessOrders() {
                               </span>
                             )}
 
-                          <span>{getDurationMinutes(record)} min</span>
+                          {Number(record.nights) > 0 ? (
+                            <span>
+                              {record.nights} night
+                              {Number(record.nights) === 1 ? "" : "s"}
+                            </span>
+                          ) : (
+                            <span>{getDurationMinutes(record)} min</span>
+                          )}
                         </div>
                       </div>
 

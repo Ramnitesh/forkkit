@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Loader2, Store, Settings, User } from "lucide-react";
+import { Loader2, Store, Settings, User, Check, Eye, Lock, LayoutTemplate } from "lucide-react";
 import { isServiceTemplate } from "@/lib/product-types";
-import { getTemplateLabel } from "@/lib/templates";
+import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
+import { getIndustriesByGroup } from "@/lib/industry-setup";
+import { getTenantUrl } from "@/lib/navigation";
 import { normalizeBusinessHours, WEEK_DAYS } from "@/lib/business-hours";
 
 const Required = () => <span className="ml-1 text-red-500">*</span>;

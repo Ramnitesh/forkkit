@@ -71,6 +71,8 @@ const ORDER_PROJECTION = `
     "walletApplied",
     "membershipWalletPaid",
     "paymentSource",
+    "checkOut",
+    nights,
     "createdAt"
   FROM orders
 `;
@@ -208,6 +210,8 @@ export async function GET(request) {
           "membershipWalletPaid",
           "pointsRedeemed",
           "discount",
+          "checkOut",
+          nights,
           "createdAt",
           "paymentSource",
           inv."invoiceId",
