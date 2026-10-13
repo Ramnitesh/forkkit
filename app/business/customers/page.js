@@ -16,6 +16,9 @@ import {
   XCircle,
   RefreshCw,
   Gift,
+  Clock3,
+  Download,
+  CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { canAccess } from "@/lib/permissions";
 import { useTenantStore } from "@/lib/tenant-store";
 
@@ -573,6 +577,35 @@ export default function BusinessCustomersPage() {
     }
   }
 
+  function exportCustomers() {
+    const columns = [
+      ["Name", (customer) => customer.name || ""],
+      ["Phone", (customer) => customer.phone || ""],
+      ["Email", (customer) => customer.email || ""],
+      ["Membership", (customer) => customer.membershipName || ""],
+      ["Last seen", (customer) => formatDate(customer.lastSeenAt || customer.createdAt)],
+      ["Orders", (customer) => customer.ordersCount || 0],
+      ["Lifetime spend", (customer) => customer.lifetimeSpend || 0],
+      ["Wallet balance", (customer) => customer.walletBalance || 0],
+      ["Points", (customer) => customer.points || 0],
+    ];
+    const escapeCsv = (value) => `"${String(value).replaceAll('"', '""')}"`;
+    const csv = [
+      columns.map(([label]) => escapeCsv(label)).join(","),
+      ...visibleCustomers.map((customer) =>
+        columns.map(([, value]) => escapeCsv(value(customer))).join(","),
+      ),
+    ].join("\r\n");
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "customers.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
@@ -582,124 +615,217 @@ export default function BusinessCustomersPage() {
   }
 
   const stats = data?.stats || {};
+  const visibleCustomers = data?.customers || [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Contact className="h-6 w-6 text-orange-500" />
-            <h1 className="text-2xl font-bold">Customers</h1>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+              <Contact className="h-5 w-5" />
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950">Customers</h1>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-slate-500">
             Everyone who orders or books is captured here automatically.
           </p>
         </div>
-        <Button onClick={() => setShowAdd(true)}>
+        <Button onClick={() => setShowAdd(true)} className="h-11 w-full bg-slate-950 text-white hover:bg-slate-800 sm:w-auto">
           <Plus className="mr-2 h-4 w-4" />
           Add customer
         </Button>
       </div>
 
       {/* Stats */}
-      <div className="mb-6 grid grid-cols-3 gap-3">
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Total customers</p>
-          <p className="mt-1 text-2xl font-bold">{stats.total || 0}</p>
+      <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-3">
+        <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
+          <div className="flex min-h-5 items-center gap-1.5">
+            <UserRound className="h-3.5 w-3.5 shrink-0 text-emerald-600 sm:h-4 sm:w-4" />
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">Total</p>
+          </div>
+          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">{stats.total || 0}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Wallet holders</p>
-          <p className="mt-1 text-2xl font-bold">{stats.walletHolders || 0}</p>
+        <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
+          <div className="flex min-h-5 items-center gap-1.5">
+            <Wallet className="h-3.5 w-3.5 shrink-0 text-orange-600 sm:h-4 sm:w-4" />
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">Wallets</p>
+          </div>
+          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">{stats.walletHolders || 0}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-xs text-muted-foreground">Active members</p>
-          <p className="mt-1 text-2xl font-bold">{stats.members || 0}</p>
+        <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
+          <div className="flex min-h-5 items-center gap-1.5">
+            <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500 sm:h-4 sm:w-4" />
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">Gold club</p>
+          </div>
+          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">{stats.members || 0}</p>
         </Card>
       </div>
 
       {/* Search */}
-      <div className="relative mb-4">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, phone or email..."
-          className="pl-9"
-        />
+      <div className="mb-4 rounded-xl border border-slate-200 bg-white p-2 shadow-sm sm:mb-5 sm:p-3">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, phone or email..."
+              className="h-11 border-slate-200 bg-slate-50 pl-9 text-sm shadow-none placeholder:text-slate-400 focus-visible:bg-white sm:h-12"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={exportCustomers}
+            className="h-11 shrink-0 gap-1.5 border-slate-200 bg-white px-3 font-semibold text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50 sm:h-12 sm:gap-2 sm:px-4"
+          >
+            <Download className="h-4 w-4 text-slate-500" />
+            Export
+          </Button>
+        </div>
       </div>
 
       {/* List */}
-      {!data?.customers?.length ? (
-        <Card className="p-10 text-center">
+      {!visibleCustomers.length ? (
+        <Card className="p-8 text-center sm:p-10">
           <Contact className="mx-auto h-10 w-10 text-muted-foreground/40" />
-          <h3 className="mt-3 font-semibold">No customers yet</h3>
+          <h3 className="mt-3 font-semibold text-slate-900">
+            {data?.customers?.length ? "No matching customers" : "No customers yet"}
+          </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Customers appear here automatically with their first order or
-            booking.
+            {data?.customers?.length
+              ? "Try searching for a different customer."
+              : "Customers appear here automatically with their first order or booking."}
           </p>
         </Card>
       ) : (
-        <Card className="divide-y">
-          {data.customers.map((customer) => (
-            <button
-              key={customer.id}
-              onClick={() => openDetail(customer.id)}
-              className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-neutral-50"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-sm font-bold text-white">
-                {(customer.name || customer.phone || "?")
-                  .charAt(0)
-                  .toUpperCase()}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold">
-                    {customer.name || "Unnamed"}
-                  </p>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      SOURCE_STYLES[customer.source] || SOURCE_STYLES.walkin
-                    }`}
-                  >
-                    {SOURCE_LABELS[customer.source] || "Customer"}
-                  </span>
-                  {customer.membershipName && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                      <Crown className="h-3 w-3" />
-                      {customer.membershipName}
-                      {customer.membershipExpiresAt && (
-                        <span className="font-medium opacity-70">
-                          till {formatDate(customer.membershipExpiresAt)}
+        <div className="space-y-2 md:space-y-0 md:overflow-hidden md:rounded-xl md:border md:border-slate-200 md:bg-white md:shadow-sm">
+          <div className="hidden grid-cols-[1.55fr_1fr_.75fr_.75fr] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:grid">
+            <span>Customer profile</span>
+            <span>Activity & timeline</span>
+            <span>Orders & spend</span>
+            <span className="text-right">Wallet & loyalty</span>
+          </div>
+          {visibleCustomers.map((customer) => {
+            return (
+              <div
+                key={customer.id}
+                role="link"
+                tabIndex={0}
+                onClick={() => router.push(`/business/customers/${customer.id}`)}
+                onKeyDown={(event) => {
+                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    router.push(`/business/customers/${customer.id}`);
+                  }
+                }}
+                className="group cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-colors hover:border-orange-200 hover:bg-orange-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:p-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-slate-100 md:shadow-none md:last:border-b-0 md:grid md:grid-cols-[1.55fr_1fr_.75fr_.75fr] md:items-center md:gap-4 md:px-5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <ProfileCircle name={customer.name} phone={customer.phone} className="h-11 w-11 rounded-2xl text-base" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <p className="max-w-full truncate text-sm font-bold text-slate-900 sm:text-base">
+                        {customer.name || "Unnamed"}
+                      </p>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${SOURCE_STYLES[customer.source] || SOURCE_STYLES.walkin}`}>
+                        {SOURCE_LABELS[customer.source] || "Customer"}
+                      </span>
+                      {customer.membershipName && (
+                        <span className="hidden items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 md:inline-flex">
+                          <Crown className="h-3 w-3" />
+                          {customer.membershipName}
+                          {customer.membershipExpiresAt &&
+                            ` till ${formatDate(customer.membershipExpiresAt)}`}
                         </span>
                       )}
-                    </span>
+                    </div>
+                    <div className="mt-1 flex min-w-0 items-center gap-2">
+                      <p className="truncate text-xs text-slate-500 sm:text-sm">{customer.phone || "No phone"}</p>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 md:hidden">
+                      {customer.membershipName ? (
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <Crown className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            {customer.membershipName}
+                            {customer.membershipExpiresAt &&
+                              ` till ${formatDate(customer.membershipExpiresAt)}`}
+                          </span>
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      <span className="shrink-0 text-[10px] text-slate-500">
+                        Last seen {formatDate(customer.lastSeenAt || customer.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="hidden text-xs text-slate-500 md:block">
+                  <p className="inline-flex items-center gap-1">
+                    <Clock3 className="h-3 w-3 text-slate-400" />
+                    Last seen {formatDate(customer.lastSeenAt || customer.createdAt)}
+                  </p>
+                  {customer.lastLoginAt && (
+                    <p className="mt-1 pl-4 text-[11px] text-slate-400">
+                      Logged in {formatDate(customer.lastLoginAt)}
+                    </p>
                   )}
                 </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {customer.phone} · last seen{" "}
-                  {formatDate(customer.lastSeenAt || customer.createdAt)}
-                  {customer.lastLoginAt && (
-                    <> · logged in {formatDate(customer.lastLoginAt)}</>
-                  )}
-                </p>
-              </div>
 
-              <div className="hidden shrink-0 text-right sm:block">
-                <p className="text-xs text-muted-foreground">
-                  {customer.ordersCount || 0} orders ·{" "}
-                  {inr(customer.lifetimeSpend)} spent
-                </p>
-                <p className="mt-0.5 text-xs font-medium">
-                  <Wallet className="mr-1 inline h-3 w-3" />
-                  {inr(customer.walletBalance)} ·{" "}
-                  {customer.points || 0} pts
-                </p>
+                <div className="hidden md:block">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {customer.ordersCount || 0} orders
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {inr(customer.lifetimeSpend)} spent
+                  </p>
+                </div>
+
+                <div className="hidden items-center justify-end gap-2 text-right md:flex">
+                  <CreditCard className="h-3.5 w-3.5 text-emerald-600" />
+                  <div>
+                    <p className="text-xs font-semibold text-emerald-700">
+                      {inr(customer.walletBalance)}
+                    </p>
+                    <p className="text-xs text-orange-600">
+                      {customer.points || 0} pts
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 md:hidden">
+                  <div className="px-3 py-2">
+                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">Orders & spend</p>
+                    <p className="mt-0.5 text-xs font-semibold text-slate-900">
+                      {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)}
+                    </p>
+                  </div>
+                  <div className="border-l border-slate-200 px-3 py-2 text-right">
+                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">Wallet & points</p>
+                    <div className="mt-0.5 flex items-center justify-end gap-1">
+                      <CreditCard className="h-3 w-3 shrink-0 text-emerald-600" />
+                      <span className="text-xs font-semibold text-emerald-700">
+                        {inr(customer.walletBalance)}
+                      </span>
+                      <span className="text-[10px] font-medium text-orange-600">
+                        · {customer.points || 0} pts
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </button>
-          ))}
-        </Card>
+            );
+          })}
+          <div className="hidden items-center justify-between bg-slate-50 px-4 py-3 text-xs text-slate-500 md:flex sm:px-5">
+            <span>Showing {visibleCustomers.length} of {data?.customers?.length || 0} customers</span>
+            <span className="hidden sm:inline">Select a customer to view full profile</span>
+          </div>
+        </div>
       )}
 
       {/* Add dialog */}

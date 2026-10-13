@@ -1,0 +1,196 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import {
+  ArrowLeft, CheckCircle2, ChevronDown, CircleDollarSign,
+  CreditCard, Edit3, Loader2, Mail, Phone, Plus, RefreshCw, ShoppingBag, UserRound, Wallet,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
+const date = (value) => value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+
+function Metric({ label, value, icon: Icon, tone = "text-slate-900" }) {
+  return <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+    <div className="flex items-center gap-2 text-xs font-medium text-slate-500"><Icon className="h-3.5 w-3.5" />{label}</div>
+    <p className={`mt-2 text-xl font-bold tracking-tight ${tone}`}>{value}</p>
+  </div>;
+}
+
+export default function CustomerDetailsPage() {
+  const { id } = useParams();
+  const router = useRouter();
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [membershipBusy, setMembershipBusy] = useState("");
+  const [topup, setTopup] = useState(null);
+  const [topupAmount, setTopupAmount] = useState("");
+  const [topupPayment, setTopupPayment] = useState("manual");
+  const [pendingCancel, setPendingCancel] = useState(null);
+  const [showCancelledMemberships, setShowCancelledMemberships] = useState(false);
+  const [expandedCancelledMembershipId, setExpandedCancelledMembershipId] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch(`/api/business/customers/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Unable to load customer");
+      setDetail(payload);
+      setForm({ name: payload.customer.name || "", phone: payload.customer.phone || "", email: payload.customer.email || "" });
+    } catch (error) { toast.error(error.message); } finally { setLoading(false); }
+  }, [id]);
+
+  useEffect(() => { if (id) load(); }, [id, load]);
+
+  async function save() {
+    if (!form.name.trim() || form.phone.replace(/\D/g, "").length !== 10) {
+      toast.error("Enter a name and valid 10-digit mobile number"); return;
+    }
+    setSaving(true);
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch(`/api/business/customers/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...form, name: form.name.trim(), phone: form.phone.replace(/\D/g, ""), email: form.email.trim() }) });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Unable to save customer");
+      toast.success("Customer updated"); setEditing(false); await load();
+    } catch (error) { toast.error(error.message); } finally { setSaving(false); }
+  }
+
+  async function toggleActive() {
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const next = customer.isActive === false;
+      const res = await fetch(`/api/business/customers/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ isActive: next }) });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Unable to update customer");
+      toast.success(next ? "Customer activated" : "Customer deactivated");
+      await load();
+    } catch (error) { toast.error(error.message); }
+  }
+
+  async function membershipPost(body, message) {
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch("/api/business/membership", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Membership action failed");
+      toast.success(message);
+      await load();
+      return true;
+    } catch (error) { toast.error(error.message); }
+    return false;
+  }
+
+  async function renewMembership(membership) {
+    setMembershipBusy(membership.id);
+    await membershipPost({ action: "enroll", planId: membership.planId, customerIds: [customer.id], paymentType: "manual" }, "Membership renewed");
+    setMembershipBusy("");
+  }
+
+  async function cancelMembership(membership) {
+    setPendingCancel(membership);
+  }
+
+  function openTopup(membership) {
+    setTopup(membership);
+    setTopupAmount("");
+    setTopupPayment("manual");
+  }
+
+  async function confirmCancelMembership() {
+    const membership = pendingCancel;
+    if (!membership) return;
+    setMembershipBusy(membership.id);
+    await membershipPost({ action: "cancel", membershipId: membership.id }, "Membership cancelled");
+    setMembershipBusy("");
+    setPendingCancel(null);
+  }
+
+  async function saveTopup(event) {
+    event.preventDefault();
+    const amount = Number(topupAmount || 0);
+    if (!topup || amount <= 0) return toast.error("Enter a valid top-up amount");
+    setMembershipBusy(topup.id);
+    const succeeded = await membershipPost({ action: "add-contribution", membershipId: topup.id, amount, paymentType: topupPayment }, "Membership credit added");
+    setMembershipBusy("");
+    if (succeeded) setTopup(null);
+  }
+
+  if (loading) return <div className="flex h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  if (!detail) return <div className="p-6"><Button variant="outline" onClick={() => router.push("/business/customers")}>Back to customers</Button></div>;
+  const customer = detail.customer;
+  const activeMembership = detail.memberships?.find((m) => (m.effectiveStatus || m.status) === "active");
+  const initials = (customer.name || customer.phone || "?").slice(0, 1).toUpperCase();
+
+  return <main className="w-full bg-slate-50/70 px-4 py-5 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <Link href="/business/customers" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950"><ArrowLeft className="h-4 w-4" /> Customers</Link>
+        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${customer.isActive === false ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{customer.isActive === false ? "Inactive" : "Active"}</span>
+      </div>
+
+      <Card className="overflow-hidden border-slate-200 shadow-sm">
+        <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-xl font-bold text-white shadow-md">{initials}</div>
+            <div className="min-w-0">
+              {editing ? <div className="grid gap-2 sm:grid-cols-3"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name" /><Input value={form.phone} maxLength={10} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, "") })} placeholder="Mobile" /><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Email" /></div> : <><h1 className="truncate text-2xl font-bold tracking-tight text-slate-950">{customer.name || "Unnamed customer"}</h1><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500"><span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{customer.phone}</span>{customer.email && <span className="inline-flex items-center gap-1"><Mail className="h-3.5 w-3.5" />{customer.email}</span>}</div></>}
+            {activeMembership && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"><CheckCircle2 className="h-3.5 w-3.5" /> {activeMembership.planName} member · valid until {date(activeMembership.expiresAt)}</p>}
+          </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!editing && <><Button asChild variant="outline" size="sm"><a href={`tel:+91${String(customer.phone || "").replace(/\D/g, "").slice(-10)}`}><Phone className="mr-1.5 h-3.5 w-3.5" />Call</a></Button><Button asChild variant="outline" size="sm"><a href={`https://web.whatsapp.com/send?phone=91${String(customer.phone || "").replace(/\D/g, "").slice(-10)}`} rel="noopener noreferrer">WhatsApp</a></Button><Button variant="outline" size="sm" onClick={() => setEditing(true)}><Edit3 className="mr-1.5 h-3.5 w-3.5" />Edit</Button><Button variant="outline" size="sm" className={customer.isActive === false ? "text-emerald-700" : "text-rose-700"} onClick={toggleActive}>{customer.isActive === false ? "Activate" : "Deactivate"}</Button></>}
+            {editing && <><Button variant="outline" size="sm" onClick={() => { setEditing(false); setForm({ name: customer.name || "", phone: customer.phone || "", email: customer.email || "" }); }}>Cancel</Button><Button size="sm" onClick={save} disabled={saving}>{saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}Save changes</Button></>}
+          </div>
+        </div>
+      </Card>
+
+      <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label="Lifetime spend" value={inr(customer.lifetimeSpend)} icon={CircleDollarSign} />
+        <Metric label="Wallet balance" value={inr(customer.walletBalance)} icon={Wallet} tone="text-emerald-700" />
+        <Metric label="Reward points" value={Number(customer.points || 0).toLocaleString("en-IN")} icon={CreditCard} />
+        <Metric label="Orders placed" value={detail.orders?.length || 0} icon={ShoppingBag} />
+      </section>
+
+      <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,.85fr)]">
+        <div className="space-y-5">
+          <Card className="membership-panel p-5 sm:p-6"><style>{`.membership-panel > .mt-4, .membership-panel > .mt-5 { display: none; }`}</style><div className="flex items-center justify-between"><div><h2 className="font-semibold text-slate-950">Memberships</h2><p className="mt-1 text-sm text-slate-500">Plan benefits and membership credit.</p></div><Link href="/business/membership" className="text-sm font-medium text-orange-600 hover:underline">Manage plans</Link></div><div className="membership-new mt-3 space-y-3">{detail.memberships?.filter((m) => (m.effectiveStatus || m.status) !== "cancelled").map((m) => <MembershipDetail key={m.id} membership={m} busy={membershipBusy === m.id} onOpen={() => router.push(`/business/membership?membershipId=${m.id}`)} onRenew={() => renewMembership(m)} onTopup={() => openTopup(m)} onCancel={() => cancelMembership(m)} />)}{detail.memberships?.filter((m) => (m.effectiveStatus || m.status) === "cancelled").length > 0 && <><button type="button" onClick={() => setShowCancelledMemberships((value) => !value)} className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Cancelled memberships ({detail.memberships.filter((m) => (m.effectiveStatus || m.status) === "cancelled").length})<ChevronDown className={`h-4 w-4 transition-transform ${showCancelledMemberships ? "rotate-180" : ""}`} /></button>{showCancelledMemberships && <div className="space-y-2">{detail.memberships.filter((m) => (m.effectiveStatus || m.status) === "cancelled").map((m) => <div key={m.id}><button type="button" onClick={() => setExpandedCancelledMembershipId((value) => value === m.id ? null : m.id)} className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs hover:bg-slate-50"><span><b>{m.planName}</b><span className="ml-2 text-slate-500">Cancelled · {date(m.expiresAt)}</span></span><ChevronDown className={`h-4 w-4 transition-transform ${expandedCancelledMembershipId === m.id ? "rotate-180" : ""}`} /></button>{expandedCancelledMembershipId === m.id && <div className="mt-2"><MembershipDetail membership={m} busy={false} onOpen={() => router.push(`/business/membership?membershipId=${m.id}`)} onRenew={() => {}} onTopup={() => {}} onCancel={() => {}} /></div>}</div>)}</div>}</>}</div>
+            {detail.memberships?.filter((m) => (m.effectiveStatus || m.status) === "active").map((m) => <div key={`actions-${m.id}`} className="mt-4 border-b pb-4"><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={membershipBusy === m.id} onClick={() => renewMembership(m)}><RefreshCw className="mr-1 h-3.5 w-3.5" />Renew {m.planName}</Button>{m.sharedRunId && <Button size="sm" variant="outline" disabled={membershipBusy === m.id} onClick={() => openTopup(m)}><Plus className="mr-1 h-3.5 w-3.5" />Top up</Button>}<Button size="sm" variant="outline" disabled={membershipBusy === m.id} onClick={() => cancelMembership(m)}>Cancel</Button></div><div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div><span className="text-muted-foreground">Payment</span><p className="font-medium capitalize">{m.paymentType || "—"}</p></div><div><span className="text-muted-foreground">Discount used</span><p className="font-medium">{inr(m.discountReceived)}</p></div><div><span className="text-muted-foreground">Wallet credit</span><p className="font-medium">{m.walletCredit ? inr(m.walletCredit) : "—"}</p></div><div><span className="text-muted-foreground">Total spend</span><p className="font-medium">{inr(m.totalSpend)}</p></div></div></div>)}
+            {detail.memberships?.length ? <div className="mt-5 space-y-3">{detail.memberships.map((m) => { const status = m.effectiveStatus || m.status; const paid = Number(m.amountPaid || m.pricePaid || 0); const remaining = Number(m.remaining || 0); return <div key={m.id} className={`rounded-2xl border p-4 ${status === "active" ? "border-amber-200 bg-amber-50/40" : "border-slate-200"}`}><div className="flex flex-wrap items-start justify-between gap-2"><div><div className="flex items-center gap-2"><h3 className="font-semibold">{m.planName}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{status}</span></div><p className="mt-1 text-xs text-slate-500">Member since {date(m.startedAt)} · valid until {date(m.expiresAt)}</p></div><span className="text-sm font-semibold">{m.discountPercent ? `${m.discountPercent}% off` : ""}</span></div><div className="mt-4 grid grid-cols-3 gap-2 text-sm"><div className="rounded-xl bg-white/80 p-2.5"><p className="text-[10px] uppercase text-slate-500">Paid</p><p className="mt-1 font-semibold">{inr(paid)}</p></div><div className="rounded-xl bg-white/80 p-2.5"><p className="text-[10px] uppercase text-slate-500">Credit left</p><p className="mt-1 font-semibold">{inr(remaining)}</p></div><div className="rounded-xl bg-white/80 p-2.5"><p className="text-[10px] uppercase text-slate-500">Uses</p><p className="mt-1 font-semibold">{m.usesCount || 0}{m.maxUsesPerMembership ? `/${m.maxUsesPerMembership}` : ""}</p></div></div></div>; })}</div> : <Empty text="This customer has no memberships yet." />}
+          </Card>
+          <Card className="p-5 sm:p-6"><h2 className="font-semibold text-slate-950">Recent orders</h2>{detail.orders?.length ? <div className="mt-4 divide-y">{detail.orders.map((order) => <div key={order.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-medium capitalize">{order.mode || "Order"}</p><p className="mt-0.5 text-xs text-slate-500">{date(order.createdAt)} · <span className="capitalize">{order.status}</span></p></div><p className="text-sm font-semibold">{inr(order.total)}</p></div>)}</div> : <Empty text="No orders have been placed yet." />}</Card>
+        </div>
+        <div className="space-y-5">
+          <Card className="p-5"><h2 className="font-semibold text-slate-950">Wallet history</h2><p className="mt-1 text-sm text-slate-500">Latest account adjustments.</p>{detail.walletTransactions?.length ? <div className="mt-4 divide-y">{detail.walletTransactions.map((txn, i) => <div key={`${txn.createdAt || i}-${i}`} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{txn.reason || txn.type}</p><p className="mt-0.5 text-xs text-slate-500">{date(txn.createdAt)}</p></div><span className={`shrink-0 text-sm font-semibold ${txn.type === "credit" ? "text-emerald-600" : "text-rose-600"}`}>{txn.type === "credit" ? "+" : "−"}{inr(txn.amount)}</span></div>)}</div> : <Empty text="No wallet activity yet." />}</Card>
+          <Card className="p-5"><h2 className="font-semibold text-slate-950">Customer profile</h2><div className="mt-4 space-y-3 text-sm"><div className="flex justify-between gap-3"><span className="text-slate-500">Joined</span><span className="font-medium">{date(customer.createdAt)}</span></div><div className="flex justify-between gap-3"><span className="text-slate-500">Source</span><span className="capitalize font-medium">{customer.source || "—"}</span></div><div className="flex justify-between gap-3"><span className="text-slate-500">Last seen</span><span className="font-medium">{date(customer.lastSeenAt)}</span></div></div></Card>
+        </div>
+      </section>
+      {topup && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><Card className="w-full max-w-md p-6"><h2 className="text-lg font-bold">Top up membership</h2><p className="mt-1 text-sm text-muted-foreground">Add credit to {topup.planName}. Current credit: {inr(topup.remaining)}.</p><form onSubmit={saveTopup} className="mt-4 space-y-4"><Input type="number" min="1" value={topupAmount} onChange={(event) => setTopupAmount(event.target.value)} placeholder="Amount" autoFocus /><div><p className="mb-2 text-sm font-medium">Payment</p><div className="grid grid-cols-2 gap-2"><Button type="button" variant={topupPayment === "manual" ? "default" : "outline"} onClick={() => setTopupPayment("manual")}>Cash / UPI</Button><Button type="button" variant={topupPayment === "wallet" ? "default" : "outline"} onClick={() => setTopupPayment("wallet")}>From wallet</Button></div></div><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setTopup(null)}>Cancel</Button><Button type="submit" disabled={membershipBusy === topup.id}>{membershipBusy === topup.id ? "Adding..." : "Add credit"}</Button></div></form></Card></div>}
+      {pendingCancel && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><Card className="w-full max-w-md p-6"><h2 className="text-lg font-bold">Cancel membership?</h2><p className="mt-2 text-sm text-muted-foreground">Unused credit on {pendingCancel.planName} will be lost. This cannot be undone.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setPendingCancel(null)}>Keep membership</Button><Button variant="destructive" disabled={membershipBusy === pendingCancel.id} onClick={confirmCancelMembership}>{membershipBusy === pendingCancel.id ? "Cancelling..." : "Cancel membership"}</Button></div></Card></div>}
+    </div>
+    <style>{`.membership-new > button { border-color: rgb(254 202 202); background: rgb(255 241 242); padding: .75rem; } .membership-new > button:hover { background: rgb(255 228 230); } .membership-new > button + div { border: 1px solid rgb(254 202 202); border-top: 0; border-radius: 0 0 .75rem .75rem; margin-top: -0.5rem; padding: .75rem; background: rgb(255 250 250); }`}</style>
+  </main>;
+}
+
+function Empty({ text }) { return <div className="mt-4 rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500"><UserRound className="mx-auto mb-2 h-5 w-5 text-slate-300" />{text}</div>; }
+
+function MembershipDetail({ membership: m, busy, onOpen, onRenew, onTopup, onCancel }) {
+  const status = m.effectiveStatus || m.status || "active";
+  const active = status === "active";
+  const paid = Number(m.amountPaid || m.pricePaid || 0);
+  const used = Number(m.discountReceived || 0);
+  const tiles = [["Member since", date(m.startedAt)], ["Valid till", date(m.expiresAt)], ["Paid", inr(paid)], ["Discount", m.discountPercent ? `${m.discountPercent}% off` : "—"], ["Credit left", inr(m.remaining)], ["Amount deducted", inr(m.discountReceived)], ["Discount applied", inr(m.discountSaved)], ["Spent via membership", inr(m.totalSpend)], ["Uses", `${m.usesCount || 0}${m.maxUsesPerMembership ? `/${m.maxUsesPerMembership}` : ""}`], ["Wallet credit", `${inr(m.walletCredit)} included`], ["Paid via", m.paymentType || "—"]];
+  const topupAvailable = Number(m.topupAvailable || 0);
+  return <div role="link" tabIndex={0} onClick={onOpen} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onOpen(); }} className={`cursor-pointer rounded-lg border p-2 text-sm transition hover:shadow-sm ${active ? "border-amber-300 bg-amber-50/50" : "border-slate-200 bg-white"}`}><div className="flex flex-wrap items-center gap-1"><b className="text-xs">{m.planName}</b><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold capitalize ${active ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{status}</span>{m.sharedRunId && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-700">Share · {inr(m.remaining)} left</span>}{m.groupName && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px]">{m.groupName}</span>}</div><div className="mt-1.5 grid grid-cols-2 gap-1 sm:grid-cols-4">{tiles.map(([label, value]) => <div key={label} className="min-w-0 rounded bg-white/80 px-1.5 py-1"><p className="truncate text-[7px] uppercase tracking-wide text-slate-500" title={label}>{label}</p><p className="mt-0.5 truncate text-[10px] font-semibold" title={value}>{value}</p></div>)}</div>{paid > 0 && <><div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.min(100, (used / paid) * 100)}%` }} /></div><p className="mt-0.5 text-[9px] text-slate-500">{inr(used)} of {inr(paid)} membership credit used</p></>}{active && <div className="mt-1.5 flex flex-wrap gap-1" onClick={(event) => event.stopPropagation()}><Button size="sm" variant="outline" className="h-6 px-1.5 text-[10px]" disabled={busy} onClick={onRenew}><RefreshCw className="mr-1 h-3 w-3" />Renew</Button>{m.sharedRunId && topupAvailable > 0 && <Button size="sm" variant="outline" className="h-6 px-1.5 text-[10px]" disabled={busy} onClick={onTopup}><Plus className="mr-1 h-3 w-3" />Top up</Button>}<Button size="sm" variant="outline" className="h-6 px-1.5 text-[10px]" disabled={busy} onClick={onCancel}>Cancel</Button></div>}{m.sharedRunId && topupAvailable <= 0 && <p className="mt-1.5 text-[9px] text-slate-500">This shared plan is fully funded; no top up is available.</p>}</div>;
+}

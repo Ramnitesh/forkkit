@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Crown,
   Loader2,
@@ -24,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { ProfileCircle } from "@/components/business/ProfileCircle";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -69,6 +71,8 @@ const EMPTY_PLAN_FORM = {
  * buttons are the ones this panel is opened to reach.
  */
 export default function MembershipPanel({ embedded = false }) {
+  const searchParams = useSearchParams();
+  const requestedMembershipId = searchParams.get("membershipId");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -142,6 +146,12 @@ export default function MembershipPanel({ embedded = false }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!requestedMembershipId || !data) return;
+
+    openUsage(requestedMembershipId);
+  }, [requestedMembershipId, data]);
 
   async function post(body, successMessage) {
     setBusy(true);
@@ -879,6 +889,7 @@ export default function MembershipPanel({ embedded = false }) {
                               aria-label={`Open ${membership.customerName || "member"} details`}
                             >
                               <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <ProfileCircle name={membership.customerName} phone={membership.customerPhone} className="h-7 w-7 text-[10px] sm:h-8 sm:w-8 sm:text-[11px]" />
                                 <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:flex-none sm:text-sm">
                                   {membership.customerName || "Unnamed member"}
                                 </p>
@@ -1049,6 +1060,7 @@ export default function MembershipPanel({ embedded = false }) {
                                     aria-label={`Open ${membership.customerName || "shared member"} details`}
                                   >
                                     <div className="flex min-w-0 flex-1 items-center gap-2">
+                                        <ProfileCircle name={membership.customerName} phone={membership.customerPhone} className="h-7 w-7 text-[10px] sm:h-8 sm:w-8 sm:text-[11px]" />
                                         <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:flex-none sm:text-sm">
                                           {membership.customerName || "Unnamed member"}
                                         </p>
@@ -1783,6 +1795,7 @@ export default function MembershipPanel({ embedded = false }) {
                             );
                           }}
                         />
+                        <ProfileCircle name={customer.name} phone={customer.phone} className="h-7 w-7 text-[10px]" />
                         <span className="flex-1 truncate">
                           {customer.name || customer.phone}
                         </span>
@@ -1900,6 +1913,7 @@ export default function MembershipPanel({ embedded = false }) {
                           checked={picked}
                           onChange={() => toggleContribution(customer)}
                         />
+                        <ProfileCircle name={customer.name} phone={customer.phone} className="h-7 w-7 text-[10px]" />
                         <span className="flex-1 truncate">
                           {customer.name || customer.phone}
                         </span>
@@ -1927,9 +1941,10 @@ export default function MembershipPanel({ embedded = false }) {
                         className="rounded-xl border p-3"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-medium">
-                            {contribution.name}
-                          </p>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <ProfileCircle name={contribution.name} phone={contribution.phone} className="h-7 w-7 text-[10px]" />
+                            <p className="truncate text-sm font-medium">{contribution.name}</p>
+                          </span>
                           <button
                             type="button"
                             onClick={() =>

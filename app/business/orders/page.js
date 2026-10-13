@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useOutletStore } from "@/lib/outlet-context";
@@ -890,13 +891,16 @@ function CustomerPickerDialog({
               className="w-full rounded-lg border p-3 text-left transition hover:border-primary/50 hover:bg-muted/40"
             >
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <ProfileCircle name={customer.name} phone={customer.phone} className="h-8 w-8 text-[11px]" />
+                  <div className="min-w-0">
                   <div className="truncate font-medium">
                     {customer.name || "Unnamed customer"}
                   </div>
 
                   <div className="truncate text-xs text-muted-foreground">
                     {customer.phone || "No phone"}
+                  </div>
                   </div>
                 </div>
 
