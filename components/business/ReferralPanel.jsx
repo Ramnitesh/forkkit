@@ -8,6 +8,7 @@ import {
   Search,
   Check,
   Clock3,
+  Hourglass,
   XCircle,
   Ban,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ProfileCircle } from "@/components/business/ProfileCircle";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -231,7 +233,7 @@ export default function ReferralPanel({ embedded = false }) {
             Referral Rewards
           </h2>
 
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted-foreground sm:text-sm">
             Customers get their own share code. When a new customer signs up with
             it and completes a qualifying order, both sides are credited into
             their wallets.
@@ -244,20 +246,20 @@ export default function ReferralPanel({ embedded = false }) {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {/* =====================================================
               SETTINGS
           ===================================================== */}
 
-          <div className="rounded-xl border p-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3 md:col-span-2">
+          <div className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:col-span-2">
                 <div>
-                  <Label htmlFor="referral-active" className="font-semibold">
-                    Program running
+                  <Label htmlFor="referral-active" className="text-xs font-bold text-slate-800">
+                    Program running <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700">{form.isActive ? "Active" : "Off"}</span>
                   </Label>
 
-                  <p className="text-xs text-muted-foreground">
+                  <p className="mt-0.5 max-w-xs text-[9px] leading-tight text-slate-500">
                     Off means new referrals cannot be created. Rewards already
                     earned still pay out.
                   </p>
@@ -268,95 +270,60 @@ export default function ReferralPanel({ embedded = false }) {
                   type="checkbox"
                   checked={form.isActive}
                   onChange={set("isActive")}
-                  className="h-5 w-5 shrink-0 accent-orange-500"
+                  className="h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-300 p-0.5 transition checked:bg-orange-500 checked:after:ml-4 checked:after:block checked:after:h-4 checked:after:w-4 checked:after:rounded-full checked:after:bg-white after:block after:h-4 after:w-4 after:rounded-full after:bg-white"
                 />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+              <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <h3 className="text-xs font-bold text-slate-800">Rules &amp; Wallet Credits</h3>
+                <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${dirty ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-600"}`}>{dirty ? "Unsaved" : "Saved"}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-2">
+
+              <div>
+                <Label htmlFor="referrer-reward" className="text-[10px] font-bold text-slate-700">Referrer Reward</Label>
+
+                <div className="relative mt-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span><Input id="referrer-reward" type="number" min="0" step="1" value={form.referrerRewardAmount} onChange={set("referrerRewardAmount")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-7 text-xs" /></div>
+
+                <p className="mt-1 text-[9px] text-slate-400 sm:text-xs"><span className="sm:hidden">Credit for sharer</span><span className="hidden sm:inline">Wallet credit for the customer who shared their code.</span></p>
               </div>
 
               <div>
-                <Label htmlFor="referrer-reward">Reward for the referrer</Label>
+                <Label htmlFor="referred-reward" className="text-[10px] font-bold text-slate-700">New Customer Reward</Label>
 
-                <Input
-                  id="referrer-reward"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.referrerRewardAmount}
-                  onChange={set("referrerRewardAmount")}
-                  className="mt-1"
-                />
+                <div className="relative mt-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span><Input id="referred-reward" type="number" min="0" step="1" value={form.referredRewardAmount} onChange={set("referredRewardAmount")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-7 text-xs" /></div>
 
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Wallet credit for the customer who shared their code.
+                <p className="mt-1 text-[9px] text-slate-400 sm:text-xs"><span className="sm:hidden">Instant coupon / credit</span><span className="hidden sm:inline">Wallet credit for the customer who signed up with the code. Paid when the code is applied; cancelling the qualifying order reverses it.</span></p>
+              </div>
+
+              <div>
+                <Label htmlFor="min-order" className="text-[10px] font-bold text-slate-700">Min. order value</Label>
+
+                <div className="relative mt-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span><Input id="min-order" type="number" min="0" step="1" value={form.minOrderValue} onChange={set("minOrderValue")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-7 text-xs" /></div>
+
+                <p className="mt-1 text-[9px] text-slate-400">
+                  ₹ 0 = no minimum
                 </p>
               </div>
 
               <div>
-                <Label htmlFor="referred-reward">Reward for the new customer</Label>
+                <Label htmlFor="window-days" className="text-[10px] font-bold text-slate-700">Referral window</Label>
 
-                <Input
-                  id="referred-reward"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.referredRewardAmount}
-                  onChange={set("referredRewardAmount")}
-                  className="mt-1"
-                />
+                <div className="relative mt-1"><Input id="window-days" type="number" min="0" step="1" value={form.attributionWindowDays} onChange={set("attributionWindowDays")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pr-10 text-xs" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-slate-400">days</span></div>
 
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Wallet credit for the customer who signed up with the code.
-                  Paid the moment the code is applied, so it can be spent on the
-                  order that earns the referrer their reward. Cancelling that
-                  order reverses it.
-                </p>
+                <p className="mt-1 text-[9px] text-slate-400 sm:text-xs"><span className="sm:hidden">Limit after signup</span><span className="hidden sm:inline">How long after signup their first order can still qualify. Use 0 for no limit.</span></p>
               </div>
 
-              <div>
-                <Label htmlFor="min-order">Minimum order / booking value</Label>
-
-                <Input
-                  id="min-order"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.minOrderValue}
-                  onChange={set("minOrderValue")}
-                  className="mt-1"
-                />
-
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Their qualifying order must reach this total. Use 0 for no
-                  minimum.
-                </p>
-              </div>
-
-              <div>
-                <Label htmlFor="window-days">Referral window (days)</Label>
-
-                <Input
-                  id="window-days"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.attributionWindowDays}
-                  onChange={set("attributionWindowDays")}
-                  className="mt-1"
-                />
-
-                <p className="mt-1 text-xs text-muted-foreground">
-                  How long after signup their first order can still qualify. Use
-                  0 for no limit.
-                </p>
-              </div>
-
-              <div>
-                <Label htmlFor="qualifies-on">Qualifies on</Label>
+              <div className="col-span-2 md:col-span-2">
+                <Label htmlFor="qualifies-on" className="text-[10px] font-bold text-slate-700">Qualifies on</Label>
 
                 <select
                   id="qualifies-on"
                   value={form.qualifiesOn}
                   onChange={set("qualifiesOn")}
-                  className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-orange-500"
+                  className="mt-1 h-8 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-orange-500"
                 >
                   {QUALIFIES_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -365,18 +332,16 @@ export default function ReferralPanel({ embedded = false }) {
                   ))}
                 </select>
 
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Which kinds of completed record pay out a reward.
-                </p>
+                <p className="mt-1 text-[9px] text-slate-400 sm:text-xs"><span className="sm:hidden">Which completed records trigger payout.</span><span className="hidden sm:inline">Which kinds of completed record pay out a reward.</span></p>
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+              <div className="col-span-2 flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 md:col-span-2">
                 <div>
-                  <Label htmlFor="require-paid" className="font-semibold">
+                  <Label htmlFor="require-paid" className="text-[10px] font-bold text-slate-700">
                     Require payment
                   </Label>
 
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[9px] text-slate-500">
                     Only pay out once the order or booking is actually paid.
                   </p>
                 </div>
@@ -386,16 +351,16 @@ export default function ReferralPanel({ embedded = false }) {
                   type="checkbox"
                   checked={form.requirePaid}
                   onChange={set("requirePaid")}
-                  className="h-5 w-5 shrink-0 accent-orange-500"
+                  className="h-4 w-4 shrink-0 accent-orange-500"
                 />
               </div>
             </div>
 
-            <div className="mt-4 flex items-center gap-3">
+            <div className="mt-3 flex items-center gap-3">
               <Button
                 onClick={save}
                 disabled={saving || !dirty}
-                className="bg-gradient-to-r from-orange-500 to-rose-500"
+                className="h-8 bg-gradient-to-r from-orange-500 to-rose-500 px-3 text-xs"
               >
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {dirty ? "Save settings" : "Saved"}
@@ -409,45 +374,32 @@ export default function ReferralPanel({ embedded = false }) {
               )}
             </div>
           </div>
+          </div>
 
           {/* =====================================================
               STATS
           ===================================================== */}
 
           {stats && (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <div className="rounded-xl border p-3">
-                <p className="text-xs text-muted-foreground">
-                  Total referrals
-                </p>
-
-                <p className="text-2xl font-extrabold">{stats.total}</p>
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
+              <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
+                <p className="text-[10px] font-medium text-slate-500 sm:text-xs">Total referrals</p>
+                <div className="mt-2 flex items-end justify-between gap-1"><p className="text-2xl font-bold leading-none text-slate-900">{stats.total}</p><span className="rounded bg-slate-50 px-1.5 py-0.5 text-[8px] text-slate-400">All time</span></div>
               </div>
 
-              <div className="rounded-xl border p-3">
-                <p className="text-xs text-muted-foreground">
-                  Awaiting first order
-                </p>
-
-                <p className="text-2xl font-extrabold text-amber-600">
-                  {stats.pending}
-                </p>
+              <div className="rounded-xl border border-amber-100 bg-white p-3 shadow-sm">
+                <p className="text-[10px] font-medium text-amber-600 sm:text-xs">Awaiting first order</p>
+                <div className="mt-2 flex items-end justify-between gap-1"><p className="text-2xl font-bold leading-none text-amber-600">{stats.pending}</p><Hourglass className="h-3.5 w-3.5 text-amber-400" /></div>
               </div>
 
-              <div className="rounded-xl border p-3">
-                <p className="text-xs text-muted-foreground">Rewarded</p>
-
-                <p className="text-2xl font-extrabold text-green-600">
-                  {stats.credited}
-                </p>
+              <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
+                <p className="text-[10px] font-medium text-slate-500 sm:text-xs">Rewarded</p>
+                <div className="mt-2 flex items-end justify-between gap-1"><p className="text-2xl font-bold leading-none text-emerald-600">{stats.credited}</p><span className="text-[8px] text-slate-400">Claims</span></div>
               </div>
 
-              <div className="rounded-xl border p-3">
-                <p className="text-xs text-muted-foreground">
-                  Paid out to wallets
-                </p>
-
-                <p className="text-2xl font-extrabold">{inr(stats.paidOut)}</p>
+              <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
+                <p className="text-[10px] font-medium text-slate-500 sm:text-xs">Paid out to wallets</p>
+                <div className="mt-2 flex items-end justify-between gap-1"><p className="text-2xl font-bold leading-none text-slate-900">{inr(stats.paidOut)}</p><span className="text-[8px] text-slate-400">Total</span></div>
               </div>
             </div>
           )}
@@ -457,25 +409,25 @@ export default function ReferralPanel({ embedded = false }) {
           ===================================================== */}
 
           <div>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-bold">Referrals</h3>
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+              <h3 className="text-sm font-bold sm:text-base">Referrals</h3>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+                <div className="relative min-w-0">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                   <Input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search name, phone or code"
-                    className="w-64 pl-9"
+                    className="h-8 w-full border-slate-200 bg-slate-50 pl-8 text-[10px] sm:h-9 sm:w-64 sm:text-sm"
                   />
                 </div>
 
                 <select
                   value={status}
                   onChange={(event) => setStatus(event.target.value)}
-                  className="rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-orange-500"
+                  className="h-8 rounded-lg border border-slate-200 bg-background px-2 text-[10px] outline-none focus:border-orange-500 sm:h-9 sm:px-3 sm:text-sm"
                 >
                   {STATUS_FILTERS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -489,11 +441,12 @@ export default function ReferralPanel({ embedded = false }) {
                   variant="outline"
                   onClick={refresh}
                   disabled={refreshing}
+                  className="h-8 px-2 text-[10px] sm:h-9 sm:px-3 sm:text-sm"
                 >
                   <RefreshCcw
                     className={`mr-1.5 h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
                   />
-                  Refresh
+                  <span className="hidden sm:inline">Refresh</span>
                 </Button>
               </div>
             </div>
@@ -504,7 +457,42 @@ export default function ReferralPanel({ embedded = false }) {
                 share the program in your store to get started.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border">
+              <>
+              <div className="space-y-2 sm:hidden">
+                {referrals.map((referral) => {
+                  const Icon = STATUS_ICONS[referral.status] || Clock3;
+                  const statusLabel = STATUS_LABELS[referral.status] || referral.status;
+
+                  return (
+                    <article key={referral.id} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <ProfileCircle name={referral.referredName} phone={referral.referredPhone} className="h-7 w-7 text-[10px]" />
+                          <div className="min-w-0">
+                            <p className="truncate text-[11px] font-bold text-slate-800">{referral.referredName || "Unnamed"}</p>
+                            <p className="text-[9px] text-slate-500">{maskPhone(referral.referredPhone)}</p>
+                          </div>
+                        </div>
+                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[8px] font-semibold ${STATUS_STYLES[referral.status] || "bg-neutral-100 text-neutral-600"}`}>
+                          <Icon className="h-2.5 w-2.5" /> {statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 space-y-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[9px]">
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Referred by:</span><span className="truncate font-semibold text-slate-700">{referral.referrerName || "—"} <span className="font-normal text-slate-400">({maskPhone(referral.referrerPhone)})</span></span></div>
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Qualifying status:</span><span className="font-medium text-slate-700">{referral.qualifyingOrderId ? "Qualified" : referral.status === "expired" ? "Expired" : "Not yet"}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Bonus expires:</span><span className="font-medium text-slate-700">{referral.expiresAt ? formatDate(referral.expiresAt) : "—"}</span></div>
+                      </div>
+
+                      <div className="mt-2 border-t border-slate-100 pt-2 text-[9px]">
+                        <span className="text-slate-500">Split: <b className="text-slate-700">Referrer {inr(referral.referrerRewardAmount)}</b> <span className="text-slate-300">·</span> <b className="text-slate-700">New {inr(referral.referredRewardAmount)}</b></span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="hidden overflow-x-auto rounded-xl border sm:block">
                 <table className="w-full text-sm">
                   <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                     <tr>
@@ -619,6 +607,7 @@ export default function ReferralPanel({ embedded = false }) {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </div>
