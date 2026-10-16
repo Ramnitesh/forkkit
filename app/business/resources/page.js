@@ -13,6 +13,8 @@ import {
   Car,
   Monitor,
   Utensils,
+  Pencil,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 
 const TYPES = [
   { value: "table", label: "Table", icon: Utensils },
@@ -34,21 +37,36 @@ const TYPES = [
 
 const TYPE_ICONS = Object.fromEntries(TYPES.map((t) => [t.value, t.icon]));
 
+const EMPTY_RESOURCE_FORM = {
+  name: "",
+  type: "table",
+  zone: "",
+  capacity: "2",
+  stockQty: "1",
+  price: "",
+  description: "",
+  amenities: [],
+  images: [],
+  outletId: "",
+};
+
 export default function BusinessResourcesPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    type: "table",
-    zone: "",
-    capacity: "2",
-    stockQty: "1",
-    price: "",
-    images: [],
-    outletId: "",
-  });
+
+  /*
+   * The resource being edited, or null when the dialog is creating a new
+   * one. A single dialog serves both flows so the field set (and its
+   * validation) can never drift between add and edit.
+   */
+  const [editing, setEditing] = useState(null);
+
+  const [amenityDraft, setAmenityDraft] = useState("");
+
+  const [form, setForm] = useState(EMPTY_RESOURCE_FORM);
+
   const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [outlets, setOutlets] = useState([]);
@@ -185,47 +203,115 @@ export default function BusinessResourcesPage() {
     );
   }
 
-  const addResource = async () => {
+  const openCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_RESOURCE_FORM);
+    setAmenityDraft("");
+    setShowAdd(true);
+  };
+
+  /*
+   * Edit shares the add dialog. The stored amenity list is copied into a
+   * fresh array so editing one resource cannot mutate another's state.
+   */
+  const openEdit = (resource) => {
+    setEditing(resource);
+
+    setForm({
+      name: resource.name || "",
+      type: resource.type || "table",
+      zone: resource.zone || "",
+      capacity: String(resource.capacity ?? 2),
+      stockQty: String(resource.stockQty ?? 1),
+      price: resource.price ? String(resource.price) : "",
+      description: resource.description || "",
+      amenities: Array.isArray(resource.amenities) ? [...resource.amenities] : [],
+      images: Array.isArray(resource.images) ? [...resource.images] : [],
+      outletId: resource.outletId || "",
+    });
+
+    setAmenityDraft("");
+    setShowAdd(true);
+  };
+
+  const closeDialog = () => {
+    setShowAdd(false);
+    setEditing(null);
+    setAmenityDraft("");
+    setForm(EMPTY_RESOURCE_FORM);
+  };
+
+  const addAmenity = () => {
+    const label = amenityDraft.trim();
+
+    if (!label) return;
+
+    setForm((current) => {
+      const exists = current.amenities.some(
+        (entry) => entry.toLowerCase() === label.toLowerCase(),
+      );
+
+      if (exists) return current;
+
+      return { ...current, amenities: [...current.amenities, label] };
+    });
+
+    setAmenityDraft("");
+  };
+
+  const removeAmenity = (label) => {
+    setForm((current) => ({
+      ...current,
+      amenities: current.amenities.filter((entry) => entry !== label),
+    }));
+  };
+
+  const saveResource = async () => {
+    if (!form.name.trim()) {
+      toast.error("Please enter a name.");
+
+      return;
+    }
+
     setAdding(true);
 
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch("/api/business/resources", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const body = {
+        name: form.name.trim(),
+        type: form.type,
+        zone: form.zone.trim() || undefined,
+        capacity: Number(form.capacity || 1),
+        stockQty: Number(form.stockQty || 1),
+        price: Number(form.price || 0),
+        description: form.description.trim(),
+        amenities: form.amenities,
+        images: form.images,
+        ...(form.outletId ? { outletId: form.outletId } : {}),
+      };
+
+      const res = await fetch(
+        editing
+          ? `/api/business/resources/${editing.id}`
+          : "/api/business/resources",
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(body),
         },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          type: form.type,
-          zone: form.zone.trim() || undefined,
-          capacity: Number(form.capacity || 1),
-          stockQty: Number(form.stockQty || 1),
-          price: Number(form.price || 0),
-          images: form.images,
-          outletId: form.outletId || undefined,
-        }),
-      });
+      );
 
       const payload = await res.json();
 
       if (!res.ok) throw new Error(payload.error || "Failed");
 
-      toast.success("Resource added");
+      toast.success(editing ? "Resource updated" : "Resource added");
 
-      setShowAdd(false);
-      setForm({
-        name: "",
-        type: "table",
-        zone: "",
-        capacity: "2",
-        stockQty: "1",
-        price: "",
-        images: [],
-        outletId: "",
-      });
+      closeDialog();
 
       load();
     } catch (error) {
@@ -298,7 +384,7 @@ export default function BusinessResourcesPage() {
 
         <Button
           className="bg-gradient-to-r from-orange-500 to-rose-500"
-          onClick={() => setShowAdd(true)}
+          onClick={openCreate}
         >
           <Plus className="mr-2 h-4 w-4" />
           Add resource
@@ -356,6 +442,32 @@ export default function BusinessResourcesPage() {
                         · {resource.bookingsToday} booking
                         {resource.bookingsToday !== 1 ? "s" : ""} today
                       </div>
+
+                      {resource.description && (
+                        <div className="mt-1 line-clamp-1 max-w-md text-xs text-muted-foreground">
+                          {resource.description}
+                        </div>
+                      )}
+
+                      {Array.isArray(resource.amenities) &&
+                        resource.amenities.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {resource.amenities.slice(0, 5).map((amenity) => (
+                              <span
+                                key={amenity}
+                                className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600"
+                              >
+                                {amenity}
+                              </span>
+                            ))}
+
+                            {resource.amenities.length > 5 && (
+                              <span className="px-1 text-[10px] font-medium text-muted-foreground">
+                                +{resource.amenities.length - 5} more
+                              </span>
+                            )}
+                          </div>
+                        )}
                     </div>
                   </div>
 
@@ -371,8 +483,18 @@ export default function BusinessResourcesPage() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      onClick={() => openEdit(resource)}
+                      aria-label={`Edit ${resource.name}`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       onClick={() => deleteResource(resource)}
                       className="text-red-600 hover:bg-red-50"
+                      aria-label={`Delete ${resource.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -384,17 +506,19 @@ export default function BusinessResourcesPage() {
         )}
       </Card>
 
-      {/* ADD DIALOG */}
+      {/* ADD / EDIT DIALOG */}
       {showAdd && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setShowAdd(false)}
+          onClick={closeDialog}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-bold">Add resource</h3>
+            <h3 className="font-bold">
+              {editing ? "Edit resource" : "Add resource"}
+            </h3>
 
             <div className="mt-4 space-y-3">
               <div className="space-y-2">
@@ -483,6 +607,76 @@ export default function BusinessResourcesPage() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="res-description">
+                  Description (optional)
+                </Label>
+                <Textarea
+                  id="res-description"
+                  rows={3}
+                  maxLength={600}
+                  placeholder="A short blurb shown on the storefront room card."
+                  value={form.description}
+                  onChange={(e) =>
+                    setForm({ ...form, description: e.target.value })
+                  }
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Shown under the room name on the booking page.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="res-amenity">
+                  Amenities (optional)
+                </Label>
+
+                {form.amenities.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {form.amenities.map((amenity) => (
+                      <span
+                        key={amenity}
+                        className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700"
+                      >
+                        {amenity}
+                        <button
+                          type="button"
+                          onClick={() => removeAmenity(amenity)}
+                          className="text-neutral-400 hover:text-neutral-700"
+                          aria-label={`Remove ${amenity}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <Input
+                    id="res-amenity"
+                    placeholder="Free Wi-Fi / Air conditioning"
+                    value={amenityDraft}
+                    onChange={(e) => setAmenityDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addAmenity();
+                      }
+                    }}
+                  />
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={addAmenity}
+                    disabled={!amenityDraft.trim()}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </div>
+
               {outlets.length > 0 && (
                 <div className="space-y-2">
                   <Label htmlFor="res-outlet">Outlet</Label>
@@ -566,17 +760,17 @@ export default function BusinessResourcesPage() {
               <Button
                 variant="outline"
                 className="flex-1"
-                onClick={() => setShowAdd(false)}
+                onClick={closeDialog}
               >
                 Cancel
               </Button>
               <Button
                 className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
-                onClick={addResource}
+                onClick={saveResource}
                 disabled={adding}
               >
                 {adding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Add
+                {editing ? "Save changes" : "Add"}
               </Button>
             </div>
           </div>

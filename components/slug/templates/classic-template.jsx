@@ -23,7 +23,9 @@ import {
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
+import { resolveStorefrontSettings } from "@/lib/storefront-settings";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { badgeList } from "@/lib/badges";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
@@ -81,6 +83,16 @@ export default function ClassicTemplate({
   const isSalon = isServiceTemplate(t.template);
 
   /*
+   * Whether the storefront shows Veg/Non-Veg or Men/Women is an
+   * industry-level decision (food vs beauty vs everything else), not the
+   * hard-coded `isSalon` switch — a shop or hotel has no product type to
+   * show or filter by. See lib/storefront-settings.js.
+   */
+  const display = resolveStorefrontSettings(t);
+
+  const typeMode = display.gender ? "gender" : display.diet ? "diet" : null;
+
+  /*
    * Retail and hotels are effectively open around the clock (online orders and
    * a 24-hour desk), so the "today's hours" chip is hidden for them — as it is
    * for any store whose schedule already runs midnight to midnight.
@@ -111,27 +123,30 @@ export default function ClassicTemplate({
     openProduct({ productId: product.id, catIcon });
   };
 
-  const filterConfig = isSalon
-    ? {
-        first: {
-          value: "men",
-          label: "Men",
-        },
-        second: {
-          value: "women",
-          label: "Women",
-        },
-      }
-    : {
-        first: {
-          value: "veg",
-          label: "Veg",
-        },
-        second: {
-          value: "nonveg",
-          label: "Non-Veg",
-        },
-      };
+  const filterConfig =
+    typeMode === "gender"
+      ? {
+          first: {
+            value: "men",
+            label: "Men",
+          },
+          second: {
+            value: "women",
+            label: "Women",
+          },
+        }
+      : typeMode === "diet"
+        ? {
+            first: {
+              value: "veg",
+              label: "Veg",
+            },
+            second: {
+              value: "nonveg",
+              label: "Non-Veg",
+            },
+          }
+        : null;
 
   const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
 
@@ -152,7 +167,7 @@ export default function ClassicTemplate({
       return;
     }
 
-    if (isSalon) {
+    if (typeMode === "gender" && filterConfig) {
       const serviceType = detectServiceType(p);
 
       if (
@@ -170,7 +185,7 @@ export default function ClassicTemplate({
       ) {
         return;
       }
-    } else {
+    } else if (typeMode === "diet" && filterConfig) {
       const diet = normalizeProductType(p?.diet, t.template);
 
       if (
@@ -281,6 +296,7 @@ export default function ClassicTemplate({
               </span>
             )}
 
+            {filterConfig && (
             <div className="ml-auto shrink-0">
               <div
                 className="
@@ -332,7 +348,7 @@ export default function ClassicTemplate({
                   All
                 </button>
 
-                {isSalon ? (
+                {typeMode === "gender" ? (
                   <>
                     <button
                       type="button"
@@ -407,6 +423,7 @@ export default function ClassicTemplate({
                 )}
               </div>
             </div>
+            )}
           </div>
         </div>
       </div>
@@ -671,9 +688,12 @@ export default function ClassicTemplate({
                 <AnimatePresence>
                   {prods.map((p, i) => {
                     const discountPercent = getDiscountPercent(p);
-                    const displayType = isSalon
-                      ? detectServiceType(p)
-                      : p?.diet || "veg";
+                    const displayType =
+                      typeMode === "gender"
+                        ? detectServiceType(p)
+                        : typeMode === "diet"
+                          ? p?.diet || "veg"
+                          : null;
 
                     return (
                       <motion.div
@@ -759,7 +779,7 @@ export default function ClassicTemplate({
                                 </div>
                               )}
 
-                              {isSalon ? (
+                              {typeMode === "gender" &&
                                 displayType !== "all" && (
                                   <div className="absolute left-1 top-1 rounded-full bg-white/90 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
                                     {displayType === "men"
@@ -768,18 +788,18 @@ export default function ClassicTemplate({
                                         ? "Women"
                                         : "Unisex"}
                                   </div>
-                                )
-                              ) : (
+                                )}
+
+                              {typeMode === "diet" && (
                                 <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
                                   <DietSymbol diet={displayType} />
                                 </div>
                               )}
 
-                              {p.badges &&
-                                p.badges.length > 0 &&
+                              {badgeList(p.badges).length > 0 &&
                                 p.available && (
                                   <span className="absolute bottom-1 left-1 rounded-full bg-amber-500 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-white shadow-sm">
-                                    {p.badges}
+                                    {badgeList(p.badges).join(" · ")}
                                   </span>
                                 )}
                             </div>

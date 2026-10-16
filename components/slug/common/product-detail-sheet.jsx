@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import { useCart } from "@/lib/cart-store";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { badgeList } from "@/lib/badges";
+import { resolveStorefrontSettings } from "@/lib/storefront-settings";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -153,6 +155,13 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
 
   const t = data?.tenant || {};
 
+  /*
+   * Veg/Non-Veg markers apply to food businesses, Men/Women to beauty
+   * businesses, and neither to shops/hotels. Resolved per industry (with
+   * a business override) rather than a hard-coded template check.
+   */
+  const display = resolveStorefrontSettings(t);
+
   const base = Number(p?.discountPrice ?? p?.price ?? 0);
 
   const variantLabels = [];
@@ -185,6 +194,16 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
   const total = unitPrice * qty;
 
   const diet = p?.diet || "veg";
+
+  /* Men / Women / Unisex label for a beauty product. */
+  const rawDiet = String(p?.diet || "").toLowerCase();
+
+  const genderType = ["men", "women", "unisex"].includes(rawDiet)
+    ? rawDiet
+    : "unisex";
+
+  const genderLabel =
+    genderType === "men" ? "Men" : genderType === "women" ? "Women" : "Unisex";
 
   /*
    * Retail stock. A null/undefined count means the product isn't tracked
@@ -357,9 +376,15 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                   </div>
                 )}
 
-                {diet !== "all" && t.template !== "salon" && (
+                {display.diet && diet !== "all" && (
                   <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-1 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
                     <DietSymbol diet={diet} />
+                  </div>
+                )}
+
+                {display.gender && (
+                  <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-700 shadow-sm backdrop-blur">
+                    {genderLabel}
                   </div>
                 )}
               </div>
@@ -412,9 +437,9 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
               =================================================== */}
 
               <div className="mt-4 rounded-2xl bg-white p-4 md:mt-0">
-                {p.badges?.length > 0 && (
+                {badgeList(p.badges).length > 0 && (
                   <div className="mb-2 flex flex-wrap gap-2">
-                    {p.badges.map((badge) => (
+                    {badgeList(p.badges).map((badge) => (
                       <Badge
                         key={badge}
                         style={{

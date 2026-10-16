@@ -157,7 +157,7 @@ export function FoodTemplate({ data, slug, quickAdd, previewMode }) {
                 <ProductCard
                   p={p}
                   t={t}
-                  cta="Add"
+                  cta="View"
                   onOpen={open}
                   onAdd={add}
                   emoji="🍽️"

@@ -6,6 +6,8 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { getImageLimit, getProductLimit } from "@/lib/plan-limits";
+import { normalizeBadges } from "@/lib/badges";
+import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
@@ -259,12 +261,12 @@ export async function POST(request) {
         jsonValue(images),
         price,
         discountPrice,
-        jsonValue(Array.isArray(body.badges) ? body.badges : []),
+        jsonValue(normalizeBadges(body.badges)),
         body.available !== false,
         body.diet || "veg",
         body.allowCakeMessage === true,
-        jsonValue(Array.isArray(body.variants) ? body.variants : []),
-        jsonValue(Array.isArray(body.addons) ? body.addons : []),
+        jsonValue(sanitizeVariants(body.variants)),
+        jsonValue(sanitizeAddons(body.addons)),
         stockQty,
       ],
     );

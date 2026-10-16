@@ -6,12 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Loader2, Store, Settings, User, Check, Eye, Lock, LayoutTemplate } from "lucide-react";
+import { Loader2, Store, Settings, User, Check, Eye, Lock, LayoutTemplate, CreditCard } from "lucide-react";
 import { isServiceTemplate } from "@/lib/product-types";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
 import { getIndustriesByGroup } from "@/lib/industry-setup";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizeBusinessHours, WEEK_DAYS } from "@/lib/business-hours";
+import { Switch } from "@/components/ui/switch";
+import {
+  getStorefrontNature,
+  resolveStorefrontSettings,
+} from "@/lib/storefront-settings";
+import { resolvePaymentSettings } from "@/lib/payment-settings";
+import { resolveReturnSettings } from "@/lib/return-settings";
 
 const Required = () => <span className="ml-1 text-red-500">*</span>;
 
@@ -41,6 +48,43 @@ export default function BusinessSettings() {
 
   // Delivery details (fee / minimum order) only apply to non-salon businesses.
   const isSalon = t?.template ? isServiceTemplate(t.template) : false;
+
+  /*
+   * Per-industry storefront display (Veg/Non-Veg for food, Men/Women for
+   * beauty). The switches write `storefrontSettings`; unset keys fall back
+   * to the per-industry default. See lib/storefront-settings.js.
+   */
+  const storefrontNature = getStorefrontNature(t || {});
+  const storefrontDisplay = resolveStorefrontSettings(t || {});
+
+  const setStorefrontDisplay = (key, value) =>
+    setBusinessField("storefrontSettings", {
+      ...(t?.storefrontSettings || {}),
+      [key]: value,
+    });
+
+  /*
+   * Checkout payment preferences. Resolved through the same helper the
+   * storefront uses, so an unset value reads as "COD off" on both sides and
+   * this form never promises an option checkout would refuse.
+   */
+  const paymentSettings = resolvePaymentSettings(t || {});
+
+  const setCod = (patch) =>
+    setBusinessField("paymentSettings", {
+      ...(t?.paymentSettings || {}),
+      cod: { ...paymentSettings.cod, ...patch },
+    });
+
+  /*
+   * Return policy. Resolved through the shared helper so the form and the
+   * storefront agree on the defaults, and so a partially-written value is
+   * completed rather than sent half-formed.
+   */
+  const returnSettings = resolveReturnSettings(t || {});
+
+  const setReturnSettings = (patch) =>
+    setBusinessField("returnSettings", { ...returnSettings, ...patch });
 
   /*
    * Per-day business hours normalized for display. Legacy flat
@@ -602,6 +646,30 @@ export default function BusinessSettings() {
         prepTimeMins: Number(t.prepTimeMins ?? 0),
 
         /*
+         * Per-industry storefront display overrides (diet/gender markers).
+         * Sanitized to the known booleans server-side.
+         */
+        storefrontSettings: {
+          ...(t.storefrontSettings || {}),
+        },
+
+        /*
+         * Return policy (enabled / window / text). Sanitized to the canonical
+         * shape server-side. See lib/return-settings.js.
+         */
+        returnSettings: {
+          ...returnSettings,
+        },
+
+        /*
+         * Checkout payment preferences (COD on/off + note). Sanitized to
+         * the canonical shape server-side. See lib/payment-settings.js.
+         */
+        paymentSettings: {
+          ...(t.paymentSettings || {}),
+        },
+
+        /*
          * Persist normalized per-day hours (shift, break, second shift and
          * closed flag) so the storefront can resolve each weekday's
          * schedule reliably.
@@ -778,7 +846,7 @@ export default function BusinessSettings() {
       {/* TABS */}
       {/* ================================================= */}
 
-      <div className="mb-6 grid grid-cols-3 gap-2 rounded-xl bg-slate-100 p-1">
+      <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
         {/* BUSINESS */}
 
         <button
@@ -825,6 +893,25 @@ export default function BusinessSettings() {
         >
           <User className="h-4 w-4" />
           <span>Profile</span>
+        </button>
+
+        {/*
+          Payments lives beside the store tabs because what it writes — the
+          checkout payment options — is storefront behaviour, not business
+          identity. Owner/manager only, like every other tenant setting.
+        */}
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => setActiveTab("payments")}
+          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
+            activeTab === "payments"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-500 hover:text-slate-900"
+          }`}
+        >
+          <CreditCard className="h-4 w-4" />
+          <span>Payments</span>
         </button>
       </div>
 
@@ -1607,7 +1694,181 @@ export default function BusinessSettings() {
                   className="mt-1.5"
                 />
               </div>
+
+              {/* STOREFRONT PRODUCT LABELS */}
+              {storefrontNature !== "general" && (
+                <div className="md:col-span-2">
+                  <Label>Storefront product labels</Label>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {storefrontNature === "food"
+                      ? "Show a Veg / Non-Veg marker and let customers filter by diet."
+                      : "Show a Men / Women marker on your services."}
+                  </p>
+
+                  <div className="mt-3">
+                    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 hover:bg-neutral-50">
+                      <div>
+                        <div className="text-sm font-medium">
+                          {storefrontNature === "food"
+                            ? "Veg / Non-Veg"
+                            : "Men / Women"}
+                        </div>
+
+                        <div className="text-xs text-muted-foreground">
+                          {storefrontNature === "food"
+                            ? "Displayed on product cards and the product page."
+                            : "Displayed on service cards and the service page."}
+                        </div>
+                      </div>
+
+                      <Switch
+                        checked={
+                          storefrontNature === "food"
+                            ? storefrontDisplay.diet
+                            : storefrontDisplay.gender
+                        }
+                        disabled={isBusy}
+                        onCheckedChange={(v) =>
+                          setStorefrontDisplay(
+                            storefrontNature === "food" ? "diet" : "gender",
+                            v,
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* RETURNS */}
+
+              <div className="border-t pt-4 md:col-span-2">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <Label className="text-sm font-semibold">
+                      Accept returns
+                    </Label>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Let customers ask to send a delivered order back from
+                      their order history. You review every request before it is
+                      approved.
+                    </p>
+                  </div>
+
+                  <Switch
+                    checked={returnSettings.enabled}
+                    disabled={isBusy}
+                    onCheckedChange={(value) =>
+                      setReturnSettings({ enabled: value })
+                    }
+                  />
+                </div>
+
+                {returnSettings.enabled && (
+                  <div className="mt-4 space-y-4">
+                    <div className="max-w-xs">
+                      <Label>Return window (days)</Label>
+
+                      <Input
+                        type="number"
+                        min={1}
+                        max={60}
+                        className="mt-1.5"
+                        disabled={isBusy}
+                        value={returnSettings.windowDays}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+
+                          if (value < 1 || value > 60) {
+                            return;
+                          }
+
+                          setReturnSettings({ windowDays: value });
+                        }}
+                      />
+
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        How many days after an order a customer may request a
+                        return.
+                      </p>
+                    </div>
+
+                    <div>
+                      <Label>Return policy (optional)</Label>
+
+                      <textarea
+                        rows={3}
+                        maxLength={800}
+                        disabled={isBusy}
+                        value={returnSettings.policy}
+                        onChange={(e) =>
+                          setReturnSettings({ policy: e.target.value })
+                        }
+                        placeholder="e.g. Items must be unused and in their original packaging."
+                        className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
+          </div>
+        )}
+        {/* ================================================= */}
+        {/* PAYMENTS */}
+        {/* ================================================= */}
+
+        {activeTab === "payments" && (
+          <div className="p-6">
+            <div className="mb-6">
+              <h2 className="text-lg font-semibold">Checkout payments</h2>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                How customers can settle an order. Online payment links are
+                not enabled yet — orders are confirmed over WhatsApp.
+              </p>
+            </div>
+
+            <div className="flex items-start justify-between gap-4 rounded-xl border p-4">
+              <div>
+                <Label className="text-sm font-semibold">
+                  Cash on delivery
+                </Label>
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Let customers choose to pay in cash when a delivery arrives
+                  or at pickup. The chosen method is recorded on the order so
+                  your team knows what to collect.
+                </p>
+              </div>
+
+              <Switch
+                checked={paymentSettings.cod.enabled}
+                disabled={isBusy}
+                onCheckedChange={(value) => setCod({ enabled: value })}
+              />
+            </div>
+
+            {paymentSettings.cod.enabled && (
+              <div className="mt-5">
+                <Label>Message to customers (optional)</Label>
+
+                <Input
+                  className="mt-1.5"
+                  maxLength={240}
+                  disabled={isBusy}
+                  value={paymentSettings.cod.note}
+                  onChange={(e) => setCod({ note: e.target.value })}
+                  placeholder="e.g. Please keep exact change ready"
+                />
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Shown next to the cash-on-delivery option at checkout.
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -1712,7 +1973,9 @@ export default function BusinessSettings() {
 
           {/* BUSINESS / STORE SAVE */}
 
-          {(activeTab === "business" || activeTab === "store") && (
+          {(activeTab === "business" ||
+            activeTab === "store" ||
+            activeTab === "payments") && (
             <Button
               onClick={saveBusiness}
               disabled={isBusy}

@@ -5,6 +5,7 @@ import { normalizePhone } from "@/lib/phone";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { bindReferral } from "@/lib/referrals";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
+import { normalizeAddresses } from "@/lib/addresses";
 
 import { json, err } from "@/api/_lib/helpers";
 import { signCustomerToken } from "@/api/_lib/customer-auth";
@@ -196,7 +197,7 @@ export async function POST(request) {
         walletBalance: Number(customer.walletBalance || 0),
         points: Number(customer.points || 0),
         membershipTierId: customer.membershipTierId || null,
-        addresses: customer.addresses || [],
+        addresses: normalizeAddresses(customer.addresses),
       },
       tenant: {
         id: tenant.id,

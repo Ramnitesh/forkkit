@@ -2664,6 +2664,22 @@ export default function BookingPage({ data }) {
                                 : ""}
                             </p>
 
+                            {room.description && (
+                              <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-500">
+                                {room.description}
+                              </p>
+                            )}
+
+                            {Array.isArray(room.amenities) &&
+                              room.amenities.length > 0 && (
+                                <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-400">
+                                  {room.amenities.slice(0, 3).join(" · ")}
+                                  {room.amenities.length > 3
+                                    ? ` · +${room.amenities.length - 3}`
+                                    : ""}
+                                </p>
+                              )}
+
                             <span
                               className={`mt-1 inline-block text-[11px] font-semibold ${
                                 soldOut

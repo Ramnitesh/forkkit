@@ -642,8 +642,26 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
                           </p>
                         )}
 
+                        {room.description && (
+                          <p className="mt-2 text-sm leading-6 text-slate-500">
+                            {room.description}
+                          </p>
+                        )}
+
                         <div className="mt-3 flex flex-wrap gap-1.5">
-                          {ROOM_FEATURES.map((feature) => (
+                          {/*
+                           * Real amenities come from the dashboard room
+                           * editor. Until an owner adds any, fall back to a
+                           * generic set so the card is never empty.
+                           */}
+                          {(Array.isArray(room.amenities) &&
+                          room.amenities.length > 0
+                            ? room.amenities.map((label) => ({
+                                icon: Sparkles,
+                                label,
+                              }))
+                            : ROOM_FEATURES
+                          ).map((feature) => (
                             <span
                               key={feature.label}
                               className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
@@ -721,6 +739,7 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
               eyebrow="Dining"
               title="Food menu"
               action="View full menu"
+              onAction={() => setMenuSheetOpen(true)}
             />
 
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
@@ -729,7 +748,7 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
                   key={p.id}
                   p={p}
                   t={t}
-                  cta="Add"
+                  cta="View"
                   onOpen={openMenu}
                   onAdd={addMenu}
                   emoji="🍽️"

@@ -23,6 +23,10 @@ import {
   Share2,
   Receipt,
   ChevronRight,
+  MapPin,
+  Trash2,
+  Star,
+  StarOff,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -30,8 +34,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { newAddressId, normalizeAddresses } from "@/lib/addresses";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
+import { getOrderStatusLabel } from "@/lib/order-status";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate } from "@/lib/product-types";
@@ -844,6 +850,210 @@ function WalletTab({ customer, slug }) {
 }
 
 /* =========================================================
+   ADDRESS BOOK
+
+   The saved-address editor used inside Profile. Kept local to the card so it
+   can be published with the name/email in the same PATCH, rather than each row
+   firing its own request.
+   ========================================================= */
+
+function AddressBook({ value, onChange }) {
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState({ label: "", line: "" });
+
+  const beginAdd = () => {
+    setEditingId("new");
+    setDraft({ label: "", line: "" });
+  };
+
+  const beginEdit = (address) => {
+    setEditingId(address.id);
+    setDraft({ label: address.label || "", line: address.line || "" });
+  };
+
+  const cancel = () => {
+    setEditingId(null);
+    setDraft({ label: "", line: "" });
+  };
+
+  const commit = () => {
+    const line = draft.line.trim();
+
+    if (!line) {
+      toast.error("Enter the full address");
+      return;
+    }
+
+    const label = draft.label.trim();
+
+    if (editingId === "new") {
+      onChange([
+        ...value,
+        {
+          id: newAddressId(),
+          label,
+          line,
+          /* The first address becomes the default automatically. */
+          isDefault: value.length === 0,
+        },
+      ]);
+    } else {
+      onChange(
+        value.map((address) =>
+          address.id === editingId ? { ...address, label, line } : address,
+        ),
+      );
+    }
+
+    cancel();
+  };
+
+  const remove = (id) => {
+    const next = value.filter((address) => address.id !== id);
+
+    /* Never leave the list without a default when it is non-empty. */
+    if (next.length && !next.some((address) => address.isDefault)) {
+      next[0] = { ...next[0], isDefault: true };
+    }
+
+    onChange(next);
+  };
+
+  const makeDefault = (id) => {
+    onChange(
+      value.map((address) => ({ ...address, isDefault: address.id === id })),
+    );
+  };
+
+  const draftFields = (
+    <div className="space-y-2 rounded-lg border bg-neutral-50 p-3">
+      <Input
+        placeholder="Label (Home, Office)"
+        value={draft.label}
+        maxLength={40}
+        onChange={(e) =>
+          setDraft((current) => ({ ...current, label: e.target.value }))
+        }
+      />
+
+      <textarea
+        rows={2}
+        maxLength={500}
+        placeholder="Full address with area, city, state and PIN code"
+        value={draft.line}
+        onChange={(e) =>
+          setDraft((current) => ({ ...current, line: e.target.value }))
+        }
+        className="w-full resize-none rounded-md border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+
+      <div className="flex justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+
+        <Button type="button" size="sm" onClick={commit}>
+          Save address
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Label className="flex items-center gap-1.5">
+          <MapPin className="h-4 w-4" />
+          Saved addresses
+        </Label>
+
+        {editingId === null && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            onClick={beginAdd}
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" />
+            Add
+          </Button>
+        )}
+      </div>
+
+      {value.length === 0 && editingId === null && (
+        <p className="text-xs text-muted-foreground">
+          No saved addresses yet. Add one for faster checkout.
+        </p>
+      )}
+
+      {value.map((address) =>
+        editingId === address.id ? (
+          <div key={address.id}>{draftFields}</div>
+        ) : (
+          <div
+            key={address.id}
+            className="flex items-start justify-between gap-3 rounded-lg border p-3"
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-bold">
+                {address.label || "Address"}
+
+                {address.isDefault && (
+                  <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
+                    Default
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {address.line}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              {!address.isDefault && (
+                <button
+                  type="button"
+                  title="Set as default"
+                  aria-label="Set as default"
+                  onClick={() => makeDefault(address.id)}
+                  className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition hover:bg-neutral-100 hover:text-foreground"
+                >
+                  <Star className="h-3.5 w-3.5" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                title="Edit address"
+                aria-label="Edit address"
+                onClick={() => beginEdit(address)}
+                className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition hover:bg-neutral-100 hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                title="Delete address"
+                aria-label="Delete address"
+                onClick={() => remove(address.id)}
+                className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        ),
+      )}
+
+      {editingId === "new" && draftFields}
+    </div>
+  );
+}
+
+/* =========================================================
    PROFILE TAB
 ========================================================= */
 
@@ -858,7 +1068,24 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
 
   const [name, setName] = useState(customer.name || "");
   const [email, setEmail] = useState(customer.email || "");
+  const [addresses, setAddresses] = useState(() =>
+    normalizeAddresses(customer.addresses),
+  );
   const [saving, setSaving] = useState(false);
+
+  /*
+   * The account page mounts with the cached session and then refreshes the
+   * profile from the server, which replaces the `customer` prop. `useState`
+   * only reads its initializer once, so without this the fields would keep the
+   * cached values — most visibly the address list, which arrives empty in a
+   * session saved before the first address was added and never appeared.
+   */
+  useEffect(() => {
+    setName(customer.name || "");
+    setEmail(customer.email || "");
+    setAddresses(normalizeAddresses(customer.addresses));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customer.id, customer.name, customer.email, customer.addresses]);
 
   const save = async () => {
     setSaving(true);
@@ -872,7 +1099,11 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ name: name.trim(), email: email.trim() }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          addresses,
+        }),
       });
 
       const data = await res.json();
@@ -939,6 +1170,10 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
           </div>
         </div>
 
+        <div className="border-t pt-4">
+          <AddressBook value={addresses} onChange={setAddresses} />
+        </div>
+
         <Button
           className="w-full border-0"
           style={{
@@ -968,13 +1203,43 @@ const STATUS_STYLES = {
   pending: "bg-yellow-100 text-yellow-800",
   confirmed: "bg-blue-100 text-blue-800",
   preparing: "bg-purple-100 text-purple-800",
+  ready: "bg-teal-100 text-teal-800",
+  in_transit: "bg-indigo-100 text-indigo-800",
   completed: "bg-green-100 text-green-800",
   delivered: "bg-green-100 text-green-800",
   cancelled: "bg-red-100 text-red-800",
 };
 
-function OrdersTab({ slug }) {
+/*
+ * Payment state, which is deliberately separate from the order status: an
+ * order can be `completed` and still `unpaid`, or `pending` and already
+ * `paid` on account. Shown alongside the status so the customer can see the
+ * two answers independently.
+ */
+const PAYMENT_STYLES = {
+  paid: "bg-emerald-100 text-emerald-800",
+  pending: "bg-amber-100 text-amber-800",
+  unpaid: "bg-neutral-100 text-neutral-600",
+};
+
+function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
   const [orders, setOrders] = useState(null);
+
+  /*
+   * "Recent" is the default view: the last 30 days, which is what a shopper is
+   * almost always looking for. "All" keeps the full history reachable without
+   * making the common case scroll past old orders.
+   *
+   * Optionally controlled: the account page owns the scope so its "View all
+   * orders" confirmation banner can switch this list to All. Left uncontrolled
+   * (the phone section sheet) it keeps its own state, so both hosts work from
+   * the same component.
+   */
+  const [internalScope, setInternalScope] = useState("recent");
+
+  const scope = scopeProp ?? internalScope;
+
+  const setScope = onScopeChange || setInternalScope;
 
   /*
    * Set when the request itself failed, as opposed to returning no rows.
@@ -988,6 +1253,60 @@ function OrdersTab({ slug }) {
   const [loadError, setLoadError] = useState(null);
 
   const [attempt, setAttempt] = useState(0);
+
+  const [cancellingId, setCancellingId] = useState(null);
+
+  /*
+   * Cancelling an unconfirmed record is the one thing a customer may change
+   * here. The server re-checks that the record is still `pending` (and that no
+   * money has moved on it), so a stale card that has since been confirmed
+   * fails closed with its message rather than silently winning the race.
+   */
+  const cancelOrder = async (orderId) => {
+    const stored = getStoredCustomer(slug);
+
+    if (!stored) {
+      toast.error("Please sign in again to cancel.");
+
+      return;
+    }
+
+    setCancellingId(orderId);
+
+    try {
+      const res = await fetch(
+        `/api/customer/orders/${encodeURIComponent(orderId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${stored.token}`,
+          },
+          body: JSON.stringify({ action: "cancel" }),
+        },
+      );
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || "Could not cancel the order");
+      }
+
+      setOrders((prev) =>
+        (prev || []).map((order) =>
+          order.id === orderId ? { ...order, status: "cancelled" } : order,
+        ),
+      );
+
+      toast.success(
+        data.alreadyCancelled ? "This order was already cancelled" : "Order cancelled",
+      );
+    } catch (error) {
+      toast.error(error.message || "Could not cancel the order");
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   useEffect(() => {
     const stored = getStoredCustomer(slug);
@@ -1069,9 +1388,62 @@ function OrdersTab({ slug }) {
     );
   }
 
+  const recentCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+  /*
+   * An order with no usable timestamp is kept in Recent rather than hidden —
+   * dropping a row because its date could not be parsed is worse than showing
+   * a slightly old one.
+   */
+  const recentOrders = orders.filter((order) => {
+    if (!order.createdAt) return true;
+
+    const created = new Date(order.createdAt).getTime();
+
+    return Number.isNaN(created) || created >= recentCutoff;
+  });
+
+  const visibleOrders = scope === "all" ? orders : recentOrders;
+
   return (
     <div className="space-y-3">
-      {orders.map((order) => {
+      <div className="flex gap-1 rounded-lg border p-1">
+        {[
+          { key: "recent", label: "Recent" },
+          { key: "all", label: "All" },
+        ].map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            onClick={() => setScope(option.key)}
+            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              scope === option.key
+                ? "bg-neutral-900 text-white"
+                : "text-muted-foreground hover:bg-neutral-100"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      {!recentOrders.length && scope === "recent" && (
+        <Card className="p-6 text-center">
+          <p className="text-sm text-muted-foreground">
+            No orders in the last 30 days.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => setScope("all")}
+          >
+            View all orders
+          </Button>
+        </Card>
+      )}
+
+      {visibleOrders.map((order) => {
         /*
          * `qty || 1` rather than `qty || 0`: a line with no quantity is
          * one of something, not none — the shape the booking route used
@@ -1192,8 +1564,21 @@ function OrdersTab({ slug }) {
                     "bg-neutral-100 text-neutral-700"
                   }`}
                 >
-                  {order.status || "pending"}
+                  {getOrderStatusLabel(order.status) || "Pending"}
                 </span>
+
+                {order.paymentStatus && (
+                  <span
+                    className={`ml-1 mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      PAYMENT_STYLES[order.paymentStatus] ||
+                      "bg-neutral-100 text-neutral-600"
+                    }`}
+                  >
+                    {order.paymentType
+                      ? `${order.paymentType} · ${order.paymentStatus}`
+                      : order.paymentStatus}
+                  </span>
+                )}
 
                 <div className="mt-1 text-[10px] text-muted-foreground capitalize">
                   {order.mode || "order"} · {itemCount} item
@@ -1249,6 +1634,37 @@ function OrdersTab({ slug }) {
                 <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
             )}
+            {String(order.status || "").toLowerCase() === "pending" && (
+              <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3">
+                <span className="text-[11px] text-muted-foreground">
+                  Not confirmed yet — you can still cancel.
+                </span>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={cancellingId === order.id}
+                  onClick={() => cancelOrder(order.id)}
+                  className="h-7 shrink-0 border-destructive/40 px-2 text-[11px] text-destructive hover:bg-destructive/10"
+                >
+                  {cancellingId === order.id ? (
+                    <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <XCircle className="mr-1 h-3.5 w-3.5" />
+                  )}
+                  Cancel order
+                </Button>
+              </div>
+            )}
+
+            <Link
+              href={getTenantUrl(slug, `/account/order/${order.id}`)}
+              className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-xs font-medium text-primary hover:underline"
+            >
+              <span>View order details</span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
           </Card>
         );
       })}
@@ -1256,7 +1672,6 @@ function OrdersTab({ slug }) {
   );
 }
 
-/* =========================================================
 /* =========================================================
    MEMBERSHIP TAB
 

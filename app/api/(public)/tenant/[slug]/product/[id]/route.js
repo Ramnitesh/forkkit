@@ -22,7 +22,9 @@ export async function GET(request, { params }) {
         "primaryColor",
         "accentColor",
         slug,
-        template
+        template,
+        industry,
+        "storefrontSettings"
       FROM tenants
       WHERE slug=$1
     `,
@@ -81,6 +83,8 @@ export async function GET(request, { params }) {
         accentColor: tenant.accentColor,
         slug: tenant.slug,
         template: tenant.template,
+        industry: tenant.industry,
+        storefrontSettings: tenant.storefrontSettings,
       },
     },
     60,

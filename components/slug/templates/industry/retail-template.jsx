@@ -47,8 +47,10 @@ import {
 } from "lucide-react";
 
 import IndociaFooter from "@/components/slug/indocia-footer";
-import { useWishlist } from "@/lib/wishlist-store";
+import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { isCodEnabled } from "@/lib/payment-settings";
+import { resolveReturnSettings } from "@/lib/return-settings";
 import { useCartQty } from "./shared/cart-qty";
 import { WishlistRow } from "./shared/wishlist-row";
 import {
@@ -81,14 +83,29 @@ export function RetailTemplate({ data, slug, quickAdd }) {
   const categories = data?.categories || [];
   const products = data?.products || [];
 
+  /*
+   * Storefront promises, derived from what the business actually configured.
+   * Buying and refund claims used to be hardcoded, which meant the strip could
+   * advertise COD or returns the store had switched off. Both now come from
+   * the same resolvers the cart and order pages read.
+   */
+  const returnSettings = resolveReturnSettings(t);
+
+  const announcements = [
+    "New arrivals every week",
+    ...(returnSettings.enabled
+      ? [`${returnSettings.windowDays}-day easy returns`]
+      : []),
+    ...(isCodEnabled(t) ? ["Cash on delivery"] : []),
+  ];
+
   const router = useRouter();
 
   /* Live cart counts drive the add → stepper swap on every card. */
   const { counts, decrement, increment } = useCartQty();
 
-  const wishlistIds = useWishlist((state) => state.ids);
-  const toggleWish = useWishlist((state) => state.toggle);
-  const removeWish = useWishlist((state) => state.remove);
+  const { ids: wishlistIds, toggle: toggleWish, remove: removeWish } =
+    useWishlistStore(slug);
 
   const [search, setSearch] = useState("");
 
@@ -267,12 +284,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
             Offers
           </span>
 
-          {[
-            "New arrivals every week",
-            "Free delivery over ₹999",
-            "7-day easy returns",
-            "COD available",
-          ].map((label) => (
+          {announcements.map((label) => (
             <span
               key={label}
               className="whitespace-nowrap text-[11px] font-semibold text-white/85"

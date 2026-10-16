@@ -1,5 +1,7 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { normalizeProductType } from "@/lib/product-types";
+import { normalizeBadges } from "@/lib/badges";
+import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
 
 import { json, err, buildUpdate } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
@@ -29,6 +31,18 @@ export async function PUT(request, { params }) {
 
   if (Object.prototype.hasOwnProperty.call(body, "diet")) {
     body.diet = normalizeProductType(body.diet, tenantRows[0].template);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(body, "badges")) {
+    body.badges = normalizeBadges(body.badges);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(body, "variants")) {
+    body.variants = sanitizeVariants(body.variants);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(body, "addons")) {
+    body.addons = sanitizeAddons(body.addons);
   }
 
   /*

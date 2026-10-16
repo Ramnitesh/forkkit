@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+
 import { ChevronDown } from "lucide-react";
 
 import {
@@ -40,6 +43,41 @@ export default function AccountSectionSheet({
   const { template } = useTenantTheme();
 
   const { session } = useStorefrontSession();
+
+  const pathname = usePathname();
+
+  /*
+   * The route the sheet was opened on.
+   *
+   * The chrome that owns this sheet lives in the tenant layout, so it
+   * outlives a route change: tapping "View order details" (or an invoice
+   * link) inside the sheet swaps the page underneath while `section` stays
+   * "orders", leaving the sheet mounted on top of the new screen — the tap
+   * looked dead. Closing the moment the path changes hands the new page
+   * back, and covers every in-sheet link rather than only the one known
+   * today.
+   */
+  const openedAtPathRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) {
+      openedAtPathRef.current = null;
+
+      return;
+    }
+
+    if (openedAtPathRef.current === null) {
+      openedAtPathRef.current = pathname;
+
+      return;
+    }
+
+    if (pathname !== openedAtPathRef.current) {
+      openedAtPathRef.current = null;
+
+      onOpenChange(false);
+    }
+  }, [open, pathname, onOpenChange]);
 
   const customer = session?.customer
     ? { ...session.customer, _slug: slug }

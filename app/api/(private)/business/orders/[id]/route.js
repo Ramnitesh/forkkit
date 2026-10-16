@@ -37,7 +37,9 @@ import {
 import {
   ALLOWED_STATUSES,
   DEFAULT_ORDER_STATUS,
+  DELIVERY_ONLY_STATUSES,
   canEditRecord,
+  getOrderStatusLabel,
   isTerminalStatus,
   normalizeOrderStatus,
 } from "@/lib/order-status";
@@ -71,6 +73,7 @@ const SETTLED_RECORD_FIELDS = [
   "paymentType",
   "paymentAmount",
   "paymentSource",
+  "trackingNote",
 ];
 
 /*
@@ -101,6 +104,7 @@ const ORDER_PROJECTION = `
     "scheduledAt",
     occasion,
     "cakeMessage",
+    "trackingNote",
     notes,
     items,
     subtotal,
@@ -282,6 +286,7 @@ export async function PATCH(request, { params }) {
         items,
         subtotal,
         "deliveryFee",
+        "trackingNote",
         "walletApplied",
         "membershipWalletPaid",
         "pointsRedeemed",
@@ -990,6 +995,18 @@ export async function PATCH(request, { params }) {
       return err("Invalid status", 400);
     }
 
+    /*
+     * Delivery statuses belong to delivery records. The edit screen only
+     * offers them there, but the server is the authority: a stale client
+     * or a hand-crafted request must not put a dine-in bill "in transit".
+     */
+    if (
+      DELIVERY_ONLY_STATUSES.includes(status) &&
+      String(beforeSnapshot.mode || "").trim().toLowerCase() !== "delivery"
+    ) {
+      return err("Delivery statuses only apply to delivery orders", 400);
+    }
+
     const storedStatus = String(beforeSnapshot.status || "").toLowerCase();
 
     /*
@@ -1027,7 +1044,7 @@ export async function PATCH(request, { params }) {
        */
       events.push({
         eventType: "record_reset",
-        summary: `Record reset to ${status} by ${user.role}`,
+        summary: `Record reset to ${getOrderStatusLabel(status)} by ${user.role}`,
         detail: {
           before: beforeSnapshot.status || null,
           after: status,
@@ -1046,10 +1063,43 @@ export async function PATCH(request, { params }) {
     } else if (status !== String(beforeSnapshot.status || "").toLowerCase()) {
       events.push({
         eventType: "status_changed",
-        summary: `Status changed to ${status}`,
+        summary: `Status changed to ${getOrderStatusLabel(status)}`,
         detail: {
           before: beforeSnapshot.status || null,
           after: status,
+        },
+      });
+    }
+  }
+
+  /* -------------------------------------------------------
+     DELIVERY TRACKING NOTE
+
+     Free text the business attaches to a delivery so the customer can
+     follow it — typically a courier tracking link. Held on the record so
+     it is readable from the customer's order page long after any message
+     about it has scrolled away. Capped so a pasted essay cannot bloat the
+     row; trimmed to null so clearing the field actually clears it.
+  ------------------------------------------------------- */
+
+  if (body.trackingNote !== undefined) {
+    const trackingNote =
+      body.trackingNote === null
+        ? null
+        : String(body.trackingNote).trim().slice(0, 500) || null;
+
+    setParts.push(`"trackingNote"=$${index++}`);
+    values.push(trackingNote);
+
+    if (trackingNote !== (beforeSnapshot.trackingNote || null)) {
+      events.push({
+        eventType: "note_changed",
+        summary: trackingNote
+          ? "Delivery tracking details updated"
+          : "Delivery tracking details cleared",
+        detail: {
+          before: beforeSnapshot.trackingNote || null,
+          after: trackingNote,
         },
       });
     }

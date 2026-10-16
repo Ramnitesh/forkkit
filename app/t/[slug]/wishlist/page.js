@@ -10,7 +10,7 @@ import { Heart } from "lucide-react";
 
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { useWishlist } from "@/lib/wishlist-store";
+import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { WishlistRow } from "@/components/slug/templates/industry/shared/wishlist-row";
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
@@ -37,8 +37,7 @@ export default function WishlistPage() {
   const { counts, decrement, increment } = useCartQty();
   const { add } = useStorefrontCart(slug);
 
-  const ids = useWishlist((state) => state.ids);
-  const removeWish = useWishlist((state) => state.remove);
+  const { ids, remove: removeWish } = useWishlistStore(slug);
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);

@@ -74,14 +74,20 @@ export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
   };
 
   const quote = () => {
-    if (!t.whatsappNumber) return;
-    window.open(
-      `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(
-        `Hi ${t.name}, I would like a quote.`,
-      )}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    if (t.whatsappNumber) {
+      window.open(
+        `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(
+          `Hi ${t.name}, I would like a quote.`,
+        )}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
+    }
+
+    document
+      .getElementById("quote")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
@@ -119,6 +125,7 @@ export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
           eyebrow="Services"
           title="What we can do for you"
           action="Request quote"
+          onAction={quote}
         />
 
         {services.length === 0 ? (
@@ -137,7 +144,7 @@ export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
                 <ProductCard
                   p={p}
                   t={t}
-                  cta="Enquire"
+                  cta="View"
                   onOpen={open}
                   onAdd={add}
                   emoji="🔧"
@@ -150,7 +157,8 @@ export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
       </section>
 
       <section
-        className="py-16 text-center text-white"
+        id="quote"
+        className="scroll-mt-24 py-16 text-center text-white"
         style={{ backgroundColor: t.primaryColor || "#1d4ed8" }}
       >
         <div className="mx-auto max-w-2xl px-4">

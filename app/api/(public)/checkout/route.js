@@ -19,6 +19,12 @@ import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
 import { normalizePhone } from "@/lib/phone";
 import { applyMembershipDiscount } from "@/lib/membership";
 import { getHeldReferredBonus, applyReferredBonusToOrder } from "@/lib/referrals";
+import { isServiceTemplate } from "@/lib/product-types";
+import {
+  supportsScheduling,
+  requiresScheduling,
+} from "@/lib/business-capabilities";
+import { isCodEnabled } from "@/lib/payment-settings";
 
 /** POST /api/checkout — customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -38,6 +44,7 @@ export async function POST(request) {
     notes,
     items,
     applyMembership,
+    paymentMethod,
   } = body;
 
   /*
@@ -110,7 +117,8 @@ export async function POST(request) {
         "deliveryFee",
         "minOrder",
         "whatsappNumber",
-        template
+        template,
+        "paymentSettings"
       FROM tenants
       WHERE slug=$1
     `,
@@ -127,6 +135,54 @@ export async function POST(request) {
   const suspended = await tenantSuspendedGuard(tenant.id);
 
   if (suspended) return suspended;
+
+  /*
+   * The customer's chosen slot, resolved from capability rather than trusted
+   * blindly.
+   *
+   * Only businesses that run on a chosen time (salon, spa, gym, local
+   * services) accept one; for everyone else a stray `scheduledAt` is dropped
+   * so it cannot reach the order or the WhatsApp message. Where scheduling
+   * applies the value must parse and cannot sit in the past, and for
+   * appointment businesses (salon/spa) it is required.
+   */
+  let scheduledAtValue = null;
+
+  if (supportsScheduling(tenant.template)) {
+    const raw = String(scheduledAt || "").trim();
+
+    if (!raw) {
+      if (requiresScheduling(tenant.template) || mode === "appointment") {
+        return err("Please pick a date and time for your appointment", 400);
+      }
+    } else {
+      const parsed = new Date(raw);
+
+      if (Number.isNaN(parsed.getTime())) {
+        return err("Please pick a valid date and time", 400);
+      }
+
+      /* A minute of slack absorbs clock skew between client and server. */
+      if (parsed.getTime() < Date.now() - 60 * 1000) {
+        return err("The date and time cannot be in the past", 400);
+      }
+
+      scheduledAtValue = raw;
+    }
+  }
+
+  /*
+   * How the customer chose to pay. Cash on delivery is opt-in per business;
+   * a request that asks for it when the business has it switched off is
+   * coerced back to the WhatsApp default rather than refused, so a stale
+   * cart can still check out and a hand-rolled request cannot make the team
+   * collect cash for an order the storefront never offered.
+   */
+  const paymentMethodValue =
+    String(paymentMethod || "").toLowerCase() === "cod" &&
+    isCodEnabled(tenant)
+      ? "cod"
+      : "whatsapp";
 
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0),
@@ -552,11 +608,12 @@ export async function POST(request) {
         "membershipId",
         "membershipApplied",
         "membershipItems",
-        "membershipEligibleAmount"
+        "membershipEligibleAmount",
+        "paymentMethod"
       )
       VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,
-        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26
+        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27
       )
     `,
     [
@@ -580,7 +637,7 @@ export async function POST(request) {
        */
       jsonValue(customerDetails),
       mode,
-      scheduledAt || null,
+      scheduledAtValue || null,
       occasion || null,
       cakeMessage || null,
       notes || null,
@@ -599,6 +656,7 @@ export async function POST(request) {
       membershipApplied,
       jsonValue(membershipItems),
       membershipEligibleAmount,
+      paymentMethodValue,
     ],
   );
 
@@ -630,7 +688,7 @@ export async function POST(request) {
    */
 
   const lines = [];
-  const isSalon = tenant.template === "salon";
+  const isSalon = isServiceTemplate(tenant.template);
 
   lines.push(
     isSalon
@@ -675,8 +733,12 @@ export async function POST(request) {
     `${modeIcon} *${isSalon ? "Booking" : "Mode"}:* ${isSalon ? "Appointment" : modeLabel}`,
   );
 
-  if (scheduledAt) {
-    lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAt)}`);
+  if (scheduledAtValue) {
+    lines.push(`🕐 *Scheduled:* ${formatDateTime(scheduledAtValue)}`);
+  }
+
+  if (paymentMethodValue === "cod") {
+    lines.push(`💵 *Payment:* Cash on delivery`);
   }
 
   if (occasion) {

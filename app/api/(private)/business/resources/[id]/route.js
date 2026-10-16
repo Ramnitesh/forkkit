@@ -3,6 +3,10 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import {
+  normalizeResourceAmenities,
+  normalizeResourceDescription,
+} from "@/lib/resource-details";
 
 const RESOURCE_TYPES = [
   "table",
@@ -70,6 +74,16 @@ export async function PATCH(request, { params }) {
       values.push(String(body.zone || "").trim() || null);
     }
 
+    if (body.description !== undefined) {
+      setParts.push(`"description"=$${index++}`);
+      values.push(normalizeResourceDescription(body.description));
+    }
+
+    if (body.amenities !== undefined) {
+      setParts.push(`"amenities"=$${index++}::jsonb`);
+      values.push(JSON.stringify(normalizeResourceAmenities(body.amenities)));
+    }
+
     if (body.capacity !== undefined) {
       setParts.push(`"capacity"=$${index++}`);
       values.push(Math.max(1, Math.trunc(Number(body.capacity || 1))));
@@ -119,7 +133,7 @@ export async function PATCH(request, { params }) {
         SET ${setParts.join(", ")}
         WHERE id = $${values.length - 1}
           AND "tenantId" = $${values.length}
-        RETURNING id, name, type, zone, capacity, "stockQty", price, images, "isActive", "orderIndex"
+        RETURNING id, name, type, zone, capacity, "stockQty", price, images, description, amenities, "isActive", "orderIndex"
       `,
       values,
     );

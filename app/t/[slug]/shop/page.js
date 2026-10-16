@@ -17,7 +17,7 @@ import { ChevronLeft, ChevronRight, Filter, Search, X } from "lucide-react";
 
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { useWishlist } from "@/lib/wishlist-store";
+import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { ProductCard } from "@/components/slug/templates/industry/shared/ui";
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
@@ -61,8 +61,7 @@ export default function ShopPage() {
   const { counts, decrement, increment } = useCartQty();
   const { add } = useStorefrontCart(slug);
 
-  const wishlistIds = useWishlist((state) => state.ids);
-  const toggleWish = useWishlist((state) => state.toggle);
+  const { ids: wishlistIds, toggle: toggleWish } = useWishlistStore(slug);
 
   const [q, setQ] = useState("");
   const [categoryId, setCategoryId] = useState("all");

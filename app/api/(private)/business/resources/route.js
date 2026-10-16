@@ -5,6 +5,10 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import {
+  normalizeResourceAmenities,
+  normalizeResourceDescription,
+} from "@/lib/resource-details";
 
 const RESOURCE_TYPES = [
   "table",
@@ -44,7 +48,7 @@ export async function GET(request) {
     const [resourceRows, bookingRows] = await Promise.all([
       db.query(
         `
-          SELECT id, name, type, zone, capacity, "stockQty", price, images, "isActive", "orderIndex"
+          SELECT id, name, type, zone, capacity, "stockQty", price, images, description, amenities, "isActive", "orderIndex"
           FROM resources
           WHERE "tenantId" = $1
           ORDER BY "orderIndex", name
@@ -131,6 +135,15 @@ export async function POST(request) {
     const price = Math.max(0, Number(body.price || 0) || 0);
 
     /*
+     * Optional free text + amenity chips shown on the storefront room
+     * card. Shared with the PATCH route so both write boundaries agree on
+     * trimming, de-duplication and caps.
+     */
+    const description = normalizeResourceDescription(body.description);
+
+    const amenities = normalizeResourceAmenities(body.amenities);
+
+    /*
      * Photo gallery: array of Cloudinary URLs from the image upload
      * endpoint. Malformed entries are dropped defensively.
      */
@@ -165,9 +178,10 @@ export async function POST(request) {
       `
         INSERT INTO resources (
           id, "tenantId", name, type, zone, capacity, "stockQty", price, images,
-          "outletId", "orderIndex", "createdAt"
+          description, amenities, "outletId", "orderIndex", "createdAt"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb,
+                $10, $11::jsonb, $12, $13, $14)
       `,
       [
         id,
@@ -179,6 +193,8 @@ export async function POST(request) {
         stockQty,
         price,
         JSON.stringify(images),
+        description,
+        JSON.stringify(amenities),
         outletId,
         Math.max(0, Math.trunc(Number(body.orderIndex || 0))),
         new Date().toISOString(),
@@ -197,6 +213,8 @@ export async function POST(request) {
           stockQty,
           price,
           images,
+          description,
+          amenities,
           outletId,
         },
       },

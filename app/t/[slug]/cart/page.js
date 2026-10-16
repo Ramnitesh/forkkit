@@ -30,7 +30,14 @@ import { Card } from "@/components/ui/card";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
 import {
+  getDefaultAddress,
+  newAddressId,
+  normalizeAddresses,
+  shortAddress,
+} from "@/lib/addresses";
+import {
   getStoredCustomer,
+  storeCustomerSession,
   writeStoredOrderSuccess,
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
@@ -45,6 +52,10 @@ import {
   getReadableColor,
 } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
+import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { supportsScheduling } from "@/lib/business-capabilities";
+import { isServiceTemplate } from "@/lib/product-types";
+import { resolvePaymentSettings } from "@/lib/payment-settings";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -722,6 +733,12 @@ export default function CartPage() {
     occasion: "",
     scheduledAt: "",
     googleMapsUrl: "",
+    /*
+     * How the customer chose to settle — "whatsapp" (confirm/pay in chat)
+     * or "cod" (cash on delivery). Only offered when the business has
+     * switched COD on; see resolvePaymentSettings.
+     */
+    paymentMethod: "whatsapp",
   });
 
   const [placing, setPlacing] = useState(false);
@@ -733,6 +750,14 @@ export default function CartPage() {
    * the order to their account for history / wallet / loyalty.
    */
   const [customerAuth, setCustomerAuth] = useState(null);
+
+  /*
+   * The customer's saved addresses, kept in sync with the profile. The default
+   * one prefills the delivery address; the rest are offered as one-tap picks so
+   * a returning shopper never re-types an address they already saved.
+   */
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [savingAddress, setSavingAddress] = useState(false);
 
   /*
    * Wallet + loyalty options at checkout (wallet module plans only).
@@ -776,7 +801,34 @@ export default function CartPage() {
     customerAuth?.token && customerAuth?.customer?.phone,
   );
 
-  const isSalon = tenant?.template === "salon";
+  /*
+   * Service businesses (salon, spa) take appointments rather than
+   * deliveries. Only "salon" used to reach this branch, which sent spas down
+   * the pickup/delivery path; both are service templates now.
+   */
+  const isSalon = isServiceTemplate(tenant?.template);
+
+  /*
+   * Whether the storefront caps the order with a date and time at all.
+   *
+   * Order shops (restaurants, groceries, retail) either serve on the spot or
+   * dispatch immediately, so asking for a slot was noise; only businesses
+   * that run on a chosen time offer the picker. See supportsScheduling.
+   */
+  const canSchedule = supportsScheduling(tenant?.template);
+
+  /*
+   * Whether to mark a line as Veg/Non-Veg or Men/Women is an
+   * industry-level decision. See lib/storefront-settings.js.
+   */
+  const display = resolveStorefrontSettings(tenant || {});
+
+  /*
+   * Checkout payment options the business has enabled. COD is opt-in per
+   * tenant; when it is off the cart never shows the choice and the order
+   * keeps the default "whatsapp" method.
+   */
+  const cod = resolvePaymentSettings(tenant || {}).cod;
 
   const orderConfig = isSalon
     ? {
@@ -922,6 +974,12 @@ export default function CartPage() {
 
     setCustomerAuth(stored);
 
+    const storedAddresses = normalizeAddresses(stored.customer.addresses);
+
+    setSavedAddresses(storedAddresses);
+
+    const defaultAddress = getDefaultAddress(storedAddresses);
+
     /*
      * The session wins over anything restored from a previous cart, and not
      * the other way round.
@@ -934,22 +992,85 @@ export default function CartPage() {
      * looks like an application bug.
      *
      * Address still prefers the restored value: it is not part of identity,
-     * and a half-filled delivery address is worth keeping.
+     * and a half-filled delivery address is worth keeping. Failing that, the
+     * account's default address is used.
      */
     setForm((prev) => ({
       ...prev,
       name: stored.customer.name || prev.name || "",
       phone: stored.customer.phone || prev.phone || "",
-      address:
-        prev.address ||
-        (Array.isArray(stored.customer.addresses) &&
-        stored.customer.addresses[0]
-          ? stored.customer.addresses[0]
-          : ""),
+      address: prev.address || defaultAddress?.line || "",
     }));
 
     loadCustomerExtras(stored.token);
   }, [slug, loadCustomerExtras]);
+
+  /*
+   * Persist the address currently typed at checkout into the account, so the
+   * next order prefills it. Uses the same PATCH the profile editor uses, and
+   * refuses (quietly) to add a duplicate of an address already on file.
+   */
+  const saveAddressToProfile = async () => {
+    const stored = getStoredCustomer(slug);
+
+    const line = form.address.trim();
+
+    if (!stored?.token) {
+      toast.error("Please sign in again to save this address");
+      return;
+    }
+
+    if (!line) {
+      toast.error("Enter the address first");
+      return;
+    }
+
+    const next = normalizeAddresses([
+      ...savedAddresses,
+      {
+        id: newAddressId(),
+        label: "",
+        line,
+        isDefault: savedAddresses.length === 0,
+      },
+    ]);
+
+    setSavingAddress(true);
+
+    try {
+      const res = await fetch("/api/customer/me", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${stored.token}`,
+        },
+        body: JSON.stringify({ addresses: next }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) throw new Error(data.error || "Could not save the address");
+
+      const saved = normalizeAddresses(data.customer?.addresses);
+
+      setSavedAddresses(saved);
+
+      if (data.customer) {
+        storeCustomerSession(slug, {
+          accessToken: stored.token,
+          customer: data.customer,
+        });
+
+        setCustomerAuth({ token: stored.token, customer: data.customer });
+      }
+
+      toast.success("Address saved to your account");
+    } catch (error) {
+      toast.error(error.message || "Could not save the address");
+    } finally {
+      setSavingAddress(false);
+    }
+  };
 
   const handleGetCurrentLocation = async () => {
     try {
@@ -1192,12 +1313,13 @@ export default function CartPage() {
       return toast.error("Delivery address is required");
     }
 
-    if (!form.scheduledAt || !form.scheduledAt.includes("T")) {
-      return toast.error(
-        isSalon
-          ? "Appointment date and time is required"
-          : "Scheduled date and time is required",
-      );
+    /*
+     * A time is only required where the appointment is the product —
+     * salons and spas. Everything else either has no picker or treats the
+     * slot as a preference.
+     */
+    if (isSalon && (!form.scheduledAt || !form.scheduledAt.includes("T"))) {
+      return toast.error("Appointment date and time is required");
     }
 
     if (belowMin) {
@@ -1254,6 +1376,14 @@ export default function CartPage() {
           scheduledAt: form.scheduledAt,
           occasion: form.occasion,
           notes: form.notes,
+
+          /*
+           * Only meaningful when the business offers COD; otherwise the
+           * default is sent and the server stores it. The server re-checks
+           * against the tenant's settings so a hand-rolled request cannot
+           * pick an option the business never enabled.
+           */
+          paymentMethod: cod.enabled ? form.paymentMethod : "whatsapp",
 
           cakeMessage: isSalon
             ? null
@@ -1511,7 +1641,7 @@ export default function CartPage() {
                         />
                       )}
 
-                      {!isSalon && i.diet && i.diet !== "all" && (
+                      {display.diet && i.diet && i.diet !== "all" && (
                         <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] font-semibold text-slate-900 shadow-sm">
                           <DietSymbol diet={i.diet} />
                         </div>
@@ -1739,25 +1869,60 @@ export default function CartPage() {
                       </>
                     )}
 
-                    <SimpleDateTimePicker
-                      isSalon={isSalon}
-                      value={form.scheduledAt}
-                      businessHours={tenant.businessHours}
-                      stepMinutes={Math.min(
-                        120,
-                        Math.max(15, Number(tenant.prepTimeMins) || 15),
-                      )}
-                      onChange={(value) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          scheduledAt: value,
-                        }))
-                      }
-                    />
+                    {canSchedule && (
+                      <SimpleDateTimePicker
+                        isSalon={isSalon}
+                        value={form.scheduledAt}
+                        businessHours={tenant.businessHours}
+                        stepMinutes={Math.min(
+                          120,
+                          Math.max(15, Number(tenant.prepTimeMins) || 15),
+                        )}
+                        onChange={(value) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            scheduledAt: value,
+                          }))
+                        }
+                      />
+                    )}
 
                     {!isSalon && mode === "delivery" && (
                       <div className="sm:col-span-2">
                         <Label>Complete Delivery Address*</Label>
+
+                        {isLinked && savedAddresses.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {savedAddresses.map((address) => {
+                              const active =
+                                address.line.trim() === form.address.trim();
+
+                              return (
+                                <button
+                                  key={address.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      address: address.line,
+                                    }))
+                                  }
+                                  className={`max-w-full truncate rounded-full border px-3 py-1 text-xs transition ${
+                                    active
+                                      ? "border-primary bg-primary/10 font-semibold text-primary"
+                                      : "border-neutral-200 text-muted-foreground hover:bg-neutral-50"
+                                  }`}
+                                  title={address.line}
+                                >
+                                  {address.label
+                                    ? `${address.label} · `
+                                    : ""}
+                                  {shortAddress(address.line, 32)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
 
                         <div className="mt-2 space-y-2">
                           <Textarea
@@ -1772,26 +1937,104 @@ export default function CartPage() {
                             placeholder="Enter complete address with area, city, state and PIN code"
                           />
 
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleGetCurrentLocation}
-                            disabled={loadingLocation}
-                            className="w-full sm:w-auto"
-                          >
-                            {loadingLocation ? (
-                              <>
-                                <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                Getting location...
-                              </>
-                            ) : (
-                              <>
-                                <MapPin className="mr-2 h-4 w-4" />
-                                Use Current Location
-                              </>
-                            )}
-                          </Button>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={handleGetCurrentLocation}
+                              disabled={loadingLocation}
+                              className="w-full sm:w-auto"
+                            >
+                              {loadingLocation ? (
+                                <>
+                                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                  Getting location...
+                                </>
+                              ) : (
+                                <>
+                                  <MapPin className="mr-2 h-4 w-4" />
+                                  Use Current Location
+                                </>
+                              )}
+                            </Button>
+
+                            {isLinked &&
+                              form.address.trim() &&
+                              !savedAddresses.some(
+                                (address) =>
+                                  address.line.trim() === form.address.trim(),
+                              ) && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={saveAddressToProfile}
+                                  disabled={savingAddress}
+                                  className="w-full sm:w-auto"
+                                >
+                                  {savingAddress ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Plus className="mr-2 h-4 w-4" />
+                                  )}
+                                  Save to my addresses
+                                </Button>
+                              )}
+                          </div>
                         </div>
+                      </div>
+                    )}
+
+                    {cod.enabled && (
+                      <div className="sm:col-span-2">
+                        <Label>Payment</Label>
+
+                        <div className="mt-1.5 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                paymentMethod: "whatsapp",
+                              }))
+                            }
+                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${
+                              form.paymentMethod !== "cod"
+                                ? "border-primary bg-primary/5 font-semibold text-primary"
+                                : "border-neutral-200 text-muted-foreground hover:bg-neutral-50"
+                            }`}
+                          >
+                            Confirm on WhatsApp
+                            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                              Pay the business directly
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                paymentMethod: "cod",
+                              }))
+                            }
+                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${
+                              form.paymentMethod === "cod"
+                                ? "border-primary bg-primary/5 font-semibold text-primary"
+                                : "border-neutral-200 text-muted-foreground hover:bg-neutral-50"
+                            }`}
+                          >
+                            Cash on delivery
+                            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                              Pay when you receive the order
+                            </span>
+                          </button>
+                        </div>
+
+                        {cod.note && (
+                          <p className="mt-1.5 text-xs text-muted-foreground">
+                            {cod.note}
+                          </p>
+                        )}
                       </div>
                     )}
 

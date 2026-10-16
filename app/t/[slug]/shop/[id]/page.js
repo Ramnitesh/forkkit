@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
-import { useWishlist } from "@/lib/wishlist-store";
+import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
 import {
   ProductCard,
@@ -45,8 +45,7 @@ export default function RetailProductPage() {
 
   const { counts, decrement, increment } = useCartQty();
 
-  const wishlistIds = useWishlist((state) => state.ids);
-  const toggleWish = useWishlist((state) => state.toggle);
+  const { ids: wishlistIds, toggle: toggleWish } = useWishlistStore(slug);
 
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);

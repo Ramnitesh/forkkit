@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -15,10 +15,11 @@ import { useOutletStore } from "@/lib/outlet-context";
 import { formatDateTime } from "@/lib/utils";
 import { isServiceTemplate } from "@/lib/product-types";
 import {
-  ALLOWED_STATUSES,
   ORDER_STATUS_OPTIONS,
   DEFAULT_ORDER_STATUS,
   normalizeOrderStatus,
+  orderStatusesForMode,
+  getOrderStatusLabel,
   canEditMembership,
   canEditRecord,
   isTerminalStatus,
@@ -67,6 +68,7 @@ import {
   Receipt,
   RefreshCw,
   Search,
+  Truck,
   UserCheck,
   UserRound,
   Wallet,
@@ -535,6 +537,14 @@ const getPaymentState = (order) => {
   const paid = Math.max(0, Number(order?.paymentAmount || 0));
   const total = Math.max(0, Number(order?.total || 0));
 
+  /*
+   * Cash on delivery is a customer choice made at checkout, not a payment
+   * record. When the money has not been collected yet the row should say so
+   * — the team has to go and take it — so COD outranks a bare "Unpaid" but
+   * never a recorded payment.
+   */
+  const isCod = String(order?.paymentMethod || "").toLowerCase() === "cod";
+
   if (walletPaid > 0 || membershipWalletPaid > 0) {
     const figure = walletPaid > 0 ? walletPaid : membershipWalletPaid;
 
@@ -567,6 +577,10 @@ const getPaymentState = (order) => {
     return { key: "membership", label: "Membership", detail: null };
   }
 
+  if (isCod) {
+    return { key: "cod", label: "COD", detail: null };
+  }
+
   return { key: "unpaid", label: "Unpaid", detail: null };
 };
 
@@ -579,6 +593,7 @@ const PAYMENT_STATE_STYLES = {
   wallet:
     "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300",
   membership: "border-primary/30 bg-primary/10 text-primary",
+  cod: "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300",
   unpaid:
     "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300",
 };
@@ -1218,6 +1233,7 @@ export default function BusinessOrders() {
   const [draftItems, setDraftItems] = useState([]);
   const [draftDeliveryFee, setDraftDeliveryFee] = useState(undefined);
   const [draftStatus, setDraftStatus] = useState("");
+  const [draftTrackingNote, setDraftTrackingNote] = useState("");
   const [draftPaymentType, setDraftPaymentType] = useState("");
   const [draftPaymentAmount, setDraftPaymentAmount] = useState(0);
   const [draftPaymentStatus, setDraftPaymentStatus] = useState("unpaid");
@@ -1477,6 +1493,7 @@ export default function BusinessOrders() {
     );
     setDraftDeliveryFee(selectedOrder.deliveryFee);
     setDraftStatus(selectedOrder.status || "pending");
+    setDraftTrackingNote(selectedOrder.trackingNote || "");
     setDraftPaymentType(selectedOrder.paymentType || "");
     setDraftPaymentAmount(Number(selectedOrder.paymentAmount || 0));
     setDraftPaymentStatus(selectedOrder.paymentStatus || "unpaid");
@@ -2127,6 +2144,8 @@ export default function BusinessOrders() {
                 scheduledAt: fromLocalValue(draftScheduledAt),
                 // The chosen table/room/bed stays linked to the record.
                 resourceId: draftResourceId || null,
+                // Delivery tracking link/note, shown on the customer's order.
+                trackingNote: draftTrackingNote.trim() || null,
                 paymentType: draftPaymentType,
                 paymentAmount: Number(draftPaymentAmount) || 0,
                 paymentSource: normalizePaymentSource(draftPaymentSource),
@@ -2554,20 +2573,12 @@ export default function BusinessOrders() {
       setSelectedOrder(updatedOrder);
 
       /*
-       * The one-way latch is per record id, so it has to be released by hand:
-       * a reset makes the bill owing again, and without this the record could
-       * not be auto-completed a second time even after it was paid off again.
-       */
-      autoCompletedFor.current = null;
-
-      /*
-       * And the in-flight guard, for the same reason. A completion request
-       * that is still open when the reset lands would write `completed` over
-       * the `pending` this reset just asked for — its response replacing the
-       * record a moment later, as if the reset had never happened. Clearing
-       * the flag cannot stop that request, but it stops the latch from
-       * treating its arrival as this record's completion, so a bill settled
-       * again afterwards gets a decision of its own.
+       * Release the in-flight guard. A completion request that is still open
+       * when the reset lands would write `completed` over the `pending` this
+       * reset just asked for — its response replacing the record a moment
+       * later, as if the reset had never happened. Clearing the flag cannot
+       * stop that request, but it lets the next completion be decided on its
+       * own.
        */
       setAutoCompleting(false);
 
@@ -3100,11 +3111,11 @@ export default function BusinessOrders() {
    * exactly as it was there so nothing downstream had to be rewritten.
    *
    * These figures ARE what the owner reads on screen — "Final amount payable"
-   * and "Amount to be paid" render straight from them. The auto-complete effect
+   * and "Amount to be paid" render straight from them. The completion hint
    * below has to ask the same question the bill asks ("is anything still
    * owed?"), and a second copy of this arithmetic would eventually answer
-   * differently from the number printed beside it — completing a record
-   * against a total nobody can see.
+   * differently from the number printed beside it — offering to complete a
+   * record against a total nobody can see.
    *
    * So there is one calculation, here, read by both.
    *
@@ -3193,10 +3204,29 @@ export default function BusinessOrders() {
   const finalBill = Math.max(0, draftTotal - membershipDiscount);
 
   /*
-   * "Amount to be paid" — and THE FIGURE THE AUTO-COMPLETE READS.
+   * Money declared as collected OUTSIDE the wallet pots — a cash / UPI /
+   * card payment the counter records with "Mark as paid", or a prepaid
+   * checkout. `paymentAmount` only counts when the record is ALREADY marked
+   * `paid` and its source is `external`: for the membership / wallet pots
+   * the money lives in `walletApplied`, and a bare amount on an unpaid
+   * record is a declaration, not a receipt.
+   *
+   * Read from the STORED record, not the drafts. A figure the owner is still
+   * typing must not settle the bill mid-keystroke; it lands here only once
+   * the server has confirmed the payment.
+   */
+  const externalCollected =
+    String(selectedOrder?.paymentStatus || "").toLowerCase() === "paid" &&
+    normalizePaymentSource(selectedOrder?.paymentSource) === "external"
+      ? Math.max(0, Number(selectedOrder?.paymentAmount || 0))
+      : 0;
+
+  /*
+   * "Amount to be paid" — and THE FIGURE THE COMPLETION HINT READS.
    *
    * Zero means the bill is settled: by a wallet draw, by a discount that
-   * covered it in full, or by the record having been created at zero. The
+   * covered it in full, by an external payment the counter has marked paid,
+   * or by the record having been created at zero. The
    * server's preview is deliberately NOT preferred here even though the
    * display above prefers it — the preview arrives up to 400ms after the
    * items change, and completing a record off a figure that is still in
@@ -3204,7 +3234,7 @@ export default function BusinessOrders() {
    * preview delays the completion by a render, which is the harmless way to
    * be wrong.
    */
-  const amountDue = Math.max(0, finalBill - walletPaid);
+  const amountDue = Math.max(0, finalBill - walletPaid - externalCollected);
 
   /*
    * The bill with NO membership discount on it, net of what has already been
@@ -3288,6 +3318,13 @@ export default function BusinessOrders() {
      The cost of closing it is a dead end, so the reset is widened to match:
      see `canResetRecord` below. Locking without an exit would be worse than
      the gap it fixes.
+
+     Two controls are deliberately OUTSIDE this lock: the order status and the
+     delivery tracking note. Money decides the bill is done; it does not
+     decide the order is. A prepaid delivery still has to be marked in
+     transit and delivered, and the courier link is written while it travels —
+     neither can be frozen the moment the money lands. Only `recordLocked`
+     (completed / cancelled) takes those away.
   */
 
   const recordFixed = recordLocked || billSettled;
@@ -3299,12 +3336,14 @@ export default function BusinessOrders() {
    * cancelled status, money out of a wallet, or a discount that covered the
    * bill — so this no longer insists that money actually moved.
    *
-   * It used to. That was correct while the status dropdown stayed live on a
-   * settled-but-unsaved bill, because the owner could always drag it back by
-   * hand. Locking the dropdown (see the control above) removed that escape,
-   * and leaving the reset gated on `walletPaid > 0` would have stranded a
-   * discount-covered bill: locked, un-re-statusable, and un-resettable. A
-   * bill the member's own credit paid in full is the MOST fixed record on
+   * It used to. That was correct while the only route out of a settled bill
+   * was dragging the status dropdown back by hand. The reset is the escape
+   * for everything the lock still closes — the items, the price, the
+   * schedule — and for money that actually moved, which a status change
+   * alone cannot undo. Leaving it gated on `walletPaid > 0` would strand a
+   * discount-covered bill: fixed, and with no button that reverses the
+   * completion. A bill the member's own credit paid in full is the MOST
+   * fixed record on
    * the screen, so making it the one with no way out was exactly backwards.
    *
    * The role set matches staff assignment and the server's own check: the
@@ -3335,59 +3374,46 @@ export default function BusinessOrders() {
     resetVoidsInvoice || generalWalletPaid > 0 || membershipWalletPaid > 0;
 
   // ============================================================
-  // AUTO-COMPLETE A FULLY-PAID BILL
+  // SUGGEST COMPLETION FOR A FULLY-PAID BILL
   // ============================================================
 
   /*
-   * A bill with nothing left on it is finished, whatever the counter has
-   * remembered about the status field.
+   * A settled, fully-paid bill is the natural moment to finish the record —
+   * but this only OFFERS that; it never does it.
    *
-   * The status stays a DRAFT, saved with everything else the owner has been
-   * editing. Deliberately NOT fired off the back of a wallet draw: completing
-   * an order issues an invoice, deducts stock, awards loyalty points, grows
-   * lifetime spend and can pay a referral, and all of it is irreversible.
-   * Burying that inside one "Pay" press would make the most consequential
-   * things this screen does happen without being asked for — and the copy on
-   * that button promises the opposite, that the bill is settled and the record
-   * is untouched. The owner sees the status change and confirms it, which is
-   * the one thing that makes an irreversible effect defensible here.
+   * Completing an order issues an invoice, deducts stock, awards loyalty
+   * points, grows lifetime spend and can pay a referral, and all of it is
+   * irreversible. Firing that off the back of a payment would make the most
+   * consequential things this screen does happen without being asked for.
+   * So there is no automatic write at all: a settled bill raises a hint
+   * (`completionSuggested`) and the owner presses "Mark completed" or moves
+   * the status by hand. Money and status are independent, in both
+   * directions — an order can be completed while it still owes money, and a
+   * paid order can sit in `preparing` / `in_transit` while it travels.
    *
    * The gates, each for a reason:
    *
-   *   items           an empty draft totals zero. Completing it would issue an
-   *                   invoice for nothing and close a record with no work in
-   *                   it, and "nothing owing" is not the same claim as
-   *                   "finished".
+   *   items           an empty draft totals zero. Offering to complete it
+   *                   would point at a record with no work in it, and
+   *                   "nothing owing" is not the same claim as "finished".
    *   paid            the payment has to be RECORDED, not merely absent.
    *                   A bill reads zero either because money was taken — a
-   *                   wallet draw, a discount that covered it, or the save
-   *                   path deriving `paid` when nothing is owing — or
-   *                   because no price was ever put on the record. The
-   *                   booking route used to store a service with no `qty`
-   *                   and no `unitPrice`, so a ₹499 appointment opened as
-   *                   a ₹0 bill and completed itself — invoice, stock and
-   *                   the loyalty award included — the moment the owner
-   *                   looked at it, with nobody having taken a penny.
-   *                   "Nothing owing" now means settled, not merely empty.
-   *   not cancelled   leaving a cancelled record is not a completion, and the
-   *                   server will not walk one back into completed anyway.
-   *   not completed   the flip is idempotent, but not re-asserting it keeps
-   *                   the effect off records it has already done its work on.
+   *                   wallet draw, a discount that covered it, an external
+   *                   payment marked paid, or the save path deriving `paid`
+   *                   when nothing is owing — or because no price was ever
+   *                   put on the record. The booking route used to store a
+   *                   service with no `qty` and no `unitPrice`, so a ₹499
+   *                   appointment opened as a ₹0 bill and completed itself —
+   *                   invoice, stock and the loyalty award included — the
+   *                   moment the owner looked at it, with nobody having taken
+   *                   a penny. "Nothing owing" now means settled, not merely
+   *                   empty.
+   *   not cancelled   leaving a cancelled record is not a completion.
+   *   not completed   the hint is pointless once it has been acted on.
    *
-   * Bookings complete on payment like orders do. This used to exclude them,
-   * on the reasoning that a ₹0 appointment is an appointment for the future
-   * and completing it fires stock and loyalty against work that has not
-   * happened. That was right about the risk and wrong about the rule the
-   * counter actually works to: a booking is paid when it is booked, and a
-   * paid booking that stays open is a booking the till thinks is still owed.
-   * The record being settled is what the owner wants to see — and the `paid`
-   * gate above is what makes "settled" the counter's own claim rather than
-   * something it inferred from a subtotal that happened to compute to zero.
-   *
-   * What that costs is stated rather than hidden — stock comes off the shelf
-   * and the invoice is issued when the payment lands, not when the service
-   * does. For a booking that sells no stock that costs nothing; for one that
-   * bundles products, the reset below is the way back.
+   * The `paid` gate is what makes "settled" the counter's own claim rather
+   * than something inferred from a subtotal that happened to compute to
+   * zero.
    */
   const draftStatusKey = String(draftStatus || "").toLowerCase();
 
@@ -3395,7 +3421,7 @@ export default function BusinessOrders() {
     draftPaymentStatus || "",
   ).toLowerCase();
 
-  const autoCompleteEligible = Boolean(
+  const completionEligible = Boolean(
     billSettled &&
     draftPaymentStatusKey === "paid" &&
     draftStatusKey !== "cancelled" &&
@@ -3403,174 +3429,78 @@ export default function BusinessOrders() {
   );
 
   /*
-   * One-way latch, per record.
-   *
-   * Without it the owner cannot leave the status on anything else: setting it
-   * back to "confirmed" re-arms `autoCompleteEligible` on the next render and
-   * the effect puts it straight back to completed, so the select becomes
-   * impossible to use for as long as the bill reads zero. Latching makes the
-   * automatic completion happen once, on the transition, and hands the status
-   * back to the owner afterwards — including when they deliberately take the
-   * record back out of completed.
-   *
-   * Cleared when the record changes, so the next one gets its own decision,
-   * and cleared again once the bill owes something, so a reopened bill can be
-   * completed a second time rather than stranding the record on a stale
-   * decision.
+   * The hint that draws the header's "Mark completed" action. It is a
+   * suggestion only: the write happens when the owner presses the button, or
+   * moves the status by hand. A record that still owes money is not
+   * `recordFixed` either, so its status dropdown stays live and it can be
+   * completed while unpaid — the two states are independent in both
+   * directions.
    */
-  const autoCompletedFor = useRef(null);
+  const completionSuggested =
+    completionEligible &&
+    Boolean(selectedOrder) &&
+    draftsSeededFor === String(selectedOrder.id);
 
   /*
-   * A completion being written, as opposed to decided.
-   *
-   * Separate from the latch because they answer different questions: the
-   * latch says "this record has had its one automatic completion", this says
-   * "there is a request in the air". The latch must survive the request
-   * succeeding, this must not survive it — and conflating them is how a
-   * record ends up able to complete itself twice, or not at all.
+   * True while an explicit completion request is in flight, so the action can
+   * show a spinner and a double-press cannot fire two writes.
    */
   const [autoCompleting, setAutoCompleting] = useState(false);
 
-  useEffect(() => {
-    if (!selectedOrder) {
-      autoCompletedFor.current = null;
-
-      return;
-    }
+  const completeRecord = async () => {
+    if (!selectedOrder || autoCompleting) return;
 
     const orderId = String(selectedOrder.id);
 
-    /*
-     * The drafts on screen are still the last record's until the re-seed has
-     * published this one. Acting before that would complete record B because
-     * record A was settled — and the latch would then hold B as "already
-     * decided", so the wrong status would stick with no way to correct it.
-     * Waiting a render is free; being wrong here is not.
-     */
-    if (draftsSeededFor !== orderId) {
-      return;
-    }
+    setAutoCompleting(true);
 
-    if (autoCompletedFor.current === orderId) {
-      return;
-    }
+    try {
+      const token = localStorage.getItem("indocia-token");
 
-    /*
-     * One request at a time. `selectedOrder` is replaced by the response, which
-     * re-runs this effect with the latch already set, so the guard is belt to
-     * that latch's braces — but a slow response landing after the owner has
-     * reset the record would otherwise write `completed` over their `pending`.
-     */
-    if (autoCompleting) {
-      return;
-    }
+      const res = await fetch(`/api/business/orders/${orderId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        /*
+         * Status only. Completion and payment are independent, so the payment
+         * status is left exactly as the owner recorded it — this action never
+         * claims money changed hands.
+         */
+        body: JSON.stringify({ status: "completed" }),
+      });
 
-    if (!autoCompleteEligible) {
-      if (amountDue > 0) {
-        autoCompletedFor.current = null;
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to complete the record");
       }
 
-      return;
-    }
-
-    autoCompletedFor.current = orderId;
-
-    setDraftStatus("completed");
-
-    /*
-     * COMMIT IT, rather than leaving it staged on a Save button.
-     *
-     * The completion used to be a draft edit, which made it the one thing on a
-     * fully-locked record still waiting for a press. That is wrong in a way the
-     * rest of the lock is not: everything else on the screen is locked
-     * BECAUSE the money is gone, and this was asking the owner to go and
-     * confirm that a consequence they had already caused. Left staged, any
-     * interruption stranded the record — money taken, bill reading zero,
-     * status still `pending`, and no invoice, because the invoice is issued by
-     * the completion. Observed: a ₹149 membership draw on a settled bill that
-     * sat pending indefinitely with a cancelled invoice, purely because nobody
-     * pressed Save.
-     *
-     * What this writes is not a figure the owner chose. It is the single
-     * transition that "nothing is owed" implies, it carries no items, prices,
-     * customer or payment fields — so it cannot re-price or re-point anything
-     * — and the server still refuses it unless the transition is legal and the
-     * caller is allowed to make it. The money-moving action stays exactly as
-     * gated as it was: the draw was already confirmed, once, before it moved
-     * anything.
-     */
-    const commitCompletion = async () => {
-      setAutoCompleting(true);
-
-      try {
-        const token = localStorage.getItem("indocia-token");
-
-        const res = await fetch(`/api/business/orders/${orderId}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            status: "completed",
-            /*
-             * The bill is settled by definition here — that is the only way
-             * into this effect — so "unpaid" alongside a completed status
-             * would be the contradiction the server cannot infer its way out
-             * of. Same rule as the manual save, same reason.
-             */
-            paymentStatus: "paid",
-          }),
-        });
-
-        const data = await res.json();
-
-        if (!res.ok) {
-          throw new Error(data.error || "Failed to complete the record");
-        }
-
-        /*
-         * The response is the record as completed, so `recordLocked` goes true
-         * with it and every control locks in the same render the invoice
-         * appears. Reconciling to it — rather than to the local status — is
-         * what makes the server's view the one on screen.
-         */
-        if (data.order) {
-          setOrders((prev) =>
-            prev.map((order) =>
-              order.id === data.order.id ? data.order : order,
-            ),
-          );
-
-          setSelectedOrder(data.order);
-        }
-
-        toast.success("Bill settled — record marked completed");
-      } catch (error) {
-        /*
-         * The draft is already staged as completed and the Save button is
-         * still there, because `recordLocked` never became true. So this
-         * degrades to exactly the manual flow it replaced rather than to a
-         * record stuck half-changed with no way forward — and the latch stays
-         * set so a failure cannot become a retry loop against the server.
-         */
-        toast.error(
-          error.message ||
-            "Could not mark the record completed — save it to retry",
+      /*
+       * The response is the record as completed, so `recordLocked` goes true
+       * with it and every control locks in the same render the invoice
+       * appears. Reconciling to it — rather than to the local status — is
+       * what makes the server's view the one on screen.
+       */
+      if (data.order) {
+        setOrders((prev) =>
+          prev.map((order) =>
+            order.id === data.order.id ? data.order : order,
+          ),
         );
-      } finally {
-        setAutoCompleting(false);
-      }
-    };
 
-    commitCompletion();
-  }, [
-    selectedOrder,
-    draftsSeededFor,
-    autoCompleteEligible,
-    autoCompleting,
-    amountDue,
-  ]);
+        setSelectedOrder(data.order);
+        setDraftStatus(data.order.status || "completed");
+      }
+
+      toast.success("Record marked completed");
+    } catch (error) {
+      toast.error(error.message || "Could not mark the record completed");
+    } finally {
+      setAutoCompleting(false);
+    }
+  };
   // ============================================================
   // CALENDAR RECORDS
   // ============================================================
@@ -4147,16 +4077,20 @@ export default function BusinessOrders() {
      *
      * Unlike the balance pots, nothing moves server-side: the type and
      * amount are plain record fields and the press writes them together
-     * with the payment being marked PAID. The record is completed in the
-     * same press — the automatic outcome a fully-covering membership or
-     * wallet draw produces — rather than left on the manual status select
-     * to finish.
+     * with the payment being marked PAID.
      *
-     * `payNeedsSave` first. The completion refuses to ride along with a
-     * membership → external switch (the consent change and the transition
-     * are not combinable), so when the method or the customer link has not
-     * landed on the record yet, the press saves it once and completes it in
-     * a second request — exactly the ordering the balance pots already use.
+     * It deliberately does NOT touch the order status. Payment and
+     * completion are independent states: money can be collected on a bill
+     * that is still `preparing`, and an order can be completed while it
+     * still owes money. Completing is the owner's call through the status
+     * select or the "Mark completed" action — this press must not make it
+     * for them.
+     *
+     * `payNeedsSave` first. A membership → external switch still has to land
+     * on the record before the money is recorded against it, so when the
+     * method or the customer link has not been saved yet the press saves it
+     * once and marks it paid in a second request — the same ordering the
+     * balance pots already use.
      */
     const markExternalPaid = async () => {
       if (!selectedOrder || orderSaving) return;
@@ -4204,10 +4138,10 @@ export default function BusinessOrders() {
         const token = localStorage.getItem("indocia-token");
 
         /*
-         * Same shape as the automatic completion's commit: status and
-         * payment status travel together so the record never reads
-         * "completed but unpaid", with the type and received amount it was
-         * paid with written in the same request.
+         * Payment only: the type, the received amount and PAID status are
+         * written together, with the source they were collected under. The
+         * order status is left exactly where the owner put it — this press
+         * records money, it does not decide the record is finished.
          */
         const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
           method: "PATCH",
@@ -4216,7 +4150,6 @@ export default function BusinessOrders() {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            status: "completed",
             paymentStatus: "paid",
             paymentType: draftPaymentType,
             paymentAmount: amount,
@@ -4255,9 +4188,10 @@ export default function BusinessOrders() {
 
     /*
      * The press is offered when there is something to collect, and needs
-     * the full outstanding figure to be typed before it will complete.
-     * Read here (not in the handler) because the note under the button and
-     * the button's disabled state have to agree about the same number.
+     * the full outstanding figure to be typed before it will record the
+     * payment. Read here (not in the handler) because the note under the
+     * button and the button's disabled state have to agree about the same
+     * number.
      */
     const externalDue =
       chosenSource === "external" &&
@@ -4326,6 +4260,29 @@ export default function BusinessOrders() {
               </Button>
             )}
 
+            {/*
+              Completion is offered, never taken. When the bill owes nothing
+              and the payment is recorded, the owner gets this one action;
+              nothing on the page flips the status for them.
+            */}
+            {completionSuggested && !recordLocked && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={completeRecord}
+                disabled={autoCompleting}
+                className="h-8 shrink-0 bg-emerald-600 px-2.5 text-xs hover:bg-emerald-700"
+              >
+                {autoCompleting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+
+                <span className="hidden sm:inline">Mark completed</span>
+              </Button>
+            )}
+
             <Button
               type="button"
               size="sm"
@@ -4337,9 +4294,9 @@ export default function BusinessOrders() {
                * showing it green and clickable on a completed record invites
                * the belief that something is still waiting to be written.
                *
-               * Also hidden while the automatic completion is in flight: it
-               * is writing that same transition, and a Save pressed alongside
-               * it would race a request that is already correct.
+               * Also hidden while a completion is in flight: that request is
+               * writing the same transition, and a Save pressed alongside it
+               * would race a request that is already correct.
                */
               hidden={recordLocked || autoCompleting}
               disabled={orderSaving}
@@ -4797,60 +4754,48 @@ export default function BusinessOrders() {
                     value={draftStatus}
                     onChange={(e) => setDraftStatus(e.target.value)}
                     /*
-                     * Locked on ANY fixed record, not only a stored-terminal
-                     * one.
+                     * Locked only on a TERMINAL record — not merely on a
+                     * settled bill.
                      *
-                     * `recordLocked` reads the stored status, and that left a
-                     * window open in the middle of the flow the screen is
-                     * built around: a wallet draw commits the instant it is
-                     * pressed, the bill reads zero, the status completes
-                     * itself and everything else greys out — but nothing is
-                     * saved yet, so the stored status was still `pending` and
-                     * this dropdown was the one control on the page still
-                     * live. Which is not a window, it is a state: "completed
-                     * and locked" is what the owner is looking at, so the
-                     * status cannot be one of the editable parts of it.
+                     * `recordFixed` (money taken) locks the things that
+                     * describe what was sold: the items, the price, the
+                     * schedule, the customer. The STATUS is not one of those.
+                     * It is the workflow the counter works to — preparing,
+                     * in transit, delivered — and an order paid up front
+                     * still has to travel. Locking it here made a prepaid
+                     * order un-progressable, which is exactly the bug this
+                     * fixes: collecting the money no longer decides the
+                     * record is finished.
                      *
-                     * Locking on `recordLocked` was deliberate once — the
-                     * automatic completion has to be saveable. It still is:
-                     * the effect writes `draftStatus` directly, and the Save
-                     * button is gated on `recordLocked` alone, so the
-                     * automatic move can always be saved. What is lost is
-                     * hand-picking a different status on a settled bill,
-                     * which is what the reset is for.
+                     * So the dropdown stays live through `billSettled`, and
+                     * only `recordLocked` (completed / cancelled — already
+                     * invoiced, already settled) takes it away. On a settled
+                     * bill the owner moves the status by hand and Saves; the
+                     * header's "Mark completed" is the one-press shortcut for
+                     * when the order really is done.
                      */
-                    disabled={recordFixed}
-                    className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs capitalize outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={recordLocked}
+                    className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {ALLOWED_STATUSES.map((status) => (
+                    {orderStatusesForMode(o.mode).map((status) => (
                       <option key={status} value={status}>
-                        {status}
+                        {getOrderStatusLabel(status)}
                       </option>
                     ))}
                   </select>
 
                   {/*
-                    A bill with nothing owing on it marks itself completed —
-                    but only once the payment is RECORDED, so the note now
-                    says which of the two states this record is in. Telling
-                    an owner "it marks itself completed" over a bill the
-                    effect will not touch (nothing has been paid yet) is
-                    how an automatic behaviour reads as the app having
-                    done something on its own.
-
-                    It used to end "Setting it back is fine", which was true
-                    while this dropdown was still live on an unsaved settled
-                    bill — and it sat directly above a panel saying the record
-                    was fixed. Two adjacent notes giving opposite instructions
-                    about the same control. Now that the dropdown locks with
-                    everything else, the reset below is the way back, and this
-                    only has to explain what is about to happen and why.
+                    A bill with nothing owing is `recordFixed`, but the
+                    status stays live, so the note explains the record's
+                    state and points at the two ways forward: move the status
+                    by hand, or press "Mark completed" for the one-press
+                    shortcut. Payment and completion are independent.
                   */}
                   {billSettled && !recordLocked && (
                     <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
                       {draftPaymentStatusKey === "paid"
-                        ? "Nothing left to pay on this bill, so it marks itself completed."
-                        : "Nothing left to pay on this bill. Record the payment — Save does it when nothing is owing — and it marks itself completed."}
+                        ? "Paid in full. Move the status as the order progresses, or press \"Mark completed\" when it is done — completion does not follow the payment on its own."
+                        : "Nothing left to pay on this bill. Record the payment if it was taken, then set the status — the two are independent."}
                     </p>
                   )}
 
@@ -4892,6 +4837,39 @@ export default function BusinessOrders() {
                     </div>
                   )}
                 </div>
+
+                {/*
+                  Delivery tracking. A courier link (or any note) the
+                  business writes for the customer — shown on the customer's
+                  order page, where a tappable link is the difference between
+                  "track your parcel" and "copy this reference and hope".
+                  Only meaningful for a delivery, so it is offered only there.
+                */}
+                {o.mode === "delivery" && (
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <Truck className="h-3.5 w-3.5" />
+                      Delivery tracking note
+                    </div>
+
+                    <Input
+                      value={draftTrackingNote}
+                      onChange={(e) => setDraftTrackingNote(e.target.value)}
+                      disabled={recordLocked}
+                      maxLength={500}
+                      placeholder="Courier tracking link or note (e.g. Speedpost: https://…)"
+                      className="mt-0.5 h-8 text-xs"
+                    />
+
+                    <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                      Visible to the customer on their order page. Paste the
+                      courier&apos;s tracking link so they can follow the
+                      delivery — it stays editable until the order is
+                      completed or cancelled, so it can be added once the
+                      parcel is on its way.
+                    </p>
+                  </div>
+                )}
 
                 <div>
                   <div className="text-[11px] text-muted-foreground">Type</div>
@@ -5360,7 +5338,8 @@ export default function BusinessOrders() {
                       <>
                         This bill is paid in full, so the items are fixed —
                         adding to it now would re-price a bill the money has
-                        already been taken for. The record closes itself.
+                        already been taken for. The order status stays yours to
+                        set as the order progresses.
                       </>
                     )}{" "}
                     {canResetRecord
@@ -5986,20 +5965,19 @@ export default function BusinessOrders() {
                             )}
 
                             {/*
-                              What this press does to the BILL and to the
-                              RECORD, which are not the same thing. A draw
-                              that covers everything settles the bill and
-                              then, separately and visibly, marks the record
-                              completed — the status control above has
-                              already moved. Completion issues the invoice
-                              and deducts stock, so it is the owner's save
-                              that does it, never this button.
+                              What this press does to the BILL, which is not
+                              the same as what it does to the ORDER. A draw
+                              that covers everything settles the bill — the
+                              server derives `paid` — but it does NOT complete
+                              the record. Completion issues the invoice and
+                              deducts stock, and that stays the owner's own
+                              action, never a side effect of taking money.
                             */}
                             {method.canPay && (
                               <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                                 Pays {inr(amountDue)} of this bill —{" "}
                                 {method.willPay >= amountDue
-                                  ? "which is all of it, so the record is marked completed"
+                                  ? "which is all of it, so the bill is fully paid"
                                   : `leaving ${inr(amountDue - method.willPay)} to pay`}
                                 . Save to apply.
                               </p>
@@ -6240,9 +6218,9 @@ export default function BusinessOrders() {
                           Method and amount are plain record fields — no
                           money moves server-side. The "Mark as paid"
                           press is this pot's settle: it writes the
-                          payment as paid AND completes the record, the
-                          same automatic outcome a fully-covering
-                          membership or wallet draw produces.
+                          payment as paid and records the amount. It does
+                          NOT complete the order — the status is a separate
+                          decision the owner makes by hand.
                       ------------------------------------------------ */}
                       {isChosen && method.value === "external" && (
                         <div className="mt-1.5 pl-5">
@@ -6321,7 +6299,7 @@ export default function BusinessOrders() {
                           {externalDue > 0 ? (
                             <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                               {Number(draftPaymentAmount) >= externalDue
-                                ? "Covers the full amount due — this marks the record paid and completed."
+                                ? "Covers the full amount due — this records the payment as paid. Set the order status separately as the order progresses."
                                 : Number(draftPaymentAmount) > 0
                                   ? "Enter the full amount due to mark this record paid."
                                   : "Enter the amount received, then mark the record paid."}
@@ -6417,11 +6395,12 @@ export default function BusinessOrders() {
                 It used to be a dropdown here — the owner's override on top
                 of the server's derivation. Every path now sets the status
                 itself: a fully-covering membership or wallet draw derives
-                `paid` server-side and completes the record, and the
-                Cash / UPI / Card "Mark as paid" press above writes `paid`
-                with the completion in one request. A manually chosen
-                status could disagree with all three, so the override is
-                gone.
+                `paid` server-side, and the Cash / UPI / Card "Mark as paid"
+                press above writes `paid` together with the amount. Neither
+                completes the record — completion is a separate, explicit
+                action — but a manually chosen payment status could still
+                disagree with the money the record actually holds, so the
+                override is gone.
               */}
 
               {/* -------------------------------------------------------
@@ -6552,6 +6531,23 @@ export default function BusinessOrders() {
             <X className="mr-1 h-3.5 w-3.5" />
             Back
           </Button>
+
+          {completionSuggested && !recordLocked && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={completeRecord}
+              disabled={autoCompleting}
+              className="h-8 flex-1 bg-emerald-600 text-xs hover:bg-emerald-700"
+            >
+              {autoCompleting ? (
+                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="mr-1 h-3.5 w-3.5" />
+              )}
+              Mark completed
+            </Button>
+          )}
 
           <Button
             type="button"

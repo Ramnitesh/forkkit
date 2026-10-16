@@ -6,12 +6,20 @@ import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getReadableTextColor } from "@/lib/utils";
+import { resolveStorefrontSettings } from "@/lib/storefront-settings";
 
 /* =========================================================
    PRODUCT
 ========================================================= */
 
-function ThaliProduct({ product, category, slug, accentColor, textColor }) {
+function ThaliProduct({
+  product,
+  category,
+  slug,
+  accentColor,
+  textColor,
+  showDiet,
+}) {
   /* The name opens the detail sheet; the link is kept as the deep-link path. */
   const { openProduct } = useStorefrontSession();
 
@@ -30,9 +38,11 @@ function ThaliProduct({ product, category, slug, accentColor, textColor }) {
       <div className="flex min-w-0 items-start gap-2">
         {/* DIET SYMBOL */}
 
-        <div className="shrink-0 pt-[2px]">
-          <DietSymbol diet={product?.diet || "veg"} />
-        </div>
+        {showDiet && (
+          <div className="shrink-0 pt-[2px]">
+            <DietSymbol diet={product?.diet || "veg"} />
+          </div>
+        )}
 
         {/* PRODUCT NAME */}
 
@@ -110,6 +120,7 @@ function ThaliCategory({
   primaryColor,
   accentColor,
   textColor,
+  showDiet,
 }) {
   const categoryProducts = category?.products || [];
 
@@ -189,6 +200,7 @@ function ThaliCategory({
             slug={slug}
             accentColor={accentColor}
             textColor={textColor}
+            showDiet={showDiet}
           />
         ))}
       </div>
@@ -202,6 +214,9 @@ function ThaliCategory({
 
 export default function ThaliMode({ data, slug }) {
   const t = data?.tenant || {};
+
+  /* Industry-level decision (see lib/storefront-settings.js). */
+  const showDiet = resolveStorefrontSettings(t).diet;
 
   /* =======================================================
      COLORS
@@ -633,6 +648,7 @@ export default function ThaliMode({ data, slug }) {
                       primaryColor={primaryColor}
                       accentColor={accentColor}
                       textColor={textColor}
+                      showDiet={showDiet}
                     />
                   ))}
                 </div>
@@ -654,6 +670,7 @@ export default function ThaliMode({ data, slug }) {
                       primaryColor={primaryColor}
                       accentColor={accentColor}
                       textColor={textColor}
+                      showDiet={showDiet}
                     />
                   ))}
                 </div>

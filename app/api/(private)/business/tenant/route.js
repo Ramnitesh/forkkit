@@ -6,6 +6,9 @@ import { checkSlug } from "@/api/_lib/slug";
 import { getTenantById } from "@/api/_lib/tenant";
 import { ALLOWED_TEMPLATES } from "@/lib/templates";
 import { isKnownIndustry } from "@/lib/industry-setup";
+import { normalizeStorefrontSettings } from "@/lib/storefront-settings";
+import { normalizePaymentSettings } from "@/lib/payment-settings";
+import { normalizeReturnSettings } from "@/lib/return-settings";
 
 /** PUT /api/business/tenant — update the business's storefront settings. */
 export async function PUT(request) {
@@ -56,6 +59,33 @@ export async function PUT(request) {
     }
   }
 
+  /*
+   * Storefront display overrides are clamped to the known booleans so a
+   * bad client cannot widen what the storefront shows. Absent fields fall
+   * back to the per-industry default at read time.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "storefrontSettings")) {
+    body.storefrontSettings = normalizeStorefrontSettings(
+      body.storefrontSettings,
+    );
+  }
+
+  /*
+   * Checkout payment preferences are clamped the same way — a bad client
+   * cannot switch on a payment rail the resolver would then refuse.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "paymentSettings")) {
+    body.paymentSettings = normalizePaymentSettings(body.paymentSettings);
+  }
+
+  /*
+   * Return policy is clamped the same way — enabled, a bounded window and a
+   * trimmed policy string.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "returnSettings")) {
+    body.returnSettings = normalizeReturnSettings(body.returnSettings);
+  }
+
   const updateBody = {
     ...body,
   };
@@ -92,6 +122,9 @@ export async function PUT(request) {
 
     "template",
     "industry",
+    "storefrontSettings",
+    "paymentSettings",
+    "returnSettings",
   ];
 
   const { set, values } = buildUpdate(updateBody, allowed);

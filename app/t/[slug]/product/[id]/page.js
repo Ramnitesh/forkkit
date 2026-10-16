@@ -15,6 +15,8 @@ import { useCart } from "@/lib/cart-store";
 import { toast } from "sonner";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { getReadableTextColor, getReadableColor } from "@/lib/utils";
+import { badgeList } from "@/lib/badges";
+import { resolveStorefrontSettings } from "@/lib/storefront-settings";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -232,8 +234,20 @@ export default function ProductDetail() {
 
   const diet = p?.diet || "veg";
 
+  /*
+   * Diet/gender markers are an industry-level decision (see
+   * lib/storefront-settings.js), not a hard-coded template check.
+   */
+  const display = resolveStorefrontSettings(data?.tenant || {});
+
+  const rawDiet = String(p?.diet || "").toLowerCase();
+
+  const genderLabel =
+    rawDiet === "men" ? "Men" : rawDiet === "women" ? "Women" : "Unisex";
+
   /* =========================================================
      ADD TO CART
+  ========================================================= */
   ========================================================= */
 
   const addToCart = () => {
@@ -340,9 +354,15 @@ export default function ProductDetail() {
                   VEG / NON VEG
               ================================================= */}
 
-              {diet !== "all" && data?.tenant?.template !== "salon" && (
+              {display.diet && diet !== "all" && (
                 <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-1 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
                   <DietSymbol diet={diet} />
+                </div>
+              )}
+
+              {display.gender && (
+                <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-700 shadow-sm backdrop-blur">
+                  {genderLabel}
                 </div>
               )}
             </motion.div>
@@ -401,9 +421,9 @@ export default function ProductDetail() {
                 BADGES
             ================================================= */}
 
-            {p.badges?.length > 0 && (
+            {badgeList(p.badges).length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2">
-                {p.badges.map((badge) => (
+                {badgeList(p.badges).map((badge) => (
                   <Badge
                     key={badge}
                     style={{

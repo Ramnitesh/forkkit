@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
 import { planIncludesBookings } from "@/lib/record-access";
+import { badgeList } from "@/lib/badges";
 import { getTenantUrl } from "@/lib/navigation";
 import { formatInr } from "../../common/format-currency";
 
@@ -169,7 +170,7 @@ export function fallbackColor(t) {
   return t?.primaryColor || "#ea580c";
 }
 
-export function SectionHeading({ eyebrow, title, action, actionHref, id }) {
+export function SectionHeading({ eyebrow, title, action, actionHref, onAction, id }) {
   return (
     <div id={id} className="mb-6 flex flex-wrap items-end justify-between gap-3 scroll-mt-24">
       <div>
@@ -192,7 +193,12 @@ export function SectionHeading({ eyebrow, title, action, actionHref, id }) {
             </a>
           </Button>
         ) : (
-          <Button variant="outline" size="sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onAction}
+          >
             {action}
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -264,6 +270,7 @@ export function ProductCard({
 }) {
   const price = p.discountPrice || p.price;
   const hasDiscount = p.discountPrice && p.price && p.discountPrice < p.price;
+  const badges = badgeList(p.badges);
 
   /*
    * Stock is only meaningful when the business tracks it (retail). A null /
@@ -312,9 +319,9 @@ export function ProductCard({
           </span>
         )}
 
-        {p.badges && (
+        {badges.length > 0 && (
           <span className="absolute left-3 top-3 rounded-full bg-black/75 px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-white">
-            {p.badges}
+            {badges.join(" · ")}
           </span>
         )}
 

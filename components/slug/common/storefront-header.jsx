@@ -7,17 +7,20 @@ import Link from "next/link";
 import { CalendarDays, Heart, ShoppingBag, Store } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
-import { useWishlist } from "@/lib/wishlist-store";
+import { useWishlistStore } from "@/lib/wishlist-store";
+import { getDefaultAddress, shortAddress } from "@/lib/addresses";
 import { formatTimeShort, getDayShifts, isOpenAroundTheClock } from "@/lib/business-hours";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import {
   isAlwaysOpenTemplate,
   supportsBookings,
+  supportsDelivery,
 } from "@/lib/business-capabilities";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 import StorefrontAccountButton from "./storefront-account-button";
+import { useStorefrontSession } from "./storefront-session-provider";
 
 /**
  * The storefront header, on every breakpoint.
@@ -48,7 +51,22 @@ export default function StorefrontHeader({
 
   const { items } = useCart();
 
-  const wishlistCount = useWishlist((state) => state.ids.length);
+  const { ids: wishlistIds } = useWishlistStore(slug);
+
+  const wishlistCount = wishlistIds.length;
+
+  /*
+   * The signed-in customer's default address, shown under the store name on
+   * delivery storefronts so a returning shopper can see where their last order
+   * is going before they open the cart. Read from the shared session (which the
+   * layout already hydrates) rather than a separate fetch.
+   */
+  const { session } = useStorefrontSession();
+
+  const defaultAddress = getDefaultAddress(session?.customer?.addresses);
+
+  const showDeliveryAddress =
+    Boolean(defaultAddress) && supportsDelivery(template);
 
   const totalItems = items.reduce(
     (sum, item) => sum + Number(item.qty || 0),
@@ -175,14 +193,26 @@ export default function StorefrontHeader({
               {name}
             </span>
 
-            {todayHours && !hideHours && (
+            {showDeliveryAddress ? (
               <span
                 className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${
                   onLight ? "text-neutral-500" : "text-white/80"
                 }`}
+                title={defaultAddress.line}
               >
-                {todayHours}
+                Deliver to {shortAddress(defaultAddress.line, 28)}
               </span>
+            ) : (
+              todayHours &&
+              !hideHours && (
+                <span
+                  className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${
+                    onLight ? "text-neutral-500" : "text-white/80"
+                  }`}
+                >
+                  {todayHours}
+                </span>
+              )
             )}
           </span>
         </Link>

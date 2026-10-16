@@ -30,7 +30,10 @@ export async function getTenantById(db, tenantId) {
         "seoDesc",
         template,
         industry,
-        "industrySetup"
+        "industrySetup",
+        "storefrontSettings",
+        "paymentSettings",
+        "returnSettings"
       FROM tenants
       WHERE id = $1
       LIMIT 1
@@ -84,6 +87,9 @@ export async function getPublicTenantBySlug(db, slug) {
       t.template,
       t.industry,
       t."industrySetup",
+      t."storefrontSettings",
+      t."paymentSettings",
+      t."returnSettings",
       t.status,
       t."suspensionReason",
 

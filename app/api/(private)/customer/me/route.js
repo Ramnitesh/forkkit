@@ -1,7 +1,8 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 
-import { json, err, jsonValue, buildUpdate } from "@/api/_lib/helpers";
+import { json, err, buildUpdate } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
+import { normalizeAddresses } from "@/lib/addresses";
 
 /**
  * GET /api/customer/me
@@ -54,7 +55,7 @@ export async function GET(request) {
         walletBalance: Number(profile.walletBalance || 0),
         points: Number(profile.points || 0),
         lifetimeSpend: Number(profile.lifetimeSpend || 0),
-        addresses: profile.addresses || [],
+        addresses: normalizeAddresses(profile.addresses),
       },
     });
   } catch (e) {
@@ -79,6 +80,16 @@ export async function PATCH(request) {
     const db = getDb();
 
     const body = await request.json();
+
+    /*
+     * Sanitize before it reaches `buildUpdate`: the column is JSONB but an
+     * untyped array would happily accept arbitrary depth and length from any
+     * holder of a customer token, and the shape has to stay canonical for the
+     * account screen and the checkout prefill that read it back.
+     */
+    if (Object.prototype.hasOwnProperty.call(body, "addresses")) {
+      body.addresses = normalizeAddresses(body.addresses);
+    }
 
     const { set, values } = buildUpdate(body, ["name", "email", "addresses"]);
 
@@ -113,7 +124,7 @@ export async function PATCH(request) {
         walletBalance: Number(profile.walletBalance || 0),
         points: Number(profile.points || 0),
         lifetimeSpend: Number(profile.lifetimeSpend || 0),
-        addresses: profile.addresses || [],
+        addresses: normalizeAddresses(profile.addresses),
       },
     });
   } catch (e) {

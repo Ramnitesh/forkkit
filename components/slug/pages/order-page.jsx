@@ -18,8 +18,10 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
+import { normalizeProductType } from "@/lib/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { badgeList } from "@/lib/badges";
+import { resolveStorefrontSettings } from "@/lib/storefront-settings";
 
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -68,7 +70,16 @@ export default function OrderPage({
   updateQty,
 }) {
   const t = data?.tenant || {};
-  const isSalon = isServiceTemplate(t.template);
+
+  /*
+   * Whether to show Veg/Non-Veg or Men/Women is an industry-level
+   * decision, not a hard-coded template check. See
+   * lib/storefront-settings.js.
+   */
+  const display = resolveStorefrontSettings(t);
+
+  const typeMode = display.gender ? "gender" : display.diet ? "diet" : null;
+
   const categories = data?.categories || [];
   const products = data?.products || [];
 
@@ -132,7 +143,7 @@ export default function OrderPage({
     const productType = normalizeProductType(product.diet, t.template);
 
     if (
-      isSalon &&
+      typeMode === "gender" &&
       ["men", "women"].includes(dietFilter) &&
       productType !== dietFilter &&
       productType !== "unisex"
@@ -141,7 +152,7 @@ export default function OrderPage({
     }
 
     if (
-      !isSalon &&
+      typeMode === "diet" &&
       ["veg", "nonveg"].includes(dietFilter) &&
       productType !== dietFilter
     ) {
@@ -262,6 +273,7 @@ export default function OrderPage({
               </p>
             )}
           </div>
+          {typeMode && (
           <div className="ml-auto shrink-0">
             <div
               className="
@@ -295,7 +307,8 @@ export default function OrderPage({
                   left:
                     dietFilter === "all"
                       ? "4px"
-                      : dietFilter === (isSalon ? "men" : "veg")
+                      : dietFilter ===
+                          (typeMode === "gender" ? "men" : "veg")
                         ? "41px"
                         : "80px",
                 }}
@@ -326,7 +339,7 @@ export default function OrderPage({
                 All
               </button>
 
-              {isSalon ? (
+              {typeMode === "gender" ? (
                 <>
                   <button
                     type="button"
@@ -365,6 +378,7 @@ export default function OrderPage({
               )}
             </div>
           </div>
+          )}
         </div>
       </section>
 
@@ -777,17 +791,20 @@ export default function OrderPage({
 
                                   {/* DIET */}
 
-                                  <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
-                                    <DietSymbol diet={product.diet || "veg"} />
-                                  </div>
+                                  {typeMode === "diet" && (
+                                    <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
+                                      <DietSymbol
+                                        diet={product.diet || "veg"}
+                                      />
+                                    </div>
+                                  )}
 
                                   {/* BADGE */}
 
-                                  {product.badges &&
-                                    product.badges !== "" &&
+                                  {badgeList(product.badges).length > 0 &&
                                     product.available && (
                                       <span className="absolute bottom-1 left-1 rounded-full bg-amber-500 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-white shadow-sm">
-                                        {product.badges}
+                                        {badgeList(product.badges).join(" · ")}
                                       </span>
                                     )}
                                 </div>

@@ -12,6 +12,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
+import { normalizeBadges } from "@/lib/badges";
+import {
+  syncVariantsFromCategory,
+  syncAddonsFromCategory,
+} from "@/lib/product-sync";
+
 import {
   Dialog,
   DialogContent,
@@ -572,33 +578,34 @@ function ProductsInner() {
      CATEGORY TEMPLATE
   ========================================================= */
 
-  const applyCategoryTemplate = (categoryId, allCats) => {
+  const applyCategoryTemplate = (categoryId, allCats, existing = null) => {
     const cat = (allCats || cats).find((c) => c.id === categoryId);
 
     if (!cat) {
       return {
-        variants: [],
-        addons: [],
+        variants: existing?.variants || [],
+
+        addons: existing?.addons || [],
+
         allowCakeMessage: false,
       };
     }
 
+    /*
+     * Variants/addons are defined by the category. Rebuild them from the
+     * category's current definitions, carrying over the product's own
+     * price deltas/prices by label/name. New options appear, deleted
+     * options drop away — historical orders keep their own snapshot.
+     */
     return {
-      variants: (cat.customVariants || []).map((v) => ({
-        id: v.id || crypto.randomUUID(),
+      variants: syncVariantsFromCategory(
+        existing?.variants,
+        cat.customVariants,
+      ).map((v) => ({ ...v, id: crypto.randomUUID() })),
 
-        name: v.name,
-
-        options: JSON.parse(JSON.stringify(v.options || [])),
-      })),
-
-      addons: (cat.customAddons || []).map((a) => ({
-        id: a.id || crypto.randomUUID(),
-
-        name: a.name,
-
-        price: a.price || 0,
-      })),
+      addons: syncAddonsFromCategory(existing?.addons, cat.customAddons).map(
+        (a) => ({ ...a, id: crypto.randomUUID() }),
+      ),
 
       allowCakeMessage: !!cat.customFlags?.allowCakeMessage,
     };
@@ -699,7 +706,7 @@ function ProductsInner() {
 
       available: p.available !== false,
 
-      badges: (p.badges || []).join(","),
+      badges: normalizeBadges(p.badges).join(", "),
 
       /*
        * Keep database values as veg/nonveg
@@ -710,22 +717,14 @@ function ProductsInner() {
        */
       diet: p.diet || "veg",
 
-      variants: (p.variants || []).map((v) => ({
-        id: v.id || crypto.randomUUID(),
+      /*
+       * Reflect the category's current variants/addons, carrying over
+       * this product's price deltas and addon prices. A variant/option
+       * removed from the category can therefore never be re-saved.
+       */
+      ...applyCategoryTemplate(p.categoryId, cats, p),
 
-        name: v.name,
-
-        options: v.options || [],
-      })),
-
-      addons: (p.addons || []).map((a) => ({
-        id: a.id || crypto.randomUUID(),
-
-        name: a.name,
-
-        price: a.price,
-      })),
-
+      /* Per-product choice, seeded from the category at creation. */
       allowCakeMessage: !!p.allowCakeMessage,
 
       /* Blank means untracked; 0 is a real, meaningful count. */

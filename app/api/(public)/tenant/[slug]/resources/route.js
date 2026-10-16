@@ -44,6 +44,7 @@ export async function GET(request, { params }) {
     const { rows } = await db.query(
       `
         SELECT r.id, r.name, r.type, r.zone, r.capacity, r."stockQty", r.price, r.images,
+               r.description, r.amenities,
                (
                  SELECT COUNT(*)::int
                  FROM orders o

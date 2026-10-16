@@ -8,7 +8,8 @@ import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
+import { normalizeProductType } from "@/lib/product-types";
+import { resolveStorefrontSettings } from "@/lib/storefront-settings";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 /* =========================================================
@@ -41,7 +42,7 @@ const MENU_WHEEL_RESET_MS = 280;
 ========================================================= */
 
 function CategorySection({
-  isSalon,
+  typeMode,
   category,
   categoryIndex,
   slug,
@@ -159,7 +160,7 @@ function CategorySection({
               {/* PRODUCT HEADER */}
 
               <div className="flex min-w-0 items-start gap-[clamp(3px,0.4vw,6px)]">
-                {!isSalon && (
+                {typeMode === "diet" && (
                   <div className="pt-[1px]">
                     <DietSymbol diet={p?.diet || "veg"} />
                   </div>
@@ -431,7 +432,9 @@ export default function MenuMode({
 
   const products = Array.isArray(data?.products) ? data.products : [];
 
-  const isSalon = isServiceTemplate(t?.template);
+  const display = resolveStorefrontSettings(t);
+
+  const typeMode = display.gender ? "gender" : display.diet ? "diet" : null;
 
   /* =========================================================
      FILTER MENU
@@ -453,7 +456,7 @@ export default function MenuMode({
         return;
       }
 
-      if (isSalon) {
+      if (typeMode === "gender") {
         const serviceType = normalizeProductType(product.diet, t?.template);
 
         if (
@@ -463,7 +466,7 @@ export default function MenuMode({
         ) {
           return;
         }
-      } else {
+      } else if (typeMode === "diet") {
         const diet = normalizeProductType(product.diet, t?.template);
 
         if (["veg", "nonveg"].includes(dietFilter) && diet !== dietFilter) {
@@ -1105,7 +1108,7 @@ export default function MenuMode({
                           {page.left.map((category, categoryIndex) => (
                             <CategorySection
                               key={category.id}
-                              isSalon={isSalon}
+                              typeMode={typeMode}
                               category={category}
                               categoryIndex={categoryIndex}
                               slug={slug}
@@ -1130,7 +1133,7 @@ export default function MenuMode({
                           {page.right.map((category, categoryIndex) => (
                             <CategorySection
                               key={category.id}
-                              isSalon={isSalon}
+                              typeMode={typeMode}
                               category={category}
                               categoryIndex={categoryIndex}
                               slug={slug}
@@ -1325,7 +1328,7 @@ export default function MenuMode({
           DIET LEGEND
       ===================================================== */}
 
-      {!isSalon && (
+      {typeMode === "diet" && (
         <div
           className={[
             "mx-auto max-w-3xl",

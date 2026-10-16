@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { getOrderStatusLabel } from "@/lib/order-status";
 
 /**
  * Colour per order status, so the state of a record is readable at a glance
@@ -15,6 +16,8 @@ const STATUS_STYLES = {
   confirmed: "bg-sky-100 text-sky-800 border-sky-200 hover:bg-sky-100 dark:bg-sky-950 dark:text-sky-200 dark:border-sky-800",
   preparing: "bg-violet-100 text-violet-800 border-violet-200 hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-200 dark:border-violet-800",
   ready: "bg-teal-100 text-teal-800 border-teal-200 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-200 dark:border-teal-800",
+  in_transit: "bg-indigo-100 text-indigo-800 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-200 dark:border-indigo-800",
+  delivered: "bg-green-100 text-green-800 border-green-200 hover:bg-green-100 dark:bg-green-950 dark:text-green-200 dark:border-green-800",
   completed: "bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-200 dark:border-emerald-800",
   cancelled: "bg-red-100 text-red-800 border-red-200 hover:bg-red-100 line-through dark:bg-red-950 dark:text-red-200 dark:border-red-800",
 };
@@ -31,12 +34,11 @@ export default function OrderStatusBadge({ status, className }) {
     <Badge
       variant="outline"
       className={cn(
-        "capitalize",
         STATUS_STYLES[normalized] || FALLBACK_STYLE,
         className,
       )}
     >
-      {normalized}
+      {getOrderStatusLabel(normalized)}
     </Badge>
   );
 }

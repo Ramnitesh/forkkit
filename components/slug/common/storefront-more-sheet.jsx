@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { ChevronRight, LogOut, Pencil, UserRound } from "lucide-react";
+import { ChevronRight, Heart, LogOut, Pencil, UserRound } from "lucide-react";
 
 import {
   Sheet,
@@ -52,6 +52,14 @@ export default function StorefrontMoreSheet({
   const close = () => onOpenChange(false);
 
   const sections = getMenuSections(template);
+
+  /*
+   * The wishlist is a page of its own (ids only, resolved live against the
+   * catalogue), so it belongs in the menu as a plain link rather than an
+   * account section. Matches the header heart: retail only, because that is
+   * where the template surfaces it.
+   */
+  const isRetail = String(template || "").toLowerCase() === "retail";
 
   const itemClass =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-neutral-100";
@@ -212,6 +220,23 @@ export default function StorefrontMoreSheet({
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
             </>
+          )}
+
+          {isRetail && (
+            <Link
+              href={getTenantUrl(slug, "/wishlist")}
+              onClick={close}
+              className={`${itemClass} mt-1`}
+            >
+              <Heart
+                className="h-4 w-4 shrink-0"
+                style={{ color: getReadableTextColor(primary, "#ffffff") }}
+              />
+
+              <span className="flex-1">My wishlist</span>
+
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </Link>
           )}
 
           {customer && (

@@ -14,6 +14,7 @@ import {
   getStoredCustomer,
   storeCustomerSession,
 } from "@/lib/customer-session";
+import { mergeWishlistOnLogin } from "@/lib/wishlist-store";
 
 import ProductDetailSheet from "./product-detail-sheet";
 import SoftLoginSheet from "./soft-login-sheet";
@@ -83,6 +84,13 @@ export function StorefrontSessionProvider({ slug, children }) {
       const next = storeCustomerSession(slug, { accessToken, customer });
 
       setSession(next || { token: accessToken, customer });
+
+      /*
+       * Fold a guest wishlist into the account the moment a session is adopted,
+       * so items hearted before sign-in are not stranded in localStorage. The
+       * merge is a no-op when the customer is not signed in.
+       */
+      mergeWishlistOnLogin(slug).catch(() => {});
 
       return next || { token: accessToken, customer };
     },

@@ -86,6 +86,14 @@ export default function CustomerAccountPage() {
    */
   const [returnTab, setReturnTab] = useState("orders");
 
+  /*
+   * Which slice of the order history the Orders tab is showing. Lifted out
+   * of `OrdersTab` so the confirmation banner's "View all orders" can put
+   * the list on the All tab, where the order just placed is guaranteed to
+   * be — scrolling to a list that still says "recent" answered nothing.
+   */
+  const [ordersScope, setOrdersScope] = useState("recent");
+
   useEffect(() => {
     const stored = getStoredCustomer(slug);
 
@@ -247,11 +255,13 @@ export default function CustomerAccountPage() {
                 }}
                 onViewOrders={() => {
                   /*
-                   * The Orders list is already mounted underneath this. Nudging
-                   * it into view is what makes the banner worth having: it is
-                   * the one place a customer can see the order sitting in the
-                   * history the banner is announcing.
+                   * The Orders list is already mounted underneath this. Put
+                   * it on the All tab first — the customer asked for "all
+                   * orders", and an order old enough to fall outside Recent
+                   * would otherwise stay hidden — then nudge it into view.
                    */
+                  setOrdersScope("all");
+
                   document
                     .getElementById("account-orders-panel")
                     ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -276,7 +286,13 @@ export default function CustomerAccountPage() {
               and list — and all four are the panel the banner is pointing at.
             */}
             <div id="account-orders-panel" className="scroll-mt-20">
-              {tab === "orders" && <OrdersTab slug={slug} />}
+              {tab === "orders" && (
+                <OrdersTab
+                  slug={slug}
+                  scope={ordersScope}
+                  onScopeChange={setOrdersScope}
+                />
+              )}
             </div>
 
             {tab === "wallet" && (

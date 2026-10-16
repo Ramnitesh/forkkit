@@ -24,6 +24,7 @@ import {
   Wallet,
   Crown,
   Activity,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
@@ -36,6 +37,7 @@ import {
 } from "@/lib/outlet-context";
 import { isServiceTemplate } from "@/lib/product-types";
 import { canAccess } from "@/lib/permissions";
+import { resolveReturnSettings } from "@/lib/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 
 export default function BusinessLayout({ children }) {
@@ -355,6 +357,17 @@ export default function BusinessLayout({ children }) {
               {isServiceTemplate(tenant?.template) ? "Appointments" : "Orders"}
             </NavItem>
           )}
+          {/*
+            Returns appears only once the business has switched them on in
+            Settings, so the menu reflects what the storefront actually offers.
+            The page itself is reachable directly and can enable them too.
+          */}
+          {canAccess(permissions, "orders", "read") &&
+            resolveReturnSettings(tenant).enabled && (
+              <NavItem href="/business/returns" icon={RotateCcw}>
+                Returns
+              </NavItem>
+            )}
           {canAccess(permissions, "resources", "read") && hasModule("resources") && (
             <NavItem href="/business/resources" icon={Armchair}>
               Resources
@@ -375,7 +388,16 @@ export default function BusinessLayout({ children }) {
               Customers
             </NavItem>
           )}
-          {canAccess(permissions, "customers", "read") && hasModule("customers") && (
+          {/*
+            Activity is deliberately NOT behind hasModule("customers").
+            What the badge counts (logins, failed attempts, storefront
+            traffic) is what a business checks right after onboarding, and
+            navs that only appear once a paid module is switched on leave the
+            page unreachable for the businesses most likely to need it. The
+            page itself renders the unlock prompt when the module is off, so
+            the link is always safe to show.
+          */}
+          {canAccess(permissions, "customers", "read") && (
             <NavItem href="/business/activity" icon={Activity}>
               Activity
             </NavItem>

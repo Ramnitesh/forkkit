@@ -2,6 +2,10 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
+import {
+  syncVariantsFromCategory,
+  syncAddonsFromCategory,
+} from "@/lib/product-sync";
 
 /** PUT/DELETE /api/business/categories/:id */
 export async function PUT(request, { params }) {
@@ -90,9 +94,58 @@ export async function PUT(request, { params }) {
     [categoryId, user.tenantId],
   );
 
+  const category = rows[0];
+
+  /*
+   * Products inherit their variants and addons from the category. When
+   * those definitions change, rebuild the affected arrays on every
+   * product in the category so new options appear and deleted options
+   * disappear. Product-specific price deltas/prices are preserved by
+   * label/name. Only the definitions that actually changed are touched.
+   */
+  const variantsChanged = body.customVariants !== undefined;
+  const addonsChanged = body.customAddons !== undefined;
+
+  if (category && (variantsChanged || addonsChanged)) {
+    const { rows: products } = await db.query(
+      `
+        SELECT id, variants, addons
+        FROM products
+        WHERE "categoryId"=$1
+        AND "tenantId"=$2
+      `,
+      [categoryId, user.tenantId],
+    );
+
+    for (const product of products) {
+      const nextVariants = variantsChanged
+        ? syncVariantsFromCategory(product.variants, category.customVariants)
+        : product.variants;
+
+      const nextAddons = addonsChanged
+        ? syncAddonsFromCategory(product.addons, category.customAddons)
+        : product.addons;
+
+      await db.query(
+        `
+          UPDATE products
+          SET variants=$1::jsonb, addons=$2::jsonb
+          WHERE id=$3
+          AND "tenantId"=$4
+        `,
+        [
+          JSON.stringify(nextVariants || []),
+          JSON.stringify(nextAddons || []),
+          product.id,
+          user.tenantId,
+        ],
+      );
+    }
+  }
+
   return json({
     success: true,
-    category: rows[0],
+    category,
   });
 }
 

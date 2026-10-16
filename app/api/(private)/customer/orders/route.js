@@ -95,6 +95,7 @@ export async function GET(request) {
           "paymentType",
           "paymentStatus",
           "scheduledAt",
+          "trackingNote",
           "checkOut",
           nights,
           "createdAt",
