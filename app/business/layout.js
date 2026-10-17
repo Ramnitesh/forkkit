@@ -403,7 +403,7 @@ export default function BusinessLayout({ children }) {
             </NavItem>
           )}
           {/*
-            * The customer-facing modules (Wallet, Membership, Coupons) get
+            * The customer-facing modules (Wallet, Membership, Referral Rewards) get
             * sidebar entries of their own. They are also reachable from the
             * Feature page's Manage panel — that is where the activation that
             * unlocks them lives — but those pages hold live data a business
@@ -430,7 +430,7 @@ export default function BusinessLayout({ children }) {
           {canAccess(permissions, "coupons", "read") &&
             hasModule("coupons") && (
               <NavItem href="/business/coupons" icon={Gift}>
-                Coupons
+                Referral Rewards
               </NavItem>
             )}
           {canAccess(permissions, "invoices", "read") && hasModule("invoices") && (

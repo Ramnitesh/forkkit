@@ -9,6 +9,7 @@ import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { checkSlug, normalizeSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
+import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
@@ -43,6 +44,9 @@ export async function POST(request) {
     businessPhone,
     businessEmail,
     address,
+
+    // PARTNER REFERRAL (optional) — a code from a partner/agent link.
+    ref,
   } = body;
 
   if (
@@ -254,6 +258,36 @@ export async function POST(request) {
     console.error("Signup database error:", databaseError);
 
     return err(databaseError?.message || "Signup failed", 500);
+  }
+
+  /*
+   * Partner attribution. First-touch and immutable, and strictly
+   * best-effort: an unknown code or a self-referral must never undo a
+   * signup that has already been committed. The cookie carries
+   * `CODE~issuedAt` for the attribution window; the body's `ref` wins as
+   * the code, and its click time is only trusted when the cookie agrees.
+   */
+  const cookieRef = request.cookies?.get?.("indocia-ref")?.value || null;
+
+  const parsedCookie = parseReferralCookie(cookieRef);
+
+  const bodyRef = String(ref || "").trim();
+
+  const referralCode = bodyRef || parsedCookie.code || "";
+
+  const clickedAt =
+    !bodyRef || bodyRef.toUpperCase() === parsedCookie.code
+      ? parsedCookie.clickedAt
+      : null;
+
+  if (referralCode) {
+    await bindMerchantReferral({
+      tenantId,
+      ownerPhone: cleanOwnerPhone,
+      code: referralCode,
+      clickedAt,
+      channel: bodyRef ? "link" : "cookie",
+    });
   }
 
   logTrafficEvent({

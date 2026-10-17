@@ -72,7 +72,7 @@ const CONFIGURABLE = {
     Component: MembershipPanel,
   },
   coupons: {
-    label: "Coupon Rewards",
+    label: "Referral Rewards",
     Component: CouponPanel,
   },
 };

@@ -86,7 +86,7 @@ const ACCOUNT_TABS = [
   { key: "orders", label: "Orders", icon: Package },
   { key: "wallet", label: "Wallet", icon: Wallet },
   { key: "membership", label: "Membership", icon: Crown },
-  { key: "coupons", label: "Coupons", icon: Gift },
+  { key: "coupons", label: "Refer & Earn", icon: Gift },
   { key: "addresses", label: "Addresses", icon: MapPin },
   { key: PROFILE_TAB_KEY, label: "Profile", icon: UserRound },
 ];

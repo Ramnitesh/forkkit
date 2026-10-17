@@ -47,6 +47,29 @@ import {
   createFreeSubscription,
   changeTenantSubscription,
 } from "@/lib/subscription";
+import {
+  listPartnerAccounts,
+  registerPartner,
+  getPartnerAccountById,
+  approvePartnerAccount,
+  rejectPartnerAccount,
+  setPartnerAccountStatus,
+  getPartnerSettings,
+  updatePartnerSettings,
+} from "@/lib/partners";
+import {
+  listAllCommissions,
+  reverseCommissionsForPayment,
+  calculateCommissionsForPayment,
+} from "@/lib/partner-commission";
+import {
+  createPayoutBatch,
+  approvePayout,
+  markPayoutPaid,
+  rejectPayout,
+  listPayouts,
+  getPayoutCommissions,
+} from "@/lib/partner-payouts";
 
 /* =========================================================
    HELPERS
@@ -523,7 +546,10 @@ export async function GET(request) {
        * for free subscriptions). Future payment approvals and plan changes
        * write the row themselves, so this only ever runs for legacy rows.
        */
-      if (!byKey[STOREFRONT_PRO_KEY] && (await tenantHasStorefrontPro(tenantId))) {
+      if (
+        !byKey[STOREFRONT_PRO_KEY] &&
+        (await tenantHasStorefrontPro(tenantId))
+      ) {
         await setStorefrontProActivation(tenantId, {
           status: "active",
           amount: minPaidPrice || 0,
@@ -1102,6 +1128,97 @@ export async function GET(request) {
     }
 
     /* =====================================================
+       PARTNERS
+    ===================================================== */
+
+    if (action === "partners") {
+      const result = await listPartnerAccounts({
+        status: url.searchParams.get("status"),
+        accountType: url.searchParams.get("accountType"),
+        search: url.searchParams.get("search"),
+        limit: url.searchParams.get("limit"),
+        offset: url.searchParams.get("offset"),
+      });
+
+      return json(result);
+    }
+
+    if (action === "partner-overview") {
+      const db = getDb();
+
+      const [accountStats, commissionStats, payoutStats] = await Promise.all([
+        db.query(`
+          SELECT
+            COUNT(*)::integer AS total,
+            COUNT(*) FILTER (WHERE "accountType" = 'partner')::integer AS partners,
+            COUNT(*) FILTER (WHERE "accountType" = 'manager')::integer AS managers,
+            COUNT(*) FILTER (WHERE "accountType" = 'agent')::integer AS agents,
+            COUNT(*) FILTER (WHERE status = 'pending_approval')::integer AS "pendingApproval",
+            COUNT(*) FILTER (WHERE status = 'suspended')::integer AS suspended
+          FROM partner_accounts
+        `),
+
+        db.query(`
+          SELECT
+            COALESCE(SUM(amount) FILTER (WHERE status = 'pending'), 0) AS pending,
+            COALESCE(SUM(amount) FILTER (WHERE status IN ('qualified', 'payable')), 0) AS available,
+            COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0) AS paid,
+            COALESCE(SUM(amount) FILTER (WHERE status = 'reversed' AND "reversalOfId" IS NULL), 0) AS reversed
+          FROM commissions
+        `),
+
+        db.query(`
+          SELECT
+            COUNT(*) FILTER (WHERE status = 'pending')::integer AS "pendingPayouts",
+            COALESCE(SUM(amount) FILTER (WHERE status = 'pending'), 0) AS "pendingAmount"
+          FROM payouts
+        `),
+      ]);
+
+      return json({
+        accounts: accountStats.rows[0] || {},
+        commissions: commissionStats.rows[0] || {},
+        payouts: payoutStats.rows[0] || {},
+        settings: await getPartnerSettings(),
+      });
+    }
+
+    if (action === "partner-commissions") {
+      const commissions = await listAllCommissions({
+        status: url.searchParams.get("status"),
+        accountId: url.searchParams.get("accountId"),
+        tenantId: url.searchParams.get("tenantId"),
+        limit: url.searchParams.get("limit"),
+      });
+
+      return json({ commissions });
+    }
+
+    if (action === "partner-payouts") {
+      const payouts = await listPayouts({
+        status: url.searchParams.get("status"),
+        periodMonth: url.searchParams.get("periodMonth"),
+        accountId: url.searchParams.get("accountId"),
+      });
+
+      return json({ payouts });
+    }
+
+    if (action === "partner-payout-commissions") {
+      const payoutId = url.searchParams.get("payoutId");
+
+      if (!payoutId) {
+        return json({ error: "payoutId is required." }, 400);
+      }
+
+      return json({ commissions: await getPayoutCommissions(payoutId) });
+    }
+
+    if (action === "partner-commission-settings") {
+      return json({ settings: await getPartnerSettings() });
+    }
+
+    /* =====================================================
        UNKNOWN GET ACTION
     ===================================================== */
 
@@ -1177,6 +1294,45 @@ export async function POST(request) {
         },
         400,
       );
+    }
+
+    /* =====================================================
+       CREATE PARTNER (admin-invited)
+    ===================================================== */
+
+    if (action === "create-partner") {
+      const result = await registerPartner({
+        name: body.name,
+        phone: body.phone,
+        email: body.email,
+        payoutMethod: body.payoutMethod,
+        payoutDetails: body.payoutDetails,
+      });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      /* An admin-created partner is trusted: activate immediately. */
+      let account = result.account;
+
+      if (account.status !== "active") {
+        const approved = await approvePartnerAccount(account.id, auth.user);
+
+        if (approved.ok) account = approved.account;
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_created,
+        user: auth.user,
+        targetType: "partner",
+        targetId: account.id,
+        targetLabel: account.name || account.phone,
+        summary: `Created partner ${account.name || account.phone}`,
+        detail: { phone: account.phone, referralCode: account.referralCode },
+      });
+
+      return json({ success: true, account }, 201);
     }
 
     /* =====================================================
@@ -1816,8 +1972,11 @@ export async function POST(request) {
       const normalizedCode = String(code ?? existing.rows[0].code)
         .trim()
         .toUpperCase();
-      const numericValue = Number(discountValue ?? existing.rows[0].discountValue);
-      const rawMaxUses = maxUses === undefined ? existing.rows[0].maxUses : maxUses;
+      const numericValue = Number(
+        discountValue ?? existing.rows[0].discountValue,
+      );
+      const rawMaxUses =
+        maxUses === undefined ? existing.rows[0].maxUses : maxUses;
       const numericMaxUses =
         rawMaxUses === "" || rawMaxUses === null || rawMaxUses === undefined
           ? null
@@ -1971,6 +2130,319 @@ export async function PUT(request) {
     const action = body.action || url.searchParams.get("action");
 
     const db = getDb();
+
+    /* =====================================================
+   REVIEW SUBSCRIPTION PAYMENT REQUEST
+===================================================== */
+
+    if (action === "review-subscription-payment-request") {
+      const { paymentRequestId, status, rejectionReason } = body;
+
+      if (!paymentRequestId) {
+        return json(
+          {
+            error: "paymentRequestId is required.",
+          },
+          400,
+        );
+      }
+
+      if (!isValidUUID(paymentRequestId)) {
+        return json(
+          {
+            error: "Invalid payment request ID.",
+          },
+          400,
+        );
+      }
+
+      const allowedStatuses = ["approved", "rejected"];
+
+      if (!allowedStatuses.includes(status)) {
+        return json(
+          {
+            error: "Status must be approved or rejected.",
+          },
+          400,
+        );
+      }
+
+      if (status === "rejected" && !String(rejectionReason || "").trim()) {
+        return json(
+          {
+            error: "Rejection reason is required.",
+          },
+          400,
+        );
+      }
+
+      const requestResult = await db.query(
+        `
+      SELECT
+        spr.*,
+        p.name AS "planName",
+        p.slug AS "planSlug",
+        p.price AS "planPrice",
+        p."durationDays" AS "durationDays"
+      FROM subscription_payment_requests spr
+
+      INNER JOIN subscription_plans p
+        ON p.id = spr."planId"
+
+      WHERE spr.id = $1
+
+      LIMIT 1
+    `,
+        [paymentRequestId],
+      );
+
+      const paymentRequest = requestResult.rows[0];
+
+      if (!paymentRequest) {
+        return json(
+          {
+            error: "Payment request not found.",
+          },
+          404,
+        );
+      }
+
+      if (paymentRequest.status !== "pending") {
+        return json(
+          {
+            error: `This payment request has already been ${paymentRequest.status}.`,
+          },
+          400,
+        );
+      }
+
+      /*
+       * Reject payment request.
+       */
+      if (status === "rejected") {
+        const result = await db.query(
+          `
+        UPDATE subscription_payment_requests
+
+        SET
+          status = 'rejected',
+          notes = $1,
+          "updatedAt" = NOW()::text
+
+        WHERE id = $2
+
+        RETURNING *
+      `,
+          [String(rejectionReason).trim(), paymentRequestId],
+        );
+
+        return json({
+          success: true,
+          message: "Payment request rejected.",
+          paymentRequest: result.rows[0],
+        });
+      }
+
+      /*
+       * Approve payment request.
+       *
+       * Create the actual subscription only after
+       * the payment request has been successfully approved.
+       */
+
+      const startedAt = new Date();
+
+      let expiresAt = null;
+
+      if (
+        Number(paymentRequest.planPrice) > 0 &&
+        Number(paymentRequest.durationDays) > 0
+      ) {
+        expiresAt = new Date(startedAt);
+
+        expiresAt.setDate(
+          expiresAt.getDate() + Number(paymentRequest.durationDays),
+        );
+      }
+
+      const subscriptionId = crypto.randomUUID();
+
+      const client = await db.connect();
+
+      try {
+        await client.query("BEGIN");
+
+        /*
+         * Lock payment request so two admins cannot
+         * approve it simultaneously.
+         */
+        const lockedResult = await client.query(
+          `
+        SELECT *
+        FROM subscription_payment_requests
+
+        WHERE id = $1
+
+        FOR UPDATE
+      `,
+          [paymentRequestId],
+        );
+
+        const lockedRequest = lockedResult.rows[0];
+
+        if (!lockedRequest) {
+          throw new Error("Payment request not found.");
+        }
+
+        if (lockedRequest.status !== "pending") {
+          throw new Error(
+            `Payment request has already been ${lockedRequest.status}.`,
+          );
+        }
+
+        /*
+         * Expire the current active subscription.
+         */
+        await client.query(
+          `
+        UPDATE subscriptions
+
+        SET status = 'replaced'
+
+        WHERE "tenantId" = $1
+          AND status = 'active'
+      `,
+          [paymentRequest.tenantId],
+        );
+
+        /*
+         * Create approved subscription.
+         */
+        const subscriptionResult = await client.query(
+          `
+        INSERT INTO subscriptions (
+          id,
+          "tenantId",
+          "planId",
+          status,
+          amount,
+          "startedAt",
+          "expiresAt",
+          "autoRenew",
+          "createdAt"
+        )
+
+        VALUES (
+          $1,
+          $2,
+          $3,
+          'active',
+          $4,
+          $5,
+          $6,
+          false,
+          $5
+        )
+
+        RETURNING *
+      `,
+          [
+            subscriptionId,
+            paymentRequest.tenantId,
+            paymentRequest.planId,
+            Number(paymentRequest.amount || paymentRequest.planPrice || 0),
+            startedAt.toISOString(),
+            expiresAt ? expiresAt.toISOString() : null,
+          ],
+        );
+
+        /*
+         * Update tenant's current subscription.
+         */
+        await client.query(
+          `
+        UPDATE tenants
+
+        SET "subscriptionId" = $1
+
+        WHERE id = $2
+      `,
+          [subscriptionId, paymentRequest.tenantId],
+        );
+
+        /*
+         * Keep the Storefront Pro feature row in step: an approved paid
+         * plan activates the base-plan feature inside the same
+         * transaction, so "payment approved, subscription activated"
+         * and "Storefront Pro is on" are one atomic unit.
+         */
+        if (Number(paymentRequest.planPrice || 0) > 0) {
+          await setStorefrontProActivation(paymentRequest.tenantId, {
+            status: "active",
+            amount: Number(
+              paymentRequest.amount || paymentRequest.planPrice || 0,
+            ),
+            paymentRef: paymentRequest.upiTransactionId || null,
+            client,
+          });
+        }
+
+        /*
+         * Mark payment request approved.
+         */
+        const paymentResult = await client.query(
+          `
+        UPDATE subscription_payment_requests
+
+        SET
+          status = 'approved',
+          "updatedAt" = NOW()::text
+
+        WHERE id = $1
+
+        RETURNING *
+      `,
+          [paymentRequestId],
+        );
+
+        await client.query("COMMIT");
+
+        /*
+         * Book partner commissions after the commit: the subscription is
+         * live, and a commission-engine failure must never undo a
+         * confirmed payment. Idempotent via the unique index.
+         */
+        try {
+          await calculateCommissionsForPayment({
+            tenantId: paymentRequest.tenantId,
+            sourceType: "subscription_payment",
+            sourceRequestId: paymentRequestId,
+            amount: Number(
+              paymentRequest.amount || paymentRequest.planPrice || 0,
+            ),
+            approvedAt: new Date().toISOString(),
+          });
+        } catch (commissionError) {
+          console.error(
+            `Partner commission booking failed for subscription request ${paymentRequestId}:`,
+            commissionError,
+          );
+        }
+
+        return json({
+          success: true,
+          message: "Payment approved and subscription activated.",
+          paymentRequest: paymentResult.rows[0],
+          subscription: subscriptionResult.rows[0],
+        });
+      } catch (error) {
+        await client.query("ROLLBACK");
+
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
 
     /* =====================================================
    APPROVE SUBSCRIPTION PAYMENT REQUEST
@@ -2130,7 +2602,7 @@ export async function PUT(request) {
       /* Price 0 (Starter / Pay-as-you-go) = the free tier being upgraded. */
       const upgradingFromFreePlan = Boolean(
         existingSubscription &&
-          Number(existingSubscription.planPrice || 0) <= 0,
+        Number(existingSubscription.planPrice || 0) <= 0,
       );
 
       if (existingSubscription && !upgradingFromFreePlan) {
@@ -2307,6 +2779,25 @@ export async function PUT(request) {
     `,
         [subscriptionId],
       );
+
+      /*
+       * Book partner commissions — best-effort, after the payment is
+       * confirmed, never blocking the approval.
+       */
+      try {
+        await calculateCommissionsForPayment({
+          tenantId: paymentRequest.tenantId,
+          sourceType: "subscription_payment",
+          sourceRequestId: paymentRequestId,
+          amount: Number(requestAmount || paymentRequest.amount || 0),
+          approvedAt: new Date().toISOString(),
+        });
+      } catch (commissionError) {
+        console.error(
+          `Partner commission booking failed for subscription request ${paymentRequestId}:`,
+          commissionError,
+        );
+      }
 
       return json({
         success: true,
@@ -2491,8 +2982,7 @@ export async function PUT(request) {
       if (Number(plan.price || 0) > 0 && !reference) {
         return json(
           {
-            error:
-              "A payment reference is required to assign a paid plan.",
+            error: "A payment reference is required to assign a paid plan.",
           },
           400,
         );
@@ -2780,7 +3270,13 @@ export async function PUT(request) {
        */
       const changes = {};
 
-      for (const field of ["label", "description", "icon", "yearlyPrice", "sortOrder"]) {
+      for (const field of [
+        "label",
+        "description",
+        "icon",
+        "yearlyPrice",
+        "sortOrder",
+      ]) {
         const next = result.feature[field] ?? null;
         const previous = before?.[field] ?? null;
 
@@ -2871,10 +3367,7 @@ export async function PUT(request) {
       }
 
       if (!["approve", "reject"].includes(decision)) {
-        return json(
-          { error: "decision must be 'approve' or 'reject'." },
-          400,
-        );
+        return json({ error: "decision must be 'approve' or 'reject'." }, 400);
       }
 
       const result =
@@ -3308,6 +3801,266 @@ export async function PUT(request) {
         success: true,
         plan: result.rows[0],
       });
+    }
+
+    /* =====================================================
+       PARTNER LIFECYCLE
+    ===================================================== */
+
+    if (action === "approve-partner") {
+      const { accountId } = body;
+
+      if (!accountId) {
+        return json({ error: "accountId is required." }, 400);
+      }
+
+      const result = await approvePartnerAccount(accountId, auth.user);
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_approved,
+        user: auth.user,
+        targetType: "partner",
+        targetId: result.account.id,
+        targetLabel: result.account.name || result.account.phone,
+        summary: `Approved partner ${result.account.name || result.account.phone}`,
+        detail: { referralCode: result.account.referralCode },
+      });
+
+      return json({ success: true, account: result.account });
+    }
+
+    if (action === "reject-partner") {
+      const { accountId, reason } = body;
+
+      if (!accountId) {
+        return json({ error: "accountId is required." }, 400);
+      }
+
+      const result = await rejectPartnerAccount(accountId, reason);
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_rejected,
+        user: auth.user,
+        targetType: "partner",
+        targetId: result.account.id,
+        targetLabel: result.account.name || result.account.phone,
+        summary: `Rejected partner ${result.account.name || result.account.phone}`,
+        detail: { reason: reason || null },
+      });
+
+      return json({ success: true, account: result.account });
+    }
+
+    if (action === "update-partner-status") {
+      const { accountId, status, reason } = body;
+
+      if (!accountId || !status) {
+        return json({ error: "accountId and status are required." }, 400);
+      }
+
+      const before = await getPartnerAccountById(accountId);
+
+      const result = await setPartnerAccountStatus(accountId, status, reason);
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_status,
+        user: auth.user,
+        targetType: "partner",
+        targetId: result.account.id,
+        targetLabel: result.account.name || result.account.phone,
+        summary: `Partner status ${before?.status || "?"} → ${status}`,
+        detail: {
+          from: before?.status || null,
+          to: status,
+          reason: reason || null,
+        },
+      });
+
+      return json({ success: true, account: result.account });
+    }
+
+    /* =====================================================
+       COMMISSION SETTINGS
+    ===================================================== */
+
+    if (action === "update-partner-commission-settings") {
+      const settings = await updatePartnerSettings(
+        body.settings || body,
+        auth.user.userId || auth.user.id,
+      );
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_settings_update,
+        user: auth.user,
+        targetType: "partner_settings",
+        targetId: "default",
+        summary: "Updated commission settings",
+        detail: { settings },
+      });
+
+      return json({ success: true, settings });
+    }
+
+    /* =====================================================
+       COMMISSION REVERSAL
+    ===================================================== */
+
+    if (action === "reverse-partner-commissions") {
+      const { sourceType, sourceRequestId, reason } = body;
+
+      if (!sourceType || !sourceRequestId) {
+        return json(
+          { error: "sourceType and sourceRequestId are required." },
+          400,
+        );
+      }
+
+      const result = await reverseCommissionsForPayment({
+        sourceType,
+        sourceRequestId,
+        admin: auth.user,
+        reason,
+      });
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.commission_reverse,
+        user: auth.user,
+        targetType: "commission",
+        targetId: sourceRequestId,
+        summary: `Reversed ${result.reversed?.length || 0} commission(s) for ${sourceType}`,
+        detail: {
+          sourceType,
+          sourceRequestId,
+          reason,
+          reversed: result.reversed,
+        },
+      });
+
+      return json({ success: true, reversed: result.reversed });
+    }
+
+    /* =====================================================
+       PAYOUT BATCH + STATUS
+    ===================================================== */
+
+    if (action === "create-partner-payout-batch") {
+      const result = await createPayoutBatch({
+        periodMonth: body.periodMonth,
+        createdBy: auth.user.userId || auth.user.id,
+      });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_payout_batch,
+        user: auth.user,
+        targetType: "payout",
+        targetId: result.periodMonth,
+        summary: `Generated ${result.payouts.length} payout(s) for ${result.periodMonth}`,
+        detail: {
+          periodMonth: result.periodMonth,
+          count: result.payouts.length,
+          total: result.payouts.reduce(
+            (sum, p) => sum + Number(p.amount || 0),
+            0,
+          ),
+        },
+      });
+
+      return json({ success: true, ...result });
+    }
+
+    if (action === "approve-partner-payout") {
+      const { payoutId } = body;
+
+      if (!payoutId) {
+        return json({ error: "payoutId is required." }, 400);
+      }
+
+      const result = await approvePayout(payoutId, auth.user);
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_payout_approve,
+        user: auth.user,
+        targetType: "payout",
+        targetId: payoutId,
+        summary: `Approved payout of ${result.payout.amount}`,
+        detail: { payoutId, amount: result.payout.amount },
+      });
+
+      return json({ success: true, payout: result.payout });
+    }
+
+    if (action === "mark-partner-payout-paid") {
+      const { payoutId, reference, note } = body;
+
+      if (!payoutId) {
+        return json({ error: "payoutId is required." }, 400);
+      }
+
+      const result = await markPayoutPaid(payoutId, { reference, note });
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_payout_paid,
+        user: auth.user,
+        targetType: "payout",
+        targetId: payoutId,
+        summary: `Marked payout paid (${result.payout.amount})`,
+        detail: {
+          payoutId,
+          amount: result.payout.amount,
+          reference: reference || null,
+        },
+      });
+
+      return json({ success: true, payout: result.payout });
+    }
+
+    if (action === "reject-partner-payout") {
+      const { payoutId, reason } = body;
+
+      if (!payoutId) {
+        return json({ error: "payoutId is required." }, 400);
+      }
+
+      const result = await rejectPayout(payoutId, reason);
+
+      if (!result.ok) {
+        return json({ error: result.error }, 400);
+      }
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.partner_payout_reject,
+        user: auth.user,
+        targetType: "payout",
+        targetId: payoutId,
+        summary: `Rejected payout of ${result.payout.amount}`,
+        detail: { payoutId, reason: reason || null },
+      });
+
+      return json({ success: true, payout: result.payout });
     }
 
     /* =====================================================

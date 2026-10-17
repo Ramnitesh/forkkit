@@ -1,0 +1,239 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, Loader2 } from "lucide-react";
+
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
+import { storePartnerSession } from "@/components/partner/partnerApi";
+
+/**
+ * Partner application. Phone-verified so a referral code cannot be
+ * squatted; whether the account is usable immediately or waits for an
+ * admin is decided server-side by the platform's approval setting.
+ */
+export default function PartnerRegisterPage() {
+  const router = useRouter();
+
+  const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(null);
+
+  const cleanPhone = form.phone.replace(/\D/g, "");
+
+  const update = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  const sendOtp = async () => {
+    setError("");
+
+    if (form.name.trim().length < 2) {
+      setError("Enter your name.");
+      return;
+    }
+
+    if (cleanPhone.length !== 10) {
+      setError("Enter a valid 10-digit phone number.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await requestLoginOtp(cleanPhone, { requireUserExists: false });
+      setOtpSent(true);
+    } catch (err) {
+      setError(err?.message || "Could not send the OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+
+    setError("");
+
+    if (!otpSent) {
+      await sendOtp();
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const accessToken = await verifyLoginOtp(cleanPhone, otp);
+
+      const res = await fetch("/api/partner/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          phone: cleanPhone,
+          email: form.email.trim() || null,
+          accessToken,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || "Registration failed.");
+      }
+
+      if (data.pendingApproval) {
+        setDone({ ...data.account, pendingApproval: true });
+        return;
+      }
+
+      /* Auto-approved: start a session straight away. */
+      const loginRes = await fetch("/api/partner/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: cleanPhone, accessToken }),
+      });
+
+      const loginData = await loginRes.json().catch(() => ({}));
+
+      if (loginRes.ok && loginData.token) {
+        storePartnerSession(loginData.token, loginData.account);
+        router.replace("/partner");
+        return;
+      }
+
+      router.replace("/partner/login");
+    } catch (err) {
+      setError(err?.message || "Registration failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
+        <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-xl">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
+
+          <h1 className="mt-4 text-xl font-black text-slate-900">Application received</h1>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Your partner account is pending approval. Your referral code is ready and will start
+            attributing merchants once an admin approves you.
+          </p>
+
+          <div className="mt-4 rounded-lg bg-slate-100 px-4 py-3 font-mono text-lg font-bold tracking-widest text-slate-800">
+            {done.referralCode}
+          </div>
+
+          <Link
+            href="/partner/login"
+            className="mt-6 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            Back to sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
+      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
+        <div className="text-center">
+          <h1 className="text-2xl font-black text-slate-900">Become a partner</h1>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Earn commission on every merchant you bring to Indocia.
+          </p>
+        </div>
+
+        <form onSubmit={submit} className="mt-6 space-y-4">
+          <div>
+            <label className="text-sm font-medium text-slate-700">Your name</label>
+
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => update("name", e.target.value)}
+              disabled={otpSent}
+              placeholder="Full name"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+            />
+          </div>
+
+          <div>
+            <label className="text-sm font-medium text-slate-700">Phone number</label>
+
+            <input
+              type="tel"
+              inputMode="numeric"
+              value={form.phone}
+              onChange={(e) => {
+                update("phone", e.target.value);
+                setOtpSent(false);
+                setOtp("");
+              }}
+              disabled={otpSent}
+              placeholder="10-digit mobile number"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+            />
+          </div>
+
+          <div>
+            <label className="text-sm font-medium text-slate-700">
+              Email <span className="text-slate-400">(optional)</span>
+            </label>
+
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => update("email", e.target.value)}
+              disabled={otpSent}
+              placeholder="you@example.com"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+            />
+          </div>
+
+          {otpSent ? (
+            <div>
+              <label className="text-sm font-medium text-slate-700">OTP</label>
+
+              <input
+                type="text"
+                inputMode="numeric"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                placeholder="6-digit code"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tracking-widest focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {otpSent ? "Verify & register" : "Send OTP"}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-slate-500">
+          Already a partner?{" "}
+          <Link href="/partner/login" className="font-semibold text-emerald-600 hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}

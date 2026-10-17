@@ -16,6 +16,7 @@ import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { checkSlug, normalizeSlug, isReservedSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
+import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
 
 /** POST /api/signup/phone — OTP-verified phone signup. */
 export async function POST(request) {
@@ -38,6 +39,9 @@ export async function POST(request) {
       whatsappNumber,
       phone,
       address,
+
+      /* PARTNER REFERRAL (optional) */
+      ref,
     } = body;
 
     if (!ownerName?.trim()) {
@@ -245,6 +249,35 @@ export async function POST(request) {
       console.error("Phone signup database error:", databaseError);
 
       throw databaseError;
+    }
+
+    /*
+     * Partner attribution — first-touch, immutable, best-effort. The
+     * cookie carries `CODE~issuedAt`; the body's `ref` wins as the code,
+     * and its click time is only trusted when the cookie names the same
+     * code (otherwise the timestamp belongs to a different link).
+     */
+    const cookieRef = request.cookies?.get?.("indocia-ref")?.value || null;
+
+    const parsedCookie = parseReferralCookie(cookieRef);
+
+    const bodyRef = String(ref || "").trim();
+
+    const referralCode = bodyRef || parsedCookie.code || "";
+
+    const clickedAt =
+      !bodyRef || bodyRef.toUpperCase() === parsedCookie.code
+        ? parsedCookie.clickedAt
+        : null;
+
+    if (referralCode) {
+      await bindMerchantReferral({
+        tenantId,
+        ownerPhone: cleanPhone,
+        code: referralCode,
+        clickedAt,
+        channel: bodyRef ? "link" : "cookie",
+      });
     }
 
     const token = signToken({

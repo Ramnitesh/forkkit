@@ -1,0 +1,26 @@
+import { json } from "@/api/_lib/helpers";
+import { requirePartner } from "@/api/_lib/partner-auth";
+
+/** GET /api/partner/me — the signed-in partner account. */
+export async function GET(request) {
+  const auth = await requirePartner(request);
+
+  if (auth.error) return auth.error;
+
+  const { account } = auth;
+
+  return json({
+    account: {
+      id: account.id,
+      name: account.name,
+      phone: account.phone,
+      email: account.email,
+      accountType: account.accountType,
+      referralCode: account.referralCode,
+      status: account.status,
+      teamOwnerId: account.teamOwnerId,
+      payoutMethod: account.payoutMethod,
+      payoutDetails: account.payoutDetails,
+    },
+  });
+}

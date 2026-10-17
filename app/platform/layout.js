@@ -13,6 +13,7 @@ import {
   History,
   Sparkles,
   BadgeIndianRupee,
+  Handshake,
   LogOut,
   Menu,
   X,
@@ -56,6 +57,12 @@ const menu = [
     href: "/platform/feature-requests",
     icon: BadgeIndianRupee,
     match: (pathname) => pathname.startsWith("/platform/feature-requests"),
+  },
+  {
+    label: "Partners",
+    href: "/platform/partners",
+    icon: Handshake,
+    match: (pathname) => pathname.startsWith("/platform/partners"),
   },
   {
     label: "Plans",

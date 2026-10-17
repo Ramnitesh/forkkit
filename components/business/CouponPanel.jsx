@@ -76,7 +76,7 @@ function maskPhone(phone) {
 }
 
 /**
- * Coupon Rewards management.
+ * Referral Rewards management.
  *
  * Lives here rather than in its own /business page because the Features page
  * embeds it: once the `coupons` feature is active, its Manage panel renders
@@ -230,7 +230,7 @@ export default function CouponPanel({ embedded = false }) {
         <div>
           <h2 className="flex items-center gap-2 text-xl font-bold">
             <Gift className="h-5 w-5 text-orange-500" />
-            Coupon Rewards
+            Referral Rewards
           </h2>
 
           <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted-foreground sm:text-sm">
