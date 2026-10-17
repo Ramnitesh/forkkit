@@ -17,6 +17,8 @@ import {
 import {
   deactivateStorefrontPro,
   tenantHasStorefrontPro,
+  changeTenantSubscription,
+  getTenantSubscription,
 } from "@/lib/subscription";
 import {
   getCouponDiscount,
@@ -325,55 +327,27 @@ async function getPlan(planId) {
 ========================================================= */
 
 async function activatePlan(tenantId, plan) {
-  const db = getDb();
+  /*
+   * Idempotency: already on this exact plan — return it rather than
+   * churning subscription rows.
+   */
+  const current = await getTenantSubscription(tenantId);
 
-  const startedAt = new Date();
-
-  const durationDays =
-    Number(plan.durationDays) > 0 ? Number(plan.durationDays) : 365;
-
-  const expiresAt = new Date(startedAt);
-
-  expiresAt.setDate(expiresAt.getDate() + durationDays);
-
-  const tenantResult = await db.query(
-    `
-      UPDATE tenants
-      SET
-        "subscriptionPlan" = $1,
-        "subscriptionStatus" = 'active',
-        "subscriptionStartedAt" = $2,
-        "subscriptionExpiresAt" = $3,
-        "subscriptionAutoRenew" = false
-
-      WHERE id = $4
-
-      RETURNING
-        id,
-        "subscriptionPlan" AS "subscriptionPlan",
-        "subscriptionStatus" AS "subscriptionStatus",
-        "subscriptionStartedAt" AS "subscriptionStartedAt",
-        "subscriptionExpiresAt" AS "subscriptionExpiresAt",
-        "subscriptionAutoRenew" AS "subscriptionAutoRenew"
-    `,
-    [plan.id, startedAt.toISOString(), expiresAt.toISOString(), tenantId],
-  );
-
-  if (!tenantResult.rows[0]) {
-    return null;
+  if (current && current.status === "active" && current.planId === plan.id) {
+    return current;
   }
 
-  return {
-    ...tenantResult.rows[0],
-
+  /*
+   * Delegate to the shared subscription helper so activating a plan
+   * writes a real subscriptions row (and keeps the tenant summary and
+   * feature cache in step), instead of only patching tenants columns and
+   * leaving getCurrentSubscription() with nothing to read.
+   */
+  return changeTenantSubscription({
+    tenantId,
     planId: plan.id,
-    planName: plan.name,
-    planSlug: plan.slug,
-    planDescription: plan.description,
-    features: plan.features,
-    price: Number(plan.price || 0),
-    durationDays,
-  };
+    amount: Number(plan.price || 0),
+  });
 }
 
 /* =========================================================

@@ -42,7 +42,10 @@ import { BASE_FEATURE_KEY, STOREFRONT_PRO_KEY } from "@/lib/modules";
 import {
   tenantHasStorefrontPro,
   setStorefrontProActivation,
-  hasStorefrontProActivation,
+  getTenantSubscription,
+  getSubscriptionPlan,
+  createFreeSubscription,
+  changeTenantSubscription,
 } from "@/lib/subscription";
 
 /* =========================================================
@@ -225,278 +228,6 @@ async function requirePlatformAdmin(request) {
     ok: true,
     user: result.user,
   };
-}
-
-/* =========================================================
-   GET SUBSCRIPTION FOR TENANT
-========================================================= */
-
-export async function getTenantSubscription(tenantId) {
-  if (!tenantId) {
-    return null;
-  }
-
-  await ensureSchema();
-
-  const db = getDb();
-
-  const result = await db.query(
-    `
-      SELECT
-        s.id,
-        s."tenantId",
-        s."planId",
-        s.status,
-        s.amount,
-        s."startedAt",
-        s."expiresAt",
-        s."autoRenew",
-        s."createdAt",
-
-        p.name AS "planName",
-        p.slug AS "planSlug",
-        p.price AS "planPrice",
-        p."durationDays" AS "durationDays",
-        p.description AS "planDescription",
-        p.features AS "planFeatures",
-        p.active AS "planActive"
-
-      FROM subscriptions s
-
-      INNER JOIN subscription_plans p
-        ON p.id = s."planId"
-
-      WHERE s."tenantId" = $1
-
-      ORDER BY s."createdAt" DESC
-
-      LIMIT 1
-    `,
-    [tenantId],
-  );
-
-  return result.rows[0] || null;
-}
-
-/* =========================================================
-   CREATE FREE SUBSCRIPTION
-========================================================= */
-
-async function createFreeSubscription(tenantId) {
-  const db = getDb();
-
-  const existing = await getTenantSubscription(tenantId);
-
-  if (existing) {
-    return existing;
-  }
-
-  const planResult = await db.query(
-    `
-      SELECT
-        id,
-        name,
-        slug,
-        price,
-        "durationDays",
-        description,
-        features,
-        active
-      FROM subscription_plans
-      WHERE slug = 'free'
-      LIMIT 1
-    `,
-  );
-
-  const freePlan = planResult.rows[0];
-
-  if (!freePlan) {
-    throw new Error("Free subscription plan not found.");
-  }
-
-  if (!freePlan.active) {
-    throw new Error("Free subscription plan is inactive.");
-  }
-
-  if (Number(freePlan.price) > 0) {
-    throw new Error("The plan marked as free has a price greater than zero.");
-  }
-
-  const subscriptionId = crypto.randomUUID();
-
-  const now = new Date().toISOString();
-
-  await db.query(
-    `
-      INSERT INTO subscriptions (
-        id,
-        "tenantId",
-        "planId",
-        status,
-        amount,
-        "startedAt",
-        "expiresAt",
-        "autoRenew",
-        "createdAt"
-      )
-      VALUES (
-        $1,
-        $2,
-        $3,
-        'active',
-        0,
-        $4,
-        NULL,
-        false,
-        $4
-      )
-    `,
-    [subscriptionId, tenantId, freePlan.id, now],
-  );
-
-  await db.query(
-    `
-      UPDATE tenants
-      SET "subscriptionId" = $1
-      WHERE id = $2
-    `,
-    [subscriptionId, tenantId],
-  );
-
-  return getTenantSubscription(tenantId);
-}
-
-/* =========================================================
-   CHANGE SUBSCRIPTION
-========================================================= */
-
-async function changeTenantSubscription(tenantId, planId) {
-  const db = getDb();
-
-  if (!isValidUUID(planId)) {
-    throw new Error("Invalid subscription plan ID.");
-  }
-
-  const planResult = await db.query(
-    `
-      SELECT
-        id,
-        name,
-        slug,
-        price,
-        "durationDays",
-        description,
-        features,
-        active
-      FROM subscription_plans
-      WHERE id = $1
-      LIMIT 1
-    `,
-    [planId],
-  );
-
-  const plan = planResult.rows[0];
-
-  if (!plan) {
-    throw new Error("Subscription plan not found.");
-  }
-
-  if (!plan.active) {
-    throw new Error("Subscription plan is inactive.");
-  }
-
-  const subscriptionId = crypto.randomUUID();
-
-  const startedAt = new Date();
-
-  let expiresAt = null;
-
-  if (Number(plan.price) > 0 && Number(plan.durationDays) > 0) {
-    expiresAt = new Date(startedAt);
-
-    expiresAt.setDate(expiresAt.getDate() + Number(plan.durationDays));
-  }
-
-  const startedAtText = startedAt.toISOString();
-
-  const expiresAtText = expiresAt ? expiresAt.toISOString() : null;
-
-  /*
-   * Replace previous active subscription.
-   */
-  await db.query(
-    `
-      UPDATE subscriptions
-      SET status = 'replaced'
-      WHERE "tenantId" = $1
-        AND status = 'active'
-    `,
-    [tenantId],
-  );
-
-  /*
-   * Create new subscription.
-   */
-  await db.query(
-    `
-      INSERT INTO subscriptions (
-        id,
-        "tenantId",
-        "planId",
-        status,
-        amount,
-        "startedAt",
-        "expiresAt",
-        "autoRenew",
-        "createdAt"
-      )
-      VALUES (
-        $1,
-        $2,
-        $3,
-        'active',
-        $4,
-        $5,
-        $6,
-        false,
-        $5
-      )
-    `,
-    [
-      subscriptionId,
-      tenantId,
-      planId,
-      Number(plan.price),
-      startedAtText,
-      expiresAtText,
-    ],
-  );
-
-  await db.query(
-    `
-      UPDATE tenants
-      SET "subscriptionId" = $1
-      WHERE id = $2
-    `,
-    [subscriptionId, tenantId],
-  );
-
-  /*
-   * Keep the Storefront Pro feature row in step with the plan: a paid
-   * plan activates the base-plan feature (so the tenant can turn it off
-   * any time), a free plan / downgrade deactivates it when a row
-   * already exists.
-   */
-  if (Number(plan.price) > 0) {
-    await setStorefrontProActivation(tenantId, {
-      status: "active",
-      amount: Number(plan.price),
-    });
-  } else if (await hasStorefrontProActivation(tenantId)) {
-    await setStorefrontProActivation(tenantId, { status: "deactivated" });
-  }
-
-  return getTenantSubscription(tenantId);
 }
 
 /* =========================================================
@@ -1303,6 +1034,8 @@ export async function GET(request) {
 
           INNER JOIN subscription_plans p
             ON p.id = s."planId"
+
+          WHERE s.status = 'active'
 
           ORDER BY
             s."createdAt" DESC
@@ -2240,300 +1973,6 @@ export async function PUT(request) {
     const db = getDb();
 
     /* =====================================================
-   REVIEW SUBSCRIPTION PAYMENT REQUEST
-===================================================== */
-
-    if (action === "review-subscription-payment-request") {
-      const { paymentRequestId, status, rejectionReason } = body;
-
-      if (!paymentRequestId) {
-        return json(
-          {
-            error: "paymentRequestId is required.",
-          },
-          400,
-        );
-      }
-
-      if (!isValidUUID(paymentRequestId)) {
-        return json(
-          {
-            error: "Invalid payment request ID.",
-          },
-          400,
-        );
-      }
-
-      const allowedStatuses = ["approved", "rejected"];
-
-      if (!allowedStatuses.includes(status)) {
-        return json(
-          {
-            error: "Status must be approved or rejected.",
-          },
-          400,
-        );
-      }
-
-      if (status === "rejected" && !String(rejectionReason || "").trim()) {
-        return json(
-          {
-            error: "Rejection reason is required.",
-          },
-          400,
-        );
-      }
-
-      const requestResult = await db.query(
-        `
-      SELECT
-        spr.*,
-        p.name AS "planName",
-        p.slug AS "planSlug",
-        p.price AS "planPrice",
-        p."durationDays" AS "durationDays"
-      FROM subscription_payment_requests spr
-
-      INNER JOIN subscription_plans p
-        ON p.id = spr."planId"
-
-      WHERE spr.id = $1
-
-      LIMIT 1
-    `,
-        [paymentRequestId],
-      );
-
-      const paymentRequest = requestResult.rows[0];
-
-      if (!paymentRequest) {
-        return json(
-          {
-            error: "Payment request not found.",
-          },
-          404,
-        );
-      }
-
-      if (paymentRequest.status !== "pending") {
-        return json(
-          {
-            error: `This payment request has already been ${paymentRequest.status}.`,
-          },
-          400,
-        );
-      }
-
-      /*
-       * Reject payment request.
-       */
-      if (status === "rejected") {
-        const result = await db.query(
-          `
-        UPDATE subscription_payment_requests
-
-        SET
-          status = 'rejected',
-          notes = $1,
-          "updatedAt" = NOW()::text
-
-        WHERE id = $2
-
-        RETURNING *
-      `,
-          [String(rejectionReason).trim(), paymentRequestId],
-        );
-
-        return json({
-          success: true,
-          message: "Payment request rejected.",
-          paymentRequest: result.rows[0],
-        });
-      }
-
-      /*
-       * Approve payment request.
-       *
-       * Create the actual subscription only after
-       * the payment request has been successfully approved.
-       */
-
-      const startedAt = new Date();
-
-      let expiresAt = null;
-
-      if (
-        Number(paymentRequest.planPrice) > 0 &&
-        Number(paymentRequest.durationDays) > 0
-      ) {
-        expiresAt = new Date(startedAt);
-
-        expiresAt.setDate(
-          expiresAt.getDate() + Number(paymentRequest.durationDays),
-        );
-      }
-
-      const subscriptionId = crypto.randomUUID();
-
-      const client = await db.connect();
-
-      try {
-        await client.query("BEGIN");
-
-        /*
-         * Lock payment request so two admins cannot
-         * approve it simultaneously.
-         */
-        const lockedResult = await client.query(
-          `
-        SELECT *
-        FROM subscription_payment_requests
-
-        WHERE id = $1
-
-        FOR UPDATE
-      `,
-          [paymentRequestId],
-        );
-
-        const lockedRequest = lockedResult.rows[0];
-
-        if (!lockedRequest) {
-          throw new Error("Payment request not found.");
-        }
-
-        if (lockedRequest.status !== "pending") {
-          throw new Error(
-            `Payment request has already been ${lockedRequest.status}.`,
-          );
-        }
-
-        /*
-         * Expire the current active subscription.
-         */
-        await client.query(
-          `
-        UPDATE subscriptions
-
-        SET status = 'replaced'
-
-        WHERE "tenantId" = $1
-          AND status = 'active'
-      `,
-          [paymentRequest.tenantId],
-        );
-
-        /*
-         * Create approved subscription.
-         */
-        const subscriptionResult = await client.query(
-          `
-        INSERT INTO subscriptions (
-          id,
-          "tenantId",
-          "planId",
-          status,
-          amount,
-          "startedAt",
-          "expiresAt",
-          "autoRenew",
-          "createdAt"
-        )
-
-        VALUES (
-          $1,
-          $2,
-          $3,
-          'active',
-          $4,
-          $5,
-          $6,
-          false,
-          $5
-        )
-
-        RETURNING *
-      `,
-          [
-            subscriptionId,
-            paymentRequest.tenantId,
-            paymentRequest.planId,
-            Number(paymentRequest.amount || paymentRequest.planPrice || 0),
-            startedAt.toISOString(),
-            expiresAt ? expiresAt.toISOString() : null,
-          ],
-        );
-
-        /*
-         * Update tenant's current subscription.
-         */
-        await client.query(
-          `
-        UPDATE tenants
-
-        SET "subscriptionId" = $1
-
-        WHERE id = $2
-      `,
-          [subscriptionId, paymentRequest.tenantId],
-        );
-
-        /*
-         * Keep the Storefront Pro feature row in step: an approved paid
-         * plan activates the base-plan feature inside the same
-         * transaction, so "payment approved, subscription activated"
-         * and "Storefront Pro is on" are one atomic unit.
-         */
-        if (Number(paymentRequest.planPrice || 0) > 0) {
-          await setStorefrontProActivation(
-            paymentRequest.tenantId,
-            {
-              status: "active",
-              amount: Number(
-                paymentRequest.amount || paymentRequest.planPrice || 0,
-              ),
-              paymentRef: paymentRequest.upiTransactionId || null,
-              client,
-            },
-          );
-        }
-
-        /*
-         * Mark payment request approved.
-         */
-        const paymentResult = await client.query(
-          `
-        UPDATE subscription_payment_requests
-
-        SET
-          status = 'approved',
-          "updatedAt" = NOW()::text
-
-        WHERE id = $1
-
-        RETURNING *
-      `,
-          [paymentRequestId],
-        );
-
-        await client.query("COMMIT");
-
-        return json({
-          success: true,
-          message: "Payment approved and subscription activated.",
-          paymentRequest: paymentResult.rows[0],
-          subscription: subscriptionResult.rows[0],
-        });
-      } catch (error) {
-        await client.query("ROLLBACK");
-
-        throw error;
-      } finally {
-        client.release();
-      }
-    }
-
-    /* =====================================================
    APPROVE SUBSCRIPTION PAYMENT REQUEST
 ===================================================== */
 
@@ -3020,9 +2459,48 @@ export async function PUT(request) {
         );
       }
 
+      const reference = String(
+        body.reference || body.paymentReference || body.note || "",
+      ).trim();
+
+      const plan = await getSubscriptionPlan(planId);
+
+      if (!plan) {
+        return json(
+          {
+            error: "Subscription plan not found.",
+          },
+          404,
+        );
+      }
+
+      if (!plan.active) {
+        return json(
+          {
+            error: "Subscription plan is inactive.",
+          },
+          400,
+        );
+      }
+
+      /*
+       * A paid plan is an entitlement a tenant would otherwise pay for,
+       * so an admin may only assign it with a recorded payment
+       * reference. Free plans / downgrades need no reference.
+       */
+      if (Number(plan.price || 0) > 0 && !reference) {
+        return json(
+          {
+            error:
+              "A payment reference is required to assign a paid plan.",
+          },
+          400,
+        );
+      }
+
       const tenantResult = await db.query(
         `
-            SELECT id
+            SELECT id, name
             FROM tenants
             WHERE id = $1
             LIMIT 1
@@ -3030,7 +2508,9 @@ export async function PUT(request) {
         [tenantId],
       );
 
-      if (!tenantResult.rows[0]) {
+      const tenant = tenantResult.rows[0];
+
+      if (!tenant) {
         return json(
           {
             error: "Tenant not found.",
@@ -3039,7 +2519,79 @@ export async function PUT(request) {
         );
       }
 
-      const subscription = await changeTenantSubscription(tenantId, planId);
+      /*
+       * Idempotency: if the tenant is already on this exact plan, do not
+       * churn subscription rows (this is what produced duplicate
+       * subscriptions when the Change button was saved twice).
+       */
+      const currentResult = await db.query(
+        `
+            SELECT "planId"
+            FROM subscriptions
+            WHERE "tenantId" = $1
+              AND status = 'active'
+            ORDER BY "createdAt" DESC
+            LIMIT 1
+          `,
+        [tenantId],
+      );
+
+      const previousPlanId = currentResult.rows[0]?.planId || null;
+
+      if (previousPlanId === planId) {
+        return json({
+          success: true,
+          unchanged: true,
+          subscription: await getTenantSubscription(tenantId),
+        });
+      }
+
+      const subscription = await changeTenantSubscription({
+        tenantId,
+        planId,
+      });
+
+      /*
+       * A direct plan change supersedes any pending payment request for
+       * this tenant, so none is left dangling to be double-charged or
+       * approved against an already-active plan.
+       */
+      await db.query(
+        `
+            UPDATE subscription_payment_requests
+            SET
+              status = 'rejected',
+              "reviewedAt" = NOW()::text,
+              "reviewedBy" = $1,
+              "adminNote" = $2
+            WHERE "tenantId" = $3
+              AND status = 'pending'
+          `,
+        [
+          auth.user.id,
+          reference
+            ? `Superseded by admin plan change (ref: ${reference}).`
+            : "Superseded by admin plan change.",
+          tenantId,
+        ],
+      );
+
+      await logPlatformAction({
+        action: PLATFORM_AUDIT_ACTIONS.subscription_change,
+        user: auth.user,
+        targetType: "tenant",
+        targetId: tenantId,
+        targetLabel: tenant.name,
+        summary: `Changed ${tenant.name} plan to ${plan.name}`,
+        detail: {
+          planId,
+          planSlug: plan.slug,
+          planName: plan.name,
+          price: Number(plan.price || 0),
+          previousPlanId,
+          reference: reference || null,
+        },
+      });
 
       return json({
         success: true,
