@@ -557,6 +557,15 @@ export default function FeaturesPage() {
   const planIsActive = isStorefrontPro;
 
   /*
+   * On a zero-price plan the base plan is free too — and free is lifetime,
+   * not a year: the card says "Lifetime free" instead of a ₹0 price with a
+   * "per year" caption and a "renews —" footer, exactly like the free
+   * module cards below. A lapsed or never-subscribed tenant stays on the
+   * paid pitch (`planIsActive` false), which is the upgrade path.
+   */
+  const planFree = planIsActive && planPrice <= 0;
+
+  /*
    * The card state follows the Storefront Pro entitlement — a real
    * feature row kept in step with the paid base plan, exactly like the
    * marketplace features below (a tenant can turn it off and pay to
@@ -686,16 +695,24 @@ export default function FeaturesPage() {
                 </div>
 
                 <div className="text-right">
-                  <p className="text-lg font-extrabold">
-                    {isStorefrontPro
-                      ? inr(planPrice)
-                      : minPaidPrice > 0
-                        ? `from ${inr(minPaidPrice)}`
-                        : "Paid"}
-                  </p>
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {minPaidPrice > 0 || isStorefrontPro ? "per year" : ""}
-                  </p>
+                  {planFree ? (
+                    <p className="text-base font-extrabold leading-snug">
+                      Lifetime free
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-lg font-extrabold">
+                        {isStorefrontPro
+                          ? inr(planPrice)
+                          : minPaidPrice > 0
+                            ? `from ${inr(minPaidPrice)}`
+                            : "Paid"}
+                      </p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        {minPaidPrice > 0 || isStorefrontPro ? "per year" : ""}
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -832,7 +849,7 @@ export default function FeaturesPage() {
                       )}
                     </div>
 
-                    {!planIsFree && planData?.planId && (
+                    {!planIsFree && !planFree && planData?.planId && (
                       <Link
                         href={`/business/subscription/checkout?plan=${encodeURIComponent(planData.planId)}`}
                         className="mt-2 block text-center text-[11px] font-medium text-orange-600 underline underline-offset-2"
@@ -861,7 +878,9 @@ export default function FeaturesPage() {
                     <>
                       <span className="flex-1 text-[11px] text-muted-foreground">
                         {planState === "active"
-                          ? `Active · renews ${formatDate(planData?.expiresAt) || "—"}`
+                          ? planFree
+                            ? "Lifetime free — nothing to renew"
+                            : `Active · renews ${formatDate(planData?.expiresAt) || "—"}`
                           : "Enable Storefront Pro to lift the free limits — your data is kept."}
                       </span>
 
@@ -918,6 +937,16 @@ export default function FeaturesPage() {
               const isPending = feature.state === "pending";
               const isSelected = selected.includes(feature.key);
 
+              /*
+               * A feature the platform prices at zero is free — and free is
+               * not a subscription: there is nothing to renew and no expiry to
+               * count down. Wherever a paid card would say a year ("₹999 per
+               * year", "Renew 1 year") or a number of days ("360 days left",
+               * "(360d)"), a free one says Lifetime free instead — even when an
+               * old activation row still carries a dated expiry.
+               */
+              const isFree = Number(feature.yearlyPrice || 0) <= 0;
+
               const left = isActive
                 ? daysLeft(feature.activation?.expiresAt)
                 : null;
@@ -949,12 +978,20 @@ export default function FeaturesPage() {
                     </div>
 
                     <div className="text-right">
-                      <p className="text-lg font-extrabold">
-                        {inr(feature.yearlyPrice)}
-                      </p>
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        per year
-                      </p>
+                      {isFree ? (
+                        <p className="text-base font-extrabold leading-snug">
+                          Lifetime free
+                        </p>
+                      ) : (
+                        <>
+                          <p className="text-lg font-extrabold">
+                            {inr(feature.yearlyPrice)}
+                          </p>
+                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            per year
+                          </p>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -1008,15 +1045,25 @@ export default function FeaturesPage() {
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1.5 text-muted-foreground">
                           <CalendarClock className="h-3.5 w-3.5" />
-                          {isActive ? "Renews / expires" : "Expired"}
+                          {isFree
+                            ? "Validity"
+                            : isActive
+                              ? "Renews / expires"
+                              : "Expired"}
                         </span>
                         <span className="font-semibold">
-                          {formatDate(feature.activation.expiresAt)}
-                          {isActive && left !== null && left >= 0 ? (
-                            <span className="ml-1 font-normal text-muted-foreground">
-                              ({left}d)
-                            </span>
-                          ) : null}
+                          {isFree ? (
+                            "Lifetime · never expires"
+                          ) : (
+                            <>
+                              {formatDate(feature.activation.expiresAt)}
+                              {isActive && left !== null && left >= 0 ? (
+                                <span className="ml-1 font-normal text-muted-foreground">
+                                  ({left}d)
+                                </span>
+                              ) : null}
+                            </>
+                          )}
                         </span>
                       </div>
 
@@ -1058,18 +1105,20 @@ export default function FeaturesPage() {
                           </Button>
                         )}
 
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="flex-1"
-                          disabled={isSelected}
-                          onClick={() => {
-                            toggleSelect(feature.key);
-                            setManageKey("");
-                          }}
-                        >
-                          {isSelected ? "In request" : "Renew 1 year"}
-                        </Button>
+                        {!isFree && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1"
+                            disabled={isSelected}
+                            onClick={() => {
+                              toggleSelect(feature.key);
+                              setManageKey("");
+                            }}
+                          >
+                            {isSelected ? "In request" : "Renew 1 year"}
+                          </Button>
+                        )}
 
                         {feature.key !== "customerLogin" && (
                           <Button
@@ -1102,9 +1151,11 @@ export default function FeaturesPage() {
                       ) : isActive ? (
                         <>
                           <span className="flex-1 text-[11px] text-muted-foreground">
-                            {left !== null && left >= 0
-                              ? `Active · ${left} day${left === 1 ? "" : "s"} left`
-                              : "Active"}
+                            {isFree
+                              ? "Lifetime free — nothing to renew"
+                              : left !== null && left >= 0
+                                ? `Active · ${left} day${left === 1 ? "" : "s"} left`
+                                : "Active"}
                           </span>
 
                           <Button

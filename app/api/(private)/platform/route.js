@@ -2529,23 +2529,44 @@ export async function PUT(request) {
       }
 
       /*
-       * Prevent duplicate active subscriptions.
+       * Prevent duplicate active subscriptions — with one deliberate
+       * exception: a business on the FREE plan holds an active row too
+       * (that row is the free tier itself), and its payment request is an
+       * upgrade, not a duplicate. Refusing every active row here made free
+       * → paid approvals impossible on platform/subscriptions ("This
+       * business already has an active subscription." every time), so a
+       * free existing row is swapped over to the requested plan below.
+       * An existing PAID subscription still errors — two paid plans at
+       * once is the ambiguity this guard exists for.
        */
       const existingSubscriptionResult = await db.query(
         `
       SELECT
-        id,
-        status
-      FROM subscriptions
-      WHERE "tenantId" = $1
-        AND status = 'active'
-      ORDER BY "createdAt" DESC
+        s.id,
+        s.status,
+        p.price AS "planPrice"
+      FROM subscriptions s
+
+      INNER JOIN subscription_plans p
+        ON p.id = s."planId"
+
+      WHERE s."tenantId" = $1
+        AND s.status = 'active'
+      ORDER BY s."createdAt" DESC
       LIMIT 1
     `,
         [paymentRequest.tenantId],
       );
 
-      if (existingSubscriptionResult.rows[0]) {
+      const existingSubscription = existingSubscriptionResult.rows[0];
+
+      /* Price 0 (Starter / Pay-as-you-go) = the free tier being upgraded. */
+      const upgradingFromFreePlan = Boolean(
+        existingSubscription &&
+          Number(existingSubscription.planPrice || 0) <= 0,
+      );
+
+      if (existingSubscription && !upgradingFromFreePlan) {
         return json(
           {
             error: "This business already has an active subscription.",
@@ -2555,9 +2576,13 @@ export async function PUT(request) {
       }
 
       /*
-       * Create subscription.
+       * The upgrade reuses the tenant's existing row instead of inserting
+       * a second one, so `tenants.subscriptionId` keeps pointing at the
+       * one live subscription and no free husk is left active behind it.
        */
-      const subscriptionId = crypto.randomUUID();
+      const subscriptionId = upgradingFromFreePlan
+        ? existingSubscription.id
+        : crypto.randomUUID();
 
       const startedAt = new Date();
 
@@ -2576,10 +2601,33 @@ export async function PUT(request) {
       const expiresAtText = expiresAt ? expiresAt.toISOString() : null;
 
       /*
-       * Create subscription.
+       * Write it: a fresh row for a tenant with no subscription, or swap
+       * the free row over to the paid plan just approved.
        */
-      await db.query(
-        `
+      if (upgradingFromFreePlan) {
+        await db.query(
+          `
+      UPDATE subscriptions
+      SET
+        "planId" = $2,
+        amount = $3,
+        "startedAt" = $4,
+        "expiresAt" = $5,
+        "autoRenew" = false
+      WHERE id = $1
+        AND status = 'active'
+    `,
+          [
+            subscriptionId,
+            paymentRequest.planId,
+            requestAmount,
+            startedAtText,
+            expiresAtText,
+          ],
+        );
+      } else {
+        await db.query(
+          `
       INSERT INTO subscriptions (
         id,
         "tenantId",
@@ -2603,27 +2651,28 @@ export async function PUT(request) {
         $5
       )
     `,
-        [
-          subscriptionId,
-          paymentRequest.tenantId,
-          paymentRequest.planId,
-          requestAmount,
-          startedAtText,
-          expiresAtText,
-        ],
-      );
+          [
+            subscriptionId,
+            paymentRequest.tenantId,
+            paymentRequest.planId,
+            requestAmount,
+            startedAtText,
+            expiresAtText,
+          ],
+        );
 
-      /*
-       * Update tenant's current subscription.
-       */
-      await db.query(
-        `
+        /*
+         * Update tenant's current subscription.
+         */
+        await db.query(
+          `
       UPDATE tenants
       SET "subscriptionId" = $1
       WHERE id = $2
     `,
-        [subscriptionId, paymentRequest.tenantId],
-      );
+          [subscriptionId, paymentRequest.tenantId],
+        );
+      }
 
       /*
        * Keep the Storefront Pro feature row in step: an approved paid
