@@ -26,6 +26,7 @@ import {
   WalletTab,
   MembershipTab,
   ReferralsTab,
+  AddressesTab,
   ProfileTab,
 } from "@/components/slug/common/account-sections";
 
@@ -300,6 +301,13 @@ export default function CustomerAccountPage() {
             )}
             {tab === "membership" && <MembershipTab slug={slug} />}
             {tab === "referrals" && <ReferralsTab slug={slug} />}
+            {tab === "addresses" && activeCustomer && (
+              <AddressesTab
+                customer={activeCustomer}
+                slug={slug}
+                onSaved={setCustomer}
+              />
+            )}
             {tab === PROFILE_TAB_KEY && (
               <ProfileTab
                 customer={activeCustomer}

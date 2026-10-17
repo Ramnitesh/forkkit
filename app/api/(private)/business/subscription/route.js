@@ -12,11 +12,16 @@ import {
   createFeatureRequest,
   getTenantFeatureRequest,
   getPendingFeatureKeys,
+  getFeatureBundlePrice,
 } from "@/lib/feature-payments";
 import {
   deactivateStorefrontPro,
   tenantHasStorefrontPro,
 } from "@/lib/subscription";
+import {
+  getReferralDiscount,
+  recordReferralUse,
+} from "@/lib/referral-codes";
 import { STOREFRONT_PRO_KEY } from "@/lib/modules";
 import { logTenantActivity } from "@/lib/platform-analytics";
 
@@ -315,51 +320,6 @@ async function getPlan(planId) {
   return result.rows[0] || null;
 }
 
-async function getReferralDiscount(code, planPrice, db = getDb()) {
-  const normalizedCode = String(code || "")
-    .trim()
-    .toUpperCase();
-
-  if (!normalizedCode) return null;
-
-  const result = await db.query(
-    `
-      SELECT
-        code,
-        "discountType" AS "discountType",
-        "discountValue" AS "discountValue",
-        "maxUses" AS "maxUses",
-        "usedCount" AS "usedCount",
-        "expiresAt" AS "expiresAt"
-      FROM referral_codes
-      WHERE code = $1
-        AND active = true
-        AND ("expiresAt" IS NULL OR "expiresAt"::timestamptz > NOW())
-        AND ("maxUses" IS NULL OR "usedCount" < "maxUses")
-      LIMIT 1
-    `,
-    [normalizedCode],
-  );
-
-  const referral = result.rows[0];
-  if (!referral) return null;
-
-  const baseAmount = Number(planPrice || 0);
-  const value = Number(referral.discountValue || 0);
-  const discountAmount =
-    referral.discountType === "fixed"
-      ? Math.min(value, baseAmount)
-      : Math.min(baseAmount, (baseAmount * Math.min(value, 100)) / 100);
-
-  return {
-    code: referral.code,
-    discountType: referral.discountType,
-    discountValue: value,
-    discountAmount: Math.round(discountAmount * 100) / 100,
-    amount: Math.max(0, Math.round((baseAmount - discountAmount) * 100) / 100),
-  };
-}
-
 /* =========================================================
    ACTIVATE PLAN
 ========================================================= */
@@ -555,8 +515,36 @@ export async function GET(request) {
       });
     }
 
+    /*
+     * Two callers: the plan checkout prices one plan, and the Features
+     * page prices the bundle sitting in the feature cart. Either way the
+     * amount is recomputed here from the server's own catalog — the
+     * client only says WHAT is being bought, never what it costs.
+     */
     if (action === "validate-referral") {
       const code = url.searchParams.get("code");
+
+      const featureKeys = String(url.searchParams.get("featureKeys") || "")
+        .split(",")
+        .map((key) => String(key || "").trim())
+        .filter(Boolean);
+
+      if (featureKeys.length) {
+        const priced = await getFeatureBundlePrice(featureKeys);
+
+        if (!priced.ok) {
+          return json({ error: priced.error }, 400);
+        }
+
+        const discount = await getReferralDiscount(code, priced.amount);
+
+        if (!discount) {
+          return json({ error: "Invalid or expired referral code." }, 400);
+        }
+
+        return json({ baseAmount: priced.amount, discount });
+      }
+
       const planId = url.searchParams.get("planId");
       const plan = await getPlan(planId);
 
@@ -660,11 +648,17 @@ export async function POST(request) {
     ===================================================== */
 
     if (action === "request-feature") {
+      /*
+       * The referral code is optional. When present it is re-priced
+       * server-side inside createFeatureRequest against the catalog
+       * total — a stale or forged client discount cannot survive it.
+       */
       const result = await createFeatureRequest({
         tenantId,
         featureKeys: body.featureKeys,
         upiTransactionId: body.upiTransactionId,
         paymentScreenshot: body.paymentScreenshot,
+        referralCode: body.referralCode,
       });
 
       if (!result.ok) {
@@ -679,6 +673,8 @@ export async function POST(request) {
         pagePath: "/business/features",
         detail: {
           featureKeys: Array.isArray(body.featureKeys) ? body.featureKeys : [],
+          referralCode: result.request?.referralCode || null,
+          discountAmount: Number(result.request?.discountAmount || 0),
         },
       });
 
@@ -1080,10 +1076,7 @@ export async function POST(request) {
       );
 
       if (referral) {
-        await db.query(
-          `UPDATE referral_codes SET "usedCount" = "usedCount" + 1 WHERE code = $1`,
-          [referral.code],
-        );
+        await recordReferralUse(referral.code, db);
       }
 
       logTenantActivity({

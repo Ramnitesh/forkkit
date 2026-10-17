@@ -942,7 +942,8 @@ export default function BusinessSettings() {
 
                 <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
                   <Store className="h-4 w-4 text-slate-400" />
-                  {getTemplateLabel(t?.template)}
+                  {t?.industrySetup?.businessType ||
+                    getTemplateLabel(t?.template)}
                 </div>
 
                 <p className="mt-1 text-xs text-muted-foreground">

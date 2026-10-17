@@ -15,6 +15,7 @@ import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 import {
   getAccountSectionLabel,
+  AddressesTab,
   MembershipTab,
   OrdersTab,
   ProfileTab,
@@ -120,6 +121,14 @@ export default function AccountSectionSheet({
           {section === "membership" && <MembershipTab slug={slug} />}
 
           {section === "referrals" && <ReferralsTab slug={slug} />}
+
+          {section === "addresses" && customer && (
+            <AddressesTab
+              customer={customer}
+              slug={slug}
+              onSaved={() => {}}
+            />
+          )}
 
           {section === "profile" && customer && (
             <ProfileTab customer={customer} onSaved={() => {}} />

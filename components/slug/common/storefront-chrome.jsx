@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
@@ -90,6 +90,41 @@ export default function StorefrontChrome({ slug, store }) {
       sectionOpenRef.current = false;
     });
   };
+
+  /*
+   * A link tapped inside an open section navigates — "View order details"
+   * (and invoice links that aren't on the bare route list) being the common
+   * one. The section sheet already closes itself when the path changes, but
+   * this menu beneath it did not, and on a phone the menu fills the entire
+   * viewport: the new screen loaded underneath while the customer still saw
+   * the Profile menu, which reads as a dead tap — "the details never open".
+   *
+   * So once the path moves while this menu is open, both layers come down
+   * together. The path is recorded when the menu opens, so opening and
+   * closing sections without navigating (the normal case) never trips it.
+   */
+  const menuPathRef = useRef(null);
+
+  useEffect(() => {
+    if (!moreOpen) {
+      menuPathRef.current = null;
+
+      return;
+    }
+
+    if (menuPathRef.current === null) {
+      menuPathRef.current = pathname;
+
+      return;
+    }
+
+    if (pathname !== menuPathRef.current) {
+      menuPathRef.current = null;
+
+      closeSection();
+      setMoreOpen(false);
+    }
+  }, [moreOpen, pathname]);
 
   return (
     <>

@@ -128,6 +128,18 @@ export default function FeaturesPage() {
   const [upiQrCode, setUpiQrCode] = useState("");
 
   /*
+   * Referral code for this payment — same platform codes the plan
+   * checkout accepts. Optional: the panel works exactly as before when
+   * it is left blank. The discount shown here is the server's price for
+   * THIS cart (`validate-referral` re-reads the catalog); submitting
+   * sends the code again and the API re-prices it before writing the
+   * row, so a stale display can never become a stale charge.
+   */
+  const [referralCode, setReferralCode] = useState("");
+  const [referral, setReferral] = useState(null);
+  const [referralLoading, setReferralLoading] = useState(false);
+
+  /*
    * Plan data from the same subscription API the old standalone
    * /business/subscription page used. The Storefront Pro base plan is
    * shown as the first card in the grid below — one page for the plan
@@ -217,8 +229,21 @@ export default function FeaturesPage() {
     0,
   );
 
+  /* What the tenant owes after an applied referral code. Display only —
+     the server recomputes the same figure from the catalog. */
+  const payable = referral ? Number(referral.amount || 0) : total;
+
+  /*
+   * A code is priced against ONE bundle, so any change to the cart
+   * invalidates it — the tenant re-applies and sees the new figure
+   * rather than carrying a discount priced for the old selection.
+   */
   useEffect(() => {
-    if (!indocia_UPI_ID || total <= 0 || !selected.length) {
+    setReferral(null);
+  }, [selected]);
+
+  useEffect(() => {
+    if (!indocia_UPI_ID || payable <= 0 || !selected.length) {
       setUpiQrCode("");
       return;
     }
@@ -230,7 +255,7 @@ export default function FeaturesPage() {
         const upiUrl =
           `upi://pay?pa=${encodeURIComponent(indocia_UPI_ID)}` +
           `&pn=${encodeURIComponent(indocia_UPI_NAME || "Indocia")}` +
-          `&am=${encodeURIComponent(total)}` +
+          `&am=${encodeURIComponent(payable)}` +
           `&cu=INR`;
 
         const qr = await QRCode.toDataURL(upiUrl, {
@@ -250,7 +275,55 @@ export default function FeaturesPage() {
     return () => {
       cancelled = true;
     };
-  }, [indocia_UPI_ID, indocia_UPI_NAME, total, selected.length]);
+  }, [indocia_UPI_ID, indocia_UPI_NAME, payable, selected.length]);
+
+  /* =====================================================
+     REFERRAL CODE
+
+     Priced server-side against the cart as it stands now, exactly
+     like the plan checkout does against a plan.
+  ===================================================== */
+
+  async function applyReferralCode() {
+    const code = referralCode.trim();
+
+    if (!code) {
+      setReferral(null);
+      return;
+    }
+
+    if (!selected.length) {
+      setFormError("Choose at least one feature before applying a code.");
+      return;
+    }
+
+    setReferralLoading(true);
+    setFormError("");
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(
+        `/api/business/subscription?action=validate-referral&code=${encodeURIComponent(code)}&featureKeys=${encodeURIComponent(selected.join(","))}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        },
+      );
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Invalid referral code.");
+
+      setReferral(payload.discount);
+    } catch (error) {
+      setReferral(null);
+      setFormError(error.message);
+      toast.error(error.message);
+    } finally {
+      setReferralLoading(false);
+    }
+  }
 
   /*
    * Prerequisites, read from the same catalog the server enforces
@@ -384,6 +457,7 @@ export default function FeaturesPage() {
           featureKeys: selected,
           upiTransactionId: upiTransactionId.trim(),
           paymentScreenshot,
+          referralCode: referralCode.trim(),
         }),
       });
 
@@ -399,6 +473,8 @@ export default function FeaturesPage() {
       setUpiTransactionId("");
       setPaymentScreenshot("");
       setPaymentScreenshotName("");
+      setReferralCode("");
+      setReferral(null);
 
       load();
     } catch (error) {
@@ -554,6 +630,16 @@ export default function FeaturesPage() {
                   <span className="font-mono">
                     {pendingRequest.upiTransactionId}
                   </span>
+                </p>
+              )}
+
+              {pendingRequest.referralCode && (
+                <p className="mt-1 text-[11px] text-amber-700">
+                  Referral{" "}
+                  <span className="font-mono">{pendingRequest.referralCode}</span>
+                  {Number(pendingRequest.discountAmount) > 0
+                    ? ` — ${inr(pendingRequest.discountAmount)} off`
+                    : ""}
                 </p>
               )}
             </div>
@@ -1138,7 +1224,20 @@ export default function FeaturesPage() {
                   </p>
                 </div>
 
-                <p className="text-2xl font-extrabold">{inr(total)}</p>
+                <p className="text-right">
+                  {referral ? (
+                    <>
+                      <span className="mr-2 text-sm font-medium text-muted-foreground line-through">
+                        {inr(total)}
+                      </span>
+                      <span className="text-2xl font-extrabold">
+                        {inr(payable)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-2xl font-extrabold">{inr(total)}</span>
+                  )}
+                </p>
               </div>
 
               <ul className="mt-3 space-y-1 text-xs">
@@ -1170,6 +1269,54 @@ export default function FeaturesPage() {
                 ))}
               </ul>
 
+              {/* Referral code — optional, priced against this cart. */}
+              <div className="mt-4">
+                <label
+                  htmlFor="feature-referral-code"
+                  className="mb-2 block text-sm font-medium"
+                >
+                  Referral code{" "}
+                  <span className="text-muted-foreground">(optional)</span>
+                </label>
+
+                <div className="flex gap-2">
+                  <input
+                    id="feature-referral-code"
+                    type="text"
+                    value={referralCode}
+                    onChange={(event) => {
+                      setReferralCode(event.target.value.toUpperCase());
+                      setReferral(null);
+                      setFormError("");
+                    }}
+                    placeholder="Enter code"
+                    autoComplete="off"
+                    className="min-w-0 flex-1 rounded-xl border bg-background px-4 py-3 text-sm uppercase outline-none focus:border-orange-500"
+                  />
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={referralLoading || !referralCode.trim()}
+                    onClick={applyReferralCode}
+                  >
+                    {referralLoading ? (
+                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Gift className="mr-1.5 h-4 w-4" />
+                    )}
+                    {referralLoading ? "Checking..." : "Apply"}
+                  </Button>
+                </div>
+
+                {referral && (
+                  <p className="mt-2 text-sm font-medium text-green-600">
+                    {referral.code} applied — {inr(referral.discountAmount)} off.
+                    Pay {inr(referral.amount)}.
+                  </p>
+                )}
+              </div>
+
               {upiQrCode && (
                 <div className="mt-4 flex flex-col items-center rounded-xl border bg-white p-4">
                   <img
@@ -1179,7 +1326,7 @@ export default function FeaturesPage() {
                   />
 
                   <p className="mt-2 text-sm font-medium">
-                    Scan to pay {inr(total)}
+                    Scan to pay {inr(payable)}
                   </p>
                 </div>
               )}
@@ -1242,7 +1389,7 @@ export default function FeaturesPage() {
                   ) : (
                     <Upload className="mr-2 h-4 w-4" />
                   )}
-                  Submit payment for {inr(total)}
+                  Submit payment for {inr(payable)}
                 </Button>
 
                 <Button

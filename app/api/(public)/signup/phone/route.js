@@ -5,6 +5,7 @@ import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
 import { signToken } from "@/lib/auth";
 import {
+  CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
   isKnownIndustry,
   sanitizeIndustrySetup,
@@ -65,6 +66,19 @@ export async function POST(request) {
 
     if (cleanPhone.length !== 10) {
       return err("Phone number must be 10 digits", 400);
+    }
+
+    /*
+     * The "Other" industry stores the visitor's own words as the business
+     * type. It is required (that label is what the storefront and dashboard
+     * show), so it is refused before spending an OTP verification round-trip.
+     */
+    if (industry === CUSTOM_INDUSTRY_SLUG) {
+      const businessType = String(setup?.businessType || "").trim();
+
+      if (businessType.length < 2) {
+        return err("Please tell us your business type", 400);
+      }
     }
 
     try {

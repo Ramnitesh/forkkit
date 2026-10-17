@@ -90,6 +90,15 @@ export default function FeaturePaymentRequests({ requests = [], onView }) {
                       ₹{Number(request.amount || 0).toLocaleString("en-IN")}
                     </div>
 
+                    {request.referralCode && (
+                      <div className="mt-0.5 text-[11px] text-emerald-600">
+                        {request.referralCode}
+                        {Number(request.discountAmount) > 0
+                          ? ` −₹${Number(request.discountAmount).toLocaleString("en-IN")}`
+                          : ""}
+                      </div>
+                    )}
+
                     <div className="mt-1 text-xs text-slate-400">
                       {(
                         request.featureKeys?.length || 0

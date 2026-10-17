@@ -27,6 +27,7 @@ import {
 import { getIndustry } from "@/lib/industries";
 import {
   INDUSTRY_GROUPS,
+  CUSTOM_INDUSTRY_SLUG,
   getIndustriesByGroup,
   getIndustryGroup,
   getIndustrySetup,
@@ -63,6 +64,7 @@ const GROUP_ICON = {
   health: Dumbbell,
   spaces: BedDouble,
   everyday: Wrench,
+  other: Sparkles,
 };
 
 const FALLBACK_STYLE = {
@@ -138,7 +140,18 @@ function SignupForm() {
     if (!f.industry || !isKnownIndustry(f.industry)) return null;
 
     const setup = getIndustrySetup(f.industry);
-    const industry = getIndustry(f.industry);
+
+    /*
+     * "Other" is not part of the public industry registry (it has no landing
+     * page), so it falls back to a synthetic entry built from its setup
+     * config instead of collapsing the step-2 heading, badge and theme.
+     */
+    const industry = getIndustry(f.industry) || {
+      slug: CUSTOM_INDUSTRY_SLUG,
+      label: "Other",
+      icon: "✨",
+      group: "other",
+    };
 
     if (!setup || !industry) return null;
 
@@ -148,6 +161,36 @@ function SignupForm() {
       template: getIndustryTemplate(f.industry),
     };
   }, [f.industry]);
+
+  /*
+   * The free-text business type captured for the "Other" industry. It is the
+   * name the step-2 heading and tenant badge use in place of a curated
+   * industry label, and Continue stays disabled until it is filled in.
+   */
+  const isCustomIndustry = f.industry === CUSTOM_INDUSTRY_SLUG;
+  const customBusinessType = String(f.setup?.businessType || "").trim();
+
+  const businessTypeName = isCustomIndustry
+    ? customBusinessType
+    : industryMeta?.label;
+
+  /*
+   * Setup questions for step 2. The business-type input is skipped there
+   * once it was captured on step 1, but still renders when signup started
+   * straight at step 2 via ?industry=other.
+   */
+  const setupFields = (industryMeta?.fields || []).filter(
+    (field) =>
+      !(isCustomIndustry && field.key === "businessType" && customBusinessType),
+  );
+
+  const businessNamePlaceholder = isCustomIndustry
+    ? customBusinessType
+      ? `e.g. Your ${customBusinessType}`
+      : "e.g. My Business"
+    : industryMeta
+      ? `e.g. Your ${industryMeta.label}`
+      : "e.g. Sweet Crumbs Bakery";
 
   const theme = industryMeta
     ? {
@@ -199,6 +242,32 @@ function SignupForm() {
         ? { ...prev, industry: null, template: "", setup: {} }
         : prev,
     );
+  };
+
+  /*
+   * The free-text business type behind the "Other" choice. Picking it works
+   * like picking any other industry — template and setup defaults are set
+   * once, then only the typed value updates — so an answer from a previously
+   * picked industry can never leak in.
+   */
+  const setCustomBusinessType = (value) => {
+    setF((prev) => {
+      const alreadyCustom = prev.industry === CUSTOM_INDUSTRY_SLUG;
+
+      return {
+        ...prev,
+        industry: CUSTOM_INDUSTRY_SLUG,
+        template: alreadyCustom
+          ? prev.template
+          : getIndustryTemplate(CUSTOM_INDUSTRY_SLUG),
+        setup: {
+          ...(alreadyCustom
+            ? prev.setup
+            : getDefaultIndustrySetup(CUSTOM_INDUSTRY_SLUG)),
+          businessType: value,
+        },
+      };
+    });
   };
 
   // ============================================================
@@ -447,6 +516,14 @@ function SignupForm() {
 
     if (!currentForm.businessName.trim()) {
       toast.error("Business name is required");
+      return;
+    }
+
+    if (
+      currentForm.industry === CUSTOM_INDUSTRY_SLUG &&
+      String(currentForm.setup?.businessType || "").trim().length < 2
+    ) {
+      toast.error("Please enter your business type");
       return;
     }
 
@@ -762,8 +839,10 @@ function SignupForm() {
   // ============================================================
 
   const canNext = () => {
+    const needsCustomType = isCustomIndustry && customBusinessType.length < 2;
+
     if (step === 1) {
-      return Boolean(f.industry);
+      return Boolean(f.industry) && !needsCustomType;
     }
 
     if (step === 2) {
@@ -772,7 +851,8 @@ function SignupForm() {
         f.slug.trim().length >= 3 &&
         slugAvailable === true &&
         !slugChecking &&
-        f.whatsappNumber.replace(/\D/g, "").length === 10
+        f.whatsappNumber.replace(/\D/g, "").length === 10 &&
+        !needsCustomType
       );
     }
 
@@ -899,8 +979,13 @@ function SignupForm() {
                               </span>
 
                               <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                {group.industries.length} business{" "}
-                                {group.industries.length === 1 ? "type" : "types"}
+                                {group.key === CUSTOM_INDUSTRY_SLUG
+                                  ? "Custom type"
+                                  : `${group.industries.length} business ${
+                                      group.industries.length === 1
+                                        ? "type"
+                                        : "types"
+                                    }`}
                               </span>
                             </button>
                           );
@@ -920,16 +1005,46 @@ function SignupForm() {
                         </button>
 
                         <h2 className="text-xl font-bold mb-1">
-                          {activeGroupMeta.label}
+                          {activeGroupKey === CUSTOM_INDUSTRY_SLUG
+                            ? "Other business type"
+                            : activeGroupMeta.label}
                         </h2>
 
                         <p className="text-sm text-muted-foreground">
-                          Choose your business type and we&apos;ll set up
-                          matching sample categories, products or services and a
-                          theme.
+                          {activeGroupKey === CUSTOM_INDUSTRY_SLUG
+                            ? "Don't see your business in the list? Tell us what you do and we'll build a starter storefront around it."
+                            : "Choose your business type and we'll set up matching sample categories, products or services and a theme."}
                         </p>
                       </div>
 
+                      {activeGroupKey === CUSTOM_INDUSTRY_SLUG ? (
+                        <div
+                          className="rounded-xl border-2 p-4"
+                          style={{
+                            borderColor: isCustomIndustry ? "#475569" : "#e5e5e5",
+                          }}
+                        >
+                          <Label htmlFor="custom-business-type">
+                            Your business type *
+                          </Label>
+
+                          <Input
+                            id="custom-business-type"
+                            placeholder="e.g. Bicycle repair shop, Pet café, Cyber café"
+                            maxLength={60}
+                            autoComplete="off"
+                            value={f.setup?.businessType || ""}
+                            onChange={(e) =>
+                              setCustomBusinessType(e.target.value)
+                            }
+                          />
+
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Whatever you type becomes your business type — it
+                            does not have to exist in our list.
+                          </p>
+                        </div>
+                      ) : (
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {activeGroupMeta.industries.map((industry) => {
                           const setup = getIndustrySetup(industry.slug);
@@ -982,6 +1097,7 @@ function SignupForm() {
                           );
                         })}
                       </div>
+                      )}
                     </>
                   )}
                 </motion.div>
@@ -998,8 +1114,8 @@ function SignupForm() {
                 >
                   <div className="mb-1">
                     <h2 className="text-xl font-bold">
-                      {industryMeta
-                        ? `About your ${industryMeta.label}`
+                      {industryMeta && businessTypeName
+                        ? `About your ${businessTypeName}`
                         : "Business details"}
                     </h2>
 
@@ -1015,11 +1131,7 @@ function SignupForm() {
                       <Label>Business name *</Label>
 
                       <Input
-                        placeholder={
-                          industryMeta
-                            ? `e.g. Your ${industryMeta.label}`
-                            : "e.g. Sweet Crumbs Bakery"
-                        }
+                        placeholder={businessNamePlaceholder}
                         value={f.businessName}
                         maxLength={50}
                         onChange={(e) => set("businessName", e.target.value)}
@@ -1045,7 +1157,7 @@ function SignupForm() {
 
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold">
-                            {industryMeta.label}
+                            {businessTypeName || industryMeta.label}
                           </p>
                           <p className="text-xs capitalize text-muted-foreground">
                             {INDUSTRY_GROUPS.find(
@@ -1162,7 +1274,7 @@ function SignupForm() {
 
                   {/* INDUSTRY-SPECIFIC SETUP FIELDS */}
 
-                  {industryMeta && industryMeta.fields?.length > 0 && (
+                  {setupFields.length > 0 && (
                     <div className="mt-5 space-y-3 rounded-xl border p-4">
                       <h3 className="text-sm font-semibold">
                         {industryMeta.setupTitle}
@@ -1173,7 +1285,7 @@ function SignupForm() {
                       </p>
 
                       <div className="space-y-3">
-                        {industryMeta.fields.map((field) => (
+                        {setupFields.map((field) => (
                           <div key={field.key}>
                             {field.type === "checkbox" ? (
                               <label className="flex items-start gap-2 cursor-pointer">
@@ -1232,7 +1344,8 @@ function SignupForm() {
 
                       {industryMeta.recommendedFeatures?.length > 0 && (
                         <p className="pt-1 text-[11px] text-muted-foreground">
-                          Commonly activated for a {industryMeta.label}:{" "}
+                          Commonly activated for a{" "}
+                          {businessTypeName || industryMeta.label}:{" "}
                           <span className="capitalize">
                             {industryMeta.recommendedFeatures
                               .map((key) =>

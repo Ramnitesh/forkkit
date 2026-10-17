@@ -10,6 +10,7 @@ import { checkSlug, normalizeSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
 import {
+  CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
   isKnownIndustry,
   sanitizeIndustrySetup,
@@ -107,9 +108,21 @@ export async function POST(request) {
 
   const slug = generatedSlug;
 
-  /* TEMPLATE + INDUSTRY */
+  /* TEMPLATE + INDUSTRY */    const cleanIndustry = isKnownIndustry(industry) ? industry : null;
 
-  const cleanIndustry = isKnownIndustry(industry) ? industry : null;
+    /*
+     * The "Other" industry stores the visitor's own words as the business
+     * type — without it the tenant would have no label at all, so it is
+     * refused before anything is written.
+     */
+    if (cleanIndustry === CUSTOM_INDUSTRY_SLUG) {
+      const businessType = String(setup?.businessType || "").trim();
+
+      if (businessType.length < 2) {
+        return err("Please tell us your business type", 400);
+      }
+    }
+
 
   const resolvedTemplate = cleanIndustry
     ? getIndustryTemplate(cleanIndustry)
