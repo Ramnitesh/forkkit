@@ -7,12 +7,16 @@ import { createContext, useContext, useMemo } from "react";
  *
  * The tenant layout is a server component that has already fetched the
  * tenant (it needs it for metadata and JSON-LD), so it passes the four
- * colour fields down here. That means a themed page needs no extra client
+ * colour fields down here, plus the two identity fields the UI gates on:
+ * `template` and `industry`. That means a themed page needs no extra client
  * fetch and no flash of the wrong colours -- they arrive with the HTML.
  *
  * Only the fields the UI actually reads are handed over, not the whole
  * tenant row (which also carries socialLinks, businessHours and friends),
- * to keep the RSC payload small on every tenant route.
+ * to keep the RSC payload small on every tenant route. `industry` matters
+ * because several industries share one template (boutique, florist and
+ * stationery are all retail layouts), so a capability check has to see the
+ * real business type rather than the layout slug alone.
  */
 
 const TenantThemeContext = createContext(null);
@@ -27,6 +31,7 @@ const FALLBACK_THEME = {
   accent: "#111827",
   tint: "#f9fafb",
   template: null,
+  industry: null,
 };
 
 export function TenantThemeProvider({
@@ -34,6 +39,7 @@ export function TenantThemeProvider({
   accent,
   tint,
   template,
+  industry,
   children,
 }) {
   const value = useMemo(
@@ -42,8 +48,9 @@ export function TenantThemeProvider({
       accent: accent || FALLBACK_THEME.accent,
       tint: tint || FALLBACK_THEME.tint,
       template: template || FALLBACK_THEME.template,
+      industry: industry || FALLBACK_THEME.industry,
     }),
-    [primary, accent, tint, template],
+    [primary, accent, tint, template, industry],
   );
 
   return (

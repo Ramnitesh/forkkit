@@ -119,6 +119,16 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
   /* Live cart counts drive the add → stepper swap on menu cards. */
   const { counts, decrement, increment } = useCartQty();
 
+  /*
+   * The mobile "Check availability" bar and the global cart bar both live at
+   * the very bottom of the page. When the guest has food in the cart the cart
+   * bar wins that slot, so this bar steps aside rather than stacking under it.
+   */
+  const cartItemCount = Object.values(counts).reduce(
+    (sum, n) => sum + Number(n || 0),
+    0,
+  );
+
   const catById = useMemo(
     () => Object.fromEntries(categories.map((c) => [c.id, c])),
     [categories],
@@ -939,21 +949,26 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
 
       {/* =====================================================
           STICKY MOBILE ACTION
+
+          Yields the bottom slot to the global cart bar when the
+          guest has something in their food cart.
       ===================================================== */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden">
-        <Button
-          type="button"
-          className="h-11 w-full text-sm font-bold"
-          onClick={scrollToRooms}
-          style={{
-            backgroundColor: t.primaryColor || "#1e293b",
-            color: "#fff",
-          }}
-        >
-          <CalendarDays className="h-4 w-4" />
-          Check availability
-        </Button>
-      </div>
+      {cartItemCount === 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden">
+          <Button
+            type="button"
+            className="h-11 w-full text-sm font-bold"
+            onClick={scrollToRooms}
+            style={{
+              backgroundColor: t.primaryColor || "#1e293b",
+              color: "#fff",
+            }}
+          >
+            <CalendarDays className="h-4 w-4" />
+            Check availability
+          </Button>
+        </div>
+      )}
 
       {/* =====================================================
           PROPERTY MENU (mobile)

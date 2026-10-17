@@ -2,18 +2,15 @@
 
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
-import { motion } from "framer-motion";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
 import TemplateRenderer from "@/components/slug/templates/template-renderer";
 
-import { ShoppingBag, MapPin, Phone, Instagram, Facebook } from "lucide-react";
 import { Building2 } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
-import { getTenantUrl, getTenantOrigin } from "@/lib/navigation";
+import { getTenantOrigin } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { ALLOWED_TEMPLATES, getTemplateLabel } from "@/lib/templates";
 
@@ -276,14 +273,6 @@ export default function StorefrontPage() {
   const t = data.tenant;
 
   /* =========================================================
-     TOTAL CART ITEMS
-  ========================================================= */
-
-  const totalItems = items.reduce((sum, item) => {
-    return sum + item.qty;
-  }, 0);
-
-  /* =========================================================
      SCROLL TO CATEGORY
   ========================================================= */
 
@@ -462,60 +451,6 @@ export default function StorefrontPage() {
         catRefs={catRefs}
         scrollToCat={scrollToCat}
       />
-
-      {/* =====================================================
-          COMMON CART BAR
-
-          Keep this outside the template so every template
-          gets the same cart behavior.
-      ===================================================== */}
-
-      {totalItems > 0 && (
-        <motion.div
-          initial={{
-            y: 100,
-          }}
-          animate={{
-            y: 0,
-          }}
-          /*
-            Phones carry the cart in the global bottom bar now, so this
-            floating bar would sit on top of it; it is desktop-only from
-            here on, where the header cart is the only other way in.
-          */
-          className="fixed bottom-4 left-4 right-4 z-30 hidden md:left-1/2 md:block md:w-96 md:-translate-x-1/2"
-        >
-          {/*
-            Deliberately no longer clears the stored order summary.
-
-            It used to, because the cart rendered the success screen from that
-            value and going back to the menu meant it had served its purpose.
-            The success state now lives on the account page and is dismissed
-            by the customer on the banner itself -- clearing it here would
-            throw away a message they had not seen yet.
-          */}
-          <Link href={getTenantUrl(slug, "/cart")}>
-            <div
-              className="flex cursor-pointer items-center justify-between rounded-2xl px-5 py-3 shadow-2xl"
-              style={{
-                background: t.primaryColor,
-                color: getReadableColor(t.primaryColor),
-              }}
-            >
-              <div className="flex items-center gap-2">
-                <ShoppingBag className="h-5 w-5" />
-
-                <span className="font-semibold">
-                  {totalItems} item
-                  {totalItems !== 1 ? "s" : ""}
-                </span>
-              </div>
-
-              <div className="font-bold">View cart →</div>
-            </div>
-          </Link>
-        </motion.div>
-      )}
     </div>
   );
 }

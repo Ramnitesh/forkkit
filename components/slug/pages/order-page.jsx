@@ -10,7 +10,6 @@ import {
   Minus,
   ChevronDown,
   Check,
-  ChevronRight,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -97,27 +96,6 @@ export default function OrderPage({
   const router = useRouter();
 
   const catRefs = useRef({});
-
-  /* =========================================================
-     CART COUNT
-  ========================================================= */
-
-  const cartCount = Object.values(cartCounts).reduce(
-    (sum, value) => sum + Number(value || 0),
-    0,
-  );
-
-  /* =========================================================
-     CART TOTAL
-  ========================================================= */
-
-  const cartTotal = products.reduce((sum, product) => {
-    const qty = Number(cartCounts[product.id] || 0);
-
-    const price = Number(product.discountPrice ?? product.price ?? 0);
-
-    return sum + qty * price;
-  }, 0);
 
   /* =========================================================
      FILTER PRODUCTS
@@ -1028,75 +1006,6 @@ export default function OrderPage({
           </>
         )}
       </div>
-
-      {/* =====================================================
-          FIXED CART BAR
-      ===================================================== */}
-
-      <AnimatePresence>
-        {cartCount > 0 && (
-          <motion.div
-            initial={{
-              opacity: 0,
-              y: 30,
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-            }}
-            exit={{
-              opacity: 0,
-              y: 30,
-            }}
-            className="fixed bottom-4 left-4 right-4 z-50"
-          >
-            <Link href={getTenantUrl(slug, "/cart")}>
-              <div
-                className="mx-auto flex max-w-2xl items-center justify-between rounded-2xl px-5 py-4 text-white shadow-2xl"
-                style={{
-                  backgroundColor: t.primaryColor || "#111827",
-                  color: getReadableColor(t.primaryColor || "#111827"),
-                }}
-              >
-                <div>
-                  <div
-                    className="text-sm font-bold"
-                    style={{
-                      color: getReadableColor(t.primaryColor || "#111827"),
-                    }}
-                  >
-                    {cartCount} {cartCount === 1 ? "item" : "items"}
-                  </div>
-
-                  <div
-                    className="text-xs text-white/70"
-                    style={{
-                      color: getReadableColor(t.primaryColor || "#111827"),
-                    }}
-                  >
-                    {inr(cartTotal)}
-                  </div>
-                </div>
-
-                <div
-                  className="flex items-center gap-2 font-black"
-                  style={{
-                    color: getReadableColor(t.primaryColor || "#111827"),
-                  }}
-                >
-                  View Cart
-                  <ChevronRight
-                    className="h-5 w-5"
-                    style={{
-                      color: getReadableColor(t.primaryColor || "#111827"),
-                    }}
-                  />
-                </div>
-              </div>
-            </Link>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* =====================================================
           SCROLLBAR

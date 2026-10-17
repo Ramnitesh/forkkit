@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import StorefrontHeader from "./storefront-header";
 import StorefrontMoreSheet from "./storefront-more-sheet";
+import StorefrontCartBar from "./storefront-cart-bar";
 import AccountSectionSheet from "./account-section-sheet";
 import { getActiveSection, getStorefrontPath } from "./storefront-nav";
 
@@ -134,6 +135,18 @@ export default function StorefrontChrome({ slug, store }) {
         activeSection={activeSection}
         overlay={activeSection === "home"}
         onOpenMore={() => setMoreOpen(true)}
+      />
+
+      {/*
+       * The global "View cart" bar. Hidden on the cart page (it would link to
+       * itself) and on the booking flow, whose own bottom action owns that
+       * space; shown on every other storefront page whenever the cart holds an
+       * item, so every template and every add flow has the same way through to
+       * checkout.
+       */}
+      <StorefrontCartBar
+        slug={slug}
+        hidden={activeSection === "cart" || activeSection === "booking"}
       />
 
       <StorefrontMoreSheet

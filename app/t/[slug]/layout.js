@@ -480,6 +480,7 @@ export default async function TenantLayout({ children, params }) {
         accent={tenant?.accentColor}
         tint={tenant?.bgTint}
         template={tenant?.template}
+        industry={tenant?.industry}
       >
         {/*
           One session, one set of controls, one place a guest is asked to

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/sheet";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { supportsWishlist } from "@/lib/business-capabilities";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -39,7 +40,7 @@ export default function StorefrontMoreSheet({
   onOpenChange,
   onSelect,
 }) {
-  const { primary, template } = useTenantTheme();
+  const { primary, template, industry } = useTenantTheme();
 
   const { session, signOut } = useStorefrontSession();
 
@@ -56,10 +57,11 @@ export default function StorefrontMoreSheet({
   /*
    * The wishlist is a page of its own (ids only, resolved live against the
    * catalogue), so it belongs in the menu as a plain link rather than an
-   * account section. Matches the header heart: retail only, because that is
-   * where the template surfaces it.
+   * account section. Matches the header heart: retail/lifestyle only, decided
+   * by the business type (industry) so boutique, florist and stationery shops
+   * — which each have their own template — still see it.
    */
-  const isRetail = String(template || "").toLowerCase() === "retail";
+  const isRetail = supportsWishlist(template, industry);
 
   const itemClass =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-neutral-100";

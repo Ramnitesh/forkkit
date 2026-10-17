@@ -16,6 +16,7 @@ import {
   isAlwaysOpenTemplate,
   supportsBookings,
   supportsDelivery,
+  supportsWishlist,
 } from "@/lib/business-capabilities";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
@@ -36,9 +37,10 @@ import { useStorefrontSession } from "./storefront-session-provider";
  * page scrolls, the banner is behind us and the bar turns solid — otherwise
  * the white controls would sit on the white page underneath.
  *
- * The right-hand action follows the page: a wishlist shortcut on retail, a
- * cart by default, a booking shortcut on the cart page itself (where the cart
- * would be redundant), and only the profile button when the store has neither.
+ * The right-hand action follows the page: a wishlist shortcut on
+ * retail/lifestyle storefronts, a cart by default, a booking shortcut on the
+ * cart page itself (where the cart would be redundant), and only the profile
+ * button when the store has neither.
  */
 export default function StorefrontHeader({
   slug,
@@ -47,7 +49,7 @@ export default function StorefrontHeader({
   activeSection,
   overlay = false,
 }) {
-  const { primary, template } = useTenantTheme();
+  const { primary, template, industry } = useTenantTheme();
 
   const { items } = useCart();
 
@@ -76,10 +78,14 @@ export default function StorefrontHeader({
   const name = store?.name || "Store";
 
   /*
-   * Retail gets a wishlist shortcut beside the cart. The template comes from
-   * the tenant theme (already resolved by the layout), so no extra fetch.
+   * Retail / lifestyle gets a wishlist shortcut beside the cart. The decision
+   * follows the business type (industry), not the resolved template slug:
+   * boutique, florist and stationery each have their own template but are
+   * retail shops all the same, so a `template === "retail"` check would hide
+   * their heart. Both identity fields come from the tenant theme, already
+   * resolved by the layout.
    */
-  const isRetail = String(template || "").toLowerCase() === "retail";
+  const isRetail = supportsWishlist(template, industry);
 
   /*
    * The overlay header is only legible while the banner is behind it. Track the
@@ -118,7 +124,7 @@ export default function StorefrontHeader({
    */
   const hideHours =
     isAlwaysOpenTemplate(template) ||
-    isAlwaysOpenTemplate(store?.industry) ||
+    isAlwaysOpenTemplate(industry) ||
     isOpenAroundTheClock(businessHours);
 
   const [todayHours, setTodayHours] = useState("");
