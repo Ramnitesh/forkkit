@@ -1,20 +1,20 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { getOrCreateProgram, saveProgram, REFERRAL_FEATURE_KEY } from "@/lib/referrals";
+import { getOrCreateProgram, saveProgram, COUPON_FEATURE_KEY } from "@/lib/coupons";
 
 /**
- * GET /api/business/referrals/program
+ * GET /api/business/coupons/program
  *
- * The tenant's referral settings. Creates a defaults row on first read so
+ * The tenant's coupon settings. Creates a defaults row on first read so
  * the panel always has something to render.
  */
 export async function GET(request) {
   try {
     const { user, error } = await requireModule(
       request,
-      REFERRAL_FEATURE_KEY,
-      "referrals",
+      COUPON_FEATURE_KEY,
+      "coupons",
       "read",
     );
     if (error) return error;
@@ -25,15 +25,15 @@ export async function GET(request) {
 
     return json({ program });
   } catch (e) {
-    console.error("Referral program load error:", e);
-    return err("Failed to load referral settings", 500);
+    console.error("Coupon program load error:", e);
+    return err("Failed to load coupon settings", 500);
   }
 }
 
 /**
- * PUT /api/business/referrals/program
+ * PUT /api/business/coupons/program
  *
- * Body: { isActive?, referrerRewardAmount?, referredRewardAmount?,
+ * Body: { isActive?, sharerRewardAmount?, redeemerRewardAmount?,
  *         minOrderValue?, attributionWindowDays?, qualifiesOn?, requirePaid? }
  *
  * Only the keys present are written, and every value is clamped inside
@@ -43,8 +43,8 @@ export async function PUT(request) {
   try {
     const { user, error } = await requireModule(
       request,
-      REFERRAL_FEATURE_KEY,
-      "referrals",
+      COUPON_FEATURE_KEY,
+      "coupons",
       "edit",
     );
     if (error) return error;
@@ -58,7 +58,7 @@ export async function PUT(request) {
 
     return json({ success: true, program: result.program });
   } catch (e) {
-    console.error("Referral program save error:", e);
-    return err("Failed to save referral settings", 500);
+    console.error("Coupon program save error:", e);
+    return err("Failed to save coupon settings", 500);
   }
 }

@@ -2,10 +2,10 @@
  * Walks the real customer journey for a real customer on a real tenant.
  *
  * Read-only: this asserts what the customer would see and share, without
- * creating referrals or moving money. Binding and payout stay covered by
- * scripts/verify-referrals.mjs, which owns setup/teardown.
+ * creating coupons or moving money. Binding and payout stay covered by
+ * scripts/verify-coupons.mjs, which owns setup/teardown.
  *
- * Usage: node --env-file=.env scripts/demo-referral-journey.mjs [slug] [phone]
+ * Usage: node --env-file=.env scripts/demo-coupon-journey.mjs [slug] [phone]
  */
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
@@ -50,7 +50,7 @@ try {
   const tenant = t[0];
 
   const { rows: c } = await db.query(
-    `SELECT id, phone, name, "referralCode", "isActive"
+    `SELECT id, phone, name, "couponCode", "isActive"
        FROM customers
       WHERE "tenantId" = $1 AND phone LIKE $2 AND "isActive" = true
       LIMIT 1`,
@@ -77,12 +77,12 @@ try {
     name: customer.name,
   });
 
-  /* ---- SCREEN 1: Account → Referrals tab -------------------------- */
+  /* ---- SCREEN 1: Account → Coupons tab -------------------------- */
 
-  console.log("\n[1] Customer opens Account → Referrals tab");
-  console.log("    GET /api/customer/referrals\n");
+  console.log("\n[1] Customer opens Account → Coupons tab");
+  console.log("    GET /api/customer/coupons\n");
 
-  const summary = await api("/api/customer/referrals", { token });
+  const summary = await api("/api/customer/coupons", { token });
 
   /* Read in step 5 as well, so keep it in scope. */
   const d = summary.body;
@@ -97,8 +97,8 @@ try {
     line("rewards credited", `${d.stats?.credited ?? 0} (${fmt(d.stats?.creditedAmount)})`);
 
     if (d.program) {
-      line("referrer earns", fmt(d.program.referrerRewardAmount));
-      line("referred earns", fmt(d.program.referredRewardAmount));
+      line("sharer earns", fmt(d.program.sharerRewardAmount));
+      line("redeemer earns", fmt(d.program.redeemerRewardAmount));
       line("min order value", fmt(d.program.minOrderValue));
       line("qualifies on", d.program.qualifiesOn);
       line("must be paid", d.program.requirePaid ? "yes" : "no");
@@ -108,9 +108,9 @@ try {
   /* ---- SCREEN 2: they tap "Share your code" ----------------------- */
 
   console.log("\n[2] They tap Share your code");
-  console.log("    POST /api/customer/referrals/share\n");
+  console.log("    POST /api/customer/coupons/share\n");
 
-  const share = await api("/api/customer/referrals/share", { token, method: "POST" });
+  const share = await api("/api/customer/coupons/share", { token, method: "POST" });
 
   if (share.status === 200) {
     line("link to send", share.body.url);
@@ -127,25 +127,25 @@ try {
   console.log("\n[3] Friend opens the link, then taps Sign in");
   console.log(`    ${share.body?.url || "(no link)"}`);
   console.log("\n    The code is captured silently. On the login screen the");
-  console.log("    'Referral code' box is already open and pre-filled:");
+  console.log("    'Coupon code' box is already open and pre-filled:");
   console.log(`      ┌${"─".repeat(60)}`);
   console.log(`      │  Mobile number   [ 9876543210        ]`);
-  console.log(`      │  Referral code   [ ${(share.body?.code || customer.referralCode || "").padEnd(23)}]`);
+  console.log(`      │  Coupon code   [ ${(share.body?.code || customer.couponCode || "").padEnd(23)}]`);
   console.log(`      │  ✓ Invited by ${String(customer.name || "a friend").split(" ")[0]}`);
   console.log(`      │                  [ Send OTP ]`);
   console.log(`      └${"─".repeat(60)}`);
 
   /* ---- SCREEN 3b: or the friend types the code instead ------------ */
 
-  console.log("\n[4] Friend got only the code as text — taps 'Have a referral code?'");
+  console.log("\n[4] Friend got only the code as text — taps 'Have a coupon code?'");
 
-  const good = await api("/api/customer/referrals/validate", {
-    body: { tenantSlug: TENANT_SLUG, code: share.body?.code || customer.referralCode },
+  const good = await api("/api/customer/coupons/validate", {
+    body: { tenantSlug: TENANT_SLUG, code: share.body?.code || customer.couponCode },
   });
 
   line("validation response", JSON.stringify(good.body));
 
-  const sloppy = await api("/api/customer/referrals/validate", {
+  const sloppy = await api("/api/customer/coupons/validate", {
     body: { tenantSlug: TENANT_SLUG, code: `  ${(share.body?.code || "").toLowerCase()} ` },
   });
 
@@ -158,8 +158,8 @@ try {
   );
 
   if (other[0]) {
-    const cross = await api("/api/customer/referrals/validate", {
-      body: { tenantSlug: other[0].slug, code: share.body?.code || customer.referralCode },
+    const cross = await api("/api/customer/coupons/validate", {
+      body: { tenantSlug: other[0].slug, code: share.body?.code || customer.couponCode },
     });
 
     line(`same code on ${other[0].slug}`, cross.body?.valid ? "ACCEPTED ✗ leak!" : "rejected ✓ (per-store)");
@@ -169,25 +169,25 @@ try {
 
   console.log("\n[5] Where the money moves");
   const program = d?.program || {};
-  const referrer = String(customer.name || "the referrer").split(" ")[0];
+  const sharer = String(customer.name || "the sharer").split(" ")[0];
   const minimum = fmt(program.minOrderValue || 0);
 
   console.log(`  ${"─".repeat(62)}`);
-  console.log(`  Friend signs up with ${share.body?.code}  → referral row, status "pending"`);
+  console.log(`  Friend signs up with ${share.body?.code}  → coupon row, status "pending"`);
   console.log(`  Friend completes ${program.qualifiesOn === "both" ? "an order or booking" : `a ${program.qualifiesOn}`}`);
   if (program.requirePaid) console.log(`  ...and pays it (program requires payment)`);
   if (Number(program.minOrderValue) > 0) console.log(`  ...of ${minimum} or more`);
 
-  console.log(`    → ${fmt(program.referredRewardAmount)} to the FRIEND's wallet`);
-  console.log(`    → ${fmt(program.referrerRewardAmount)} to ${referrer}'s wallet`);
-  console.log(`    → referral flips to "credited"`);
+  console.log(`    → ${fmt(program.redeemerRewardAmount)} to the FRIEND's wallet`);
+  console.log(`    → ${fmt(program.sharerRewardAmount)} to ${sharer}'s wallet`);
+  console.log(`    → coupon flips to "credited"`);
   console.log(`  Window: ${program.attributionWindowDays} days from signup, then it expires`);
   console.log(`  ${"─".repeat(62)}`);
 
   console.log("\n[6] Screen 1 again — the same tab now shows the result\n");
   console.log(`      Friends ${d?.stats?.total ?? 0}   Rewarded ${d?.stats?.credited ?? 0}   Earned ${fmt(d?.stats?.earned)}`);
   console.log(`      ─────────────────────────────────────────────`);
-  console.log(`      ${share.body?.code}  Your friend   ✓ Reward credited   ${fmt(program.referrerRewardAmount)}`);
+  console.log(`      ${share.body?.code}  Your friend   ✓ Reward credited   ${fmt(program.sharerRewardAmount)}`);
 } catch (error) {
   console.error("\nharness error:", error.message);
   process.exitCode = 1;

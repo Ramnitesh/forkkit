@@ -19,7 +19,7 @@ import {
   MembershipTab,
   OrdersTab,
   ProfileTab,
-  ReferralsTab,
+  CouponsTab,
   WalletTab,
 } from "./account-sections";
 import { useStorefrontSession } from "./storefront-session-provider";
@@ -120,7 +120,7 @@ export default function AccountSectionSheet({
           )}
           {section === "membership" && <MembershipTab slug={slug} />}
 
-          {section === "referrals" && <ReferralsTab slug={slug} />}
+          {section === "coupons" && <CouponsTab slug={slug} />}
 
           {section === "addresses" && customer && (
             <AddressesTab

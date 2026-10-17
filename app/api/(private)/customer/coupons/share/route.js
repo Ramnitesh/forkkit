@@ -1,16 +1,16 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getOrCreateReferralCode, getOrCreateProgram } from "@/lib/referrals";
+import { getOrCreateCouponCode, getOrCreateProgram } from "@/lib/coupons";
 import { getTenantOrigin } from "@/lib/navigation";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 
 /**
- * POST /api/customer/referrals/share
+ * POST /api/customer/coupons/share
  *
  * Mints (once) and returns the customer's share code plus a ready-to-send
  * message. Kept separate from GET so the storefront can regenerate the
- * share text on demand without re-fetching the whole referral list.
+ * share text on demand without re-fetching the whole coupon list.
  */
 export async function POST(request) {
   const { customer, error } = await requireCustomer(request);
@@ -20,7 +20,7 @@ export async function POST(request) {
   try {
     await ensureSchema();
 
-    const result = await getOrCreateReferralCode(customer.tenantId, customer.customerId);
+    const result = await getOrCreateCouponCode(customer.tenantId, customer.customerId);
     if (!result.ok) return err(result.error || "Could not generate your code", 400);
 
     const tenantName = customer.tenantName || "us";
@@ -43,26 +43,26 @@ export async function POST(request) {
       : null;
 
     const program = await getOrCreateProgram(customer.tenantId);
-    const friendBonus = Number(program?.referredRewardAmount || 0);
-    const referrerBonus = Number(program?.referrerRewardAmount || 0);
+    const friendBonus = Number(program?.redeemerRewardAmount || 0);
+    const sharerBonus = Number(program?.sharerRewardAmount || 0);
 
     const rupee = (amount) => `₹${amount.toLocaleString("en-IN")}`;
 
     const offer = [
       friendBonus > 0 ? `${rupee(friendBonus)} goes straight into your wallet` : null,
-      referrerBonus > 0 ? `I get ${rupee(referrerBonus)} once you order` : null,
+      sharerBonus > 0 ? `I get ${rupee(sharerBonus)} once you order` : null,
     ]
       .filter(Boolean)
       .join(", and ");
 
     const message =
-      `Join ${tenantName} with my referral code ${code}` +
+      `Join ${tenantName} with my coupon code ${code}` +
       (offer ? ` — ${offer}.` : ".") +
       (url ? ` ${url}` : "");
 
     return json({ code, message, url });
   } catch (e) {
-    console.error("Customer referral share error:", e);
-    return err("Could not prepare your referral code", 500);
+    console.error("Customer coupon share error:", e);
+    return err("Could not prepare your coupon code", 500);
   }
 }

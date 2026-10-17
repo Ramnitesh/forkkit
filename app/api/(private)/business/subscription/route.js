@@ -19,9 +19,9 @@ import {
   tenantHasStorefrontPro,
 } from "@/lib/subscription";
 import {
-  getReferralDiscount,
-  recordReferralUse,
-} from "@/lib/referral-codes";
+  getCouponDiscount,
+  recordCouponUse,
+} from "@/lib/coupon-codes";
 import { STOREFRONT_PRO_KEY } from "@/lib/modules";
 import { logTenantActivity } from "@/lib/platform-analytics";
 
@@ -75,7 +75,7 @@ async function getAuthenticatedUser(request) {
    dashboard role — staff pages read the tenant's plan to decide
    limits/banners, and rejecting them made staff pages fall back to
    "free plan" UI. Sensitive reads (payment history, pending payment
-   requests, referral validation) and all billing mutations stay
+   requests, coupon validation) and all billing mutations stay
    owner-only.
 ========================================================= */
 
@@ -397,14 +397,14 @@ export async function GET(request) {
     const action = url.searchParams.get("action") || "overview";
 
     /*
-     * Payment requests / history / referral validation are billing
+     * Payment requests / history / coupon validation are billing
      * matters — owner (or platform super_admin) only.
      */
     if (
       [
         "pending-payment",
         "payment-history",
-        "validate-referral",
+        "validate-coupon",
       ].includes(action) &&
       !SUBSCRIPTION_BILLING_ROLES.includes(auth.user.role)
     ) {
@@ -521,7 +521,7 @@ export async function GET(request) {
      * amount is recomputed here from the server's own catalog — the
      * client only says WHAT is being bought, never what it costs.
      */
-    if (action === "validate-referral") {
+    if (action === "validate-coupon") {
       const code = url.searchParams.get("code");
 
       const featureKeys = String(url.searchParams.get("featureKeys") || "")
@@ -536,10 +536,10 @@ export async function GET(request) {
           return json({ error: priced.error }, 400);
         }
 
-        const discount = await getReferralDiscount(code, priced.amount);
+        const discount = await getCouponDiscount(code, priced.amount);
 
         if (!discount) {
-          return json({ error: "Invalid or expired referral code." }, 400);
+          return json({ error: "Invalid or expired coupon code." }, 400);
         }
 
         return json({ baseAmount: priced.amount, discount });
@@ -552,10 +552,10 @@ export async function GET(request) {
         return json({ error: "Subscription plan not found." }, 404);
       }
 
-      const discount = await getReferralDiscount(code, plan.price);
+      const discount = await getCouponDiscount(code, plan.price);
 
       if (!discount) {
-        return json({ error: "Invalid or expired referral code." }, 400);
+        return json({ error: "Invalid or expired coupon code." }, 400);
       }
 
       return json({ planPrice: Number(plan.price), discount });
@@ -630,7 +630,7 @@ export async function POST(request) {
       upiTransactionId,
       paymentScreenshot,
       paymentRequestId,
-      referralCode,
+      couponCode,
     } = body;
 
     /* =====================================================
@@ -649,7 +649,7 @@ export async function POST(request) {
 
     if (action === "request-feature") {
       /*
-       * The referral code is optional. When present it is re-priced
+       * The coupon code is optional. When present it is re-priced
        * server-side inside createFeatureRequest against the catalog
        * total — a stale or forged client discount cannot survive it.
        */
@@ -658,7 +658,7 @@ export async function POST(request) {
         featureKeys: body.featureKeys,
         upiTransactionId: body.upiTransactionId,
         paymentScreenshot: body.paymentScreenshot,
-        referralCode: body.referralCode,
+        couponCode: body.couponCode,
       });
 
       if (!result.ok) {
@@ -673,7 +673,7 @@ export async function POST(request) {
         pagePath: "/business/features",
         detail: {
           featureKeys: Array.isArray(body.featureKeys) ? body.featureKeys : [],
-          referralCode: result.request?.referralCode || null,
+          couponCode: result.request?.couponCode || null,
           discountAmount: Number(result.request?.discountAmount || 0),
         },
       });
@@ -992,15 +992,15 @@ export async function POST(request) {
         );
       }
 
-      const referral = referralCode
-        ? await getReferralDiscount(referralCode, amount, db)
+      const coupon = couponCode
+        ? await getCouponDiscount(couponCode, amount, db)
         : null;
 
-      if (referralCode && !referral) {
-        return json({ error: "Invalid or expired referral code." }, 400);
+      if (couponCode && !coupon) {
+        return json({ error: "Invalid or expired coupon code." }, 400);
       }
 
-      const finalAmount = referral?.amount ?? amount;
+      const finalAmount = coupon?.amount ?? amount;
 
       /* ===================================================
          PAYMENT SCREENSHOT
@@ -1023,7 +1023,7 @@ export async function POST(request) {
             "tenantId",
             "planId",
             amount,
-            "referralCode",
+            "couponCode",
             "discountAmount",
             "upiTransactionId",
             "paymentScreenshot",
@@ -1067,16 +1067,16 @@ export async function POST(request) {
           tenantId,
           plan.id,
           finalAmount,
-          referral?.code || null,
-          referral?.discountAmount || 0,
+          coupon?.code || null,
+          coupon?.discountAmount || 0,
           cleanTransactionId,
           screenshot,
           submittedAt,
         ],
       );
 
-      if (referral) {
-        await recordReferralUse(referral.code, db);
+      if (coupon) {
+        await recordCouponUse(coupon.code, db);
       }
 
       logTenantActivity({
@@ -1105,7 +1105,7 @@ export async function POST(request) {
             planName: plan.name,
             planSlug: plan.slug,
             originalAmount: amount,
-            discountAmount: referral?.discountAmount || 0,
+            discountAmount: coupon?.discountAmount || 0,
           },
         },
         201,

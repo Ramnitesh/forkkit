@@ -1,24 +1,24 @@
 /**
- * Pure-logic checks for the referral reward rules in lib/referral-rules.js.
+ * Pure-logic checks for the coupon reward rules in lib/coupon-rules.js.
  *
  * No database and no server: everything asserted here is a decision function
  * that decides whether money moves, so it is the part worth pinning down
  * exactly. The live payout path (including the double-credit guard) is covered
- * by scripts/verify-referrals.mjs.
+ * by scripts/verify-coupons.mjs.
  *
- * Imports lib/referral-rules.js rather than lib/referrals.js on purpose — the
+ * Imports lib/coupon-rules.js rather than lib/coupons.js on purpose — the
  * rules module has no imports at all, so it loads under plain node, whereas
- * lib/referrals.js reaches the database through extensionless specifiers that
+ * lib/coupons.js reaches the database through extensionless specifiers that
  * only webpack resolves.
  *
- * Usage: node --env-file=.env scripts/check-referrals.mjs
+ * Usage: node --env-file=.env scripts/check-coupons.mjs
  */
 
 const {
   evaluateClawback,
   evaluateQualification,
   isOrderPaid,
-  isReferralExpired,
+  isCouponExpired,
   normalizeAmount,
   normalizeCodeInput,
   normalizeQualifiesOn,
@@ -27,8 +27,8 @@ const {
   programAcceptsKind,
   randomCodeBody,
   shouldRestoreClawedBackBonus,
-  availableReferredBonus,
-} = await import("../lib/referral-rules.js");
+  availableRedeemerBonus,
+} = await import("../lib/coupon-rules.js");
 
 let passed = 0;
 let failed = 0;
@@ -104,7 +104,7 @@ check(
 );
 
 /* ---------------------------------------------------------------
-   SELF-REFERRAL / SAME-PHONE DETECTION
+   SELF-COUPON / SAME-PHONE DETECTION
    --------------------------------------------------------------- */
 
 check("identical phones match", phonesMatch("9876543210", "9876543210"));
@@ -125,13 +125,13 @@ check("two blanks never match", phonesMatch(null, undefined) === false);
 const past = new Date(Date.now() - 86400000).toISOString();
 const future = new Date(Date.now() + 86400000).toISOString();
 
-check("a referral past its deadline is expired", isReferralExpired({ expiresAt: past }) === true);
-check("a referral inside its window is not expired", isReferralExpired({ expiresAt: future }) === false);
-check("no deadline means never expired", isReferralExpired({ expiresAt: null }) === false);
-check("no referral means not expired", isReferralExpired(null) === false);
+check("a coupon past its deadline is expired", isCouponExpired({ expiresAt: past }) === true);
+check("a coupon inside its window is not expired", isCouponExpired({ expiresAt: future }) === false);
+check("no deadline means never expired", isCouponExpired({ expiresAt: null }) === false);
+check("no coupon means not expired", isCouponExpired(null) === false);
 check(
-  "unparseable deadline does not expire a referral",
-  isReferralExpired({ expiresAt: "not-a-date" }) === false,
+  "unparseable deadline does not expire a coupon",
+  isCouponExpired({ expiresAt: "not-a-date" }) === false,
 );
 
 /* ---------------------------------------------------------------
@@ -202,19 +202,19 @@ check(
 
 const PROGRAM = {
   isActive: true,
-  referrerRewardAmount: 100,
-  referredRewardAmount: 50,
+  sharerRewardAmount: 100,
+  redeemerRewardAmount: 50,
   minOrderValue: 200,
   attributionWindowDays: 30,
   qualifiesOn: "both",
   requirePaid: true,
 };
 
-const REFERRAL = {
+const COUPON = {
   id: "r1",
   status: "pending",
-  referredCustomerId: "cust-b",
-  referrerCustomerId: "cust-a",
+  redeemerCustomerId: "cust-b",
+  sharerCustomerId: "cust-a",
   expiresAt: future,
 };
 
@@ -227,54 +227,54 @@ const ORDER = {
   paymentAmount: 350,
 };
 
-const okVerdict = evaluateQualification({ program: PROGRAM, referral: REFERRAL, order: ORDER });
+const okVerdict = evaluateQualification({ program: PROGRAM, coupon: COUPON, order: ORDER });
 check("a fully compliant order qualifies", okVerdict.ok === true, JSON.stringify(okVerdict));
 check("the qualifying kind is reported as order", okVerdict.kind === "order");
 check("the qualifying total is reported", okVerdict.total === 350);
 
 check(
-  "no referral fails",
-  evaluateQualification({ program: PROGRAM, referral: null, order: ORDER }).reason === "no_referral",
+  "no coupon fails",
+  evaluateQualification({ program: PROGRAM, coupon: null, order: ORDER }).reason === "no_coupon",
 );
 check(
   "no order fails",
-  evaluateQualification({ program: PROGRAM, referral: REFERRAL, order: null }).reason === "no_order",
+  evaluateQualification({ program: PROGRAM, coupon: COUPON, order: null }).reason === "no_order",
 );
 check(
-  "an already-credited referral is not paid twice",
-  evaluateQualification({ program: PROGRAM, referral: { ...REFERRAL, status: "credited" }, order: ORDER }).reason ===
+  "an already-credited coupon is not paid twice",
+  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, status: "credited" }, order: ORDER }).reason ===
     "already_settled",
 );
 check(
-  "an expired referral cannot be revived by a qualifying order",
-  evaluateQualification({ program: PROGRAM, referral: { ...REFERRAL, status: "expired" }, order: ORDER }).reason ===
+  "an expired coupon cannot be revived by a qualifying order",
+  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, status: "expired" }, order: ORDER }).reason ===
     "not_pending",
 );
 check(
-  "a rejected referral stays rejected",
-  evaluateQualification({ program: PROGRAM, referral: { ...REFERRAL, status: "rejected" }, order: ORDER }).reason ===
+  "a rejected coupon stays rejected",
+  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, status: "rejected" }, order: ORDER }).reason ===
     "not_pending",
 );
 check(
   "a guest order (no customerId) earns nothing",
-  evaluateQualification({ program: PROGRAM, referral: REFERRAL, order: { ...ORDER, customerId: null } }).reason ===
+  evaluateQualification({ program: PROGRAM, coupon: COUPON, order: { ...ORDER, customerId: null } }).reason ===
     "guest_order",
 );
 check(
   "an order belonging to someone else earns nothing",
-  evaluateQualification({ program: PROGRAM, referral: REFERRAL, order: { ...ORDER, customerId: "cust-z" } }).reason ===
+  evaluateQualification({ program: PROGRAM, coupon: COUPON, order: { ...ORDER, customerId: "cust-z" } }).reason ===
     "other_customer",
 );
 check(
-  "a referral past its window does not qualify",
-  evaluateQualification({ program: PROGRAM, referral: { ...REFERRAL, expiresAt: past }, order: ORDER }).reason ===
+  "a coupon past its window does not qualify",
+  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, expiresAt: past }, order: ORDER }).reason ===
     "window_expired",
 );
 check(
   "a booking does not qualify under order-only",
   evaluateQualification({
     program: { ...PROGRAM, qualifiesOn: "order" },
-    referral: REFERRAL,
+    coupon: COUPON,
     order: { ...ORDER, mode: "booking" },
   }).reason === "kind_not_qualifying",
 );
@@ -282,7 +282,7 @@ check(
   "a delivery order does not qualify under booking-only",
   evaluateQualification({
     program: { ...PROGRAM, qualifiesOn: "booking" },
-    referral: REFERRAL,
+    coupon: COUPON,
     order: ORDER,
   }).reason === "kind_not_qualifying",
 );
@@ -290,7 +290,7 @@ check(
   "a booking DOES qualify under booking-only",
   evaluateQualification({
     program: { ...PROGRAM, qualifiesOn: "booking" },
-    referral: REFERRAL,
+    coupon: COUPON,
     order: { ...ORDER, mode: "booking" },
   }).ok === true,
 );
@@ -301,7 +301,7 @@ check(
   "an order one rupee below the minimum is rejected",
   evaluateQualification({
     program: PROGRAM,
-    referral: REFERRAL,
+    coupon: COUPON,
     order: { ...ORDER, total: 199 },
   }).reason === "below_minimum",
 );
@@ -309,7 +309,7 @@ check(
   "an order exactly at the minimum qualifies",
   evaluateQualification({
     program: PROGRAM,
-    referral: REFERRAL,
+    coupon: COUPON,
     order: { ...ORDER, total: 200 },
   }).ok === true,
 );
@@ -317,7 +317,7 @@ check(
   "a zero minimum accepts any positive order",
   evaluateQualification({
     program: { ...PROGRAM, minOrderValue: 0 },
-    referral: REFERRAL,
+    coupon: COUPON,
     order: { ...ORDER, total: 1 },
   }).ok === true,
 );
@@ -326,7 +326,7 @@ check(
   "an unpaid order is rejected when payment is required",
   evaluateQualification({
     program: PROGRAM,
-    referral: REFERRAL,
+    coupon: COUPON,
     order: { ...ORDER, paymentStatus: "pending" },
   }).reason === "not_paid",
 );
@@ -334,7 +334,7 @@ check(
   "an unpaid order is accepted when payment is not required",
   evaluateQualification({
     program: { ...PROGRAM, requirePaid: false },
-    referral: REFERRAL,
+    coupon: COUPON,
     order: { ...ORDER, paymentStatus: "pending" },
   }).ok === true,
 );
@@ -342,23 +342,23 @@ check(
 /* ---------------------------------------------------------------
    ZERO-REWARD PROGRAMS
 
-   A tenant who zeroes one side must not leave that referral stuck in
+   A tenant who zeroes one side must not leave that coupon stuck in
    'qualified' forever, so the zero case has to fall through cleanly.
    --------------------------------------------------------------- */
 
 check(
-  "a zero referrer reward still lets the referred side be paid",
+  "a zero sharer reward still lets the redeemer side be paid",
   evaluateQualification({
-    program: { ...PROGRAM, referrerRewardAmount: 0 },
-    referral: REFERRAL,
+    program: { ...PROGRAM, sharerRewardAmount: 0 },
+    coupon: COUPON,
     order: ORDER,
   }).ok === true,
 );
 check(
-  "a zero referred reward still lets the referrer side be paid",
+  "a zero redeemer reward still lets the sharer side be paid",
   evaluateQualification({
-    program: { ...PROGRAM, referredRewardAmount: 0 },
-    referral: REFERRAL,
+    program: { ...PROGRAM, redeemerRewardAmount: 0 },
+    coupon: COUPON,
     order: ORDER,
   }).ok === true,
 );
@@ -366,79 +366,79 @@ check(
 /* ---------------------------------------------------------------
    THE IMMEDIATE-BONUS CLAWBACK
 
-   The referred customer's bonus is credited the moment a code binds, so
+   The redeemer customer's bonus is credited the moment a code binds, so
    these rules decide when it is taken back. The live debit and wallet
-   effects are covered by scripts/verify-referral-immediate.mjs; this
+   effects are covered by scripts/verify-coupon-immediate.mjs; this
    section pins the gate they call.
    --------------------------------------------------------------- */
 
 const CREDITED = {
-  referredRewardAmount: 71,
-  referredCreditedAt: "2026-01-01T00:00:00.000Z",
-  referredClawbackedAt: null,
-  referrerCreditedAt: null,
+  redeemerRewardAmount: 71,
+  redeemerCreditedAt: "2026-01-01T00:00:00.000Z",
+  redeemerClawbackedAt: null,
+  sharerCreditedAt: null,
   status: "pending",
   expiresAt: null,
 };
 
 check(
   "a live un-qualified bonus is reversed",
-  evaluateClawback({ referral: { ...CREDITED } }).ok === true,
-  JSON.stringify(evaluateClawback({ referral: { ...CREDITED } })),
+  evaluateClawback({ coupon: { ...CREDITED } }).ok === true,
+  JSON.stringify(evaluateClawback({ coupon: { ...CREDITED } })),
 );
 
 check(
   "the reversal reports the amount to take",
-  evaluateClawback({ referral: { ...CREDITED } }).amount === 71,
+  evaluateClawback({ coupon: { ...CREDITED } }).amount === 71,
 );
 
 check(
   "the clawback is idempotent",
   evaluateClawback({
-    referral: { ...CREDITED, referredClawbackedAt: "2026-01-02T00:00:00.000Z" },
+    coupon: { ...CREDITED, redeemerClawbackedAt: "2026-01-02T00:00:00.000Z" },
   }).reason === "already_clawed_back",
 );
 
 check(
   "a bonus that was never credited has nothing to reverse",
-  evaluateClawback({ referral: { ...CREDITED, referredCreditedAt: null } }).reason ===
+  evaluateClawback({ coupon: { ...CREDITED, redeemerCreditedAt: null } }).reason ===
     "never_credited",
 );
 
 check(
-  "an earned referral keeps its bonus",
+  "an earned coupon keeps its bonus",
   evaluateClawback({
-    referral: { ...CREDITED, referrerCreditedAt: "2026-01-03T00:00:00.000Z" },
+    coupon: { ...CREDITED, sharerCreditedAt: "2026-01-03T00:00:00.000Z" },
   }).reason === "already_qualified",
 );
 
 check(
   "a zero-amount bonus is not reversed",
-  evaluateClawback({ referral: { ...CREDITED, referredRewardAmount: 0 } }).reason ===
+  evaluateClawback({ coupon: { ...CREDITED, redeemerRewardAmount: 0 } }).reason ===
     "zero_amount",
 );
 
 check(
-  "a missing referral reverses nothing",
-  evaluateClawback({ referral: null }).reason === "no_referral",
+  "a missing coupon reverses nothing",
+  evaluateClawback({ coupon: null }).reason === "no_coupon",
 );
 
 /*
- * An expired referral still gave the bonus away, so the money still has to
+ * An expired coupon still gave the bonus away, so the money still has to
  * come back. The status check runs before the expiry check precisely so an
  * expiry can never read as a reason to keep it.
  */
 check(
-  "an expired referral's bonus is still reversed",
+  "an expired coupon's bonus is still reversed",
   evaluateClawback({
-    referral: { ...CREDITED, status: "expired", expiresAt: "2020-01-01T00:00:00.000Z" },
+    coupon: { ...CREDITED, status: "expired", expiresAt: "2020-01-01T00:00:00.000Z" },
   }).ok === true,
 );
 
 check(
-  "a referral past its window but not yet swept is reversed too",
+  "a coupon past its window but not yet swept is reversed too",
   evaluateClawback({
-    referral: { ...CREDITED, expiresAt: "2020-01-01T00:00:00.000Z" },
+    coupon: { ...CREDITED, expiresAt: "2020-01-01T00:00:00.000Z" },
   }).ok === true,
 );
 
@@ -451,8 +451,8 @@ check(
    restored, not one that is waiting to be. */
 const CLAWED_BACK = {
   ...CREDITED,
-  referredCreditedAt: null,
-  referredClawbackedAt: "2026-01-02T00:00:00.000Z",
+  redeemerCreditedAt: null,
+  redeemerClawbackedAt: "2026-01-02T00:00:00.000Z",
 };
 
 check(
@@ -464,7 +464,7 @@ check(
   "an already-restored bonus is not restored twice",
   shouldRestoreClawedBackBonus({
     ...CLAWED_BACK,
-    referredCreditedAt: "2026-01-03T00:00:00.000Z",
+    redeemerCreditedAt: "2026-01-03T00:00:00.000Z",
   }) === false,
 );
 
@@ -477,17 +477,17 @@ check(
   "a zero-amount clawed-back bonus is not restored",
   shouldRestoreClawedBackBonus({
     ...CLAWED_BACK,
-    referredClawbackedAt: "2026-01-02T00:00:00.000Z",
-    referredRewardAmount: 0,
+    redeemerClawbackedAt: "2026-01-02T00:00:00.000Z",
+    redeemerRewardAmount: 0,
   }) === false,
 );
 
-check("no referral means no restoration", shouldRestoreClawedBackBonus(null) === false);
+check("no coupon means no restoration", shouldRestoreClawedBackBonus(null) === false);
 
 /* ---------------------------------------------------------------
    WHAT IS LEFT OF THE BONUS
 
-   `referredCreditedAt` says the bonus was credited and not clawed
+   `redeemerCreditedAt` says the bonus was credited and not clawed
    back. It does NOT say the money is still in the wallet, because
    spending it is an ordinary debit that never touches this row. These
    pin the arithmetic that keeps a spent bonus from being offered
@@ -495,68 +495,68 @@ check("no referral means no restoration", shouldRestoreClawedBackBonus(null) ===
    --------------------------------------------------------------- */
 
 const HELD = {
-  referredCreditedAt: "2026-01-01T00:00:00.000Z",
-  referredClawbackedAt: null,
-  referredRewardAmount: 200,
-  referredApplied: 0,
+  redeemerCreditedAt: "2026-01-01T00:00:00.000Z",
+  redeemerClawbackedAt: null,
+  redeemerRewardAmount: 200,
+  redeemerApplied: 0,
 };
 
 check(
   "an untouched bonus is fully available",
-  availableReferredBonus({ ...HELD }) === 200,
+  availableRedeemerBonus({ ...HELD }) === 200,
 );
 
 check(
   "a partly spent bonus reports only what is left",
-  availableReferredBonus({ ...HELD, referredApplied: 50 }) === 150,
+  availableRedeemerBonus({ ...HELD, redeemerApplied: 50 }) === 150,
 );
 
 check(
   "a fully spent bonus has nothing left to offer",
-  availableReferredBonus({ ...HELD, referredApplied: 200 }) === 0,
+  availableRedeemerBonus({ ...HELD, redeemerApplied: 200 }) === 0,
 );
 
 check(
   "over-application can never make the bonus negative",
-  availableReferredBonus({ ...HELD, referredApplied: 500 }) === 0,
+  availableRedeemerBonus({ ...HELD, redeemerApplied: 500 }) === 0,
 );
 
 check(
   "a clawed-back bonus is not available even with no applied total",
-  availableReferredBonus({
+  availableRedeemerBonus({
     ...HELD,
-    referredCreditedAt: null,
-    referredClawbackedAt: "2026-01-02T00:00:00.000Z",
+    redeemerCreditedAt: null,
+    redeemerClawbackedAt: "2026-01-02T00:00:00.000Z",
   }) === 0,
 );
 
 /*
  * Deliberately no check here for "a restored bonus is fully available again".
  * This function only does the subtraction; making a restoration read as
- * untouched depends on creditReferredBonus resetting `referredApplied`, which
+ * untouched depends on creditRedeemerBonus resetting `redeemerApplied`, which
  * is a write this file cannot see. It is pinned live in
- * scripts/verify-referral-immediate.mjs.
+ * scripts/verify-coupon-immediate.mjs.
  */
 
 check(
   "a zero-amount reward offers nothing",
-  availableReferredBonus({ ...HELD, referredRewardAmount: 0 }) === 0,
+  availableRedeemerBonus({ ...HELD, redeemerRewardAmount: 0 }) === 0,
 );
 
 check(
   "a missing applied column reads as untouched, not as spent",
-  availableReferredBonus({
-    referredCreditedAt: "2026-01-01T00:00:00.000Z",
-    referredRewardAmount: 200,
+  availableRedeemerBonus({
+    redeemerCreditedAt: "2026-01-01T00:00:00.000Z",
+    redeemerRewardAmount: 200,
   }) === 200,
 );
 
 check(
   "a nonsense applied total does not produce a negative offer",
-  availableReferredBonus({ ...HELD, referredApplied: Number.NaN }) === 200,
+  availableRedeemerBonus({ ...HELD, redeemerApplied: Number.NaN }) === 200,
 );
 
-check("no referral means no available bonus", availableReferredBonus(null) === 0);
+check("no coupon means no available bonus", availableRedeemerBonus(null) === 0);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 

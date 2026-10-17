@@ -90,9 +90,9 @@ export default function FeaturePaymentRequests({ requests = [], onView }) {
                       ₹{Number(request.amount || 0).toLocaleString("en-IN")}
                     </div>
 
-                    {request.referralCode && (
+                    {request.couponCode && (
                       <div className="mt-0.5 text-[11px] text-emerald-600">
-                        {request.referralCode}
+                        {request.couponCode}
                         {Number(request.discountAmount) > 0
                           ? ` −₹${Number(request.discountAmount).toLocaleString("en-IN")}`
                           : ""}

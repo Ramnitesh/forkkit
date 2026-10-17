@@ -71,9 +71,9 @@ export default function SubscriptionPaymentRequests({ requests = [], onView }) {
                       {request.planName || request.planSlug || "—"}
                     </div>
 
-                    {request.referralCode && (
+                    {request.couponCode && (
                       <div className="mt-1 text-xs text-emerald-700">
-                        Referral: {request.referralCode}
+                        Coupon: {request.couponCode}
                       </div>
                     )}
                   </td>
@@ -85,7 +85,7 @@ export default function SubscriptionPaymentRequests({ requests = [], onView }) {
                       ₹{Number(request.amount || 0).toLocaleString("en-IN")}
                     </div>
 
-                    {request.referralCode && (
+                    {request.couponCode && (
                       <div className="mt-1 text-xs text-slate-500">
                         Discount: ₹
                         {Number(request.discountAmount || 0).toLocaleString(

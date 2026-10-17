@@ -745,14 +745,14 @@ export default function BookingPage({ data }) {
         setWallet(walletData);
 
         /*
-         * A referred customer's signup bonus is applied to this booking by the
+         * A redeemer customer's signup bonus is applied to this booking by the
          * server whether or not they tick anything. Pre-ticking the toggle is
          * not what makes that happen — it only means the reduction appears in
          * the total they are about to confirm, with a reason, instead of
          * arriving later as an unexplained debit. Unticking sends
-         * referralBonusOptOut, which is how they keep it for next time.
+         * couponBonusOptOut, which is how they keep it for next time.
          */
-        if (Number(walletData?.referralBonus?.amount || 0) > 0) {
+        if (Number(walletData?.couponBonus?.amount || 0) > 0) {
           setUseWallet(true);
         }
       }
@@ -1577,13 +1577,13 @@ export default function BookingPage({ data }) {
         ...(token && walletApplied > 0 ? { walletApplied } : {}),
 
         /*
-         * Sent whenever a referral bonus is held, not only when the toggle is
+         * Sent whenever a coupon bonus is held, not only when the toggle is
          * on. Unticking is how the customer keeps the bonus for the next
          * booking, and this is the only signal that says so — without it the
          * server applies the bonus they just declined.
          */
-        ...(token && Number(wallet?.referralBonus?.amount || 0) > 0
-          ? { referralBonusOptOut: !useWallet }
+        ...(token && Number(wallet?.couponBonus?.amount || 0) > 0
+          ? { couponBonusOptOut: !useWallet }
           : {}),
 
         /*
@@ -3441,9 +3441,9 @@ export default function BookingPage({ data }) {
                           />
 
                           <span className="text-sm">
-                            {Number(wallet?.referralBonus?.amount || 0) > 0
-                              ? `Apply your referral bonus (₹${Number(
-                                  wallet.referralBonus.amount,
+                            {Number(wallet?.couponBonus?.amount || 0) > 0
+                              ? `Apply your coupon bonus (₹${Number(
+                                  wallet.couponBonus.amount,
                                 ).toLocaleString("en-IN")})`
                               : `Pay from wallet (₹${Number(
                                   wallet.balance || 0,
@@ -3457,7 +3457,7 @@ export default function BookingPage({ data }) {
                       </label>
                     )}
 
-                  {wallet && Number(wallet.referralBonus?.amount || 0) > 0 && (
+                  {wallet && Number(wallet.couponBonus?.amount || 0) > 0 && (
                     <div className="text-xs text-neutral-500">
                       {useWallet
                         ? "Your welcome bonus is covering this booking."

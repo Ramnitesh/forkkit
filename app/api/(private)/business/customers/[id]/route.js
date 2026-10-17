@@ -3,19 +3,19 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule, requireAuth } from "@/api/_lib/auth";
 import {
-  getReferralForReferredCustomer,
-  listReferralsByReferrer,
-} from "@/lib/referrals";
+  getCouponForRedeemerCustomer,
+  listCouponsBySharer,
+} from "@/lib/coupons";
 
 /**
  * GET /api/business/customers/:id — profile with orders, wallet
- * ledger, membership history and referral state.
+ * ledger, membership history and coupon state.
  *
- * Referral state is included so the dialog can show whether a code has
+ * Coupon state is included so the dialog can show whether a code has
  * already been applied before offering to enter one, and how much wallet
  * credit the customer has earned by referring others. It is fetched in its
  * own try/catch: the customer profile is the point of this endpoint, and a
- * referral problem should not be what stops a tenant reading a customer's
+ * coupon problem should not be what stops a tenant reading a customer's
  * order history.
  */
 export async function GET(request, { params }) {
@@ -128,34 +128,35 @@ export async function GET(request, { params }) {
 
     /* Both directions: who brought this customer in, and who they brought in.
        A customer can be both, and the dialog needs to distinguish them —
-       "you were referred by X" and "you referred Y" are different facts. */
-    let referredBy = null;
+       "you received a coupon from X" and "you shared a coupon with Y" are
+       different facts. */
+    let sharedBy = null;
 
-    let referred = [];
+    let redeemer = [];
 
     try {
-      [referredBy, referred] = await Promise.all([
-        getReferralForReferredCustomer(user.tenantId, id),
-        listReferralsByReferrer(user.tenantId, id, 20),
+      [sharedBy, redeemer] = await Promise.all([
+        getCouponForRedeemerCustomer(user.tenantId, id),
+        listCouponsBySharer(user.tenantId, id, 20),
       ]);
-    } catch (referralError) {
-      console.error("Customer referral lookup failed:", referralError);
+    } catch (couponError) {
+      console.error("Customer coupon lookup failed:", couponError);
     }
 
     /* Only money that actually landed counts as earned, same rule the
        storefront uses — a claimed reward is not an earned one. */
-    const referralEarned = referred
-      .filter((referral) => referral.referrerCreditedAt)
-      .reduce((sum, referral) => sum + Number(referral.referrerRewardAmount || 0), 0);
+    const couponEarned = redeemer
+      .filter((coupon) => coupon.sharerCreditedAt)
+      .reduce((sum, coupon) => sum + Number(coupon.sharerRewardAmount || 0), 0);
 
     return json({
       customer,
       orders: orders.rows,
       walletTransactions: wallet.rows,
       memberships: memberships.rows,
-      referredBy,
-      referred,
-      referralEarned,
+      sharedBy,
+      redeemer,
+      couponEarned,
     });
   } catch (e) {
     console.error("Customer detail error:", e);

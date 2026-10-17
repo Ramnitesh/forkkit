@@ -3382,7 +3382,7 @@ export default function BusinessOrders() {
    * but this only OFFERS that; it never does it.
    *
    * Completing an order issues an invoice, deducts stock, awards loyalty
-   * points, grows lifetime spend and can pay a referral, and all of it is
+   * points, grows lifetime spend and can pay a coupon, and all of it is
    * irreversible. Firing that off the back of a payment would make the most
    * consequential things this screen does happen without being asked for.
    * So there is no automatic write at all: a settled bill raises a hint

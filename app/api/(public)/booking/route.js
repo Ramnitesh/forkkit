@@ -20,7 +20,7 @@ import {
   tenantHasWallet,
   getCustomerWalletBalance,
 } from "@/lib/wallet";
-import { getHeldReferredBonus, applyReferredBonusToOrder } from "@/lib/referrals";
+import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
 import { logOrderEvent } from "@/lib/order-events";
 
 /** POST /api/booking — reservations / appointments with WhatsApp notification. */
@@ -701,7 +701,7 @@ export async function POST(request) {
 
   let walletBalanceAfter = null;
 
-  let referralBonusApplied = 0;
+  let couponBonusApplied = 0;
 
   if (jwtCustomerId && payable > 0) {
     const hasWallet = await tenantHasWallet(tenant.id);
@@ -710,22 +710,22 @@ export async function POST(request) {
       const requestedWallet = Math.max(0, Number(body.walletApplied || 0));
 
       /*
-       * A referred customer's signup bonus pays for their booking without
+       * A redeemer customer's signup bonus pays for their booking without
        * them touching a toggle — it is credited at bind time, so leaving it
        * in the wallet here is what strands the reward. Only the bonus is
        * applied, never the whole balance: a wallet mixes this reward with
        * the customer's own topped-up cash, and spending that unasked is not
-       * what "use the referral bonus" means.
+       * what "use the coupon bonus" means.
        *
        * Clamped to the balance actually held, because the bonus and the
        * balance can disagree (an admin adjustment can take a wallet negative
-       * while the referral still reads as held) and a debit failure here must
-       * never block the booking. `referralBonusOptOut` is the storefront's
+       * while the coupon still reads as held) and a debit failure here must
+       * never block the booking. `couponBonusOptOut` is the storefront's
        * "don't apply my bonus".
        */
-      const heldBonus = body.referralBonusOptOut
+      const heldBonus = body.couponBonusOptOut
         ? null
-        : await getHeldReferredBonus(tenant.id, jwtCustomerId);
+        : await getHeldRedeemerBonus(tenant.id, jwtCustomerId);
 
       if (heldBonus) {
         const available = await getCustomerWalletBalance({
@@ -734,17 +734,17 @@ export async function POST(request) {
           db,
         });
 
-        referralBonusApplied = Math.min(heldBonus.amount, available);
+        couponBonusApplied = Math.min(heldBonus.amount, available);
       }
 
       walletApplied = Math.min(
-        Math.max(requestedWallet, referralBonusApplied),
+        Math.max(requestedWallet, couponBonusApplied),
         payable,
       );
 
       /* What the bonus actually contributed, which is less than the bonus
          when the booking costs less than the bonus. */
-      referralBonusApplied = Math.min(referralBonusApplied, walletApplied);
+      couponBonusApplied = Math.min(couponBonusApplied, walletApplied);
 
       if (walletApplied > 0) {
         const result = await applyWalletTransaction({
@@ -766,11 +766,11 @@ export async function POST(request) {
       /* Stop offering the bonus now that it has been drawn, so the next
          booking cannot quietly take the customer's own topped-up cash while
          calling it the reward. */
-      if (heldBonus && referralBonusApplied > 0) {
-        await applyReferredBonusToOrder({
+      if (heldBonus && couponBonusApplied > 0) {
+        await applyRedeemerBonusToOrder({
           tenantId: tenant.id,
-          referralId: heldBonus.referralId,
-          amount: referralBonusApplied,
+          couponId: heldBonus.couponId,
+          amount: couponBonusApplied,
           db,
         });
       }
@@ -1106,11 +1106,11 @@ export async function POST(request) {
       lines.push(`💳 *Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}*`);
     }
 
-    /* Named separately so the tenant sees a referral bonus come off a
+    /* Named separately so the tenant sees a coupon bonus come off a
        booking they were never told about. */
-    if (referralBonusApplied > 0) {
+    if (couponBonusApplied > 0) {
       lines.push(
-        `🎁 *Referral bonus applied:* -₹${referralBonusApplied.toLocaleString("en-IN")}`,
+        `🎁 *Coupon bonus applied:* -₹${couponBonusApplied.toLocaleString("en-IN")}`,
       );
     }
 
@@ -1178,7 +1178,7 @@ export async function POST(request) {
 
     walletApplied,
 
-    referralBonusApplied,
+    couponBonusApplied,
 
     walletBalanceAfter,
 

@@ -64,10 +64,10 @@ const menu = [
     match: (pathname) => pathname.startsWith("/platform/plans"),
   },
   {
-    label: "Referral Codes",
-    href: "/platform/referrals",
+    label: "Coupon Codes",
+    href: "/platform/coupons",
     icon: TicketPercent,
-    match: (pathname) => pathname.startsWith("/platform/referrals"),
+    match: (pathname) => pathname.startsWith("/platform/coupons"),
   },
   {
     label: "Activity Log",

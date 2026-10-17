@@ -639,10 +639,10 @@ function PaymentRequestModal({ request, onClose, onRefresh }) {
                   }
                 />
 
-                <Info label="Referral Code" value={request?.referralCode} />
+                <Info label="Coupon Code" value={request?.couponCode} />
 
                 <Info
-                  label="Referral Discount"
+                  label="Coupon Discount"
                   value={
                     request?.discountAmount !== undefined &&
                     request?.discountAmount !== null

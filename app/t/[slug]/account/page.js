@@ -9,11 +9,11 @@ import { useStorefrontSession } from "@/components/slug/common/storefront-sessio
 import { ACCOUNT_TAB_EVENT } from "@/components/slug/common/storefront-nav";
 import OrderSuccessBanner from "@/components/slug/common/order-success-banner";
 import {
-  captureReferralCode,
-  clearPendingReferralCode,
+  captureCouponCode,
+  clearPendingCouponCode,
   clearStoredOrderSuccess,
   getStoredCustomer,
-  readPendingReferralCode,
+  readPendingCouponCode,
   readStoredOrderSuccess,
 } from "@/lib/customer-session";
 
@@ -25,7 +25,7 @@ import {
   OrdersTab,
   WalletTab,
   MembershipTab,
-  ReferralsTab,
+  CouponsTab,
   AddressesTab,
   ProfileTab,
 } from "@/components/slug/common/account-sections";
@@ -46,9 +46,9 @@ import {
 
 export {
   getStoredCustomer,
-  captureReferralCode,
-  readPendingReferralCode,
-  clearPendingReferralCode,
+  captureCouponCode,
+  readPendingCouponCode,
+  clearPendingCouponCode,
 };
 
 export default function CustomerAccountPage() {
@@ -300,7 +300,7 @@ export default function CustomerAccountPage() {
               <WalletTab customer={activeCustomer} slug={slug} />
             )}
             {tab === "membership" && <MembershipTab slug={slug} />}
-            {tab === "referrals" && <ReferralsTab slug={slug} />}
+            {tab === "coupons" && <CouponsTab slug={slug} />}
             {tab === "addresses" && activeCustomer && (
               <AddressesTab
                 customer={activeCustomer}

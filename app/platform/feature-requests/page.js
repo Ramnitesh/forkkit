@@ -187,14 +187,14 @@ export default function PlatformFeatureRequestsPage() {
                 </span>
               </div>
 
-              {/* A referral code is why the collected amount can sit below
+              {/* A coupon code is why the collected amount can sit below
                   the catalog total — show it so the figure being verified
                   reconciles against the transfer in the bank. */}
-              {reviewing.referralCode && (
+              {reviewing.couponCode && (
                 <div className="mt-2 flex items-center justify-between text-xs">
                   <span className="text-slate-500">
-                    Referral{" "}
-                    <span className="font-mono">{reviewing.referralCode}</span>
+                    Coupon{" "}
+                    <span className="font-mono">{reviewing.couponCode}</span>
                   </span>
 
                   <span className="font-semibold text-emerald-600">

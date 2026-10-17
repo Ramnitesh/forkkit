@@ -1,8 +1,8 @@
 /**
- * Live check of the CUSTOMER-facing side of the referral feature — the part a
+ * Live check of the CUSTOMER-facing side of the coupon feature — the part a
  * customer actually touches.
  *
- * The gap this guards: a referral code existed but there was nowhere to type
+ * The gap this guards: a coupon code existed but there was nowhere to type
  * one. The only entry point was a `?ref=` link, so the extremely common case
  * of a friend forwarding "use my code ABC123" as plain text over WhatsApp was
  * a dead end. It also guards the three ways the shared link itself was broken:
@@ -10,7 +10,7 @@
  * a message with no link at all, and a capture step that parsed the pathname
  * for `/t/<slug>` when a tenant subdomain's pathname is just "/".
  *
- * Usage: node --env-file=.env scripts/verify-referral-entry.mjs
+ * Usage: node --env-file=.env scripts/verify-coupon-entry.mjs
  */
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
@@ -104,11 +104,11 @@ async function createCustomer(phone, name) {
 
   await db.query(
     `
-      INSERT INTO customers (id, "tenantId", phone, name, "referralCode", "isActive", "createdAt")
+      INSERT INTO customers (id, "tenantId", phone, name, "couponCode", "isActive", "createdAt")
       VALUES ($1, $2, $3, $4, $5, true, $6)
       ON CONFLICT (id) DO UPDATE
         SET name = EXCLUDED.name,
-            "referralCode" = EXCLUDED."referralCode",
+            "couponCode" = EXCLUDED."couponCode",
             "isActive" = true
     `,
     [id, tenantId, phone, name, code, new Date().toISOString()],
@@ -134,8 +134,8 @@ try {
   tenantId = tenantRows[0].id;
   tenantSlug = tenantRows[0].slug;
 
-  /* One customer holds the code — customers_referral_code_idx is unique per
-     (tenantId, referralCode), which is the guard that stops two customers
+  /* One customer holds the code — customers_coupon_code_idx is unique per
+     (tenantId, couponCode), which is the guard that stops two customers
      answering to the same code. */
   await createCustomer("9990001001", "Riya Kapoor");
 
@@ -143,7 +143,7 @@ try {
      The field that did not exist. Checked before the customer has an
      account, so this must work with no token at all. */
 
-  const valid = await api("/api/customer/referrals/validate", {
+  const valid = await api("/api/customer/coupons/validate", {
     body: { tenantSlug, code },
   });
 
@@ -165,7 +165,7 @@ try {
   );
 
   /* WhatsApp hands people codes in whatever case the sender used. */
-  const lowercase = await api("/api/customer/referrals/validate", {
+  const lowercase = await api("/api/customer/coupons/validate", {
     body: { tenantSlug, code: code.toLowerCase() },
   });
 
@@ -175,7 +175,7 @@ try {
     JSON.stringify(lowercase.body),
   );
 
-  const messy = await api("/api/customer/referrals/validate", {
+  const messy = await api("/api/customer/coupons/validate", {
     body: { tenantSlug, code: ` join-me7 ` },
   });
 
@@ -185,7 +185,7 @@ try {
     JSON.stringify(messy.body),
   );
 
-  const bogus = await api("/api/customer/referrals/validate", {
+  const bogus = await api("/api/customer/coupons/validate", {
     body: { tenantSlug, code: "ZZZZZZ" },
   });
 
@@ -201,7 +201,7 @@ try {
     JSON.stringify(bogus.body),
   );
 
-  const empty = await api("/api/customer/referrals/validate", {
+  const empty = await api("/api/customer/coupons/validate", {
     body: { tenantSlug, code: "" },
   });
 
@@ -211,13 +211,13 @@ try {
     `status ${empty.status} ${JSON.stringify(empty.body)}`,
   );
 
-  const noSlug = await api("/api/customer/referrals/validate", {
+  const noSlug = await api("/api/customer/coupons/validate", {
     body: { code },
   });
 
   check("a missing tenantSlug is a 400, not a crash", noSlug.status === 400, `status ${noSlug.status}`);
 
-  const badSlug = await api("/api/customer/referrals/validate", {
+  const badSlug = await api("/api/customer/coupons/validate", {
     body: { tenantSlug: "no-such-store-xyz", code },
   });
 
@@ -233,10 +233,10 @@ try {
     "Riya Kapoor",
   );
 
-  const summary = await api("/api/customer/referrals", { token: customerToken });
+  const summary = await api("/api/customer/coupons", { token: customerToken });
 
   check(
-    "the referrer can read their own code",
+    "the sharer can read their own code",
     summary.status === 200 && summary.body?.code === code,
     `status ${summary.status} ${JSON.stringify(summary.body).slice(0, 160)}`,
   );
@@ -261,7 +261,7 @@ try {
      A code forwarded as plain text has to be enough on its own, and a link
      has to be in the message rather than only in a field. */
 
-  const share = await api("/api/customer/referrals/share", {
+  const share = await api("/api/customer/coupons/share", {
     token: customerToken,
     method: "POST",
   });
@@ -299,14 +299,14 @@ try {
 
   const captureSrc = stripComments(
     readFileSync(
-      new URL("../components/slug/referral-capture.jsx", import.meta.url),
+      new URL("../components/slug/coupon-capture.jsx", import.meta.url),
       "utf8",
     ),
   );
 
   check(
     "capture takes the slug as a prop",
-    /export default function ReferralCapture\(\{\s*slug\s*\}\)/.test(captureSrc),
+    /export default function CouponCapture\(\{\s*slug\s*\}\)/.test(captureSrc),
   );
 
   check(
@@ -329,7 +329,7 @@ try {
 
   check(
     "the tenant layout passes the slug down",
-    /<ReferralCapture\s+slug=\{slug\}\s*\/>/.test(layoutSrc),
+    /<CouponCapture\s+slug=\{slug\}\s*\/>/.test(layoutSrc),
   );
 
   /* --- THE ENTRY FIELD ITSELF ----------------------------------------- */
@@ -340,26 +340,26 @@ try {
   );
 
   check(
-    "the login form offers a referral code field",
-    /customer-referral/.test(accountSrc) && /Have a referral code\?/.test(accountSrc),
+    "the login form offers a coupon code field",
+    /customer-coupon/.test(accountSrc) && /Have a coupon code\?/.test(accountSrc),
   );
 
   check(
     "the field is wired to the validate endpoint",
-    accountSrc.includes("/api/customer/referrals/validate"),
+    accountSrc.includes("/api/customer/coupons/validate"),
   );
 
   /* A code typed by hand has to reach the verify request, not only live in
      the box — the OTP step is a separate render and reads storage. */
   check(
     "a hand-typed code is persisted for the OTP step",
-    /commitReferralInput/.test(accountSrc) &&
-      accountSrc.includes(`indocia-referral-\${slug}`),
+    /commitCouponInput/.test(accountSrc) &&
+      accountSrc.includes(`indocia-coupon-\${slug}`),
   );
 
   check(
     "a link-captured code pre-fills the field",
-    /setReferralInput\(captured\)/.test(accountSrc),
+    /setCouponInput\(captured\)/.test(accountSrc),
   );
 
   /* The share message used to be written twice — once in the client, once
@@ -369,8 +369,8 @@ try {
 
   check(
     "the share text has a single source of truth",
-    accountCode.includes("/api/customer/referrals/share") &&
-      !/Join me with my referral code/.test(accountCode),
+    accountCode.includes("/api/customer/coupons/share") &&
+      !/Join me with my coupon code/.test(accountCode),
     "client still assembles its own share message",
   );
 

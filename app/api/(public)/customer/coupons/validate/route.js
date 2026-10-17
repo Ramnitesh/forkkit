@@ -1,14 +1,14 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { resolveReferralCode } from "@/lib/referrals";
+import { resolveCouponCode } from "@/lib/coupons";
 
 import { json, err } from "@/api/_lib/helpers";
 
 /**
- * POST /api/customer/referrals/validate
+ * POST /api/customer/coupons/validate
  *
  * Body: { tenantSlug, code }
  *
- * Checks a referral code while the customer is still typing it, so a
+ * Checks a coupon code while the customer is still typing it, so a
  * mistyped or forwarded-broken code is caught on the spot instead of
  * failing silently at OTP verification — by which point they have already
  * typed their phone number and waited for an SMS.
@@ -39,7 +39,7 @@ export async function POST(request) {
 
     if (!tenantRows[0]) return err("Store not found", 404);
 
-    const resolved = await resolveReferralCode(tenantRows[0].id, code);
+    const resolved = await resolveCouponCode(tenantRows[0].id, code);
 
     if (!resolved.ok) {
       return json({ valid: false, error: resolved.error });
@@ -48,11 +48,11 @@ export async function POST(request) {
     return json({
       valid: true,
       /* First name only — enough to confirm "your friend invited you"
-         without leaking the referrer's full name or phone. */
-      invitedBy: resolved.referrer.firstName || "a friend",
+         without leaking the sharer's full name or phone. */
+      invitedBy: resolved.sharer.firstName || "a friend",
     });
   } catch (e) {
-    console.error("Referral code validation error:", e);
+    console.error("Coupon code validation error:", e);
     return err("Could not check that code", 500);
   }
 }

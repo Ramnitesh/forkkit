@@ -36,7 +36,7 @@ import { trackBusinessEvent } from "@/lib/client-track";
 
 import WalletPanel from "@/components/business/WalletPanel";
 import MembershipPanel from "@/components/business/MembershipPanel";
-import ReferralPanel from "@/components/business/ReferralPanel";
+import CouponPanel from "@/components/business/CouponPanel";
 
 const indocia_UPI_ID = process.env.NEXT_PUBLIC_INDOCIA_UPI_ID;
 const indocia_UPI_NAME = process.env.NEXT_PUBLIC_INDOCIA_UPI_NAME;
@@ -57,7 +57,7 @@ const ICONS = {
 /*
  * Features that own configuration, not just an on/off switch.
  *
- * Customer Wallet, Membership and Referral Rewards are dependent on the
+ * Customer Wallet, Membership and Coupon Rewards are dependent on the
  * customer feature set, so their setup lives here beside the activation that
  * unlocks them — the Manage panel on the feature card opens the matching panel
  * below the grid. Keys must match the catalog in lib/modules.js.
@@ -71,9 +71,9 @@ const CONFIGURABLE = {
     label: "Membership",
     Component: MembershipPanel,
   },
-  referrals: {
-    label: "Referral Rewards",
-    Component: ReferralPanel,
+  coupons: {
+    label: "Coupon Rewards",
+    Component: CouponPanel,
   },
 };
 
@@ -128,16 +128,16 @@ export default function FeaturesPage() {
   const [upiQrCode, setUpiQrCode] = useState("");
 
   /*
-   * Referral code for this payment — same platform codes the plan
+   * Coupon code for this payment — same platform codes the plan
    * checkout accepts. Optional: the panel works exactly as before when
    * it is left blank. The discount shown here is the server's price for
-   * THIS cart (`validate-referral` re-reads the catalog); submitting
+   * THIS cart (`validate-coupon` re-reads the catalog); submitting
    * sends the code again and the API re-prices it before writing the
    * row, so a stale display can never become a stale charge.
    */
-  const [referralCode, setReferralCode] = useState("");
-  const [referral, setReferral] = useState(null);
-  const [referralLoading, setReferralLoading] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [coupon, setCoupon] = useState(null);
+  const [couponLoading, setCouponLoading] = useState(false);
 
   /*
    * Plan data from the same subscription API the old standalone
@@ -229,9 +229,9 @@ export default function FeaturesPage() {
     0,
   );
 
-  /* What the tenant owes after an applied referral code. Display only —
+  /* What the tenant owes after an applied coupon code. Display only —
      the server recomputes the same figure from the catalog. */
-  const payable = referral ? Number(referral.amount || 0) : total;
+  const payable = coupon ? Number(coupon.amount || 0) : total;
 
   /*
    * A code is priced against ONE bundle, so any change to the cart
@@ -239,7 +239,7 @@ export default function FeaturesPage() {
    * rather than carrying a discount priced for the old selection.
    */
   useEffect(() => {
-    setReferral(null);
+    setCoupon(null);
   }, [selected]);
 
   useEffect(() => {
@@ -278,17 +278,17 @@ export default function FeaturesPage() {
   }, [indocia_UPI_ID, indocia_UPI_NAME, payable, selected.length]);
 
   /* =====================================================
-     REFERRAL CODE
+     COUPON CODE
 
      Priced server-side against the cart as it stands now, exactly
      like the plan checkout does against a plan.
   ===================================================== */
 
-  async function applyReferralCode() {
-    const code = referralCode.trim();
+  async function applyCouponCode() {
+    const code = couponCode.trim();
 
     if (!code) {
-      setReferral(null);
+      setCoupon(null);
       return;
     }
 
@@ -297,14 +297,14 @@ export default function FeaturesPage() {
       return;
     }
 
-    setReferralLoading(true);
+    setCouponLoading(true);
     setFormError("");
 
     try {
       const token = localStorage.getItem("indocia-token");
 
       const res = await fetch(
-        `/api/business/subscription?action=validate-referral&code=${encodeURIComponent(code)}&featureKeys=${encodeURIComponent(selected.join(","))}`,
+        `/api/business/subscription?action=validate-coupon&code=${encodeURIComponent(code)}&featureKeys=${encodeURIComponent(selected.join(","))}`,
         {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
@@ -313,15 +313,15 @@ export default function FeaturesPage() {
 
       const payload = await res.json();
 
-      if (!res.ok) throw new Error(payload.error || "Invalid referral code.");
+      if (!res.ok) throw new Error(payload.error || "Invalid coupon code.");
 
-      setReferral(payload.discount);
+      setCoupon(payload.discount);
     } catch (error) {
-      setReferral(null);
+      setCoupon(null);
       setFormError(error.message);
       toast.error(error.message);
     } finally {
-      setReferralLoading(false);
+      setCouponLoading(false);
     }
   }
 
@@ -457,7 +457,7 @@ export default function FeaturesPage() {
           featureKeys: selected,
           upiTransactionId: upiTransactionId.trim(),
           paymentScreenshot,
-          referralCode: referralCode.trim(),
+          couponCode: couponCode.trim(),
         }),
       });
 
@@ -473,8 +473,8 @@ export default function FeaturesPage() {
       setUpiTransactionId("");
       setPaymentScreenshot("");
       setPaymentScreenshotName("");
-      setReferralCode("");
-      setReferral(null);
+      setCouponCode("");
+      setCoupon(null);
 
       load();
     } catch (error) {
@@ -642,10 +642,10 @@ export default function FeaturesPage() {
                 </p>
               )}
 
-              {pendingRequest.referralCode && (
+              {pendingRequest.couponCode && (
                 <p className="mt-1 text-[11px] text-amber-700">
-                  Referral{" "}
-                  <span className="font-mono">{pendingRequest.referralCode}</span>
+                  Coupon{" "}
+                  <span className="font-mono">{pendingRequest.couponCode}</span>
                   {Number(pendingRequest.discountAmount) > 0
                     ? ` — ${inr(pendingRequest.discountAmount)} off`
                     : ""}
@@ -1276,7 +1276,7 @@ export default function FeaturesPage() {
                 </div>
 
                 <p className="text-right">
-                  {referral ? (
+                  {coupon ? (
                     <>
                       <span className="mr-2 text-sm font-medium text-muted-foreground line-through">
                         {inr(total)}
@@ -1320,24 +1320,24 @@ export default function FeaturesPage() {
                 ))}
               </ul>
 
-              {/* Referral code — optional, priced against this cart. */}
+              {/* Coupon code — optional, priced against this cart. */}
               <div className="mt-4">
                 <label
-                  htmlFor="feature-referral-code"
+                  htmlFor="feature-coupon-code"
                   className="mb-2 block text-sm font-medium"
                 >
-                  Referral code{" "}
+                  Coupon code{" "}
                   <span className="text-muted-foreground">(optional)</span>
                 </label>
 
                 <div className="flex gap-2">
                   <input
-                    id="feature-referral-code"
+                    id="feature-coupon-code"
                     type="text"
-                    value={referralCode}
+                    value={couponCode}
                     onChange={(event) => {
-                      setReferralCode(event.target.value.toUpperCase());
-                      setReferral(null);
+                      setCouponCode(event.target.value.toUpperCase());
+                      setCoupon(null);
                       setFormError("");
                     }}
                     placeholder="Enter code"
@@ -1348,22 +1348,22 @@ export default function FeaturesPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={referralLoading || !referralCode.trim()}
-                    onClick={applyReferralCode}
+                    disabled={couponLoading || !couponCode.trim()}
+                    onClick={applyCouponCode}
                   >
-                    {referralLoading ? (
+                    {couponLoading ? (
                       <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
                     ) : (
                       <Gift className="mr-1.5 h-4 w-4" />
                     )}
-                    {referralLoading ? "Checking..." : "Apply"}
+                    {couponLoading ? "Checking..." : "Apply"}
                   </Button>
                 </div>
 
-                {referral && (
+                {coupon && (
                   <p className="mt-2 text-sm font-medium text-green-600">
-                    {referral.code} applied — {inr(referral.discountAmount)} off.
-                    Pay {inr(referral.amount)}.
+                    {coupon.code} applied — {inr(coupon.discountAmount)} off.
+                    Pay {inr(coupon.amount)}.
                   </p>
                 )}
               </div>

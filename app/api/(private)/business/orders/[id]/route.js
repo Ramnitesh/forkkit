@@ -31,9 +31,9 @@ import { normalizeOrderItems } from "@/lib/order-items";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 import { moveOrderWallet } from "@/lib/order-wallet";
 import {
-  processReferralRewardForOrder,
-  clawbackReferredBonus,
-} from "@/lib/referrals";
+  processCouponRewardForOrder,
+  clawbackRedeemerBonus,
+} from "@/lib/coupons";
 import {
   ALLOWED_STATUSES,
   DEFAULT_ORDER_STATUS,
@@ -456,7 +456,7 @@ export async function PATCH(request, { params }) {
      `hardReset` is the deliberate exception, and it is deliberately
      separate from "set the status to pending". Before this, dragging the
      status dropdown away from `completed` unwound the wallet, the
-     membership run, the points and the referral bonus as a silent
+     membership run, the points and the coupon bonus as a silent
      side effect of an ordinary save — with no permission check, no
      confirmation and one generic `status_changed` row as the audit
      trail. That is the opposite of a reset.
@@ -1873,9 +1873,9 @@ export async function PATCH(request, { params }) {
       }
 
       /*
-       * REFERRAL REWARDS — when this completing order/booking is the
-       * referred customer's first qualifying one, credit both sides of
-       * the referral into their customer wallets.
+       * COUPON REWARDS — when this completing order/booking is the
+       * redeemer customer's first qualifying one, credit both sides of
+       * the coupon into their customer wallets.
        *
        * Best-effort like invoice and inventory: a wallet write must never
        * stop an order completing. The payout is idempotent and keyed off
@@ -1885,9 +1885,9 @@ export async function PATCH(request, { params }) {
        * covers orders and bookings together.
        */
       try {
-        await processReferralRewardForOrder(user.tenantId, orderId);
-      } catch (referralError) {
-        console.error("Referral reward failed:", referralError);
+        await processCouponRewardForOrder(user.tenantId, orderId);
+      } catch (couponError) {
+        console.error("Coupon reward failed:", couponError);
       }
     }
 
@@ -2104,9 +2104,9 @@ export async function PATCH(request, { params }) {
     }
 
     /*
-     * REFERRAL BONUS CLAWBACK
+     * COUPON BONUS CLAWBACK
      *
-     * The referred customer is credited their bonus the moment a code binds,
+     * The redeemer customer is credited their bonus the moment a code binds,
      * which is what lets them spend it on this very order. If the order is
      * cancelled that bonus has to go back, or every signup is worth a free
      * bonus to the tenant.
@@ -2114,13 +2114,13 @@ export async function PATCH(request, { params }) {
      * Deliberately a separate block from the refund above, and NOT gated on
      * "refundProcessed". Two reasons:
      *
-     *   - it has its own idempotency (`referredClawbackedAt`), so it must not
+     *   - it has its own idempotency (`redeemerClawbackedAt`), so it must not
      *     inherit a flag that belongs to a different movement. An order that
      *     completed, refunded, was re-completed and then cancelled would skip
      *     the whole refund block, and the bonus would survive.
      *
      *   - the rules in evaluateClawback decide whether this cancellation
-     *     actually matters. A referral that already qualified keeps its
+     *     actually matters. A coupon that already qualified keeps its
      *     bonus even if an unrelated later order is cancelled.
      *
      * Best-effort, like every other effect here: a failed clawback is logged
@@ -2131,14 +2131,14 @@ export async function PATCH(request, { params }) {
         const clawbackCustomerId = before.customerId;
 
         if (clawbackCustomerId) {
-          await clawbackReferredBonus({
+          await clawbackRedeemerBonus({
             tenantId: user.tenantId,
             customerId: clawbackCustomerId,
             orderId,
           });
         }
       } catch (clawbackError) {
-        console.error("Referral clawback failed:", clawbackError);
+        console.error("Coupon clawback failed:", clawbackError);
       }
     }
   }

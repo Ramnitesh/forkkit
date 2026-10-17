@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
+import Modal from "@/components/platform/ui/Modal";
+import CouponCodeModal from "@/components/platform/ui/CouponCodeModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
 
 const initialForm = {
@@ -13,21 +16,26 @@ const initialForm = {
   expiresAt: "",
 };
 
-export default function ReferralCodesPage() {
+export default function CouponCodesPage() {
   const [codes, setCodes] = useState([]);
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const [viewing, setViewing] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
   const loadCodes = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
-      const data = await platformApi("referral-codes");
-      setCodes(data.referralCodes || []);
+      const data = await platformApi("coupon-codes");
+      setCodes(data.couponCodes || []);
     } catch (err) {
-      setError(err?.message || "Unable to load referral codes.");
+      setError(err?.message || "Unable to load coupon codes.");
     } finally {
       setLoading(false);
     }
@@ -46,7 +54,7 @@ export default function ReferralCodesPage() {
       await platformApi(null, {
         method: "POST",
         body: {
-          action: "create-referral-code",
+          action: "create-coupon-code",
           ...form,
           expiresAt: form.expiresAt
             ? new Date(form.expiresAt).toISOString()
@@ -56,7 +64,7 @@ export default function ReferralCodesPage() {
       setForm(initialForm);
       await loadCodes();
     } catch (err) {
-      setError(err?.message || "Unable to create referral code.");
+      setError(err?.message || "Unable to create coupon code.");
     } finally {
       setSaving(false);
     }
@@ -67,14 +75,36 @@ export default function ReferralCodesPage() {
       await platformApi(null, {
         method: "POST",
         body: {
-          action: "toggle-referral-code",
+          action: "toggle-coupon-code",
           id: code.id,
           active: !code.active,
         },
       });
       await loadCodes();
     } catch (err) {
-      setError(err?.message || "Unable to update referral code.");
+      setError(err?.message || "Unable to update coupon code.");
+    }
+  }
+
+  async function deleteCode() {
+    if (!pendingDelete) return;
+
+    try {
+      setDeleting(true);
+      setError("");
+      await platformApi(null, {
+        method: "POST",
+        body: {
+          action: "delete-coupon-code",
+          id: pendingDelete.id,
+        },
+      });
+      setPendingDelete(null);
+      await loadCodes();
+    } catch (err) {
+      setError(err?.message || "Unable to delete coupon code.");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -83,7 +113,7 @@ export default function ReferralCodesPage() {
   return (
     <main className="p-4 sm:p-6 lg:p-8">
       <PlatformHeader
-        title="Referral Codes"
+        title="Coupon Codes"
         description="Create instant discounts for subscription checkout"
         onRefresh={loadCodes}
         refreshing={loading}
@@ -152,7 +182,7 @@ export default function ReferralCodesPage() {
               disabled={saving}
               className="h-10 w-full rounded-md bg-foreground text-sm font-semibold text-background disabled:opacity-50"
             >
-              {saving ? "Creating..." : "Create referral code"}
+              {saving ? "Creating..." : "Create coupon code"}
             </button>
           </div>
         </form>
@@ -164,7 +194,7 @@ export default function ReferralCodesPage() {
           <div className="divide-y">
             {codes.length === 0 ? (
               <p className="p-5 text-sm text-muted-foreground">
-                No referral codes yet.
+                No coupon codes yet.
               </p>
             ) : (
               codes.map((code) => (
@@ -182,19 +212,116 @@ export default function ReferralCodesPage() {
                       {code.maxUses ? `/${code.maxUses}` : ""} used
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleCode(code)}
-                    className="rounded-md border px-3 py-1.5 text-sm font-medium"
-                  >
-                    {code.active ? "Deactivate" : "Activate"}
-                  </button>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewing(code)}
+                      title="View"
+                      aria-label={`View ${code.code}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setEditing(code)}
+                      title="Edit"
+                      aria-label={`Edit ${code.code}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(code)}
+                      title="Delete"
+                      aria-label={`Delete ${code.code}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleCode(code)}
+                      className="rounded-md border px-3 py-1.5 text-sm font-medium"
+                    >
+                      {code.active ? "Deactivate" : "Activate"}
+                    </button>
+                  </div>
                 </div>
               ))
             )}
           </div>
         </div>
       </div>
+
+      {viewing && (
+        <CouponCodeModal
+          couponCode={viewing}
+          mode="view"
+          onClose={() => setViewing(null)}
+          onRefresh={async () => {
+            await loadCodes();
+            setViewing(null);
+          }}
+          onDelete={(code) => {
+            setViewing(null);
+            setPendingDelete(code);
+          }}
+        />
+      )}
+
+      {editing && (
+        <CouponCodeModal
+          couponCode={editing}
+          mode="edit"
+          onClose={() => setEditing(null)}
+          onRefresh={loadCodes}
+        />
+      )}
+
+      {pendingDelete && (
+        <Modal
+          maxWidth="max-w-md"
+          onClose={deleting ? undefined : () => setPendingDelete(null)}
+        >
+          <h2 className="text-lg font-bold text-slate-900">
+            Delete coupon code?
+          </h2>
+
+          <p className="mt-2 text-sm text-slate-500">
+            <span className="font-mono font-semibold text-slate-700">
+              {pendingDelete.code}
+            </span>{" "}
+            will be removed permanently. Existing payments that used it are not
+            affected.
+          </p>
+
+          <div className="mt-6 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              disabled={deleting}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              onClick={deleteCode}
+              disabled={deleting}
+              className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+          </div>
+        </Modal>
+      )}
     </main>
   );
 }

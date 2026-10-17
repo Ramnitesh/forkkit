@@ -1,19 +1,19 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { getCustomerReferralSummary } from "@/lib/referrals";
+import { getCustomerCouponSummary } from "@/lib/coupons";
 import { getTenantOrigin } from "@/lib/navigation";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 
 /**
- * GET /api/customer/referrals
+ * GET /api/customer/coupons
  *
- * The signed-in customer's own referral code, the people they referred and
- * how much wallet credit those referrals actually paid them.
+ * The signed-in customer's own coupon code, the people they redeemer and
+ * how much wallet credit those coupons actually paid them.
  *
  * The tenantId and tenantSlug both come from the verified customer JWT,
  * never from a query parameter, so one customer can never read another's
- * referrals or forge a share link for a different store.
+ * coupons or forge a share link for a different store.
  */
 export async function GET(request) {
   const { customer, error } = await requireCustomer(request);
@@ -23,7 +23,7 @@ export async function GET(request) {
   try {
     await ensureSchema();
 
-    const summary = await getCustomerReferralSummary(
+    const summary = await getCustomerCouponSummary(
       customer.tenantId,
       customer.customerId,
     );
@@ -43,7 +43,7 @@ export async function GET(request) {
 
     return json({ ...summary, shareUrl });
   } catch (e) {
-    console.error("Customer referrals error:", e);
-    return err("Failed to load your referrals", 500);
+    console.error("Customer coupons error:", e);
+    return err("Failed to load your coupons", 500);
   }
 }

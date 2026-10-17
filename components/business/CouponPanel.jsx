@@ -76,23 +76,23 @@ function maskPhone(phone) {
 }
 
 /**
- * Referral Rewards management.
+ * Coupon Rewards management.
  *
  * Lives here rather than in its own /business page because the Features page
- * embeds it: once the `referrals` feature is active, its Manage panel renders
+ * embeds it: once the `coupons` feature is active, its Manage panel renders
  * this so activation and configuration live in one place, exactly like
  * WalletPanel and MembershipPanel.
  *
- * Rewards are paid as wallet credits on both sides once the referred
+ * Rewards are paid as wallet credits on both sides once the redeemer
  * customer's qualifying order or booking is completed. Amounts are snapshotted
- * onto each referral when it is created, so editing the amounts below only
- * affects referrals made from now on — it never rewrites what someone has
+ * onto each coupon when it is created, so editing the amounts below only
+ * affects coupons made from now on — it never rewrites what someone has
  * already earned.
  *
  * `embedded` drops the page-level heading, since the feature card above
  * already names the feature.
  */
-export default function ReferralPanel({ embedded = false }) {
+export default function CouponPanel({ embedded = false }) {
   const [program, setProgram] = useState(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -106,8 +106,8 @@ export default function ReferralPanel({ embedded = false }) {
      makes the on-screen settings lie about what is saved. */
   const [form, setForm] = useState({
     isActive: true,
-    referrerRewardAmount: "100",
-    referredRewardAmount: "50",
+    sharerRewardAmount: "100",
+    redeemerRewardAmount: "50",
     minOrderValue: "0",
     attributionWindowDays: "30",
     qualifiesOn: "both",
@@ -119,11 +119,11 @@ export default function ReferralPanel({ embedded = false }) {
 
     try {
       const [programRes, listRes] = await Promise.all([
-        fetch("/api/business/referrals/program", {
+        fetch("/api/business/coupons/program", {
           headers: { Authorization: `Bearer ${token}` },
         }),
         fetch(
-          `/api/business/referrals?status=${encodeURIComponent(status)}&q=${encodeURIComponent(search)}`,
+          `/api/business/coupons?status=${encodeURIComponent(status)}&q=${encodeURIComponent(search)}`,
           { headers: { Authorization: `Bearer ${token}` } },
         ),
       ]);
@@ -143,8 +143,8 @@ export default function ReferralPanel({ embedded = false }) {
 
       setForm({
         isActive: Boolean(programPayload.program.isActive),
-        referrerRewardAmount: String(programPayload.program.referrerRewardAmount ?? 0),
-        referredRewardAmount: String(programPayload.program.referredRewardAmount ?? 0),
+        sharerRewardAmount: String(programPayload.program.sharerRewardAmount ?? 0),
+        redeemerRewardAmount: String(programPayload.program.redeemerRewardAmount ?? 0),
         minOrderValue: String(programPayload.program.minOrderValue ?? 0),
         attributionWindowDays: String(programPayload.program.attributionWindowDays ?? 30),
         qualifiesOn: programPayload.program.qualifiesOn || "both",
@@ -175,7 +175,7 @@ export default function ReferralPanel({ embedded = false }) {
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch("/api/business/referrals/program", {
+      const res = await fetch("/api/business/coupons/program", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -183,8 +183,8 @@ export default function ReferralPanel({ embedded = false }) {
         },
         body: JSON.stringify({
           isActive: form.isActive,
-          referrerRewardAmount: Number(form.referrerRewardAmount),
-          referredRewardAmount: Number(form.referredRewardAmount),
+          sharerRewardAmount: Number(form.sharerRewardAmount),
+          redeemerRewardAmount: Number(form.redeemerRewardAmount),
           minOrderValue: Number(form.minOrderValue),
           attributionWindowDays: Number(form.attributionWindowDays),
           qualifiesOn: form.qualifiesOn,
@@ -197,7 +197,7 @@ export default function ReferralPanel({ embedded = false }) {
 
       setProgram(payload.program);
 
-      toast.success("Referral settings saved");
+      toast.success("Coupon settings saved");
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -212,13 +212,13 @@ export default function ReferralPanel({ embedded = false }) {
   }
 
   const stats = data?.stats;
-  const referrals = data?.referrals || [];
+  const coupons = data?.coupons || [];
 
   const dirty =
     program &&
     (form.isActive !== Boolean(program.isActive) ||
-      Number(form.referrerRewardAmount) !== program.referrerRewardAmount ||
-      Number(form.referredRewardAmount) !== program.referredRewardAmount ||
+      Number(form.sharerRewardAmount) !== program.sharerRewardAmount ||
+      Number(form.redeemerRewardAmount) !== program.redeemerRewardAmount ||
       Number(form.minOrderValue) !== program.minOrderValue ||
       Number(form.attributionWindowDays) !== program.attributionWindowDays ||
       form.qualifiesOn !== program.qualifiesOn ||
@@ -230,7 +230,7 @@ export default function ReferralPanel({ embedded = false }) {
         <div>
           <h2 className="flex items-center gap-2 text-xl font-bold">
             <Gift className="h-5 w-5 text-orange-500" />
-            Referral Rewards
+            Coupon Rewards
           </h2>
 
           <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-muted-foreground sm:text-sm">
@@ -255,18 +255,18 @@ export default function ReferralPanel({ embedded = false }) {
             <div className="grid gap-3 md:grid-cols-2">
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:col-span-2">
                 <div>
-                  <Label htmlFor="referral-active" className="text-xs font-bold text-slate-800">
+                  <Label htmlFor="coupon-active" className="text-xs font-bold text-slate-800">
                     Program running <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700">{form.isActive ? "Active" : "Off"}</span>
                   </Label>
 
                   <p className="mt-0.5 max-w-xs text-[9px] leading-tight text-slate-500">
-                    Off means new referrals cannot be created. Rewards already
+                    Off means new coupons cannot be created. Rewards already
                     earned still pay out.
                   </p>
                 </div>
 
                 <input
-                  id="referral-active"
+                  id="coupon-active"
                   type="checkbox"
                   checked={form.isActive}
                   onChange={set("isActive")}
@@ -283,17 +283,17 @@ export default function ReferralPanel({ embedded = false }) {
               <div className="grid grid-cols-2 gap-3 md:grid-cols-2">
 
               <div>
-                <Label htmlFor="referrer-reward" className="text-[10px] font-bold text-slate-700">Referrer Reward</Label>
+                <Label htmlFor="sharer-reward" className="text-[10px] font-bold text-slate-700">Sharer Reward</Label>
 
-                <div className="relative mt-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span><Input id="referrer-reward" type="number" min="0" step="1" value={form.referrerRewardAmount} onChange={set("referrerRewardAmount")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-7 text-xs" /></div>
+                <div className="relative mt-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span><Input id="sharer-reward" type="number" min="0" step="1" value={form.sharerRewardAmount} onChange={set("sharerRewardAmount")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-7 text-xs" /></div>
 
                 <p className="mt-1 text-[9px] text-slate-400 sm:text-xs"><span className="sm:hidden">Credit for sharer</span><span className="hidden sm:inline">Wallet credit for the customer who shared their code.</span></p>
               </div>
 
               <div>
-                <Label htmlFor="referred-reward" className="text-[10px] font-bold text-slate-700">New Customer Reward</Label>
+                <Label htmlFor="redeemer-reward" className="text-[10px] font-bold text-slate-700">New Customer Reward</Label>
 
-                <div className="relative mt-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span><Input id="referred-reward" type="number" min="0" step="1" value={form.referredRewardAmount} onChange={set("referredRewardAmount")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-7 text-xs" /></div>
+                <div className="relative mt-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">₹</span><Input id="redeemer-reward" type="number" min="0" step="1" value={form.redeemerRewardAmount} onChange={set("redeemerRewardAmount")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pl-7 text-xs" /></div>
 
                 <p className="mt-1 text-[9px] text-slate-400 sm:text-xs"><span className="sm:hidden">Instant coupon / credit</span><span className="hidden sm:inline">Wallet credit for the customer who signed up with the code. Paid when the code is applied; cancelling the qualifying order reverses it.</span></p>
               </div>
@@ -309,7 +309,7 @@ export default function ReferralPanel({ embedded = false }) {
               </div>
 
               <div>
-                <Label htmlFor="window-days" className="text-[10px] font-bold text-slate-700">Referral window</Label>
+                <Label htmlFor="window-days" className="text-[10px] font-bold text-slate-700">Coupon window</Label>
 
                 <div className="relative mt-1"><Input id="window-days" type="number" min="0" step="1" value={form.attributionWindowDays} onChange={set("attributionWindowDays")} className="h-8 rounded-xl border-slate-200 bg-slate-50 pr-10 text-xs" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-slate-400">days</span></div>
 
@@ -368,7 +368,7 @@ export default function ReferralPanel({ embedded = false }) {
 
               {dirty && (
                 <p className="text-xs text-muted-foreground">
-                  Applies to new referrals only — existing referrals keep the
+                  Applies to new coupons only — existing coupons keep the
                   amounts they were created with.
                 </p>
               )}
@@ -383,7 +383,7 @@ export default function ReferralPanel({ embedded = false }) {
           {stats && (
             <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
               <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
-                <p className="text-[10px] font-medium text-slate-500 sm:text-xs">Total referrals</p>
+                <p className="text-[10px] font-medium text-slate-500 sm:text-xs">Total coupons</p>
                 <div className="mt-2 flex items-end justify-between gap-1"><p className="text-2xl font-bold leading-none text-slate-900">{stats.total}</p><span className="rounded bg-slate-50 px-1.5 py-0.5 text-[8px] text-slate-400">All time</span></div>
               </div>
 
@@ -405,12 +405,12 @@ export default function ReferralPanel({ embedded = false }) {
           )}
 
           {/* =====================================================
-              REFERRAL LIST
+              COUPON LIST
           ===================================================== */}
 
           <div>
             <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-              <h3 className="text-sm font-bold sm:text-base">Referrals</h3>
+              <h3 className="text-sm font-bold sm:text-base">Coupons</h3>
 
               <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
                 <div className="relative min-w-0">
@@ -451,41 +451,41 @@ export default function ReferralPanel({ embedded = false }) {
               </div>
             </div>
 
-            {referrals.length === 0 ? (
+            {coupons.length === 0 ? (
               <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                No referrals yet. Share your own code from the storefront, or
+                No coupons yet. Share your own code from the storefront, or
                 share the program in your store to get started.
               </p>
             ) : (
               <>
               <div className="space-y-2 sm:hidden">
-                {referrals.map((referral) => {
-                  const Icon = STATUS_ICONS[referral.status] || Clock3;
-                  const statusLabel = STATUS_LABELS[referral.status] || referral.status;
+                {coupons.map((coupon) => {
+                  const Icon = STATUS_ICONS[coupon.status] || Clock3;
+                  const statusLabel = STATUS_LABELS[coupon.status] || coupon.status;
 
                   return (
-                    <article key={referral.id} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
+                    <article key={coupon.id} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <ProfileCircle name={referral.referredName} phone={referral.referredPhone} className="h-7 w-7 text-[10px]" />
+                          <ProfileCircle name={coupon.redeemerName} phone={coupon.redeemerPhone} className="h-7 w-7 text-[10px]" />
                           <div className="min-w-0">
-                            <p className="truncate text-[11px] font-bold text-slate-800">{referral.referredName || "Unnamed"}</p>
-                            <p className="text-[9px] text-slate-500">{maskPhone(referral.referredPhone)}</p>
+                            <p className="truncate text-[11px] font-bold text-slate-800">{coupon.redeemerName || "Unnamed"}</p>
+                            <p className="text-[9px] text-slate-500">{maskPhone(coupon.redeemerPhone)}</p>
                           </div>
                         </div>
-                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[8px] font-semibold ${STATUS_STYLES[referral.status] || "bg-neutral-100 text-neutral-600"}`}>
+                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[8px] font-semibold ${STATUS_STYLES[coupon.status] || "bg-neutral-100 text-neutral-600"}`}>
                           <Icon className="h-2.5 w-2.5" /> {statusLabel}
                         </span>
                       </div>
 
                       <div className="mt-2 space-y-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[9px]">
-                        <div className="flex justify-between gap-2"><span className="text-slate-400">Referred by:</span><span className="truncate font-semibold text-slate-700">{referral.referrerName || "—"} <span className="font-normal text-slate-400">({maskPhone(referral.referrerPhone)})</span></span></div>
-                        <div className="flex justify-between gap-2"><span className="text-slate-400">Qualifying status:</span><span className="font-medium text-slate-700">{referral.qualifyingOrderId ? "Qualified" : referral.status === "expired" ? "Expired" : "Not yet"}</span></div>
-                        <div className="flex justify-between gap-2"><span className="text-slate-400">Bonus expires:</span><span className="font-medium text-slate-700">{referral.expiresAt ? formatDate(referral.expiresAt) : "—"}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Shared by:</span><span className="truncate font-semibold text-slate-700">{coupon.sharerName || "—"} <span className="font-normal text-slate-400">({maskPhone(coupon.sharerPhone)})</span></span></div>
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Qualifying status:</span><span className="font-medium text-slate-700">{coupon.qualifyingOrderId ? "Qualified" : coupon.status === "expired" ? "Expired" : "Not yet"}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Bonus expires:</span><span className="font-medium text-slate-700">{coupon.expiresAt ? formatDate(coupon.expiresAt) : "—"}</span></div>
                       </div>
 
                       <div className="mt-2 border-t border-slate-100 pt-2 text-[9px]">
-                        <span className="text-slate-500">Split: <b className="text-slate-700">Referrer {inr(referral.referrerRewardAmount)}</b> <span className="text-slate-300">·</span> <b className="text-slate-700">New {inr(referral.referredRewardAmount)}</b></span>
+                        <span className="text-slate-500">Split: <b className="text-slate-700">Sharer {inr(coupon.sharerRewardAmount)}</b> <span className="text-slate-300">·</span> <b className="text-slate-700">New {inr(coupon.redeemerRewardAmount)}</b></span>
                       </div>
                     </article>
                   );
@@ -496,8 +496,8 @@ export default function ReferralPanel({ embedded = false }) {
                 <table className="w-full text-sm">
                   <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Referred customer</th>
-                      <th className="px-3 py-2 font-medium">Referrer</th>
+                      <th className="px-3 py-2 font-medium">Redeemer customer</th>
+                      <th className="px-3 py-2 font-medium">Sharer</th>
                       <th className="px-3 py-2 font-medium">Status</th>
                       <th className="px-3 py-2 font-medium">Qualifying</th>
                       <th className="px-3 py-2 text-right font-medium">Rewards</th>
@@ -505,59 +505,59 @@ export default function ReferralPanel({ embedded = false }) {
                   </thead>
 
                   <tbody>
-                    {referrals.map((referral) => {
-                      const Icon = STATUS_ICONS[referral.status] || Clock3;
+                    {coupons.map((coupon) => {
+                      const Icon = STATUS_ICONS[coupon.status] || Clock3;
 
                       return (
-                        <tr key={referral.id} className="border-b last:border-0">
+                        <tr key={coupon.id} className="border-b last:border-0">
                           <td className="px-3 py-2.5">
                             <p className="font-medium">
-                              {referral.referredName || "Unnamed"}
+                              {coupon.redeemerName || "Unnamed"}
                             </p>
 
                             <p className="text-xs text-muted-foreground">
-                              {maskPhone(referral.referredPhone)}
+                              {maskPhone(coupon.redeemerPhone)}
                             </p>
                           </td>
 
                           <td className="px-3 py-2.5">
                             <p className="font-medium">
-                              {referral.referrerName || "—"}
+                              {coupon.sharerName || "—"}
                             </p>
 
                             <p className="text-xs text-muted-foreground">
-                              {maskPhone(referral.referrerPhone)}
+                              {maskPhone(coupon.sharerPhone)}
                             </p>
                           </td>
 
                           <td className="px-3 py-2.5">
                             <span
                               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                STATUS_STYLES[referral.status] ||
+                                STATUS_STYLES[coupon.status] ||
                                 "bg-neutral-100 text-neutral-600"
                               }`}
                             >
                               <Icon className="h-3 w-3" />
-                              {STATUS_LABELS[referral.status] || referral.status}
+                              {STATUS_LABELS[coupon.status] || coupon.status}
                             </span>
                           </td>
 
                           <td className="px-3 py-2.5 text-xs">
-                            {referral.qualifyingOrderId ? (
+                            {coupon.qualifyingOrderId ? (
                               <>
                                 <p className="font-medium capitalize">
-                                  {referral.qualifyingOrderType} ·{" "}
-                                  {inr(referral.qualifyingOrderTotal)}
+                                  {coupon.qualifyingOrderType} ·{" "}
+                                  {inr(coupon.qualifyingOrderTotal)}
                                 </p>
 
                                 <p className="text-muted-foreground">
-                                  {formatDate(referral.qualifiedAt)}
+                                  {formatDate(coupon.qualifiedAt)}
                                 </p>
                               </>
                             ) : (
                               <span className="text-muted-foreground">
-                                {referral.status === "expired"
-                                  ? `Expired ${formatDate(referral.expiresAt)}`
+                                {coupon.status === "expired"
+                                  ? `Expired ${formatDate(coupon.expiresAt)}`
                                   : "Not yet"}
                               </span>
                             )}
@@ -565,38 +565,38 @@ export default function ReferralPanel({ embedded = false }) {
 
                           <td className="px-3 py-2.5 text-right">
                             <p className="text-xs text-muted-foreground">
-                              Referrer {inr(referral.referrerRewardAmount)}
+                              Sharer {inr(coupon.sharerRewardAmount)}
                               {" · "}
-                              New {inr(referral.referredRewardAmount)}
+                              New {inr(coupon.redeemerRewardAmount)}
                             </p>
 
                             {/*
                              * The two sides settle at different moments, so
                              * they get separate lines rather than one "Paid"
-                             * derived from `status`. The referred customer's
+                             * derived from `status`. The redeemer customer's
                              * bonus is credited the moment the code binds —
                              * `status` is still "pending" then, so anything
-                             * reading the referral state off `status` alone
+                             * reading the coupon state off `status` alone
                              * reports money that has already moved as unpaid.
                              */}
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
-                              {referral.referredClawbackedAt
+                              {coupon.redeemerClawbackedAt
                                 ? "Bonus reversed"
-                                : referral.referredCreditedAt
-                                  ? `Bonus paid ${formatDate(referral.referredCreditedAt)}`
+                                : coupon.redeemerCreditedAt
+                                  ? `Bonus paid ${formatDate(coupon.redeemerCreditedAt)}`
                                   : "Bonus not credited"}
                             </p>
 
                             <p
                               className={`text-[11px] font-semibold ${
-                                referral.referrerCreditedAt
+                                coupon.sharerCreditedAt
                                   ? "text-green-600"
                                   : ""
                               }`}
                             >
-                              {referral.referrerCreditedAt
-                                ? `Referrer paid ${formatDate(referral.referrerCreditedAt)}`
-                                : referral.status === "expired"
+                              {coupon.sharerCreditedAt
+                                ? `Sharer paid ${formatDate(coupon.sharerCreditedAt)}`
+                                : coupon.status === "expired"
                                   ? "Window closed"
                                   : "Awaiting first order"}
                             </p>

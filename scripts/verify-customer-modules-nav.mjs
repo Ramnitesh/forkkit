@@ -1,6 +1,6 @@
 /**
  * Live check that every customer-facing feature (Wallet, Membership,
- * Referrals) becomes REACHABLE from the sidebar once activated, and stays
+ * Coupons) becomes REACHABLE from the sidebar once activated, and stays
  * locked out before that.
  *
  * The bug this guards: a paid, activated feature that a tenant cannot find.
@@ -50,11 +50,11 @@ const MODULES = [
     apiPath: null, // no list endpoint of its own; the page route is the check
   },
   {
-    label: "Referrals",
-    featureKey: "referrals",
-    permission: "referrals",
-    route: "/business/referrals",
-    apiPath: "/api/business/referrals",
+    label: "Coupons",
+    featureKey: "coupons",
+    permission: "coupons",
+    route: "/business/coupons",
+    apiPath: "/api/business/coupons",
   },
 ];
 

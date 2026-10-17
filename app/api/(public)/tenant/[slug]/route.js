@@ -29,7 +29,7 @@ export async function GET(request, { params }) {
 
   /*
    * Authoritative feature set for the storefront. The storefront renders
-   * sections (wallet, membership, referrals, resources, ...) from the
+   * sections (wallet, membership, coupons, resources, ...) from the
    * same entitlement list the dashboard uses, so a feature that is not
    * active can never leak a working entry point. Resolved from the
    * feature activations rather than the (possibly stale) cached mirror.

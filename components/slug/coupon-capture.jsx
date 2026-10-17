@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /**
- * Captures a `?ref=CODE` referral parameter into localStorage.
+ * Captures a `?ref=CODE` coupon parameter into localStorage.
  *
  * Mounted in the tenant layout so a shared link works wherever it lands — the
  * customer might browse the menu for a minute before logging in, and the code
@@ -12,13 +12,13 @@ import { useEffect } from "react";
  * tenant subdomain the pathname is just "/", so a regex match there finds
  * nothing and every shared link would be silently dropped.
  *
- * Storing unconditionally is safe — the Referrals tab only renders when the
+ * Storing unconditionally is safe — the Coupons tab only renders when the
  * store runs a program, and the server refuses to bind a code for a store that
  * does not.
  *
  * Renders nothing.
  */
-export default function ReferralCapture({ slug }) {
+export default function CouponCapture({ slug }) {
   useEffect(() => {
     if (!slug) return;
 
@@ -27,7 +27,7 @@ export default function ReferralCapture({ slug }) {
 
       if (!code) return;
 
-      /* Same normalisation as normalizeCodeInput in lib/referral-rules.js —
+      /* Same normalisation as normalizeCodeInput in lib/coupon-rules.js —
          the server re-normalises anyway, this just avoids storing junk. */
       const clean = code
         .trim()
@@ -37,7 +37,7 @@ export default function ReferralCapture({ slug }) {
 
       if (!clean) return;
 
-      localStorage.setItem(`indocia-referral-${slug}`, clean);
+      localStorage.setItem(`indocia-coupon-${slug}`, clean);
     } catch {
       /* private mode / storage disabled — the code is simply not captured */
     }

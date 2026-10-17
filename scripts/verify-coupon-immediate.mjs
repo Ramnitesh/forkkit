@@ -1,11 +1,11 @@
 /**
- * Live end-to-end check for the immediate referral bonus and its clawback.
+ * Live end-to-end check for the immediate coupon bonus and its clawback.
  *
  * What this pins down, and why it needs a real database:
  *
- *  - The referred customer's bonus lands at BIND time, not at order
+ *  - The redeemer customer's bonus lands at BIND time, not at order
  *    completion. That is the whole point of the change: it has to be
- *    spendable on the very order that earns the referrer their reward, which
+ *    spendable on the very order that earns the sharer their reward, which
  *    is placed before any completion hook has run.
  *
  *  - Cancelling an order reverses it. The debit is allowed to overdraw,
@@ -13,11 +13,11 @@
  *    elsewhere by then. Refusing the debit would leave the bonus in the
  *    wallet forever, which is the exact loss the clawback exists to prevent.
  *
- *  - A referral that already qualified keeps its bonus. Otherwise a customer
+ *  - A coupon that already qualified keeps its bonus. Otherwise a customer
  *    loses money they already earned over an unrelated cancellation.
  *
  *  - Credited → clawed back → qualified re-credits. Without it a customer
- *    who cancelled order A and then completed order B would lose a referral
+ *    who cancelled order A and then completed order B would lose a coupon
  *    that did in the end work.
  *
  *  - Both entry points (the customer's own signup and the tenant applying on
@@ -26,11 +26,11 @@
  *    stops reward farming.
  *
  * Runs against a real tenant, creating its own throwaway customers, orders
- * and referrals. Every row it creates is removed in the finally block and
- * the tenant's referral program plus feature activation are restored exactly
+ * and coupons. Every row it creates is removed in the finally block and
+ * the tenant's coupon program plus feature activation are restored exactly
  * as found.
  *
- * Usage: node --env-file=.env scripts/verify-referral-immediate.mjs
+ * Usage: node --env-file=.env scripts/verify-coupon-immediate.mjs
  */
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
@@ -50,7 +50,7 @@ function check(name, ok, detail = "") {
 
 const { default: pg } = await import("pg");
 const { signToken } = await import("../lib/auth.js");
-const { randomCodeBody } = await import("../lib/referral-rules.js");
+const { randomCodeBody } = await import("../lib/coupon-rules.js");
 
 const db = new pg.Pool({
   connectionString:
@@ -59,15 +59,15 @@ const db = new pg.Pool({
     process.env.PG_CONNECTION_STRING,
 });
 
-const REFERRER_REWARD = 137;
-const REFERRED_REWARD = 71;
+const SHARER_REWARD = 137;
+const REDEEMER_REWARD = 71;
 const ORDER_TOTAL = 999;
 
 let tenantId = null;
 let tenantSlug = null;
 const createdCustomerIds = [];
 const createdOrderIds = [];
-const createdReferralIds = [];
+const createdCouponIds = [];
 let originalProgram = null;
 let originalActivation = null;
 let originalTemplate = null;
@@ -100,7 +100,7 @@ const customerPhones = new Map();
  * The phone is read back off the created row rather than invented, because
  * checkout and booking resolve the customer from the body's phone as well as
  * from this token. Two different phones means the order links to a different
- * customer row than the wallet and the referral, and every later assertion
+ * customer row than the wallet and the coupon, and every later assertion
  * quietly inspects the wrong customer.
  */
 function customerTokenFor(customerId, name) {
@@ -156,7 +156,7 @@ async function ownerToken() {
   });
 }
 
-async function createCustomer(name, { referralCode = null, walletBalance = 0 } = {}) {
+async function createCustomer(name, { couponCode = null, walletBalance = 0 } = {}) {
   const id = `verify-imm-${Date.now().toString(36)}-${phoneSeq}`;
 
   phoneSeq += 1;
@@ -169,7 +169,7 @@ async function createCustomer(name, { referralCode = null, walletBalance = 0 } =
    * Checkout and booking resolve the customer from the phone in the request
    * body as well as from the JWT, so a test that invents its own second phone
    * silently links the ORDER to a different row than the one the wallet debit
-   * and the referral belong to. Everything downstream then looks at the wrong
+   * and the coupon belong to. Everything downstream then looks at the wrong
    * customer. Recorded here so callers use the phone that actually belongs to
    * the row they created.
    */
@@ -177,10 +177,10 @@ async function createCustomer(name, { referralCode = null, walletBalance = 0 } =
 
   await db.query(
     `
-      INSERT INTO customers (id, "tenantId", phone, name, "createdAt", "referralCode", "walletBalance")
+      INSERT INTO customers (id, "tenantId", phone, name, "createdAt", "couponCode", "walletBalance")
       VALUES ($1, $2, $3, $4, $5, $6, $7)
     `,
-    [id, tenantId, phone, name, new Date().toISOString(), referralCode, walletBalance],
+    [id, tenantId, phone, name, new Date().toISOString(), couponCode, walletBalance],
   );
 
   return id;
@@ -195,9 +195,9 @@ async function walletBalance(customerId) {
   return Number(rows[0]?.walletBalance || 0);
 }
 
-async function referralFor(customerId) {
+async function couponFor(customerId) {
   const { rows } = await db.query(
-    `SELECT * FROM customer_referrals WHERE "tenantId" = $1 AND "referredCustomerId" = $2 LIMIT 1`,
+    `SELECT * FROM customer_coupons WHERE "tenantId" = $1 AND "redeemerCustomerId" = $2 LIMIT 1`,
     [tenantId, customerId],
   );
 
@@ -244,7 +244,7 @@ async function makeOrder(customerId, { total = ORDER_TOTAL, mode = "delivery" } 
 try {
   /* ---------------------------------------------------------------
      SETUP — pick a tenant and grant the feature directly, exactly as
-     verify-referrals.mjs does. A paid feature request needs a platform
+     verify-coupons.mjs does. A paid feature request needs a platform
      admin, which a verification run should not require.
      --------------------------------------------------------------- */
 
@@ -270,7 +270,7 @@ try {
   const token = await ownerToken();
 
   const { rows: priorActivation } = await db.query(
-    `SELECT * FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'referrals'`,
+    `SELECT * FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'coupons'`,
     [tenantId],
   );
 
@@ -279,30 +279,30 @@ try {
   await db.query(
     `
       INSERT INTO feature_activations (id, "tenantId", "featureKey", status, source, "startedAt", "createdAt", "updatedAt")
-      VALUES ($1, $2, 'referrals', 'active', 'admin', $3, $3, $3)
+      VALUES ($1, $2, 'coupons', 'active', 'admin', $3, $3, $3)
       ON CONFLICT DO NOTHING
     `,
     [`verify-imm-feat-${Date.now()}`, tenantId, new Date().toISOString()],
   );
 
   await db.query(
-    `UPDATE feature_activations SET status = 'active' WHERE "tenantId" = $1 AND "featureKey" = 'referrals'`,
+    `UPDATE feature_activations SET status = 'active' WHERE "tenantId" = $1 AND "featureKey" = 'coupons'`,
     [tenantId],
   );
 
   const { rows: priorProgram } = await db.query(
-    `SELECT * FROM referral_programs WHERE "tenantId" = $1`,
+    `SELECT * FROM coupon_programs WHERE "tenantId" = $1`,
     [tenantId],
   );
 
   originalProgram = priorProgram[0] || null;
 
-  const saveRes = await api(token, "/api/business/referrals/program", {
+  const saveRes = await api(token, "/api/business/coupons/program", {
     method: "PUT",
     body: JSON.stringify({
       isActive: true,
-      referrerRewardAmount: REFERRER_REWARD,
-      referredRewardAmount: REFERRED_REWARD,
+      sharerRewardAmount: SHARER_REWARD,
+      redeemerRewardAmount: REDEEMER_REWARD,
       minOrderValue: 100,
       attributionWindowDays: 30,
       qualifiesOn: "both",
@@ -311,8 +311,8 @@ try {
   });
 
   check(
-    "the tenant's referral program is configured for this run",
-    saveRes.status === 200 && saveRes.body.program?.referredRewardAmount === REFERRED_REWARD,
+    "the tenant's coupon program is configured for this run",
+    saveRes.status === 200 && saveRes.body.program?.redeemerRewardAmount === REDEEMER_REWARD,
     JSON.stringify(saveRes.body?.program),
   );
 
@@ -320,55 +320,55 @@ try {
      1. THE IMMEDIATE CREDIT — via the tenant's apply endpoint
      =============================================================== */
 
-  const referrerA = await createCustomer("Imm Referrer A");
+  const sharerA = await createCustomer("Imm Sharer A");
   const codeA = randomCodeBody();
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [referrerA, codeA]);
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [sharerA, codeA]);
 
-  const referredA = await createCustomer("Imm Referred A");
+  const redeemerA = await createCustomer("Imm Redeemer A");
 
-  const applyRes = await api(token, "/api/business/referrals/apply", {
+  const applyRes = await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: referredA, code: codeA }),
+    body: JSON.stringify({ customerId: redeemerA, code: codeA }),
   });
 
   check(
-    "POST /api/business/referrals/apply binds the code",
+    "POST /api/business/coupons/apply binds the code",
     applyRes.status === 200 && applyRes.body.ok === true,
     `status ${applyRes.status} ${JSON.stringify(applyRes.body).slice(0, 200)}`,
   );
 
   check(
     "the apply endpoint reports the bonus it credited",
-    Number(applyRes.body.bonus?.amount) === REFERRED_REWARD &&
+    Number(applyRes.body.bonus?.amount) === REDEEMER_REWARD &&
       applyRes.body.bonus?.credited === true,
     JSON.stringify(applyRes.body.bonus),
   );
 
   check(
-    "the referred customer's wallet is credited the moment the code binds",
-    (await walletBalance(referredA)) === REFERRED_REWARD,
-    `expected ${REFERRED_REWARD}, got ${await walletBalance(referredA)}`,
+    "the redeemer customer's wallet is credited the moment the code binds",
+    (await walletBalance(redeemerA)) === REDEEMER_REWARD,
+    `expected ${REDEEMER_REWARD}, got ${await walletBalance(redeemerA)}`,
   );
 
   check(
-    "the referrer is NOT paid at bind time — that waits on a completed order",
-    (await walletBalance(referrerA)) === 0,
-    `got ${await walletBalance(referrerA)}`,
+    "the sharer is NOT paid at bind time — that waits on a completed order",
+    (await walletBalance(sharerA)) === 0,
+    `got ${await walletBalance(sharerA)}`,
   );
 
-  const rowA = await referralFor(referredA);
+  const rowA = await couponFor(redeemerA);
 
   check(
-    "referredCreditedAt is stamped while status is still 'pending'",
-    Boolean(rowA?.referredCreditedAt) && rowA?.status === "pending",
-    `status ${rowA?.status}, credited ${rowA?.referredCreditedAt}`,
+    "redeemerCreditedAt is stamped while status is still 'pending'",
+    Boolean(rowA?.redeemerCreditedAt) && rowA?.status === "pending",
+    `status ${rowA?.status}, credited ${rowA?.redeemerCreditedAt}`,
   );
 
   check(
-    "referrerCreditedAt is still null after bind",
-    rowA?.referrerCreditedAt === null || rowA?.referrerCreditedAt === undefined,
-    `got ${rowA?.referrerCreditedAt}`,
+    "sharerCreditedAt is still null after bind",
+    rowA?.sharerCreditedAt === null || rowA?.sharerCreditedAt === undefined,
+    `got ${rowA?.sharerCreditedAt}`,
   );
 
   check(
@@ -377,16 +377,16 @@ try {
     `boundBy ${rowA?.boundBy}, user ${rowA?.boundByUserId}`,
   );
 
-  if (rowA) createdReferralIds.push(rowA.id);
+  if (rowA) createdCouponIds.push(rowA.id);
 
   /* The bonus has to be genuinely spendable, not just visible. */
-  const bonusLedger = await ledgerFor(referredA, "Referral bonus");
+  const bonusLedger = await ledgerFor(redeemerA, "Coupon bonus");
 
   check(
     "the bonus is written to the ledger with its own reason",
     bonusLedger.length === 1 &&
       bonusLedger[0].type === "credit" &&
-      Number(bonusLedger[0].amount) === REFERRED_REWARD,
+      Number(bonusLedger[0].amount) === REDEEMER_REWARD,
     JSON.stringify(bonusLedger),
   );
 
@@ -397,20 +397,20 @@ try {
       UPDATE customers SET "walletBalance" = "walletBalance" - $2
       WHERE id = $1 AND "tenantId" = $3 AND "walletBalance" >= $2
     `,
-    [referredA, REFERRED_REWARD, tenantId],
+    [redeemerA, REDEEMER_REWARD, tenantId],
   );
 
   check(
     "the immediate bonus is spendable through the normal wallet guard",
-    (await walletBalance(referredA)) === 0,
-    `got ${await walletBalance(referredA)} after spending`,
+    (await walletBalance(redeemerA)) === 0,
+    `got ${await walletBalance(redeemerA)} after spending`,
   );
 
   /* ===============================================================
      2. CLAWBACK ON CANCELLATION
      =============================================================== */
 
-  const cancelOrder = await makeOrder(referredA);
+  const cancelOrder = await makeOrder(redeemerA);
 
   const cancelRes = await api(token, `/api/business/orders/${cancelOrder}`, {
     method: "PATCH",
@@ -427,34 +427,34 @@ try {
      debit guard would fail and leave the bonus spent for free. */
   check(
     "the clawback overdraws when the bonus was already spent",
-    (await walletBalance(referredA)) === -REFERRED_REWARD,
-    `expected ${-REFERRED_REWARD}, got ${await walletBalance(referredA)}`,
+    (await walletBalance(redeemerA)) === -REDEEMER_REWARD,
+    `expected ${-REDEEMER_REWARD}, got ${await walletBalance(redeemerA)}`,
   );
 
-  const clawedA = await referralFor(referredA);
+  const clawedA = await couponFor(redeemerA);
 
-  /* The clawback clears referredCreditedAt so the row describes the bonus's
-     current state; referredClawbackedAt is kept forever as the idempotency
+  /* The clawback clears redeemerCreditedAt so the row describes the bonus's
+     current state; redeemerClawbackedAt is kept forever as the idempotency
      key, and the ledger keeps the history. */
   check(
-    "referredClawbackedAt is stamped by the clawback",
-    Boolean(clawedA?.referredClawbackedAt),
-    `got ${clawedA?.referredClawbackedAt}`,
+    "redeemerClawbackedAt is stamped by the clawback",
+    Boolean(clawedA?.redeemerClawbackedAt),
+    `got ${clawedA?.redeemerClawbackedAt}`,
   );
 
   check(
-    "referredCreditedAt is cleared so the bonus reads as no longer held",
-    !clawedA?.referredCreditedAt,
-    `got ${clawedA?.referredCreditedAt}`,
+    "redeemerCreditedAt is cleared so the bonus reads as no longer held",
+    !clawedA?.redeemerCreditedAt,
+    `got ${clawedA?.redeemerCreditedAt}`,
   );
 
-  const clawbackLedger = await ledgerFor(referredA, "Referral bonus reversed");
+  const clawbackLedger = await ledgerFor(redeemerA, "Coupon bonus reversed");
 
   check(
     "the reversal is its own ledger line",
     clawbackLedger.length === 1 &&
       clawbackLedger[0].type === "debit" &&
-      Number(clawbackLedger[0].amount) === REFERRED_REWARD,
+      Number(clawbackLedger[0].amount) === REDEEMER_REWARD,
     JSON.stringify(clawbackLedger),
   );
 
@@ -466,7 +466,7 @@ try {
       WHERE id = $1 AND "tenantId" = $2 AND "walletBalance" >= 1
       RETURNING id
     `,
-    [referredA, tenantId],
+    [redeemerA, tenantId],
   );
 
   check(
@@ -483,16 +483,16 @@ try {
 
   check(
     "re-cancelling does NOT reverse the bonus twice",
-    (await ledgerFor(referredA, "Referral bonus reversed")).length === 1 &&
-      (await walletBalance(referredA)) === -REFERRED_REWARD,
-    `balance ${await walletBalance(referredA)}`,
+    (await ledgerFor(redeemerA, "Coupon bonus reversed")).length === 1 &&
+      (await walletBalance(redeemerA)) === -REDEEMER_REWARD,
+    `balance ${await walletBalance(redeemerA)}`,
   );
 
   /* ===============================================================
      3. RE-CREDIT ON QUALIFICATION AFTER A CLAWBACK
      =============================================================== */
 
-  const qualifyOrder = await makeOrder(referredA);
+  const qualifyOrder = await makeOrder(redeemerA);
 
   const qualifyRes = await api(token, `/api/business/orders/${qualifyOrder}`, {
     method: "PATCH",
@@ -507,20 +507,20 @@ try {
 
   check(
     "the clawed-back bonus is restored on qualification",
-    (await walletBalance(referredA)) === 0,
-    `expected 0 — the restored bonus is exactly what clears the arrears — got ${await walletBalance(referredA)}`,
+    (await walletBalance(redeemerA)) === 0,
+    `expected 0 — the restored bonus is exactly what clears the arrears — got ${await walletBalance(redeemerA)}`,
   );
 
   check(
-    "the referrer is paid once the referral qualifies",
-    (await walletBalance(referrerA)) === REFERRER_REWARD,
-    `expected ${REFERRER_REWARD}, got ${await walletBalance(referrerA)}`,
+    "the sharer is paid once the coupon qualifies",
+    (await walletBalance(sharerA)) === SHARER_REWARD,
+    `expected ${SHARER_REWARD}, got ${await walletBalance(sharerA)}`,
   );
 
-  const qualifiedA = await referralFor(referredA);
+  const qualifiedA = await couponFor(redeemerA);
 
   check(
-    "the referral reaches credited",
+    "the coupon reaches credited",
     qualifiedA?.status === "credited",
     `status ${qualifiedA?.status}`,
   );
@@ -532,24 +532,24 @@ try {
   );
 
   check(
-    "the restoration is a fresh 'Referral bonus' credit, not a second reversal",
-    (await ledgerFor(referredA, "Referral bonus")).length === 2,
-    `got ${(await ledgerFor(referredA, "Referral bonus")).length} bonus credits`,
+    "the restoration is a fresh 'Coupon bonus' credit, not a second reversal",
+    (await ledgerFor(redeemerA, "Coupon bonus")).length === 2,
+    `got ${(await ledgerFor(redeemerA, "Coupon bonus")).length} bonus credits`,
   );
 
   /* ===============================================================
-     4. A QUALIFIED REFERRAL KEEPS ITS BONUS
+     4. A QUALIFIED COUPON KEEPS ITS BONUS
 
-     A customer who watched a referral pay out, then cancelled an unrelated
+     A customer who watched a coupon pay out, then cancelled an unrelated
      order, must not lose money they already earned. This is the case a
      narrow "was the cancelled order the qualifying one?" rule would get
      wrong in the other direction — and the reason the rule keys on
      qualification rather than on the order identity.
      =============================================================== */
 
-  const laterOrder = await makeOrder(referredA, { total: 400 });
+  const laterOrder = await makeOrder(redeemerA, { total: 400 });
 
-  const balanceBeforeLaterCancel = await walletBalance(referredA);
+  const balanceBeforeLaterCancel = await walletBalance(redeemerA);
 
   await api(token, `/api/business/orders/${laterOrder}`, {
     method: "PATCH",
@@ -562,27 +562,27 @@ try {
      asserting an accident of the arithmetic. */
   check(
     "cancelling a later unrelated order does NOT claw back an earned bonus",
-    (await walletBalance(referredA)) === balanceBeforeLaterCancel,
-    `expected ${balanceBeforeLaterCancel}, got ${await walletBalance(referredA)}`,
+    (await walletBalance(redeemerA)) === balanceBeforeLaterCancel,
+    `expected ${balanceBeforeLaterCancel}, got ${await walletBalance(redeemerA)}`,
   );
 
   check(
-    "no extra reversal is written after the referral qualified",
-    (await ledgerFor(referredA, "Referral bonus reversed")).length === 1,
-    `got ${(await ledgerFor(referredA, "Referral bonus reversed")).length}`,
+    "no extra reversal is written after the coupon qualified",
+    (await ledgerFor(redeemerA, "Coupon bonus reversed")).length === 1,
+    `got ${(await ledgerFor(redeemerA, "Coupon bonus reversed")).length}`,
   );
 
   /* ===============================================================
      5. BOTH ENTRY PATHS REACH THE SAME GUARDS
 
-     The tenant's apply endpoint calls the same bindReferral the customer's
+     The tenant's apply endpoint calls the same bindCoupon the customer's
      own signup does. If it had its own copy of the rules, the guards would
      drift and one path would become the way round the fraud checks.
      =============================================================== */
 
-  const duplicate = await api(token, "/api/business/referrals/apply", {
+  const duplicate = await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: referredA, code: codeA }),
+    body: JSON.stringify({ customerId: redeemerA, code: codeA }),
   });
 
   check(
@@ -593,29 +593,29 @@ try {
 
   check(
     "the refusal explains itself rather than returning a generic failure",
-    /already has a referral/i.test(duplicate.body?.error || ""),
+    /already has a coupon/i.test(duplicate.body?.error || ""),
     duplicate.body?.error,
   );
 
-  const referrerB = await createCustomer("Imm Referrer B");
+  const sharerB = await createCustomer("Imm Sharer B");
   const codeB = randomCodeBody();
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [referrerB, codeB]);
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [sharerB, codeB]);
 
-  const selfReferral = await api(token, "/api/business/referrals/apply", {
+  const selfCoupon = await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: referrerB, code: codeB }),
+    body: JSON.stringify({ customerId: sharerB, code: codeB }),
   });
 
   check(
     "a customer cannot claim their own code",
-    selfReferral.status === 400,
-    `status ${selfReferral.status} ${selfReferral.body?.error}`,
+    selfCoupon.status === 400,
+    `status ${selfCoupon.status} ${selfCoupon.body?.error}`,
   );
 
   const stranger = await createCustomer("Imm Stranger");
 
-  const bogusCode = await api(token, "/api/business/referrals/apply", {
+  const bogusCode = await api(token, "/api/business/coupons/apply", {
     method: "POST",
     body: JSON.stringify({ customerId: stranger, code: "ZZZZZZ" }),
   });
@@ -626,7 +626,7 @@ try {
     `status ${bogusCode.status}`,
   );
 
-  const emptyCode = await api(token, "/api/business/referrals/apply", {
+  const emptyCode = await api(token, "/api/business/coupons/apply", {
     method: "POST",
     body: JSON.stringify({ customerId: stranger, code: "   " }),
   });
@@ -637,7 +637,7 @@ try {
     `status ${emptyCode.status}`,
   );
 
-  const missingCustomer = await api(token, "/api/business/referrals/apply", {
+  const missingCustomer = await api(token, "/api/business/coupons/apply", {
     method: "POST",
     body: JSON.stringify({ customerId: "no-such-customer", code: codeA }),
   });
@@ -660,7 +660,7 @@ try {
 
     const foreignCustomer = await createCustomerIn(otherTenantId, "Foreign Customer");
 
-    const crossRes = await api(token, "/api/business/referrals/apply", {
+    const crossRes = await api(token, "/api/business/coupons/apply", {
       method: "POST",
       body: JSON.stringify({ customerId: foreignCustomer, code: codeA }),
     });
@@ -674,7 +674,7 @@ try {
     check("another tenant's customer cannot be reached with this tenant's code", true);
   }
 
-  const unauth = await fetch(`${BASE_URL}/api/business/referrals/apply`, {
+  const unauth = await fetch(`${BASE_URL}/api/business/coupons/apply`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ customerId: stranger, code: codeA }),
@@ -688,27 +688,27 @@ try {
 
   /* A valid code on a fresh account must still work after all those
      refusals — proving they were refusals and not a broken path. */
-  const referrerC = await createCustomer("Imm Referrer C");
+  const sharerC = await createCustomer("Imm Sharer C");
   const codeC = randomCodeBody();
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [referrerC, codeC]);
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [sharerC, codeC]);
 
-  const referredC = await createCustomer("Imm Referred C");
+  const redeemerC = await createCustomer("Imm Redeemer C");
 
-  const okRes = await api(token, "/api/business/referrals/apply", {
+  const okRes = await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: referredC, code: codeC }),
+    body: JSON.stringify({ customerId: redeemerC, code: codeC }),
   });
 
   check(
     "a valid code still binds after the refusals above",
-    okRes.status === 200 && (await walletBalance(referredC)) === REFERRED_REWARD,
-    `status ${okRes.status}, balance ${await walletBalance(referredC)}`,
+    okRes.status === 200 && (await walletBalance(redeemerC)) === REDEEMER_REWARD,
+    `status ${okRes.status}, balance ${await walletBalance(redeemerC)}`,
   );
 
-  const rowC = await referralFor(referredC);
+  const rowC = await couponFor(redeemerC);
 
-  if (rowC) createdReferralIds.push(rowC.id);
+  if (rowC) createdCouponIds.push(rowC.id);
 
   /* ===============================================================
      6. THE STOREFRONT CAN SEE ITS OWN BONUS
@@ -718,34 +718,34 @@ try {
      the UI explaining it.
      =============================================================== */
 
-  const customerToken = customerTokenFor(referredC, "Imm Referred C");
+  const customerToken = customerTokenFor(redeemerC, "Imm Redeemer C");
 
-  const summaryRes = await api(customerToken, "/api/customer/referrals");
+  const summaryRes = await api(customerToken, "/api/customer/coupons");
 
   check(
-    "the customer referral summary is readable by the referred customer",
+    "the customer coupon summary is readable by the redeemer customer",
     summaryRes.status === 200,
     `status ${summaryRes.status} ${JSON.stringify(summaryRes.body).slice(0, 160)}`,
   );
 
   check(
-    "the summary reports who referred them",
-    summaryRes.body?.referredBy?.id === rowC?.id,
-    JSON.stringify(summaryRes.body?.referredBy),
+    "the summary reports who redeemer them",
+    summaryRes.body?.sharedBy?.id === rowC?.id,
+    JSON.stringify(summaryRes.body?.sharedBy),
   );
 
   check(
     "the summary exposes only a first name, not the full record",
-    Boolean(summaryRes.body?.referredBy?.firstName) &&
-      !/ /.test(String(summaryRes.body?.referredBy?.firstName || "")),
-    `firstName ${summaryRes.body?.referredBy?.firstName}`,
+    Boolean(summaryRes.body?.sharedBy?.firstName) &&
+      !/ /.test(String(summaryRes.body?.sharedBy?.firstName || "")),
+    `firstName ${summaryRes.body?.sharedBy?.firstName}`,
   );
 
   check(
     "the summary reports the bonus as held",
-    summaryRes.body?.referredBy?.bonusHeld === true &&
-      Number(summaryRes.body?.referredBy?.rewardAmount) === REFERRED_REWARD,
-    JSON.stringify(summaryRes.body?.referredBy),
+    summaryRes.body?.sharedBy?.bonusHeld === true &&
+      Number(summaryRes.body?.sharedBy?.rewardAmount) === REDEEMER_REWARD,
+    JSON.stringify(summaryRes.body?.sharedBy),
   );
 
   /*
@@ -756,77 +756,77 @@ try {
    */
   check(
     "an untouched bonus is reported as fully available",
-    Number(summaryRes.body?.referredBy?.bonusAvailable) === REFERRED_REWARD &&
-      Number(summaryRes.body?.referredBy?.bonusApplied) === 0,
-    JSON.stringify(summaryRes.body?.referredBy),
+    Number(summaryRes.body?.sharedBy?.bonusAvailable) === REDEEMER_REWARD &&
+      Number(summaryRes.body?.sharedBy?.bonusApplied) === 0,
+    JSON.stringify(summaryRes.body?.sharedBy),
   );
 
   check(
-    "the summary reports the referrer as not yet paid",
-    summaryRes.body?.referredBy?.referrerCredited === false,
-    JSON.stringify(summaryRes.body?.referredBy),
+    "the summary reports the sharer as not yet paid",
+    summaryRes.body?.sharedBy?.sharerCredited === false,
+    JSON.stringify(summaryRes.body?.sharedBy),
   );
 
   /* The business customer dialog gets the same facts, plus provenance. */
-  const detailRes = await api(token, `/api/business/customers/${referredC}`);
+  const detailRes = await api(token, `/api/business/customers/${redeemerC}`);
 
   check(
-    "the business customer detail exposes the referral state",
+    "the business customer detail exposes the coupon state",
     detailRes.status === 200 &&
-      detailRes.body?.referredBy?.id === rowC?.id &&
-      detailRes.body?.referredBy?.boundBy === "staff",
-    `status ${detailRes.status} ${JSON.stringify(detailRes.body?.referredBy)}`,
+      detailRes.body?.sharedBy?.id === rowC?.id &&
+      detailRes.body?.sharedBy?.boundBy === "staff",
+    `status ${detailRes.status} ${JSON.stringify(detailRes.body?.sharedBy)}`,
   );
 
   check(
     "the customer detail reports what that customer has earned by referring",
-    Number(detailRes.body?.referralEarned) === 0,
-    `got ${detailRes.body?.referralEarned}`,
+    Number(detailRes.body?.couponEarned) === 0,
+    `got ${detailRes.body?.couponEarned}`,
   );
 
   /* The decision function itself is pinned without a server in
-     scripts/check-referrals.mjs. This run only proves the plumbing that
+     scripts/check-coupons.mjs. This run only proves the plumbing that
      calls it. */
 
   /* ===============================================================
      7. THE BONUS IS SPENT ON THE ORDER, WITHOUT BEING ASKED FOR
 
      Crediting the wallet is only half of it. If the bonus then sits there
-     the referred customer never gets it, because nothing in the storefront
+     the redeemer customer never gets it, because nothing in the storefront
      tells them a wallet control exists — so checkout and booking apply the
      held bonus themselves.
      =============================================================== */
 
   /*
-   * A referral whose bonus is held. The referrer is irrelevant from here on.
+   * A coupon whose bonus is held. The sharer is irrelevant from here on.
    */
-  const payReferrer = await createCustomer("Imm Pay Referrer");
+  const paySharer = await createCustomer("Imm Pay Sharer");
   const payCode = randomCodeBody();
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [
-    payReferrer,
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [
+    paySharer,
     payCode,
   ]);
 
-  const payReferred = await createCustomer("Imm Pay Referred");
+  const payRedeemer = await createCustomer("Imm Pay Redeemer");
 
-  const paymentPhone = customerPhones.get(payReferred);
+  const paymentPhone = customerPhones.get(payRedeemer);
 
-  await api(token, "/api/business/referrals/apply", {
+  await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: payReferred, code: payCode }),
+    body: JSON.stringify({ customerId: payRedeemer, code: payCode }),
   });
 
-  const payRow = await referralFor(payReferred);
+  const payRow = await couponFor(payRedeemer);
 
   check(
     "the auto-apply fixture starts with a held bonus",
-    Boolean(payRow?.referredCreditedAt) &&
-      (await walletBalance(payReferred)) === REFERRED_REWARD,
-    `credited ${payRow?.referredCreditedAt}, balance ${await walletBalance(payReferred)}`,
+    Boolean(payRow?.redeemerCreditedAt) &&
+      (await walletBalance(payRedeemer)) === REDEEMER_REWARD,
+    `credited ${payRow?.redeemerCreditedAt}, balance ${await walletBalance(payRedeemer)}`,
   );
 
-  const payToken = customerTokenFor(payReferred, "Imm Pay Referred");
+  const payToken = customerTokenFor(payRedeemer, "Imm Pay Redeemer");
 
   /* ---- 7a. checkout spends the bonus with no walletApplied in the body ---- */
 
@@ -839,7 +839,7 @@ try {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm Pay Referred", phone: paymentPhone },
+      customer: { name: "Imm Pay Redeemer", phone: paymentPhone },
       mode: "pickup",
       items: [{ productId: "any", qty: 1, unitPrice: 500 }],
     }),
@@ -856,27 +856,27 @@ try {
   }
 
   check(
-    "checkout applies the referral bonus the customer never asked for",
-    Number(autoOrder.body?.walletApplied) === REFERRED_REWARD,
-    `walletApplied ${autoOrder.body?.walletApplied}, bonus ${autoOrder.body?.referralBonusApplied}`,
+    "checkout applies the coupon bonus the customer never asked for",
+    Number(autoOrder.body?.walletApplied) === REDEEMER_REWARD,
+    `walletApplied ${autoOrder.body?.walletApplied}, bonus ${autoOrder.body?.couponBonusApplied}`,
   );
 
   check(
     "checkout reports the bonus separately from the wallet debit",
-    Number(autoOrder.body?.referralBonusApplied) === REFERRED_REWARD,
-    `referralBonusApplied ${autoOrder.body?.referralBonusApplied}`,
+    Number(autoOrder.body?.couponBonusApplied) === REDEEMER_REWARD,
+    `couponBonusApplied ${autoOrder.body?.couponBonusApplied}`,
   );
 
   check(
     "the order still charges the remainder, not zero",
-    Number(autoOrder.body?.amountDue) === 500 - REFERRED_REWARD,
+    Number(autoOrder.body?.amountDue) === 500 - REDEEMER_REWARD,
     `amountDue ${autoOrder.body?.amountDue}`,
   );
 
   check(
     "the wallet is debited to exactly zero by the bonus",
-    (await walletBalance(payReferred)) === 0,
-    `got ${await walletBalance(payReferred)}`,
+    (await walletBalance(payRedeemer)) === 0,
+    `got ${await walletBalance(payRedeemer)}`,
   );
 
   const autoOrderRow = await db.query(
@@ -886,14 +886,14 @@ try {
 
   check(
     "the bonus lands on the order row, not just in the wallet",
-    Number(autoOrderRow.rows[0]?.walletApplied) === REFERRED_REWARD,
+    Number(autoOrderRow.rows[0]?.walletApplied) === REDEEMER_REWARD,
     `orders.walletApplied ${autoOrderRow.rows[0]?.walletApplied}`,
   );
 
   /* The tenant reads this in WhatsApp, so it has to name the bonus. */
   check(
-    "the tenant notification names the referral bonus",
-    String(autoOrder.body?.message || "").includes("Referral bonus applied"),
+    "the tenant notification names the coupon bonus",
+    String(autoOrder.body?.message || "").includes("Coupon bonus applied"),
     String(autoOrder.body?.message || "").slice(0, 200),
   );
 
@@ -903,8 +903,8 @@ try {
 
   check(
     "the wallet endpoint reports a null bonus once it is spent",
-    walletRes.status === 200 && walletRes.body?.wallet?.referralBonus === null,
-    `status ${walletRes.status} ${JSON.stringify(walletRes.body?.wallet?.referralBonus)}`,
+    walletRes.status === 200 && walletRes.body?.wallet?.couponBonus === null,
+    `status ${walletRes.status} ${JSON.stringify(walletRes.body?.wallet?.couponBonus)}`,
   );
 
   /*
@@ -913,45 +913,45 @@ try {
    * reading that flag for the wallet figure is what produced "₹200 is in your
    * wallet" on an empty one.
    */
-  const spentSummary = await api(payToken, "/api/customer/referrals");
+  const spentSummary = await api(payToken, "/api/customer/coupons");
 
   check(
     "a spent bonus reads as held-but-nothing-left, not as reversed",
     spentSummary.status === 200 &&
-      spentSummary.body?.referredBy?.bonusHeld === true &&
-      Number(spentSummary.body?.referredBy?.bonusAvailable) === 0 &&
-      Number(spentSummary.body?.referredBy?.bonusApplied) === REFERRED_REWARD &&
-      spentSummary.body?.referredBy?.bonusClawbackedAt === null,
-    JSON.stringify(spentSummary.body?.referredBy),
+      spentSummary.body?.sharedBy?.bonusHeld === true &&
+      Number(spentSummary.body?.sharedBy?.bonusAvailable) === 0 &&
+      Number(spentSummary.body?.sharedBy?.bonusApplied) === REDEEMER_REWARD &&
+      spentSummary.body?.sharedBy?.bonusClawbackedAt === null,
+    JSON.stringify(spentSummary.body?.sharedBy),
   );
 
   /* ---- 7b-bis. a partially spent bonus offers only the remainder ---- */
 
-  const partialReferred = await createCustomer("Imm Partial Referred");
-  const partialPhone = customerPhones.get(partialReferred);
+  const partialRedeemer = await createCustomer("Imm Partial Redeemer");
+  const partialPhone = customerPhones.get(partialRedeemer);
   const partialCode = randomCodeBody();
-  const partialReferrer = await createCustomer("Imm Partial Referrer");
+  const partialSharer = await createCustomer("Imm Partial Sharer");
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [
-    partialReferrer,
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [
+    partialSharer,
     partialCode,
   ]);
 
-  await api(token, "/api/business/referrals/apply", {
+  await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: partialReferred, code: partialCode }),
+    body: JSON.stringify({ customerId: partialRedeemer, code: partialCode }),
   });
 
-  const partialToken = customerTokenFor(partialReferred, "Imm Partial Referred");
+  const partialToken = customerTokenFor(partialRedeemer, "Imm Partial Redeemer");
 
   /* An order for half the bonus leaves half of it available. */
   const partialOrder = await api(partialToken, "/api/checkout", {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm Partial Referred", phone: partialPhone },
+      customer: { name: "Imm Partial Redeemer", phone: partialPhone },
       mode: "pickup",
-      items: [{ productId: "any", qty: 1, unitPrice: REFERRED_REWARD / 2 }],
+      items: [{ productId: "any", qty: 1, unitPrice: REDEEMER_REWARD / 2 }],
     }),
   });
 
@@ -964,9 +964,9 @@ try {
   check(
     "a half-spent bonus offers exactly the remainder",
     partialOrder.status === 200 &&
-      Number(partialAfter.body?.wallet?.referralBonus?.amount) ===
-        REFERRED_REWARD / 2,
-    `walletApplied ${partialOrder.body?.walletApplied}, offer ${JSON.stringify(partialAfter.body?.wallet?.referralBonus)}`,
+      Number(partialAfter.body?.wallet?.couponBonus?.amount) ===
+        REDEEMER_REWARD / 2,
+    `walletApplied ${partialOrder.body?.walletApplied}, offer ${JSON.stringify(partialAfter.body?.wallet?.couponBonus)}`,
   );
 
   /* And the next order takes that remainder and no more. */
@@ -974,9 +974,9 @@ try {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm Partial Referred", phone: partialPhone },
+      customer: { name: "Imm Partial Redeemer", phone: partialPhone },
       mode: "pickup",
-      items: [{ productId: "any", qty: 1, unitPrice: REFERRED_REWARD }],
+      items: [{ productId: "any", qty: 1, unitPrice: REDEEMER_REWARD }],
     }),
   });
 
@@ -987,14 +987,14 @@ try {
   check(
     "the following order takes the remainder and stops",
     partialSecond.status === 200 &&
-      Number(partialSecond.body?.referralBonusApplied) === REFERRED_REWARD / 2,
-    `referralBonusApplied ${partialSecond.body?.referralBonusApplied}`,
+      Number(partialSecond.body?.couponBonusApplied) === REDEEMER_REWARD / 2,
+    `couponBonusApplied ${partialSecond.body?.couponBonusApplied}`,
   );
 
   check(
     "the wallet is empty once the bonus is fully drawn",
-    (await walletBalance(partialReferred)) === 0,
-    `got ${await walletBalance(partialReferred)}`,
+    (await walletBalance(partialRedeemer)) === 0,
+    `got ${await walletBalance(partialRedeemer)}`,
   );
 
   /* ---- 7b-ter. a spent bonus must not eat the customer's own top-up ---- */
@@ -1006,14 +1006,14 @@ try {
    */
   await db.query(
     `UPDATE customers SET "walletBalance" = 500 WHERE id = $1`,
-    [partialReferred],
+    [partialRedeemer],
   );
 
   const topUpOrder = await api(partialToken, "/api/checkout", {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm Partial Referred", phone: partialPhone },
+      customer: { name: "Imm Partial Redeemer", phone: partialPhone },
       mode: "pickup",
       items: [{ productId: "any", qty: 1, unitPrice: 400 }],
     }),
@@ -1026,35 +1026,35 @@ try {
   check(
     "a fully spent bonus is not offered again once the wallet has other money",
     topUpOrder.status === 200 &&
-      Number(topUpOrder.body?.referralBonusApplied) === 0 &&
+      Number(topUpOrder.body?.couponBonusApplied) === 0 &&
       Number(topUpOrder.body?.walletApplied) === 0,
-    `walletApplied ${topUpOrder.body?.walletApplied}, bonus ${topUpOrder.body?.referralBonusApplied}`,
+    `walletApplied ${topUpOrder.body?.walletApplied}, bonus ${topUpOrder.body?.couponBonusApplied}`,
   );
 
   check(
     "the customer's own top-up is left untouched",
-    (await walletBalance(partialReferred)) === 500,
-    `got ${await walletBalance(partialReferred)}`,
+    (await walletBalance(partialRedeemer)) === 500,
+    `got ${await walletBalance(partialRedeemer)}`,
   );
 
   /* ---- 7b-quater. restoring after a clawback makes the bonus whole again ---- */
 
-  const restoreReferred = await createCustomer("Imm Restore Referred");
-  const restorePhone = customerPhones.get(restoreReferred);
+  const restoreRedeemer = await createCustomer("Imm Restore Redeemer");
+  const restorePhone = customerPhones.get(restoreRedeemer);
   const restoreCode = randomCodeBody();
-  const restoreReferrer = await createCustomer("Imm Restore Referrer");
+  const restoreSharer = await createCustomer("Imm Restore Sharer");
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [
-    restoreReferrer,
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [
+    restoreSharer,
     restoreCode,
   ]);
 
-  await api(token, "/api/business/referrals/apply", {
+  await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: restoreReferred, code: restoreCode }),
+    body: JSON.stringify({ customerId: restoreRedeemer, code: restoreCode }),
   });
 
-  const restoreToken = customerTokenFor(restoreReferred, "Imm Restore Referred");
+  const restoreToken = customerTokenFor(restoreRedeemer, "Imm Restore Redeemer");
 
   /* Spend half the bonus, then cancel the order — the clawback reverses the
      whole credit, and qualifying again must restore all of it, not the half
@@ -1063,9 +1063,9 @@ try {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm Restore Referred", phone: restorePhone },
+      customer: { name: "Imm Restore Redeemer", phone: restorePhone },
       mode: "pickup",
-      items: [{ productId: "any", qty: 1, unitPrice: REFERRED_REWARD / 2 }],
+      items: [{ productId: "any", qty: 1, unitPrice: REDEEMER_REWARD / 2 }],
     }),
   });
 
@@ -1079,13 +1079,13 @@ try {
     { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) },
   );
 
-  const restoreRow = await referralFor(restoreReferred);
+  const restoreRow = await couponFor(restoreRedeemer);
 
   check(
     "cancelling an order that spent part of the bonus claws the whole thing back",
     (restoreCancelRes.status === 200 || restoreCancelRes.status === 409) &&
-      (await walletBalance(restoreReferred)) === 0,
-    `status ${restoreCancelRes.status}, balance ${await walletBalance(restoreReferred)}`,
+      (await walletBalance(restoreRedeemer)) === 0,
+    `status ${restoreCancelRes.status}, balance ${await walletBalance(restoreRedeemer)}`,
   );
 
   const postClawback = await api(restoreToken, "/api/customer/wallet");
@@ -1093,12 +1093,12 @@ try {
   check(
     "nothing is offered after the clawback",
     postClawback.status === 200 &&
-      postClawback.body?.wallet?.referralBonus === null,
-    JSON.stringify(postClawback.body?.wallet?.referralBonus),
+      postClawback.body?.wallet?.couponBonus === null,
+    JSON.stringify(postClawback.body?.wallet?.couponBonus),
   );
 
   /* Qualify a later order so the restore path runs. */
-  const restoreQualifyOrder = await makeOrder(restoreReferred, { total: 900 });
+  const restoreQualifyOrder = await makeOrder(restoreRedeemer, { total: 900 });
 
   const restoreQualifyRes = await api(token, `/api/business/orders/${restoreQualifyOrder}`, {
     method: "PATCH",
@@ -1116,50 +1116,50 @@ try {
   check(
     "a restored bonus is offered in full, not resumed mid-way",
     afterRestore.status === 200 &&
-      Number(afterRestore.body?.wallet?.referralBonus?.amount) === REFERRED_REWARD,
-    `applied before restore ${restoreRow?.referredApplied}, offer ${JSON.stringify(afterRestore.body?.wallet?.referralBonus)}`,
+      Number(afterRestore.body?.wallet?.couponBonus?.amount) === REDEEMER_REWARD,
+    `applied before restore ${restoreRow?.redeemerApplied}, offer ${JSON.stringify(afterRestore.body?.wallet?.couponBonus)}`,
   );
 
   check(
     "the restored bonus is back in the wallet",
-    (await walletBalance(restoreReferred)) === REFERRED_REWARD,
-    `got ${await walletBalance(restoreReferred)}`,
+    (await walletBalance(restoreRedeemer)) === REDEEMER_REWARD,
+    `got ${await walletBalance(restoreRedeemer)}`,
   );
 
   /* ---- 7c. opt-out ---- */
 
-  const optOutReferred = await createCustomer("Imm OptOut Referred");
-  const optOutPhone = customerPhones.get(optOutReferred);
+  const optOutRedeemer = await createCustomer("Imm OptOut Redeemer");
+  const optOutPhone = customerPhones.get(optOutRedeemer);
   const optOutCode = randomCodeBody();
-  const optOutReferrer = await createCustomer("Imm OptOut Referrer");
+  const optOutSharer = await createCustomer("Imm OptOut Sharer");
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [
-    optOutReferrer,
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [
+    optOutSharer,
     optOutCode,
   ]);
 
-  await api(token, "/api/business/referrals/apply", {
+  await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: optOutReferred, code: optOutCode }),
+    body: JSON.stringify({ customerId: optOutRedeemer, code: optOutCode }),
   });
 
-  const optOutToken = customerTokenFor(optOutReferred, "Imm OptOut Referred");
+  const optOutToken = customerTokenFor(optOutRedeemer, "Imm OptOut Redeemer");
 
   const optOutWallet = await api(optOutToken, "/api/customer/wallet");
 
   check(
     "the wallet endpoint reports the held bonus before it is spent",
-    Number(optOutWallet.body?.wallet?.referralBonus?.amount) === REFERRED_REWARD,
-    JSON.stringify(optOutWallet.body?.wallet?.referralBonus),
+    Number(optOutWallet.body?.wallet?.couponBonus?.amount) === REDEEMER_REWARD,
+    JSON.stringify(optOutWallet.body?.wallet?.couponBonus),
   );
 
   const optOutOrder = await api(optOutToken, "/api/checkout", {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm OptOut Referred", phone: optOutPhone },
+      customer: { name: "Imm OptOut Redeemer", phone: optOutPhone },
       mode: "pickup",
-      referralBonusOptOut: true,
+      couponBonusOptOut: true,
       items: [{ productId: "any", qty: 1, unitPrice: 500 }],
     }),
   });
@@ -1172,43 +1172,43 @@ try {
     "unticking the wallet keeps the bonus out of the order",
     optOutOrder.status === 200 &&
       Number(optOutOrder.body?.walletApplied) === 0 &&
-      Number(optOutOrder.body?.referralBonusApplied) === 0,
+      Number(optOutOrder.body?.couponBonusApplied) === 0,
     `status ${optOutOrder.status} walletApplied ${optOutOrder.body?.walletApplied}`,
   );
 
   check(
     "an opted-out bonus stays in the wallet for the next order",
-    (await walletBalance(optOutReferred)) === REFERRED_REWARD,
-    `got ${await walletBalance(optOutReferred)}`,
+    (await walletBalance(optOutRedeemer)) === REDEEMER_REWARD,
+    `got ${await walletBalance(optOutRedeemer)}`,
   );
 
   /* ---- 7d. a bonus larger than the order is clamped, not overpaid ---- */
 
-  const bigBonusReferred = await createCustomer("Imm BigBonus Referred");
-  const bigPhone = customerPhones.get(bigBonusReferred);
+  const bigBonusRedeemer = await createCustomer("Imm BigBonus Redeemer");
+  const bigPhone = customerPhones.get(bigBonusRedeemer);
   const bigBonusCode = randomCodeBody();
-  const bigBonusReferrer = await createCustomer("Imm BigBonus Referrer");
+  const bigBonusSharer = await createCustomer("Imm BigBonus Sharer");
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [
-    bigBonusReferrer,
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [
+    bigBonusSharer,
     bigBonusCode,
   ]);
 
-  await api(token, "/api/business/referrals/apply", {
+  await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: bigBonusReferred, code: bigBonusCode }),
+    body: JSON.stringify({ customerId: bigBonusRedeemer, code: bigBonusCode }),
   });
 
-  const bigToken = customerTokenFor(bigBonusReferred, "Imm BigBonus Referred");
+  const bigToken = customerTokenFor(bigBonusRedeemer, "Imm BigBonus Redeemer");
 
   /* Order costs less than the bonus, so only the order total may be taken. */
   const smallOrder = await api(bigToken, "/api/checkout", {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm BigBonus Referred", phone: bigPhone },
+      customer: { name: "Imm BigBonus Redeemer", phone: bigPhone },
       mode: "pickup",
-      items: [{ productId: "any", qty: 1, unitPrice: REFERRED_REWARD - 20 }],
+      items: [{ productId: "any", qty: 1, unitPrice: REDEEMER_REWARD - 20 }],
     }),
   });
 
@@ -1219,24 +1219,24 @@ try {
   check(
     "a bonus bigger than the order never overpays it",
     smallOrder.status === 200 &&
-      Number(smallOrder.body?.walletApplied) === REFERRED_REWARD - 20 &&
+      Number(smallOrder.body?.walletApplied) === REDEEMER_REWARD - 20 &&
       Number(smallOrder.body?.amountDue) === 0,
     `status ${smallOrder.status} walletApplied ${smallOrder.body?.walletApplied}, due ${smallOrder.body?.amountDue}`,
   );
 
   check(
     "the clamped report matches what was actually taken",
-    Number(smallOrder.body?.referralBonusApplied) === REFERRED_REWARD - 20,
-    `referralBonusApplied ${smallOrder.body?.referralBonusApplied}`,
+    Number(smallOrder.body?.couponBonusApplied) === REDEEMER_REWARD - 20,
+    `couponBonusApplied ${smallOrder.body?.couponBonusApplied}`,
   );
 
   check(
     "the remainder of the bonus stays in the wallet",
-    (await walletBalance(bigBonusReferred)) === 20,
-    `got ${await walletBalance(bigBonusReferred)}`,
+    (await walletBalance(bigBonusRedeemer)) === 20,
+    `got ${await walletBalance(bigBonusRedeemer)}`,
   );
 
-  /* ---- 7e. a customer with no referral is completely unaffected ---- */
+  /* ---- 7e. a customer with no coupon is completely unaffected ---- */
 
   const plainCustomer = await createCustomer("Imm Plain");
   const plainPhone = customerPhones.get(plainCustomer);
@@ -1257,7 +1257,7 @@ try {
   }
 
   check(
-    "a customer with no referral pays nothing from the wallet",
+    "a customer with no coupon pays nothing from the wallet",
     plainOrder.status === 200 &&
       Number(plainOrder.body?.walletApplied) === 0 &&
       Number(plainOrder.body?.amountDue) === 500,
@@ -1267,41 +1267,41 @@ try {
   const plainWallet = await api(plainToken, "/api/customer/wallet");
 
   check(
-    "a customer with no referral is told they have no bonus",
-    plainWallet.status === 200 && plainWallet.body?.wallet?.referralBonus === null,
-    `status ${plainWallet.status} ${JSON.stringify(plainWallet.body?.wallet?.referralBonus)}`,
+    "a customer with no coupon is told they have no bonus",
+    plainWallet.status === 200 && plainWallet.body?.wallet?.couponBonus === null,
+    `status ${plainWallet.status} ${JSON.stringify(plainWallet.body?.wallet?.couponBonus)}`,
   );
 
   /* ---- 7f. the manual toggle still wins over the bonus ---- */
 
-  const bothReferred = await createCustomer("Imm Both Referred");
-  const bothPhone = customerPhones.get(bothReferred);
+  const bothRedeemer = await createCustomer("Imm Both Redeemer");
+  const bothPhone = customerPhones.get(bothRedeemer);
   const bothCode = randomCodeBody();
-  const bothReferrer = await createCustomer("Imm Both Referrer");
+  const bothSharer = await createCustomer("Imm Both Sharer");
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [
-    bothReferrer,
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [
+    bothSharer,
     bothCode,
   ]);
 
-  await api(token, "/api/business/referrals/apply", {
+  await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: bothReferred, code: bothCode }),
+    body: JSON.stringify({ customerId: bothRedeemer, code: bothCode }),
   });
 
   /* Bonus (71) plus an unrelated top-up the customer spends deliberately. */
   await db.query(
     `UPDATE customers SET "walletBalance" = "walletBalance" + 300 WHERE id = $1`,
-    [bothReferred],
+    [bothRedeemer],
   );
 
-  const bothToken = customerTokenFor(bothReferred, "Imm Both Referred");
+  const bothToken = customerTokenFor(bothRedeemer, "Imm Both Redeemer");
 
   const bothOrder = await api(bothToken, "/api/checkout", {
     method: "POST",
     body: JSON.stringify({
       tenantSlug,
-      customer: { name: "Imm Both Referred", phone: bothPhone },
+      customer: { name: "Imm Both Redeemer", phone: bothPhone },
       mode: "pickup",
       walletApplied: 300,
       items: [{ productId: "any", qty: 1, unitPrice: 500 }],
@@ -1321,8 +1321,8 @@ try {
 
   check(
     "the reported bonus contribution is capped at what the wallet actually covered",
-    Number(bothOrder.body?.referralBonusApplied) === REFERRED_REWARD,
-    `referralBonusApplied ${bothOrder.body?.referralBonusApplied}`,
+    Number(bothOrder.body?.couponBonusApplied) === REDEEMER_REWARD,
+    `couponBonusApplied ${bothOrder.body?.couponBonusApplied}`,
   );
 
   /* ---- 7g. booking spends the bonus the same way ---- */
@@ -1356,22 +1356,22 @@ try {
     );
   }
 
-  const bookReferred = await createCustomer("Imm Book Referred");
-  const bookPhone = customerPhones.get(bookReferred);
+  const bookRedeemer = await createCustomer("Imm Book Redeemer");
+  const bookPhone = customerPhones.get(bookRedeemer);
   const bookCode = randomCodeBody();
-  const bookReferrer = await createCustomer("Imm Book Referrer");
+  const bookSharer = await createCustomer("Imm Book Sharer");
 
-  await db.query(`UPDATE customers SET "referralCode" = $2 WHERE id = $1`, [
-    bookReferrer,
+  await db.query(`UPDATE customers SET "couponCode" = $2 WHERE id = $1`, [
+    bookSharer,
     bookCode,
   ]);
 
-  await api(token, "/api/business/referrals/apply", {
+  await api(token, "/api/business/coupons/apply", {
     method: "POST",
-    body: JSON.stringify({ customerId: bookReferred, code: bookCode }),
+    body: JSON.stringify({ customerId: bookRedeemer, code: bookCode }),
   });
 
-  const bookToken = customerTokenFor(bookReferred, "Imm Book Referred");
+  const bookToken = customerTokenFor(bookRedeemer, "Imm Book Redeemer");
 
   const futureSlot = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
     .toISOString()
@@ -1382,7 +1382,7 @@ try {
     body: JSON.stringify({
       tenantSlug,
       bookingType: "appointment",
-      customer: { name: "Imm Book Referred", phone: bookPhone },
+      customer: { name: "Imm Book Redeemer", phone: bookPhone },
       scheduledAt: futureSlot,
       service: { id: "verify-imm-service", name: "Verify Service", price: 900 },
     }),
@@ -1399,10 +1399,10 @@ try {
   }
 
   check(
-    "booking applies the referral bonus the customer never asked for",
+    "booking applies the coupon bonus the customer never asked for",
     bookRes.status === 200 &&
-      Number(bookRes.body?.walletApplied) === REFERRED_REWARD &&
-      Number(bookRes.body?.referralBonusApplied) === REFERRED_REWARD,
+      Number(bookRes.body?.walletApplied) === REDEEMER_REWARD &&
+      Number(bookRes.body?.couponBonusApplied) === REDEEMER_REWARD,
     `status ${bookRes.status} walletApplied ${bookRes.body?.walletApplied}`,
   );
 
@@ -1410,14 +1410,14 @@ try {
     "the booking is still payable for the remainder",
     bookRes.status === 200 &&
       Number(bookRes.body?.payable) - Number(bookRes.body?.walletApplied) ===
-        900 - REFERRED_REWARD,
+        900 - REDEEMER_REWARD,
     `payable ${bookRes.body?.payable}`,
   );
 
   check(
     "the wallet is debited by the booking too",
-    (await walletBalance(bookReferred)) === 0,
-    `got ${await walletBalance(bookReferred)}`,
+    (await walletBalance(bookRedeemer)) === 0,
+    `got ${await walletBalance(bookRedeemer)}`,
   );
 
   const bookOptOut = await api(bookToken, "/api/booking", {
@@ -1425,13 +1425,13 @@ try {
     body: JSON.stringify({
       tenantSlug,
       bookingType: "appointment",
-      customer: { name: "Imm Book Referred", phone: bookPhone },
+      customer: { name: "Imm Book Redeemer", phone: bookPhone },
       scheduledAt: new Date(
         Date.now() + 4 * 24 * 60 * 60 * 1000,
       )
         .toISOString()
         .slice(0, 19),
-      referralBonusOptOut: true,
+      couponBonusOptOut: true,
       service: { id: "verify-imm-service", name: "Verify Service", price: 900 },
     }),
   });
@@ -1444,7 +1444,7 @@ try {
     "unticking the wallet keeps the bonus out of the booking",
     bookOptOut.status === 200 &&
       Number(bookOptOut.body?.walletApplied) === 0 &&
-      Number(bookOptOut.body?.referralBonusApplied) === 0,
+      Number(bookOptOut.body?.couponBonusApplied) === 0,
     `status ${bookOptOut.status} walletApplied ${bookOptOut.body?.walletApplied}`,
   );
 
@@ -1467,7 +1467,7 @@ try {
 
   try {
     const { rows: tableCheck } = await db.query(
-      `SELECT to_regclass('public.customer_referrals') IS NOT NULL AS present`,
+      `SELECT to_regclass('public.customer_coupons') IS NOT NULL AS present`,
     );
 
     /*
@@ -1516,7 +1516,7 @@ try {
 
       if (tablesExist) {
         await db.query(
-          `DELETE FROM customer_referrals WHERE "referredCustomerId" = ANY($1) OR "referrerCustomerId" = ANY($1)`,
+          `DELETE FROM customer_coupons WHERE "redeemerCustomerId" = ANY($1) OR "sharerCustomerId" = ANY($1)`,
           [toDelete],
         );
       }
@@ -1528,17 +1528,17 @@ try {
       await db.query(`DELETE FROM orders WHERE id = ANY($1)`, [createdOrderIds]);
     }
 
-    if (createdReferralIds.length && tablesExist) {
-      await db.query(`DELETE FROM customer_referrals WHERE id = ANY($1)`, [createdReferralIds]);
+    if (createdCouponIds.length && tablesExist) {
+      await db.query(`DELETE FROM customer_coupons WHERE id = ANY($1)`, [createdCouponIds]);
     }
 
     if (originalProgram) {
       await db.query(
         `
-          UPDATE referral_programs
+          UPDATE coupon_programs
           SET "isActive" = $2,
-              "referrerRewardAmount" = $3,
-              "referredRewardAmount" = $4,
+              "sharerRewardAmount" = $3,
+              "redeemerRewardAmount" = $4,
               "minOrderValue" = $5,
               "attributionWindowDays" = $6,
               "qualifiesOn" = $7,
@@ -1548,8 +1548,8 @@ try {
         [
           tenantId,
           originalProgram.isActive,
-          originalProgram.referrerRewardAmount,
-          originalProgram.referredRewardAmount,
+          originalProgram.sharerRewardAmount,
+          originalProgram.redeemerRewardAmount,
           originalProgram.minOrderValue,
           originalProgram.attributionWindowDays,
           originalProgram.qualifiesOn,
@@ -1557,12 +1557,12 @@ try {
         ],
       );
     } else if (tenantId && tablesExist) {
-      await db.query(`DELETE FROM referral_programs WHERE "tenantId" = $1`, [tenantId]);
+      await db.query(`DELETE FROM coupon_programs WHERE "tenantId" = $1`, [tenantId]);
     }
 
     if (!originalActivation && tenantId) {
       await db.query(
-        `DELETE FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'referrals'`,
+        `DELETE FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'coupons'`,
         [tenantId],
       );
     } else if (originalActivation) {

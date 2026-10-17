@@ -1,24 +1,24 @@
 /**
- * Live end-to-end check for Referral Rewards, including the payout.
+ * Live end-to-end check for Coupon Rewards, including the payout.
  *
- * The bug this guards: a completed order paying a referral reward twice. The
+ * The bug this guards: a completed order paying a coupon reward twice. The
  * completion hook in app/api/(private)/business/orders/[id]/route.js is called
  * on every status change to completed, so an order that is completed, reopened
  * and completed again runs the payout path more than once. The
- * `referrerCreditedAt IS NULL` / `referredCreditedAt IS NULL` conditional
- * UPDATE claims in lib/referrals.js are the only thing standing between that
+ * `sharerCreditedAt IS NULL` / `redeemerCreditedAt IS NULL` conditional
+ * UPDATE claims in lib/coupons.js are the only thing standing between that
  * and a doubled wallet credit.
  *
- * Covers the referrer side of the payout. The referred customer's bonus now
+ * Covers the sharer side of the payout. The redeemer customer's bonus now
  * lands at bind time and is reversed on cancellation, which has its own
- * harness in scripts/verify-referral-immediate.mjs — this script seeds that
- * side of the referral so the completion path has a realistic row to work on.
+ * harness in scripts/verify-coupon-immediate.mjs — this script seeds that
+ * side of the coupon so the completion path has a realistic row to work on.
  *
  * Runs against a real tenant and a real database, creating its own throwaway
- * customers, order and referral so it never disturbs seeded demo data. Every
+ * customers, order and coupon so it never disturbs seeded demo data. Every
  * row it creates is removed in the finally block.
  *
- * Usage: node --env-file=.env scripts/verify-referrals.mjs
+ * Usage: node --env-file=.env scripts/verify-coupons.mjs
  */
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
@@ -38,11 +38,11 @@ function check(name, ok, detail = "") {
 
 /* The pure rules are worth importing here too: the live run proves the
    plumbing, these prove the gate that the plumbing calls. */
-const { evaluateQualification } = await import("../lib/referral-rules.js");
+const { evaluateQualification } = await import("../lib/coupon-rules.js");
 
 const { default: pg } = await import("pg");
 const { signToken } = await import("../lib/auth.js");
-const { randomCodeBody } = await import("../lib/referral-rules.js");
+const { randomCodeBody } = await import("../lib/coupon-rules.js");
 
 const db = new pg.Pool({
   connectionString:
@@ -51,15 +51,15 @@ const db = new pg.Pool({
     process.env.PG_CONNECTION_STRING,
 });
 
-const REFERRER_REWARD = 137;
-const REFERRED_REWARD = 71;
+const SHARER_REWARD = 137;
+const REDEEMER_REWARD = 71;
 const ORDER_TOTAL = 999;
 
 let tenantId = null;
 let ownerId = null;
 const createdCustomerIds = [];
 const createdOrderIds = [];
-let createdReferralId = null;
+let createdCouponId = null;
 let originalProgram = null;
 let originalActivation = null;
 
@@ -96,18 +96,18 @@ async function ownerToken() {
   });
 }
 
-async function createCustomer(phone, name, referralCode = null) {
+async function createCustomer(phone, name, couponCode = null) {
   const id = `verify-ref-${phone}`;
 
   createdCustomerIds.push(id);
 
   await db.query(
     `
-      INSERT INTO customers (id, "tenantId", phone, name, "createdAt", "referralCode")
+      INSERT INTO customers (id, "tenantId", phone, name, "createdAt", "couponCode")
       VALUES ($1, $2, $3, $4, $5, $6)
       ON CONFLICT ("tenantId", phone) DO UPDATE SET name = EXCLUDED.name
     `,
-    [id, tenantId, phone, name, new Date().toISOString(), referralCode],
+    [id, tenantId, phone, name, new Date().toISOString(), couponCode],
   );
 
   return id;
@@ -122,10 +122,10 @@ async function walletBalance(customerId) {
   return Number(rows[0]?.walletBalance || 0);
 }
 
-async function referralRow(referralId) {
+async function couponRow(couponId) {
   const { rows } = await db.query(
-    `SELECT * FROM customer_referrals WHERE id = $1`,
-    [referralId],
+    `SELECT * FROM customer_coupons WHERE id = $1`,
+    [couponId],
   );
 
   return rows[0] || null;
@@ -150,7 +150,7 @@ try {
   const token = await ownerToken();
 
   const { rows: priorActivation } = await db.query(
-    `SELECT * FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'referrals'`,
+    `SELECT * FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'coupons'`,
     [tenantId],
   );
 
@@ -159,19 +159,19 @@ try {
   await db.query(
     `
       INSERT INTO feature_activations (id, "tenantId", "featureKey", status, source, "startedAt", "createdAt", "updatedAt")
-      VALUES ($1, $2, 'referrals', 'active', 'admin', $3, $3, $3)
+      VALUES ($1, $2, 'coupons', 'active', 'admin', $3, $3, $3)
       ON CONFLICT DO NOTHING
     `,
     [`verify-ref-feat-${Date.now()}`, tenantId, new Date().toISOString()],
   );
 
   await db.query(
-    `UPDATE feature_activations SET status = 'active' WHERE "tenantId" = $1 AND "featureKey" = 'referrals'`,
+    `UPDATE feature_activations SET status = 'active' WHERE "tenantId" = $1 AND "featureKey" = 'coupons'`,
     [tenantId],
   );
 
   const { rows: priorProgram } = await db.query(
-    `SELECT * FROM referral_programs WHERE "tenantId" = $1`,
+    `SELECT * FROM coupon_programs WHERE "tenantId" = $1`,
     [tenantId],
   );
 
@@ -179,19 +179,19 @@ try {
 
   /* --- API surface ------------------------------------------------ */
 
-  const programRes = await api(token, "/api/business/referrals/program");
+  const programRes = await api(token, "/api/business/coupons/program");
   check(
     "GET program returns settings for an entitled tenant",
     programRes.status === 200 && programRes.body.program,
     `status ${programRes.status} ${JSON.stringify(programRes.body)}`,
   );
 
-  const saveRes = await api(token, "/api/business/referrals/program", {
+  const saveRes = await api(token, "/api/business/coupons/program", {
     method: "PUT",
     body: JSON.stringify({
       isActive: true,
-      referrerRewardAmount: REFERRER_REWARD,
-      referredRewardAmount: REFERRED_REWARD,
+      sharerRewardAmount: SHARER_REWARD,
+      redeemerRewardAmount: REDEEMER_REWARD,
       minOrderValue: 100,
       attributionWindowDays: 30,
       qualifiesOn: "both",
@@ -202,80 +202,80 @@ try {
   check(
     "PUT program persists the tenant's reward amounts",
     saveRes.status === 200 &&
-      saveRes.body.program?.referrerRewardAmount === REFERRER_REWARD &&
-      saveRes.body.program?.referredRewardAmount === REFERRED_REWARD,
+      saveRes.body.program?.sharerRewardAmount === SHARER_REWARD &&
+      saveRes.body.program?.redeemerRewardAmount === REDEEMER_REWARD,
     JSON.stringify(saveRes.body),
   );
 
-  const clampedRes = await api(token, "/api/business/referrals/program", {
+  const clampedRes = await api(token, "/api/business/coupons/program", {
     method: "PUT",
-    body: JSON.stringify({ referrerRewardAmount: -5000 }),
+    body: JSON.stringify({ sharerRewardAmount: -5000 }),
   });
 
   check(
     "PUT program refuses to store a negative reward",
-    clampedRes.status === 200 && clampedRes.body.program?.referrerRewardAmount === 0,
+    clampedRes.status === 200 && clampedRes.body.program?.sharerRewardAmount === 0,
     JSON.stringify(clampedRes.body?.program),
   );
 
   /* Put the real amount back after the clamp probe. */
-  await api(token, "/api/business/referrals/program", {
+  await api(token, "/api/business/coupons/program", {
     method: "PUT",
-    body: JSON.stringify({ referrerRewardAmount: REFERRER_REWARD }),
+    body: JSON.stringify({ sharerRewardAmount: SHARER_REWARD }),
   });
 
   /* --- Codes and binding ------------------------------------------ */
 
-  const referrerId = await createCustomer("9000000001", "Verify Referrer");
-  const referredId = await createCustomer("9000000002", "Verify Referred");
+  const sharerId = await createCustomer("9000000001", "Verify Sharer");
+  const redeemerId = await createCustomer("9000000002", "Verify Redeemer");
 
   await db.query(`UPDATE customers SET "walletBalance" = 0 WHERE id = ANY($1)`, [
-    [referrerId, referredId],
+    [sharerId, redeemerId],
   ]);
 
-  /* Mint a code and bind the referral with plain SQL, mirroring what
-     lib/referrals.js does. This script cannot import that module — its import
+  /* Mint a code and bind the coupon with plain SQL, mirroring what
+     lib/coupons.js does. This script cannot import that module — its import
      chain uses extensionless specifiers that only webpack resolves — and the
      point here is to exercise the live HTTP payout path end to end. The
-     decision rules it calls are imported from lib/referral-rules.js below, and
-     the bind guards are covered by check-referrals.mjs.
+     decision rules it calls are imported from lib/coupon-rules.js below, and
+     the bind guards are covered by check-coupons.mjs.
 
-     The seed must include the immediate referred-side credit, because that
-     now happens inside bindReferral. Leaving it out would model a referral
+     The seed must include the immediate redeemer-side credit, because that
+     now happens inside bindCoupon. Leaving it out would model a coupon
      that predates the feature rather than one a real signup produces, and
-     every assertion below about the referred customer's wallet would then be
+     every assertion below about the redeemer customer's wallet would then be
      measuring the seed's fiction rather than the payout path. The immediate
-     credit itself is covered end to end by verify-referral-immediate.mjs. */
+     credit itself is covered end to end by verify-coupon-immediate.mjs. */
   const code = randomCodeBody();
 
   await db.query(
-    `UPDATE customers SET "referralCode" = $2 WHERE id = $1`,
-    [referrerId, code],
+    `UPDATE customers SET "couponCode" = $2 WHERE id = $1`,
+    [sharerId, code],
   );
 
-  createdReferralId = `verify-ref-rel-${Date.now()}`;
+  createdCouponId = `verify-ref-rel-${Date.now()}`;
 
   const boundAt = new Date().toISOString();
 
   await db.query(
     `
-      INSERT INTO customer_referrals (
-        id, "tenantId", "referrerCustomerId", "referredCustomerId",
+      INSERT INTO customer_coupons (
+        id, "tenantId", "sharerCustomerId", "redeemerCustomerId",
         code, status,
-        "referrerRewardAmount", "referredRewardAmount",
-        "referredCreditedAt", "boundBy",
-        "referredAt", "expiresAt", "createdAt"
+        "sharerRewardAmount", "redeemerRewardAmount",
+        "redeemerCreditedAt", "boundBy",
+        "redeemedAt", "expiresAt", "createdAt"
       )
       VALUES ($1,$2,$3,$4,$5,'pending',$6,$7,$8,'customer',$8,$9,$8)
     `,
     [
-      createdReferralId,
+      createdCouponId,
       tenantId,
-      referrerId,
-      referredId,
+      sharerId,
+      redeemerId,
       code,
-      REFERRER_REWARD,
-      REFERRED_REWARD,
+      SHARER_REWARD,
+      REDEEMER_REWARD,
       boundAt,
       new Date(Date.now() + 30 * 86400000).toISOString(),
     ],
@@ -288,14 +288,14 @@ try {
         id, "tenantId", "customerId", type, amount,
         reason, "balanceAfter", "createdAt"
       )
-      VALUES ($1,$2,$3,'credit',$4,'Referral bonus',$4,$5)
+      VALUES ($1,$2,$3,'credit',$4,'Coupon bonus',$4,$5)
     `,
-    [`verify-ref-bonus-${Date.now()}`, tenantId, referredId, REFERRED_REWARD, boundAt],
+    [`verify-ref-bonus-${Date.now()}`, tenantId, redeemerId, REDEEMER_REWARD, boundAt],
   );
 
   await db.query(
     `UPDATE customers SET "walletBalance" = $2 WHERE id = $1`,
-    [referredId, REFERRED_REWARD],
+    [redeemerId, REDEEMER_REWARD],
   );
 
   /* --- THE ORDER -------------------------------------------------- */
@@ -314,21 +314,21 @@ try {
       )
       VALUES ($1,$2,$3,'delivery','pending',$4,0,$4,'cash','paid',$4,'[]'::jsonb,$5)
     `,
-    [orderId, tenantId, referredId, ORDER_TOTAL, new Date().toISOString()],
+    [orderId, tenantId, redeemerId, ORDER_TOTAL, new Date().toISOString()],
   );
 
   const verdict = evaluateQualification({
     program: {
-      referrerRewardAmount: REFERRER_REWARD,
-      referredRewardAmount: REFERRED_REWARD,
+      sharerRewardAmount: SHARER_REWARD,
+      redeemerRewardAmount: REDEEMER_REWARD,
       minOrderValue: 100,
       attributionWindowDays: 30,
       qualifiesOn: "both",
       requirePaid: true,
     },
-    referral: { status: "pending", referredCustomerId: referredId, expiresAt: null },
+    coupon: { status: "pending", redeemerCustomerId: redeemerId, expiresAt: null },
     order: {
-      customerId: referredId,
+      customerId: redeemerId,
       mode: "delivery",
       total: ORDER_TOTAL,
       paymentStatus: "paid",
@@ -351,78 +351,78 @@ try {
     `status ${completeRes.status} ${JSON.stringify(completeRes.body).slice(0, 200)}`,
   );
 
-  const referrerBalance = await walletBalance(referrerId);
-  const referredBalance = await walletBalance(referredId);
+  const sharerBalance = await walletBalance(sharerId);
+  const redeemerBalance = await walletBalance(redeemerId);
 
   check(
-    "the referrer's wallet is credited exactly once",
-    referrerBalance === REFERRER_REWARD,
-    `expected ${REFERRER_REWARD}, got ${referrerBalance}`,
+    "the sharer's wallet is credited exactly once",
+    sharerBalance === SHARER_REWARD,
+    `expected ${SHARER_REWARD}, got ${sharerBalance}`,
   );
 
   check(
-    "the referred customer's bonus is untouched by completion",
-    referredBalance === REFERRED_REWARD,
-    `expected ${REFERRED_REWARD}, got ${referredBalance}`,
+    "the redeemer customer's bonus is untouched by completion",
+    redeemerBalance === REDEEMER_REWARD,
+    `expected ${REDEEMER_REWARD}, got ${redeemerBalance}`,
   );
 
-  const credited = await referralRow(createdReferralId);
+  const credited = await couponRow(createdCouponId);
 
   check(
-    "the referral reaches the credited status",
+    "the coupon reaches the credited status",
     credited?.status === "credited",
     `status ${credited?.status}`,
   );
 
   check(
-    "the qualifying order is snapshotted onto the referral",
+    "the qualifying order is snapshotted onto the coupon",
     credited?.qualifyingOrderId === orderId,
     `got ${credited?.qualifyingOrderId}`,
   );
 
   /*
    * The two sides now settle at different moments, so they are asserted
-   * separately. Only the referrer's row is written at completion; the
-   * referred customer's bonus was written at bind time, against no order.
+   * separately. Only the sharer's row is written at completion; the
+   * redeemer customer's bonus was written at bind time, against no order.
    * A single combined "two rows" assertion would have passed either way and
    * so proved nothing about which side moved when.
    */
-  const { rows: referrerLedger } = await db.query(
+  const { rows: sharerLedger } = await db.query(
     `
       SELECT "customerId", amount, reason
       FROM wallet_transactions
-      WHERE "orderId" = $1 AND reason = 'Referral reward'
+      WHERE "orderId" = $1 AND reason = 'Coupon reward'
     `,
     [orderId],
   );
 
   check(
-    "completion writes exactly one ledger row, for the referrer",
-    referrerLedger.length === 1 && referrerLedger[0].customerId === referrerId,
-    JSON.stringify(referrerLedger),
+    "completion writes exactly one ledger row, for the sharer",
+    sharerLedger.length === 1 && sharerLedger[0].customerId === sharerId,
+    JSON.stringify(sharerLedger),
   );
 
   const { rows: bonusLedger } = await db.query(
     `
       SELECT "customerId", amount, reason, "orderId"
       FROM wallet_transactions
-      WHERE "customerId" = $1 AND reason = 'Referral bonus'
+      WHERE "customerId" = $1 AND reason = 'Coupon bonus'
     `,
-    [referredId],
+    [redeemerId],
   );
 
   check(
-    "the referred customer's bonus is a single bind-time credit, not an order credit",
+    "the redeemer customer's bonus is a single bind-time credit, not an order credit",
     bonusLedger.length === 1 &&
-      Number(bonusLedger[0].amount) === REFERRED_REWARD &&
+      Number(bonusLedger[0].amount) === REDEEMER_REWARD &&
       bonusLedger[0].orderId === null,
     JSON.stringify(bonusLedger),
   );
 
   check(
-    "completion did NOT write a second referred-side credit",
-    (await walletBalance(referredId)) === REFERRED_REWARD,
-    `got ${await walletBalance(referredId)}`,
+    "completion did NOT write a second redeemer-side credit",
+    (await walletBalance(redeemerId)) === REDEEMER_REWARD,
+    `got ${await walletBalance(redeemerId)}`,
   );
 
   /* --- THE DOUBLE-COMPLETE GUARD ---------------------------------- */
@@ -432,26 +432,26 @@ try {
     body: JSON.stringify({ status: "completed" }),
   });
 
-  const referrerAfter = await walletBalance(referrerId);
-  const referredAfter = await walletBalance(referredId);
+  const sharerAfter = await walletBalance(sharerId);
+  const redeemerAfter = await walletBalance(redeemerId);
 
   check(
-    "re-completing the same order does NOT credit the referrer twice",
-    referrerAfter === REFERRER_REWARD,
-    `expected ${REFERRER_REWARD}, got ${referrerAfter}`,
+    "re-completing the same order does NOT credit the sharer twice",
+    sharerAfter === SHARER_REWARD,
+    `expected ${SHARER_REWARD}, got ${sharerAfter}`,
   );
 
   check(
-    "re-completing the same order does NOT credit the referred customer again",
-    referredAfter === REFERRED_REWARD,
-    `expected ${REFERRED_REWARD}, got ${referredAfter}`,
+    "re-completing the same order does NOT credit the redeemer customer again",
+    redeemerAfter === REDEEMER_REWARD,
+    `expected ${REDEEMER_REWARD}, got ${redeemerAfter}`,
   );
 
   const { rows: ledgerAfter } = await db.query(
     `
       SELECT COUNT(*)::int AS count
       FROM wallet_transactions
-      WHERE "orderId" = $1 AND reason = 'Referral reward'
+      WHERE "orderId" = $1 AND reason = 'Coupon reward'
     `,
     [orderId],
   );
@@ -465,7 +465,7 @@ try {
   /* --- A SECOND, UNRELATED ORDER PAYS NOTHING --------------------- */
 
   const otherOrderId = `verify-ref-order2-${Date.now()}`;
-  const otherReferredId = await createCustomer("9000000003", "Verify Stranger");
+  const otherRedeemerId = await createCustomer("9000000003", "Verify Stranger");
 
   createdOrderIds.push(otherOrderId);
 
@@ -479,10 +479,10 @@ try {
       )
       VALUES ($1,$2,$3,'delivery','pending',$4,0,$4,'cash','paid',$4,'[]'::jsonb,$5)
     `,
-    [otherOrderId, tenantId, otherReferredId, ORDER_TOTAL, new Date().toISOString()],
+    [otherOrderId, tenantId, otherRedeemerId, ORDER_TOTAL, new Date().toISOString()],
   );
 
-  const referrerBeforeStranger = await walletBalance(referrerId);
+  const sharerBeforeStranger = await walletBalance(sharerId);
 
   await api(token, `/api/business/orders/${otherOrderId}`, {
     method: "PATCH",
@@ -490,62 +490,62 @@ try {
   });
 
   check(
-    "an unrelated customer's order leaves the referrer's wallet alone",
-    (await walletBalance(referrerId)) === referrerBeforeStranger,
+    "an unrelated customer's order leaves the sharer's wallet alone",
+    (await walletBalance(sharerId)) === sharerBeforeStranger,
   );
 
-  /* --- BUSINESS LIST SEES THE CREDITED REFERRAL -------------------- */
+  /* --- BUSINESS LIST SEES THE CREDITED COUPON -------------------- */
 
-  const listAfter = await api(token, "/api/business/referrals?status=credited");
-  const found = (listAfter.body.referrals || []).find(
-    (row) => row.id === createdReferralId,
+  const listAfter = await api(token, "/api/business/coupons?status=credited");
+  const found = (listAfter.body.coupons || []).find(
+    (row) => row.id === createdCouponId,
   );
 
   check(
-    "the credited referral appears in the business list",
+    "the credited coupon appears in the business list",
     Boolean(found),
     `status ${listAfter.status}`,
   );
 
   check(
     "the list joins both customer names",
-    Boolean(found?.referrerName) && Boolean(found?.referredName),
-    JSON.stringify({ r: found?.referrerName, d: found?.referredName }),
+    Boolean(found?.sharerName) && Boolean(found?.redeemerName),
+    JSON.stringify({ r: found?.sharerName, d: found?.redeemerName }),
   );
 
   check(
-    "paid-out total counts the credited referral",
-    Number(listAfter.body.stats?.paidOut) >= REFERRER_REWARD,
+    "paid-out total counts the credited coupon",
+    Number(listAfter.body.stats?.paidOut) >= SHARER_REWARD,
     `paidOut ${listAfter.body.stats?.paidOut}`,
   );
 
   /* --- THE ONCE-PER-ACCOUNT INVARIANT -------------------------------
-     The OTP route binds a referral for an EXISTING customer row, not only one
+     The OTP route binds a coupon for an EXISTING customer row, not only one
      it created itself, because guest checkout creates that row first via
-     ensureCustomerRecord — and a referred friend usually checks out as a guest
+     ensureCustomerRecord — and a friend who redeems usually checks out as a guest
      rather than signing up. That change is only safe while an account can
      still be attributed exactly once, which is what stops a customer re-running
-     login to farm a fresh referrer's credit. Assert it against the live schema
+     login to farm a fresh sharer's credit. Assert it against the live schema
      instead of trusting the comment above the bind. */
 
   const { rows: idx } = await db.query(
     `
       SELECT indexdef FROM pg_indexes
-      WHERE tablename = 'customer_referrals'
+      WHERE tablename = 'customer_coupons'
         AND indexdef ILIKE '%UNIQUE%'
-        AND indexdef LIKE '%referredCustomerId%'
+        AND indexdef LIKE '%redeemerCustomerId%'
     `,
   );
 
   check(
-    "a customer can hold at most one referral per tenant (unique index exists)",
+    "a customer can hold at most one coupon per tenant (unique index exists)",
     idx.length >= 1,
     `found ${idx.length}`,
   );
 
   check(
-    "the unique index spans tenant AND referred customer",
-    idx.some((r) => /tenantId/.test(r.indexdef) && /referredCustomerId/.test(r.indexdef)),
+    "the unique index spans tenant AND redeemer customer",
+    idx.some((r) => /tenantId/.test(r.indexdef) && /redeemerCustomerId/.test(r.indexdef)),
     idx[0]?.indexdef || "none",
   );
 
@@ -559,28 +559,28 @@ try {
     [dupeCustomerId, tenantId, `9${Date.now().toString().slice(-9)}`, new Date().toISOString()],
   );
 
-  const dupeReferrerId = `verify-ref-dupe-ref-${Date.now()}`;
+  const dupeSharerId = `verify-ref-dupe-ref-${Date.now()}`;
 
-  createdCustomerIds.push(dupeReferrerId);
+  createdCustomerIds.push(dupeSharerId);
 
   await db.query(
     `INSERT INTO customers (id, "tenantId", phone, "createdAt") VALUES ($1,$2,$3,$4)`,
-    [dupeReferrerId, tenantId, `8${Date.now().toString().slice(-9)}`, new Date().toISOString()],
+    [dupeSharerId, tenantId, `8${Date.now().toString().slice(-9)}`, new Date().toISOString()],
   );
 
   const insertForDupe = () =>
     db.query(
       `
-        INSERT INTO customer_referrals (
-          id, "tenantId", "referrerCustomerId", "referredCustomerId",
-          code, status, "referrerRewardAmount", "referredRewardAmount",
-          "referredAt", "expiresAt", "createdAt"
+        INSERT INTO customer_coupons (
+          id, "tenantId", "sharerCustomerId", "redeemerCustomerId",
+          code, status, "sharerRewardAmount", "redeemerRewardAmount",
+          "redeemedAt", "expiresAt", "createdAt"
         ) VALUES ($1,$2,$3,$4,$5,'pending',$6,$7,$8,$8,$8)
       `,
       [
         `verify-ref-dupe-row-${Math.random().toString(36).slice(2, 10)}`,
         tenantId,
-        dupeReferrerId,
+        dupeSharerId,
         dupeCustomerId,
         `DUPE${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
         1,
@@ -613,8 +613,8 @@ try {
     `got ${secondInsert} — the once-per-account guard does not hold`,
   );
 
-  /* A different account under the same referrer must still be allowed, or the
-     index would be wrongly blocking the referrer rather than the referred. */
+  /* A different account under the same sharer must still be allowed, or the
+     index would be wrongly blocking the sharer rather than the redeemer. */
   const otherCustomerId = `verify-ref-dupe-other-${Date.now()}`;
 
   createdCustomerIds.push(otherCustomerId);
@@ -629,16 +629,16 @@ try {
   try {
     await db.query(
       `
-        INSERT INTO customer_referrals (
-          id, "tenantId", "referrerCustomerId", "referredCustomerId",
-          code, status, "referrerRewardAmount", "referredRewardAmount",
-          "referredAt", "expiresAt", "createdAt"
+        INSERT INTO customer_coupons (
+          id, "tenantId", "sharerCustomerId", "redeemerCustomerId",
+          code, status, "sharerRewardAmount", "redeemerRewardAmount",
+          "redeemedAt", "expiresAt", "createdAt"
         ) VALUES ($1,$2,$3,$4,$5,'pending',$6,$7,$8,$8,$8)
       `,
       [
         `verify-ref-dupe-sib-${Date.now()}`,
         tenantId,
-        dupeReferrerId,
+        dupeSharerId,
         otherCustomerId,
         `SIB${Date.now().toString().slice(-6)}`,
         1,
@@ -651,7 +651,7 @@ try {
   }
 
   check(
-    "a DIFFERENT account can still be referred by the same referrer",
+    "a DIFFERENT account can still be linked to the same sharer",
     siblingInsert === "ok",
     `got ${siblingInsert}`,
   );
@@ -662,21 +662,21 @@ try {
 } finally {
   /* ---------------------------------------------------------------
      CLEANUP — remove every row this run created, then restore the
-     tenant's referral program and feature activation exactly as found.
+     tenant's coupon program and feature activation exactly as found.
      --------------------------------------------------------------- */
 
   try {
-    /* The referral tables only exist once ensureSchema() has run against this
+    /* The coupon tables only exist once ensureSchema() has run against this
        database. If the harness failed before the server created them, cleanup
        has nothing to remove and must not throw on the way out. */
     const { rows: tableCheck } = await db.query(
-      `SELECT to_regclass('public.customer_referrals') IS NOT NULL AS present`,
+      `SELECT to_regclass('public.customer_coupons') IS NOT NULL AS present`,
     );
 
     const tablesExist = tableCheck[0]?.present === true;
 
-    if (createdReferralId) {
-      await db.query(`DELETE FROM customer_referrals WHERE id = $1`, [createdReferralId]);
+    if (createdCouponId) {
+      await db.query(`DELETE FROM customer_coupons WHERE id = $1`, [createdCouponId]);
     }
 
     if (createdOrderIds.length) {
@@ -691,7 +691,7 @@ try {
 
       if (tablesExist) {
         await db.query(
-          `DELETE FROM customer_referrals WHERE "referredCustomerId" = ANY($1)`,
+          `DELETE FROM customer_coupons WHERE "redeemerCustomerId" = ANY($1)`,
           [createdCustomerIds],
         );
       }
@@ -702,10 +702,10 @@ try {
     if (originalProgram) {
       await db.query(
         `
-          UPDATE referral_programs
+          UPDATE coupon_programs
           SET "isActive" = $2,
-              "referrerRewardAmount" = $3,
-              "referredRewardAmount" = $4,
+              "sharerRewardAmount" = $3,
+              "redeemerRewardAmount" = $4,
               "minOrderValue" = $5,
               "attributionWindowDays" = $6,
               "qualifiesOn" = $7,
@@ -715,8 +715,8 @@ try {
         [
           tenantId,
           originalProgram.isActive,
-          originalProgram.referrerRewardAmount,
-          originalProgram.referredRewardAmount,
+          originalProgram.sharerRewardAmount,
+          originalProgram.redeemerRewardAmount,
           originalProgram.minOrderValue,
           originalProgram.attributionWindowDays,
           originalProgram.qualifiesOn,
@@ -724,12 +724,12 @@ try {
         ],
       );
     } else if (tenantId && tablesExist) {
-      await db.query(`DELETE FROM referral_programs WHERE "tenantId" = $1`, [tenantId]);
+      await db.query(`DELETE FROM coupon_programs WHERE "tenantId" = $1`, [tenantId]);
     }
 
     if (!originalActivation && tenantId) {
       await db.query(
-        `DELETE FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'referrals'`,
+        `DELETE FROM feature_activations WHERE "tenantId" = $1 AND "featureKey" = 'coupons'`,
         [tenantId],
       );
     } else if (originalActivation) {

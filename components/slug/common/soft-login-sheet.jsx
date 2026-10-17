@@ -17,8 +17,8 @@ import { Loader2, Phone, ShieldQuestion, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  clearPendingReferralCode,
-  readPendingReferralCode,
+  clearPendingCouponCode,
+  readPendingCouponCode,
 } from "@/lib/customer-session";
 import { getReadableColor } from "@/lib/utils";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
@@ -125,10 +125,10 @@ export default function SoftLoginSheet({
    *
    * One place, because the name step is optional and both ways through it end
    * here. A second `finish` at the bottom of the name step is how the two paths
-   * drift: one of them stops claiming the referral, or stops telling the page
+   * drift: one of them stops claiming the coupon, or stops telling the page
    * it can go ahead.
    */
-  const finish = (accessToken, customer, referral) => {
+  const finish = (accessToken, customer, coupon) => {
     /* Persisted before anything else, so the page the callback is about to
        place an order for has a token that matches. */
     onAdoptSession?.({ accessToken, customer });
@@ -137,21 +137,21 @@ export default function SoftLoginSheet({
      * The code is spent either way — accepted or rejected — so it must not be
      * offered again on a later visit.
      */
-    clearPendingReferralCode(slug);
+    clearPendingCouponCode(slug);
 
-    if (referral?.applied) {
+    if (coupon?.applied) {
       /*
        * The bonus is credited server-side before this response, so saying
        * "on the way" would be wrong — it is already spendable. Zero means the
-       * store runs a referrer-only program, so there is nothing to announce.
+       * store runs a sharer-only program, so there is nothing to announce.
        */
       toast.success(
-        referral.bonusAmount > 0
-          ? `Referral applied — ${inr(referral.bonusAmount)} added to your wallet`
-          : "Referral applied",
+        coupon.bonusAmount > 0
+          ? `Coupon applied — ${inr(coupon.bonusAmount)} added to your wallet`
+          : "Coupon applied",
       );
-    } else if (referral?.message) {
-      toast.error(referral.message);
+    } else if (coupon?.message) {
+      toast.error(coupon.message);
     } else {
       toast.success(`Welcome${customer?.name ? `, ${customer.name}` : ""}!`);
     }
@@ -188,7 +188,7 @@ export default function SoftLoginSheet({
        * code here is what claims it; leaving it out would let the bonus
        * silently expire on their next visit.
        */
-      const referralCode = readPendingReferralCode(slug);
+      const couponCode = readPendingCouponCode(slug);
 
       const res = await fetch("/api/customer/auth/otp/verify", {
         method: "POST",
@@ -197,7 +197,7 @@ export default function SoftLoginSheet({
           phone,
           code: cleanCode,
           tenantSlug: slug,
-          ...(referralCode ? { referralCode } : {}),
+          ...(couponCode ? { couponCode } : {}),
         }),
       });
 
@@ -206,7 +206,7 @@ export default function SoftLoginSheet({
       if (!res.ok) throw new Error(data.error || "Invalid OTP");
 
       /*
-       * `referral` is held alongside the token rather than announced here.
+       * `coupon` is held alongside the token rather than announced here.
        *
        * A number with no account on file is asked for a name, which means the
        * first-time customer — the one most likely to have arrived on a `?ref=`
@@ -218,7 +218,7 @@ export default function SoftLoginSheet({
       setPending({
         accessToken: data.accessToken,
         customer: data.customer,
-        referral: data.referral,
+        coupon: data.coupon,
       });
 
       /*
@@ -228,7 +228,7 @@ export default function SoftLoginSheet({
        * an order ends up filed under a spelling the account never had.
        */
       if (data.customer?.name) {
-        finish(data.accessToken, data.customer, data.referral);
+        finish(data.accessToken, data.customer, data.coupon);
       } else {
         setStep("name");
       }
@@ -280,14 +280,14 @@ export default function SoftLoginSheet({
        * fails, which is a display concern and not a reason to strand someone
        * who has already verified their number.
        *
-       * The referral comes along from the pending session, so the announcement
+       * The coupon comes along from the pending session, so the announcement
        * survives the extra step — see where `pending` is set for why it is
        * held rather than shown.
        */
       finish(
         pending.accessToken,
         data.customer || { ...pending.customer, name: cleanName },
-        pending.referral,
+        pending.coupon,
       );
     } catch (saveError) {
       setError(saveError.message);

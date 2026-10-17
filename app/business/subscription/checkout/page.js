@@ -26,9 +26,9 @@ export default function CheckoutPage() {
   const [upiTransactionId, setUpiTransactionId] = useState("");
   const [paymentScreenshot, setPaymentScreenshot] = useState("");
   const [paymentScreenshotName, setPaymentScreenshotName] = useState("");
-  const [referralCode, setReferralCode] = useState("");
-  const [referral, setReferral] = useState(null);
-  const [referralLoading, setReferralLoading] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [coupon, setCoupon] = useState(null);
+  const [couponLoading, setCouponLoading] = useState(false);
 
   const [upiQrCode, setUpiQrCode] = useState("");
 
@@ -43,7 +43,7 @@ export default function CheckoutPage() {
         const upiUrl =
           `upi://pay?pa=${encodeURIComponent(indocia_UPI_ID)}` +
           `&pn=${encodeURIComponent(indocia_UPI_NAME || "Indocia")}` +
-          `&am=${encodeURIComponent(referral?.amount ?? plan.price)}` +
+          `&am=${encodeURIComponent(coupon?.amount ?? plan.price)}` +
           `&cu=INR`;
 
         const qr = await QRCode.toDataURL(upiUrl, {
@@ -60,7 +60,7 @@ export default function CheckoutPage() {
     }
 
     generateUpiQr();
-  }, [indocia_UPI_ID, indocia_UPI_NAME, plan?.price, referral?.amount]);
+  }, [indocia_UPI_ID, indocia_UPI_NAME, plan?.price, coupon?.amount]);
 
   /* =========================================================
      LOAD SELECTED PLAN
@@ -190,7 +190,7 @@ export default function CheckoutPage() {
             ? {}
             : {
                 upiTransactionId: upiTransactionId.trim(),
-                referralCode: referralCode.trim(),
+                couponCode: couponCode.trim(),
                 paymentScreenshot,
               }),
         }),
@@ -224,20 +224,20 @@ export default function CheckoutPage() {
     }
   }
 
-  async function applyReferralCode() {
-    const code = referralCode.trim();
+  async function applyCouponCode() {
+    const code = couponCode.trim();
 
     if (!code) {
-      setReferral(null);
+      setCoupon(null);
       return;
     }
 
     try {
-      setReferralLoading(true);
+      setCouponLoading(true);
       setError("");
 
       const response = await fetch(
-        `/api/business/subscription?action=validate-referral&planId=${encodeURIComponent(planId)}&code=${encodeURIComponent(code)}`,
+        `/api/business/subscription?action=validate-coupon&planId=${encodeURIComponent(planId)}&code=${encodeURIComponent(code)}`,
         {
           headers: {
             Authorization: `Bearer ${localStorage.getItem("indocia-token")}`,
@@ -248,15 +248,15 @@ export default function CheckoutPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data?.error || "Invalid referral code.");
+        throw new Error(data?.error || "Invalid coupon code.");
       }
 
-      setReferral(data.discount);
+      setCoupon(data.discount);
     } catch (err) {
-      setReferral(null);
-      setError(err?.message || "Unable to apply referral code.");
+      setCoupon(null);
+      setError(err?.message || "Unable to apply coupon code.");
     } finally {
-      setReferralLoading(false);
+      setCouponLoading(false);
     }
   }
 
@@ -367,7 +367,7 @@ export default function CheckoutPage() {
   const durationDays =
     Number(plan.durationDays || 0) > 0 ? Number(plan.durationDays) : 365;
 
-  const payableAmount = referral?.amount ?? price;
+  const payableAmount = coupon?.amount ?? price;
 
   /* =========================================================
      UI
@@ -492,19 +492,19 @@ export default function CheckoutPage() {
 
                 <div className="mt-4 space-y-2">
                   <label
-                    htmlFor="referral-code"
+                    htmlFor="coupon-code"
                     className="text-sm font-medium"
                   >
-                    Referral code
+                    Coupon code
                   </label>
 
                   <div className="flex gap-2">
                     <input
-                      id="referral-code"
-                      value={referralCode}
+                      id="coupon-code"
+                      value={couponCode}
                       onChange={(event) => {
-                        setReferralCode(event.target.value.toUpperCase());
-                        setReferral(null);
+                        setCouponCode(event.target.value.toUpperCase());
+                        setCoupon(null);
                       }}
                       placeholder="Enter code"
                       className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
@@ -512,19 +512,19 @@ export default function CheckoutPage() {
 
                     <button
                       type="button"
-                      onClick={applyReferralCode}
-                      disabled={referralLoading}
+                      onClick={applyCouponCode}
+                      disabled={couponLoading}
                       className="rounded-md bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
                     >
-                      {referralLoading ? "Checking..." : "Apply"}
+                      {couponLoading ? "Checking..." : "Apply"}
                     </button>
                   </div>
 
-                  {referral && (
+                  {coupon && (
                     <p className="text-sm font-medium text-green-600">
                       Discount applied: ₹
-                      {Number(referral.discountAmount).toLocaleString("en-IN")}.
-                      Pay ₹{Number(referral.amount).toLocaleString("en-IN")}.
+                      {Number(coupon.discountAmount).toLocaleString("en-IN")}.
+                      Pay ₹{Number(coupon.amount).toLocaleString("en-IN")}.
                     </p>
                   )}
                 </div>

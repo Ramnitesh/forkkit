@@ -927,16 +927,16 @@ export default function CartPage() {
           setWallet(data.wallet);
 
           /*
-           * A referred customer's signup bonus is applied to this order by the
+           * A redeemer customer's signup bonus is applied to this order by the
            * server whether or not they tick anything. Pre-ticking the toggle
            * here is not what makes that happen — it only means the reduction
            * shows up in the total they are about to confirm, with a reason,
            * instead of arriving as an unexplained debit later.
            *
-           * Unticking it sends referralBonusOptOut, which is the only way to
+           * Unticking it sends couponBonusOptOut, which is the only way to
            * keep the bonus in the wallet for next time.
            */
-          if (Number(data.wallet.referralBonus?.amount || 0) > 0) {
+          if (Number(data.wallet.couponBonus?.amount || 0) > 0) {
             setUseWallet(true);
           }
         })
@@ -1350,15 +1350,15 @@ export default function CartPage() {
             : {}),
 
           /*
-           * Sent whenever a referral bonus is held, not only when one of the
+           * Sent whenever a coupon bonus is held, not only when one of the
            * toggles above is on. Unticking the wallet is how a customer keeps
            * their bonus for the next order, and this is the only signal that
            * says so — without it the server applies the bonus they just
            * declined, and the total they confirmed is not the total they
            * were charged.
            */
-          ...(token && Number(wallet?.referralBonus?.amount || 0) > 0
-            ? { referralBonusOptOut: !useWallet }
+          ...(token && Number(wallet?.couponBonus?.amount || 0) > 0
+            ? { couponBonusOptOut: !useWallet }
             : {}),
 
           ...(token ? { applyMembership: useMembership } : {}),
@@ -2165,8 +2165,8 @@ export default function CartPage() {
                                 onChange={(e) => setUseWallet(e.target.checked)}
                                 className="h-4 w-4 accent-orange-500"
                               />
-                              {Number(wallet.referralBonus?.amount || 0) > 0
-                                ? `Apply your referral bonus (${inr(wallet.referralBonus.amount)})`
+                              {Number(wallet.couponBonus?.amount || 0) > 0
+                                ? `Apply your coupon bonus (${inr(wallet.couponBonus.amount)})`
                                 : `Use wallet (${inr(wallet.balance)})`}
                             </span>
                             <span className="text-sm font-bold text-green-700">
@@ -2175,7 +2175,7 @@ export default function CartPage() {
                           </label>
                         )}
 
-                        {Number(wallet.referralBonus?.amount || 0) > 0 && (
+                        {Number(wallet.couponBonus?.amount || 0) > 0 && (
                           <div className="text-xs text-muted-foreground">
                             {useWallet
                               ? "Your welcome bonus is covering this order."

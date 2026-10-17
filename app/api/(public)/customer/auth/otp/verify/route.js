@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone } from "@/lib/phone";
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { bindReferral } from "@/lib/referrals";
+import { bindCoupon } from "@/lib/coupons";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
 import { normalizeAddresses } from "@/lib/addresses";
 
@@ -17,11 +17,11 @@ import { signCustomerToken } from "@/api/_lib/customer-auth";
  * plus the profile. The customer row is auto-created on first login —
  * storefront login never requires a separate signup step.
  *
- * Body: { phone: "10-digit", code: "123456", tenantSlug: "store-slug", referralCode? }
+ * Body: { phone: "10-digit", code: "123456", tenantSlug: "store-slug", couponCode? }
  */
 export async function POST(request) {
   try {
-    const { phone, code, tenantSlug, referralCode } = await request.json();
+    const { phone, code, tenantSlug, couponCode } = await request.json();
 
     const cleanPhone = normalizePhone(phone);
 
@@ -79,10 +79,10 @@ export async function POST(request) {
      */
     let customer;
 
-    /* Referral outcome for an account's first login, echoed to the storefront
+    /* Coupon outcome for an account's first login, echoed to the storefront
        so it can confirm "your ₹X is in your wallet". Null when no code was
-       supplied, or when the account already has a referral. */
-    let referral = null;
+       supplied, or when the account already has a coupon. */
+    let coupon = null;
 
     const { rows: existingRows } = await db.query(
       `
@@ -119,11 +119,11 @@ export async function POST(request) {
     }
 
     /*
-     * REFERRAL REWARDS — bind on the first login of an account that has no
-     * referral yet.
+     * COUPON REWARDS — bind on the first login of an account that has no
+     * coupon yet.
      *
      * This deliberately runs for an EXISTING customer row too, not only one
-     * this request created. A referred friend usually does not sign up before
+     * this request created. A friend who redeems usually does not sign up before
      * ordering: they tap the link, browse, and check out as a guest, and
      * guest checkout calls ensureCustomerRecord, which creates the customers
      * row first. Binding only on row creation therefore dropped the code for
@@ -131,30 +131,30 @@ export async function POST(request) {
      * either party. If they ever logged in afterwards the code was still in
      * localStorage and was refused for the same reason.
      *
-     * Farming is not weakened by this. bindReferral owns the real guard: it
-     * refuses any customer that already has a referral row, and
-     * customer_referrals is unique on ("tenantId","referredCustomerId"), so an
+     * Farming is not weakened by this. bindCoupon owns the real guard: it
+     * refuses any customer that already has a coupon row, and
+     * customer_coupons is unique on ("tenantId","redeemerCustomerId"), so an
      * account can be attributed exactly once, ever. The old check here was a
      * stricter approximation of that same invariant, in the wrong layer.
      *
-     * The code is resolved from the database inside bindReferral, so nothing
+     * The code is resolved from the database inside bindCoupon, so nothing
      * about who is being credited is trusted from the client. A rejected code
-     * (self-referral, same phone, already referred) must not block login, so
+     * (self-coupon, same phone, already redeemer) must not block login, so
      * the result is only reported back.
      */
-    if (referralCode) {
-      const bound = await bindReferral({
+    if (couponCode) {
+      const bound = await bindCoupon({
         tenantId: tenant.id,
-        code: referralCode,
-        referredCustomerId: customer.id,
+        code: couponCode,
+        redeemerCustomerId: customer.id,
       });
 
-      referral = bound.ok
+      coupon = bound.ok
         ? {
             applied: true,
             /* The bonus is already in their wallet, so the storefront can say
                so immediately rather than promising it later. Zero means the
-               tenant runs a referrer-only program. */
+               tenant runs a sharer-only program. */
             bonusAmount: bound.bonus?.credited ? bound.bonus.amount : 0,
           }
         : { applied: false, reason: bound.code, message: bound.error };
@@ -188,7 +188,7 @@ export async function POST(request) {
 
     return json({
       accessToken: token,
-      ...(referral ? { referral } : {}),
+      ...(coupon ? { coupon } : {}),
       customer: {
         id: customer.id,
         phone: customer.phone,

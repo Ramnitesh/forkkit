@@ -2,7 +2,7 @@ import { v4 as uuid } from "uuid";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { getLoyaltySettings, getTenantEnabledModules } from "@/lib/wallet";
-import { getHeldReferredBonus } from "@/lib/referrals";
+import { getHeldRedeemerBonus } from "@/lib/coupons";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
@@ -83,14 +83,14 @@ export async function GET(request) {
     const loyalty = await getLoyaltySettings(customer.tenantId);
 
     /*
-     * The signup bonus this customer is still holding, if they were referred
-     * at all. Checkout and booking apply this automatically, so the storefront
+     * The signup bonus this customer is still holding, if a coupon was applied
+     * to them at all. Checkout and booking apply this automatically, so the storefront
      * has to be able to name it — a silent reduction on the total is not
      * something a customer should have to work out for themselves. Null when
-     * there is no referral, when the bonus was never granted, or after a
+     * there is no coupon, when the bonus was never granted, or after a
      * clawback cleared it.
      */
-    const heldBonus = await getHeldReferredBonus(
+    const heldBonus = await getHeldRedeemerBonus(
       customer.tenantId,
       customer.customerId,
     );
@@ -103,7 +103,7 @@ export async function GET(request) {
         tierName: row.tierName || null,
         pointsRate: loyalty.pointsRate,
         pointValue: loyalty.pointValue,
-        referralBonus: heldBonus
+        couponBonus: heldBonus
           ? { amount: heldBonus.amount, earnedAt: heldBonus.earnedAt }
           : null,
       },

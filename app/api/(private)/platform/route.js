@@ -1014,7 +1014,7 @@ export async function GET(request) {
       return json(result);
     }
 
-    if (action === "referral-codes") {
+    if (action === "coupon-codes") {
       const result = await db.query(`
         SELECT
           id,
@@ -1026,11 +1026,11 @@ export async function GET(request) {
           active,
           "expiresAt" AS "expiresAt",
           "createdAt" AS "createdAt"
-        FROM referral_codes
+        FROM coupon_codes
         ORDER BY "createdAt" DESC
       `);
 
-      return json({ referralCodes: result.rows });
+      return json({ couponCodes: result.rows });
     }
 
     /* =====================================================
@@ -1325,7 +1325,7 @@ export async function GET(request) {
       spr."planId",
 
       spr.amount,
-      spr."referralCode",
+      spr."couponCode",
       spr."discountAmount",
       spr."upiTransactionId",
       spr."paymentScreenshot",
@@ -1965,7 +1965,7 @@ export async function POST(request) {
       );
     }
 
-    if (action === "create-referral-code") {
+    if (action === "create-coupon-code") {
       const {
         code,
         discountType = "percent",
@@ -2015,7 +2015,7 @@ export async function POST(request) {
       try {
         const result = await db.query(
           `
-            INSERT INTO referral_codes (
+            INSERT INTO coupon_codes (
               id, code, "discountType", "discountValue", "maxUses", active, "expiresAt", "createdAt"
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, NOW()::text)
@@ -2032,20 +2032,20 @@ export async function POST(request) {
           ],
         );
 
-        return json({ success: true, referralCode: result.rows[0] }, 201);
+        return json({ success: true, couponCode: result.rows[0] }, 201);
       } catch (error) {
         if (error?.code === "23505") {
-          return json({ error: "Referral code already exists." }, 400);
+          return json({ error: "Coupon code already exists." }, 400);
         }
 
         throw error;
       }
     }
 
-    if (action === "toggle-referral-code") {
+    if (action === "toggle-coupon-code") {
       const result = await db.query(
         `
-          UPDATE referral_codes
+          UPDATE coupon_codes
           SET active = $1
           WHERE id = $2
           RETURNING *
@@ -2054,9 +2054,137 @@ export async function POST(request) {
       );
 
       if (!result.rows[0])
-        return json({ error: "Referral code not found." }, 404);
+        return json({ error: "Coupon code not found." }, 404);
 
-      return json({ success: true, referralCode: result.rows[0] });
+      return json({ success: true, couponCode: result.rows[0] });
+    }
+
+    if (action === "update-coupon-code") {
+      const {
+        id,
+        code,
+        discountType = "percent",
+        discountValue,
+        maxUses,
+        expiresAt,
+        active,
+      } = body;
+
+      if (!id) return json({ error: "Coupon code id is required." }, 400);
+
+      const existing = await db.query(
+        `SELECT * FROM coupon_codes WHERE id = $1`,
+        [id],
+      );
+
+      if (!existing.rows[0])
+        return json({ error: "Coupon code not found." }, 404);
+
+      const normalizedCode = String(code ?? existing.rows[0].code)
+        .trim()
+        .toUpperCase();
+      const numericValue = Number(discountValue ?? existing.rows[0].discountValue);
+      const rawMaxUses = maxUses === undefined ? existing.rows[0].maxUses : maxUses;
+      const numericMaxUses =
+        rawMaxUses === "" || rawMaxUses === null || rawMaxUses === undefined
+          ? null
+          : Number(rawMaxUses);
+
+      if (!/^[A-Z0-9_-]{3,40}$/.test(normalizedCode)) {
+        return json(
+          { error: "Code must be 3-40 letters, numbers, _ or -." },
+          400,
+        );
+      }
+
+      if (!["percent", "fixed"].includes(discountType)) {
+        return json({ error: "Discount type must be percent or fixed." }, 400);
+      }
+
+      if (
+        !Number.isFinite(numericValue) ||
+        numericValue <= 0 ||
+        (discountType === "percent" && numericValue > 100)
+      ) {
+        return json({ error: "Invalid discount value." }, 400);
+      }
+
+      if (
+        numericMaxUses !== null &&
+        (!Number.isInteger(numericMaxUses) || numericMaxUses < 1)
+      ) {
+        return json(
+          { error: "Max uses must be a positive whole number." },
+          400,
+        );
+      }
+
+      if (
+        numericMaxUses !== null &&
+        numericMaxUses < Number(existing.rows[0].usedCount || 0)
+      ) {
+        return json(
+          {
+            error: `Max uses cannot be below the ${existing.rows[0].usedCount} already recorded.`,
+          },
+          400,
+        );
+      }
+
+      try {
+        const result = await db.query(
+          `
+            UPDATE coupon_codes
+            SET
+              code = $2,
+              "discountType" = $3,
+              "discountValue" = $4,
+              "maxUses" = $5,
+              "expiresAt" = $6,
+              active = $7
+            WHERE id = $1
+            RETURNING *
+          `,
+          [
+            id,
+            normalizedCode,
+            discountType,
+            numericValue,
+            numericMaxUses,
+            expiresAt || null,
+            active === undefined ? existing.rows[0].active : active === true,
+          ],
+        );
+
+        if (!result.rows[0])
+          return json({ error: "Coupon code not found." }, 404);
+
+        return json({ success: true, couponCode: result.rows[0] });
+      } catch (error) {
+        if (error?.code === "23505") {
+          return json({ error: "Coupon code already exists." }, 400);
+        }
+
+        throw error;
+      }
+    }
+
+    if (action === "delete-coupon-code") {
+      if (!body.id) return json({ error: "Coupon code id is required." }, 400);
+
+      const result = await db.query(
+        `
+          DELETE FROM coupon_codes
+          WHERE id = $1
+          RETURNING id, code
+        `,
+        [body.id],
+      );
+
+      if (!result.rows[0])
+        return json({ error: "Coupon code not found." }, 404);
+
+      return json({ success: true, deleted: result.rows[0] });
     }
 
     /* =====================================================
@@ -2431,7 +2559,7 @@ export async function PUT(request) {
         spr."tenantId",
         spr."planId",
         spr.amount,
-        spr."referralCode",
+        spr."couponCode",
         spr."discountAmount",
         spr.status,
         spr."upiTransactionId",
@@ -2502,7 +2630,7 @@ export async function PUT(request) {
        * Validate amount.
        *
        * Payment request amount should match the plan price after the
-       * referral discount captured when the request was submitted.
+       * coupon discount captured when the request was submitted.
        */
       const requestAmount = Number(paymentRequest.amount || 0);
       const planPrice = Number(paymentRequest.planPrice || 0);
