@@ -5,7 +5,7 @@ import { getAllPosts } from "@/lib/blog";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Indocia Blog — WhatsApp ordering & local business guides",
+  title: "Indocia Blog - WhatsApp ordering & local business guides",
   description:
     "Practical guides for bakeries, restaurants, salons, hotels and local shops: online ordering, bookings, loyalty and getting found on Google.",
   path: "/blog",
@@ -32,7 +32,7 @@ export default function BlogPage() {
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-white/60">
             Practical playbooks for bakeries, restaurants, salons, hotels and
-            shops — online ordering, bookings, loyalty and getting found on
+            shops - online ordering, bookings, loyalty and getting found on
             Google.
           </p>
         </div>

@@ -1025,7 +1025,7 @@ function SignupForm() {
                         </h2>
 
                         <p className="text-sm text-muted-foreground">
-                          Pick the industry that fits you best — we&apos;ll then
+                          Pick the industry that fits you best - we&apos;ll then
                           show the business types inside it.
                         </p>
                       </div>
@@ -1122,7 +1122,7 @@ function SignupForm() {
                           />
 
                           <p className="mt-2 text-xs text-muted-foreground">
-                            Whatever you type becomes your business type — it
+                            Whatever you type becomes your business type - it
                             does not have to exist in our list.
                           </p>
                         </div>

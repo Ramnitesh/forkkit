@@ -5,6 +5,10 @@ import Link from "next/link";
 import { motion, useMotionValue, useTransform } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import WhatsAppSupportButton, {
+  WhatsAppIcon,
+} from "@/components/landing/whatsapp-support-button";
+import { supportWhatsappUrl } from "@/lib/contact";
 import {
   ArrowRight,
   CalendarDays,
@@ -657,7 +661,7 @@ function CTA({ config }) {
   );
 }
 
-export function Footer({ config }) {
+export function Footer({ config, reserveSupportSpace = false }) {
   const CURATED = ["restaurant", "bakery", "salon", "boutique", "hotel"];
   const businesses = CURATED.map((slug) =>
     INDUSTRIES.find((industry) => industry.slug === slug)
@@ -745,13 +749,13 @@ export function Footer({ config }) {
                 </a>
 
                 <a
-                  href="https://wa.me/"
+                  href={supportWhatsappUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on WhatsApp"
                   className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-green-500/40 hover:bg-green-500/10 hover:text-green-400"
                 >
-                  <MessageCircle className="h-4 w-4 transition-transform group-hover:scale-110" />
+                  <WhatsAppIcon className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
               </div>
             </div>
@@ -893,7 +897,13 @@ export function Footer({ config }) {
           </div>
         </div>
 
-        <div className="mt-10 border-t border-white/10 py-7">
+        <div
+          className={
+            reserveSupportSpace
+              ? "mt-10 border-t border-white/10 pt-7 pb-28"
+              : "mt-10 border-t border-white/10 py-7"
+          }
+        >
           <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-xs text-white/40">
@@ -978,7 +988,9 @@ export default function IndustryLandingPage({ config }) {
       <Demos config={config} tenants={tenants} />
       <Related config={config} />
       <CTA config={config} />
-      <Footer config={config} />
+      <Footer config={config} reserveSupportSpace />
+
+      <WhatsAppSupportButton />
 
       <style jsx global>{`
         @keyframes marquee {

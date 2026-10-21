@@ -25,6 +25,7 @@ import {
   Crown,
   Activity,
   RotateCcw,
+  Headset,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
@@ -468,6 +469,24 @@ export default function BusinessLayout({ children }) {
           )}
         </nav>
         <div className="border-t p-4 shrink-0">
+          <Link
+            href="/business/customer-support"
+            className={`mb-3 flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${
+              pathname === "/business/customer-support"
+                ? "border-[#a9e8bf] bg-[#e9fbef] text-[#128C3E]"
+                : "border-[#c9f1d6] bg-[#f2fcf5] text-[#128C3E] hover:bg-[#e9fbef]"
+            }`}
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366] text-white shadow-sm">
+              <Headset className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block">Help &amp; Support</span>
+              <span className="block text-[11px] font-medium text-[#128C3E]/75">
+                Get help on WhatsApp
+              </span>
+            </span>
+          </Link>
           <div className="px-1 py-2">
             <div className="text-xs text-muted-foreground">Signed in as</div>
             <div className="text-sm font-semibold truncate">{user?.name}</div>

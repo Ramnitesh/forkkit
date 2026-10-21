@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "About Indocia — Websites & WhatsApp Ordering for Local Businesses",
+  title: "About Indocia - Websites & WhatsApp Ordering for Local Businesses",
   description: "Indocia helps local businesses in India launch websites and take orders and bookings through WhatsApp. Learn about the team and mission behind Indocia.",
   path: "/legal/about",
 });

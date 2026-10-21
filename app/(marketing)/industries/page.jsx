@@ -9,9 +9,9 @@ import {
 } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Industries We Serve — Websites for 20+ Business Types | Indocia",
+  title: "Industries We Serve - Websites for 20+ Business Types | Indocia",
   description:
-    "Bakeries, cafés, restaurants, salons, spas, hotels, boutiques, local shops, tiffin services, florists, gyms and more — websites with WhatsApp ordering for every local business.",
+    "Bakeries, cafés, restaurants, salons, spas, hotels, boutiques, local shops, tiffin services, florists, gyms and more - websites with WhatsApp ordering for every local business.",
   path: "/industries",
 });
 
