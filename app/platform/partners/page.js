@@ -6,6 +6,7 @@ import { Loader2, Plus, Search } from "lucide-react";
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
 import { platformApi } from "@/components/platform/ui/platformApi";
+import Modal from "@/components/platform/ui/Modal";
 
 const TABS = [
   { key: "partners", label: "Partners" },
@@ -157,6 +158,8 @@ export default function PlatformPartnersPage() {
 
   const [newPartner, setNewPartner] = useState({ name: "", phone: "", email: "" });
   const [showNewPartner, setShowNewPartner] = useState(false);
+  const [markPaidModal, setMarkPaidModal] = useState(null);
+  const [markPaidReference, setMarkPaidReference] = useState("");
 
   const loadOverview = useCallback(async () => {
     const [overviewData, accountsData] = await Promise.all([
@@ -385,12 +388,9 @@ export default function PlatformPartnersPage() {
       }
 
       if (action === "paid") {
-        const reference = window.prompt("Transfer reference (optional)?") || undefined;
-
-        await platformApi("mark-partner-payout-paid", {
-          method: "PUT",
-          body: { payoutId: payout.id, reference },
-        });
+        setMarkPaidReference("");
+        setMarkPaidModal(payout);
+        return;
       }
 
       if (action === "reject") {
@@ -1032,6 +1032,49 @@ export default function PlatformPartnersPage() {
         </div>
       ) : null}
       </div>
+
+      {markPaidModal ? (
+        <Modal onClose={busy ? undefined : () => setMarkPaidModal(null)} maxWidth="max-w-md">
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Mark payout as paid</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Add an optional transfer reference for{" "}
+                <span className="font-medium text-slate-700">{markPaidModal.accountName || markPaidModal.accountId}</span>
+                {" "}({markPaidModal.periodMonth}, {inr(markPaidModal.amount)}).
+              </p>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-slate-700">Transfer reference</label>
+              <input
+                value={markPaidReference}
+                onChange={(e) => setMarkPaidReference(e.target.value)}
+                placeholder="UTR / Transaction ID (optional)"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setMarkPaidModal(null)}
+                disabled={busy}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmMarkPaid}
+                disabled={busy}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Mark as paid
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </main>
   );
 }

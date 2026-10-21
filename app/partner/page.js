@@ -78,13 +78,13 @@ export default function PartnerDashboardPage() {
 
       {/* REFERRAL LINK */}
 
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5">
         <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
           Your referral link & code
         </div>
 
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <code className="flex-1 truncate rounded-lg bg-white px-3 py-2 text-sm text-slate-700 ring-1 ring-emerald-200">
+          <code className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-emerald-200 sm:text-sm">
             {referralLink}
           </code>
 
@@ -104,7 +104,7 @@ export default function PartnerDashboardPage() {
 
       {/* STATS */}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           icon={Share2}
           label="Referred merchants"
