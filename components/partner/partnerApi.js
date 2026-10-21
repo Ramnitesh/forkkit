@@ -89,7 +89,11 @@ export async function partnerApi(path, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(data.error || "Partner request failed.");
+    const message =
+      data?.error ||
+      data?.message ||
+      `Partner request failed (${response.status})`;
+    throw new Error(message);
   }
 
   return data;

@@ -49,6 +49,7 @@ import {
 } from "@/lib/subscription";
 import {
   listPartnerAccounts,
+  listPartnerTeamsWithReferrals,
   registerPartner,
   getPartnerAccountById,
   approvePartnerAccount,
@@ -1138,6 +1139,16 @@ export async function GET(request) {
         search: url.searchParams.get("search"),
         limit: url.searchParams.get("limit"),
         offset: url.searchParams.get("offset"),
+      });
+
+      return json(result);
+    }
+
+    /* The team tree: every partner, their managers/agents, and the
+       merchants each of them referred. */
+    if (action === "partner-teams") {
+      const result = await listPartnerTeamsWithReferrals({
+        limit: url.searchParams.get("limit"),
       });
 
       return json(result);

@@ -171,9 +171,12 @@ export default function PartnerRegisterPage() {
             <input
               type="tel"
               inputMode="numeric"
+              autoComplete="tel"
+              maxLength={10}
+              pattern="[0-9]*"
               value={form.phone}
               onChange={(e) => {
-                update("phone", e.target.value);
+                update("phone", e.target.value.replace(/\D/g, "").slice(0, 10));
                 setOtpSent(false);
                 setOtp("");
               }}
@@ -205,8 +208,11 @@ export default function PartnerRegisterPage() {
               <input
                 type="text"
                 inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                pattern="[0-9]*"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value)}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="6-digit code"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tracking-widest focus:border-emerald-500 focus:outline-none"
               />

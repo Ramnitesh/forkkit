@@ -9,6 +9,7 @@ import { platformApi } from "@/components/platform/ui/platformApi";
 
 const TABS = [
   { key: "partners", label: "Partners" },
+  { key: "teams", label: "Teams & Referrals" },
   { key: "commissions", label: "Commissions" },
   { key: "payouts", label: "Payouts" },
   { key: "settings", label: "Settings" },
@@ -53,6 +54,86 @@ function Pill({ status, styles }) {
   );
 }
 
+const REFERRAL_STATUS_STYLES = {
+  pending: "bg-amber-50 text-amber-700 ring-amber-200",
+  qualified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  rejected: "bg-red-50 text-red-700 ring-red-200",
+};
+
+/**
+ * A titled list of the merchants one account brought in. Reused for the
+ * partner's own referrals and for each team member's, so the admin
+ * reads the same shape wherever they look.
+ */
+function ReferralGroup({ title, referrals, nested = false }) {
+  if (!referrals?.length) {
+    if (nested) return null;
+
+    return (
+      <div className="px-4 py-3">
+        <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+          {title}
+        </div>
+
+        <div className="mt-2 text-sm text-slate-400">No referrals yet.</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={nested ? "mt-2" : "px-4 py-3"}>
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+        {title} <span className="text-slate-300">({referrals.length})</span>
+      </div>
+
+      <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+        <table className="w-full text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="px-3 py-2">Store</th>
+              <th className="px-3 py-2">Slug</th>
+              <th className="px-3 py-2">Code</th>
+              <th className="px-3 py-2">Channel</th>
+              <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">First payment</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {referrals.map((referral) => (
+              <tr key={referral.id} className="border-b border-slate-100 last:border-0">
+                <td className="px-3 py-2 font-medium text-slate-900">
+                  {referral.tenantName || "Unnamed store"}
+                </td>
+
+                <td className="px-3 py-2 text-slate-500">{referral.tenantSlug || "—"}</td>
+
+                <td className="px-3 py-2 font-mono text-xs text-slate-600">
+                  {referral.referralCode || "—"}
+                </td>
+
+                <td className="px-3 py-2 capitalize text-slate-500">
+                  {referral.channel || "—"}
+                </td>
+
+                <td className="px-3 py-2">
+                  <Pill status={referral.status} styles={REFERRAL_STATUS_STYLES} />
+                </td>
+
+                <td className="px-3 py-2 text-slate-500">
+                  {referral.firstPaymentAt
+                    ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN")
+                    : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function PlatformPartnersPage() {
   const [tab, setTab] = useState("partners");
   const [error, setError] = useState("");
@@ -65,6 +146,9 @@ export default function PlatformPartnersPage() {
 
   const [commissions, setCommissions] = useState([]);
   const [commissionStatus, setCommissionStatus] = useState("all");
+
+  const [teams, setTeams] = useState([]);
+  const [teamSearch, setTeamSearch] = useState("");
 
   const [payouts, setPayouts] = useState([]);
   const [periodMonth, setPeriodMonth] = useState("");
@@ -93,6 +177,12 @@ export default function PlatformPartnersPage() {
     setCommissions(data.commissions || []);
   }, [commissionStatus]);
 
+  const loadTeams = useCallback(async () => {
+    const data = await platformApi("partner-teams");
+
+    setTeams(data.teams || []);
+  }, []);
+
   const loadPayouts = useCallback(async () => {
     const data = await platformApi("partner-payouts");
 
@@ -117,6 +207,10 @@ export default function PlatformPartnersPage() {
   }, [loadOverview]);
 
   useEffect(() => {
+    if (tab === "teams") {
+      loadTeams().catch((err) => setError(err?.message || "Unable to load teams."));
+    }
+
     if (tab === "commissions") {
       loadCommissions().catch((err) => setError(err?.message || "Unable to load commissions."));
     }
@@ -128,7 +222,7 @@ export default function PlatformPartnersPage() {
     if (tab === "settings") {
       loadSettings().catch((err) => setError(err?.message || "Unable to load settings."));
     }
-  }, [tab, loadCommissions, loadPayouts, loadSettings]);
+  }, [tab, loadTeams, loadCommissions, loadPayouts, loadSettings]);
 
   const run = async (fn) => {
     setBusy(true);
@@ -158,6 +252,53 @@ export default function PlatformPartnersPage() {
       );
     });
   }, [accounts, search, statusFilter]);
+
+  /* The team tree is filtered on the partner, the member, or the
+     merchant either of them brought in — an admin looking for "who
+     referred Sukho?" should find it by the store name too. */
+  const filteredTeams = useMemo(() => {
+    const q = teamSearch.toLowerCase().trim();
+
+    if (!q) return teams;
+
+    const matches = (referral) =>
+      String(referral.tenantName || "").toLowerCase().includes(q) ||
+      String(referral.tenantSlug || "").toLowerCase().includes(q);
+
+    return teams
+      .map((team) => {
+        const partnerHit =
+          String(team.partner.name || "").toLowerCase().includes(q) ||
+          String(team.partner.phone || "").includes(q) ||
+          String(team.partner.referralCode || "").toLowerCase().includes(q);
+
+        const partnerReferrals = team.referrals.filter(matches);
+
+        const members = team.members
+          .map((member) => {
+            const memberHit =
+              String(member.account.name || "").toLowerCase().includes(q) ||
+              String(member.account.phone || "").includes(q) ||
+              String(member.account.referralCode || "").toLowerCase().includes(q);
+
+            const memberReferrals = member.referrals.filter(matches);
+
+            if (!partnerHit && !memberHit && !memberReferrals.length) return null;
+
+            return { ...member, referrals: memberReferrals };
+          })
+          .filter(Boolean);
+
+        if (!partnerHit && !partnerReferrals.length && !members.length) return null;
+
+        return {
+          ...team,
+          referrals: partnerReferrals,
+          members,
+        };
+      })
+      .filter(Boolean);
+  }, [teams, teamSearch]);
 
   const changeStatus = (account, status) =>
     run(async () => {
@@ -279,7 +420,8 @@ export default function PlatformPartnersPage() {
   const updateSetting = (key, value) => setSettings((prev) => ({ ...prev, [key]: value }));
 
   return (
-    <div className="space-y-6">
+    <main className="p-4 sm:p-6 lg:p-8">
+      <div className="space-y-6">
       <PlatformHeader title="Referral Partners" description="Manage partners, commissions and payouts" />
 
       {/* TABS */}
@@ -490,6 +632,106 @@ export default function PlatformPartnersPage() {
                   ) : null}
                 </tbody>
               </table>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* TEAMS & REFERRALS TAB */}
+
+      {tab === "teams" ? (
+        <div className="space-y-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={teamSearch}
+              onChange={(e) => setTeamSearch(e.target.value)}
+              placeholder="Search partner, team member or referred store"
+              className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm sm:max-w-sm"
+            />
+          </div>
+
+          {filteredTeams.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+              {teamSearch ? "No teams match your search." : "No partner teams yet."}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredTeams.map((team) => (
+                <div
+                  key={team.partner.id}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                >
+                  {/* TEAM OWNER */}
+                  <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900">
+                        {team.partner.name || "—"}
+                        <span className="ml-2 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white">
+                          Partner
+                        </span>
+                      </div>
+
+                      <div className="mt-0.5 text-xs text-slate-500">
+                        {team.partner.phone} ·{" "}
+                        <span className="font-mono">{team.partner.referralCode}</span>
+                      </div>
+                    </div>
+
+                    <div className="ml-auto flex items-center gap-2">
+                      <Pill status={team.partner.status} styles={ACCOUNT_STATUS_STYLES} />
+                      <span className="rounded-full bg-white px-2.5 py-1 text-xs text-slate-600 ring-1 ring-slate-200">
+                        {team.members.length} team member
+                        {team.members.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {/* PARTNER'S OWN REFERRALS */}
+                    <ReferralGroup
+                      title="Referred by partner (direct)"
+                      referrals={team.referrals}
+                    />
+
+                    {/* TEAM MEMBERS */}
+                    {team.members.map((member) => (
+                      <div key={member.account.id} className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-slate-900">
+                            {member.account.name || "—"}
+                          </span>
+
+                          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">
+                            {member.account.accountType}
+                          </span>
+
+                          <Pill status={member.account.status} styles={ACCOUNT_STATUS_STYLES} />
+
+                          <span className="text-xs text-slate-400">
+                            {member.account.phone} ·{" "}
+                            <span className="font-mono">
+                              {member.account.referralCode}
+                            </span>
+                          </span>
+                        </div>
+
+                        <ReferralGroup
+                          title={`Referred by ${member.account.name || "this member"}`}
+                          referrals={member.referrals}
+                          nested
+                        />
+                      </div>
+                    ))}
+
+                    {team.members.length === 0 && team.referrals.length === 0 ? (
+                      <div className="px-4 py-6 text-center text-sm text-slate-400">
+                        No team members and no referrals yet.
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -789,6 +1031,7 @@ export default function PlatformPartnersPage() {
           </button>
         </div>
       ) : null}
-    </div>
+      </div>
+    </main>
   );
 }

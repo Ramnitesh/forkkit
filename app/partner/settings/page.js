@@ -53,7 +53,7 @@ export default function PartnerSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Settings</h1>
+        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Settings</h1>
 
         <p className="text-sm text-slate-500">Your account and payout details.</p>
       </div>

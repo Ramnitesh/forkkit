@@ -72,7 +72,7 @@ export default function PartnerTeamPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Team</h1>
+        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Team</h1>
 
         <p className="text-sm text-slate-500">
           Recruit managers and agents. Each member gets their own referral code.
@@ -141,47 +141,90 @@ export default function PartnerTeamPage() {
           Your team is empty.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Phone</th>
-                <th className="px-4 py-3">Referral code</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
+        <>
+          {/* MOBILE CARDS */}
+          <div className="space-y-3 sm:hidden">
+            {team.map((member) => (
+              <div
+                key={member.id}
+                className="rounded-xl border border-slate-200 bg-white p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-slate-900">
+                      {member.name || "—"}
+                    </div>
+                    <div className="text-xs text-slate-400">
+                      {TYPE_LABELS[member.accountType] || member.accountType}
+                    </div>
+                  </div>
 
-            <tbody>
-              {team.map((member) => (
-                <tr key={member.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3 font-medium text-slate-900">{member.name || "—"}</td>
+                  <span
+                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
+                      STATUS_STYLES[member.status] || "bg-slate-50 text-slate-600 ring-slate-200"
+                    }`}
+                  >
+                    {String(member.status || "").replace("_", " ")}
+                  </span>
+                </div>
 
-                  <td className="px-4 py-3 text-slate-600">
-                    {TYPE_LABELS[member.accountType] || member.accountType}
-                  </td>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                  <div>
+                    <span className="text-slate-400">Phone: </span>
+                    <span className="text-slate-700">{member.phone}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Code: </span>
+                    <span className="font-mono text-slate-600">{member.referralCode}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
 
-                  <td className="px-4 py-3 text-slate-500">{member.phone}</td>
-
-                  <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                    {member.referralCode}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                        STATUS_STYLES[member.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                      }`}
-                    >
-                      {member.status.replace("_", " ")}
-                    </span>
-                  </td>
+          {/* DESKTOP TABLE */}
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Referral code</th>
+                  <th className="px-4 py-3">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+
+              <tbody>
+                {team.map((member) => (
+                  <tr key={member.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-4 py-3 font-medium text-slate-900">{member.name || "—"}</td>
+
+                    <td className="px-4 py-3 text-slate-600">
+                      {TYPE_LABELS[member.accountType] || member.accountType}
+                    </td>
+
+                    <td className="px-4 py-3 text-slate-500">{member.phone}</td>
+
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                      {member.referralCode}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
+                          STATUS_STYLES[member.status] || "bg-slate-50 text-slate-600 ring-slate-200"
+                        }`}
+                      >
+                        {String(member.status || "").replace("_", " ")}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

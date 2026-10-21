@@ -5,6 +5,7 @@ import {
   listCommissionsForAccount,
   qualifyPendingCommissions,
 } from "@/lib/partner-commission";
+import { getPartnerSettings } from "@/lib/partners";
 
 /**
  * GET /api/partner/earnings — commission history + running totals.
@@ -23,10 +24,11 @@ export async function GET(request) {
 
   await qualifyPendingCommissions({ accountId: auth.account.id });
 
-  const [totals, commissions] = await Promise.all([
+  const [totals, commissions, settings] = await Promise.all([
     getCommissionTotals(auth.account.id),
     listCommissionsForAccount(auth.account, { status }),
+    getPartnerSettings(),
   ]);
 
-  return json({ totals, commissions });
+  return json({ totals, commissions, settings });
 }

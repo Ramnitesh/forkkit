@@ -10,9 +10,9 @@ import {
   Receipt,
   Settings,
   LogOut,
-  Menu,
-  X,
   Share2,
+  X,
+  ChevronRight,
 } from "lucide-react";
 
 import { partnerApi, getStoredPartner, clearPartnerSession } from "@/components/partner/partnerApi";
@@ -23,13 +23,27 @@ const ROLE_LABELS = {
   agent: "Sales Agent",
 };
 
+function getInitials(name) {
+  if (!name) return "P";
+
+  const parts = String(name)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (parts.length === 0) return "P";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export default function PartnerLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [account, setAccount] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   /*
    * The login/register pages live inside this layout but must not be
@@ -96,6 +110,9 @@ export default function PartnerLayout({ children }) {
     return null;
   }
 
+  const initials = getInitials(account?.name);
+  const roleLabel = ROLE_LABELS[account?.accountType] || account?.accountType;
+
   return (
     <div className="flex min-h-screen bg-slate-50">
       {/* SIDEBAR */}
@@ -109,9 +126,7 @@ export default function PartnerLayout({ children }) {
           <div className="mt-4 rounded-lg bg-slate-900 px-3 py-2">
             <div className="text-sm font-semibold text-white">{account.name || "Partner"}</div>
 
-            <div className="text-xs text-slate-400">
-              {ROLE_LABELS[account.accountType] || account.accountType}
-            </div>
+            <div className="text-xs text-slate-400">{roleLabel}</div>
 
             <div className="mt-1 truncate font-mono text-[11px] text-emerald-400">
               {account.referralCode}
@@ -159,42 +174,127 @@ export default function PartnerLayout({ children }) {
       <div className="flex-1">
         {/* MOBILE HEADER */}
 
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2 md:hidden">
           <Link href="/partner" className="font-black">
             Indocia <span className="text-emerald-600">Partners</span>
           </Link>
 
-          <button onClick={() => setMobileOpen((open) => !open)} aria-label="Menu">
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          <button
+            onClick={() => setProfileOpen(true)}
+            aria-label="Open profile menu"
+            className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-sm font-semibold text-white shadow-sm ring-1 ring-emerald-500/40"
+          >
+            {initials}
           </button>
         </div>
 
-        {mobileOpen ? (
-          <div className="border-b border-slate-200 bg-white md:hidden">
-            {menu.map((item) => (
+        <main className="mx-auto w-full max-w-6xl px-4 py-6 pb-32 sm:px-6 sm:py-8 md:px-8 md:pb-10">
+          {children}
+        </main>
+
+        {/* MOBILE PROFILE SHEET */}
+        {profileOpen ? (
+          <>
+            <div
+              className="fixed inset-0 z-50 bg-slate-900/40 md:hidden"
+              onClick={() => setProfileOpen(false)}
+            />
+
+            <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xs flex-col bg-white shadow-2xl transition-transform duration-300 ease-out md:hidden">
+              <div className="flex items-center justify-between px-4 py-3">
+                <div className="text-sm font-semibold text-slate-900">My Profile</div>
+
+                <button
+                  onClick={() => setProfileOpen(false)}
+                  aria-label="Close profile"
+                  className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-5">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-lg font-semibold text-white">
+                  {initials}
+                </div>
+
+                <div className="min-w-0">
+                  <div className="truncate text-base font-semibold text-slate-900">
+                    {account?.name || "Partner"}
+                  </div>
+
+                  <div className="text-sm text-slate-500">{roleLabel}</div>
+
+                  <div className="mt-1 truncate font-mono text-xs text-emerald-600">
+                    {account?.referralCode || "—"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto">
+                <div className="border-t border-slate-100">
+                  <Link
+                    href="/partner/settings"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center justify-between px-4 py-3 text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Settings className="h-4 w-4 text-slate-400" />
+                      Settings &amp; payout details
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 px-4 py-4">
+                <button
+                  onClick={() => {
+                    setProfileOpen(false);
+                    logout();
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign out
+                </button>
+              </div>
+            </aside>
+          </>
+        ) : null}
+      </div>
+
+      {/*
+       * MOBILE BOTTOM NAV
+       *
+       * A direct child of the page shell (not the scrolling content) so
+       * it is never affected by content ancestors. Positioning and safe
+       * area padding come from plain CSS in globals.css instead of
+       * arbitrary utility classes, so they can never be purged.
+       */}
+      <nav className="partner-bottom-nav md:hidden" aria-label="Partner navigation">
+        <div className="partner-bottom-nav__inner">
+          {menu.slice(0, 5).map((item) => {
+            const active =
+              item.href === "/partner"
+                ? pathname === "/partner"
+                : pathname.startsWith(item.href);
+
+            return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 text-sm text-slate-700"
+                className={`partner-bottom-nav__item ${
+                  active ? "partner-bottom-nav__item--active" : ""
+                }`}
               >
-                <item.icon className="h-4 w-4" />
-                {item.label}
+                <item.icon className="h-5 w-5" />
+                <span className="partner-bottom-nav__label">{item.label}</span>
               </Link>
-            ))}
-
-            <button
-              onClick={logout}
-              className="flex w-full items-center gap-3 px-4 py-3 text-sm text-slate-700"
-            >
-              <LogOut className="h-4 w-4" />
-              Sign out
-            </button>
-          </div>
-        ) : null}
-
-        <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">{children}</main>
-      </div>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

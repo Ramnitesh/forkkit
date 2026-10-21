@@ -881,6 +881,14 @@ export function Footer({ config }) {
                   Refund Policy
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/partner/register"
+                  className="font-medium text-emerald-400/90 transition hover:text-emerald-400"
+                >
+                  Be A Partner
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

@@ -57,7 +57,7 @@ const ICONS = {
 /*
  * Features that own configuration, not just an on/off switch.
  *
- * Customer Wallet, Membership and Coupon Rewards are dependent on the
+ * Customer Wallet, Membership and Referral Rewards are dependent on the
  * customer feature set, so their setup lives here beside the activation that
  * unlocks them — the Manage panel on the feature card opens the matching panel
  * below the grid. Keys must match the catalog in lib/modules.js.

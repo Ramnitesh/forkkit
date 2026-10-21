@@ -37,7 +37,7 @@ export default function PartnerPayoutsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Payouts</h1>
+        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Payouts</h1>
 
         <p className="text-sm text-slate-500">
           Monthly settlements of your available commissions.
@@ -74,48 +74,97 @@ export default function PartnerPayoutsPage() {
           No payouts yet. Your available commissions are settled monthly.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Period</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Method</th>
-                <th className="px-4 py-3">Reference</th>
-                <th className="px-4 py-3">Paid on</th>
-              </tr>
-            </thead>
+        <>
+          {/* MOBILE CARDS */}
+          <div className="space-y-3 sm:hidden">
+            {payouts.map((payout) => (
+              <div
+                key={payout.id}
+                className="rounded-xl border border-slate-200 bg-white p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-medium text-slate-700">{payout.periodMonth}</div>
+                    <div className="mt-1 text-lg font-black text-slate-900">
+                      {inr(payout.amount)}
+                    </div>
+                  </div>
 
-            <tbody>
-              {payouts.map((payout) => (
-                <tr key={payout.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3 font-medium text-slate-700">{payout.periodMonth}</td>
+                  <span
+                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
+                      STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200"
+                    }`}
+                  >
+                    {payout.status}
+                  </span>
+                </div>
 
-                  <td className="px-4 py-3 font-semibold text-slate-900">{inr(payout.amount)}</td>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <div className="text-slate-400">Method</div>
+                    <div className="uppercase text-slate-700">{payout.method || "—"}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">Paid on</div>
+                    <div className="text-slate-700">
+                      {payout.paidAt
+                        ? new Date(payout.paidAt).toLocaleDateString("en-IN")
+                        : "—"}
+                    </div>
+                  </div>
+                  <div className="col-span-2 min-w-0">
+                    <div className="text-slate-400">Reference</div>
+                    <div className="truncate text-slate-700">{payout.reference || "—"}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
 
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                        STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                      }`}
-                    >
-                      {payout.status}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-3 uppercase text-slate-500">{payout.method || "—"}</td>
-
-                  <td className="px-4 py-3 text-slate-500">{payout.reference || "—"}</td>
-
-                  <td className="px-4 py-3 text-slate-500">
-                    {payout.paidAt ? new Date(payout.paidAt).toLocaleDateString("en-IN") : "—"}
-                  </td>
+          {/* DESKTOP TABLE */}
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Period</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Method</th>
+                  <th className="px-4 py-3">Reference</th>
+                  <th className="px-4 py-3">Paid on</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+
+              <tbody>
+                {payouts.map((payout) => (
+                  <tr key={payout.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-4 py-3 font-medium text-slate-700">{payout.periodMonth}</td>
+
+                    <td className="px-4 py-3 font-semibold text-slate-900">{inr(payout.amount)}</td>
+
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
+                          STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200"
+                        }`}
+                      >
+                        {payout.status}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3 uppercase text-slate-500">{payout.method || "—"}</td>
+
+                    <td className="px-4 py-3 text-slate-500">{payout.reference || "—"}</td>
+
+                    <td className="px-4 py-3 text-slate-500">
+                      {payout.paidAt ? new Date(payout.paidAt).toLocaleDateString("en-IN") : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

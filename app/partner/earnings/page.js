@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { partnerApi } from "@/components/partner/partnerApi";
 
@@ -15,8 +15,98 @@ const STATUS_STYLES = {
 
 const STATUS_OPTIONS = ["all", "pending", "qualified", "payable", "paid", "reversed"];
 
+const STATUS_INFO = {
+  pending: {
+    title: "Pending (Hold Period)",
+    description:
+      "Commission created on approved payment. It waits out the qualification hold (to allow refunds/reversals) before becoming eligible for payout.",
+    action: "No action needed. It will auto-qualify after the hold period ends.",
+  },
+  qualified: {
+    title: "Qualified (Eligible)",
+    description:
+      "Passed hold period and eligible for payout. Will be included in the next payout batch when the admin creates one.",
+    action: "No action needed. Admin will include in upcoming payout batch.",
+  },
+  payable: {
+    title: "Payable (In Batch)",
+    description: "Included in a payout batch and awaiting admin approval/payment.",
+    action: "Wait for admin to approve and mark as paid.",
+  },
+  paid: {
+    title: "Paid",
+    description: "Payout completed and transferred to your account.",
+    action: "Completed.",
+  },
+  reversed: {
+    title: "Reversed/Clawback",
+    description: "Payment was refunded/reversed. If paid, a clawback was applied to future payouts.",
+    action: "No action needed.",
+  },
+  rejected: {
+    title: "Rejected",
+    description: "Commission rejected by admin.",
+    action: "Contact admin for details if needed.",
+  },
+};
+
 function inr(value) {
   return `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+function commissionEligibleDate(commission, holdDays) {
+  return new Date(
+    new Date(commission.createdAt).getTime() + holdDays * 24 * 60 * 60 * 1000,
+  ).toLocaleDateString("en-IN");
+}
+
+/** Shared expanded detail block used by both the table and mobile cards. */
+function CommissionDetail({ commission, holdDays }) {
+  const info = STATUS_INFO[commission.status];
+
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="font-medium text-slate-900">
+        {info?.title || commission.status}
+      </div>
+
+      <p className="text-slate-600">{info?.description}</p>
+
+      <p className="text-slate-500">
+        <span className="font-medium">Next step:</span> {info?.action}
+      </p>
+
+      {commission.status === "pending" ? (
+        <p className="text-slate-500">
+          <span className="font-medium">Tip:</span> Commissions qualify after{" "}
+          <span className="font-semibold">
+            {holdDays} day{holdDays === 1 ? "" : "s"}
+          </span>{" "}
+          hold period set by admin. Created on{" "}
+          {new Date(commission.createdAt).toLocaleDateString("en-IN")}, it will
+          become eligible around{" "}
+          <span className="font-semibold">
+            {commissionEligibleDate(commission, holdDays)}
+          </span>
+          . Once qualified, it appears as Available and goes into the next payout
+          batch.
+        </p>
+      ) : null}
+
+      <div className="grid gap-1 text-xs text-slate-500 sm:grid-cols-2">
+        <div>Rate: {(Number(commission.rate || 0) * 100).toFixed(0)}%</div>
+        <div>Gross: {inr(commission.grossAmount)}</div>
+        <div>Created: {new Date(commission.createdAt).toLocaleString("en-IN")}</div>
+        {commission.qualifiedAt ? (
+          <div>Qualified: {new Date(commission.qualifiedAt).toLocaleString("en-IN")}</div>
+        ) : null}
+        {commission.paidAt ? (
+          <div>Paid: {new Date(commission.paidAt).toLocaleString("en-IN")}</div>
+        ) : null}
+        {commission.payoutId ? <div>Payout ID: {commission.payoutId}</div> : null}
+      </div>
+    </div>
+  );
 }
 
 function SummaryCard({ label, value, tone = "slate" }) {
@@ -40,6 +130,7 @@ export default function PartnerEarningsPage() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("all");
   const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,11 +150,12 @@ export default function PartnerEarningsPage() {
 
   const totals = data?.totals;
   const commissions = data?.commissions || [];
+  const holdDays = Number(data?.settings?.qualificationHoldDays || 7);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Earnings</h1>
+        <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Earnings</h1>
 
         <p className="text-sm text-slate-500">
           Every commission you have earned, and where it stands.
@@ -104,58 +196,131 @@ export default function PartnerEarningsPage() {
           No commissions yet.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Merchant</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3 text-right">Amount</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
+        <>
+          {/* MOBILE CARDS */}
+          <div className="space-y-3 sm:hidden">
+            {commissions.map((commission) => {
+              const open = expanded === commission.id;
 
-            <tbody>
-              {commissions.map((commission) => (
-                <tr key={commission.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3 text-slate-500">
-                    {new Date(commission.createdAt).toLocaleDateString("en-IN")}
-                  </td>
-
-                  <td className="px-4 py-3 text-slate-700">
-                    {commission.tenantName || "—"}
-                  </td>
-
-                  <td className="px-4 py-3 text-slate-600">{commission.typeLabel}</td>
-
-                  <td className="px-4 py-3 text-xs capitalize text-slate-500">
-                    {String(commission.sourceType || "").replace("_", " ")}
-                  </td>
-
-                  <td
-                    className={`px-4 py-3 text-right font-semibold ${
-                      commission.amount < 0 ? "text-red-600" : "text-slate-900"
-                    }`}
+              return (
+                <div
+                  key={commission.id}
+                  className="rounded-xl border border-slate-200 bg-white"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(open ? null : commission.id)}
+                    className="flex w-full items-start justify-between gap-3 p-4 text-left"
                   >
-                    {inr(commission.amount)}
-                  </td>
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-slate-900">
+                        {commission.tenantName || "—"}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-400">
+                        {new Date(commission.createdAt).toLocaleDateString("en-IN")} ·{" "}
+                        {commission.typeLabel}
+                      </div>
+                    </div>
 
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                        STATUS_STYLES[commission.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                      }`}
-                    >
-                      {commission.status}
-                    </span>
-                  </td>
+                    <div className="shrink-0 text-right">
+                      <div
+                        className={`font-semibold ${
+                          commission.amount < 0 ? "text-red-600" : "text-slate-900"
+                        }`}
+                      >
+                        {inr(commission.amount)}
+                      </div>
+
+                      <span
+                        className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
+                          STATUS_STYLES[commission.status] ||
+                          "bg-slate-50 text-slate-600 ring-slate-200"
+                        }`}
+                      >
+                        {commission.status}
+                      </span>
+                    </div>
+                  </button>
+
+                  {open ? (
+                    <div className="border-t border-slate-100 bg-slate-50/50 p-4">
+                      <CommissionDetail commission={commission} holdDays={holdDays} />
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* DESKTOP TABLE */}
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Merchant</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3 text-right">Amount</th>
+                  <th className="px-4 py-3">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+
+              <tbody>
+                {commissions.map((commission) => (
+                  <Fragment key={commission.id}>
+                    <tr
+                      className="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
+                      onClick={() =>
+                        setExpanded((prev) => (prev === commission.id ? null : commission.id))
+                      }
+                    >
+                      <td className="px-4 py-3 text-slate-500">
+                        {new Date(commission.createdAt).toLocaleDateString("en-IN")}
+                      </td>
+
+                      <td className="px-4 py-3 text-slate-700">
+                        {commission.tenantName || "—"}
+                      </td>
+
+                      <td className="px-4 py-3 text-slate-600">{commission.typeLabel}</td>
+
+                      <td className="px-4 py-3 text-xs capitalize text-slate-500">
+                        {String(commission.sourceType || "").replace("_", " ")}
+                      </td>
+
+                      <td
+                        className={`px-4 py-3 text-right font-semibold ${
+                          commission.amount < 0 ? "text-red-600" : "text-slate-900"
+                        }`}
+                      >
+                        {inr(commission.amount)}
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
+                            STATUS_STYLES[commission.status] || "bg-slate-50 text-slate-600 ring-slate-200"
+                          }`}
+                        >
+                          {commission.status}
+                        </span>
+                      </td>
+                    </tr>
+
+                    {expanded === commission.id ? (
+                      <tr className="bg-slate-50/50">
+                        <td colSpan={6} className="px-4 py-3">
+                          <CommissionDetail commission={commission} holdDays={holdDays} />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 /**
- * Live end-to-end check for Coupon Rewards, including the payout.
+ * Live end-to-end check for Referral Rewards, including the payout.
  *
  * The bug this guards: a completed order paying a coupon reward twice. The
  * completion hook in app/api/(private)/business/orders/[id]/route.js is called
