@@ -9,6 +9,21 @@ import TenantsTable from "@/components/platform/ui/TenantsTable";
 import TenantModal from "@/components/platform/ui/TenantModal";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import { getTemplateLabel } from "@/lib/templates";
+import {
+  getBusinessTypeLabel,
+  getIndustryLabel,
+} from "@/lib/industry-setup";
+
+/* The business type of a store — the free-text "Other" type, the industry
+ * label, or the storefront layout for stores created before the industry
+ * column existed. */
+function businessTypeLabel(tenant) {
+  return getBusinessTypeLabel(
+    tenant?.industry,
+    tenant?.industrySetup,
+    getTemplateLabel(tenant?.template),
+  );
+}
 
 export default function PlatformTenantsPage() {
   const [tenants, setTenants] = useState([]);
@@ -63,7 +78,9 @@ export default function PlatformTenantsPage() {
         tenant.phone?.toString().toLowerCase().includes(q) ||
         tenant.planName?.toLowerCase().includes(q) ||
         tenant.subscriptionStatus?.toLowerCase().includes(q) ||
-        getTemplateLabel(tenant.template)?.toLowerCase().includes(q)
+        getTemplateLabel(tenant.template)?.toLowerCase().includes(q) ||
+        getIndustryLabel(tenant.industry, null)?.toLowerCase().includes(q) ||
+        businessTypeLabel(tenant)?.toLowerCase().includes(q)
       );
     });
   }, [tenants, search]);

@@ -10,17 +10,17 @@ import TenantFeatureGrid from "./TenantFeatureGrid";
 import TenantActivityFeed from "./TenantActivityFeed";
 import { platformApi } from "./platformApi";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
-
-const BUSINESS_TYPES = [
-  ["restaurant", "Restaurant"],
-  ["cafe", "Café"],
-  ["bakery", "Bakery"],
-  ["salon", "Salon"],
-  ["spa", "Spa"],
-  ["tiffin", "Tiffin"],
-  ["cloud_kitchen", "Cloud Kitchen"],
-  ["fresh_market", "Fresh Market"],
-];
+import IndustryPicker, {
+  IndustrySetupFields,
+} from "@/components/ui/industry-picker";
+import { getTemplateLabel } from "@/lib/templates";
+import {
+  CUSTOM_INDUSTRY_SLUG,
+  getBusinessTypeLabel,
+  getIndustryLabel,
+  getIndustrySetup,
+  getIndustryTemplate,
+} from "@/lib/industry-setup";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -28,10 +28,6 @@ const TABS = [
   { key: "access", label: "Access" },
   { key: "activity", label: "Activity" },
 ];
-
-function businessTypeLabel(template) {
-  return BUSINESS_TYPES.find(([value]) => value === template)?.[1] || template;
-}
 
 function Info({ label, value }) {
   return (
@@ -45,12 +41,31 @@ function Info({ label, value }) {
   );
 }
 
+/* Are the answers of the pending industry different from the saved ones? */
+function setupDiffers(currentSetup, nextSetup, industry) {
+  const fields = getIndustrySetup(industry)?.fields || [];
+
+  return fields.some((field) => {
+    const next = nextSetup?.[field.key];
+    const current = currentSetup?.[field.key];
+
+    if (field.type === "checkbox") {
+      return Boolean(next) !== Boolean(current);
+    }
+
+    return String(next ?? "") !== String(current ?? "");
+  });
+}
+
 export default function TenantModal({ tenantId, onClose }) {
   const [data, setData] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selectedTemplate, setSelectedTemplate] = useState("");
+
+  /* The business type the admin is editing towards. */
+  const [pending, setPending] = useState({ industry: null, setup: {} });
+
   const [changeOpen, setChangeOpen] = useState(false);
   const [replaceCatalog, setReplaceCatalog] = useState(false);
   const [destructiveConfirmOpen, setDestructiveConfirmOpen] = useState(false);
@@ -71,7 +86,12 @@ export default function TenantModal({ tenantId, onClose }) {
       });
 
       setData(result);
-      setSelectedTemplate(result?.tenant?.template || "");
+
+      /* Start the editor from the store's current business type. */
+      setPending({
+        industry: result?.tenant?.industry || null,
+        setup: { ...(result?.tenant?.industrySetup || {}) },
+      });
     } catch (err) {
       console.error("Tenant details error:", err);
 
@@ -85,6 +105,38 @@ export default function TenantModal({ tenantId, onClose }) {
     loadTenant();
   }, [loadTenant]);
 
+  const currentIndustry = data?.tenant?.industry || null;
+
+  const currentSetup = data?.tenant?.industrySetup || {};
+
+  const currentLabel = getBusinessTypeLabel(
+    currentIndustry,
+    currentSetup,
+    getTemplateLabel(data?.tenant?.template),
+  );
+
+  const pendingTemplate = pending.industry
+    ? getIndustryTemplate(pending.industry)
+    : "";
+
+  const pendingLabel = pending.industry
+    ? getBusinessTypeLabel(
+        pending.industry,
+        pending.setup,
+        getTemplateLabel(pendingTemplate),
+      )
+    : "";
+
+  const customTypeMissing =
+    pending.industry === CUSTOM_INDUSTRY_SLUG &&
+    String(pending.setup?.businessType || "").trim().length < 2;
+
+  const hasChanges =
+    Boolean(pending.industry) &&
+    !customTypeMissing &&
+    (pending.industry !== currentIndustry ||
+      setupDiffers(currentSetup, pending.setup, pending.industry));
+
   const submitTypeChange = async (shouldReplace) => {
     try {
       setChangingType(true);
@@ -95,19 +147,25 @@ export default function TenantModal({ tenantId, onClose }) {
         method: "PUT",
         path: `/api/platform/tenants/${tenantId}/type`,
         body: {
-          template: selectedTemplate,
+          industry: pending.industry,
+          setup: pending.setup,
           replaceCatalog: shouldReplace,
         },
       });
 
       setData((current) => ({ ...current, tenant: result.tenant }));
-      setSelectedTemplate(result.tenant.template);
+
+      setPending({
+        industry: result.tenant.industry || null,
+        setup: { ...(result.tenant.industrySetup || {}) },
+      });
+
       setChangeOpen(false);
       setDestructiveConfirmOpen(false);
       setChangeMessage(
         shouldReplace
-          ? `Business type changed to ${businessTypeLabel(result.tenant.template)}. Default catalog created.`
-          : `Business type changed to ${businessTypeLabel(result.tenant.template)}. Existing catalog preserved.`,
+          ? `Business type changed to ${pendingLabel}. Default catalog created.`
+          : `Business type changed to ${pendingLabel}. Existing catalog preserved.`,
       );
     } catch (err) {
       setChangeError(err?.message || "Unable to change business type.");
@@ -117,7 +175,8 @@ export default function TenantModal({ tenantId, onClose }) {
   };
 
   return (
-    <Modal onClose={onClose}>
+    <>
+      <Modal onClose={onClose}>
       {loading ? (
         <div className="py-12 text-center text-sm text-slate-500">
           Loading store...
@@ -211,8 +270,18 @@ export default function TenantModal({ tenantId, onClose }) {
             <Info label="Address" value={data?.tenant?.address} />
 
             <Info
-              label="Business Type"
-              value={businessTypeLabel(data?.tenant?.template)}
+              label="Industry"
+              value={getIndustryLabel(
+                currentIndustry,
+                getTemplateLabel(data?.tenant?.template),
+              )}
+            />
+
+            <Info label="Business Type" value={currentLabel} />
+
+            <Info
+              label="Storefront Layout"
+              value={getTemplateLabel(data?.tenant?.template)}
             />
 
             <Info label="Owner Name" value={data?.tenant?.ownerName} />
@@ -234,32 +303,63 @@ export default function TenantModal({ tenantId, onClose }) {
             </h3>
 
             <p className="mt-2 text-sm text-slate-500">
-              Current Type: {businessTypeLabel(data?.tenant?.template)}
+              Current Industry:{" "}
+              {getIndustryLabel(
+                currentIndustry,
+                getTemplateLabel(data?.tenant?.template),
+              )}
             </p>
 
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-              <label className="flex-1 text-sm font-medium text-slate-700">
-                New business type
-                <select
-                  value={selectedTemplate}
-                  onChange={(event) => setSelectedTemplate(event.target.value)}
-                  className="mt-1 block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                >
-                  {BUSINESS_TYPES.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <p className="mt-1 text-sm text-slate-500">
+              Current Business Type: {currentLabel}
+            </p>
 
+            <p className="mt-1 text-xs text-slate-400">
+              Pick the same business type the customer chose at signup — the
+              industry decides the storefront layout, the theme and the
+              questions below.
+            </p>
+
+            <IndustryPicker
+              value={pending}
+              onChange={(next) =>
+                setPending({
+                  industry: next.industry || null,
+                  setup: next.setup || {},
+                })
+              }
+              showIntro={false}
+              className="mt-4"
+            />
+
+            <IndustrySetupFields
+              industry={pending.industry}
+              setup={pending.setup}
+              onChange={(setup) =>
+                setPending((current) => ({ ...current, setup }))
+              }
+              className="mt-4"
+            />
+
+            {pending.industry && (
+              <p className="mt-3 text-xs text-slate-500">
+                New storefront layout:{" "}
+                <span className="font-medium text-slate-700">
+                  {getTemplateLabel(pendingTemplate)}
+                </span>
+              </p>
+            )}
+
+            {customTypeMissing && (
+              <p className="mt-3 text-sm font-medium text-red-600">
+                Please enter a business type.
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                disabled={
-                  changingType ||
-                  !selectedTemplate ||
-                  selectedTemplate === data?.tenant?.template
-                }
+                disabled={changingType || !hasChanges}
                 onClick={() => {
                   setChangeError("");
                   setChangeMessage("");
@@ -270,6 +370,13 @@ export default function TenantModal({ tenantId, onClose }) {
               >
                 Change Business Type
               </button>
+
+              {pending.industry &&
+                pending.industry !== currentIndustry && (
+                  <span className="text-xs text-slate-500">
+                    {currentLabel} → {pendingLabel}
+                  </span>
+                )}
             </div>
 
             {changeMessage && (
@@ -373,103 +480,111 @@ export default function TenantModal({ tenantId, onClose }) {
               Close
             </button>
           </div>
-
-          {changeOpen && (
-            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-              <div
-                className="absolute inset-0 bg-black/50"
-                onClick={() => setChangeOpen(false)}
-              />
-
-              <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-                <h3 className="text-lg font-semibold text-slate-900">
-                  Change Business Type
-                </h3>
-                <p className="mt-2 text-sm text-slate-500">
-                  {businessTypeLabel(data?.tenant?.template)} →{" "}
-                  {businessTypeLabel(selectedTemplate)}
-                </p>
-                <p className="mt-4 text-sm text-slate-600">
-                  Changing the business type can update the storefront
-                  structure, categories and products. Existing data will not be
-                  deleted automatically.
-                </p>
-
-                <div className="mt-5 space-y-3">
-                  <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3">
-                    <input
-                      type="radio"
-                      checked={!replaceCatalog}
-                      onChange={() => setReplaceCatalog(false)}
-                      className="mt-1"
-                    />
-                    <span>
-                      <span className="block text-sm font-medium text-slate-900">
-                        Change type only
-                      </span>
-                      <span className="block text-xs text-slate-500">
-                        Keep existing categories and products.
-                      </span>
-                    </span>
-                  </label>
-
-                  <label className="flex cursor-pointer gap-3 rounded-lg border border-red-200 bg-red-50/40 p-3">
-                    <input
-                      type="radio"
-                      checked={replaceCatalog}
-                      onChange={() => setReplaceCatalog(true)}
-                      className="mt-1"
-                    />
-                    <span>
-                      <span className="block text-sm font-medium text-slate-900">
-                        Change type and replace catalog
-                      </span>
-                      <span className="block text-xs text-slate-600">
-                        Delete current categories/products and create the
-                        default catalog.
-                      </span>
-                    </span>
-                  </label>
-                </div>
-
-                <div className="mt-6 flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setChangeOpen(false)}
-                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={changingType}
-                    onClick={() => {
-                      if (replaceCatalog) {
-                        setChangeOpen(false);
-                        setDestructiveConfirmOpen(true);
-                      } else {
-                        submitTypeChange(false);
-                      }
-                    }}
-                    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-                  >
-                    Continue
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <ConfirmDialog
-            open={destructiveConfirmOpen}
-            title="Replace catalog?"
-            message="This will permanently remove the current categories and products from this storefront. Orders and bookings will not be deleted. Continue?"
-            confirmText={changingType ? "Replacing..." : "Replace Catalog"}
-            onCancel={() => setDestructiveConfirmOpen(false)}
-            onConfirm={() => submitTypeChange(true)}
-          />
         </>
       )}
-    </Modal>
+      </Modal>
+
+      {/*
+       * The confirmation dialogs live outside the modal on purpose: the
+       * modal animates with a transform, which turns it into the containing
+       * block for `position: fixed` children.
+       */}
+      {changeOpen && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setChangeOpen(false)}
+          />
+
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-semibold text-slate-900">
+              Change Business Type
+            </h3>
+            <p className="mt-2 text-sm text-slate-500">
+              {currentLabel} → {pendingLabel}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Storefront layout: {getTemplateLabel(pendingTemplate)}
+            </p>
+            <p className="mt-4 text-sm text-slate-600">
+              Changing the business type updates the storefront layout,
+              theme and the industry questions. Existing data will not be
+              deleted automatically.
+            </p>
+
+            <div className="mt-5 space-y-3">
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3">
+                <input
+                  type="radio"
+                  checked={!replaceCatalog}
+                  onChange={() => setReplaceCatalog(false)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-slate-900">
+                    Change type only
+                  </span>
+                  <span className="block text-xs text-slate-500">
+                    Keep existing categories and products.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-red-200 bg-red-50/40 p-3">
+                <input
+                  type="radio"
+                  checked={replaceCatalog}
+                  onChange={() => setReplaceCatalog(true)}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-slate-900">
+                    Change type and replace catalog
+                  </span>
+                  <span className="block text-xs text-slate-600">
+                    Delete current categories/products and create the
+                    default catalog.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setChangeOpen(false)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={changingType}
+                onClick={() => {
+                  if (replaceCatalog) {
+                    setChangeOpen(false);
+                    setDestructiveConfirmOpen(true);
+                  } else {
+                    submitTypeChange(false);
+                  }
+                }}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                Continue
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={destructiveConfirmOpen}
+        title="Replace catalog?"
+        message="This will permanently remove the current categories and products from this storefront. Orders and bookings will not be deleted. Continue?"
+        confirmText={changingType ? "Replacing..." : "Replace Catalog"}
+        onCancel={() => setDestructiveConfirmOpen(false)}
+        onConfirm={() => submitTypeChange(true)}
+      />
+    </>
   );
 }

@@ -5,6 +5,37 @@ import { Eye, MessageCircle, Phone } from "lucide-react";
 import StatusBadge from "./StatusBadge";
 import EmptyState from "./EmptyState";
 import { getTemplateLabel } from "@/lib/templates";
+import {
+  getBusinessTypeLabel,
+  getIndustryLabel,
+} from "@/lib/industry-setup";
+
+/* The business type of a store — the free-text "Other" type, the industry
+ * label, or the storefront layout for stores created before the industry
+ * column existed. */
+function businessTypeLabel(tenant) {
+  return getBusinessTypeLabel(
+    tenant?.industry,
+    tenant?.industrySetup,
+    getTemplateLabel(tenant?.template),
+  );
+}
+
+/*
+ * The small line under the type chip. For the free-text "Other" industry it
+ * names the industry ("Other") so the custom business type and the industry
+ * it belongs to are both visible; otherwise it keeps showing the storefront
+ * layout.
+ */
+function typeSecondaryLabel(tenant) {
+  if (!tenant?.industry) return null;
+
+  const industryLabel = getIndustryLabel(tenant.industry, null);
+
+  return industryLabel && industryLabel !== businessTypeLabel(tenant)
+    ? industryLabel
+    : getTemplateLabel(tenant.template);
+}
 
 export default function TenantsTable({ tenants, onView }) {
   return (
@@ -42,8 +73,14 @@ export default function TenantsTable({ tenants, onView }) {
 
                 <td className="px-5 py-4">
                   <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
-                    {getTemplateLabel(tenant.template)}
+                    {businessTypeLabel(tenant)}
                   </span>
+
+                  {tenant.industry && (
+                    <div className="text-xs text-slate-400 mt-1">
+                      {typeSecondaryLabel(tenant)}
+                    </div>
+                  )}
                 </td>
 
                 <td className="px-5 py-4">

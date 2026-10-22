@@ -216,7 +216,9 @@ export async function POST(request) {
         ],
       );
 
-      await createStarterCatalog(db, tenantId, resolvedTemplate);
+      await createStarterCatalog(db, tenantId, resolvedTemplate, {
+        generic: cleanIndustry === CUSTOM_INDUSTRY_SLUG,
+      });
 
       await db.query(
         `

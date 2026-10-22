@@ -10,6 +10,7 @@ import { Loader2, Store, Settings, User, Check, Eye, Lock, LayoutTemplate, Credi
 import { isServiceTemplate } from "@/lib/product-types";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
 import { getIndustriesByGroup } from "@/lib/industry-setup";
+import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizeBusinessHours, WEEK_DAYS } from "@/lib/business-hours";
 import { Switch } from "@/components/ui/switch";
@@ -943,6 +944,7 @@ export default function BusinessSettings() {
                 <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
                   <Store className="h-4 w-4 text-slate-400" />
                   {t?.industrySetup?.businessType ||
+                    getIndustry(t?.industry)?.label ||
                     getTemplateLabel(t?.template)}
                 </div>
 

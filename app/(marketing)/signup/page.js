@@ -13,14 +13,7 @@ import {
   ArrowRight,
   ArrowLeft,
   Loader2,
-  Check,
   Store,
-  Utensils,
-  ShoppingBag,
-  Scissors,
-  Dumbbell,
-  BedDouble,
-  Wrench,
   Sparkles,
   Pencil,
 } from "lucide-react";
@@ -28,13 +21,15 @@ import { getIndustry } from "@/lib/industries";
 import {
   INDUSTRY_GROUPS,
   CUSTOM_INDUSTRY_SLUG,
-  getIndustriesByGroup,
-  getIndustryGroup,
   getIndustrySetup,
   getIndustryTemplate,
   getDefaultIndustrySetup,
   isKnownIndustry,
 } from "@/lib/industry-setup";
+import IndustryPicker, {
+  INDUSTRY_GROUP_ICONS,
+  IndustrySetupFields,
+} from "@/components/ui/industry-picker";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 
 const OTP_EXPIRY_SECONDS = 60;
@@ -56,16 +51,8 @@ const INITIAL_FORM = {
 const DRAFT_KEY = "indocia-signup-draft";
 const STEP_KEY = "indocia-signup-step";
 
-/* Group → icon, used for the picker tiles and the theme preview. */
-const GROUP_ICON = {
-  food: Utensils,
-  retail: ShoppingBag,
-  beauty: Scissors,
-  health: Dumbbell,
-  spaces: BedDouble,
-  everyday: Wrench,
-  other: Sparkles,
-};
+/* Group → icon, used for the theme preview. */
+const GROUP_ICON = INDUSTRY_GROUP_ICONS;
 
 const FALLBACK_STYLE = {
   color: "#ea580c",
@@ -134,14 +121,6 @@ function SignupForm() {
   const formRef = useRef(f);
 
   const [isHydrated, setIsHydrated] = useState(false);
-
-  /*
-   * The industry picker is a two-level drill-down. `groupChoice` is `undefined`
-   * until the visitor acts (then we derive the open industry from any selected
-   * business type), or an explicit group key once they pick one — with `null`
-   * meaning "back to the full industry list".
-   */
-  const [groupChoice, setGroupChoice] = useState(undefined);
 
   /*
    * The industry behind the current selection. Derived rather than stored
@@ -249,14 +228,11 @@ function SignupForm() {
     : industryMeta?.label;
 
   /*
-   * Setup questions for step 2. The business-type input is skipped there
-   * once it was captured on step 1, but still renders when signup started
+   * Setup questions for step 2 are rendered by the shared
+   * `IndustrySetupFields` component, which skips the business-type input
+   * once it was captured on step 1 but still renders it when signup started
    * straight at step 2 via ?industry=other.
    */
-  const setupFields = (industryMeta?.fields || []).filter(
-    (field) =>
-      !(isCustomIndustry && field.key === "businessType" && customBusinessType),
-  );
 
   const businessNamePlaceholder = isCustomIndustry
     ? customBusinessType
@@ -282,66 +258,25 @@ function SignupForm() {
     setF((prev) => ({ ...prev, [k]: v }));
   };
 
-  const setSetupField = (key, value) => {
+  /*
+   * The shared industry picker owns the selection itself (groups, industries,
+   * the free-text "Other" type) and hands back the next `{ industry, setup }`.
+   * The template always follows the industry, exactly like on signup.
+   */
+  const applyIndustrySelection = ({ industry, setup }) => {
     setF((prev) => ({
       ...prev,
-      setup: { ...(prev.setup || {}), [key]: value },
+      industry: industry || null,
+      template: industry ? getIndustryTemplate(industry) : "",
+      setup: setup || {},
     }));
   };
 
-  /*
-   * Selecting an industry resets the setup blob to that industry's
-   * defaults so answers from a previously picked industry never leak into
-   * a different one.
-   */
-  const chooseIndustry = (slug) => {
+  const applySetupAnswers = (setup) => {
     setF((prev) => ({
       ...prev,
-      industry: slug,
-      template: getIndustryTemplate(slug),
-      setup: getDefaultIndustrySetup(slug),
+      setup: setup || {},
     }));
-  };
-
-  /*
-   * Open a broad industry in the picker. If a business type from a *different*
-   * industry was already selected, clear it so Continue can't carry a stale
-   * choice forward.
-   */
-  const chooseGroup = (key) => {
-    setGroupChoice(key);
-
-    setF((prev) =>
-      prev.industry && getIndustryGroup(prev.industry) !== key
-        ? { ...prev, industry: null, template: "", setup: {} }
-        : prev,
-    );
-  };
-
-  /*
-   * The free-text business type behind the "Other" choice. Picking it works
-   * like picking any other industry — template and setup defaults are set
-   * once, then only the typed value updates — so an answer from a previously
-   * picked industry can never leak in.
-   */
-  const setCustomBusinessType = (value) => {
-    setF((prev) => {
-      const alreadyCustom = prev.industry === CUSTOM_INDUSTRY_SLUG;
-
-      return {
-        ...prev,
-        industry: CUSTOM_INDUSTRY_SLUG,
-        template: alreadyCustom
-          ? prev.template
-          : getIndustryTemplate(CUSTOM_INDUSTRY_SLUG),
-        setup: {
-          ...(alreadyCustom
-            ? prev.setup
-            : getDefaultIndustrySetup(CUSTOM_INDUSTRY_SLUG)),
-          businessType: value,
-        },
-      };
-    });
   };
 
   // ============================================================
@@ -397,7 +332,7 @@ function SignupForm() {
 
     try {
       const res = await fetch(
-        `/api/check-slug?slug=${encodeURIComponent(slug)}`
+        `/api/check-slug?slug=${encodeURIComponent(slug)}`,
       );
 
       const data = await res.json();
@@ -693,7 +628,7 @@ function SignupForm() {
       toast.success("A new OTP was sent");
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Unable to resend OTP"
+        error instanceof Error ? error.message : "Unable to resend OTP",
       );
     } finally {
       setLoading(false);
@@ -808,7 +743,7 @@ function SignupForm() {
 
       try {
         const res = await fetch(
-          `/api/check-slug?slug=${encodeURIComponent(slug)}`
+          `/api/check-slug?slug=${encodeURIComponent(slug)}`,
         );
 
         const data = await res.json();
@@ -938,20 +873,6 @@ function SignupForm() {
     return true;
   };
 
-  const industriesByGroup = useMemo(() => getIndustriesByGroup(), []);
-
-  /*
-   * Which broad industry is open in the picker. An explicit choice wins; when
-   * a business type is already selected (restored draft or ?industry=… in the
-   * URL) we fall back to its group so the right list opens directly.
-   */
-  const selectedGroupKey = f.industry ? getIndustryGroup(f.industry) : null;
-
-  const activeGroupKey = groupChoice === undefined ? selectedGroupKey : groupChoice;
-
-  const activeGroupMeta =
-    industriesByGroup.find((group) => group.key === activeGroupKey) || null;
-
   return (
     <>
       <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50 p-4">
@@ -1017,171 +938,10 @@ function SignupForm() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
                 >
-                  {!activeGroupMeta ? (
-                    <>
-                      <div className="mb-4">
-                        <h2 className="text-xl font-bold mb-1">
-                          Choose your industry
-                        </h2>
-
-                        <p className="text-sm text-muted-foreground">
-                          Pick the industry that fits you best - we&apos;ll then
-                          show the business types inside it.
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {industriesByGroup.map((group) => {
-                          const GroupIcon = GROUP_ICON[group.key] || Sparkles;
-                          const groupSelected = selectedGroupKey === group.key;
-
-                          return (
-                            <button
-                              key={group.key}
-                              type="button"
-                              onClick={() => chooseGroup(group.key)}
-                              className="flex flex-col items-start gap-2 rounded-xl border-2 p-3 text-left transition hover:border-neutral-300"
-                              style={{
-                                borderColor: groupSelected
-                                  ? "#ea580c"
-                                  : "#e5e5e5",
-                              }}
-                              aria-pressed={groupSelected}
-                            >
-                              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-black/[0.04]">
-                                <GroupIcon className="h-4 w-4" />
-                              </span>
-
-                              <span className="text-sm font-semibold leading-tight">
-                                {group.label}
-                              </span>
-
-                              <span className="text-[11px] leading-tight text-muted-foreground">
-                                {group.blurb}
-                              </span>
-
-                              <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                {group.key === CUSTOM_INDUSTRY_SLUG
-                                  ? "Custom type"
-                                  : `${group.industries.length} business ${
-                                      group.industries.length === 1
-                                        ? "type"
-                                        : "types"
-                                    }`}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="mb-4">
-                        <button
-                          type="button"
-                          onClick={() => setGroupChoice(null)}
-                          className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:underline"
-                        >
-                          <ArrowLeft className="h-3 w-3" />
-                          All industries
-                        </button>
-
-                        <h2 className="text-xl font-bold mb-1">
-                          {activeGroupKey === CUSTOM_INDUSTRY_SLUG
-                            ? "Other business type"
-                            : activeGroupMeta.label}
-                        </h2>
-
-                        <p className="text-sm text-muted-foreground">
-                          {activeGroupKey === CUSTOM_INDUSTRY_SLUG
-                            ? "Don't see your business in the list? Tell us what you do and we'll build a starter storefront around it."
-                            : "Choose your business type and we'll set up matching sample categories, products or services and a theme."}
-                        </p>
-                      </div>
-
-                      {activeGroupKey === CUSTOM_INDUSTRY_SLUG ? (
-                        <div
-                          className="rounded-xl border-2 p-4"
-                          style={{
-                            borderColor: isCustomIndustry ? "#475569" : "#e5e5e5",
-                          }}
-                        >
-                          <Label htmlFor="custom-business-type">
-                            Your business type *
-                          </Label>
-
-                          <Input
-                            id="custom-business-type"
-                            placeholder="e.g. Bicycle repair shop, Pet café, Cyber café"
-                            maxLength={60}
-                            autoComplete="off"
-                            value={f.setup?.businessType || ""}
-                            onChange={(e) =>
-                              setCustomBusinessType(e.target.value)
-                            }
-                          />
-
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            Whatever you type becomes your business type - it
-                            does not have to exist in our list.
-                          </p>
-                        </div>
-                      ) : (
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {activeGroupMeta.industries.map((industry) => {
-                          const setup = getIndustrySetup(industry.slug);
-                          const selected = f.industry === industry.slug;
-
-                          return (
-                            <button
-                              key={industry.slug}
-                              type="button"
-                              onClick={() => chooseIndustry(industry.slug)}
-                              className={`relative flex items-center gap-2 rounded-xl border-2 p-3 text-left transition ${
-                                selected
-                                  ? "shadow-md"
-                                  : "hover:border-neutral-300"
-                              }`}
-                              style={
-                                selected
-                                  ? {
-                                      borderColor:
-                                        setup?.color || "#ea580c",
-                                      background: setup?.tint || "#fff7ed",
-                                    }
-                                  : { borderColor: "#e5e5e5" }
-                              }
-                              aria-pressed={selected}
-                            >
-                              <span
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg"
-                                style={{
-                                  backgroundColor: selected
-                                    ? "rgba(255,255,255,0.7)"
-                                    : "rgba(0,0,0,0.04)",
-                                }}
-                                aria-hidden="true"
-                              >
-                                {industry.icon}
-                              </span>
-
-                              <span className="min-w-0 flex-1 text-xs font-semibold leading-tight">
-                                {industry.label}
-                              </span>
-
-                              {selected && (
-                                <Check
-                                  className="h-4 w-4 shrink-0"
-                                  style={{ color: setup?.color }}
-                                />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      )}
-                    </>
-                  )}
+                  <IndustryPicker
+                    value={{ industry: f.industry, setup: f.setup }}
+                    onChange={applyIndustrySelection}
+                  />
                 </motion.div>
               )}
 
@@ -1243,7 +1003,7 @@ function SignupForm() {
                           </p>
                           <p className="text-xs capitalize text-muted-foreground">
                             {INDUSTRY_GROUPS.find(
-                              (g) => g.key === industryMeta.group
+                              (g) => g.key === industryMeta.group,
                             )?.label || "Industry"}
                           </p>
                         </div>
@@ -1321,7 +1081,7 @@ function SignupForm() {
                         onChange={(e) =>
                           set(
                             "whatsappNumber",
-                            e.target.value.replace(/\D/g, "")
+                            e.target.value.replace(/\D/g, ""),
                           )
                         }
                       />
@@ -1356,75 +1116,12 @@ function SignupForm() {
 
                   {/* INDUSTRY-SPECIFIC SETUP FIELDS */}
 
-                  {setupFields.length > 0 && (
-                    <div className="mt-5 space-y-3 rounded-xl border p-4">
-                      <h3 className="text-sm font-semibold">
-                        {industryMeta.setupTitle}
-                      </h3>
-
-                      <p className="text-xs text-muted-foreground">
-                        {industryMeta.setupDescription}
-                      </p>
-
-                      <div className="space-y-3">
-                        {setupFields.map((field) => (
-                          <div key={field.key}>
-                            {field.type === "checkbox" ? (
-                              <label className="flex items-start gap-2 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-primary focus:ring-primary"
-                                  checked={Boolean(f.setup?.[field.key])}
-                                  onChange={(e) =>
-                                    setSetupField(field.key, e.target.checked)
-                                  }
-                                />
-
-                                <span className="text-sm font-medium">
-                                  {field.label}
-                                  {field.hint && (
-                                    <span className="block text-xs font-normal text-muted-foreground">
-                                      {field.hint}
-                                    </span>
-                                  )}
-                                </span>
-                              </label>
-                            ) : (
-                              <>
-                                <Label className="text-xs">
-                                  {field.label}
-                                  {field.hint && (
-                                    <span className="ml-1 text-muted-foreground/70">
-                                      ({field.hint})
-                                    </span>
-                                  )}
-                                </Label>
-
-                                <Input
-                                  type={
-                                    field.type === "number" ? "number" : "text"
-                                  }
-                                  inputMode={
-                                    field.type === "number"
-                                      ? "numeric"
-                                      : "text"
-                                  }
-                                  placeholder={field.placeholder}
-                                  maxLength={field.type === "number" ? 10 : 80}
-                                  value={f.setup?.[field.key] ?? ""}
-                                  onChange={(e) =>
-                                    setSetupField(field.key, e.target.value)
-                                  }
-                                />
-                              </>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* RECOMMENDED FEATURES (informational only) */}
-
-                      {industryMeta.recommendedFeatures?.length > 0 && (
+                  <IndustrySetupFields
+                    industry={f.industry}
+                    setup={f.setup}
+                    onChange={applySetupAnswers}
+                    footer={
+                      industryMeta?.recommendedFeatures?.length > 0 ? (
                         <p className="pt-1 text-[11px] text-muted-foreground">
                           Commonly activated for a{" "}
                           {businessTypeName || industryMeta.label}:{" "}
@@ -1433,15 +1130,16 @@ function SignupForm() {
                               .map((key) =>
                                 String(key)
                                   .replace(/([A-Z])/g, " $1")
-                                  .trim()
+                                  .trim(),
                               )
                               .join(", ")}
                           </span>
                           . You can turn these on later from Features.
                         </p>
-                      )}
-                    </div>
-                  )}
+                      ) : null
+                    }
+                    className="mt-5"
+                  />
 
                   {/* PREVIEW URL */}
 
@@ -1554,9 +1252,7 @@ function SignupForm() {
                               onChange={(e) =>
                                 handleOtpChange(index, e.target.value)
                               }
-                              onKeyDown={(e) =>
-                                handleOtpKeyDown(index, e)
-                              }
+                              onKeyDown={(e) => handleOtpKeyDown(index, e)}
                               className="h-12 w-11 text-center text-lg font-semibold sm:h-14 sm:w-12"
                               aria-label={`OTP digit ${index + 1}`}
                             />
@@ -1646,8 +1342,7 @@ function SignupForm() {
                         className="text-primary underline"
                         onClick={resendSignupOtp}
                         disabled={
-                          loading ||
-                          f.phone.replace(/\D/g, "").length !== 10
+                          loading || f.phone.replace(/\D/g, "").length !== 10
                         }
                       >
                         Resend OTP

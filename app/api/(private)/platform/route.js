@@ -805,6 +805,8 @@ export async function GET(request) {
             t.phone,
             t.address,
             t.template,
+            t.industry,
+            t."industrySetup",
             t."subscriptionId",
             t.status,
             t."suspendedAt",
