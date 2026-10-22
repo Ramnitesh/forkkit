@@ -153,6 +153,7 @@ export default function ClassicTemplate({
   const catRefs = useRef({});
 
   const filtered = {};
+  const searchTerm = q.trim().toLowerCase();
 
   data.categories.forEach((c) => {
     filtered[c.id] = [];
@@ -160,9 +161,9 @@ export default function ClassicTemplate({
 
   data.products.forEach((p) => {
     if (
-      q &&
-      !p.name.toLowerCase().includes(q.toLowerCase()) &&
-      !p.description?.toLowerCase().includes(q.toLowerCase())
+      searchTerm &&
+      !p.name?.toLowerCase().includes(searchTerm) &&
+      !p.description?.toLowerCase().includes(searchTerm)
     ) {
       return;
     }
@@ -207,6 +208,11 @@ export default function ClassicTemplate({
       filtered[p.categoryId].push(p);
     }
   });
+
+  const visibleProductCount = Object.values(filtered).reduce(
+    (count, products) => count + products.length,
+    0,
+  );
 
   const activeCategory =
     activeCat === "all"
@@ -434,9 +440,14 @@ export default function ClassicTemplate({
 
           <Input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={isSalon ? "Search services..." : "Search products..."}
-            className="border-0 shadow-none focus-visible:ring-0"
+            onChange={(e) => {
+              setQ(e.target.value);
+              /* A search should look across the whole catalogue, not only
+                 whichever category the shopper viewed previously. */
+              setActiveCat("all");
+            }}
+            placeholder="Search products..."
+            className="border-0 bg-transparent text-slate-900 caret-slate-900 shadow-none placeholder:text-neutral-400 focus-visible:ring-0"
           />
         </div>
       </div>
@@ -655,6 +666,24 @@ export default function ClassicTemplate({
       </div>
 
       <div className="container mx-auto px-4 py-8 pb-32">
+        {searchTerm && visibleProductCount === 0 && (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center shadow-sm">
+            <p className="text-base font-semibold text-slate-800">
+              No products found for &ldquo;{q.trim()}&rdquo;
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Try a different product name or clear your search.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-4"
+              onClick={() => setQ("")}
+            >
+              Clear search
+            </Button>
+          </div>
+        )}
         {data.categories.map((c) => {
           if (activeCat !== "all" && activeCat !== c.id) {
             return null;

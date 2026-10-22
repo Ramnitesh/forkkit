@@ -481,6 +481,7 @@ export default async function TenantLayout({ children, params }) {
         tint={tenant?.bgTint}
         template={tenant?.template}
         industry={tenant?.industry}
+        storefrontPro={tenant?.storefrontPro === true}
       >
         {/*
           One session, one set of controls, one place a guest is asked to

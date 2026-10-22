@@ -40,7 +40,7 @@ export default function StorefrontMoreSheet({
   onOpenChange,
   onSelect,
 }) {
-  const { primary, template, industry } = useTenantTheme();
+  const { primary, template, industry, storefrontPro } = useTenantTheme();
 
   const { session, signOut } = useStorefrontSession();
 
@@ -61,7 +61,8 @@ export default function StorefrontMoreSheet({
    * by the business type (industry) so boutique, florist and stationery shops
    * - which each have their own template - still see it.
    */
-  const isRetail = supportsWishlist(template, industry);
+  const canUseWishlist =
+    storefrontPro && supportsWishlist(template, industry);
 
   const itemClass =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-neutral-100";
@@ -224,7 +225,7 @@ export default function StorefrontMoreSheet({
             </>
           )}
 
-          {isRetail && (
+          {canUseWishlist && (
             <Link
               href={getTenantUrl(slug, "/wishlist")}
               onClick={close}

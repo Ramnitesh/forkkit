@@ -49,7 +49,7 @@ export default function StorefrontHeader({
   activeSection,
   overlay = false,
 }) {
-  const { primary, template, industry } = useTenantTheme();
+  const { primary, template, industry, storefrontPro } = useTenantTheme();
 
   const { items } = useCart();
 
@@ -85,7 +85,8 @@ export default function StorefrontHeader({
    * their heart. Both identity fields come from the tenant theme, already
    * resolved by the layout.
    */
-  const isRetail = supportsWishlist(template, industry);
+  const canUseWishlist =
+    storefrontPro && supportsWishlist(template, industry);
 
   /*
    * The overlay header is only legible while the banner is behind it. Track the
@@ -224,7 +225,7 @@ export default function StorefrontHeader({
         </Link>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          {isRetail && (
+          {canUseWishlist && (
             <Link
               href={getTenantUrl(slug, "/wishlist")}
               aria-label="Your wishlist"

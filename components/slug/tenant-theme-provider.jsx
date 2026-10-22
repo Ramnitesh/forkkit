@@ -32,6 +32,7 @@ const FALLBACK_THEME = {
   tint: "#f9fafb",
   template: null,
   industry: null,
+  storefrontPro: false,
 };
 
 export function TenantThemeProvider({
@@ -40,6 +41,7 @@ export function TenantThemeProvider({
   tint,
   template,
   industry,
+  storefrontPro,
   children,
 }) {
   const value = useMemo(
@@ -49,8 +51,9 @@ export function TenantThemeProvider({
       tint: tint || FALLBACK_THEME.tint,
       template: template || FALLBACK_THEME.template,
       industry: industry || FALLBACK_THEME.industry,
+      storefrontPro: storefrontPro === true,
     }),
-    [primary, accent, tint, template, industry],
+    [primary, accent, tint, template, industry, storefrontPro],
   );
 
   return (
