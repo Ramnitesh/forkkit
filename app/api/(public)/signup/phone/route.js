@@ -216,9 +216,11 @@ export async function POST(request) {
         ],
       );
 
-      await createStarterCatalog(db, tenantId, resolvedTemplate, {
-        generic: cleanIndustry === CUSTOM_INDUSTRY_SLUG,
-      });
+      /* Fresh "Other" tenants start with an empty catalogue — their business
+       * type is unknown, so placeholder categories would be guesswork. */
+      if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
+        await createStarterCatalog(db, tenantId, resolvedTemplate);
+      }
 
       await db.query(
         `

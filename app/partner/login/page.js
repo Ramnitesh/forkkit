@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
+import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
 
 /**
  * Partner portal login. Phone-OTP only, matching the merchant dashboard.
@@ -21,6 +22,29 @@ export default function PartnerLoginPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  /* The plan headline is fetched from the admin's commission settings; the
+   * default keeps the pitch on screen if the request fails. */
+  const [rates, setRates] = useState(DEFAULT_PARTNER_RATES);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/partner/rates", { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+
+        if (!cancelled && data?.rates) setRates(data.rates);
+      } catch {
+        /* keep the defaults */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const cleanPhone = phone.replace(/\D/g, "");
 
@@ -90,6 +114,19 @@ export default function PartnerLoginPage() {
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">Sign in to your partner dashboard</p>
+
+          <div className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-left text-xs text-emerald-800 ring-1 ring-emerald-100">
+            <span className="font-bold">{rates.direct}% commission</span> on your direct
+            referrals
+            {rates.teamOwner + rates.manager > 0 ? (
+              <>
+                {" "}
+                and <span className="font-bold">{rates.teamOwner + rates.manager}%</span> when
+                your team refers
+              </>
+            ) : null}
+            . Agents earn <span className="font-bold">{rates.agent}%</span>.
+          </div>
         </div>
 
         <form onSubmit={submit} className="mt-6 space-y-4">

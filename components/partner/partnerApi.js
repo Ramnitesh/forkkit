@@ -2,6 +2,7 @@
 
 export const PARTNER_TOKEN_KEY = "indocia-partner-token";
 export const PARTNER_USER_KEY = "indocia-partner-account";
+export const PARTNER_PLAN_KEY = "indocia-partner-plan-seen";
 
 export function getPartnerToken() {
   if (typeof window === "undefined") return null;
@@ -29,6 +30,10 @@ export function storePartnerSession(token, account) {
 export function clearPartnerSession() {
   localStorage.removeItem(PARTNER_TOKEN_KEY);
   localStorage.removeItem(PARTNER_USER_KEY);
+
+  /* A fresh sign-in is a fresh session, so the "refer & earn" highlight is
+   * due again on the next dashboard load. */
+  localStorage.removeItem(PARTNER_PLAN_KEY);
 }
 
 /**

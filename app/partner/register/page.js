@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
+import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
 
 /**
  * Partner application. Phone-verified so a referral code cannot be
@@ -22,6 +23,28 @@ export default function PartnerRegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(null);
+
+  /* The pitch quotes the admin's live commission plan. */
+  const [rates, setRates] = useState(DEFAULT_PARTNER_RATES);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/partner/rates", { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+
+        if (!cancelled && data?.rates) setRates(data.rates);
+      } catch {
+        /* keep the defaults */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const cleanPhone = form.phone.replace(/\D/g, "");
 
@@ -149,6 +172,23 @@ export default function PartnerRegisterPage() {
           <p className="mt-1 text-sm text-slate-500">
             Earn commission on every merchant you bring to Indocia.
           </p>
+
+          <div className="mt-4 space-y-1 rounded-lg bg-emerald-50 px-3 py-2 text-left text-xs text-emerald-800 ring-1 ring-emerald-100">
+            <div>
+              <span className="font-bold">{rates.direct}%</span> on your direct referrals
+            </div>
+
+            {rates.teamOwner + rates.manager > 0 ? (
+              <div>
+                <span className="font-bold">{rates.teamOwner + rates.manager}%</span> on your
+                team&apos;s referrals — build a team and earn without selling
+              </div>
+            ) : null}
+
+            <div>
+              Agents you add earn <span className="font-bold">{rates.agent}%</span> on theirs
+            </div>
+          </div>
         </div>
 
         <form onSubmit={submit} className="mt-6 space-y-4">

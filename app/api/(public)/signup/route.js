@@ -223,9 +223,14 @@ export async function POST(request) {
       ],
     );
 
-    await createStarterCatalog(db, tenantId, resolvedTemplate, {
-      generic: cleanIndustry === CUSTOM_INDUSTRY_SLUG,
-    });
+    /* Fresh "Other" tenants get a genuinely empty catalogue — their
+     * business type is unknown, so even generic placeholder categories
+     * would be guesswork. An admin who later changes an existing store to
+     * "Other" with catalog replacement still gets the generic placeholder
+     * catalog (see the platform type-change route). */
+    if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
+      await createStarterCatalog(db, tenantId, resolvedTemplate);
+    }
 
     /* USER */
 

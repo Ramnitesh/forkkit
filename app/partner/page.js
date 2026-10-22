@@ -4,6 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Check, Users, Share2, Wallet, Clock } from "lucide-react";
 
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
+import {
+  CommissionPlanCard,
+  CommissionPlanPopup,
+  markAutoShown,
+  shouldAutoShow,
+} from "@/components/partner/commission-plan";
 
 function inr(value) {
   return `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -29,6 +35,10 @@ export default function PartnerDashboardPage() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
+  /* The "refer & earn" highlight: shown once per sign-in (and again when the
+   * admin changes the plan), reopenable from the card. */
+  const [planPopupOpen, setPlanPopupOpen] = useState(false);
+
   const load = useCallback(async () => {
     try {
       setData(await partnerApi("dashboard"));
@@ -42,6 +52,18 @@ export default function PartnerDashboardPage() {
   }, [load]);
 
   const account = data?.account || getStoredPartner();
+
+  const rates = data?.rates;
+  const accountType = account?.accountType || getStoredPartner()?.accountType;
+
+  useEffect(() => {
+    if (!data?.rates) return;
+
+    if (shouldAutoShow(data.rates)) {
+      setPlanPopupOpen(true);
+      markAutoShown(data.rates);
+    }
+  }, [data?.rates]);
 
   const referralLink =
     typeof window !== "undefined" && account?.referralCode
@@ -100,7 +122,19 @@ export default function PartnerDashboardPage() {
         <div className="mt-2 font-mono text-sm font-bold tracking-widest text-emerald-800">
           {account?.referralCode}
         </div>
+
+        <p className="mt-2 text-xs text-emerald-700/80">
+          Share this code — every merchant that signs up with it is attributed to you.
+        </p>
       </div>
+
+      {/* COMMISSION PLAN — the "refer & earn" highlight of the plan */}
+
+      <CommissionPlanCard
+        accountType={accountType}
+        rates={rates}
+        onMore={() => setPlanPopupOpen(true)}
+      />
 
       {/* STATS */}
 
@@ -161,6 +195,13 @@ export default function PartnerDashboardPage() {
           </div>
         </div>
       ) : null}
+
+      <CommissionPlanPopup
+        open={planPopupOpen}
+        accountType={accountType}
+        rates={rates}
+        onClose={() => setPlanPopupOpen(false)}
+      />
     </div>
   );
 }

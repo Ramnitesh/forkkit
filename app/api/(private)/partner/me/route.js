@@ -1,5 +1,6 @@
 import { json } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
+import { getPublicPartnerRates } from "@/lib/partners";
 
 /** GET /api/partner/me — the signed-in partner account. */
 export async function GET(request) {
@@ -22,5 +23,8 @@ export async function GET(request) {
       payoutMethod: account.payoutMethod,
       payoutDetails: account.payoutDetails,
     },
+    /* The admin's commission plan, so the portal (and the public register
+     * pitch) can quote the real numbers instead of a hard-coded one. */
+    rates: await getPublicPartnerRates(),
   });
 }
