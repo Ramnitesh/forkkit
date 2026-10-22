@@ -94,7 +94,7 @@ export async function POST(request) {
     }
 
     if (walletBalance === null && points === null) {
-      return err("Nothing to adjust — provide walletDelta or pointsDelta", 400);
+      return err("Nothing to adjust - provide walletDelta or pointsDelta", 400);
     }
 
     /*

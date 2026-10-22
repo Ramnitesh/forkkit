@@ -28,13 +28,13 @@ import { useStorefrontSession } from "./storefront-session-provider";
  *
  * The store identity sits on the left; a page-appropriate action and the
  * profile button sit on the right. The profile button is the single entry
- * point to the menu — there is no separate hamburger — so this file stays the
+ * point to the menu - there is no separate hamburger - so this file stays the
  * only place the top-right cluster is defined.
  *
  * On the storefront home the bar overlays the cover image (`overlay`): it is
  * taken out of flow, painted transparent, and given a soft dark gradient so
  * the white controls stay readable over an arbitrary banner. As soon as the
- * page scrolls, the banner is behind us and the bar turns solid — otherwise
+ * page scrolls, the banner is behind us and the bar turns solid - otherwise
  * the white controls would sit on the white page underneath.
  *
  * The right-hand action follows the page: a wishlist shortcut on

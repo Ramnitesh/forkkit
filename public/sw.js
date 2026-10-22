@@ -20,7 +20,7 @@ self.addEventListener("fetch", (event) => {
   /*
    * Never touch cross-origin requests. Supabase auth, Cloudinary uploads
    * and any third-party call are none of this worker's business, and they
-   * can never match this origin's cache — intercepting them only creates
+   * can never match this origin's cache - intercepting them only creates
    * the chance to hand respondWith() a non-Response.
    */
   if (url.origin !== self.location.origin) {
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
    * The fallback MUST resolve to a Response. `caches.match()` resolves to
    * `undefined` on a miss, and respondWith() throws
    * "TypeError: Failed to convert value to 'Response'" for anything that
-   * does not convert — so a bare `.catch(() => caches.match(request))`
+   * does not convert - so a bare `.catch(() => caches.match(request))`
    * crashes the fetch handler every time the network fails and nothing is
    * cached. That is what produced intermittent unhandled rejections on the
    * login page, where Supabase's cross-origin auth GETs fail and can

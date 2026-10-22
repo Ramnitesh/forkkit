@@ -4,8 +4,8 @@
  *
  * Run with: node scripts/check-order-membership-consent.mjs
  *
- * The reported failure — "Link a customer to this record before using a
- * membership" — came from three interacting defects:
+ * The reported failure - "Link a customer to this record before using a
+ * membership" - came from three interacting defects:
  *
  *   1. The guard tested the *pre-edit* `customerId`, so linking a member
  *      and applying their discount in one save was impossible.
@@ -86,7 +86,7 @@ console.log("\n1) An echoed `false` is not a consent change");
   check("omitted is no consent", isConsentChange(true, undefined) === false);
 }
 
-console.log("\n2) The reported bug — every save 400'd on an unlinked record");
+console.log("\n2) The reported bug - every save 400'd on an unlinked record");
 {
   /*
    * A record with a phone but no customerId, the owner saving an

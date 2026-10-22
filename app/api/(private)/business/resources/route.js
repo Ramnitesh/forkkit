@@ -22,7 +22,7 @@ const RESOURCE_TYPES = [
 ];
 
 /**
- * GET /api/business/resources — list resources with today's booking
+ * GET /api/business/resources - list resources with today's booking
  * counts. Gated by the resources module (Business plan+).
  */
 export async function GET(request) {
@@ -88,7 +88,7 @@ export async function GET(request) {
 }
 
 /**
- * POST /api/business/resources — create a resource.
+ * POST /api/business/resources - create a resource.
  *
  * Body: { name, type?, zone?, capacity?, orderIndex? }
  */
@@ -155,7 +155,7 @@ export async function POST(request) {
       : [];
 
     /*
-     * Optional outlet binding — validated to belong to this tenant.
+     * Optional outlet binding - validated to belong to this tenant.
      */
     let outletId = null;
 

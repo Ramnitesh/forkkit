@@ -4,7 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteFolder } from "@/api/_lib/media";
 
-/** DELETE /api/business/delete-folder — delete a Cloudinary folder. */
+/** DELETE /api/business/delete-folder - delete a Cloudinary folder. */
 export async function DELETE(request) {
   const db = getDb();
 

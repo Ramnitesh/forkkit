@@ -104,8 +104,8 @@ export default function ChangeSubscriptionModal({
 
           {availablePlans.map((plan) => (
             <option key={plan.id} value={plan.id} disabled={!plan.active}>
-              {plan.name} — ₹{Number(plan.price || 0).toLocaleString("en-IN")}
-              {!plan.active ? " — Inactive" : ""}
+              {plan.name} - ₹{Number(plan.price || 0).toLocaleString("en-IN")}
+              {!plan.active ? " - Inactive" : ""}
             </option>
           ))}
         </select>
@@ -131,7 +131,7 @@ export default function ChangeSubscriptionModal({
           />
 
           <p className="mt-1.5 text-xs text-slate-500">
-            Required to assign a paid plan directly — recorded in the audit log.
+            Required to assign a paid plan directly - recorded in the audit log.
           </p>
         </div>
       )}

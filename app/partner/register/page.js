@@ -181,7 +181,7 @@ export default function PartnerRegisterPage() {
             {rates.teamOwner + rates.manager > 0 ? (
               <div>
                 <span className="font-bold">{rates.teamOwner + rates.manager}%</span> on your
-                team&apos;s referrals — build a team and earn without selling
+                team&apos;s referrals - build a team and earn without selling
               </div>
             ) : null}
 

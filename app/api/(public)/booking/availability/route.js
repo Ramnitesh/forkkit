@@ -11,7 +11,7 @@ import { json, err } from "@/api/_lib/helpers";
  * ("YYYY-MM-DDTHH:mm:ss") by the storefront, where the digits already are
  * the wall clock. Older rows can carry an explicit UTC / offset suffix
  * ("...T11:33:00.000Z"), which must be converted to the server's local
- * wall clock to line up with the slots rendered on screen — same
+ * wall clock to line up with the slots rendered on screen - same
  * treatment the previous `new Date(scheduledAt).getHours()` gave them.
  */
 function timeOfDay(value) {
@@ -248,7 +248,7 @@ export async function GET(request) {
 
     /*
      * With a specific resource picked, only that resource can block the
-     * slot — and it must belong to this tenant (and to the outlet being
+     * slot - and it must belong to this tenant (and to the outlet being
      * browsed, when one is selected).
      */
     let poolIds = resourceRows.map((resource) => resource.id);
@@ -270,7 +270,7 @@ export async function GET(request) {
     ------------------------------------------------------- */
 
     /*
-     * Cancelled bookings must not close a slot — the storefront and the
+     * Cancelled bookings must not close a slot - the storefront and the
      * business dashboard both treat them as free again.
      */
     const { rows: bookings } = await db.query(
@@ -291,7 +291,7 @@ export async function GET(request) {
      * Occupied windows per resource.
      *
      * Existing bookings store a start time only, so the end is derived
-     * from the slot length — same approximation as staff-availability.js.
+     * from the slot length - same approximation as staff-availability.js.
      *
      * Bookings without a resource (the guest picked "Any") cannot be
      * attributed to a specific table, so they are kept aside instead of

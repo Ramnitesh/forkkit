@@ -3,7 +3,7 @@
 /*
  * Referral Rewards gets a page of its own, unlike Wallet and Membership.
  *
- * Those two are pure configuration — you set them once and forget them, so
+ * Those two are pure configuration - you set them once and forget them, so
  * their setup lives in the `customerWallet` / `membership` Manage panel on the
  * Feature page and that is the only way in.
  *

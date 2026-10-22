@@ -37,7 +37,7 @@ export function suspendedResponse(access) {
  * Also enforces platform access: a token whose tenant has been
  * suspended is refused even though the JWT is still cryptographically
  * valid. The check reads the live tenants row, so a suspension takes
- * effect on the very next request from an already-logged-in session —
+ * effect on the very next request from an already-logged-in session -
  * no token blocklist and no forced re-login needed.
  *
  * Platform admins carry no tenantId, so they skip this entirely.
@@ -139,7 +139,7 @@ export async function requirePermission(request, permissionKey, action = "read")
   if (!allowed) {
     return {
       error: err(
-        `forbidden — missing ${keys.join("/")}:${action} permission`,
+        `forbidden - missing ${keys.join("/")}:${action} permission`,
         403,
       ),
     };
@@ -164,7 +164,7 @@ export async function requirePermission(request, permissionKey, action = "read")
  *   if (error) return error;
  *
  * `roles` narrows the token check to specific roles and only applies when
- * no `permissionKey` is given — requirePermission resolves owner/manager/
+ * no `permissionKey` is given - requirePermission resolves owner/manager/
  * super_admin implicitly, and a permission plus a role list is redundant.
  * It exists for routes that are owner-only AND feature-gated, where a bare
  * module check would otherwise admit any logged-in user.

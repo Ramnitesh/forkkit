@@ -39,7 +39,7 @@ function parseBenefits(value) {
 }
 
 /**
- * GET /api/business/membership — plans + groups + enrolled customers.
+ * GET /api/business/membership - plans + groups + enrolled customers.
  *
  * Membership module. The dashboard reads everything it needs for the
  * Membership page in one call.
@@ -48,7 +48,7 @@ export async function GET(request) {
   /*
    * Any-of grants: the dashboard needs "membership", but the POS
    * counter only reads a customer's membership for the "Apply
-   * membership discount" toggle — that's part of taking an order, so
+   * membership discount" toggle - that's part of taking an order, so
    * "orders" staff pass too.
    */
   const { user, error } = await requireModule(request, "membership", [
@@ -246,7 +246,7 @@ export async function GET(request) {
 }
 
 /**
- * POST /api/business/membership — mutations.
+ * POST /api/business/membership - mutations.
  *
  * Body: { action, ... }
  *   action = "create-plan"  { name, price, durationDays, discountPercent, description? }

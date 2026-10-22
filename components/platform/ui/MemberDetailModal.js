@@ -70,16 +70,16 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
 
   const status = member.status || "active";
   const isActive = status === "active";
-  const customerName = member.customerName || "—";
-  const customerPhone = member.customerPhone || "—";
-  const planName = plan?.name || "—";
+  const customerName = member.customerName || "-";
+  const customerPhone = member.customerPhone || "-";
+  const planName = plan?.name || "-";
   const enrolledAt = member.enrolledAt
     ? new Date(member.enrolledAt).toLocaleDateString("en-IN", {
       day: "numeric",
       month: "short",
       year: "numeric",
     })
-    : "—";
+    : "-";
   const pricePaid = member.pricePaid || 0;
   const discountReceived = member.discountReceived || 0;
   const discountSaved = member.discountSaved || 0;
@@ -93,7 +93,7 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
       year: "numeric",
     })
     : "No expiry";
-  const paymentType = member.paymentType || "—";
+  const paymentType = member.paymentType || "-";
 
   return (
     <Modal onClose={onClose}>

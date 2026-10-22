@@ -10,7 +10,7 @@ import { normalizeStorefrontSettings } from "@/lib/storefront-settings";
 import { normalizePaymentSettings } from "@/lib/payment-settings";
 import { normalizeReturnSettings } from "@/lib/return-settings";
 
-/** PUT /api/business/tenant — update the business's storefront settings. */
+/** PUT /api/business/tenant - update the business's storefront settings. */
 export async function PUT(request) {
   const db = getDb();
 
@@ -18,7 +18,7 @@ export async function PUT(request) {
 
   /*
    * Storefront/business settings are not a grantable staff permission
-   * (no "settings" module in the catalog) — owner/manager only.
+   * (no "settings" module in the catalog) - owner/manager only.
    */
   const { user, error } = await requireAuth(request, BUSINESS_WRITE_ROLES);
 
@@ -38,7 +38,7 @@ export async function PUT(request) {
 
   /*
    * Storefront template switching. The template only decides which layout
-   * the storefront renders — switching it never touches categories,
+   * the storefront renders - switching it never touches categories,
    * products, variants, pricing, orders or bookings, so a business can
    * change look without losing data. Unknown templates are refused rather
    * than silently coerced so a bad client cannot blank the storefront.
@@ -71,7 +71,7 @@ export async function PUT(request) {
   }
 
   /*
-   * Checkout payment preferences are clamped the same way — a bad client
+   * Checkout payment preferences are clamped the same way - a bad client
    * cannot switch on a payment rail the resolver would then refuse.
    */
   if (Object.prototype.hasOwnProperty.call(body, "paymentSettings")) {
@@ -79,7 +79,7 @@ export async function PUT(request) {
   }
 
   /*
-   * Return policy is clamped the same way — enabled, a bounded window and a
+   * Return policy is clamped the same way - enabled, a bounded window and a
    * trimmed policy string.
    */
   if (Object.prototype.hasOwnProperty.call(body, "returnSettings")) {

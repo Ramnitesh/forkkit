@@ -32,7 +32,7 @@ import { useStorefrontSession } from "./storefront-session-provider";
  * at the top-left closes only this sheet and reveals the menu again rather than
  * dropping the customer out of the flow entirely.
  *
- * Each section shows only its own content — there is deliberately no shared
+ * Each section shows only its own content - there is deliberately no shared
  * identity header here, and no sign-out; that lives at the foot of the menu.
  */
 export default function AccountSectionSheet({
@@ -53,7 +53,7 @@ export default function AccountSectionSheet({
    * The chrome that owns this sheet lives in the tenant layout, so it
    * outlives a route change: tapping "View order details" (or an invoice
    * link) inside the sheet swaps the page underneath while `section` stays
-   * "orders", leaving the sheet mounted on top of the new screen — the tap
+   * "orders", leaving the sheet mounted on top of the new screen - the tap
    * looked dead. Closing the moment the path changes hands the new page
    * back, and covers every in-sheet link rather than only the one known
    * today.

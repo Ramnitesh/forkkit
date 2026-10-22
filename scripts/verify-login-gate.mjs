@@ -9,7 +9,7 @@
  *
  * Real OTP is not available here, so this exercises the app against
  * scripts/supabase-stub.mjs, which treats the bearer token as the
- * phone number. The genuine route handler runs end to end — the only
+ * phone number. The genuine route handler runs end to end - the only
  * thing faked is the SMS provider.
  *
  * Usage:
@@ -37,7 +37,7 @@ function check(name, ok, detail = "") {
   if (ok) pass++;
   else fail++;
 
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` - ${detail}` : ""}`);
 }
 
 async function login(phone) {
@@ -154,7 +154,7 @@ async function main() {
   }
 
   /* A phone that passes OTP verification but has no account must still
-   * be refused — the stub verifies every well-formed phone, so this
+   * be refused - the stub verifies every well-formed phone, so this
    * proves the fix did not turn the gate into an accept-anything. */
   const ghost = await login("7000000000");
 

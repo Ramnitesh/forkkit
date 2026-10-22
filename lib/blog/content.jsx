@@ -2,7 +2,7 @@ import Link from "next/link";
 
 /*
  * Blog post bodies keyed by slug (see lib/blog/index.js for metadata).
- * Server components — plain Tailwind, no client JS required.
+ * Server components - plain Tailwind, no client JS required.
  */
 
 const P = ({ children }) => (
@@ -44,7 +44,7 @@ const WhatsAppOrderingForBakeries = () => (
       A shareable storefront link does the heavy lifting. A customer opens
       it, sees your cakes with photos, sizes and prices, picks a size, adds
       a message for the cake, chooses delivery or pickup, and picks a time.
-      Only then does the order arrive on your WhatsApp — with every detail
+      Only then does the order arrive on your WhatsApp - with every detail
       already attached.
     </P>
     <UL
@@ -67,7 +67,7 @@ const WhatsAppOrderingForBakeries = () => (
       <Link href="/bakery" className="font-semibold text-orange-400 hover:text-orange-300">
         Indocia works for bakeries
       </Link>{" "}
-      — the storefront and WhatsApp ordering are free to start.
+      - the storefront and WhatsApp ordering are free to start.
     </P>
   </div>
 );
@@ -75,7 +75,7 @@ const WhatsAppOrderingForBakeries = () => (
 const RestaurantOnlineOrderingGuide = () => (
   <div className="space-y-4">
     <P>
-      Delivery apps brought restaurants a wave of customers — and then kept
+      Delivery apps brought restaurants a wave of customers - and then kept
       20–30% of every order. For small restaurants with thin margins, that
       math stops working quickly. The alternative is not to abandon online
       ordering; it is to own the channel yourself.
@@ -83,9 +83,9 @@ const RestaurantOnlineOrderingGuide = () => (
     <H2>What a direct ordering setup needs</H2>
     <UL
       items={[
-        "A digital menu with photos, prices and variants — always current",
+        "A digital menu with photos, prices and variants - always current",
         "An ordering flow that captures pickup, delivery or table requests",
-        "One place where orders land — ideally WhatsApp, where you already are",
+        "One place where orders land - ideally WhatsApp, where you already are",
         "A link you can put in your Instagram bio, Google profile and on tables",
       ]}
     />
@@ -124,7 +124,7 @@ const SalonAppointmentBookingTips = () => (
     <P>
       An online booking link attached to your WhatsApp means the customer
       chooses the service, sees the duration and price, picks an available
-      time, and sends the request — without anyone picking up a phone. You
+      time, and sends the request - without anyone picking up a phone. You
       confirm with one reply.
     </P>
     <H2>Availability that respects your calendar</H2>
@@ -138,7 +138,7 @@ const SalonAppointmentBookingTips = () => (
     />
     <H2>Reduce no-shows with reminders</H2>
     <P>
-      Because the booking lives on WhatsApp, the reminder does too — a
+      Because the booking lives on WhatsApp, the reminder does too - a
       simple message the evening before cuts no-shows dramatically, with no
       extra software.
     </P>
@@ -161,7 +161,7 @@ const WebsiteForSmallBusinessIndia = () => (
     <P>
       "Should my shop have a website?" In 2026 the better question is: when
       someone searches for your business, what do they find? For small
-      businesses in India, a website is not about looking corporate — it is
+      businesses in India, a website is not about looking corporate - it is
       about being reachable, verifiable and orderable.
     </P>
     <H2>What your website actually needs</H2>
@@ -174,7 +174,7 @@ const WebsiteForSmallBusinessIndia = () => (
         "A link that works in an Instagram bio and a Google profile",
       ]}
     />
-    <H2>What you can skip — for now</H2>
+    <H2>What you can skip - for now</H2>
     <P>
       Blogs you will not update, chatbots nobody uses, five-page about
       sections, and complex contact forms that go to an inbox nobody reads.
@@ -203,13 +203,13 @@ const TiffinServiceOnlineOrders = () => (
     <P>
       Tiffin businesses run on repetition: the same customers, weekly menus,
       monthly plans. Yet most still take orders through messages that read
-      like puzzles — "next week non-veg only Mon Wed Fri, home address
+      like puzzles - "next week non-veg only Mon Wed Fri, home address
       changed, start from the 15th."
     </P>
     <H2>Menus and plans belong in one place</H2>
     <P>
-      Publish the week's menu once. Customers pick a plan — weekday lunches,
-      full week, diet plan — choose their days, add notes like "less oil"
+      Publish the week's menu once. Customers pick a plan - weekday lunches,
+      full week, diet plan - choose their days, add notes like "less oil"
       or "no onion", and submit. The order arrives with their address and
       start date attached.
     </P>
@@ -241,7 +241,7 @@ const TiffinServiceOnlineOrders = () => (
 const HotelDirectBookings = () => (
   <div className="space-y-4">
     <P>
-      Online travel agencies fill rooms — at a price. Commission, plus the
+      Online travel agencies fill rooms - at a price. Commission, plus the
       risk that your own guest books the room next door for less. Direct
       bookings are not about abandoning OTAs; they are about giving
       travellers a reason to book with you first.
@@ -252,20 +252,20 @@ const HotelDirectBookings = () => (
         "A room list with photos, rates and facilities on your own link",
         "Check-in and check-out dates collected up front",
         "The link in your Google profile, Instagram bio and WhatsApp status",
-        "A fast reply — most direct bookings go to whoever answers first",
+        "A fast reply - most direct bookings go to whoever answers first",
       ]}
     />
     <H2>WhatsApp levels the field</H2>
     <P>
       Independent hotels win on personality. When a booking request arrives
       on WhatsApp with dates and room type already filled in, you can reply
-      like a host — not a call centre — and confirm availability in minutes.
+      like a host - not a call centre - and confirm availability in minutes.
     </P>
     <H2>Small stays, same playbook</H2>
     <P>
       Guest houses and homestays benefit even more: fewer rooms mean every
       commission saved is a bigger share of revenue. The setup is identical
-      — rooms, rates, dates, WhatsApp.
+      - rooms, rates, dates, WhatsApp.
     </P>
     <P>
       See the{" "}
@@ -293,14 +293,14 @@ const DigitalMenuForRestaurants = () => (
     <UL
       items={[
         "Start sections with what you are known for, not alphabetically",
-        "One clear photo per dish — phones sell food before descriptions do",
+        "One clear photo per dish - phones sell food before descriptions do",
         "Prices visible without tapping or zooming",
         "Mark what is unavailable today instead of deleting it",
       ]}
     />
     <H2>Descriptions that answer questions</H2>
     <P>
-      "Paneer tikka — 8 pieces, smoky, medium spicy, contains dairy" answers
+      "Paneer tikka - 8 pieces, smoky, medium spicy, contains dairy" answers
       in one line what three chat messages would. Spice level, portion size
       and dietary notes reduce the messages that stall orders.
     </P>
@@ -324,13 +324,13 @@ const InstagramBioLinkForShops = () => (
   <div className="space-y-4">
     <P>
       Your Instagram gets the likes; your WhatsApp gets the orders. The link
-      in your bio is the bridge between the two — and for most shops, it is
+      in your bio is the bridge between the two - and for most shops, it is
       either missing or pointing at a homepage nobody scrolls.
     </P>
     <H2>The link should open the product, not the homepage</H2>
     <P>
       If someone taps your bio link after seeing a reel of a dress, they
-      should land on that dress — with size, price and an enquire button —
+      should land on that dress - with size, price and an enquire button -
       not on a generic page about your brand story.
     </P>
     <H2>Three places your storefront link belongs</H2>
@@ -366,21 +366,21 @@ const QrCodesForShops = () => (
     <P>
       QR codes are cheap, reusable and still underrated. A sticker on the
       counter, the table, the packaging or the delivery bag can turn a
-      one-time buyer into a repeat customer — if it links to the right
+      one-time buyer into a repeat customer - if it links to the right
       place.
     </P>
     <H2>Where to place them</H2>
     <UL
       items={[
-        "Counter and billing desk — for the customer already standing with cash",
-        "Table tents — for restaurants and cafés between courses",
-        "Packaging and delivery bags — for the reorder a week later",
-        "Shop window — for the passer-by after closing hours",
+        "Counter and billing desk - for the customer already standing with cash",
+        "Table tents - for restaurants and cafés between courses",
+        "Packaging and delivery bags - for the reorder a week later",
+        "Shop window - for the passer-by after closing hours",
       ]}
     />
     <H2>What the code should open</H2>
     <P>
-      Not your Instagram profile — they are already on it sometimes. Your
+      Not your Instagram profile - they are already on it sometimes. Your
       storefront: the products, the prices, the order button. Or your Google
       review page, asked at exactly the right moment: after a good
       experience.
@@ -388,7 +388,7 @@ const QrCodesForShops = () => (
     <H2>One code, many moments</H2>
     <P>
       Because the storefront link never changes, the same printed code keeps
-      working — even when your products and prices do not. Print once,
+      working - even when your products and prices do not. Print once,
       place everywhere.
     </P>
     <P>
@@ -405,7 +405,7 @@ const LoyaltyProgramsForLocalBusinesses = () => (
   <div className="space-y-4">
     <P>
       Acquiring a new customer costs several times more than keeping an
-      existing one — yet most local businesses spend all their energy on
+      existing one - yet most local businesses spend all their energy on
       new faces. A simple loyalty program flips that, without a plastic
       card or a points spreadsheet.
     </P>
@@ -413,7 +413,7 @@ const LoyaltyProgramsForLocalBusinesses = () => (
     <UL
       items={[
         "Wallet: cashback stays with you, guaranteeing the next visit",
-        "Points: spend X, earn Y — easy to explain at the counter",
+        "Points: spend X, earn Y - easy to explain at the counter",
         "Referrals: reward both the existing customer and the new one",
       ]}
     />
@@ -421,7 +421,7 @@ const LoyaltyProgramsForLocalBusinesses = () => (
     <P>
       If a customer needs a lecture to understand the reward, it will not
       drive behaviour. "Spend ₹2,000, get ₹200 next visit" is understood in
-      two seconds — at the counter, on WhatsApp, everywhere.
+      two seconds - at the counter, on WhatsApp, everywhere.
     </P>
     <H2>WhatsApp makes it personal</H2>
     <P>
@@ -452,13 +452,13 @@ const CloudKitchenDirectOrders = () => (
     <P>
       Cloud kitchens live on delivery platforms because that is where the
       demand is. But at 25% commission on every order, volume without margin
-      is just expensive busyness. The exit is not leaving the apps — it is
+      is just expensive busyness. The exit is not leaving the apps - it is
       building a second front door you control.
     </P>
     <H2>Own the repeat customer</H2>
     <P>
       The first order can come from an app. The second should come from
-      your link — in the customer's WhatsApp, Instagram bio and on the
+      your link - in the customer's WhatsApp, Instagram bio and on the
       flyer in the bag. Repeat orders at full margin are where a cloud
       kitchen becomes profitable.
     </P>
@@ -467,14 +467,14 @@ const CloudKitchenDirectOrders = () => (
       items={[
         "A menu link that opens instantly on any phone",
         "Delivery and pickup details captured with the order",
-        "A single inbox — WhatsApp — where every order lands",
+        "A single inbox - WhatsApp - where every order lands",
         "A reason to keep the link: offers, loyalty, consistency",
       ]}
     />
     <H2>Keep both channels healthy</H2>
     <P>
       Use platforms for discovery, your own link for retention. Over a few
-      months, the ratio shifts — and so does your margin.
+      months, the ratio shifts - and so does your margin.
     </P>
     <P>
       See the{" "}
@@ -491,7 +491,7 @@ const PetGroomingBookingSystem = () => (
     <P>
       Pet grooming appointments fail differently than haircuts. A wrong
       breed assumption, a matted coat, an anxious dog with no time slot
-      buffer — and the whole day slips. Most of it is preventable at the
+      buffer - and the whole day slips. Most of it is preventable at the
       booking stage.
     </P>
     <H2>Capture before the appointment</H2>
@@ -500,7 +500,7 @@ const PetGroomingBookingSystem = () => (
         "Pet name, breed and approximate size",
         "Service: bath, full groom, de-shedding, nails",
         "Coat condition and any known handling concerns",
-        "Preferred date and time — with duration visible up front",
+        "Preferred date and time - with duration visible up front",
       ]}
     />
     <H2>Duration is part of the product</H2>
@@ -511,8 +511,8 @@ const PetGroomingBookingSystem = () => (
     </P>
     <H2>Confirmations build trust</H2>
     <P>
-      A WhatsApp confirmation with service, time and price — sent
-      immediately — reassures an owner handing over a family member. That
+      A WhatsApp confirmation with service, time and price - sent
+      immediately - reassures an owner handing over a family member. That
       trust is the whole business.
     </P>
     <P>

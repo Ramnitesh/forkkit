@@ -222,7 +222,7 @@ const sameDay = (a, b) => {
 
 /*
  * The orders list filters server-side on a half-open instant range
- * (`>= from` AND `< to`) against the record's fulfillment moment —
+ * (`>= from` AND `< to`) against the record's fulfillment moment -
  * COALESCE("scheduledAt","createdAt"), parsed as a timestamp rather than
  * compared as text.
  *
@@ -234,7 +234,7 @@ const sameDay = (a, b) => {
  * The list also sends this browser's UTC offset as `tz`. `scheduledAt` is a
  * text column holding a mix of shapes, some of them offset-free
  * (`2026-10-04T20:00`), and a server reading those has to be told which
- * clock they were typed on — see lib/order-window.js. Without it the server
+ * clock they were typed on - see lib/order-window.js. Without it the server
  * falls back to the database's own zone, which is right on this deployment
  * and quietly wrong for anyone whose browser is set elsewhere.
  */
@@ -512,8 +512,8 @@ const formatRowDate = (date) => {
  * Reads only the stored columns the list query already returns
  * (`paymentStatus`, `paymentAmount`, `walletApplied`,
  * `membershipWalletPaid`, `membershipDiscount`) and labels them. It does
- * not recompute what is owed — the server stays the only authority on
- * the bill — so a row can never disagree with the detail view.
+ * not recompute what is owed - the server stays the only authority on
+ * the bill - so a row can never disagree with the detail view.
  *
  * A wallet draw wins over the payment status because money demonstrably
  * left the pot, and "Partial" is only claimed when an amount was
@@ -540,7 +540,7 @@ const getPaymentState = (order) => {
   /*
    * Cash on delivery is a customer choice made at checkout, not a payment
    * record. When the money has not been collected yet the row should say so
-   * — the team has to go and take it — so COD outranks a bare "Unpaid" but
+   * - the team has to go and take it - so COD outranks a bare "Unpaid" but
    * never a recorded payment.
    */
   const isCod = String(order?.paymentMethod || "").toLowerCase() === "cod";
@@ -600,7 +600,7 @@ const PAYMENT_STATE_STYLES = {
 
 /**
  * One row's payment state, plus the membership discount indicator when
- * one was granted. Purely presentational — the parent passes the record
+ * one was granted. Purely presentational - the parent passes the record
  * through untouched.
  */
 function PaymentStateChip({ order, className = "" }) {
@@ -667,7 +667,7 @@ function PaymentStateChip({ order, className = "" }) {
  * the business template decides whether bookings are possible at all,
  * and the tenant's subscription plan decides whether they are unlocked.
  *
- * The Bookings segment stays visible while locked — that is deliberate.
+ * The Bookings segment stays visible while locked - that is deliberate.
  * Hiding it would leave the tenant with no way to discover that bookings
  * exist as an upgrade, and the empty Orders list would look identical to
  * "this business takes no bookings". The segment routes to the upgrade
@@ -759,7 +759,7 @@ function RecordTypeTabs({
  * silently empty list, which would be indistinguishable from "no
  * bookings today".
  *
- * Orders are untouched by this — the tenant keeps full access to them,
+ * Orders are untouched by this - the tenant keeps full access to them,
  * which is the whole point of gating bookings separately.
  */
 function BookingsUpgradeCard({ access }) {
@@ -803,7 +803,7 @@ function BookingsUpgradeCard({ access }) {
 /**
  * Advisory staff-availability banner. Shows green when the slot is
  * clear, amber when there are reasons the staff member is busy or
- * unshifted (warn-and-allow — the caller chooses whether to save).
+ * unshifted (warn-and-allow - the caller chooses whether to save).
  */
 function AvailabilityWarning({ availability, checking, compact = false }) {
   if (checking) {
@@ -843,7 +843,7 @@ function AvailabilityWarning({ availability, checking, compact = false }) {
 
       {!compact && (
         <div className="mt-1 text-[11px] text-amber-700/80">
-          You can still save — this is a heads-up, not a block.
+          You can still save - this is a heads-up, not a block.
         </div>
       )}
     </div>
@@ -1060,7 +1060,7 @@ export default function BusinessOrders() {
 
     /*
      * The zone to read offset-less timestamps in. Resolved inside the memo so
-     * it is sampled the same way as the date window it belongs to — the two
+     * it is sampled the same way as the date window it belongs to - the two
      * have to describe one clock, and a memo that captured the offset hours
      * ago would quietly disagree with a freshly resolved "today".
      */
@@ -1140,7 +1140,7 @@ export default function BusinessOrders() {
       if (!range) return;
 
       // "All time" clears the window, so it must be recorded as an explicit
-      // `range=all` — dropping from/to would let the default put today back.
+      // `range=all` - dropping from/to would let the default put today back.
       if (!range.from && !range.to) {
         applyFilters(
           { range: "all", from: undefined, to: undefined, page: undefined },
@@ -1243,7 +1243,7 @@ export default function BusinessOrders() {
    * Staff-initiated wallet payment. Kept out of the record draft on
    * purpose: a draw moves real money in its own transaction, so it must
    * not ride along with a "Save changes" that also rewrites items and
-   * status. Deliberately not persisted as draft state — the amount is
+   * status. Deliberately not persisted as draft state - the amount is
    * confirmed per action, and defaulting the input to whatever was last
    * typed would make a second click re-take the money.
    */
@@ -1257,7 +1257,7 @@ export default function BusinessOrders() {
    * by /api/business/customers/:id/wallet.
    *
    * A pot the tenant no longer pays for is still spendable when the
-   * customer already holds money or credit in it — the grace period in
+   * customer already holds money or credit in it - the grace period in
    * moveOrderWallet. So availability is (feature on) OR (something there
    * to spend), and only the first drives configuration: topping up or
    * enrolling while the feature is off would create pot value nobody is
@@ -1277,7 +1277,7 @@ export default function BusinessOrders() {
    * Server-computed membership preview for the in-progress items draft
    * (null when the draft matches the saved order). The discount is
    * scope-aware and capped by the member's balance, so it can only be
-   * derived server-side — this mirrors what a save would persist.
+   * derived server-side - this mirrors what a save would persist.
    */
   const [discountPreview, setDiscountPreview] = useState(null);
 
@@ -1348,14 +1348,14 @@ export default function BusinessOrders() {
    * Picking someone in the directory fills the link banner immediately,
    * but the record is only linked server-side once the phone is saved, so
    * reading `selectedOrder.customerId` left the rail contradicting the
-   * banner right above it — "Link a customer to this record first", ₹0
+   * banner right above it - "Link a customer to this record first", ₹0
    * balance, no draw button, on a record it had just been told was linked
    * to RAJ. Every other part of the link is already draft-reactive (the
    * membership fetch keys on `draftCustomerId`, the discount preview on
    * the draft phone); this is the one that was left on the saved id.
    *
    * Falls back to the stored link so clearing the draft does not blank a
-   * record that is still linked on the server — the unlink button only
+   * record that is still linked on the server - the unlink button only
    * clears the draft, and an unchanged phone leaves `customerId` alone.
    */
   const paymentCustomerId =
@@ -1363,7 +1363,7 @@ export default function BusinessOrders() {
 
   /*
    * The pot this record is being settled from, as the owner currently sees
-   * it — the draft, not the stored `paymentSource`.
+   * it - the draft, not the stored `paymentSource`.
    *
    * Declared at component scope because the membership discount now depends
    * on it from an effect, and the detail view reads this same value rather
@@ -1373,7 +1373,7 @@ export default function BusinessOrders() {
   const chosenPaymentPot = normalizePaymentSource(draftPaymentSource);
 
   /*
-   * POS membership consent — opt-in off by default. When a linked
+   * POS membership consent - opt-in off by default. When a linked
    * directory customer has an active membership, the owner may choose
    * to deduct the discount from the member's balance.
    */
@@ -1393,7 +1393,7 @@ export default function BusinessOrders() {
    *
    * The membership fetch is async, so for a moment after linking a customer
    * the answer is "not yet", and `draftCustomerMembership === null` cannot
-   * tell that apart from "this customer has no membership" — two completely
+   * tell that apart from "this customer has no membership" - two completely
    * different situations that must not be allowed to look the same. Without
    * this marker, a save landing inside that window reads the missing run as
    * "no discount" and withdraws one the record already had.
@@ -1414,7 +1414,7 @@ export default function BusinessOrders() {
    * re-priced at full price while the UI showed it selected), while choosing
    * any other wallet left the owner free to tick a discount the pot had no
    * claim to. Both directions were wrong, and both came from the same cause
-   * — deriving a value that is already a pure function of state, by way of a
+   * - deriving a value that is already a pure function of state, by way of a
    * second piece of state that has to be kept in sync with the first.
    *
    * So there is now one rule, read in one place:
@@ -1429,7 +1429,7 @@ export default function BusinessOrders() {
    *
    * `canEditMembership` keeps a settled record out of it. A completed or
    * cancelled record carries its discount as a stored fact and is not
-   * re-derivable — the server refuses a consent change there, so offering
+   * re-derivable - the server refuses a consent change there, so offering
    * one the save cannot send would be a control that silently does nothing.
    *
    * Consequences, stated rather than discovered:
@@ -1441,12 +1441,12 @@ export default function BusinessOrders() {
    *   - Picking a non-membership wallet on a record whose discount is
    *     already stored makes `consentChanged` true, so the next save
    *     withdraws it and the bill re-prices UP. The row below says so, with
-   *     the rupee figure, before the save — not after.
+   *     the rupee figure, before the save - not after.
    *
    * While the run is still in flight there is no opinion to derive from, so
    * the STORED value stands rather than defaulting to off. Deriving "off"
    * from a fetch that has not answered would make every save inside that
-   * window withdraw the discount — the same class of bug as the one this
+   * window withdraw the discount - the same class of bug as the one this
    * replaced, just with the network in the wrong role.
    */
   const draftMembershipResolved =
@@ -1467,7 +1467,7 @@ export default function BusinessOrders() {
    * effect below once it has written them.
    *
    * Effects run in declaration order, so on the commit that opens a different
-   * record this effect runs BEFORE the re-seed has written anything — and an
+   * record this effect runs BEFORE the re-seed has written anything - and an
    * effect later in that same commit still reads the PREVIOUS record's drafts.
    * Anything that has to reason about a whole bill therefore needs to know
    * whether the drafts it can see belong to the open record yet, and that is
@@ -1519,20 +1519,20 @@ export default function BusinessOrders() {
      * The membership run belongs to the CUSTOMER, not to the record, and the
      * fetch above is keyed on `draftCustomerId` alone. Clearing it on a record
      * swap therefore wiped the run without ever causing a refetch, because the
-     * customer did not change — and the run stayed null until the page was
+     * customer did not change - and the run stayed null until the page was
      * reloaded.
      *
      * That was survivable while the discount was separate state seeded off the
      * order. It is not survivable now that the discount is DERIVED from this
      * run, because a null run derives "no discount": the bill re-prices upward
      * by the discount, `amountDue` climbs back above zero, the bill stops
-     * reading settled, and the record can never auto-complete — leaving a
+     * reading settled, and the record can never auto-complete - leaving a
      * paid record stuck on `pending` with a cancelled invoice. Observed doing
      * exactly that: a ₹149 membership draw, the discount withdrawn twelve
      * seconds later by nothing the owner touched, and no completion.
      *
      * The only thing that clears it is the membership fetch's `!draftCustomerId`
-     * branch — a record with no linked customer has no run to speak of. That
+     * branch - a record with no linked customer has no run to speak of. That
      * branch used to be reachable by unlinking; it is not any more, because the
      * link is permanent. It still fires for records that never had a customer,
      * which is why it stays.
@@ -1731,7 +1731,7 @@ export default function BusinessOrders() {
 
      One flag behind every lock on this screen. `completed` and `cancelled`
      have issued an invoice, deducted stock and moved money out of a
-     wallet, so nothing about the record can change afterwards — the items,
+     wallet, so nothing about the record can change afterwards - the items,
      the customer, the schedule, the price, all of it.
 
      It reads the STORED status, not `draftStatus`, deliberately. The draft
@@ -1752,8 +1752,8 @@ export default function BusinessOrders() {
     if (member) return member.name;
 
     /*
-     * The owner is a legitimate assignee — the DEFAULT while the team has
-     * no staff (see lib/assign-staff.js) — but /api/business/staff lists
+     * The owner is a legitimate assignee - the DEFAULT while the team has
+     * no staff (see lib/assign-staff.js) - but /api/business/staff lists
      * only `staff` and `manager`, so the owner is never in `staffList`.
      * Without this fallback every owner-assigned record rendered as
      * "Unassigned" while actually holding someone.
@@ -1807,8 +1807,8 @@ export default function BusinessOrders() {
       !createForm.scheduledAt ||
       /*
        * Advisory only against the roster the tenant actually has. The
-       * owner — the default assignee while there is no staff yet, see
-       * lib/assign-staff.js — and anyone who has since left the team are
+       * owner - the default assignee while there is no staff yet, see
+       * lib/assign-staff.js - and anyone who has since left the team are
        * not on that roster, so the check could only ever come back "No
        * shift covers this time": noise on every record of a new business
        * that has no shifts to be covered by.
@@ -1953,7 +1953,7 @@ export default function BusinessOrders() {
    * Recalculate the membership discount as the items draft changes.
    *
    * Debounced so dragging a quantity doesn't fire a request per frame,
-   * and skipped entirely when the draft still matches the saved order —
+   * and skipped entirely when the draft still matches the saved order -
    * the stored figures are authoritative until something actually
    * changes. A newer request always wins, so a slow response can never
    * overwrite a fresher one.
@@ -1981,7 +1981,7 @@ export default function BusinessOrders() {
 
     /*
      * Changing the chosen wallet re-prices the record on its own, because
-     * the wallet decides the discount — so an untouched item list can't
+     * the wallet decides the discount - so an untouched item list can't
      * short-circuit the preview.
      */
     const consentChanged =
@@ -2010,7 +2010,7 @@ export default function BusinessOrders() {
             applyMembership: membershipDiscountOn,
             /*
              * Price against the member this save would link, not the one
-             * currently stored — otherwise the estimate jumps the moment
+             * currently stored - otherwise the estimate jumps the moment
              * the owner hits Save. The server reads the phone only; the
              * preview branch returns before any write.
              */
@@ -2036,7 +2036,7 @@ export default function BusinessOrders() {
           setDiscountPreview({ ...data.preview, orderId: selectedOrder.id });
         }
       } catch {
-        // Preview is a convenience — keep the stored figures on failure.
+        // Preview is a convenience - keep the stored figures on failure.
       }
     }, 400);
 
@@ -2053,7 +2053,7 @@ export default function BusinessOrders() {
    * Name and phone are read-only from the directory now, so on a linked record
    * this is a copy of what the directory already says and there is nothing for
    * the owner to get wrong. On an unlinked one it is whatever the record
-   * happened to carry — which for a genuinely customerless booking may be
+   * happened to carry - which for a genuinely customerless booking may be
    * nothing at all, and an empty block is refused by the server.
    */
   const customerPayload = {
@@ -2073,7 +2073,7 @@ export default function BusinessOrders() {
   /*
    * Can this save carry a membership consent?
    *
-   * The record must be open AND actually point at a member — either one
+   * The record must be open AND actually point at a member - either one
    * it was already linked to, or one linked in this draft. This is the
    * same condition the toggle itself is gated on, so the save can never
    * ask the server for something it will refuse. (The server checks the
@@ -2106,13 +2106,13 @@ export default function BusinessOrders() {
           /*
            * A settled record is read-only, so its save carries nothing but
            * the money-bookkeeping fields. Sending the drafts anyway would
-           * now be refused outright — and rightly: the server cannot tell
+           * now be refused outright - and rightly: the server cannot tell
            * an untouched draft from a re-priced one, so it has to refuse
            * both.
            *
            * The Save button is hidden on a settled record rather than
            * disabled, so this is a belt-and-braces guard for the paths that
-           * can still reach a save — the keyboard, a stale click.
+           * can still reach a save - the keyboard, a stale click.
            */
           ...(recordLocked
             ? {}
@@ -2127,14 +2127,14 @@ export default function BusinessOrders() {
                  * Omitted entirely when there is nothing in it.
                  *
                  * The server refuses a customer block with no name and no
-                 * phone — a sensible rule when the page used to let you type
+                 * phone - a sensible rule when the page used to let you type
                  * both. It is now a dead end instead: a record with no linked
                  * customer has no name field to fill and no way to reach one,
                  * so Save would bounce off that guard on a draft the owner
                  * never asked to be rejected.
                  *
                  * The test is "is any of this worth writing", not "does it
-                 * have a customer in it" — a booking with a typed address and
+                 * have a customer in it" - a booking with a typed address and
                  * no customer still needs that address saved, and dropping the
                  * whole block on an empty name would throw it away.
                  */
@@ -2157,7 +2157,7 @@ export default function BusinessOrders() {
           status: draftStatus,
           /*
            * A bill with nothing owing on it is paid whatever was previously
-           * stored — a record the screen has just marked completed while
+           * stored - a record the screen has just marked completed while
            * still reading "unpaid" is a contradiction every downstream
            * consumer has to resolve.
            *
@@ -2171,7 +2171,7 @@ export default function BusinessOrders() {
               ? "paid"
               : draftPaymentStatus,
           // Only sent while the record is still open and actually linked
-          // to a member — the server refuses a consent change on a
+          // to a member - the server refuses a consent change on a
           // completed/cancelled bill or an unlinked record.
           ...(canSubmitMembershipConsent
             ? { applyMembership: membershipDiscountOn }
@@ -2218,7 +2218,7 @@ export default function BusinessOrders() {
    * rather than be arithmetic-ed here.
    *
    * Returns the payload instead of applying it, so a caller that races
-   * another request can drop a stale answer — which is the whole point of
+   * another request can drop a stale answer - which is the whole point of
    * the effect's `cancelled` flag below, and impossible once the fetch
    * owns the setters.
    */
@@ -2236,7 +2236,7 @@ export default function BusinessOrders() {
 
       return await res.json();
     } catch {
-      // Balance is an aid, not a blocker — the server re-checks it.
+      // Balance is an aid, not a blocker - the server re-checks it.
       return null;
     }
   }, []);
@@ -2259,7 +2259,7 @@ export default function BusinessOrders() {
    * Load the linked customer's spendable balance whenever the record's link
    * changes.
    *
-   * Keyed on `paymentCustomerId` — the DRAFT link — not the stored one, so
+   * Keyed on `paymentCustomerId` - the DRAFT link - not the stored one, so
    * choosing someone in the directory resolves their balance, credit and
    * feature state straight away instead of leaving the rail describing a
    * link the screen has already announced. Relinking to a different
@@ -2303,7 +2303,7 @@ export default function BusinessOrders() {
    * One action for both directions, and for either pot.
    *
    * The server caps the amount at the outstanding bill and at the pot's own
-   * balance, so what is confirmed here is a ceiling, not the final figure —
+   * balance, so what is confirmed here is a ceiling, not the final figure -
    * the response says what was actually moved and that is what gets shown.
    *
    * `walletPot` names the balance to move. Membership credit used to be
@@ -2317,7 +2317,7 @@ export default function BusinessOrders() {
    * They have to travel WITH the draw rather than in a preceding save. The
    * server's general-wallet cap reserves the membership draw off the SAVED
    * `paymentSource`, so a record sitting on membership reserves its whole bill
-   * against itself and caps the take to zero — and no save afterwards repairs a
+   * against itself and caps the take to zero - and no save afterwards repairs a
    * draw that was already refused. Sending both here is also the only way the
    * cap and the re-priced total agree: withdrawing the discount raises the
    * bill, and a draw capped against the discounted figure would take ₹47 of a
@@ -2390,7 +2390,7 @@ export default function BusinessOrders() {
 
       /*
        * A membership draw comes out of the run, not the wallet, so no
-       * balanceAfter comes back with it — re-read both pots. This also
+       * balanceAfter comes back with it - re-read both pots. This also
        * covers the general wallet, whose authoritative remaining balance is
        * only known once the transaction committed.
        */
@@ -2404,7 +2404,7 @@ export default function BusinessOrders() {
 
       /*
        * The server now derives paymentStatus from what the draw settled, so
-       * the settled state is stated here rather than left to be noticed —
+       * the settled state is stated here rather than left to be noticed -
        * a silent status flip read as the payment not registering.
        */
       const settledStatus = String(
@@ -2416,7 +2416,7 @@ export default function BusinessOrders() {
 
       if (data.wallet?.clamped) {
         toast.warning(
-          `Applied ${inr(moved)} — less than the ${inr(value)} requested${settledNote}`,
+          `Applied ${inr(moved)} - less than the ${inr(value)} requested${settledNote}`,
         );
       } else {
         toast.success(
@@ -2438,7 +2438,7 @@ export default function BusinessOrders() {
    *
    * Every draw and every return routes through here rather than
    * window.confirm, which is not what the rest of the app asks about
-   * anything irreversible — a native modal drops the app's own chrome,
+   * anything irreversible - a native modal drops the app's own chrome,
    * cannot be styled, and on some platforms sits outside the window that
    * owns the record being edited. ConfirmDialog is the shared component
    * every other destructive action in this codebase already uses, and a
@@ -2447,7 +2447,7 @@ export default function BusinessOrders() {
    *
    * The pending movement is held in state rather than bound to the button
    * that opened it, so the dialog renders from one place and the amount it
-   * names is the amount that gets sent — the figure cannot drift between
+   * names is the amount that gets sent - the figure cannot drift between
    * the prompt and the PATCH.
    */
   const [walletConfirm, setWalletConfirm] = useState(null);
@@ -2498,7 +2498,7 @@ export default function BusinessOrders() {
   };
 
   /* ============================================================
-     HARD RESET — put a settled record back to pending
+     HARD RESET - put a settled record back to pending
      ============================================================
 
      The one way back out of `completed` or `cancelled`, and the only
@@ -2545,7 +2545,7 @@ export default function BusinessOrders() {
          * would re-price the record on the very request meant to un-price it.
          *
          * `paymentStatus` goes back to unpaid because the reversal takes the
-         * money with it — leaving "paid" on a pending record is the one piece
+         * money with it - leaving "paid" on a pending record is the one piece
          * of state the server cannot infer, since it has no figure to derive
          * it from.
          */
@@ -2575,7 +2575,7 @@ export default function BusinessOrders() {
       /*
        * Release the in-flight guard. A completion request that is still open
        * when the reset lands would write `completed` over the `pending` this
-       * reset just asked for — its response replacing the record a moment
+       * reset just asked for - its response replacing the record a moment
        * later, as if the reset had never happened. Clearing the flag cannot
        * stop that request, but it lets the next completion be decided on its
        * own.
@@ -2618,7 +2618,7 @@ export default function BusinessOrders() {
       return;
     }
 
-    // Don't refetch while the first page is still in flight — the record
+    // Don't refetch while the first page is still in flight - the record
     // may simply be about to arrive.
     if (loading || refreshing || orders.length === 0) {
       return;
@@ -2717,7 +2717,7 @@ export default function BusinessOrders() {
   // ============================================================
 
   /*
-   * Opening and closing a record must preserve the active filters — the
+   * Opening and closing a record must preserve the active filters - the
    * owner expects to land back on the same day/status/page they were
    * looking at, not on a reset list.
    */
@@ -2735,7 +2735,7 @@ export default function BusinessOrders() {
    *
    * The rule itself now lives in getRecordKind() (lib/record-access.js)
    * because the API's grandfather count and this filter have to classify
-   * identically — a divergence would let the server grandfather a tenant
+   * identically - a divergence would let the server grandfather a tenant
    * on records this filter does not recognise as bookings.
    *
    * `mode` is authoritative:
@@ -2757,7 +2757,7 @@ export default function BusinessOrders() {
 
   /*
    * Only the server knows the true result count now that the list is
-   * filtered and paginated — deriving per-type counts from the loaded page
+   * filtered and paginated - deriving per-type counts from the loaded page
    * would report "Orders 25" for a page of 25. The type buttons therefore
    * show the filtered `total` rather than a per-type tally.
    */
@@ -2795,7 +2795,7 @@ export default function BusinessOrders() {
    * A locked tenant defaults to Orders, never Bookings: their orders are
    * fully available and the booking segment would open on an upsell,
    * which reads as an error state on arrival. Appointment-only businesses
-   * have no orders to fall back to, so they still default to bookings —
+   * have no orders to fall back to, so they still default to bookings -
    * and for those the lock is the whole page, so the upsell is honest.
    */
   useEffect(() => {
@@ -2861,7 +2861,7 @@ export default function BusinessOrders() {
   };
 
   /**
-   * Handle a customer selected from the directory picker — either on
+   * Handle a customer selected from the directory picker - either on
    * the create form or the detail view. Fills the name/phone fields
    * and keeps the linked customer id so the record is stored against
    * the directory entry.
@@ -2903,7 +2903,7 @@ export default function BusinessOrders() {
        * Address is deliberately NOT overwritten.
        *
        * Both branches used to blank it, because the directory search
-       * projection doesn't return one — there is no address column on
+       * projection doesn't return one - there is no address column on
        * `customers` at all. But the address on an order is the booking's
        * location (where the service happens, where the customer is going),
        * not the customer's home, so re-linking the customer had nothing to
@@ -2923,7 +2923,7 @@ export default function BusinessOrders() {
       /*
        * Nothing to reset here any more. The discount used to be consent that
        * had to be explicitly withdrawn on re-link, because it was state that
-       * survived the customer changing underneath it — which is exactly how a
+       * survived the customer changing underneath it - which is exactly how a
        * previous customer's discount ended up on this record. Deriving it from
        * the linked run makes that unrepresentable: the fetch keyed on the new
        * id replaces `draftCustomerMembership`, and the derivation follows.
@@ -3091,7 +3091,7 @@ export default function BusinessOrders() {
 
   /*
    * Date, status and search are applied by the API, so the only narrowing
-   * left to do here is the record-type split — which is a purely local
+   * left to do here is the record-type split - which is a purely local
    * classification and needs no round trip.
    */
   const filteredOrders = useMemo(() => {
@@ -3103,18 +3103,18 @@ export default function BusinessOrders() {
   }, [orders, typeFilter]);
 
   // ============================================================
-  // BILL ARITHMETIC — component scope, single source of truth
+  // BILL ARITHMETIC - component scope, single source of truth
   // ============================================================
 
   /*
    * Deliberately lifted out of the detail view below, and deliberately named
    * exactly as it was there so nothing downstream had to be rewritten.
    *
-   * These figures ARE what the owner reads on screen — "Final amount payable"
+   * These figures ARE what the owner reads on screen - "Final amount payable"
    * and "Amount to be paid" render straight from them. The completion hint
    * below has to ask the same question the bill asks ("is anything still
    * owed?"), and a second copy of this arithmetic would eventually answer
-   * differently from the number printed beside it — offering to complete a
+   * differently from the number printed beside it - offering to complete a
    * record against a total nobody can see.
    *
    * So there is one calculation, here, read by both.
@@ -3128,7 +3128,7 @@ export default function BusinessOrders() {
    * not landed yet" from "the owner has emptied the draft".
    *
    * The fallback to the stored subtotal is only correct in the first case. It
-   * used to hang off `draftItems.length`, which cannot tell the two apart —
+   * used to hang off `draftItems.length`, which cannot tell the two apart -
    * so removing the last line left the bill quoting the backend's saved
    * subtotal, and "Amount to be paid" carried on showing money for an order
    * with nothing on it. The one-render gap between `selectedOrder` landing and
@@ -3161,7 +3161,7 @@ export default function BusinessOrders() {
   /*
    * A discount is a reduction on eligible lines, so an empty draft cannot
    * carry one. Without this the stored discount stayed on screen after the
-   * last line was removed and discounted "Final amount payable" below it —
+   * last line was removed and discounted "Final amount payable" below it -
    * both figures then describing an order that no longer exists.
    */
   const membershipDiscount =
@@ -3177,7 +3177,7 @@ export default function BusinessOrders() {
    *   membershipDiscount    benefit granted on the bill (a discount)
    *   membershipWalletPaid  credit drawn to PAY that bill (a payment)
    *
-   * The credit covers the post-discount payable, not the discount — so on a
+   * The credit covers the post-discount payable, not the discount - so on a
    * ₹1000 bill with a ₹200 discount the member's wallet is charged ₹800.
    *
    * walletApplied is the running total of BOTH pots, which is what the bill
@@ -3195,7 +3195,7 @@ export default function BusinessOrders() {
   const generalWalletPaid = Math.max(0, walletPaid - membershipWalletPaid);
 
   /*
-   * Bill after the discount — the amount the member's credit is applied to.
+   * Bill after the discount - the amount the member's credit is applied to.
    *
    *   subtotal         ₹1000
    *   membership       -₹200
@@ -3204,7 +3204,7 @@ export default function BusinessOrders() {
   const finalBill = Math.max(0, draftTotal - membershipDiscount);
 
   /*
-   * Money declared as collected OUTSIDE the wallet pots — a cash / UPI /
+   * Money declared as collected OUTSIDE the wallet pots - a cash / UPI /
    * card payment the counter records with "Mark as paid", or a prepaid
    * checkout. `paymentAmount` only counts when the record is ALREADY marked
    * `paid` and its source is `external`: for the membership / wallet pots
@@ -3222,13 +3222,13 @@ export default function BusinessOrders() {
       : 0;
 
   /*
-   * "Amount to be paid" — and THE FIGURE THE COMPLETION HINT READS.
+   * "Amount to be paid" - and THE FIGURE THE COMPLETION HINT READS.
    *
    * Zero means the bill is settled: by a wallet draw, by a discount that
    * covered it in full, by an external payment the counter has marked paid,
    * or by the record having been created at zero. The
    * server's preview is deliberately NOT preferred here even though the
-   * display above prefers it — the preview arrives up to 400ms after the
+   * display above prefers it - the preview arrives up to 400ms after the
    * items change, and completing a record off a figure that is still in
    * flight would settle against a total the owner has not seen. A stale
    * preview delays the completion by a render, which is the harmless way to
@@ -3249,7 +3249,7 @@ export default function BusinessOrders() {
    *
    * This cannot move, because there is no discount to wait for. And it is
    * exactly what the server computes for a request that sends
-   * `applyMembership: false` — `recomputedTotal = subtotal + deliveryFee - 0`.
+   * `applyMembership: false` - `recomputedTotal = subtotal + deliveryFee - 0`.
    * So the amount a button quotes, the cap the draw is measured against and
    * the total the order UPDATE writes are all one figure.
    */
@@ -3267,7 +3267,7 @@ export default function BusinessOrders() {
    * "should the status move".
    *
    * `draftItems.length` matters as much as the figure does. An empty draft
-   * totals zero, so without it an empty record reads as settled — would
+   * totals zero, so without it an empty record reads as settled - would
    * auto-complete, lock its (empty) items and offer a reset.
    */
   const billSettled = Boolean(
@@ -3283,7 +3283,7 @@ export default function BusinessOrders() {
   const hasFinalDiscount = membershipDiscount > 0;
 
   /*
-   * Only relevant when a stored wallet deduction exceeds the current bill —
+   * Only relevant when a stored wallet deduction exceeds the current bill -
    * e.g. an order completed against a larger bill, then edited. Positive
    * money is stranded on the record and the owner has to be told, because the
    * bill reading zero is otherwise indistinguishable from a clean settlement
@@ -3310,7 +3310,7 @@ export default function BusinessOrders() {
                       status is still `pending`.
 
      Locking only on `recordLocked` left a window in which the money had
-     gone but the items were still editable — adding a line would re-price
+     gone but the items were still editable - adding a line would re-price
      a bill that was already collected. Locking on `billSettled` closes it,
      which is what "no more products can be added once payment is made"
      actually asks for.
@@ -3322,7 +3322,7 @@ export default function BusinessOrders() {
      Two controls are deliberately OUTSIDE this lock: the order status and the
      delivery tracking note. Money decides the bill is done; it does not
      decide the order is. A prepaid delivery still has to be marked in
-     transit and delivered, and the courier link is written while it travels —
+     transit and delivered, and the courier link is written while it travels -
      neither can be frozen the moment the money lands. Only `recordLocked`
      (completed / cancelled) takes those away.
   */
@@ -3332,14 +3332,14 @@ export default function BusinessOrders() {
   /*
    * A record the current user may put back to pending.
    *
-   * Every route into `recordFixed` has something to reverse — a completed or
+   * Every route into `recordFixed` has something to reverse - a completed or
    * cancelled status, money out of a wallet, or a discount that covered the
-   * bill — so this no longer insists that money actually moved.
+   * bill - so this no longer insists that money actually moved.
    *
    * It used to. That was correct while the only route out of a settled bill
    * was dragging the status dropdown back by hand. The reset is the escape
-   * for everything the lock still closes — the items, the price, the
-   * schedule — and for money that actually moved, which a status change
+   * for everything the lock still closes - the items, the price, the
+   * schedule - and for money that actually moved, which a status change
    * alone cannot undo. Leaving it gated on `walletPaid > 0` would strand a
    * discount-covered bill: fixed, and with no button that reverses the
    * completion. A bill the member's own credit paid in full is the MOST
@@ -3357,7 +3357,7 @@ export default function BusinessOrders() {
    * as whether one is allowed.
    *
    * A bill settled entirely by the member's own discount reaches the reset
-   * button having moved no money and issued no invoice — the only thing that
+   * button having moved no money and issued no invoice - the only thing that
    * happened is the status completing itself. Listing "the invoice is voided"
    * and "stock goes back on the shelf" there describes work that never
    * happened, which is how a confirmation ends up being read as boilerplate
@@ -3378,7 +3378,7 @@ export default function BusinessOrders() {
   // ============================================================
 
   /*
-   * A settled, fully-paid bill is the natural moment to finish the record —
+   * A settled, fully-paid bill is the natural moment to finish the record -
    * but this only OFFERS that; it never does it.
    *
    * Completing an order issues an invoice, deducts stock, awards loyalty
@@ -3388,7 +3388,7 @@ export default function BusinessOrders() {
    * So there is no automatic write at all: a settled bill raises a hint
    * (`completionSuggested`) and the owner presses "Mark completed" or moves
    * the status by hand. Money and status are independent, in both
-   * directions — an order can be completed while it still owes money, and a
+   * directions - an order can be completed while it still owes money, and a
    * paid order can sit in `preparing` / `in_transit` while it travels.
    *
    * The gates, each for a reason:
@@ -3397,14 +3397,14 @@ export default function BusinessOrders() {
    *                   would point at a record with no work in it, and
    *                   "nothing owing" is not the same claim as "finished".
    *   paid            the payment has to be RECORDED, not merely absent.
-   *                   A bill reads zero either because money was taken — a
+   *                   A bill reads zero either because money was taken - a
    *                   wallet draw, a discount that covered it, an external
    *                   payment marked paid, or the save path deriving `paid`
-   *                   when nothing is owing — or because no price was ever
+   *                   when nothing is owing - or because no price was ever
    *                   put on the record. The booking route used to store a
    *                   service with no `qty` and no `unitPrice`, so a ₹499
-   *                   appointment opened as a ₹0 bill and completed itself —
-   *                   invoice, stock and the loyalty award included — the
+   *                   appointment opened as a ₹0 bill and completed itself -
+   *                   invoice, stock and the loyalty award included - the
    *                   moment the owner looked at it, with nobody having taken
    *                   a penny. "Nothing owing" now means settled, not merely
    *                   empty.
@@ -3433,7 +3433,7 @@ export default function BusinessOrders() {
    * suggestion only: the write happens when the owner presses the button, or
    * moves the status by hand. A record that still owes money is not
    * `recordFixed` either, so its status dropdown stays live and it can be
-   * completed while unpaid — the two states are independent in both
+   * completed while unpaid - the two states are independent in both
    * directions.
    */
   const completionSuggested =
@@ -3465,7 +3465,7 @@ export default function BusinessOrders() {
         },
         /*
          * Status only. Completion and payment are independent, so the payment
-         * status is left exactly as the owner recorded it — this action never
+         * status is left exactly as the owner recorded it - this action never
          * claims money changed hands.
          */
         body: JSON.stringify({ status: "completed" }),
@@ -3480,7 +3480,7 @@ export default function BusinessOrders() {
       /*
        * The response is the record as completed, so `recordLocked` goes true
        * with it and every control locks in the same render the invoice
-       * appears. Reconciling to it — rather than to the local status — is
+       * appears. Reconciling to it - rather than to the local status - is
        * what makes the server's view the one on screen.
        */
       if (data.order) {
@@ -3671,7 +3671,7 @@ export default function BusinessOrders() {
      *
      * `recordFixed` rather than `canEditMembership(o)` alone. The discount
      * is what the bill is settled AGAINST, so ticking or unticking it moves
-     * the amount payable — and on a record holding a payment, that is a
+     * the amount payable - and on a record holding a payment, that is a
      * re-price of something the money has already been taken for. The
      * server's own guard keys off the STORED status, so it cannot see this
      * window; `recordFixed` closes it on the client's side, which is the
@@ -3717,13 +3717,13 @@ export default function BusinessOrders() {
     const paymentSource = normalizePaymentSource(o.paymentSource);
 
     /*
-     * The pot the owner is looking at right now — the draft, not the stored
+     * The pot the owner is looking at right now - the draft, not the stored
      * value. Follows a pick immediately and stays put after one, so a
      * selection never reads as reverted.
      *
      * Read from the component-scope derivation rather than recomputed, so
      * this and the membership-discount row above cannot disagree about which
-     * pot has been chosen — the discount is a function of exactly this value,
+     * pot has been chosen - the discount is a function of exactly this value,
      * and two copies of "which pot" is two chances to get it wrong.
      */
     const chosenSource = chosenPaymentPot;
@@ -3733,7 +3733,7 @@ export default function BusinessOrders() {
      * record already carries (the normal case, feature on), or live credit
      * the customer holds (the grace period, feature off). The server's
      * completion draw only fires on a carried discount, so the second case
-     * moves money without recording plan usage — a known consequence of
+     * moves money without recording plan usage - a known consequence of
      * settling credit without re-pricing the bill.
      */
     const membershipSpendable = Math.max(0, Number(membershipAvailable || 0));
@@ -3750,7 +3750,7 @@ export default function BusinessOrders() {
      * stay gated, which is why the feature flag is still consulted when
      * deciding whether a RETURN is offered.
      *
-     * Gated on the draft link, not the stored one — picking RAJ makes the
+     * Gated on the draft link, not the stored one - picking RAJ makes the
      * customer real on this screen immediately, and refusing to show their
      * balance until the record is saved left the rail telling the counter
      * to link a customer it was already displaying as linked.
@@ -3762,12 +3762,12 @@ export default function BusinessOrders() {
     /*
      * Whether that link has actually landed on the record.
      *
-     * The figures above can be live ahead of the save — they are read-only.
+     * The figures above can be live ahead of the save - they are read-only.
      * The draw cannot: `moveOrderWallet` debits the record's STORED
      * customerId and refuses with "Link a customer to this record before
      * moving wallet balance".
      *
-     * That used to be answered by REFUSING the press — `canPay` carried this,
+     * That used to be answered by REFUSING the press - `canPay` carried this,
      * so an unsaved link produced no live control and a note telling the owner
      * to go and save. Which is a worse answer than it looks: the save is
      * already inside the press, because picking a different pot saves the
@@ -3777,7 +3777,7 @@ export default function BusinessOrders() {
      * newly picked customer were somehow not allowed yet.
      *
      * So this no longer blocks anything. It selects between two labels and
-     * two dialogs — see `payNeedsSave` — and the ordering that makes it safe
+     * two dialogs - see `payNeedsSave` - and the ordering that makes it safe
      * is: save, then draw. `moveOrderWallet` re-reads the row it is debiting,
      * so by the time it runs the link is committed.
      */
@@ -3789,7 +3789,7 @@ export default function BusinessOrders() {
      * What to say about an unsaved link, in one place.
      *
      * Stated on the row as well as in the panels, because the panels only
-     * render once the pot is the CHOSEN one — a record still set to Cash/UPI
+     * render once the pot is the CHOSEN one - a record still set to Cash/UPI
      * showed nothing at all, so the owner could not tell an unsaved link from
      * a row that had simply stopped working.
      *
@@ -3818,7 +3818,7 @@ export default function BusinessOrders() {
     );
 
     /*
-     * The bill AS STORED — the figure the server's cap is measured against.
+     * The bill AS STORED - the figure the server's cap is measured against.
      *
      * Not the draft, and that distinction is the whole fix. `moveOrderWallet`
      * reserves `min(before.total, before.membershipAllowance)`, where
@@ -3827,7 +3827,7 @@ export default function BusinessOrders() {
      * the row reads a bill of ₹47 carrying ₹32 of discount, while the draft
      * already reads ₹79 because the owner has picked the customer wallet. The
      * server then reserves ₹47, this screen reserves ₹79, and the wallet
-     * button offers to take `min(draft − reserved)` = ₹0 — which is arithmetically
+     * button offers to take `min(draft − reserved)` = ₹0 - which is arithmetically
      * consistent and completely wrong.
      *
      * Read off the stored value deliberately, because the reservation is real
@@ -3842,13 +3842,13 @@ export default function BusinessOrders() {
         : 0;
 
     /*
-     * THE THREE WAYS THIS BILL CAN BE PAID — one list, and the only
+     * THE THREE WAYS THIS BILL CAN BE PAID - one list, and the only
      * description of payment in this card.
      *
      * It replaces a collapsed "Paid using" picker, a separate row of settle
      * buttons and a panel per balance pot: four surfaces for one three-way
      * choice, each with its own copy of the balance and its own idea of what
-     * was selected. That is what made the rail hard to read — the answer to
+     * was selected. That is what made the rail hard to read - the answer to
      * "how is this bill being paid?" was spread across all four.
      *
      * Every entry answers the same questions, so a method reads the same way
@@ -3860,7 +3860,7 @@ export default function BusinessOrders() {
      *   willPay    what one press of its button would move, capped by figure
      *
      * `available` is about CHOOSING the method, `willPay` about PRESSING its
-     * button. They are allowed to disagree — a wallet can be selectable with
+     * button. They are allowed to disagree - a wallet can be selectable with
      * nothing left in it, and saying so on the row beats hiding the method
      * and leaving the owner wondering whether it exists.
      *
@@ -3875,7 +3875,7 @@ export default function BusinessOrders() {
      *
      * This is the figure that used to be wrong. It was `min(amountDue,
      * balance)` while the server capped the same draw by
-     * `total - walletApplied - membershipReserved` — so the row promised the
+     * `total - walletApplied - membershipReserved` - so the row promised the
      * whole bill and the button took none of it. The reservation was rendered
      * right above the button, in prose, as the reason to save first, while the
      * button itself stayed live; the owner read the warning, pressed anyway,
@@ -3883,7 +3883,7 @@ export default function BusinessOrders() {
      * refusal.
      *
      * `storedBill` rather than `amountDue`, because the cap reads the row's
-     * total — see `storedBill`. Netting the reservation here makes this the
+     * total - see `storedBill`. Netting the reservation here makes this the
      * same arithmetic as `moveOrderWallet`, so a press either moves the number
      * on screen or the button is not there.
      */
@@ -3901,7 +3901,7 @@ export default function BusinessOrders() {
      */
     const lapsedMembershipNote =
       !membershipFeatureActive && canUseMembership
-        ? "Membership feature is off — settling from credit the customer already paid for"
+        ? "Membership feature is off - settling from credit the customer already paid for"
         : null;
 
     /*
@@ -3914,7 +3914,7 @@ export default function BusinessOrders() {
     /*
      * Whether a press of a take button has to write the record before it moves
      * money. Two independent unsaved edits can require it, and they are the
-     * same kind of thing — a draft change on screen that the row does not yet
+     * same kind of thing - a draft change on screen that the row does not yet
      * carry:
      *
      *   the pot          picking a different method
@@ -3953,7 +3953,7 @@ export default function BusinessOrders() {
          * bill settle from membership at COMPLETION?", which needs a discount
          * on the record because the completion draw is what consumes it. A
          * press of this method's button draws credit now, and a member with
-         * credit is spendable whether or not this bill carried a discount —
+         * credit is spendable whether or not this bill carried a discount -
          * reusing the completion gate refused exactly the records that had
          * nothing to discount.
          *
@@ -3968,8 +3968,8 @@ export default function BusinessOrders() {
                * Also what a lapsed membership feature looks like: the run
                * stops being reported, so there is nothing to draw and the
                * credit stops being spendable with it. The grace period below
-               * covers the opposite case — a run the customer is still on
-               * while the feature is off — and is a note, not a block, because
+               * covers the opposite case - a run the customer is still on
+               * while the feature is off - and is a note, not a block, because
                * that money was paid for before the feature lapsed.
                */
               "This customer has no active membership to draw from"
@@ -3978,7 +3978,7 @@ export default function BusinessOrders() {
         willPay: membershipWillPay,
         canPay: !recordFixed && membershipWillPay > 0,
         /*
-         * An unsaved link is no longer a block — the press saves first. Kept
+         * An unsaved link is no longer a block - the press saves first. Kept
          * only so the row can say so, because a button that quietly does more
          * than its label claims is its own kind of surprise.
          */
@@ -3988,7 +3988,7 @@ export default function BusinessOrders() {
          * What choosing this method does to the BILL, as opposed to to the
          * balance. The discount is implied by this pot (the completion draw
          * only fires on a record that carries one), so an owner watching the
-         * rupee figures has no other way to see that it landed — and a
+         * rupee figures has no other way to see that it landed - and a
          * discount that silently re-prices is exactly the thing that should
          * be stated rather than inferred.
          *
@@ -4022,13 +4022,13 @@ export default function BusinessOrders() {
         /*
          * How much of the bill the membership draw already holds, because that
          * is the record's SAVED method. Non-zero here is what makes the plain
-         * button below unavailable — `walletWillPay` is net of it — and it is
+         * button below unavailable - `walletWillPay` is net of it - and it is
          * also what the combined action exists to clear.
          */
         reserved: reservedForMembership,
         note:
           !walletEnabled && canUseWallet
-            ? "Wallet feature is off — spending balance the customer already paid for"
+            ? "Wallet feature is off - spending balance the customer already paid for"
             : null,
       },
       {
@@ -4047,7 +4047,7 @@ export default function BusinessOrders() {
      * The one unsaved-change warning for the whole card.
      *
      * Choosing a method changes the record's stored paymentSource, which the
-     * save sends — but the money movement underneath it does NOT, so the two
+     * save sends - but the money movement underneath it does NOT, so the two
      * are different actions and saying so once here beats repeating it in
      * every per-method panel.
      *
@@ -4073,7 +4073,7 @@ export default function BusinessOrders() {
           : null;
 
     /*
-     * CASH / UPI / CARD — the "Mark as paid" press.
+     * CASH / UPI / CARD - the "Mark as paid" press.
      *
      * Unlike the balance pots, nothing moves server-side: the type and
      * amount are plain record fields and the press writes them together
@@ -4083,13 +4083,13 @@ export default function BusinessOrders() {
      * completion are independent states: money can be collected on a bill
      * that is still `preparing`, and an order can be completed while it
      * still owes money. Completing is the owner's call through the status
-     * select or the "Mark completed" action — this press must not make it
+     * select or the "Mark completed" action - this press must not make it
      * for them.
      *
      * `payNeedsSave` first. A membership → external switch still has to land
      * on the record before the money is recorded against it, so when the
      * method or the customer link has not been saved yet the press saves it
-     * once and marks it paid in a second request — the same ordering the
+     * once and marks it paid in a second request - the same ordering the
      * balance pots already use.
      */
     const markExternalPaid = async () => {
@@ -4100,7 +4100,7 @@ export default function BusinessOrders() {
       /*
        * Which figure the press has to cover. Switching off the membership
        * pot withdraws the discount, so the bill the owner must type out is
-       * the UNDISCOUNTED one — using `amountDue` there would accept the
+       * the UNDISCOUNTED one - using `amountDue` there would accept the
        * discounted amount, and the first save would silently raise the bill
        * under a completion that had already been paid for at the lower
        * figure. Every other case wants plain `amountDue`.
@@ -4121,7 +4121,7 @@ export default function BusinessOrders() {
 
       if (amount < externalDue) {
         toast.error(
-          `${inr(amount)} covers only part of the ${inr(externalDue)} due — enter the full amount to mark this record paid`,
+          `${inr(amount)} covers only part of the ${inr(externalDue)} due - enter the full amount to mark this record paid`,
         );
         return;
       }
@@ -4140,7 +4140,7 @@ export default function BusinessOrders() {
         /*
          * Payment only: the type, the received amount and PAID status are
          * written together, with the source they were collected under. The
-         * order status is left exactly where the owner put it — this press
+         * order status is left exactly where the owner put it - this press
          * records money, it does not decide the record is finished.
          */
         const res = await fetch(`/api/business/orders/${selectedOrder.id}`, {
@@ -4290,7 +4290,7 @@ export default function BusinessOrders() {
               /*
                * Hidden rather than disabled on a settled record. Every
                * control that could change the record is already locked, so
-               * a Save here would carry nothing but the payment status — and
+               * a Save here would carry nothing but the payment status - and
                * showing it green and clickable on a completed record invites
                * the belief that something is still waiting to be written.
                *
@@ -4321,11 +4321,11 @@ export default function BusinessOrders() {
 
         <div className="grid gap-2 lg:grid-cols-[minmax(0,1.68fr)_minmax(296px,1fr)] lg:items-start lg:gap-3">
           {/* ============================================================
-              LEFT — the record itself
+              LEFT - the record itself
           ============================================================= */}
 
           <div className="space-y-2">
-            {/* BOOKING QUICK GLANCE — one dense strip, not a hero card */}
+            {/* BOOKING QUICK GLANCE - one dense strip, not a hero card */}
 
             {type === "booking" && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-primary/20 bg-primary/[0.05] px-3 py-1.5 text-xs">
@@ -4396,7 +4396,7 @@ export default function BusinessOrders() {
                 and re-attaches on the next save, so the cross cleared the id in
                 the browser and the record walked straight back into it. A
                 control that appears to remove a link and does not is worse than
-                no control — it teaches the owner that this record has no
+                no control - it teaches the owner that this record has no
                 customer when the directory still says it has one.
 
                 What replaces it is a swap, not a removal. "Change link" above
@@ -4417,7 +4417,7 @@ export default function BusinessOrders() {
                     {draftCustomer.name ? (
                       <>
                         {" "}
-                        —{" "}
+                        -{" "}
                         <span className="font-medium">
                           {draftCustomer.name}
                         </span>
@@ -4431,7 +4431,7 @@ export default function BusinessOrders() {
                 THE UNLINKED STATE.
 
                 Unlinking used to reveal empty Name and Phone boxes, which put
-                the record back into customer creation — the one thing this
+                the record back into customer creation - the one thing this
                 page is not supposed to be able to do. Typing a name and phone
                 here wrote a second, looser copy of a person: the order would
                 carry details that were not on the directory record, so
@@ -4443,7 +4443,7 @@ export default function BusinessOrders() {
                 So there are no fields to fill here. A record with no customer
                 means the bill has nobody attached to it, and the way out is to
                 link someone who already exists or to go and create one
-                properly — both of which end up in the same place, which is the
+                properly - both of which end up in the same place, which is the
                 point.
               */}
               {!draftCustomerId && !recordFixed && (
@@ -4457,8 +4457,8 @@ export default function BusinessOrders() {
                       </div>
 
                       <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                        Customer details are kept in one place — the customer
-                        directory — so they can’t be typed in here. Use{" "}
+                        Customer details are kept in one place - the customer
+                        directory - so they can’t be typed in here. Use{" "}
                         <span className="font-medium text-foreground">
                           Link existing
                         </span>{" "}
@@ -4488,7 +4488,7 @@ export default function BusinessOrders() {
                           `?add=1` opens the add dialog on arrival, so the owner
                           lands on the form rather than on the list and having
                           to find the button. They will need to come back and
-                          link the customer they just made — this page cannot do
+                          link the customer they just made - this page cannot do
                           that for them, and pretending otherwise is exactly what
                           typing the name in here implied.
                         */}
@@ -4514,7 +4514,7 @@ export default function BusinessOrders() {
               {draftCustomerId && !recordFixed && (
                 <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
                   Name and phone come from the customer directory, so they can’t
-                  be changed here — edit them on the customer instead.{" "}
+                  be changed here - edit them on the customer instead.{" "}
                   {type === "booking"
                     ? "The table below belongs to this booking."
                     : isOrderRecord
@@ -4528,7 +4528,7 @@ export default function BusinessOrders() {
                 under the link banner. It has moved to the Record payment
                 card: it is a pricing decision the bill is settled against,
                 and sitting on the customer card it read as a property of
-                the customer rather than of this record's money — which is
+                the customer rather than of this record's money - which is
                 exactly the confusion the payment rail's own commentary
                 ("a benefit granted on the bill", "credit drawn to PAY that
                 bill") exists to prevent.
@@ -4537,13 +4537,13 @@ export default function BusinessOrders() {
               <div className="grid gap-2 sm:grid-cols-2">
                 {/*
                   Name and phone only ever appear for a LINKED record, and even
-                  then read-only — they belong to the customer, not the order.
+                  then read-only - they belong to the customer, not the order.
 
                   Unlinked, they are gone rather than blank. A disabled pair of
                   fields for somebody who is not there is noise, and an editable
                   pair is worse: it invites a name to be typed that belongs to no
-                  directory record, and every downstream figure — lifetime
-                  spend, membership, wallet — would then be attributed to a
+                  directory record, and every downstream figure - lifetime
+                  spend, membership, wallet - would then be attributed to a
                   person the directory has never heard of. The unlinked panel
                   above says so in words and offers the two real ways forward.
                 */}
@@ -4598,9 +4598,9 @@ export default function BusinessOrders() {
                   Name and phone are the customer's identity: they are held
                   on the directory record, and typing a different one here
                   would put a name on the order that no longer matches the
-                  customer it is linked to. Address and table are not — they only exist on this
+                  customer it is linked to. Address and table are not - they only exist on this
                   record. A booking's table is where the guest sits, and an
-                  order's address is where the order is taken — neither has
+                  order's address is where the order is taken - neither has
                   anything to do with the customer's home, and there is no
                   column for it on the customer at all.
 
@@ -4735,14 +4735,14 @@ export default function BusinessOrders() {
 
                 It used to lead this section, and it was the one field nobody
                 could act on: a database key, in full, at the top of the card
-                — occupying the most prominent position in the record while
+                - occupying the most prominent position in the record while
                 contributing nothing the owner needs. It reads as the
                 record's identity, but the invoice number is the thing a
                 customer quotes, and that is already shown further down.
 
                 The shortened form in the list (`#F1334E21`) still carries it
                 for anyone reconciling against a log, so the reference is not
-                lost — it is just no longer the first thing on the page.
+                lost - it is just no longer the first thing on the page.
               */}
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
@@ -4754,21 +4754,21 @@ export default function BusinessOrders() {
                     value={draftStatus}
                     onChange={(e) => setDraftStatus(e.target.value)}
                     /*
-                     * Locked only on a TERMINAL record — not merely on a
+                     * Locked only on a TERMINAL record = not merely on a
                      * settled bill.
                      *
                      * `recordFixed` (money taken) locks the things that
                      * describe what was sold: the items, the price, the
                      * schedule, the customer. The STATUS is not one of those.
-                     * It is the workflow the counter works to — preparing,
-                     * in transit, delivered — and an order paid up front
+                     * It is the workflow the counter works to - preparing,
+                     * in transit, delivered - and an order paid up front
                      * still has to travel. Locking it here made a prepaid
                      * order un-progressable, which is exactly the bug this
                      * fixes: collecting the money no longer decides the
                      * record is finished.
                      *
                      * So the dropdown stays live through `billSettled`, and
-                     * only `recordLocked` (completed / cancelled — already
+                     * only `recordLocked` (completed / cancelled - already
                      * invoiced, already settled) takes it away. On a settled
                      * bill the owner moves the status by hand and Saves; the
                      * header's "Mark completed" is the one-press shortcut for
@@ -4794,8 +4794,8 @@ export default function BusinessOrders() {
                   {billSettled && !recordLocked && (
                     <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
                       {draftPaymentStatusKey === "paid"
-                        ? "Paid in full. Move the status as the order progresses, or press \"Mark completed\" when it is done — completion does not follow the payment on its own."
-                        : "Nothing left to pay on this bill. Record the payment if it was taken, then set the status — the two are independent."}
+                        ? "Paid in full. Move the status as the order progresses, or press \"Mark completed\" when it is done - completion does not follow the payment on its own."
+                        : "Nothing left to pay on this bill. Record the payment if it was taken, then set the status - the two are independent."}
                     </p>
                   )}
 
@@ -4804,19 +4804,19 @@ export default function BusinessOrders() {
                       <div className="text-[10px] leading-snug text-muted-foreground">
                         {recordLocked ? (
                           <>
-                            This record is {o.status}, so it is fixed — the
+                            This record is {o.status}, so it is fixed - the
                             items, the price, the schedule and the customer are
                             all locked. Nothing on it can be changed.
                           </>
                         ) : (
                           <>
-                            This bill is paid in full, so the record is fixed —
+                            This bill is paid in full, so the record is fixed - 
                             the items, the price, the schedule and the customer
                             are locked the moment the money is taken.
                           </>
                         )}{" "}
                         {canResetRecord
-                          ? "If that was wrong, reset it below — that is the only way to reopen a fixed record, and it undoes the money as well."
+                          ? "If that was wrong, reset it below - that is the only way to reopen a fixed record, and it undoes the money as well."
                           : "Ask the owner or a manager to reset it if it was recorded wrong."}
                       </div>
 
@@ -4840,7 +4840,7 @@ export default function BusinessOrders() {
 
                 {/*
                   Delivery tracking. A courier link (or any note) the
-                  business writes for the customer — shown on the customer's
+                  business writes for the customer - shown on the customer's
                   order page, where a tappable link is the difference between
                   "track your parcel" and "copy this reference and hope".
                   Only meaningful for a delivery, so it is offered only there.
@@ -4864,7 +4864,7 @@ export default function BusinessOrders() {
                     <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
                       Visible to the customer on their order page. Paste the
                       courier&apos;s tracking link so they can follow the
-                      delivery — it stays editable until the order is
+                      delivery - it stays editable until the order is
                       completed or cancelled, so it can be added once the
                       parcel is on its way.
                     </p>
@@ -4985,7 +4985,7 @@ export default function BusinessOrders() {
                     <div className="text-sm font-medium">
                       {Number(o.nights) > 0
                         ? `${o.nights} night${Number(o.nights) === 1 ? "" : "s"}`
-                        : "—"}
+                        : "-"}
                     </div>
                   </div>
                 )}
@@ -5016,7 +5016,7 @@ export default function BusinessOrders() {
                             onChange={(e) => setDraftStaffId(e.target.value)}
                             /*
                              * Who served the customer is part of the record,
-                             * so it locks with everything else — the server
+                             * so it locks with everything else - the server
                              * refuses `assignedStaffId` on a settled record
                              * for the same reason it refuses the items.
                              */
@@ -5032,9 +5032,9 @@ export default function BusinessOrders() {
                             ))}
 
                             {/*
-                              An assignment the roster cannot name — the
+                              An assignment the roster cannot name - the
                               owner (the default while there is no staff),
-                              or someone who has since left the team — must
+                              or someone who has since left the team - must
                               still render as itself, or this select reads
                               "Unassigned" over a record that very much has
                               an assignee. Without this option the browser
@@ -5053,7 +5053,7 @@ export default function BusinessOrders() {
                           <p className="mt-0.5 text-xs text-muted-foreground">
                             No active staff members on this team yet
                             {draftStaffId
-                              ? ` — assigned to ${staffNameById(draftStaffId) || "the owner"}.`
+                              ? ` - assigned to ${staffNameById(draftStaffId) || "the owner"}.`
                               : ". Saving assigns the record to the owner."}
                           </p>
                         )}
@@ -5131,7 +5131,7 @@ export default function BusinessOrders() {
               </div>
 
               {/*
-                  THE LIST — one line per item.
+                  THE LIST - one line per item.
 
                   Arranged as a single row because that is the shape of the
                   thing: a name, the arithmetic that produced its figure, and
@@ -5140,7 +5140,7 @@ export default function BusinessOrders() {
 
                   Which is why there is no column header. The earlier version
                   put "Qty" and "Price (₹)" in every row, then moved them to
-                  a header above the list — but a receipt line does not label
+                  a header above the list - but a receipt line does not label
                   its own columns at all. Spelling the arithmetic out sidesteps
                   the whole question: there is nothing left to label, so there
                   is nothing to repeat, at two items or at twenty.
@@ -5207,7 +5207,7 @@ export default function BusinessOrders() {
                               are filled only by the picker, which carries the
                               product's name, and the picker also supplied the
                               price that is already read-only. So there was
-                              never a custom item to name here — only a second
+                              never a custom item to name here - only a second
                               place to retype a product's name, where the
                               invoice could then disagree with the product it
                               was sold as and nothing on the record would say
@@ -5219,7 +5219,7 @@ export default function BusinessOrders() {
                               disagree with it.
 
                               `recordFixed` used to pick a different branch for
-                              this. Same markup now for both states — a
+                              this. Same markup now for both states - a
                               settled record's line was never editable either,
                               so there is nothing left to branch on.
                           */}
@@ -5242,14 +5242,14 @@ export default function BusinessOrders() {
 
                         {/*
                             The arithmetic. `shrink-0` so it never gives way to
-                            a long name — the figures are the part that must
+                            a long name - the figures are the part that must
                             stay legible; the name ellipsises instead.
                         */}
                         {/*
                             The arithmetic, and nothing editable in it.
 
                             Neither number is a field, and neither is the name.
-                            All three are the catalogue's — the unit price is
+                            All three are the catalogue's - the unit price is
                             the price the product sells at, the quantity was
                             chosen in the picker where the item was picked, and
                             the name is the product's own. Letting any of them
@@ -5262,7 +5262,7 @@ export default function BusinessOrders() {
                             a glance, and there is no field on the line that can
                             quietly disagree with it.
 
-                            To change any of it, change it in the catalogue —
+                            To change any of it, change it in the catalogue -
                             or remove the line and add it again, which is the
                             one correction this screen still allows.
                         */}
@@ -5286,7 +5286,7 @@ export default function BusinessOrders() {
 
                         {/*
                             Removed rather than disabled once the record is
-                            fixed — a dead control per row telling the owner
+                            fixed - a dead control per row telling the owner
                             something they already know. With twenty items
                             that is twenty greyed buttons in the way of the
                             figures they opened the record to read.
@@ -5323,27 +5323,27 @@ export default function BusinessOrders() {
                    *
                    * Wording differs by cause, because the two are not the
                    * same situation: one is a finished record, the other is a
-                   * payment taken but not yet confirmed as complete — and
+                   * payment taken but not yet confirmed as complete - and
                    * the second is the one where the owner is most likely to
                    * have made a mistake and most likely not to know it yet.
                    */
                   <div className="text-[11px] leading-snug text-muted-foreground">
                     {recordLocked ? (
                       <>
-                        This {o.status} record is settled — the items are fixed,
+                        This {o.status} record is settled - the items are fixed,
                         because changing them would re-price a bill that has
                         already been paid and invoiced.
                       </>
                     ) : (
                       <>
-                        This bill is paid in full, so the items are fixed —
+                        This bill is paid in full, so the items are fixed -
                         adding to it now would re-price a bill the money has
                         already been taken for. The order status stays yours to
                         set as the order progresses.
                       </>
                     )}{" "}
                     {canResetRecord
-                      ? "If that payment was wrong, reset it from the status above — the money goes back and the record reopens."
+                      ? "If that payment was wrong, reset it from the status above - the money goes back and the record reopens."
                       : ""}
                   </div>
                 ) : (
@@ -5436,7 +5436,7 @@ export default function BusinessOrders() {
 
                       {/*
                         A reset is the one event where the money figures are
-                        the point — the summary line says a status went back to
+                        the point - the summary line says a status went back to
                         pending, which on its own sounds like nothing happened.
                         Naming what came back is what makes the trail readable
                         a month later.
@@ -5484,7 +5484,7 @@ export default function BusinessOrders() {
           </div>
 
           {/* ============================================================
-              RIGHT — money. Sticky, because the payable figure and the
+              RIGHT - money. Sticky, because the payable figure and the
               actions that change it should stay put while the record above
               is being edited.
           ============================================================= */}
@@ -5541,7 +5541,7 @@ export default function BusinessOrders() {
                     <span className="text-muted-foreground">
                       Membership not applied
                     </span>
-                    <span>—</span>
+                    <span>-</span>
                   </div>
                 )}
 
@@ -5549,7 +5549,7 @@ export default function BusinessOrders() {
                   The record's "other discount" is points already redeemed.
                   It is listed here as a granted benefit and deliberately
                   labelled, because the stored payable below is computed
-                  from subtotal + delivery − membership only — the same
+                  from subtotal + delivery − membership only - the same
                   arithmetic the server persists. This line is display, and
                   changes nothing about that calculation.
                 */}
@@ -5567,13 +5567,13 @@ export default function BusinessOrders() {
                   </div>
                 )}
 
-                {/* Credit actually drawn — a payment, not a discount. */}
+                {/* Credit actually drawn - a payment, not a discount. */}
                 {membershipWalletPaid > 0 && (
                   <div className="flex items-start justify-between gap-2 text-sky-700 dark:text-sky-300">
                     <span className="min-w-0">
                       Paid from membership wallet
                       <span className="block text-[10px] font-normal leading-snug text-muted-foreground">
-                        Credit drawn to settle this bill — separate from the
+                        Credit drawn to settle this bill - separate from the
                         discount above.
                       </span>
                     </span>
@@ -5607,7 +5607,7 @@ export default function BusinessOrders() {
 
                 {activePreview && (
                   <p className="text-[11px] text-muted-foreground">
-                    Discount recalculated — save to apply.
+                    Discount recalculated - save to apply.
                   </p>
                 )}
 
@@ -5622,7 +5622,7 @@ export default function BusinessOrders() {
                   o.status !== "cancelled" && (
                     <p className="text-[11px] leading-snug text-muted-foreground">
                       Membership credit is applied when this order is completed
-                      — up to {inr(finalBill)}, or whatever the member has left.
+                      - up to {inr(finalBill)}, or whatever the member has left.
                     </p>
                   )}
 
@@ -5649,7 +5649,7 @@ export default function BusinessOrders() {
                 One line, because every figure below is relative to it. It replaces
                 the scattered "₹X to collect" / "₹Y available" / "₹Z credit"
                 captions that used to sit inside whichever pot panel happened to be
-                expanded, so the total was never in one place — you could not answer
+                expanded, so the total was never in one place - you could not answer
                 "what does this bill still need?" without opening the panel that
                 mentioned it.
               */}
@@ -5673,7 +5673,7 @@ export default function BusinessOrders() {
                 THE THREE METHODS.
 
                 All three are always visible. A method that cannot be used is
-                shown greyed out carrying its reason, rather than dropped —
+                shown greyed out carrying its reason, rather than dropped -
                 three permanently absent rows left the owner unable to tell
                 "this method does not exist for me" from "it is there and I
                 cannot reach it", and made a fixed list of options look
@@ -5685,7 +5685,7 @@ export default function BusinessOrders() {
                 said nothing the selected one did not already say.
 
                 Choosing a method moves no money. It edits the record's
-                paymentSource and is saved with everything else — the draw
+                paymentSource and is saved with everything else - the draw
                 underneath it is a separate action that commits its own
                 transaction, so a declined save cannot leave a customer
                 debited against an unsaved bill.
@@ -5714,7 +5714,7 @@ export default function BusinessOrders() {
                          * A fixed record dims the WHOLE list, including the
                          * row that is currently chosen. Dimming only the
                          * unavailable ones would leave a live-looking radio
-                         * group on a completed record — which is exactly the
+                         * group on a completed record - which is exactly the
                          * contradiction the rest of the screen is now
                          * avoiding, in the one place it is most tempting to
                          * press.
@@ -5739,7 +5739,7 @@ export default function BusinessOrders() {
                            * status only goes terminal once the completion
                            * request lands, so keying off it left the radios
                            * live in the round trip between a wallet draw
-                           * committing and that landing — a record holding
+                           * committing and that landing - a record holding
                            * the customer's money that still offered to be
                            * settled from a different pot.
                            */
@@ -5761,7 +5761,7 @@ export default function BusinessOrders() {
                         </span>
 
                         <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">
-                          {method.available ? method.figure : "—"}
+                          {method.available ? method.figure : "-"}
                         </span>
                       </label>
 
@@ -5782,7 +5782,7 @@ export default function BusinessOrders() {
                         * broken control rather than a pending save.
                         *
                         * Suppressed once the pot is chosen, because the panel
-                        * underneath then says it with the button it belongs to —
+                        * underneath then says it with the button it belongs to -
                         * two copies of one sentence stacked on each other is
                         * noise, and the panel's is the one positioned to
                         * explain what to press.
@@ -5800,7 +5800,7 @@ export default function BusinessOrders() {
                       )}
 
                       {/* -----------------------------------------------
-                          MEMBERSHIP WALLET — draw credit now.
+                          MEMBERSHIP WALLET - draw credit now.
 
                           This is the whole control for the pot. It used to
                           have none: credit was only ever drawn at
@@ -5826,7 +5826,7 @@ export default function BusinessOrders() {
                                  * committed before `moveOrderWallet` runs. Doing
                                  * it here rather than refusing the press keeps
                                  * this one action, and the dialog below is still
-                                 * the confirmation — it just happens after the
+                                 * the confirmation - it just happens after the
                                  * save instead of instead of it.
                                  */
                                 if (payNeedsSave) {
@@ -5887,7 +5887,7 @@ export default function BusinessOrders() {
                               carries one), which lowers the bill before a
                               rupee is drawn. Stating the before and after
                               here is what makes that automatic rather than
-                              merely silent — otherwise the only evidence it
+                              merely silent - otherwise the only evidence it
                               happened is a checkbox further down the card,
                               and the figures above still look untouched.
 
@@ -5919,7 +5919,7 @@ export default function BusinessOrders() {
                             {/*
                               Gated on `membershipDiscountOn` rather than just
                               the absence of a re-price: the discount can be
-                              on and still come out at zero — a percentage
+                              on and still come out at zero - a percentage
                               that rounds away on a small bill, or a run with
                               no remaining allowance left to give. In that case
                               the credit is real but there is nothing to
@@ -5950,7 +5950,7 @@ export default function BusinessOrders() {
                                correct only while `canPay` itself carried
                                `linkSaved`. Now that an unsaved link does not
                                block the take, keeping the guard would leave a
-                               genuinely blocked row with neither note — the
+                               genuinely blocked row with neither note - the
                                link note is suppressed by its own condition and
                                this one by this.
                              */}
@@ -5967,15 +5967,15 @@ export default function BusinessOrders() {
                             {/*
                               What this press does to the BILL, which is not
                               the same as what it does to the ORDER. A draw
-                              that covers everything settles the bill — the
-                              server derives `paid` — but it does NOT complete
+                              that covers everything settles the bill - the
+                              server derives `paid` - but it does NOT complete
                               the record. Completion issues the invoice and
                               deducts stock, and that stays the owner's own
                               action, never a side effect of taking money.
                             */}
                             {method.canPay && (
                               <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                                Pays {inr(amountDue)} of this bill —{" "}
+                                Pays {inr(amountDue)} of this bill -{" "}
                                 {method.willPay >= amountDue
                                   ? "which is all of it, so the bill is fully paid"
                                   : `leaving ${inr(amountDue - method.willPay)} to pay`}
@@ -5986,7 +5986,7 @@ export default function BusinessOrders() {
                         )}
 
                       {/* -----------------------------------------------
-                          CUSTOMER WALLET — amount, take, return.
+                          CUSTOMER WALLET - amount, take, return.
 
                           The amount defaults to everything the wallet can
                           cover, so the common case is one press, and a
@@ -6007,7 +6007,7 @@ export default function BusinessOrders() {
                               anyway, because `willPay` did not net off the
                               reservation. So the row said one thing and offered
                               another, and the disagreement only surfaced as a
-                              refusal — after a confirm dialog had already quoted
+                              refusal - after a confirm dialog had already quoted
                               the impossible figure.
 
                               Now the reservation IS the reason, and this button
@@ -6018,7 +6018,7 @@ export default function BusinessOrders() {
                               The amount is the RE-PRICED bill, not the reserved
                               one, and not what the row above quotes. ₹47 is held
                               for credit while the bill the wallet will actually
-                              be asked for is ₹79 — the discount comes off as the
+                              be asked for is ₹79 - the discount comes off as the
                               method changes, so the wallet pays the larger sum,
                               not the smaller. Taking ₹47 would leave the record
                               owing a difference it had just been told it had
@@ -6098,7 +6098,7 @@ export default function BusinessOrders() {
                                             * about to be debited. The save above
                                             * has already linked them by the time
                                             * this is read, so this is a statement
-                                            * of fact rather than a warning — but
+                                            * of fact rather than a warning - but
                                             * it is the last point at which the
                                             * owner can see that the person they
                                             * picked a moment ago is the person
@@ -6150,7 +6150,7 @@ export default function BusinessOrders() {
                                       * about to do, because it now does the
                                       * save too. "Pay" over a button that also
                                       * commits a customer link would be
-                                      * understating it — and the one case where
+                                      * understating it - and the one case where
                                       * that matters is the case where the owner
                                       * just changed who they were taking from.
                                       */}
@@ -6190,7 +6190,7 @@ export default function BusinessOrders() {
                                * what to press instead of only what is wrong.
                                *
                                * The `reserved` branch is what keeps this honest
-                               * in the one case the panel cannot cover — the
+                               * in the one case the panel cannot cover - the
                                * reservation holds but the record may not carry
                                * the method change. The general wording would
                                * claim the wallet was empty, which is the same
@@ -6213,13 +6213,13 @@ export default function BusinessOrders() {
                         )}
 
                       {/* -----------------------------------------------
-                          CASH / UPI / CARD — a declared payment.
+                          CASH / UPI / CARD - a declared payment.
 
-                          Method and amount are plain record fields — no
+                          Method and amount are plain record fields - no
                           money moves server-side. The "Mark as paid"
                           press is this pot's settle: it writes the
                           payment as paid and records the amount. It does
-                          NOT complete the order — the status is a separate
+                          NOT complete the order - the status is a separate
                           decision the owner makes by hand.
                       ------------------------------------------------ */}
                       {isChosen && method.value === "external" && (
@@ -6267,7 +6267,7 @@ export default function BusinessOrders() {
                           </div>
 
                           {/*
-                            THE SETTLE PRESS — nothing stored, so the
+                            THE SETTLE PRESS - nothing stored, so the
                             amount the owner types IS the payment. Disabled
                             once there is nothing to collect; the note below
                             says why, and what still needs typing when the
@@ -6299,7 +6299,7 @@ export default function BusinessOrders() {
                           {externalDue > 0 ? (
                             <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                               {Number(draftPaymentAmount) >= externalDue
-                                ? "Covers the full amount due — this records the payment as paid. Set the order status separately as the order progresses."
+                                ? "Covers the full amount due - this records the payment as paid. Set the order status separately as the order progresses."
                                 : Number(draftPaymentAmount) > 0
                                   ? "Enter the full amount due to mark this record paid."
                                   : "Enter the amount received, then mark the record paid."}
@@ -6317,7 +6317,7 @@ export default function BusinessOrders() {
               </div>
 
               {/* -------------------------------------------------------
-                  MEMBERSHIP DISCOUNT — a consequence of the chosen wallet,
+                  MEMBERSHIP DISCOUNT - a consequence of the chosen wallet,
                   not a choice.
 
                   It used to be a checkbox the owner could tick in either
@@ -6331,7 +6331,7 @@ export default function BusinessOrders() {
 
                   So there is one rule, and this row reports it. The
                   checkbox is always disabled and always reflects
-                  `membershipDiscountOn` — it is there so the re-pricing is
+                  `membershipDiscountOn` - it is there so the re-pricing is
                   visible before any save, not to be operated.
 
                   `readOnly` rather than `disabled` on the input: a disabled
@@ -6376,7 +6376,7 @@ export default function BusinessOrders() {
                     and only one of them is obvious. Switching TO the
                     membership wallet adds the discount; switching away
                     takes it off again on the next save, which re-prices the
-                    bill upward — and that is the one that used to happen
+                    bill upward - and that is the one that used to happen
                     silently.
                   */}
                   <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
@@ -6392,13 +6392,13 @@ export default function BusinessOrders() {
               {/*
                 NO MANUAL PAYMENT STATUS.
 
-                It used to be a dropdown here — the owner's override on top
+                It used to be a dropdown here - the owner's override on top
                 of the server's derivation. Every path now sets the status
                 itself: a fully-covering membership or wallet draw derives
                 `paid` server-side, and the Cash / UPI / Card "Mark as paid"
                 press above writes `paid` together with the amount. Neither
-                completes the record — completion is a separate, explicit
-                action — but a manually chosen payment status could still
+                completes the record - completion is a separate, explicit
+                action - but a manually chosen payment status could still
                 disagree with the money the record actually holds, so the
                 override is gone.
               */}
@@ -6421,8 +6421,8 @@ export default function BusinessOrders() {
                   RETURN MONEY.
 
                   Deliberately OUTSIDE the method list. Returning a draw is
-                  not paying by that method — it is undoing a payment the
-                  record already carries — and it has to stay reachable
+                  not paying by that method - it is undoing a payment the
+                  record already carries - and it has to stay reachable
                   whatever method is now chosen, because a draw taken under
                   the old method still has to be handed back before a
                   different one is used.
@@ -6436,7 +6436,7 @@ export default function BusinessOrders() {
 
                     {/*
                       A return is a CREDIT, and credits stay gated on the
-                      feature — the grace period only covers spending money the
+                      feature - the grace period only covers spending money the
                       customer already holds. Saying so beats offering a
                       button the server would refuse.
                     */}
@@ -6444,9 +6444,9 @@ export default function BusinessOrders() {
                       {!walletEnabled
                         ? "Reactivating the wallet feature is needed to return it."
                         : recordLocked
-                          ? "This record is settled. Reset it instead — a plain return would hand the money back while leaving the invoice live, the stock deducted and the points awarded."
+                          ? "This record is settled. Reset it instead - a plain return would hand the money back while leaving the invoice live, the stock deducted and the points awarded."
                           : !linkSaved
-                            ? "It came from the previously linked customer — return it before settling from anyone else."
+                            ? "It came from the previously linked customer - return it before settling from anyone else."
                             : "Returned money goes back to the wallet, not to the membership."}
                     </div>
                   </div>
@@ -6459,7 +6459,7 @@ export default function BusinessOrders() {
                    * items are now locked, and if the order was wrong the only
                    * way back is to hand the money over. Returning it drops
                    * `walletApplied`, which puts an amount back on the bill and
-                   * un-locks the record — a cashier can do this without being
+                   * un-locks the record - a cashier can do this without being
                    * an owner.
                    *
                    * Withdrawn once the record is COMPLETED, because by then a
@@ -6486,7 +6486,7 @@ export default function BusinessOrders() {
                                 {inr(generalWalletPaid)}
                               </span>{" "}
                               to this customer&apos;s wallet balance. The
-                              membership portion is not included — it stays with
+                              membership portion is not included - it stays with
                               the membership.
                             </>
                           ),
@@ -6599,8 +6599,8 @@ export default function BusinessOrders() {
         {/*
           Confirmation for anything that moves money.
 
-          One dialog for every entry point — the settle buttons, the
-          partial take and the return — because they differ only in which pot
+          One dialog for every entry point - the settle buttons, the
+          partial take and the return - because they differ only in which pot
           and which direction, and a shared component is the whole reason the
           app has one. `destructive` stays on: each one spends or hands back
           money the customer owns, and that deserves the stronger visual even
@@ -6618,19 +6618,19 @@ export default function BusinessOrders() {
         />
 
         {/*
-          The reset dialog. `destructive` is the least of it — this is the
+          The reset dialog. `destructive` is the least of it - this is the
           only control on the screen that unwinds something already done, and
           it is irreversible in the other direction: once the money is back in
           the wallet and the invoice is void there is no second reset.
 
-          So the message enumerates the reversals instead of saying "are you
+          So the message enumerates the reversals instead of saying "are you"
           sure". A tenant deciding whether a record was recorded wrong needs
           to know what "wrong" costs to undo, and the answer is a list, not a
           reassurance.
 
           Every line is gated on something observable, because a bill whose
           discount covered it in full reaches this button with nothing at all
-          undone yet — no invoice issued, no stock off the shelf, no points
+          undone yet - no invoice issued, no stock off the shelf, no points
           awarded, only the status that completed itself. Listing those
           reversals anyway would teach the owner that this dialog is padding,
           and the one time it names a real rupee figure they would have no
@@ -6658,7 +6658,7 @@ export default function BusinessOrders() {
                 </>
               ) : (
                 <>
-                  Nothing has been recorded yet — this bill was covered in full
+                  Nothing has been recorded yet - this bill was covered in full
                   by the membership discount, so no money has moved and no
                   invoice has been issued. All that has happened is that the
                   status marked itself{" "}
@@ -7272,7 +7272,7 @@ export default function BusinessOrders() {
           The bookings segments resolve to the upgrade state instead of a
           list. Tested before the emptiness check so a locked tenant gets
           the same upsell whether or not the active filter happens to
-          return rows — otherwise "no bookings match today" would read as
+          return rows - otherwise "no bookings match today" would read as
           a normal empty result and never mention the upgrade. */}
       {isBookingsLocked ? (
         <BookingsUpgradeCard access={access} />
@@ -7307,7 +7307,7 @@ export default function BusinessOrders() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          {/* TABLE HEADER — desktop only */}
+          {/* TABLE HEADER - desktop only */}
           <div className="hidden grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 border-b bg-muted/30 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
             <span>Order / customer</span>
             <span>Schedule</span>
@@ -7352,7 +7352,7 @@ export default function BusinessOrders() {
                   onClick={() => openOrder(o)}
                   className="group block w-full text-left transition hover:bg-muted/40"
                 >
-                  {/* DESKTOP — one dense row */}
+                  {/* DESKTOP - one dense row */}
                   <div className="hidden min-h-[68px] grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 px-3 py-2 lg:grid">
                     {/* ID + CUSTOMER */}
                     <div className="flex min-w-0 items-center gap-2">
@@ -7374,7 +7374,7 @@ export default function BusinessOrders() {
                     {/* SCHEDULE */}
                     <div className="min-w-0">
                       <div className="truncate text-xs font-semibold leading-tight tabular-nums">
-                        {rowTime ? formatRowTime(rowTime) : "—"}
+                        {rowTime ? formatRowTime(rowTime) : "-"}
                       </div>
 
                       <div className="truncate text-[10px] leading-tight text-muted-foreground">
@@ -7385,7 +7385,7 @@ export default function BusinessOrders() {
 
                     {/* ITEM COUNT */}
                     <div className="text-center text-xs tabular-nums text-muted-foreground">
-                      {itemCount > 0 ? itemCount : "—"}
+                      {itemCount > 0 ? itemCount : "-"}
                     </div>
 
                     {/* PAYMENT STATE */}
@@ -7432,7 +7432,7 @@ export default function BusinessOrders() {
                     </div>
                   </div>
 
-                  {/* MOBILE — two compact lines */}
+                  {/* MOBILE - two compact lines */}
                   <div className="space-y-1 px-3 py-2 lg:hidden">
                     <div className="flex items-center gap-2">
                       <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
@@ -7920,10 +7920,10 @@ export default function BusinessOrders() {
                      * Said rather than left out. The record is assigned to
                      * the owner on save (see lib/assign-staff.js), so an
                      * empty panel would read as "nobody gets this booking"
-                     * — and the tenant has no staff to put there anyway.
+                     * - and the tenant has no staff to put there anyway.
                      */
                     <p className="text-xs text-muted-foreground">
-                      No active staff members on this team yet — the booking
+                      No active staff members on this team yet - the booking
                       is assigned to you, the owner.
                     </p>
                   )}
@@ -7949,8 +7949,8 @@ export default function BusinessOrders() {
                     (Number(item.unitPrice) || 0) * (Number(item.qty) || 1);
 
                   /*
-                   * The same qualifiers as the edit view — the variant and any
-                   * add-ons — folded under the name rather than given rows of
+                   * The same qualifiers as the edit view - the variant and any
+                   * add-ons - folded under the name rather than given rows of
                    * their own, so the item stays one row.
                    */
                   const itemMeta = [
@@ -7985,7 +7985,7 @@ export default function BusinessOrders() {
                         {/*
                             Read-only, same as the order lines. The picker is
                             the only way an item gets here, so the name is the
-                            catalogue's — the same name the price beside it was
+                            catalogue's - the same name the price beside it was
                             read from. Retyping it would let the order
                             disagree with the product it was sold as, and the
                             error would only surface from the customer.
@@ -8010,7 +8010,7 @@ export default function BusinessOrders() {
                       {/*
                           Read-only, same as the order lines. The unit price is
                           the catalogue's and the quantity was set in the
-                          picker — so this row reports what was added rather
+                          picker - so this row reports what was added rather
                           than offering a second, conflicting way to change
                           it.
                       */}

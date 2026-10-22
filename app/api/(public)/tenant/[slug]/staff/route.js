@@ -5,7 +5,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 
 /**
- * GET /api/tenant/:slug/staff — active team members a customer can
+ * GET /api/tenant/:slug/staff - active team members a customer can
  * request when booking (id + name only, minimal public payload).
  *
  * Gated on `teams` like the rest of the area, but returns an EMPTY list

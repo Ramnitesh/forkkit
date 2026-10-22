@@ -11,7 +11,7 @@ import { RETURN_STATUSES } from "@/lib/return-settings";
  * Read-only list for the owner's Returns page. The customer snapshot and the
  * item snapshot are stored on the request itself, so the page renders the same
  * thing even if the order or the account is later edited or removed. Gated on
- * the same "orders" permission as the orders list — returns are part of
+ * the same "orders" permission as the orders list - returns are part of
  * fulfilment, not a separate module.
  */
 

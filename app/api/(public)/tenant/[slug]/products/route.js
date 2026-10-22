@@ -4,7 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 
 /**
- * GET /api/tenant/:slug/products — the paginated public catalogue.
+ * GET /api/tenant/:slug/products - the paginated public catalogue.
  *
  * The storefront home used to ship every product in one payload, which is
  * fine for a bakery and hopeless for a store with thousands of lines. The
@@ -15,7 +15,7 @@ import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
  *        ids (comma list), exclude (comma list).
  *
  * Only available products are returned, matching what the storefront has
- * always shown — `available IS NOT false` keeps null (untracked) products in.
+ * always shown - `available IS NOT false` keeps null (untracked) products in.
  */
 
 const SORTS = {

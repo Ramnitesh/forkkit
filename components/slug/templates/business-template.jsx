@@ -291,7 +291,7 @@ export default function BusinessTemplate({
     }
 
     /*
-     * After everything closed — opens tomorrow with the first shift.
+     * After everything closed - opens tomorrow with the first shift.
      */
     return {
       state: "closed",

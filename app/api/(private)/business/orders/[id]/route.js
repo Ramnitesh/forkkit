@@ -54,7 +54,7 @@ import { getMembershipAllowance } from "@/lib/membership";
 /**
  * Body fields that describe WHAT was sold, FOR whom, WHEN and BY whom.
  *
- * Refused once a record is `completed` or `cancelled` — see SETTLED RECORDS
+ * Refused once a record is `completed` or `cancelled` - see SETTLED RECORDS
  * ARE READ-ONLY in the PATCH handler. Listed by name so a new editable field
  * has to be added here deliberately rather than inheriting editability from
  * the fact that nobody thought about it.
@@ -79,7 +79,7 @@ const SETTLED_RECORD_FIELDS = [
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
  * created automatically when the order is completed. Selected as a LATERAL
- * so the unqualified column list below stays valid — the aliases here
+ * so the unqualified column list below stays valid - the aliases here
  * deliberately avoid colliding with the orders column names.
  */
 const INVOICE_JOIN = `
@@ -139,7 +139,7 @@ const ORDER_PROJECTION = `
 `;
 
 /**
- * Normalizing an item list is shared with the list/customer read paths —
+ * Normalizing an item list is shared with the list/customer read paths -
  * see lib/order-items.js. One implementation, because the local copy
  * used to read `unitPrice` only, and saving a booking written before the
  * booking route stored canonical lines zeroed its price permanently.
@@ -153,8 +153,8 @@ function itemsSubtotal(items) {
 /**
  * Re-derive the membership discount for an edited item set.
  *
- * The discount is scope-aware — plan scope, per-item usage limits and the
- * shared-run cap are all resolved server-side — so the browser can only
+ * The discount is scope-aware - plan scope, per-item usage limits and the
+ * shared-run cap are all resolved server-side - so the browser can only
  * ever show a preview of it. `applyMembershipDiscount` is read-only (the
  * balance is consumed separately, on completion), which makes it safe to
  * call both for the live preview and when persisting an edit.
@@ -166,8 +166,8 @@ function itemsSubtotal(items) {
  * subtotal + delivery fee. A store with the membership module disabled is
  * left untouched.
  *
- * Returns the full membership set — including membershipId /
- * membershipPlanId, which completion keys off to settle the credit — so
+ * Returns the full membership set - including membershipId /
+ * membershipPlanId, which completion keys off to settle the credit - so
  * applying a discount in an edit actually records the run behind it.
  */
 async function recomputeMembership({
@@ -242,7 +242,7 @@ async function recomputeMembership({
 }
 
 /**
- * PATCH /api/business/orders/:id — tenant edits an order/booking
+ * PATCH /api/business/orders/:id - tenant edits an order/booking
  * (items & prices, status, payment type / amount / status).
  *
  * `applyMembership` is the edit screen's "Apply membership discount"
@@ -334,8 +334,8 @@ export async function PATCH(request, { params }) {
      EFFECTIVE CUSTOMER (resolved before anything reads it)
 
      The membership needs a *linked* member, and the link is derived
-     from the phone on the record. Resolving it here — before the
-     preview, the consent guards and the recompute — is what lets the
+     from the phone on the record. Resolving it here - before the
+     preview, the consent guards and the recompute - is what lets the
      owner link a member and apply their discount in the SAME save.
 
      Reading the pre-edit `customerId` instead rejected exactly that
@@ -346,7 +346,7 @@ export async function PATCH(request, { params }) {
      Also backfills records that already carry a phone but a NULL
      `customerId` (walk-ins, legacy rows). Their phone never
      "changes", so the relink below used to leave them unlinkable
-     forever — and the membership permanently unreachable.
+     forever - and the membership permanently unreachable.
   ------------------------------------------------------- */
 
   const incomingPhone = String(body.customer?.phone ?? "").trim();
@@ -361,8 +361,8 @@ export async function PATCH(request, { params }) {
    * ever ran for a record carrying no customer at all. Switching a record from
    * a non-member to a member therefore priced the membership against the
    * customer the record was LEAVING: both the preview and the save answered
-   * `membershipDiscount: 0`, and the screen said exactly that — "the discount
-   * on this bill comes out at zero" — on a bill that did carry one. The
+   * `membershipDiscount: 0`, and the screen said exactly that - "the discount
+   * on this bill comes out at zero" - on a bill that did carry one. The
    * relink further down did still happen, but only after the discount had
    * already been decided, so a save put the member on the record and left the
    * benefit unpriced.
@@ -397,7 +397,7 @@ export async function PATCH(request, { params }) {
      runs the same recompute as the real edit below and returns early
      without persisting a thing.
 
-     One thing does reach the database ahead of it — the find-or-create
+     One thing does reach the database ahead of it - the find-or-create
      above, when the owner has picked a customer this record was not on.
      That row is what the save is about to create anyway, so a preview
      arriving first changes nothing but the order of two identical
@@ -446,7 +446,7 @@ export async function PATCH(request, { params }) {
      issued an invoice, deducted stock, awarded loyalty points, grown
      lifetime spend and moved money out of one or both of the customer's
      wallets. Re-pricing or re-scheduling the record afterwards would leave
-     all of that describing a bill that no longer exists — and did so,
+     all of that describing a bill that no longer exists - and did so,
      because nothing here used to check.
 
      The client greys the same controls out (app/business/orders/page.js
@@ -457,7 +457,7 @@ export async function PATCH(request, { params }) {
      separate from "set the status to pending". Before this, dragging the
      status dropdown away from `completed` unwound the wallet, the
      membership run, the points and the coupon bonus as a silent
-     side effect of an ordinary save — with no permission check, no
+     side effect of an ordinary save - with no permission check, no
      confirmation and one generic `status_changed` row as the audit
      trail. That is the opposite of a reset.
   ------------------------------------------------------- */
@@ -468,12 +468,12 @@ export async function PATCH(request, { params }) {
     /*
      * Three things are worth resetting, and they are not the same thing:
      *
-     *   a settled record   completed or cancelled — it has issued an
+     *   a settled record   completed or cancelled - it has issued an
      *                     invoice, deducted stock, moved money.
      *   a paid record      money is out of a wallet but the completion
      *                     save never landed, so it is still `pending`.
      *   a covered bill     the member's discount settled it in full. No
-     *                     money moved and no invoice exists — but the
+     *                     money moved and no invoice exists - but the
      *                     record is fixed all the same.
      *
      * The second is the commoner mistake, and it used to have no way out at
@@ -489,8 +489,8 @@ export async function PATCH(request, { params }) {
     /*
      * The third case, and the one this guard was missing.
      *
-     * A bill that owes nothing at all — a member's discount covered it in
-     * full — is fixed on the edit screen: the items lock and the status
+     * A bill that owes nothing at all - a member's discount covered it in
+     * full - is fixed on the edit screen: the items lock and the status
      * completes itself, both because "no more can be added once payment is
      * made" plainly covers a bill that was never owed anything. But nothing
      * had moved, so neither of the two conditions below was true and the
@@ -500,7 +500,7 @@ export async function PATCH(request, { params }) {
      * A record that cannot be edited, cannot be re-statused and cannot be
      * reset is not locked, it is stranded: the owner would have to cancel
      * the whole thing in the database. So the reset is allowed here, and it
-     * has no work to do — `resetUnwindsMoney` is false, so no refund, no
+     * has no work to do - `resetUnwindsMoney` is false, so no refund, no
      * invoice, no stock, no points. It amounts to a confirmed and audited
      * status change, which is precisely what should be required to undo an
      * automatic one.
@@ -525,7 +525,7 @@ export async function PATCH(request, { params }) {
     /*
      * Same role set as staff assignment (see STAFF below). A reset hands
      * real money back and re-opens an issued invoice, which is at least as
-     * consequential as moving who served the customer — and it is the one
+     * consequential as moving who served the customer - and it is the one
      * action in this route with no natural undo, so it is gated the same
      * way rather than left open to whoever can edit orders.
      */
@@ -543,7 +543,7 @@ export async function PATCH(request, { params }) {
      * Only the fields that describe WHAT was sold, FOR whom, WHEN and BY
      * whom. Deliberately not `walletReturn`: handing money back is itself
      * an unwind, and the reversal machinery below depends on it staying
-     * reachable. `applyMembership` is not listed either — it has its own
+     * reachable. `applyMembership` is not listed either - it has its own
      * guard that is stricter about when a consent may move.
      */
     const settledEdits = SETTLED_RECORD_FIELDS.filter(
@@ -581,7 +581,7 @@ export async function PATCH(request, { params }) {
    * The edit screen always forwards its toggle with the save, so an
    * untouched `false` is not a request to withdraw a discount. Treating
    * it as one made every save of an unlinked record fail with a
-   * membership error the owner never asked for — including plain status
+   * membership error the owner never asked for - including plain status
    * and payment updates.
    */
   const consentChanged =
@@ -590,7 +590,7 @@ export async function PATCH(request, { params }) {
 
   if (consentChanged) {
     /*
-     * The status this save PRODUCES, not the one it inherited — otherwise
+     * The status this save PRODUCES, not the one it inherited - otherwise
      * a single request could apply a discount and complete the bill in
      * one go, slipping past the "settled bills are locked" rule this
      * guard exists to enforce.
@@ -636,14 +636,14 @@ export async function PATCH(request, { params }) {
    * block further down because it changes what this block has to do.
    *
    * Settling from membership credit requires the record to carry its
-   * membership run — that id is what `recordMembershipUsage` books the draw
-   * against — and the run is only ever written by the recompute below. So a
+   * membership run - that id is what `recordMembershipUsage` books the draw
+   * against - and the run is only ever written by the recompute below. So a
    * bare draw (which sends no items and no consent) used to arrive at a record
    * with no membershipId and be refused with "not on a membership, so there
    * is no credit to draw from it": the pot the owner could see, and the one
    * the server would allow, were decided by different things.
    *
-   * The fix is not to relax `moveMembershipCredit` — a record genuinely
+   * The fix is not to relax `moveMembershipCredit` - a record genuinely
    * without a run must not have credit taken from it. It is to make the draw
    * imply the membership state it depends on, which is the same rule the
    * edit screen now derives: the membership pot implies the discount, and the
@@ -659,7 +659,7 @@ export async function PATCH(request, { params }) {
    *
    * `moveOrderWallet` is deliberately its own transaction so a failure leaves
    * the record untouched, which means it cannot see anything this request has
-   * computed — only what was already on the row. A draw that implies a
+   * computed - only what was already on the row. A draw that implies a
    * discount therefore has to be handed its own figures explicitly, or it
    * prices the draw against the bill as it was before the discount and takes
    * credit for money the member was never going to owe.
@@ -668,7 +668,7 @@ export async function PATCH(request, { params }) {
 
   /*
    * The bill as this request re-prices it. Null until the block below has
-   * run, and only ever read by a wallet draw — which is what guarantees the
+   * run, and only ever read by a wallet draw - which is what guarantees the
    * block has run by then: `membershipDrawRequested` is one of the block's
    * three triggers, and a general draw only reads it after sending a consent
    * of its own, which is the second.
@@ -680,7 +680,7 @@ export async function PATCH(request, { params }) {
      * Normalized: when the request carries no item list, the bill is
      * re-derived from what is STORED, and a booking written before the
      * booking route stored canonical lines would otherwise re-price to
-     * ₹0 the moment anything else on it was touched — membership
+     * ₹0 the moment anything else on it was touched - membership
      * consent or a draw is enough to reach this block.
      */
     const beforeItems = normalizeOrderItems(beforeSnapshot.items);
@@ -713,7 +713,7 @@ export async function PATCH(request, { params }) {
      * than reusing the snapshot taken when the order was created: the
      * discount only applies to eligible items and is capped by the
      * member's remaining balance, so adding or removing a line has to
-     * move the number. The stored total convention still holds —
+     * move the number. The stored total convention still holds -
      * total = subtotal + deliveryFee − membershipDiscount.
      *
      * Recomputed only when the lines actually moved or the owner
@@ -721,7 +721,7 @@ export async function PATCH(request, { params }) {
      * must not quietly shrink the total because the member's balance
      * happened to change elsewhere in between.
      *
-     * A membership draw is the third trigger. Not for the discount's sake —
+     * A membership draw is the third trigger. Not for the discount's sake -
      * this is the only path that puts `membershipId` on the record, and
      * without it the draw has nothing to book against and is refused.
      */
@@ -734,7 +734,7 @@ export async function PATCH(request, { params }) {
        * Consent wins when it was sent: the body said which way the toggle
        * is, and guessing over an explicit answer would be worse than
        * honouring it. Failing that a membership draw means the discount is
-       * on — the pot and the discount are one decision, and a draw that
+       * on - the pot and the discount are one decision, and a draw that
        * quietly left the bill at full price while booking the run would
        * charge the member the credit without giving them the benefit.
        */
@@ -777,7 +777,7 @@ export async function PATCH(request, { params }) {
       /*
        * The run behind the discount. Completion settles the credit
        * against membershipId, so applying a discount without it
-       * would grant the benefit and never draw the allowance —
+       * would grant the benefit and never draw the allowance -
        * and withdrawing one must clear it so nothing settles.
        */
       setParts.push(`"membershipPlanId"=$${index++}`);
@@ -790,7 +790,7 @@ export async function PATCH(request, { params }) {
     /*
      * The discount can move without consent being sent, when a membership
      * draw implied it. `consentChanged` alone would leave that re-price
-     * unlogged — a bill that got cheaper with nothing in the timeline to
+     * unlogged - a bill that got cheaper with nothing in the timeline to
      * say why.
      */
     const discountWasOn = beforeSnapshot.membershipApplied === true;
@@ -815,7 +815,7 @@ export async function PATCH(request, { params }) {
           /*
            * Why there was no toggle to click. Without this the entry reads
            * as a consent the owner gave, on a screen that no longer offers
-           * one — the kind of history that cannot be reconciled with the
+           * one - the kind of history that cannot be reconciled with the
            * screen it was produced by.
            */
           ...(consentChanged
@@ -889,7 +889,7 @@ export async function PATCH(request, { params }) {
      * detaching somebody from a bill.
      *
      * That reasoning died with the editable fields. Name and phone are read
-     * from the directory now — there is no way to clear them from the order —
+     * from the directory now - there is no way to clear them from the order -
      * so an empty identity can only mean the record never had a customer. And
      * on such a record the block is legitimate: a booking with a typed-in
      * location and no customer is a real thing, and rejecting it would strand
@@ -912,7 +912,7 @@ export async function PATCH(request, { params }) {
      *
      * A record that carries a phone but no `customerId` is linked too:
      * its phone never "changes", so the change-only condition left
-     * walk-ins and legacy rows permanently unlinkable — and the
+     * walk-ins and legacy rows permanently unlinkable - and the
      * membership permanently unreachable. `newlyLinkedCustomerId` is
      * the same lookup already done above, so no duplicate call.
      */
@@ -1013,8 +1013,8 @@ export async function PATCH(request, { params }) {
      * Leaving a settled status is a reset, not a status edit.
      *
      * Every one of these reversals used to fire as a side effect of dragging
-     * a dropdown — money back to the wallet, the membership run rewound, the
-     * points clawed back — with no permission check and one generic audit
+     * a dropdown - money back to the wallet, the membership run rewound, the
+     * points clawed back - with no permission check and one generic audit
      * row. Anything that is genuinely "this was a mistake" has to say so.
      */
     if (
@@ -1038,7 +1038,7 @@ export async function PATCH(request, { params }) {
        * A reset is the only action in this route that hands money back,
        * rewinds a membership run, voids an invoice and puts stock back on
        * the shelf. Filing it as an ordinary status change is what made the
-       * old dropdown-driven path invisible in the activity timeline — the
+       * old dropdown-driven path invisible in the activity timeline - the
        * record's history said "status changed" while four other systems
        * moved.
        */
@@ -1076,7 +1076,7 @@ export async function PATCH(request, { params }) {
      DELIVERY TRACKING NOTE
 
      Free text the business attaches to a delivery so the customer can
-     follow it — typically a courier tracking link. Held on the record so
+     follow it - typically a courier tracking link. Held on the record so
      it is readable from the customer's order page long after any message
      about it has scrolled away. Capped so a pasted essay cannot bloat the
      row; trimmed to null so clearing the field actually clears it.
@@ -1123,7 +1123,7 @@ export async function PATCH(request, { params }) {
   }
 
   /* -------------------------------------------------------
-     PAYMENT SOURCE — which pot settles this record
+     PAYMENT SOURCE - which pot settles this record
   ------------------------------------------------------- */
 
   if (body.paymentSource !== undefined) {
@@ -1232,7 +1232,7 @@ export async function PATCH(request, { params }) {
      `walletPot` names which balance is drawn: "membership" spends
      the member's allowance now, "wallet" (the default) spends their
      general balance. Both were previously reachable only one at a
-     time — membership credit exclusively at completion — so the pot
+     time - membership credit exclusively at completion - so the pot
      is explicit here rather than inferred from paymentSource.
 
      Refused alongside a status change. The settle and unwind paths
@@ -1294,7 +1294,7 @@ export async function PATCH(request, { params }) {
      *
      * `beforeSnapshot.paymentSource` is not the answer when the request says
      * otherwise. It is the PRE-update snapshot, so it is always one step behind
-     * an explicit `paymentSource` already pushed into the SET clause above —
+     * an explicit `paymentSource` already pushed into the SET clause above -
      * and that one step is a deadlock rather than a cosmetic lag.
      *
      * The general-wallet cap in moveOrderWallet reserves
@@ -1312,18 +1312,18 @@ export async function PATCH(request, { params }) {
      * re-opens with a live reservation over a bill it no longer owes.
      *
      * So the draw is told the source this request is about to persist. The
-     * explicit-source auto-record further down already intends exactly this —
+     * explicit-source auto-record further down already intends exactly this -
      * it just sits behind a refusal it could never get past.
      *
      * A MEMBERSHIP draw is the exception and is pinned to "membership". It is
      * drawing the very pot that reservation protects, so it must always see
-     * itself as the settling source — a membership draw carrying
+     * itself as the settling source - a membership draw carrying
      * `paymentSource: "wallet"` would release its own reservation and then
      * overdraw the outstanding bill.
      *
      * `total` moves for a general draw too, and for the same class of reason.
      * Settling from the general wallet means the membership discount is
-     * withdrawn, so this request re-prices the bill upward — but a draw that
+     * withdrawn, so this request re-prices the bill upward - but a draw that
      * capped against the DISCOUNTED total would take ₹47 of a ₹79 bill, write
      * `walletApplied` 47, and leave ₹32 owing on a record the owner was told
      * they had just settled. The cap has to be the same figure the order
@@ -1375,7 +1375,7 @@ export async function PATCH(request, { params }) {
      * records the pot it came from.
      *
      * Without this the record keeps whatever `paymentSource` it had, and a
-     * bill settled entirely from membership credit still reads as cash — which
+     * bill settled entirely from membership credit still reads as cash - which
      * is not a cosmetic mismatch. `drawsMembershipAtCompletion` keys off the
      * stored source, and the client's own reservation figure ("₹X of this
      * bill is still reserved for membership credit") is derived from it, so a
@@ -1421,7 +1421,7 @@ export async function PATCH(request, { params }) {
      * Staff pressing "pay from wallet" or "pay from membership wallet" has
      * answered the only question paymentStatus exists to answer, so the
      * record is not left reading unpaid while its own figures say the bill
-     * is covered — and, just as importantly, is not left reading paid after
+     * is covered - and, just as importantly, is not left reading paid after
      * a partial draw.
      *
      * Derived from the record's post-draw state rather than from what was
@@ -1430,7 +1430,7 @@ export async function PATCH(request, { params }) {
      *
      * `walletApplied` is the running total the bill reduces against, and
      * `total` is already net of the membership discount, so the two are
-     * directly comparable. A credit can never settle a bill — only a
+     * directly comparable. A credit can never settle a bill - only a
      * return makes the record underpaid again, which is handled by the
      * same derivation on that request.
      */
@@ -1447,7 +1447,7 @@ export async function PATCH(request, { params }) {
 
     /*
      * paymentAmount is deliberately left alone. It is the external rail's
-     * figure — the typed-in Cash/UPI/Card amount on the record — and a
+     * figure - the typed-in Cash/UPI/Card amount on the record - and a
      * draw against a stored balance is not money that changed hands at the
      * counter, so folding it in here would make the two rails
      * indistinguishable on the bill.
@@ -1490,7 +1490,7 @@ export async function PATCH(request, { params }) {
      * no staff yet.
      *
      * It used to validate against `role IN ('staff', 'manager')` and
-     * fail the entire save with "Staff member not found" — which is what
+     * fail the entire save with "Staff member not found" - which is what
      * a booking made by a business with no staff always hit, because
      * that booking carries the OWNER and the owner is not in that list.
      * The save was refused with an error the tenant could not act on:
@@ -1603,7 +1603,7 @@ export async function PATCH(request, { params }) {
   /*
    * A wallet-only request has already committed its transaction by the
    * time we get here, so it must not fall through to "Nothing to update"
-   * — the money is gone and the order is updated, this is a success.
+   * - the money is gone and the order is updated, this is a success.
    */
   if (!setParts.length && !walletResult) {
     return err("Nothing to update", 400);
@@ -1658,7 +1658,7 @@ export async function PATCH(request, { params }) {
    * A reset has to unwind even when the status does not MOVE.
    *
    * The usual reset is completed → pending, which moves. But the commonest
-   * mistake on this screen is a payment taken and then found to be wrong —
+   * mistake on this screen is a payment taken and then found to be wrong -
    * the wallet draw commits server-side the moment it is pressed, while the
    * completion that follows it is a separate save. Resetting in that gap asks
    * for "pending → pending", which is not a transition, so every reversal
@@ -1732,7 +1732,7 @@ export async function PATCH(request, { params }) {
     }
 
     /*
-     * INVOICES — tracked separately from wallet refunds.
+     * INVOICES - tracked separately from wallet refunds.
      *
      * Completed → issue (idempotent; re-activates a previously
      * cancelled invoice if the order was re-completed).
@@ -1742,7 +1742,7 @@ export async function PATCH(request, { params }) {
      */
     if (normalizedNext === "completed") {
       /*
-       * MEMBERSHIP — settle the member's credit on completion, not at
+       * MEMBERSHIP - settle the member's credit on completion, not at
        * creation, so a pending order never eats into the allowance.
        *
        * The DISCOUNT was computed and stored at creation
@@ -1760,11 +1760,11 @@ export async function PATCH(request, { params }) {
        *
        * Idempotent: a usage row already recorded for this orderId
        * (e.g. created before deferral, or a PATCH race) is skipped.
-       * Best-effort — never blocks completion.
+       * Best-effort - never blocks completion.
        *
        * Gated on paymentSource: a record set to "wallet" or "external"
        * must not have its allowance silently consumed, which is exactly
-       * what happened before paymentSource existed — a member paying
+       * what happened before paymentSource existed - a member paying
        * cash at the counter still lost credit.
        */
       if (
@@ -1863,7 +1863,7 @@ export async function PATCH(request, { params }) {
       }
 
       /*
-       * INVENTORY — deduct stock for order items linked to an
+       * INVENTORY - deduct stock for order items linked to an
        * inventory item (best-effort; never blocks completion).
        */
       try {
@@ -1873,7 +1873,7 @@ export async function PATCH(request, { params }) {
       }
 
       /*
-       * COUPON REWARDS — when this completing order/booking is the
+       * COUPON REWARDS - when this completing order/booking is the
        * redeemer customer's first qualifying one, credit both sides of
        * the coupon into their customer wallets.
        *
@@ -1892,7 +1892,7 @@ export async function PATCH(request, { params }) {
     }
 
     /*
-     * INVOICE + INVENTORY — undone on EVERY exit from completed, not just
+     * INVOICE + INVENTORY - undone on EVERY exit from completed, not just
      * on the way to cancelled.
      *
      * These two used to hang off `nowCancelled` alone, so a completed order
@@ -1901,7 +1901,7 @@ export async function PATCH(request, { params }) {
      * was owed and the shelf said the goods were gone. A reset has to put
      * those back too, or the record is only superficially pending.
      *
-     * `nowCancelled` only, once — a completed → cancelled transition is
+     * `nowCancelled` only, once - a completed → cancelled transition is
      * both, and the helpers are idempotent but the log noise is not worth it.
      */
     if (nowCancelled || wasCompleted) {
@@ -1912,7 +1912,7 @@ export async function PATCH(request, { params }) {
       }
 
       /*
-       * INVENTORY — put 'sale' stock back (idempotent; safe on any exit).
+       * INVENTORY - put 'sale' stock back (idempotent; safe on any exit).
        */
       try {
         await restoreStockForOrder(user.tenantId, orderId);
@@ -1922,7 +1922,7 @@ export async function PATCH(request, { params }) {
     }
 
     /*
-     * REFUNDS / REVERSALS — return everything the order took.
+     * REFUNDS / REVERSALS - return everything the order took.
      *
      * Runs on ANY exit from completed (including → cancelled, and
      * → pending) as well as on cancelling an order that never
@@ -1935,9 +1935,9 @@ export async function PATCH(request, { params }) {
      *
      * Two pots, which must not be confused:
      *
-     *   general wallet — debited at checkout. Refunded here as
+     *   general wallet - debited at checkout. Refunded here as
      *     walletApplied − membershipWalletPaid.
-     *   membership allowance — drawn at completion. reverseMembershipUsage
+     *   membership allowance - drawn at completion. reverseMembershipUsage
      *     returns it to the run and unwinds the run's counters;
      *     membershipWalletPaid is the amount it drew.
      *
@@ -1946,7 +1946,7 @@ export async function PATCH(request, { params }) {
      * split is not cosmetic.
      *
      * Guarded by "refundProcessed" so toggling in and out of a state
-     * never double-refunds. Best-effort — never blocks the status change.
+     * never double-refunds. Best-effort - never blocks the status change.
      */
     if (
       (nowCancelled || wasCompleted || resetUnwindsMoney) &&
@@ -1976,8 +1976,8 @@ export async function PATCH(request, { params }) {
             type: "credit",
             amount: generalWalletPaid,
             reason: hardResetRequested
-              ? "Refund — record reset"
-              : "Refund — order cancelled",
+              ? "Refund - record reset"
+              : "Refund - order cancelled",
             orderId,
             createdBy: user.userId || null,
           });
@@ -1988,13 +1988,13 @@ export async function PATCH(request, { params }) {
         }
 
         /*
-         * LIFETIME SPEND — given back with everything else.
+         * LIFETIME SPEND - given back with everything else.
          *
          * Completion grows `customers.lifetimeSpend` by the full total, and
          * that number is not a running total of what the customer still
          * holds: it feeds `resolveMembershipTier`, so a reset that left it
          * inflated would keep the customer at a tier their real spend no
-         * longer earns — permanently, and invisibly.
+         * longer earns - permanently, and invisibly.
          *
          * `pointsEarned > 0` is the evidence that this completion actually
          * ran the growth, and the same `refundProcessed` guard covers the
@@ -2065,7 +2065,7 @@ export async function PATCH(request, { params }) {
          * A RESET goes further than a cancellation: it puts the record back
          * to pending, so nothing on it may still say a payment happened.
          *
-         * Cancelling deliberately KEEPS `walletApplied` — the record is a
+         * Cancelling deliberately KEEPS `walletApplied` - the record is a
          * record of a sale that was taken and given back, and the credit is
          * visible on the wallet ledger. A pending record cannot be read that
          * way: with `walletApplied` left in place the bill still totals zero,
@@ -2080,7 +2080,7 @@ export async function PATCH(request, { params }) {
          * is there to stop a DOUBLE unwind within this one request.
          *
          * Placed last so every reversal above has already read what it needs
-         * off `before` — in particular the lifetime-spend give-back, which is
+         * off `before` - in particular the lifetime-spend give-back, which is
          * keyed on `pointsEarned` and would find it zeroed if it ran after.
          */
         if (hardResetRequested) {
@@ -2154,15 +2154,15 @@ export async function PATCH(request, { params }) {
   /*
    * Normalized before it is handed back: this response re-seeds the edit
    * screen's drafts, so a raw legacy item list coming back here would put
-   * the ₹0 subtotal on screen again — and re-arm every rule that reads it
-   * — even though the write itself was correct.
+   * the ₹0 subtotal on screen again - and re-arm every rule that reads it
+   * - even though the write itself was correct.
    */
   const updatedOrder = orderRows[0]
     ? { ...orderRows[0], items: normalizeOrderItems(orderRows[0].items) }
     : null;
 
   /* =========================================================
-     AUDIT TRAIL — flush accumulated events (best-effort)
+     AUDIT TRAIL - flush accumulated events (best-effort)
   ========================================================= */
 
   for (const event of events) {

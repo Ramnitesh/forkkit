@@ -15,7 +15,7 @@ const STORAGE_KEY = "indocia-visitor-id";
 
    Identity: a random UUID generated on first visit and kept in
    localStorage. It is never linked to an account, email or phone
-   — "unique visitors" is an honest approximation per browser,
+   - "unique visitors" is an honest approximation per browser,
    which is all the platform admin needs to see traffic trends.
 ========================================================= */
 
@@ -51,7 +51,7 @@ export default function VisitorTracker({ scope = "site", slug = null }) {
     if (!pathname) return;
 
     /*
-     * Count every real view — including revisits to the same page —
+     * Count every real view - including revisits to the same page -
      * but swallow the duplicate fires React StrictMode causes on
      * mount (two effects on the same path within a tick). The
      * 3-second window is a safe distance between the two.
@@ -93,7 +93,7 @@ export default function VisitorTracker({ scope = "site", slug = null }) {
           keepalive: true,
         }).catch(() => {});
       } catch {
-        /* Tracking is additive — never let it disturb the page. */
+        /* Tracking is additive - never let it disturb the page. */
       }
     };
 

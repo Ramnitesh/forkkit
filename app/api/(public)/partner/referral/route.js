@@ -6,7 +6,7 @@ import { getPartnerAccountByCode, getPartnerSettings } from "@/lib/partners";
  *
  * Public validation for a referral link/code, used by the signup page
  * to show "referred by <name>" before the merchant commits. Only a
- * display name and account type are exposed — never the phone or any
+ * display name and account type are exposed - never the phone or any
  * other account detail.
  */
 export async function GET(request) {

@@ -93,12 +93,12 @@ export default function StorefrontChrome({ slug, store }) {
   };
 
   /*
-   * A link tapped inside an open section navigates — "View order details"
+   * A link tapped inside an open section navigates - "View order details"
    * (and invoice links that aren't on the bare route list) being the common
    * one. The section sheet already closes itself when the path changes, but
    * this menu beneath it did not, and on a phone the menu fills the entire
    * viewport: the new screen loaded underneath while the customer still saw
-   * the Profile menu, which reads as a dead tap — "the details never open".
+   * the Profile menu, which reads as a dead tap - "the details never open".
    *
    * So once the path moves while this menu is open, both layers come down
    * together. The path is recorded when the menu opens, so opening and

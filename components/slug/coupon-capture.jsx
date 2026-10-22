@@ -5,14 +5,14 @@ import { useEffect } from "react";
 /**
  * Captures a `?ref=CODE` coupon parameter into localStorage.
  *
- * Mounted in the tenant layout so a shared link works wherever it lands — the
+ * Mounted in the tenant layout so a shared link works wherever it lands - the
  * customer might browse the menu for a minute before logging in, and the code
  * has to survive that. The store the customer belongs to comes in as a prop
  * rather than being parsed out of `window.location.pathname`: on the canonical
  * tenant subdomain the pathname is just "/", so a regex match there finds
  * nothing and every shared link would be silently dropped.
  *
- * Storing unconditionally is safe — the Coupons tab only renders when the
+ * Storing unconditionally is safe - the Coupons tab only renders when the
  * store runs a program, and the server refuses to bind a code for a store that
  * does not.
  *
@@ -27,7 +27,7 @@ export default function CouponCapture({ slug }) {
 
       if (!code) return;
 
-      /* Same normalisation as normalizeCodeInput in lib/coupon-rules.js —
+      /* Same normalisation as normalizeCodeInput in lib/coupon-rules.js -
          the server re-normalises anyway, this just avoids storing junk. */
       const clean = code
         .trim()
@@ -39,7 +39,7 @@ export default function CouponCapture({ slug }) {
 
       localStorage.setItem(`indocia-coupon-${slug}`, clean);
     } catch {
-      /* private mode / storage disabled — the code is simply not captured */
+      /* private mode / storage disabled - the code is simply not captured */
     }
   }, [slug]);
 

@@ -224,7 +224,7 @@ function Status({ status }) {
    ========================================================= */
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
 
   const date = new Date(value);
 

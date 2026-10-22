@@ -4,7 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { uploadImage } from "@/api/_lib/media";
 
-/** POST /api/business/upload-image — single image upload to Cloudinary. */
+/** POST /api/business/upload-image - single image upload to Cloudinary. */
 export async function POST(request) {
   const db = getDb();
 

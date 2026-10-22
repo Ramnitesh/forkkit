@@ -42,7 +42,7 @@ export default function TemplateRenderer({
   /*
    * `previewTemplate` is the read-only template preview the dashboard
    * opens (`?preview=<template>`). It only changes what this browser
-   * renders — nothing is written — so a business can look at a layout
+   * renders - nothing is written - so a business can look at a layout
    * before committing to it, and existing data is untouched.
    */
   const isPreview = Boolean(

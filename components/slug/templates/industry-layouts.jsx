@@ -35,7 +35,7 @@ export {
 /*
  * Which industry layout a storefront uses.
  *
- * Keyed by BOTH the industry slug (preferred — the tenant's real
+ * Keyed by BOTH the industry slug (preferred - the tenant's real
  * identity, e.g. "hotel", "local-shop") and the storefront template slug
  * (the fallback for tenants created before `industry` existed, e.g.
  * "hotel", "retail"). The industry wins when present so two industries

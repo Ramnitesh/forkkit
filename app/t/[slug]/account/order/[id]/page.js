@@ -31,7 +31,7 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 /*
  * Split a tracking note into plain text and URL segments so an embedded link
- * ("Speedpost — https://…") is tappable without the customer having to select
+ * ("Speedpost - https://…") is tappable without the customer having to select
  * the URL out of a phone screen they cannot select from.
  */
 const splitTrackingNote = (value) =>
@@ -45,7 +45,7 @@ const formatDateTime = (value) =>
         dateStyle: "medium",
         timeStyle: "short",
       })
-    : "—";
+    : "-";
 
 const STATUS_STYLES = {
   pending: "bg-yellow-100 text-yellow-800",
@@ -370,7 +370,7 @@ export default function CustomerOrderDetailPage() {
             <div className="flex items-start gap-2 rounded-lg bg-neutral-50 p-3 text-xs text-muted-foreground">
               <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                {order.scheduledAt ? formatDateTime(order.scheduledAt) : "—"}
+                {order.scheduledAt ? formatDateTime(order.scheduledAt) : "-"}
                 {Number(order.nights) > 0
                   ? ` · ${order.nights} night${Number(order.nights) === 1 ? "" : "s"}`
                   : ""}
@@ -450,7 +450,7 @@ export default function CustomerOrderDetailPage() {
           )}
 
           {/*
-            The business's delivery note — a courier tracking link, a
+            The business's delivery note - a courier tracking link, a
             dispatch time, a Speedpost reference. Rendered as a tappable
             link when it is one, because "paste the link" is how this is
             actually used and asking a phone user to copy a URL out of a
@@ -503,7 +503,7 @@ export default function CustomerOrderDetailPage() {
           {/*
             Returns. A live request shows its state and the store's answer; a
             request that was rejected can be re-opened, so the button stays.
-            The window/eligibility check is the shared resolver — the same one
+            The window/eligibility check is the shared resolver - the same one
             the server enforces on POST.
           */}
           {returnRequest && (
@@ -614,7 +614,7 @@ export default function CustomerOrderDetailPage() {
           {pending && (
             <div className="flex items-center justify-between gap-2 border-t pt-3">
               <span className="text-[11px] text-muted-foreground">
-                Not confirmed yet — you can still cancel.
+                Not confirmed yet - you can still cancel.
               </span>
 
               <Button

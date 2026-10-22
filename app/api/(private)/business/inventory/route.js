@@ -25,7 +25,7 @@ function daysUntil(dateText) {
 }
 
 /**
- * GET /api/business/inventory — items + alert counts.
+ * GET /api/business/inventory - items + alert counts.
  *
  * Growth-plan module: non-subscribed tenants get an empty
  * hasInventory=false payload (same shape as the resources route).
@@ -144,7 +144,7 @@ export async function GET(request) {
 }
 
 /**
- * POST /api/business/inventory — create an item.
+ * POST /api/business/inventory - create an item.
  *
  * Body: { name, productId?, sku?, unit?, stockQty?, lowStockThreshold?, expiryDate? }
  * A non-zero opening stockQty is recorded as a 'purchase' movement.
@@ -217,7 +217,7 @@ export async function POST(request) {
 
     /*
      * Insert at zero and record opening stock as a 'purchase'
-     * movement — applyStockMovement is the single writer of stockQty.
+     * movement - applyStockMovement is the single writer of stockQty.
      */
     await db.query(
       `

@@ -21,10 +21,10 @@ import {
  * Clickable trigger + small popup listing the full week's working hours in
  * a compact, color-coded view:
  *
- *   - green  — open shifts
- *   - amber  — break inside a shift (coffee icon)
- *   - violet — second shift (moon icon)
- *   - red    — closed day
+ *   - green  - open shifts
+ *   - amber  - break inside a shift (coffee icon)
+ *   - violet - second shift (moon icon)
+ *   - red    - closed day
  *
  * The trigger (`children`) is rendered as-is; style it from the parent.
  */

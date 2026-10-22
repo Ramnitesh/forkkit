@@ -23,7 +23,7 @@ import {
 import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
 import { logOrderEvent } from "@/lib/order-events";
 
-/** POST /api/booking — reservations / appointments with WhatsApp notification. */
+/** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
   const db = getDb();
 
@@ -90,7 +90,7 @@ export async function POST(request) {
   }
 
   /* -------------------------------------------------------
-     PLAN GATE — bookings ship with the Growth plan
+     PLAN GATE - bookings ship with the Growth plan
 
      The orders page already locks booking-capable tenants out of
      processing when their plan doesn't include bookings (with a
@@ -156,7 +156,7 @@ export async function POST(request) {
 
   /*
    * scheduledAt is stored as naive-local text ("YYYY-MM-DDTHH:mm:ss").
-   * Compare against the same shape — UTC ISO strings would shift the
+   * Compare against the same shape - UTC ISO strings would shift the
    * window by the server's timezone offset and silently miss overlaps.
    */
   const naiveLocal = (date) =>
@@ -429,7 +429,7 @@ export async function POST(request) {
   const typedName = String(customer.name || "").trim();
 
   /*
-   * The signed-in customer, resolved from the storefront's JWT — never from a
+   * The signed-in customer, resolved from the storefront's JWT - never from a
    * raw customerId in the body. Also gates wallet payment and loyalty
    * crediting further down, so it is read once, here.
    */
@@ -456,7 +456,7 @@ export async function POST(request) {
    *
    * Same identity rules as POST /api/checkout, and for the same reason. A
    * booking lands in the orders table, is credited with loyalty points, can
-   * spend a membership balance and can draw on a wallet — all keyed to the
+   * spend a membership balance and can draw on a wallet - all keyed to the
    * phone number. So without this gate, booking is simply the way around the
    * checkout OTP: book a table under somebody else's number and their
    * history, points and membership all move. Both order-creating paths have
@@ -476,7 +476,7 @@ export async function POST(request) {
   }
 
   /*
-   * A verified token and the typed number must be the same person — see the
+   * A verified token and the typed number must be the same person - see the
    * matching block in app/api/(public)/checkout/route.js. Here it matters
    * more: the phone is also how the membership discount is scoped, so a
    * mismatch would silently decide whether the member's plan applies.
@@ -547,7 +547,7 @@ export async function POST(request) {
 
   /*
    * Store the selected service as an ORDER LINE, in the same shape every
-   * other order path writes — `{ name, qty, unitPrice }` (see
+   * other order path writes - `{ name, qty, unitPrice }` (see
    * lib/order-items.js).
    *
    * It used to store the submitted service verbatim:
@@ -557,8 +557,8 @@ export async function POST(request) {
    * with no `qty` and no `unitPrice`. Nothing failed loudly. The
    * customer's history printed "undefined × Haircut & Styling", the
    * business side recomputed the subtotal as ₹0 from the absent fields,
-   * read "nothing owing" and completed the appointment — invoice, stock
-   * and loyalty included — the moment the owner opened it. `qty: 1`
+   * read "nothing owing" and completed the appointment - invoice, stock
+   * and loyalty included - the moment the owner opened it. `qty: 1`
    * matters as much as the price: a booking IS one service.
    *
    * `price` is kept alongside `unitPrice` because older readers fall
@@ -604,7 +604,7 @@ export async function POST(request) {
     : [];
 
   /*
-   * Bookings do not have an order total in the checkout sense — the
+   * Bookings do not have an order total in the checkout sense - the
    * amount is what the service costs, held for reference and for the
    * bill the business settles against.
    */
@@ -711,7 +711,7 @@ export async function POST(request) {
 
       /*
        * A redeemer customer's signup bonus pays for their booking without
-       * them touching a toggle — it is credited at bind time, so leaving it
+       * them touching a toggle - it is credited at bind time, so leaving it
        * in the wallet here is what strands the reward. Only the bonus is
        * applied, never the whole balance: a wallet mixes this reward with
        * the customer's own topped-up cash, and spending that unasked is not
@@ -867,14 +867,14 @@ export async function POST(request) {
   );
 
   /*
-   * Membership usage is NOT recorded here — the discounted amount is
+   * Membership usage is NOT recorded here - the discounted amount is
    * consumed from the member's balance only when the booking is marked
    * completed (see business/orders/[id] PATCH), then shown in the
    * payment details ("Paid via membership amount").
    */
 
   /* -------------------------------------------------------
-    AUDIT TRAIL — online booking created
+    AUDIT TRAIL - online booking created
   ------------------------------------------------------- */
 
   await logOrderEvent({

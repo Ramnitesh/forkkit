@@ -1,4 +1,4 @@
-# Indocia Module Expansion — Implementation Plan
+# Indocia Module Expansion - Implementation Plan
 
 Covers: Customer Wallet, Teams & Staff, Staff Management, Multi-Outlet,
 Customer Login, Invoices, Resources, Inventory, Modular Billing.
@@ -10,21 +10,21 @@ Customer Login, Invoices, Resources, Inventory, Modular Billing.
 - Phase 2 (wallet, loyalty, membership): **DONE**
 - Phase 3 (invoices): **DONE**
 - Phase 4 (teams & staff + staff management): **DONE**
-- Phase 5 (multi-outlet): **DONE** — outlets table + outletId scoping on
+- Phase 5 (multi-outlet): **DONE** - outlets table + outletId scoping on
   products/categories/orders/resources/customers/users/inventory; outlets
   API + dashboard page; storefront selector; checkout + availability wiring;
   plan allowance Business=1 / Growth=unlimited (`lib/outlets.js`).
 - Phase 6 (resources): **DONE**
-- Phase 7 (inventory): **DONE** — inventory_items + stock_movements;
+- Phase 7 (inventory): **DONE** - inventory_items + stock_movements;
   auto-deduct on completion / restore on cancel (`lib/inventory.js`);
   inventory API + dashboard page; dashboard alerts.
-- Phase 8 (modular billing/gating): **DONE** — `requireModule()` in
+- Phase 8 (modular billing/gating): **DONE** - `requireModule()` in
   `app/api/_lib/auth.js` (403 + upgradeRequired); plan features seeded with
   module lists; `syncTenantModules()` on subscription change;
   `/business/me` returns planSlug + enabledModules (authoritative nav
   gating); subscription page module matrix with upgrade CTAs; nav Upgrade
   chips for locked modules.
-- Phase 9 (customer coupon & rewards): **DONE** — `coupons` feature
+- Phase 9 (customer coupon & rewards): **DONE** - `coupons` feature
   key (requires `customerWallet`) + `coupon_programs` /
   `customer_coupons` tables + `customers.couponCode`; one trigger in
   the orders completion hook covers orders and bookings alike
@@ -43,7 +43,7 @@ checks.
 Verified against the current codebase:
 
 - **DB**: PostgreSQL via `pg` pool (`lib/mongodb.js`). All schema lives in
-  `ensureSchema()` — idempotent `CREATE TABLE IF NOT EXISTS` +
+  `ensureSchema()` - idempotent `CREATE TABLE IF NOT EXISTS` +
   `addColumnIfMissing` + `renameColumnIfNeeded`. New modules must follow this
   pattern (no migration tool exists).
 - **IDs / columns**: text UUIDs (`crypto.randomUUID()` / `uuid`), camelCase
@@ -53,7 +53,7 @@ Verified against the current codebase:
   `super_admin`. Token + user in localStorage (`indocia-token` /
   `indocia-user`).
 - **Customer identity**: phone OTP already exists via Supabase
-  (`@hexatech-dev/shared` — `requestPhoneOtp` / `verifyPhoneOtp`) used by
+  (`@hexatech-dev/shared` - `requestPhoneOtp` / `verifyPhoneOtp`) used by
   `app/api/(public)/auth/otp/*` and signup. Customers do **not** currently
   exist as DB entities; orders store `customer jsonb` only.
 - **API layout**: route handlers under `app/api/(public)/...` and
@@ -87,11 +87,11 @@ Enforced in one place: `lib/modules.js` (catalog + `tenantHasModule()`),
 
 ---
 
-## Phase 0 — Foundation: module catalog + customer entity
+## Phase 0 - Foundation: module catalog + customer entity
 
 **DB (`ensureSchema`)**
 
-1. `tenants.enabledModules jsonb` — resolved set of module keys (defaults
+1. `tenants.enabledModules jsonb` - resolved set of module keys (defaults
    derived from plan; stored so tenants can see them, re-resolved on plan
    change).
 2. `customers` table:
@@ -103,28 +103,28 @@ Enforced in one place: `lib/modules.js` (catalog + `tenantHasModule()`),
 
 **Code**
 
-3. `lib/modules.js` — `MODULE_CATALOG` (key, label, description, minPlan,
+3. `lib/modules.js` - `MODULE_CATALOG` (key, label, description, minPlan,
    icon), `getEnabledModules(planSlug)`, `tenantHasModule(tenant, key)`,
    `requireModule(key)` API wrapper (403 + upgrade hint when missing).
-4. `app/api/_lib/customer-auth.js` — `requireCustomer(request, tenantId)`
+4. `app/api/_lib/customer-auth.js` - `requireCustomer(request, tenantId)`
    verifying our own JWT (`role: 'customer'`, carries `customerId` +
    `tenantId`).
 
-## Phase 1 — Customer login & profile (storefront) ⭐ first build
+## Phase 1 - Customer login & profile (storefront) ⭐ first build
 
 **API**
 
-1. `POST /api/(public)/customer/auth/otp/request` — Supabase OTP,
+1. `POST /api/(public)/customer/auth/otp/request` - Supabase OTP,
    auto-creates customer row if missing (tenant resolved from body slug).
-2. `POST /api/(public)/customer/auth/otp/verify` — verifies OTP, upserts
+2. `POST /api/(public)/customer/auth/otp/verify` - verifies OTP, upserts
    customer, returns Indocia JWT + customer profile.
-3. `GET /api/(private)/customer/me` — profile + wallet + points + tier.
-4. `PATCH /api/(private)/customer/me` — name / email / saved addresses
+3. `GET /api/(private)/customer/me` - profile + wallet + points + tier.
+4. `PATCH /api/(private)/customer/me` - name / email / saved addresses
    (`customer.addresses jsonb`).
 
 **UI**
 
-5. `app/t/[slug]/account/page.js` — login (phone + OTP), tabs: Profile,
+5. `app/t/[slug]/account/page.js` - login (phone + OTP), tabs: Profile,
    Wallet, Points & Membership, Orders. Token key: `indocia-customer-token`
    (+ `indocia-customer-<slug>` so one browser can hold multiple tenants).
 6. Storefront header: login state + account link (template components in
@@ -133,7 +133,7 @@ Enforced in one place: `lib/modules.js` (catalog + `tenantHasModule()`),
    customer details when logged in; `orders.customerId` column added so
    history/membership/wallet link to the account.
 
-## Phase 2 — Wallet, loyalty points, membership
+## Phase 2 - Wallet, loyalty points, membership
 
 **DB**: `wallet_transactions` (id, tenantId, customerId, type
 credit|debit, amount, reason, orderId, balanceAfter, createdAt);
@@ -141,13 +141,13 @@ credit|debit, amount, reason, orderId, balanceAfter, createdAt);
 
 **API**
 
-1. `POST /api/(private)/customer/wallet/topup-request` — customer asks for a
+1. `POST /api/(private)/customer/wallet/topup-request` - customer asks for a
    top-up; business confirms (cash/UPI) → credit. Mirrors the existing
    subscription payment-request pattern.
-2. `GET /api/(private)/customer/wallet` — balance + ledger.
-3. Business side: `app/api/(private)/business/wallet/...` — list top-up
+2. `GET /api/(private)/customer/wallet` - balance + ledger.
+3. Business side: `app/api/(private)/business/wallet/...` - list top-up
    requests, confirm/reject, manual credit/debit.
-4. Checkout: `payWithWallet` (full or partial) and `redeemPoints` — debit
+4. Checkout: `payWithWallet` (full or partial) and `redeemPoints` - debit
    atomically in the checkout route; refund wallet/points when order is
    cancelled in `app/api/(private)/business/orders/[id]`.
 5. Points accrual on order completion: `pointsRate` column on tenants
@@ -157,7 +157,7 @@ credit|debit, amount, reason, orderId, balanceAfter, createdAt);
 **UI**: wallet card + ledger in account page; points + tier badges; business
 settings section for points rate & tiers.
 
-## Phase 3 — Invoices
+## Phase 3 - Invoices
 
 **DB**: `invoices` (id, tenantId, outletId?, customerId, orderId, number
 e.g. `INV-2026-0001`, subtotal, discount, total, status, issuedAt,
@@ -167,15 +167,15 @@ createdAt). Sequence per tenant.
 
 1. Auto-create invoice when an order transitions to
    `completed`/`delivered` in the business orders route.
-2. `GET /api/(private)/business/invoices` (+ `[id]`) — list / detail.
-3. `GET /t/[slug]/invoice/[id]/page.js` — print-optimized invoice (browser
+2. `GET /api/(private)/business/invoices` (+ `[id]`) - list / detail.
+3. `GET /t/[slug]/invoice/[id]/page.js` - print-optimized invoice (browser
    print → PDF; no new PDF dependency needed; can add server-side PDF later).
 
 **Delivery**: WhatsApp share (wa.me deep link, same pattern as orders),
-`mailto:` email link. Optional follow-up: SMTP/Resend for real email —
+`mailto:` email link. Optional follow-up: SMTP/Resend for real email -
 needs an integration decision.
 
-## Phase 4 — Teams & Staff + Staff Management
+## Phase 4 - Teams & Staff + Staff Management
 
 **DB**: `users.role` gains `'staff'`; add `permissions jsonb` (per-module
 capabilities) and `outletId` to `users`.
@@ -195,13 +195,13 @@ capabilities) and `outletId` to `users`.
    dropdown on orders; performance = aggregate from completed orders
    (count, revenue) on a Staff detail drawer.
 
-## Phase 5 — Multi-Outlet
+## Phase 5 - Multi-Outlet
 
 **DB**: `outlets` (id, tenantId, slug, name, address, phone,
 businessHours jsonb, isActive, orderIndex). `outletId` columns on products,
 categories, orders, customers, users, resources, inventory.
 
-**Build order** (biggest refactor — strictly phased)
+**Build order** (biggest refactor - strictly phased)
 
 1. Outlet CRUD (`app/business/outlets` + private API).
 2. Scope queries: business dashboard/orders/products APIs accept
@@ -211,7 +211,7 @@ categories, orders, customers, users, resources, inventory.
 4. Business plan note: 1 outlet allowed, Growth = unlimited (enforced by
    `requireModule` / outlet-count check).
 
-## Phase 6 — Resources
+## Phase 6 - Resources
 
 **DB**: `resources` (id, tenantId, outletId, name, type
 table|chair|room|seat|parking|bed|workstation, zone, capacity, isActive).
@@ -222,7 +222,7 @@ table|chair|room|seat|parking|bed|workstation, zone, capacity, isActive).
    booked in overlapping slots.
 3. Storefront booking flow: customer picks an available resource.
 
-## Phase 7 — Inventory
+## Phase 7 - Inventory
 
 **DB**: `inventory_items` (id, tenantId, outletId, productId, sku,
 stockQty, lowStockThreshold, expiryDate), `stock_movements` (id, itemId,
@@ -234,7 +234,7 @@ refOrderId, createdAt).
 3. Dashboard alerts: low stock, expiring soon (within N days), damaged/
    expired write-off action.
 
-## Phase 8 — Modular Billing (gating & visibility)
+## Phase 8 - Modular Billing (gating & visibility)
 
 1. `subscription_plans.features` updated in `seedSubscriptionPlans` to list
    modules per matrix above.
@@ -246,7 +246,7 @@ refOrderId, createdAt).
 
 ---
 
-## Phase 9 — Customer Coupon & Rewards
+## Phase 9 - Customer Coupon & Rewards
 
 Customers refer new customers. The **redeemer customer's bonus is credited
 the moment the code binds**, so it is spendable on the very order that earns
@@ -260,7 +260,7 @@ feature-payment flow and configured on `/business/features` via
 `MembershipPanel`. `getRequiredFeatureKeys` is transitive, so naming the
 wallet alone pulls the customer directory in too.
 
-**DB (`ensureSchema`)** — `customers.couponCode` (unique per tenant),
+**DB (`ensureSchema`)** - `customers.couponCode` (unique per tenant),
 `coupon_programs` (one row per tenant: both reward amounts, minimum
 order value, attribution window, which order kinds qualify, require-paid),
 and `customer_coupons` (one row per redeemer customer, for the life of
@@ -270,7 +270,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
 **Design notes worth not undoing later:**
 
 1. **The two sides settle at different moments, on purpose.** The redeemer
-   bonus has to exist *before* the order is placed — that is the order it is
+   bonus has to exist *before* the order is placed - that is the order it is
    meant to discount. The sharer reward is the expensive side and stays
    behind the "completed and paid" gate, which is what stops a stream of
    throwaway signups each collecting a payout.
@@ -285,14 +285,14 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
    never clears. That split is what lets both directions work off one credit
    function: a clawed-back coupon looks claimable again, so a later
    qualification restores the bonus through the same path a fresh bind uses
-   (`shouldRestoreClawedBackBonus`). The audit trail is the wallet ledger —
+   (`shouldRestoreClawedBackBonus`). The audit trail is the wallet ledger -
    credit, reversal and restoration are three separate rows with distinct
    reasons.
 
 4. **The clawback keys on the coupon still being un-qualified**, not on the
    cancelled order being the qualifying one. The narrow rule leaves a free
    cycle open: place an order, cancel it before completing, and
-   `qualifyingOrderId` is never set, so there is nothing to compare against —
+   `qualifyingOrderId` is never set, so there is nothing to compare against -
    repeat per account, bonus kept. Once a coupon has qualified the bonus is
    earned and stays, even if an unrelated later order is cancelled.
 
@@ -301,7 +301,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
    the customer may have used it elsewhere and the tenant is still owed the
    reversal; refusing the debit would leave the bonus in the wallet forever,
    which is exactly the loss the clawback exists to prevent. A negative
-   balance needs no special handling downstream — ordinary debits keep their
+   balance needs no special handling downstream - ordinary debits keep their
    `walletBalance >= amount` guard, so wallet payment simply fails until the
    customer earns it back.
 
@@ -327,7 +327,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
    cannot dodge it. The account-level guard is the unique index on
    `("tenantId","redeemerCustomerId")`, enforced in the database rather than
    only in a pre-check, because a binding code is now accepted against an
-   *existing* customer row — guest checkout creates that row first via
+   *existing* customer row - guest checkout creates that row first via
    `ensureCustomerRecord`, and a friend who redeems usually checks out as a guest
    rather than signing up.
 
@@ -335,12 +335,12 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
     `POST /api/business/coupons/apply` calls the same `bindCoupon` the
     customer's own OTP verify does, so every guard applies identically. A
     second implementation of the fraud rules would be a second ruleset to keep
-    in sync — and the guards are the whole protection. Provenance is recorded
+    in sync - and the guards are the whole protection. Provenance is recorded
     on the row (`boundBy`, `boundByUserId`) rather than by having a separate
     flow.
 
 11. **A code has to be typeable, not just followable.** The feature shipped
-    with exactly one way in — a `?ref=` link — which made the most common
+    with exactly one way in - a `?ref=` link - which made the most common
     case, a friend forwarding "use my code ABC123" as plain text over
     WhatsApp, a dead end. Supporting decisions:
     - The login screen has a **Coupon code** field (collapsed behind
@@ -348,7 +348,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
       arrived on a link). It validates live against
       `POST /api/customer/coupons/validate` so a typo surfaces immediately
       rather than after the customer has typed a phone number and waited for
-      an SMS. A failed check never blocks signup — the code is re-resolved
+      an SMS. A failed check never blocks signup - the code is re-resolved
       server-side at verify anyway.
     - The customer dialog on `/business/customers` has an **Apply coupon
       code** field, gated on `coupons:create`. This is the catch-all for
@@ -374,7 +374,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
     storefront summary used to be outbound-only, so money appeared in a
     wallet with nothing in the UI explaining it.
     `getCustomerCouponSummary` now also returns `sharedBy` (first name
-    only — the customer already knows who sent the code, and it keeps the
+    only - the customer already knows who sent the code, and it keeps the
     response from becoming a directory lookup by phone number), and the
     Coupons tab renders a "You were invited by X" card that says plainly
     whether the bonus is currently in the wallet.
@@ -382,7 +382,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
 13. **A credited bonus has to be *spent* on the order, not just shown.**
     Crediting the wallet is only half of it. The storefront's wallet control
     defaulted off on both surfaces (`cart/page.js`, `booking-page.jsx`), so
-    money landed in a wallet with nothing telling the customer it was theirs —
+    money landed in a wallet with nothing telling the customer it was theirs -
     the bonus simply stranded. Checkout and booking now apply the held bonus
     themselves, server-side, so it cannot be bypassed by a client that does not
     know about it:
@@ -391,8 +391,8 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
       touching a toggle. The server can compute `min(bonus, due)` exactly, so
       there is no reason to reach past the reward to the money they paid in.
     - **Clamped to the balance the customer actually has.** A held bonus and the
-      balance can legitimately disagree — an admin adjustment can take a wallet
-      negative while `redeemerCreditedAt` is still set — and unlike a customer
+      balance can legitimately disagree - an admin adjustment can take a wallet
+      negative while `redeemerCreditedAt` is still set - and unlike a customer
       ticking a toggle against a stale figure, a failed debit on this path must
       not 400 the order. Clamping up front means it cannot be the thing that
       fails.
@@ -407,7 +407,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
 
 14. **`redeemerApplied` exists because spending a bonus is invisible to the
     coupon row.** `redeemerCreditedAt` answers "was this credited and not
-    clawed back", not "is the money still in the wallet" — drawing the bonus is
+    clawed back", not "is the money still in the wallet" - drawing the bonus is
     an ordinary wallet debit that never touches the coupon. Without the
     running total, a fully spent bonus kept being offered on the next order,
     where the balance clamp would quietly take the customer's own topped-up cash
@@ -417,7 +417,7 @@ the tenant): `redeemerCreditedAt`, `redeemerClawbackedAt`, `redeemerApplied`,
     - The counter is capped with `LEAST("redeemerRewardAmount", …)`, so a double
       call cannot push it past what was granted.
     - **Both the credit path and the clawback reset it to 0.** Whichever makes
-      the money available again also makes all of it available — otherwise a
+      the money available again also makes all of it available - otherwise a
       restored bonus would come back already half spent. The clawback's
       failure-rollback restores the previous total rather than zeroing it,
       because that path un-does the clawback.
@@ -439,7 +439,7 @@ including the clawback, the restore gates and `availableRedeemerBonus`),
 order does not double-credit), `scripts/verify-coupon-immediate.mjs` (75 live
 checks: the immediate credit, the clawback including the overdraw case, the
 restore-on-qualify edge, both entry paths reaching the same guards, and
-auto-apply on both checkout and booking — including the clamp, the opt-out, a
+auto-apply on both checkout and booking - including the clamp, the opt-out, a
 partly spent bonus, a spent bonus not eating a later top-up, and no coupon at
 all), and `scripts/verify-coupon-entry.mjs` (28 checks on the customer-facing
 entry point: code validation, canonical share links, capture, and the login

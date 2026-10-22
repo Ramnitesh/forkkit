@@ -11,8 +11,8 @@ import { normalizeOrderItems } from "@/lib/order-items";
  *
  * A customer may ask to send a delivered order back; the business answers on
  * its own Returns page. Ownership is scoped exactly like
- * /api/customer/orders — an explicit `customerId` match, or (for orders placed
- * before the account existed) a normalized-phone match — so a customer can
+ * /api/customer/orders - an explicit `customerId` match, or (for orders placed
+ * before the account existed) a normalized-phone match - so a customer can
  * only ever see or create requests against their own orders in their own
  * store. Eligibility (returns enabled, delivered, inside the window) is
  * decided by the shared lib/return-settings resolver so this handler and the
@@ -52,7 +52,7 @@ async function ownedOrder(db, { id, tenantId, customerId, phone }) {
   return rows[0] || null;
 }
 
-/** GET /api/customer/returns[?orderId=] — the caller's return requests. */
+/** GET /api/customer/returns[?orderId=] - the caller's return requests. */
 export async function GET(request) {
   const { customer, error } = await requireCustomer(request);
 

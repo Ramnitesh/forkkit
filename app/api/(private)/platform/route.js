@@ -479,7 +479,7 @@ export async function GET(request) {
     /* =====================================================
        SINGLE TENANT'S FEATURES
 
-       Per-tenant override grid inside the tenant modal — the same
+       Per-tenant override grid inside the tenant modal - the same
        payload the tenant sees on its own Features page, but with
        hidden/disabled features included so an admin can see and
        revoke what the platform turned off.
@@ -542,7 +542,7 @@ export async function GET(request) {
 
       /*
        * Tenants who paid before the Storefront Pro feature existed have
-       * no activation row yet — the plan promises them Pro, so materialize
+       * no activation row yet - the plan promises them Pro, so materialize
        * it here (the same lazy pattern getEffectiveTenantSubscription uses
        * for free subscriptions). Future payment approvals and plan changes
        * write the row themselves, so this only ever runs for legacy rows.
@@ -617,7 +617,7 @@ export async function GET(request) {
 
     if (action === "feature-requests") {
       /*
-       * The filter is `status`, not `action` — `action` already names
+       * The filter is `status`, not `action` - `action` already names
        * the dispatcher verb, the same collision the audit log hit.
        */
       const status = url.searchParams.get("status") || "pending";
@@ -639,7 +639,7 @@ export async function GET(request) {
 
     if (action === "audit-log") {
       /*
-       * The filter is `type`, not `action` — `action` already names
+       * The filter is `type`, not `action` - `action` already names
        * the dispatcher verb in this route's query string, so
        * url.searchParams.get("action") would return "audit-log" and
        * filter the log down to zero rows.
@@ -660,7 +660,7 @@ export async function GET(request) {
     }
 
     /* =====================================================
-       ANALYTICS — TRAFFIC
+       ANALYTICS - TRAFFIC
 
        Platform-level visitor traffic: page views, unique visitors,
        login/signup attempts, top stores and pages. Answers "who,
@@ -676,7 +676,7 @@ export async function GET(request) {
     }
 
     /* =====================================================
-       ANALYTICS — UNIQUE VISITORS
+       ANALYTICS - UNIQUE VISITORS
 
        One row per unique page-view visitor in the window, with
        their geo label (country + timezone), device, view/pages
@@ -696,7 +696,7 @@ export async function GET(request) {
     }
 
     /* =====================================================
-       ANALYTICS — ONE VISITOR'S VIEWS
+       ANALYTICS - ONE VISITOR'S VIEWS
 
        The full page-view timeline of a single unique visitor.
     ===================================================== */
@@ -718,10 +718,10 @@ export async function GET(request) {
     }
 
     /* =====================================================
-       ANALYTICS — TENANT ACTIVITY SEARCH
+       ANALYTICS - TENANT ACTIVITY SEARCH
 
        Every tenant with their login count, event count and last
-       activity, filtered by name/slug — the "which tenants are
+       activity, filtered by name/slug - the "which tenants are
        engaged and how much" view.
     ===================================================== */
 
@@ -735,7 +735,7 @@ export async function GET(request) {
     }
 
     /* =====================================================
-       ANALYTICS — ONE TENANT'S TIMELINE
+       ANALYTICS - ONE TENANT'S TIMELINE
 
        Full activity timeline for a single tenant plus their
        interest summary (how often each event type happened).
@@ -758,9 +758,9 @@ export async function GET(request) {
     }
 
     /* =====================================================
-       ANALYTICS — RECENT ACTIVITY
+       ANALYTICS - RECENT ACTIVITY
 
-       The latest tenant activity across all tenants — "what is
+       The latest tenant activity across all tenants - "what is
        happening right now" feed.
     ===================================================== */
 
@@ -2581,14 +2581,14 @@ export async function PUT(request) {
       }
 
       /*
-       * Prevent duplicate active subscriptions — with one deliberate
+       * Prevent duplicate active subscriptions - with one deliberate
        * exception: a business on the FREE plan holds an active row too
        * (that row is the free tier itself), and its payment request is an
        * upgrade, not a duplicate. Refusing every active row here made free
        * → paid approvals impossible on platform/subscriptions ("This
        * business already has an active subscription." every time), so a
        * free existing row is swapped over to the requested plan below.
-       * An existing PAID subscription still errors — two paid plans at
+       * An existing PAID subscription still errors - two paid plans at
        * once is the ambiguity this guard exists for.
        */
       const existingSubscriptionResult = await db.query(
@@ -2794,7 +2794,7 @@ export async function PUT(request) {
       );
 
       /*
-       * Book partner commissions — best-effort, after the payment is
+       * Book partner commissions - best-effort, after the payment is
        * confirmed, never blocking the approval.
        */
       try {
@@ -3316,9 +3316,9 @@ export async function PUT(request) {
     /* =====================================================
        FEATURE AVAILABILITY
 
-       available — in the marketplace
-       hidden    — not purchasable, existing activations keep working
-       disabled  — global kill switch, off for every tenant now
+       available - in the marketplace
+       hidden    - not purchasable, existing activations keep working
+       disabled  - global kill switch, off for every tenant now
     ===================================================== */
 
     if (action === "set-feature-availability") {
@@ -3357,7 +3357,7 @@ export async function PUT(request) {
 
        Grant or revoke a feature for one store, outside the
        tenant's own Features page. Grants are recorded at zero with
-       source='admin' and an audit note — used for comps and for
+       source='admin' and an audit note - used for comps and for
        payments taken offline.
     ===================================================== */
 
@@ -3404,7 +3404,7 @@ export async function PUT(request) {
         success: true,
         message:
           decision === "approve"
-            ? `Approved — ${result.activations?.length || 0} feature(s) are now active.`
+            ? `Approved - ${result.activations?.length || 0} feature(s) are now active.`
             : "Request rejected. The tenant can submit a new payment.",
         request: result.request,
         activations: result.activations || null,
@@ -3426,7 +3426,7 @@ export async function PUT(request) {
 
       /*
        * Note: the sub-operation is `operation`, not a second `action`
-       * — `action` already names the dispatcher verb, and a duplicate
+       * - `action` already names the dispatcher verb, and a duplicate
        * key in the JSON body would silently win over it.
        */
       if (!["activate", "deactivate"].includes(operation)) {

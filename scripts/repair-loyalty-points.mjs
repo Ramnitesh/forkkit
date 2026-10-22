@@ -6,7 +6,7 @@
  * -------
  * `pointsRate` means "points earned per 100 spent". The field is easy to
  * misread as the spend threshold, so a store wanting "100 spent = 1
- * point" can save 100 — meaning 100 points per 100, i.e. 1 point per
+ * point" can save 100 - meaning 100 points per 100, i.e. 1 point per
  * rupee. A 159 order then banks 159 points instead of 1.
  *
  *   earned = Math.floor((total / 100) * pointsRate)     lib/wallet.js
@@ -28,7 +28,7 @@
  * WHICH ORDERS STILL HOLD THEIR POINTS
  * ------------------------------------
  * Points are banked on entry to `completed` and returned on exit, but
- * the return does NOT clear `orders."pointsEarned"` — that column is a
+ * the return does NOT clear `orders."pointsEarned"` - that column is a
  * permanent record. So summing it blindly would claw back points that
  * were already returned. An order only still holds its points while it
  * is completed AND not yet unwound:
@@ -39,7 +39,7 @@
  * correctly counts once more.
  *
  * `orders."pointsEarned"` IS DELIBERATELY LEFT UNTOUCHED. It is the
- * audit trail, and the cancellation path claws back using its value —
+ * audit trail, and the cancellation path claws back using its value -
  * rewriting history here would make a later cancel return the wrong sum.
  *
  * REDEMPTIONS NEED NO REPAIR. `pointsRedeemed` is a count, and one point
@@ -110,7 +110,7 @@ if (!tenants.length) {
 }
 
 console.log(
-  `${APPLY ? "APPLYING" : "DRY RUN"} — target rate ${RATE} point(s) per ₹100\n`,
+  `${APPLY ? "APPLYING" : "DRY RUN"} - target rate ${RATE} point(s) per ₹100\n`,
 );
 
 let grandTotal = { customers: 0, delta: 0 };
@@ -141,7 +141,7 @@ for (const tenant of tenants) {
 
   /*
    * Fold the per-order over-award into one delta per customer, and
-   * refuse to drive any balance negative — an over-award can only ever
+   * refuse to drive any balance negative - an over-award can only ever
    * exceed what the customer was actually given, but a hand-edited
    * balance could be smaller, and silently clamping would hide a
    * discrepancy the operator needs to see.
@@ -175,7 +175,7 @@ for (const tenant of tenants) {
   const label = tenant.name || tenant.slug || tenant.id;
 
   if (!fixes.length) {
-    console.log(`  ${label} — nothing to repair`);
+    console.log(`  ${label} - nothing to repair`);
 
     continue;
   }
@@ -183,7 +183,7 @@ for (const tenant of tenants) {
   const tenantDelta = fixes.reduce((sum, e) => sum + e.delta, 0);
 
   console.log(
-    `  ${label} — current rate ${tenant.pointsRate} (earn), ` +
+    `  ${label} - current rate ${tenant.pointsRate} (earn), ` +
       `${tenant.pointValue} (redeem) · ${fixes.length} customer(s), ` +
       `${tenantDelta} excess point(s)`,
   );
@@ -194,7 +194,7 @@ for (const tenant of tenants) {
     const warning = after < 0 ? "  !! WOULD GO NEGATIVE, skipped" : "";
 
     console.log(
-      `      ${(fix.name || "—").padEnd(22)} ${(fix.phone || "—").padEnd(12)}` +
+      `      ${(fix.name || "-").padEnd(22)} ${(fix.phone || "-").padEnd(12)}` +
         ` balance ${String(fix.balance).padStart(6)}` +
         ` - ${String(fix.delta).padStart(6)}` +
         ` = ${String(after).padStart(6)}` +
@@ -238,5 +238,5 @@ if (APPLY) {
       `${grandTotal.delta} excess point(s) removed.`,
   );
 } else {
-  console.log("Dry run — nothing written. Re-run with --apply to commit.");
+  console.log("Dry run - nothing written. Re-run with --apply to commit.");
 }

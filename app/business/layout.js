@@ -176,7 +176,7 @@ export default function BusinessLayout({ children }) {
   if (pathname === "/business/login") return <>{children}</>;
 
   /*
-   * Suspended by the platform. Takes over the whole shell — there is
+   * Suspended by the platform. Takes over the whole shell - there is
    * no point rendering a nav whose every link would 403. The token is
    * deliberately left in localStorage so a restore drops the owner
    * straight back into a working dashboard.
@@ -406,8 +406,8 @@ export default function BusinessLayout({ children }) {
           {/*
             * The customer-facing modules (Wallet, Membership, Referral Rewards) get
             * sidebar entries of their own. They are also reachable from the
-            * Feature page's Manage panel — that is where the activation that
-            * unlocks them lives — but those pages hold live data a business
+            * Feature page's Manage panel - that is where the activation that
+            * unlocks them lives - but those pages hold live data a business
             * works from daily (balances, tiers, who has qualified), so
             * burying them behind a settings panel makes a paid feature look
             * like it did not activate.
@@ -451,7 +451,7 @@ export default function BusinessLayout({ children }) {
                 Team &amp; Staff
               </NavItem>
             )}
-          {/* No "settings" grant in the catalog — owner/manager area. */}
+          {/* No "settings" grant in the catalog - owner/manager area. */}
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <NavItem href="/business/settings" icon={Settings}>
               Settings
@@ -460,7 +460,7 @@ export default function BusinessLayout({ children }) {
           {/*
             * One entry for all billing: the Storefront Pro base plan is
             * shown as the first card on the Features page, alongside the
-            * paid add-on modules — no separate Subscription menu anymore.
+            * paid add-on modules - no separate Subscription menu anymore.
             */}
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <NavItem href="/business/features" icon={Sparkles}>

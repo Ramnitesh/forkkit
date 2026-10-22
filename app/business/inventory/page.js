@@ -528,7 +528,7 @@ export default function BusinessInventoryPage() {
                     setForm({ ...form, productId: e.target.value })
                   }
                 >
-                  <option value="">— none —</option>
+                  <option value=""> - none - </option>
                   {(data.products || []).map((product) => (
                     <option key={product.id} value={product.id}>
                       {product.name}
@@ -667,7 +667,7 @@ export default function BusinessInventoryPage() {
                     setEditForm({ ...editForm, productId: e.target.value })
                   }
                 >
-                  <option value="">— none —</option>
+                  <option value=""> - none - </option>
                   {(data.products || []).map((product) => (
                     <option key={product.id} value={product.id}>
                       {product.name}
@@ -739,7 +739,7 @@ export default function BusinessInventoryPage() {
               </div>
 
               <p className="text-[11px] text-muted-foreground">
-                Current stock: {editing.stockQty} {editing.unit} — use Adjust to
+                Current stock: {editing.stockQty} {editing.unit} - use Adjust to
                 change quantities.
               </p>
             </div>
@@ -864,7 +864,7 @@ export default function BusinessInventoryPage() {
           >
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-              <h3 className="font-bold">Stock history — {historyItem.name}</h3>
+              <h3 className="font-bold">Stock history - {historyItem.name}</h3>
             </div>
 
             {loadingHistory ? (
@@ -889,7 +889,7 @@ export default function BusinessInventoryPage() {
                           : movement.type}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        {movement.note || (movement.refOrderId ? "Order" : "—")}{" "}
+                        {movement.note || (movement.refOrderId ? "Order" : "-")}{" "}
                         ·{" "}
                         {new Date(movement.createdAt).toLocaleString("en-IN", {
                           dateStyle: "medium",

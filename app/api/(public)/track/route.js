@@ -10,7 +10,7 @@ import { clientIpFromRequest } from "@/lib/geo";
    POST /api/track
 
    Anonymous traffic beacon fired by the storefront and platform
-   marketing pages. No auth, no PII — the visitor id is a random
+   marketing pages. No auth, no PII - the visitor id is a random
    UUID the client keeps in localStorage, so unique-visitor counts
    are an approximation per device. The only shape allowed is a
    small whitelist of event types; everything is clamped, validated

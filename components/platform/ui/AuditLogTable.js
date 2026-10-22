@@ -76,7 +76,7 @@ export default function AuditLogTable({ entries, loading, onRefresh }) {
             </span>
 
             <p className="text-sm font-medium text-slate-900 min-w-0 flex-1">
-              {entry.targetLabel || entry.targetId || "—"}
+              {entry.targetLabel || entry.targetId || "-"}
             </p>
 
             <time
@@ -112,7 +112,7 @@ export default function AuditLogTable({ entries, loading, onRefresh }) {
 
 /**
  * Flatten the jsonb `detail` into a compact set of chips. Deliberately
- * shallow — an audit row is a receipt, not a diff viewer.
+ * shallow - an audit row is a receipt, not a diff viewer.
  */
 function DetailChips({ detail }) {
   const entries = Object.entries(detail || {}).filter(

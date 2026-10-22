@@ -17,8 +17,8 @@ const ADJUSTMENT_TYPES = [
  *
  * Two modes:
  *  - Detail edit: { name?, sku?, unit?, productId?, lowStockThreshold?,
- *    expiryDate?, isActive? } — direct field updates.
- *  - Stock adjustment: { adjust: { type, qty, note? } } — signed-delta
+ *    expiryDate?, isActive? } - direct field updates.
+ *  - Stock adjustment: { adjust: { type, qty, note? } } - signed-delta
  *    flow that also appends a stock_movements ledger entry.
  */
 export async function PATCH(request, ctx) {
@@ -192,7 +192,7 @@ export async function PATCH(request, ctx) {
 }
 
 /**
- * DELETE /api/business/inventory/[id] — remove an item.
+ * DELETE /api/business/inventory/[id] - remove an item.
  * Movements cascade; sale history on invoices/orders is untouched.
  */
 export async function DELETE(request, ctx) {
@@ -234,7 +234,7 @@ export async function DELETE(request, ctx) {
 }
 
 /**
- * GET /api/business/inventory/[id] — item detail + movement history.
+ * GET /api/business/inventory/[id] - item detail + movement history.
  */
 export async function GET(request, ctx) {
   const { user, error } = await requirePermission(request, "inventory", "read");

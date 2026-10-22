@@ -18,7 +18,7 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 /*
  * Filled in by the moment the order was placed, so a customer reading this
- * later today — tomorrow, next week — sees the time the order actually says,
+ * later today - tomorrow, next week - sees the time the order actually says,
  * not when they happened to open the page.
  */
 const formatWhen = (value) => {
@@ -54,7 +54,7 @@ const MODE_LABELS = {
  * it.
  *
  * It is not decoration. The WhatsApp button on it is the only way back to the
- * message a customer may not have sent — the store is not told about the order
+ * message a customer may not have sent - the store is not told about the order
  * by anything else, and `window.open` was already used to open that tab once
  * before the navigation to here.
  *
@@ -119,7 +119,7 @@ export default function OrderSuccessBanner({
 
         {/*
           Dismissal is the customer's call and has to be reachable without
-          reading anything on the card — the card is a confirmation, not a
+          reading anything on the card - the card is a confirmation, not a
           dialog, and there is no "ok" to click past it.
         */}
         <button
@@ -146,7 +146,7 @@ export default function OrderSuccessBanner({
         )}
 
         {/* ==========================================================
-            ORDER — line items
+            ORDER - line items
         ========================================================== */}
 
         {!isBooking && payload.items?.length > 0 && (
@@ -189,7 +189,7 @@ export default function OrderSuccessBanner({
         )}
 
         {/* ==========================================================
-            BOOKING — when and what
+            BOOKING - when and what
         ========================================================== */}
 
         {isBooking && (
@@ -276,7 +276,7 @@ export default function OrderSuccessBanner({
 
           {/*
             Orders is the tab this banner is already sitting in, so the button
-            exists to pull the rest of the history into view under it — the
+            exists to pull the rest of the history into view under it - the
             confirmation is a summary, and the full list is one tap away.
           */}
           {onViewOrders && (

@@ -20,7 +20,7 @@ export const publicJson = (data, maxAge = 60) =>
  * `code` is an optional machine-readable discriminator alongside the
  * human-readable `error`. Clients switch on it to decide what to do next
  * (e.g. POST /api/checkout answers 409 `otp_required` and the storefront
- * opens an OTP step). Omit it for ordinary validation failures — the
+ * opens an OTP step). Omit it for ordinary validation failures - the
  * message is all those callers have ever looked at.
  */
 export const err = (msg, status = 400, code = null) =>

@@ -45,7 +45,7 @@ export async function getTenantById(db, tenantId) {
 }
 
 /**
- * Public storefront payload for `/api/tenant/:slug` — the tenant row plus its
+ * Public storefront payload for `/api/tenant/:slug` - the tenant row plus its
  * current plan name (falls back to "Starter").
  *
  * `storefrontPro` is the public mirror of lib/subscription.js →
@@ -57,7 +57,7 @@ export async function getTenantById(db, tenantId) {
  * with no module imports.
  *
  * Also returns `status` / `suspensionReason` so callers can tell "no such
- * store" (404) apart from "suspended by the platform" (403) — see
+ * store" (404) apart from "suspended by the platform" (403) - see
  * lib/tenant-access.js.
  */
 export async function getPublicTenantBySlug(db, slug) {
@@ -107,7 +107,7 @@ export async function getPublicTenantBySlug(db, slug) {
       /*
        * Effective plan slug, mirroring the planName CASE above. The
        * storefront reads it to gate plan-bundled features (bookings ship
-       * with Growth — see lib/record-access.js). Falls back to 'free'.
+       * with Growth - see lib/record-access.js). Falls back to 'free'.
        */
       CASE
         WHEN s.status = 'active'
@@ -123,7 +123,7 @@ export async function getPublicTenantBySlug(db, slug) {
       /*
        * Storefront Pro mirrors lib/subscription.js → tenantHasStorefrontPro:
        * once a feature row exists it is the live entitlement (a tenant can
-       * turn the base plan off and an admin can revoke it — both read as
+       * turn the base plan off and an admin can revoke it - both read as
        * not-Pro here even while the paid subscription row stays on record).
        * Tenants with no row yet fall back to the paid-subscription check so
        * nothing flips off mid-migration.

@@ -252,8 +252,8 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
      * Close rather than navigate back.
      *
      * The page version of this called `router.back()` so the customer would
-     * land where they left off. There is nothing to navigate back to here —
-     * they never left — and the caller still has its scroll position and its
+     * land where they left off. There is nothing to navigate back to here -
+     * they never left - and the caller still has its scroll position and its
      * category filter, which is the thing worth keeping.
      */
     onOpenChange?.(false);
@@ -288,7 +288,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
           {p ? (
             /*
              * The name and price live in the card under the image, so the
-             * header carries no visible copy — only the dialog's accessible
+             * header carries no visible copy - only the dialog's accessible
              * name, kept sr-only so Radix still labels the sheet.
              */
             <>
@@ -302,7 +302,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
             /* Radix still wants an accessible name on the dialog while the
                product is loading (or the fetch failed). The title and
                description move into the spacer that keeps the header height
-               stable — and there is only ever one SheetTitle per state, since
+               stable - and there is only ever one SheetTitle per state, since
                two titles in one dialog would split the screen reader's label
                between them. */
             <div className="h-6">
@@ -596,7 +596,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
         </div>
 
         {/* =====================================================
-            FOOTER — qty + add
+            FOOTER - qty + add
         ===================================================== */}
 
         {p && (
@@ -644,7 +644,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                   ? "Out of stock"
                   : !p.available
                     ? "Unavailable"
-                    : `Add to cart — ${inr(total)}`}
+                    : `Add to cart - ${inr(total)}`}
               </Button>
             </div>
 

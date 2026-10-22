@@ -38,7 +38,7 @@ const TOPUP_STATUS_STYLES = {
  * panel renders this so activation and configuration live in one place. The
  * old route is kept as a thin wrapper so existing bookmarks still resolve.
  *
- * `embedded` drops the page-level header — the feature card already names the
+ * `embedded` drops the page-level header - the feature card already names the
  * feature, so repeating "Customer Wallet & Loyalty" inside it is noise. The
  * summary line and Refresh button are kept, since both are still useful there.
  */
@@ -496,7 +496,7 @@ export default function WalletPanel({ embedded = false }) {
               <ProfileCircle name={adjustCustomer.name} phone={adjustCustomer.phone} className="h-9 w-9 text-xs" />
               <div>
             <h3 className="font-bold">
-              Adjust — {adjustCustomer.name || adjustCustomer.phone}
+              Adjust - {adjustCustomer.name || adjustCustomer.phone}
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Current balance {inr(adjustCustomer.walletBalance)} ·{" "}

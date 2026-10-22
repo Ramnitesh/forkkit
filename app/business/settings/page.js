@@ -897,8 +897,8 @@ export default function BusinessSettings() {
         </button>
 
         {/*
-          Payments lives beside the store tabs because what it writes — the
-          checkout payment options — is storefront behaviour, not business
+          Payments lives beside the store tabs because what it writes - the
+          checkout payment options - is storefront behaviour, not business
           identity. Owner/manager only, like every other tenant setting.
         */}
         <button
@@ -1598,7 +1598,7 @@ export default function BusinessSettings() {
                             </div>
 
                             <p className="mt-1.5 text-[11px] text-muted-foreground">
-                              Optional break inside the shift — customers can't
+                              Optional break inside the shift - customers can't
                               book during it.
                             </p>
                           </div>
@@ -1830,7 +1830,7 @@ export default function BusinessSettings() {
 
               <p className="mt-1 text-sm text-muted-foreground">
                 How customers can settle an order. Online payment links are
-                not enabled yet — orders are confirmed over WhatsApp.
+                not enabled yet - orders are confirmed over WhatsApp.
               </p>
             </div>
 

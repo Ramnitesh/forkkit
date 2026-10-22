@@ -212,7 +212,7 @@ backend:
     Installed `pg` (added to package.json). Restored user's pg-based mongodb.js
     which exports getDb() (pg Pool) and ensureSchema() (creates tenants,
     categories, products, users, orders tables). Reinstalled `mongodb` too
-    (was accidentally removed from package.json during migration) — it is
+    (was accidentally removed from package.json during migration) - it is
     not imported anymore but kept for safety. Installed & started Postgres 15
     locally (user=kirano, db=forkkit). Added DATABASE_URL to /app/.env.
     Smoke test passed: /api/seed inserts 2 tenants; /api/tenants returns them;
@@ -327,14 +327,14 @@ backend_delta:
   change: |
   DELETE /api/business/categories/:id now first counts products referencing
   that category. If > 0 it returns 400 with a friendly message:
-  "Cannot delete — N product(s) still use this category. Move or delete
+  "Cannot delete - N product(s) still use this category. Move or delete
   them first." (Prevents FK constraint 500s.)
   status_history:
   - working: true
     agent: "testing"
     comment: |
     TESTED: DELETE guard working correctly. Tested deleting category with 2 products,
-    returned 400 with error message "Cannot delete — 2 product(s) still use this
+    returned 400 with error message "Cannot delete - 2 product(s) still use this
     category. Move or delete them first." Category was NOT deleted (verified via GET).
     Deleting empty category returns 200 {ok:true} and category disappears from GET.
 
@@ -425,7 +425,7 @@ frontend_delta:
   priceDelta / price fields remain editable per product.
 
   On save, the payload strips any variants/addons/flags NOT in the category
-  schema — so removing an eggless toggle at the category level cleanly wipes
+  schema - so removing an eggless toggle at the category level cleanly wipes
   it from products in that category the next time they're saved.
   needs_retesting: true
 
@@ -475,7 +475,7 @@ frontend_delta:
 
 frontend_delta_not_tested_by_agent: |
 
-1.  Business sidebar is now fixed (position:fixed) — no longer scrolls with content.
+1.  Business sidebar is now fixed (position:fixed) - no longer scrolls with content.
     Layout uses ml-64 on <main> to make room.
 2.  Categories dialog gained a "Product customization template" section with:
     - toggles for eggless / custom message flags
@@ -524,11 +524,11 @@ frontend_delta_not_tested_by_agent: |
          All scenarios PASSING. Category CRUD fully functional with proper guards.
 
 frontend_delta_not_tested_by_agent: |
-New page: /app/app/business/categories/page.js — card grid, add/edit dialog
+New page: /app/app/business/categories/page.js - card grid, add/edit dialog
 with icon picker, delete with confirmation and product-count warning,
 "View products" and "Add product" quick actions per category.
 
-Rewritten: /app/app/business/products/page.js — category chip filter,
+Rewritten: /app/app/business/products/page.js - category chip filter,
 grouped-by-category display when "All", per-category "Add to X" button,
 search bar, dialog with category selector, INR labels. Handles
 ?category=X&new=1 query params from Categories page CTAs.
@@ -695,7 +695,7 @@ agent_communication:
      Fix: return err(`Minimum order is ₹${tenant.minOrder}`);
 
      c) Lines 488, 492, 493, 494: All use $ instead of ₹
-     Line 488: — $${(i.unitPrice * i.qty).toFixed(2)}
+     Line 488: - $${(i.unitPrice * i.qty).toFixed(2)}
             Line 492: *Subtotal:* $${subtotal.toFixed(2)}
             Line 493: *Delivery:* $${deliveryFee.toFixed(2)}
             Line 494: *Total:* *$${total.toFixed(2)}\*
@@ -704,12 +704,12 @@ agent_communication:
      no decimals for whole rupees). Example: ₹1,199 not $1199.00
 
   Test results show WhatsApp message currently displays:
-  "• 2 × Classic Chocolate Cake — $64.00"
+  "• 2 × Classic Chocolate Cake - $64.00"
   "_Subtotal:_ $64.00"
   "_Total:_ _$64.00_"
 
   Should display:
-  "• 2 × Classic Chocolate Cake — ₹64"
+  "• 2 × Classic Chocolate Cake - ₹64"
   "_Subtotal:_ ₹64"
   "_Total:_ _₹64_"
 
@@ -737,7 +737,7 @@ agent_communication:
      - Tested with order of ₹1,024: displays as "₹1,024" (comma separator)
      - Tested with order of ₹256: displays as "₹256" (no comma needed)
      - WhatsApp message format verified:
-       "• 32 × Classic Chocolate Cake — ₹1,024"
+       "• 32 × Classic Chocolate Cake - ₹1,024"
        "_Subtotal:_ ₹1,024"
        "_Delivery:_ ₹5"
        "_Total:_ _₹1,029_"
@@ -783,7 +783,7 @@ agent_communication:
 
   5. ✅ DELETE /api/business/categories/:id (with products):
      - Category with 2 products → 400 with error:
-       "Cannot delete — 2 product(s) still use this category. Move or delete them first."
+       "Cannot delete - 2 product(s) still use this category. Move or delete them first."
      - Verified category NOT deleted (still in GET) ✓
 
   6. ✅ Multi-tenant isolation:

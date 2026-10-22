@@ -97,12 +97,12 @@ export default function PartnerReferralsPage() {
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                   <div>
                     <div className="text-slate-400">Referred by</div>
-                    <div className="text-slate-700">{referral.accountName || "—"}</div>
+                    <div className="text-slate-700">{referral.accountName || "-"}</div>
                   </div>
                   <div>
                     <div className="text-slate-400">Code</div>
                     <div className="font-mono text-slate-600">
-                      {referral.referralCode || "—"}
+                      {referral.referralCode || "-"}
                     </div>
                   </div>
                   <div>
@@ -110,7 +110,7 @@ export default function PartnerReferralsPage() {
                     <div className="text-slate-700">
                       {referral.firstPaymentAt
                         ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN")
-                        : "—"}
+                        : "-"}
                     </div>
                   </div>
                 </div>
@@ -143,7 +143,7 @@ export default function PartnerReferralsPage() {
                     </td>
 
                     <td className="px-4 py-3 text-slate-600">
-                      {referral.accountName || "—"}
+                      {referral.accountName || "-"}
                       {referral.accountType ? (
                         <span className="ml-1 text-xs capitalize text-slate-400">
                           ({referral.accountType.replace("_", " ")})
@@ -152,7 +152,7 @@ export default function PartnerReferralsPage() {
                     </td>
 
                     <td className="px-4 py-3 font-mono text-xs text-slate-500">
-                      {referral.referralCode || "—"}
+                      {referral.referralCode || "-"}
                     </td>
 
                     <td className="px-4 py-3">
@@ -168,7 +168,7 @@ export default function PartnerReferralsPage() {
                     <td className="px-4 py-3 text-slate-500">
                       {referral.firstPaymentAt
                         ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN")
-                        : "—"}
+                        : "-"}
                     </td>
                   </tr>
                 ))}

@@ -14,7 +14,7 @@ import { signCustomerToken } from "@/api/_lib/customer-auth";
  * POST /api/customer/auth/otp/verify
  *
  * Verifies the Supabase phone OTP and returns an Indocia customer JWT
- * plus the profile. The customer row is auto-created on first login —
+ * plus the profile. The customer row is auto-created on first login -
  * storefront login never requires a separate signup step.
  *
  * Body: { phone: "10-digit", code: "123456", tenantSlug: "store-slug", couponCode? }
@@ -56,8 +56,8 @@ export async function POST(request) {
     /*
      * Throws on invalid/expired OTP (handled by the shared helper).
      *
-     * A thrown verification is the interesting failure — the visitor held
-     * a real session and got the code wrong or let it expire — so it is
+     * A thrown verification is the interesting failure - the visitor held
+     * a real session and got the code wrong or let it expire - so it is
      * recorded as a failed login before the error propagates.
      */
     try {
@@ -119,7 +119,7 @@ export async function POST(request) {
     }
 
     /*
-     * COUPON REWARDS — bind on the first login of an account that has no
+     * COUPON REWARDS - bind on the first login of an account that has no
      * coupon yet.
      *
      * This deliberately runs for an EXISTING customer row too, not only one
@@ -127,7 +127,7 @@ export async function POST(request) {
      * ordering: they tap the link, browse, and check out as a guest, and
      * guest checkout calls ensureCustomerRecord, which creates the customers
      * row first. Binding only on row creation therefore dropped the code for
-     * the most likely journey there is — silently, with nothing shown to
+     * the most likely journey there is - silently, with nothing shown to
      * either party. If they ever logged in afterwards the code was still in
      * localStorage and was refused for the same reason.
      *

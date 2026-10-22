@@ -518,7 +518,7 @@ export default function BusinessTeamPage() {
 
       if (!res.ok) throw new Error(payload.error || "Failed to add member");
 
-      toast.success(`${form.name} added — they can log in with phone OTP`);
+      toast.success(`${form.name} added - they can log in with phone OTP`);
 
       setShowAdd(false);
       setForm({
@@ -923,7 +923,7 @@ export default function BusinessTeamPage() {
           <Card className="space-y-2 border-0 bg-transparent p-0 shadow-none sm:space-y-0 sm:border sm:bg-card sm:p-5 sm:shadow-sm">
             {!members.length ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                No team members yet — add your first staff member or manager.
+                No team members yet - add your first staff member or manager.
               </p>
             ) : (
               <div className="space-y-2 sm:space-y-0 sm:divide-y">
@@ -971,7 +971,7 @@ export default function BusinessTeamPage() {
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <Phone className="h-3 w-3" />
-                              +91 {member.phone || "—"}
+                              +91 {member.phone || "-"}
                             </span>
                             {member.email ? (
                               <span>· {member.email}</span>
@@ -1049,7 +1049,7 @@ export default function BusinessTeamPage() {
                       </div>
 
                       {/*
-                       * Permission matrix (staff only) — collapsed by
+                       * Permission matrix (staff only) - collapsed by
                        * default; expand to grant feature access.
                        */}
                       {member.role === "staff" && (
@@ -1224,7 +1224,7 @@ export default function BusinessTeamPage() {
                             </div>
                             <div className="mt-1 text-[10px] font-bold text-slate-800">
                               {(a &&
-                                `${a.checkIn || "—:—"}–${a.checkOut || "—:—"}`) ||
+                                `${a.checkIn || "-:-"}–${a.checkOut || "-:-"}`) ||
                                 "Not marked"}
                             </div>
                             {hours ? (
@@ -1374,15 +1374,15 @@ export default function BusinessTeamPage() {
                               <div className="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-slate-100 pt-2">
                                 <div>
                                   <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">In</p>
-                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">{r.checkIn || "—"}</p>
+                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">{r.checkIn || "-"}</p>
                                 </div>
                                 <div>
                                   <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">Out</p>
-                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">{r.checkOut || "—"}</p>
+                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">{r.checkOut || "-"}</p>
                                 </div>
                                 <div className="text-right">
                                   <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">Total</p>
-                                  <p className="mt-0.5 text-[10px] font-bold text-slate-800">{duration || "—"}</p>
+                                  <p className="mt-0.5 text-[10px] font-bold text-slate-800">{duration || "-"}</p>
                                 </div>
                               </div>
                             </article>
@@ -1430,10 +1430,10 @@ export default function BusinessTeamPage() {
                                 {r.status}
                               </span>
                             </td>
-                            <td className="px-3 py-2">{r.checkIn || "—"}</td>
-                            <td className="px-3 py-2">{r.checkOut || "—"}</td>
+                            <td className="px-3 py-2">{r.checkIn || "-"}</td>
+                            <td className="px-3 py-2">{r.checkOut || "-"}</td>
                             <td className="px-3 py-2">
-                              {hoursBetween(r.checkIn, r.checkOut) || "—"}
+                              {hoursBetween(r.checkIn, r.checkOut) || "-"}
                             </td>
                           </tr>
                         ))}
@@ -1461,9 +1461,9 @@ export default function BusinessTeamPage() {
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               >
                 <option value="staff">
-                  Staff — grant specific permissions
+                  Staff - grant specific permissions
                 </option>
-                <option value="manager">Manager — full access</option>
+                <option value="manager">Manager - full access</option>
               </select>
             </div>
 
@@ -1669,7 +1669,7 @@ export default function BusinessTeamPage() {
       {/* ============ ATTENDANCE OVERRIDE DIALOG ============ */}
       {overrideFor && (
         <DialogShell
-          title={`Attendance — ${overrideFor.name || overrideFor.phone} · ${date}`}
+          title={`Attendance - ${overrideFor.name || overrideFor.phone} · ${date}`}
           onClose={() => setOverrideFor(null)}
         >
           <div className="mt-4 space-y-3">
@@ -1916,7 +1916,7 @@ function ShiftsTab({
       {/* SHIFT DIALOG */}
       {shiftFor && (
         <DialogShell
-          title={`Weekly shifts — ${shiftFor.name || shiftFor.phone}`}
+          title={`Weekly shifts - ${shiftFor.name || shiftFor.phone}`}
           onClose={() => setShiftFor(null)}
         >
           <div className="mt-3 space-y-1.5">
@@ -1946,7 +1946,7 @@ function ShiftsTab({
 
             {!(data.shifts || []).some((s) => s.userId === shiftFor.id) && (
               <p className="text-xs text-muted-foreground">
-                No shifts yet — add one below.
+                No shifts yet - add one below.
               </p>
             )}
           </div>
@@ -2068,7 +2068,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
               Check in
             </div>
             <div className="mt-0.5 text-lg font-bold">
-              {todayRec?.checkIn || "—:—"}
+              {todayRec?.checkIn || "-:-"}
             </div>
           </div>
 
@@ -2077,7 +2077,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
               Check out
             </div>
             <div className="mt-0.5 text-lg font-bold">
-              {todayRec?.checkOut || "—:—"}
+              {todayRec?.checkOut || "-:-"}
             </div>
           </div>
 
@@ -2085,7 +2085,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
               Worked
             </div>
-            <div className="mt-0.5 text-lg font-bold">{hours || "—"}</div>
+            <div className="mt-0.5 text-lg font-bold">{hours || "-"}</div>
           </div>
         </div>
 
@@ -2155,10 +2155,10 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
                         {r.status}
                       </span>
                     </td>
-                    <td className="py-1.5">{r.checkIn || "—"}</td>
-                    <td className="py-1.5">{r.checkOut || "—"}</td>
+                    <td className="py-1.5">{r.checkIn || "-"}</td>
+                    <td className="py-1.5">{r.checkOut || "-"}</td>
                     <td className="py-1.5">
-                      {hoursBetween(r.checkIn, r.checkOut) || "—"}
+                      {hoursBetween(r.checkIn, r.checkOut) || "-"}
                     </td>
                   </tr>
                 ))}

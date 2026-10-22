@@ -100,7 +100,7 @@ export default async function sitemap() {
   } catch (error) {
     /*
      * Keep the sitemap functional even if the tenant query
-     * temporarily fails — static marketing pages are already included.
+     * temporarily fails - static marketing pages are already included.
      */
     console.error("Sitemap tenant query error:", error);
   }

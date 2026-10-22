@@ -57,7 +57,7 @@ export async function POST(request) {
 
     const message =
       `Join ${tenantName} with my coupon code ${code}` +
-      (offer ? ` — ${offer}.` : ".") +
+      (offer ? ` - ${offer}.` : ".") +
       (url ? ` ${url}` : "");
 
     return json({ code, message, url });

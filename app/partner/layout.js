@@ -47,7 +47,7 @@ export default function PartnerLayout({ children }) {
 
   /*
    * The login/register pages live inside this layout but must not be
-   * trapped behind the auth gate — they ARE the gate.
+   * trapped behind the auth gate - they ARE the gate.
    */
   const isAuthPage =
     pathname.startsWith("/partner/login") ||
@@ -226,7 +226,7 @@ export default function PartnerLayout({ children }) {
                   <div className="text-sm text-slate-500">{roleLabel}</div>
 
                   <div className="mt-1 truncate font-mono text-xs text-emerald-600">
-                    {account?.referralCode || "—"}
+                    {account?.referralCode || "-"}
                   </div>
                 </div>
               </div>

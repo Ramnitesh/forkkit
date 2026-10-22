@@ -5,7 +5,7 @@ import { requirePermission } from "@/api/_lib/auth";
 import { getOutletById, getOutletAllowance } from "@/lib/outlets";
 
 /**
- * PATCH /api/business/outlets/[id] — update outlet details.
+ * PATCH /api/business/outlets/[id] - update outlet details.
  *
  * Editable: name, slug, address, phone, businessHours, isActive, orderIndex.
  * Deactivation is allowed on any plan; deletion only on unlimited plans
@@ -165,7 +165,7 @@ export async function DELETE(request, ctx) {
 
     if (allowance.limit !== null) {
       /*
-       * Limited plan — deactivate instead of deleting.
+       * Limited plan - deactivate instead of deleting.
        */
       await db.query(
         `

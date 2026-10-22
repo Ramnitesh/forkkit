@@ -5,7 +5,7 @@ import { getPublicTenantBySlug } from "@/api/_lib/tenant";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { getActiveFeatures } from "@/lib/features";
 
-/** GET /api/tenant/:slug — public storefront with categories + products. */
+/** GET /api/tenant/:slug - public storefront with categories + products. */
 export async function GET(request, { params }) {
   const db = getDb();
 
@@ -80,7 +80,7 @@ export async function GET(request, { params }) {
 
   /*
    * Active outlets for the storefront selector (empty on single-
-   * outlet businesses — no selector is rendered then).
+   * outlet businesses - no selector is rendered then).
    */
   const { rows: outlets } = await db.query(
     `

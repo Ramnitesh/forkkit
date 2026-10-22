@@ -15,7 +15,7 @@ import { err } from "./helpers";
  * admin token has neither claim.
  *
  * Status is re-read from the live row on every request, so an account
- * that is suspended — or whose application is still pending — is refused
+ * that is suspended - or whose application is still pending - is refused
  * on the very next call, with no token blocklist and no forced logout.
  */
 

@@ -172,7 +172,7 @@ export async function DELETE(request, { params }) {
 
   if (productCount[0].count > 0) {
     return err(
-      `Cannot delete — ${productCount[0].count} product(s) still use this category. Move or delete them first.`,
+      `Cannot delete - ${productCount[0].count} product(s) still use this category. Move or delete them first.`,
       400,
     );
   }

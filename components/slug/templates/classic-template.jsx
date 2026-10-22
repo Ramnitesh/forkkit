@@ -85,7 +85,7 @@ export default function ClassicTemplate({
   /*
    * Whether the storefront shows Veg/Non-Veg or Men/Women is an
    * industry-level decision (food vs beauty vs everything else), not the
-   * hard-coded `isSalon` switch — a shop or hotel has no product type to
+   * hard-coded `isSalon` switch - a shop or hotel has no product type to
    * show or filter by. See lib/storefront-settings.js.
    */
   const display = resolveStorefrontSettings(t);
@@ -94,7 +94,7 @@ export default function ClassicTemplate({
 
   /*
    * Retail and hotels are effectively open around the clock (online orders and
-   * a 24-hour desk), so the "today's hours" chip is hidden for them — as it is
+   * a 24-hour desk), so the "today's hours" chip is hidden for them - as it is
    * for any store whose schedule already runs midnight to midnight.
    */
   const hideHours =

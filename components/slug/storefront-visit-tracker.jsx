@@ -124,7 +124,7 @@ export default function StorefrontVisitTracker({ slug }) {
           cache: "no-store",
         }).catch(() => {});
       } catch {
-        /* ignore — analytics must never surface to the visitor */
+        /* ignore - analytics must never surface to the visitor */
       }
     };
 

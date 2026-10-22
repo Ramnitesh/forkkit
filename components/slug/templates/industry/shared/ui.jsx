@@ -33,7 +33,7 @@ import { formatInr } from "../../common/format-currency";
 
 /*
  * Re-exported so each industry template imports all of its shared pieces from
- * one place. The implementation lives in templates/common/format-currency.js —
+ * one place. The implementation lives in templates/common/format-currency.js -
  * the old monolith had its own copy, which this replaces.
  */
 export { formatInr };
@@ -355,7 +355,7 @@ export function ProductCard({
       <div className="flex flex-1 flex-col p-3">
         {/*
           The whole info block opens the product too, not just the image and
-          the trailing button — on a phone the card itself is the target, so
+          the trailing button - on a phone the card itself is the target, so
           the card is the affordance.
         */}
         <button

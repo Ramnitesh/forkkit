@@ -115,7 +115,7 @@ export async function GET(request, { params }) {
  * it while it is still unconfirmed. Once the business has acted on it
  * (`confirmed` and beyond) cancellation is theirs, not the customer's.
  *
- * Scoped three ways — id, tenant and ownership — so a customer can never touch
+ * Scoped three ways - id, tenant and ownership - so a customer can never touch
  * another store's order, or another customer's order in the same store.
  * Ownership mirrors GET /api/customer/orders: an explicit `customerId` match,
  * or (for orders placed before the account existed) a normalized-phone match.
@@ -182,7 +182,7 @@ export async function PATCH(request, { params }) {
 
     if (status !== "pending") {
       return err(
-        "This order can no longer be cancelled — please contact the business.",
+        "This order can no longer be cancelled - please contact the business.",
         409,
       );
     }
@@ -194,7 +194,7 @@ export async function PATCH(request, { params }) {
 
     if (hasMoney) {
       return err(
-        "A payment has already been recorded on this order — please contact the business to cancel it.",
+        "A payment has already been recorded on this order - please contact the business to cancel it.",
         409,
       );
     }

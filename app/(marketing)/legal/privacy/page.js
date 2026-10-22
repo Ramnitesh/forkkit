@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { pageMetadata } from "@/lib/seo";
+import { SUPPORT_EMAIL, supportEmailUrl } from "@/lib/contact";
 
 export const metadata = pageMetadata({
   title: "Privacy Policy | Indocia",
@@ -297,10 +298,10 @@ export default function PrivacyPage() {
               </p>
 
               <a
-                href="mailto:support@indocia.in"
+                href={supportEmailUrl("Privacy request")}
                 className="mt-1 block text-orange-400 transition hover:text-orange-300"
               >
-                support@indocia.in
+                {SUPPORT_EMAIL}
               </a>
             </div>
           </section>

@@ -67,11 +67,11 @@ const TILE = "rounded-lg bg-neutral-50 px-2.5 py-2";
 const RENEW_PAYMENT_TYPE = "manual";
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
 
   const parsed = new Date(value);
 
-  if (Number.isNaN(parsed.getTime())) return "—";
+  if (Number.isNaN(parsed.getTime())) return "-";
 
   return parsed.toLocaleDateString("en-IN", {
     day: "numeric",
@@ -105,7 +105,7 @@ export default function BusinessCustomersPage() {
    * `?add=1` opens the add dialog on arrival.
    *
    * This exists because the order and booking pages deliberately do NOT let
-   * you type a customer's name and phone — a customer is a directory record,
+   * you type a customer's name and phone - a customer is a directory record,
    * and creating one from a bill would quietly fork the directory. But an
    * order with no customer linked still needs a way forward, and "go and add
    * the customer, then come back" is three extra steps if the add form is not
@@ -361,7 +361,7 @@ export default function BusinessCustomersPage() {
   /**
    * Membership mutations go through the membership endpoint so the
    * engine (renew, cancel, top-up) stays the single place that touches
-   * balances. Refresh both the open dialog and the list afterwards —
+   * balances. Refresh both the open dialog and the list afterwards -
    * a renew changes the header badge and the row.
    */
   async function membershipPost(body, successMessage) {
@@ -395,7 +395,7 @@ export default function BusinessCustomersPage() {
    * Apply a coupon code on this customer's behalf.
    *
    * Worth confirming first: this credits the customer's wallet immediately
-   * and commits the account to that sharer for good. There is no undo —
+   * and commits the account to that sharer for good. There is no undo -
    * removing a coupon means editing the database, which is not something a
    * staff member should do because they typed the wrong code.
    */
@@ -445,7 +445,7 @@ export default function BusinessCustomersPage() {
 
       toast.success(
         bonus > 0
-          ? `Code applied — ${inr(bonus)} added to their wallet`
+          ? `Code applied - ${inr(bonus)} added to their wallet`
           : "Coupon code applied",
       );
 
@@ -1097,7 +1097,7 @@ export default function BusinessCustomersPage() {
 
             {/* The entry point. Hidden once a code is bound, because one
                 account can only ever be redeemed once and the API would
-                refuse — no reason to offer a button that cannot work. */}
+                refuse - no reason to offer a button that cannot work. */}
             {!detail.sharedBy && canApplyCoupon && (
               <div className="mt-3 rounded-xl border border-dashed p-3">
                 <Label className="text-xs">Apply a coupon code</Label>
@@ -1151,7 +1151,7 @@ export default function BusinessCustomersPage() {
                       className="flex items-center justify-between p-3 text-sm"
                     >
                       <span className="truncate pr-2">
-                        {coupon.redeemerName || coupon.redeemerPhone || "—"}
+                        {coupon.redeemerName || coupon.redeemerPhone || "-"}
                       </span>
                       <span
                         className={`shrink-0 text-xs font-semibold ${
@@ -1235,7 +1235,7 @@ export default function BusinessCustomersPage() {
                       label: "Discount",
                       value: membership.discountPercent
                         ? `${membership.discountPercent}% off`
-                        : "—",
+                        : "-",
                     },
                     { label: "Credit left", value: inr(remaining) },
                     creditUsed > 0 && {
@@ -1267,7 +1267,7 @@ export default function BusinessCustomersPage() {
                       value:
                         PAYMENT_TYPE_LABELS[membership.paymentType] ||
                         membership.paymentType ||
-                        "—",
+                        "-",
                     },
                   ].filter(Boolean);
 
@@ -1421,7 +1421,7 @@ export default function BusinessCustomersPage() {
         </div>
       )}
 
-      {/* Top-up dialog — shared runs only, the engine rejects the rest */}
+      {/* Top-up dialog - shared runs only, the engine rejects the rest */}
       {topup && detail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <Card className="w-full max-w-md p-6">

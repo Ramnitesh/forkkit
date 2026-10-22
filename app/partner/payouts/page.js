@@ -102,19 +102,19 @@ export default function PartnerPayoutsPage() {
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                   <div>
                     <div className="text-slate-400">Method</div>
-                    <div className="uppercase text-slate-700">{payout.method || "—"}</div>
+                    <div className="uppercase text-slate-700">{payout.method || "-"}</div>
                   </div>
                   <div>
                     <div className="text-slate-400">Paid on</div>
                     <div className="text-slate-700">
                       {payout.paidAt
                         ? new Date(payout.paidAt).toLocaleDateString("en-IN")
-                        : "—"}
+                        : "-"}
                     </div>
                   </div>
                   <div className="col-span-2 min-w-0">
                     <div className="text-slate-400">Reference</div>
-                    <div className="truncate text-slate-700">{payout.reference || "—"}</div>
+                    <div className="truncate text-slate-700">{payout.reference || "-"}</div>
                   </div>
                 </div>
               </div>
@@ -152,12 +152,12 @@ export default function PartnerPayoutsPage() {
                       </span>
                     </td>
 
-                    <td className="px-4 py-3 uppercase text-slate-500">{payout.method || "—"}</td>
+                    <td className="px-4 py-3 uppercase text-slate-500">{payout.method || "-"}</td>
 
-                    <td className="px-4 py-3 text-slate-500">{payout.reference || "—"}</td>
+                    <td className="px-4 py-3 text-slate-500">{payout.reference || "-"}</td>
 
                     <td className="px-4 py-3 text-slate-500">
-                      {payout.paidAt ? new Date(payout.paidAt).toLocaleDateString("en-IN") : "—"}
+                      {payout.paidAt ? new Date(payout.paidAt).toLocaleDateString("en-IN") : "-"}
                     </td>
                   </tr>
                 ))}

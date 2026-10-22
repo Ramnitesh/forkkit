@@ -315,7 +315,7 @@ export default function TenantModal({ tenantId, onClose }) {
             </p>
 
             <p className="mt-1 text-xs text-slate-400">
-              Pick the same business type the customer chose at signup — the
+              Pick the same business type the customer chose at signup - the
               industry decides the storefront layout, the theme and the
               questions below.
             </p>

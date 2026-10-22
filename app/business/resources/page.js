@@ -397,7 +397,7 @@ export default function BusinessResourcesPage() {
             <Armchair className="mx-auto h-10 w-10 text-muted-foreground/30" />
             <p className="mt-3 text-sm text-muted-foreground">
               No resources yet. Add tables, rooms, beds, seats or parking
-              spots — customers choose one during booking.
+              spots - customers choose one during booking.
             </p>
           </div>
         ) : (

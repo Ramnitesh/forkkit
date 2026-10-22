@@ -17,7 +17,7 @@ import {
 } from "@/lib/permissions";
 import { logTenantActivity } from "@/lib/platform-analytics";
 
-/** POST /api/business/login — OTP-verified phone login for owners/admins. */
+/** POST /api/business/login - OTP-verified phone login for owners/admins. */
 export async function POST(request) {
   const db = getDb();
 
@@ -69,7 +69,7 @@ export async function POST(request) {
 
   /*
    * Role gate. A platform admin (role "admin", no tenant) is allowed
-   * in here even though "admin" is not a STAFF_LOGIN_ROLE — it lands on
+   * in here even though "admin" is not a STAFF_LOGIN_ROLE - it lands on
    * the /platform branch below instead of a business dashboard. Testing
    * STAFF_LOGIN_ROLES alone rejected every platform admin with
    * "Invalid credentials", which made that branch unreachable.

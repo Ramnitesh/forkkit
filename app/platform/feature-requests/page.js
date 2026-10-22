@@ -188,7 +188,7 @@ export default function PlatformFeatureRequestsPage() {
               </div>
 
               {/* A coupon code is why the collected amount can sit below
-                  the catalog total — show it so the figure being verified
+                  the catalog total - show it so the figure being verified
                   reconciles against the transfer in the bank. */}
               {reviewing.couponCode && (
                 <div className="mt-2 flex items-center justify-between text-xs">
@@ -232,7 +232,7 @@ export default function PlatformFeatureRequestsPage() {
                 <p className="mt-0.5 font-mono text-sm">
                   {reviewing.upiTransactionId || (
                     <span className="text-amber-600">
-                      Not provided — screenshot only
+                      Not provided - screenshot only
                     </span>
                   )}
                 </p>
@@ -324,12 +324,12 @@ export default function PlatformFeatureRequestsPage() {
                 Reviewed{" "}
                 {reviewing.reviewedAt
                   ? new Date(reviewing.reviewedAt).toLocaleString("en-IN")
-                  : "—"}
+                  : "-"}
 
-                {reviewing.adminNote ? ` — ${reviewing.adminNote}` : ""}
+                {reviewing.adminNote ? ` - ${reviewing.adminNote}` : ""}
 
                 {reviewing.rejectionReason
-                  ? ` — ${reviewing.rejectionReason}`
+                  ? ` - ${reviewing.rejectionReason}`
                   : ""}
               </div>
             )}

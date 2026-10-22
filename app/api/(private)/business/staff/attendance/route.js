@@ -74,7 +74,7 @@ export async function GET(request) {
 /**
  * POST /api/business/staff/attendance
  *
- * Manager/owner override — mark or correct one staff member's
+ * Manager/owner override - mark or correct one staff member's
  * attendance on one date (upsert).
  *
  * Body: { userId, date (YYYY-MM-DD), status?, checkIn?, checkOut?, note? }

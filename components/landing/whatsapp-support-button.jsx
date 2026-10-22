@@ -2,7 +2,7 @@ import { supportWhatsappUrl } from "@/lib/contact";
 import { HOME } from "@/lib/constants/testIds";
 
 /*
- * Official WhatsApp glyph (Simple Icons, CC0) — the generic chat bubble
+ * Official WhatsApp glyph (Simple Icons, CC0) - the generic chat bubble
  * reads as "any messenger", the brand mark reads as WhatsApp.
  */
 export function WhatsAppIcon({ className = "" }) {

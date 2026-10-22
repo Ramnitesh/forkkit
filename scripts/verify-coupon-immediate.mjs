@@ -44,7 +44,7 @@ function check(name, ok, detail = "") {
     console.log(`✅ PASS  ${name}`);
   } else {
     failed += 1;
-    console.log(`❌ FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`❌ FAIL  ${name}${detail ? ` - ${detail}` : ""}`);
   }
 }
 
@@ -94,7 +94,7 @@ const customerPhones = new Map();
  * A storefront token for a customer this script created.
  *
  * The claim list mirrors signCustomerToken in app/api/_lib/customer-auth.js,
- * which this script cannot import — it reaches next/server and extensionless
+ * which this script cannot import - it reaches next/server and extensionless
  * specifiers. Drift would surface as a 401, not silently.
  *
  * The phone is read back off the created row rather than invented, because
@@ -243,7 +243,7 @@ async function makeOrder(customerId, { total = ORDER_TOTAL, mode = "delivery" } 
 
 try {
   /* ---------------------------------------------------------------
-     SETUP — pick a tenant and grant the feature directly, exactly as
+     SETUP - pick a tenant and grant the feature directly, exactly as
      verify-coupons.mjs does. A paid feature request needs a platform
      admin, which a verification run should not require.
      --------------------------------------------------------------- */
@@ -252,7 +252,7 @@ try {
     `SELECT id, slug FROM tenants ORDER BY id LIMIT 1`,
   );
 
-  if (!tenantRows[0]) throw new Error("No tenants found — run the seed first");
+  if (!tenantRows[0]) throw new Error("No tenants found - run the seed first");
 
   tenantId = tenantRows[0].id;
 
@@ -317,7 +317,7 @@ try {
   );
 
   /* ===============================================================
-     1. THE IMMEDIATE CREDIT — via the tenant's apply endpoint
+     1. THE IMMEDIATE CREDIT - via the tenant's apply endpoint
      =============================================================== */
 
   const sharerA = await createCustomer("Imm Sharer A");
@@ -352,7 +352,7 @@ try {
   );
 
   check(
-    "the sharer is NOT paid at bind time — that waits on a completed order",
+    "the sharer is NOT paid at bind time - that waits on a completed order",
     (await walletBalance(sharerA)) === 0,
     `got ${await walletBalance(sharerA)}`,
   );
@@ -390,7 +390,7 @@ try {
     JSON.stringify(bonusLedger),
   );
 
-  /* A normal debit must still work against it — that is what "spendable"
+  /* A normal debit must still work against it - that is what "spendable"
      means, and it is also the only way to reach the overdraw case below. */
   await db.query(
     `
@@ -508,7 +508,7 @@ try {
   check(
     "the clawed-back bonus is restored on qualification",
     (await walletBalance(redeemerA)) === 0,
-    `expected 0 — the restored bonus is exactly what clears the arrears — got ${await walletBalance(redeemerA)}`,
+    `expected 0 - the restored bonus is exactly what clears the arrears - got ${await walletBalance(redeemerA)}`,
   );
 
   check(
@@ -543,7 +543,7 @@ try {
      A customer who watched a coupon pay out, then cancelled an unrelated
      order, must not lose money they already earned. This is the case a
      narrow "was the cancelled order the qualifying one?" rule would get
-     wrong in the other direction — and the reason the rule keys on
+     wrong in the other direction - and the reason the rule keys on
      qualification rather than on the order identity.
      =============================================================== */
 
@@ -687,7 +687,7 @@ try {
   );
 
   /* A valid code on a fresh account must still work after all those
-     refusals — proving they were refusals and not a broken path. */
+     refusals - proving they were refusals and not a broken path. */
   const sharerC = await createCustomer("Imm Sharer C");
   const codeC = randomCodeBody();
 
@@ -793,7 +793,7 @@ try {
 
      Crediting the wallet is only half of it. If the bonus then sits there
      the redeemer customer never gets it, because nothing in the storefront
-     tells them a wallet control exists — so checkout and booking apply the
+     tells them a wallet control exists - so checkout and booking apply the
      held bonus themselves.
      =============================================================== */
 
@@ -908,7 +908,7 @@ try {
   );
 
   /*
-   * The summary must distinguish "spent" from "reversed" — the account page
+   * The summary must distinguish "spent" from "reversed" - the account page
    * shows different copy for each. A spent bonus leaves bonusHeld true, so
    * reading that flag for the wallet figure is what produced "₹200 is in your
    * wallet" on an empty one.
@@ -1056,7 +1056,7 @@ try {
 
   const restoreToken = customerTokenFor(restoreRedeemer, "Imm Restore Redeemer");
 
-  /* Spend half the bonus, then cancel the order — the clawback reverses the
+  /* Spend half the bonus, then cancel the order - the clawback reverses the
      whole credit, and qualifying again must restore all of it, not the half
      that was left. */
   const restoreOrderRes = await api(restoreToken, "/api/checkout", {
@@ -1331,7 +1331,7 @@ try {
    * /api/booking refuses outright for templates that have no booking flow.
    * The tenant this script picks is whatever sorts first by id, so rather than
    * assume, flip to a booking template for the length of this block when the
-   * chosen one cannot take bookings — and restore it in the finally block.
+   * chosen one cannot take bookings - and restore it in the finally block.
    * Without this the booking half of the feature would be the one part nothing
    * ever exercises on a bakery-only database.
    */
@@ -1458,7 +1458,7 @@ try {
   }
 } catch (error) {
   failed += 1;
-  console.log(`❌ FAIL  harness error — ${error?.message}`);
+  console.log(`❌ FAIL  harness error - ${error?.message}`);
   console.error(error);
 } finally {
   /* ---------------------------------------------------------------

@@ -77,7 +77,7 @@ export async function GET(request, { params }) {
     /*
      * Feature state, resolved separately from the figures above. Kept as
      * two explicit flags because they are paid for separately and can
-     * lapse independently — a tenant may drop Membership while still
+     * lapse independently - a tenant may drop Membership while still
      * paying for the wallet.
      */
     const activeFeatures = await getActiveFeatures(user.tenantId);

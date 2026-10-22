@@ -9,11 +9,11 @@ import {
 
 const EDITABLE_ROLES = ["staff", "manager"];
 
-/* Owner-only AND feature-gated — see the note in team/route.js. */
+/* Owner-only AND feature-gated - see the note in team/route.js. */
 const TEAM_OWNER_ROLES = ["owner", "super_admin"];
 
 /**
- * PATCH /api/business/team/:id — update a staff or manager member
+ * PATCH /api/business/team/:id - update a staff or manager member
  * (name, email, permissions, role, active flag, outlet, responsibility).
  *
  * Owners/super_admins cannot be edited here, and phone numbers are
@@ -189,7 +189,7 @@ export async function PATCH(request, { params }) {
 }
 
 /**
- * DELETE /api/business/team/:id — permanently remove a staff or
+ * DELETE /api/business/team/:id - permanently remove a staff or
  * manager account.
  *
  * Prefer PATCH isActive=false when history should stay attached to a

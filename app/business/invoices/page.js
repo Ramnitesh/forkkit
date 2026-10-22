@@ -223,7 +223,7 @@ export default function BusinessInvoicesPage() {
                   </div>
                   <div className="mt-0.5 text-xs text-muted-foreground">
                     {invoice.customer?.name || "Customer"} ·{" "}
-                    {invoice.customer?.phone || "—"} ·{" "}
+                    {invoice.customer?.phone || "-"} ·{" "}
                     {invoice.issuedAt
                       ? new Date(invoice.issuedAt).toLocaleString("en-IN", {
                           dateStyle: "medium",

@@ -8,7 +8,7 @@
  *   2. The membership opt-in staying ticked after the customer link was
  *      cleared or the phone number replaced.
  *
- * These mirror the server guards in lib/membership.js — the storefront must
+ * These mirror the server guards in lib/membership.js - the storefront must
  * never promise a discount the server will refuse, nor hide one it will
  * happily grant.
  */
@@ -68,7 +68,7 @@ console.log("\n1) Link is honoured only while the phone matches");
   check("linked phone must exist", !isCustomerLinked({ customer: {} }, "8888888881"));
 }
 
-console.log("\n2) Bug 1 — the card no longer vanishes (blocker, not removal)");
+console.log("\n2) Bug 1 - the card no longer vanishes (blocker, not removal)");
 {
   const m = member();
 
@@ -143,7 +143,7 @@ console.log("\n3) Discount estimate stays capped by the balance");
   );
 }
 
-console.log("\n4) Bug 2 — display state follows the link");
+console.log("\n4) Bug 2 - display state follows the link");
 {
   /*
    * Mirrors the component's opt-in reset: any break in the link clears the

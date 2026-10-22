@@ -124,11 +124,11 @@ export default function PartnerDashboardPage() {
         </div>
 
         <p className="mt-2 text-xs text-emerald-700/80">
-          Share this code — every merchant that signs up with it is attributed to you.
+          Share this code - every merchant that signs up with it is attributed to you.
         </p>
       </div>
 
-      {/* COMMISSION PLAN — the "refer & earn" highlight of the plan */}
+      {/* COMMISSION PLAN - the "refer & earn" highlight of the plan */}
 
       <CommissionPlanCard
         accountType={accountType}

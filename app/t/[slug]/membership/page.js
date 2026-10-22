@@ -21,11 +21,11 @@ import { tokenKey } from "@/lib/customer-session";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
 
   const parsed = new Date(value);
 
-  if (Number.isNaN(parsed.getTime())) return "—";
+  if (Number.isNaN(parsed.getTime())) return "-";
 
   return parsed.toLocaleDateString("en-IN", {
     day: "numeric",
@@ -64,7 +64,7 @@ export default function StorefrontMembershipPage() {
 
     /*
      * The API only returns `myMembership` for a logged-in customer, so
-     * the token has to ride along on the very first load too —
+     * the token has to ride along on the very first load too -
      * otherwise a member lands here and sees the "Log in to join" card.
      */
     fetch(`/api/tenant/${encodeURIComponent(slug)}/membership`, {
@@ -213,7 +213,7 @@ export default function StorefrontMembershipPage() {
   const primary = tenant?.primaryColor || "#111827";
 
   /*
-   * The shared banner reports the POOL, not this member's own slice —
+   * The shared banner reports the POOL, not this member's own slice -
    * `sharedRun.pool` is summed across everyone in the run, so the figure
    * matches the balance the group actually draws from. Falls back to the
    * member's own numbers if the cohort failed to load.

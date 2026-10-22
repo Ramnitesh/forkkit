@@ -632,7 +632,7 @@ export default function ProductDetail() {
                 onClick={addToCart}
               >
                 <ShoppingBag className="mr-2 h-5 w-5" />
-                Add to cart — {inr(total)}
+                Add to cart - {inr(total)}
               </Button>
             </div>
           </div>

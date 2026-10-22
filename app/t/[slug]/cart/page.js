@@ -314,7 +314,7 @@ function SimpleDateTimePicker({
       : slots;
 
   /*
-   * True when the picked date is explicitly marked closed — drives the
+   * True when the picked date is explicitly marked closed - drives the
    * closed-store message in the time popup.
    */
   const isClosedDaySelected = useMemo(() => {
@@ -695,7 +695,7 @@ export default function CartPage() {
 
   /*
    * The gate in front of the submit button. Only `openSoftLogin` is needed
-   * here — the session it hands back arrives as a callback argument, because
+   * here - the session it hands back arrives as a callback argument, because
    * the token has to reach `placeOrder` in the same tick and state does not
    * get there in time.
    */
@@ -734,7 +734,7 @@ export default function CartPage() {
     scheduledAt: "",
     googleMapsUrl: "",
     /*
-     * How the customer chose to settle — "whatsapp" (confirm/pay in chat)
+     * How the customer chose to settle - "whatsapp" (confirm/pay in chat)
      * or "cod" (cash on delivery). Only offered when the business has
      * switched COD on; see resolvePaymentSettings.
      */
@@ -746,7 +746,7 @@ export default function CartPage() {
   const [loadingLocation, setLoadingLocation] = useState(false);
 
   /*
-   * Logged-in customer (if any) — prefills the contact form and links
+   * Logged-in customer (if any) - prefills the contact form and links
    * the order to their account for history / wallet / loyalty.
    */
   const [customerAuth, setCustomerAuth] = useState(null);
@@ -768,7 +768,7 @@ export default function CartPage() {
   const [useMembership, setUseMembership] = useState(false);
 
   /*
-   * Active membership (display estimate only — the server re-computes
+   * Active membership (display estimate only - the server re-computes
    * the scope-aware amount and its eligible items at checkout).
    */
   const [myMembership, setMyMembership] = useState(null);
@@ -777,7 +777,7 @@ export default function CartPage() {
    * Has the server asked for a name?
    *
    * The name is a label on the phone, and a label the store already holds
-   * should never be typed twice — worse, typing it lets one person's order be
+   * should never be typed twice - worse, typing it lets one person's order be
    * filed under a spelling their account doesn't use. So it isn't asked for
    * up front: the phone is submitted on its own, and /api/checkout either
    * takes the name from the account or answers 400 `name_required`, which is
@@ -785,7 +785,7 @@ export default function CartPage() {
    *
    * There is deliberately no client-side check for whether the number is on
    * file. That question was asked here before, and asking it made the form
-   * announce "we already have your details" to anyone who typed a number —
+   * announce "we already have your details" to anyone who typed a number -
    * including someone who simply mistyped and landed on a real customer. The
    * phone is not a credential, so the form has nothing to say about it until
    * the number is proved.
@@ -894,7 +894,7 @@ export default function CartPage() {
   }, [tenant]);
 
   /*
-   * Wallet, points and membership — the checkout toggles only a session can
+   * Wallet, points and membership - the checkout toggles only a session can
    * show.
    *
    * Split out of the prefill effect below because a guest who verifies their
@@ -907,7 +907,7 @@ export default function CartPage() {
    * before sending the request that uses them. Without the await, a guest who
    * verified their number at the submit button would place the order (and pay
    * for it on a fresh wallet debit) a few hundred milliseconds before the
-   * balance their toggles depend on had arrived — the very "next-visit" bug
+   * balance their toggles depend on had arrived - the very "next-visit" bug
    * this was split out to prevent.
    */
   const loadCustomerExtras = useCallback(
@@ -929,7 +929,7 @@ export default function CartPage() {
           /*
            * A redeemer customer's signup bonus is applied to this order by the
            * server whether or not they tick anything. Pre-ticking the toggle
-           * here is not what makes that happen — it only means the reduction
+           * here is not what makes that happen - it only means the reduction
            * shows up in the total they are about to confirm, with a reason,
            * instead of arriving as an unexplained debit later.
            *
@@ -987,7 +987,7 @@ export default function CartPage() {
      * It used to be `prev.phone || stored.customer.phone`, which left a stale
      * restored number in place while the request carried a token for a
      * different one. The order would then be filed under a phone the account
-     * has never heard of, and /api/checkout rejects it as phone_mismatch —
+     * has never heard of, and /api/checkout rejects it as phone_mismatch -
      * the customer is signed in and still cannot order, for a reason that
      * looks like an application bug.
      *
@@ -1103,7 +1103,7 @@ export default function CartPage() {
   const total = subtotal + deliveryFee;
 
   /*
-   * Membership discount (display only — the server re-computes the
+   * Membership discount (display only - the server re-computes the
    * scope-aware discount and enforces the per-share cap at checkout).
    * Estimate: plan percentage on the subtotal, capped at the member's
    * remaining balance.
@@ -1129,7 +1129,7 @@ export default function CartPage() {
   );
 
   /*
-   * Points + wallet math (display only — the server re-computes and
+   * Points + wallet math (display only - the server re-computes and
    * enforces everything authoritatively at checkout).
    */
   const pointsValue =
@@ -1169,7 +1169,7 @@ export default function CartPage() {
    * The sheet opens here rather than after a rejection. /api/checkout answers
    * 409 `otp_required` whenever the number already belongs to an account,
    * which meant a first-time guest and a returning customer got visibly
-   * different treatment for the same button press — and only the second was
+   * different treatment for the same button press - and only the second was
    * told why. Gating up front gives everyone the same step, and the 409
    * handling further down now only fires for a session that went stale while
    * the cart was open.
@@ -1198,7 +1198,7 @@ export default function CartPage() {
    * arrive through `customerAuth`.
    *
    * `setCustomerAuth` does not change `customerAuth` until React re-renders,
-   * and this continues in the same tick — so a retry that read the state, the
+   * and this continues in the same tick - so a retry that read the state, the
    * obvious way to write it, sends no Authorization header at all. The server
    * sees an existing number with no token, answers 409 `otp_required` a second
    * time, and the sheet reopens and re-sends the SMS. Clicking the button
@@ -1233,7 +1233,7 @@ export default function CartPage() {
    * The submit button.
    *
    * A signed-in customer goes straight through. Everyone else proves their
-   * number first and the order goes out the moment it checks out — there is no
+   * number first and the order goes out the moment it checks out - there is no
    * second confirmation click, because the form and the WhatsApp message are
    * already filled in by then.
    */
@@ -1249,7 +1249,7 @@ export default function CartPage() {
     /*
      * The token the request carries, resolved here rather than read at each
      * use. `authToken` is how the soft-login sheet hands over a token it has
-     * only just received — see `withVerifiedSession` for why that cannot go
+     * only just received - see `withVerifiedSession` for why that cannot go
      * through state.
      */
     const token = authToken || customerAuth?.token;
@@ -1259,14 +1259,14 @@ export default function CartPage() {
      *
      * `withVerifiedSession` cannot rely on the form having caught up: it calls
      * this in the same tick as its `setForm`, so `form.phone` is still whatever
-     * was typed before the sheet opened — empty, if the customer had not
+     * was typed before the sheet opened - empty, if the customer had not
      * touched the field at all, which is the normal case. Reading it would fail
      * the validation below with "enter a valid 10 digit phone number" for a
      * customer who had just proved exactly that.
      *
      * A verified identity also outranks the field by definition. This is the
      * same preference the server applies when a token is present, which is why
-     * `phone_mismatch` exists at all — sending the stale form value alongside a
+     * `phone_mismatch` exists at all - sending the stale form value alongside a
      * token for a different number is how that error gets triggered at all.
      */
     const linked = customer || customerAuth?.customer || null;
@@ -1296,7 +1296,7 @@ export default function CartPage() {
     }
 
     /*
-     * A name is required only once the server has said this order has none —
+     * A name is required only once the server has said this order has none -
      * it keeps its own and would use that, or refuse with 400 `name_required`.
      *
      * Checking it any earlier asks a returning customer to re-type a label
@@ -1314,7 +1314,7 @@ export default function CartPage() {
     }
 
     /*
-     * A time is only required where the appointment is the product —
+     * A time is only required where the appointment is the product -
      * salons and spas. Everything else either has no picker or treats the
      * slot as a preference.
      */
@@ -1353,7 +1353,7 @@ export default function CartPage() {
            * Sent whenever a coupon bonus is held, not only when one of the
            * toggles above is on. Unticking the wallet is how a customer keeps
            * their bonus for the next order, and this is the only signal that
-           * says so — without it the server applies the bonus they just
+           * says so - without it the server applies the bonus they just
            * declined, and the total they confirmed is not the total they
            * were charged.
            */
@@ -1410,14 +1410,14 @@ export default function CartPage() {
       if (!res.ok) {
         /*
          * The server is asking for proof of this number before it will
-         * attach the order to the account it belongs to. Not an error —
+         * attach the order to the account it belongs to. Not an error -
          * open the OTP step and let the retry carry the token.
          */
         if (res.status === 409 && data.code === "otp_required") {
           /*
            * A stale session: this page thought it was signed in as one number
            * and the server disagreed. Re-open the sheet for the number actually
-           * typed — the same path the submit button takes when nobody is signed
+           * typed - the same path the submit button takes when nobody is signed
            * in at all, so there is one way to prove a number here and one place
            * the retry comes from.
            */
@@ -1428,7 +1428,7 @@ export default function CartPage() {
 
         /*
          * The server wants a name for this order, which is the only thing
-         * that reveals the field. No message about why — whether the number
+         * that reveals the field. No message about why - whether the number
          * is new or just unlinked is not something this page can say before
          * the number is proved.
          */
@@ -1444,7 +1444,7 @@ export default function CartPage() {
          * rather than attaching the order to whichever it guessed.
          *
          * Unreachable while the two fields are hidden, since a signed-in
-         * customer's `form.phone` is their token's phone — kept as a plain
+         * customer's `form.phone` is their token's phone - kept as a plain
          * toast because a stale stored session can still outlive the
          * prefill, and an error the customer can read beats a silent no-op.
          */
@@ -1494,8 +1494,8 @@ export default function CartPage() {
        * meant a customer who ordered as a guest had no history to return to:
        * the only record of what they bought was one screen, reachable only
        * until they left it. Every order is now attached to a verified account,
-       * so the account's Orders tab carries the confirmation — and the
-       * WhatsApp button — above the history it joins.
+       * so the account's Orders tab carries the confirmation - and the
+       * WhatsApp button - above the history it joins.
        */
       writeStoredOrderSuccess(slug, {
         kind: "order",
@@ -1524,7 +1524,7 @@ export default function CartPage() {
 
         /*
          * The identity the order was actually placed with, not whatever the
-         * form still holds — after a soft login that is the verified account's
+         * form still holds - after a soft login that is the verified account's
          * number and name, not the empty field the customer never touched.
          */
         form: {
@@ -1546,7 +1546,7 @@ export default function CartPage() {
        *
        * A `window.open` issued once a client-side navigation has committed has
        * no user gesture behind it and is treated as a pop-up, which is the one
-       * part of this flow that cannot be recovered from — the WhatsApp message
+       * part of this flow that cannot be recovered from - the WhatsApp message
        * is what actually reaches the store. So the window goes out first,
        * while the click that created the order is still the gesture.
        */
@@ -1839,7 +1839,7 @@ export default function CartPage() {
                         </div>
 
                         {/*
-                          NAME — revealed only by the server.
+                          NAME - revealed only by the server.
 
                           Sent empty on the first submit. /api/checkout either
                           stamps the order from the account it finds or
@@ -2101,7 +2101,7 @@ export default function CartPage() {
                     <span>{inr(totalAfterMembership)}</span>
                   </div>
 
-                  {/* MEMBERSHIP (opt-in) — logged-in members with balance left */}
+                  {/* MEMBERSHIP (opt-in) - logged-in members with balance left */}
                   {customerAuth &&
                     myMembership &&
                     Number(myMembership.remaining || 0) > 0 && (

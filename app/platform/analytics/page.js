@@ -87,7 +87,7 @@ function formatLastActivity(value) {
 }
 
 function shortVisitorId(id) {
-  if (!id) return "—";
+  if (!id) return "-";
 
   return id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 }
@@ -690,7 +690,7 @@ export default function PlatformAnalyticsPage() {
             </div>
           </div>
 
-          {/* Top countries — where the traffic comes from */}
+          {/* Top countries - where the traffic comes from */}
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
               <h3 className="font-bold text-slate-900 mb-1">Top countries</h3>
@@ -782,7 +782,7 @@ export default function PlatformAnalyticsPage() {
                         <div className="text-[11px] text-slate-400">Device</div>
 
                         <div className="text-sm font-semibold text-slate-800">
-                          {selectedVisitor.deviceType || "—"}
+                          {selectedVisitor.deviceType || "-"}
                         </div>
                       </div>
 
@@ -792,7 +792,7 @@ export default function PlatformAnalyticsPage() {
                         </div>
 
                         <div className="text-sm font-semibold text-slate-800">
-                          {selectedVisitor.timezone || "—"}
+                          {selectedVisitor.timezone || "-"}
                         </div>
                       </div>
                     </div>
@@ -851,7 +851,7 @@ export default function PlatformAnalyticsPage() {
                                 </div>
 
                                 <div className="text-[10px] text-slate-400">
-                                  {view.country || "—"}
+                                  {view.country || "-"}
                                   {view.clientIp
                                     ? ` · ${maskIp(view.clientIp)}`
                                     : ""}
@@ -977,7 +977,7 @@ export default function PlatformAnalyticsPage() {
                                 </td>
 
                                 <td className="px-4 py-3 text-xs text-slate-500">
-                                  {visitor.deviceType || "—"}
+                                  {visitor.deviceType || "-"}
                                 </td>
 
                                 <td className="px-4 py-3 text-right text-slate-700">
@@ -1180,7 +1180,7 @@ export default function PlatformAnalyticsPage() {
 
                     <p className="mt-1 text-xs text-slate-400">
                       What {selectedTenant.name || "this tenant"} is doing in
-                      their dashboard — which features they explore and when
+                      their dashboard - which features they explore and when
                       they sign in.
                     </p>
                   </div>

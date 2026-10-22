@@ -8,7 +8,7 @@ import { getTenantPlanSlug } from "@/lib/wallet";
 import { tenantHasStorefrontPro } from "@/lib/subscription";
 import { getActiveFeatures } from "@/lib/features";
 
-/** GET /api/business/me — authenticated user + business profile. */
+/** GET /api/business/me - authenticated user + business profile. */
 export async function GET(request) {
   const { user, error } = await requireAuth(request);
 
@@ -50,7 +50,7 @@ export async function GET(request) {
      * Authoritative feature set for nav gating: resolved from the
      * tenant's feature activations (Features marketplace). planSlug is
      * kept only for legacy billing display. `storefrontPro` is the
-     * derived paid-base-plan entitlement (lib/subscription.js) — the
+     * derived paid-base-plan entitlement (lib/subscription.js) - the
      * single value every paid-vs-free client check reads.
      */
     const planSlug = await getTenantPlanSlug(loggedInUser.tenantId);

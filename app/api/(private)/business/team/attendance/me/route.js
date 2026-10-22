@@ -154,7 +154,7 @@ export async function POST(request) {
     let note = null;
 
     if (action === "checkin" && record.checkIn) {
-      /* Idempotent re-check-in — don't overwrite the first punch. */
+      /* Idempotent re-check-in - don't overwrite the first punch. */
       return json({
         success: true,
         already: true,

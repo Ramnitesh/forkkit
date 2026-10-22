@@ -20,7 +20,7 @@ import { getMenuSections } from "./account-sections";
 import { useStorefrontSession } from "./storefront-session-provider";
 
 /**
- * The profile menu — the parent navigation layer.
+ * The profile menu - the parent navigation layer.
  *
  * Opened by the top-right profile button and nothing else. It is a right-side
  * sheet on every screen; on a phone it grows to fill the viewport rather than
@@ -59,7 +59,7 @@ export default function StorefrontMoreSheet({
    * catalogue), so it belongs in the menu as a plain link rather than an
    * account section. Matches the header heart: retail/lifestyle only, decided
    * by the business type (industry) so boutique, florist and stationery shops
-   * — which each have their own template — still see it.
+   * - which each have their own template - still see it.
    */
   const isRetail = supportsWishlist(template, industry);
 
@@ -255,7 +255,7 @@ export default function StorefrontMoreSheet({
           )}
         </div>
 
-        {/* Sign out stays fixed at the bottom of the menu — nowhere else. */}
+        {/* Sign out stays fixed at the bottom of the menu - nowhere else. */}
         {customer && (
           <div className="shrink-0 border-t p-3">
             <button

@@ -7,7 +7,7 @@ import { formatInr } from "./ui";
 
 /**
  * One saved product, with the same stepper the cards use plus a quiet
- * remove. "Remove" only drops it from the wishlist — the cart line, if any,
+ * remove. "Remove" only drops it from the wishlist - the cart line, if any,
  * is untouched, so a shopper can trim their wishlist without accidentally
  * emptying the bag.
  */

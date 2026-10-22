@@ -9,7 +9,7 @@ import { getOrderEvents } from "@/lib/order-events";
  *
  * Full activity timeline for one order/booking: creation, status
  * changes, payments, reschedules, staff assignment and item/customer
- * edits — newest first.
+ * edits - newest first.
  */
 export async function GET(request, { params }) {
   const { user, error } = await requirePermission(request, "orders", "read");

@@ -239,7 +239,7 @@ Fresh, delicious & made to satisfy your cravings. ❤️
 👉 Order now:
 ${storefrontUrl}
 
-✨ Treat yourself today — you deserve it! 😍`;
+✨ Treat yourself today - you deserve it! 😍`;
 
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
   };

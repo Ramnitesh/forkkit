@@ -59,7 +59,7 @@ const ICONS = {
  *
  * Customer Wallet, Membership and Referral Rewards are dependent on the
  * customer feature set, so their setup lives here beside the activation that
- * unlocks them — the Manage panel on the feature card opens the matching panel
+ * unlocks them - the Manage panel on the feature card opens the matching panel
  * below the grid. Keys must match the catalog in lib/modules.js.
  */
 const CONFIGURABLE = {
@@ -81,11 +81,11 @@ const inr = (n) =>
   Number(n || 0) > 0 ? `₹${Number(n).toLocaleString("en-IN")}` : "Free";
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
 
   const parsed = new Date(value);
 
-  if (Number.isNaN(parsed.getTime())) return "—";
+  if (Number.isNaN(parsed.getTime())) return "-";
 
   return parsed.toLocaleDateString("en-IN", {
     day: "numeric",
@@ -128,7 +128,7 @@ export default function FeaturesPage() {
   const [upiQrCode, setUpiQrCode] = useState("");
 
   /*
-   * Coupon code for this payment — same platform codes the plan
+   * Coupon code for this payment - same platform codes the plan
    * checkout accepts. Optional: the panel works exactly as before when
    * it is left blank. The discount shown here is the server's price for
    * THIS cart (`validate-coupon` re-reads the catalog); submitting
@@ -142,7 +142,7 @@ export default function FeaturesPage() {
   /*
    * Plan data from the same subscription API the old standalone
    * /business/subscription page used. The Storefront Pro base plan is
-   * shown as the first card in the grid below — one page for the plan
+   * shown as the first card in the grid below - one page for the plan
    * and the add-on modules, so nothing else has to be found under a
    * separate menu entry.
    */
@@ -150,7 +150,7 @@ export default function FeaturesPage() {
   const [planList, setPlanList] = useState([]); // all plans (chooser)
   const [pendingPlanPayment, setPendingPlanPayment] = useState(null);
   const [showPlanChooser, setShowPlanChooser] = useState(false);
-  /* Storefront Pro — paid base plan as a feature, per-tenant server-side. */
+  /* Storefront Pro - paid base plan as a feature, per-tenant server-side. */
   const [isStorefrontPro, setIsStorefrontPro] = useState(false);
 
   const load = useCallback(async () => {
@@ -175,7 +175,7 @@ export default function FeaturesPage() {
 
       /*
        * The plan overview is auxiliary to the module catalog: if it fails,
-       * the page still works fine — the Storefront Pro card just falls back
+       * the page still works fine - the Storefront Pro card just falls back
        * to its neutral "no active plan" state.
        */
       if (overviewRes.ok) {
@@ -208,7 +208,7 @@ export default function FeaturesPage() {
   );
 
   /*
-   * Drop the config panel if its feature stopped being active — turned off,
+   * Drop the config panel if its feature stopped being active - turned off,
    * expired, or deactivated server-side. The render already refuses to show a
    * panel for an inactive feature; this keeps the button label ("Hide
    * settings") from going stale too.
@@ -221,7 +221,7 @@ export default function FeaturesPage() {
 
   /*
    * The total is computed from the prices the server sent, and the
-   * server recomputes it anyway before recording anything — this number
+   * server recomputes it anyway before recording anything - this number
    * is for the tenant to check, not the authority.
    */
   const total = selectedFeatures.reduce(
@@ -229,13 +229,13 @@ export default function FeaturesPage() {
     0,
   );
 
-  /* What the tenant owes after an applied coupon code. Display only —
+  /* What the tenant owes after an applied coupon code. Display only -
      the server recomputes the same figure from the catalog. */
   const payable = coupon ? Number(coupon.amount || 0) : total;
 
   /*
    * A code is priced against ONE bundle, so any change to the cart
-   * invalidates it — the tenant re-applies and sees the new figure
+   * invalidates it - the tenant re-applies and sees the new figure
    * rather than carrying a discount priced for the old selection.
    */
   useEffect(() => {
@@ -331,8 +331,8 @@ export default function FeaturesPage() {
    * getMissingPrerequisites). Two directions:
    *
    *   adding    a feature whose prerequisite is neither active nor in
-   *             the cart yet — refused with a message naming it;
-   *   removing  a prerequisite that something in the cart needs —
+   *             the cart yet - refused with a message naming it;
+   *   removing  a prerequisite that something in the cart needs -
    *             refused, so the cart can't be left self-contradictory.
    *
    * Both are UX only. lib/features.js is the real gate, on activation and
@@ -358,7 +358,7 @@ export default function FeaturesPage() {
         toast.error(
           `${byKey[key]?.label || key} needs ${
             FEATURES[required]?.label || required
-          } first — add it to continue.`,
+          } first - add it to continue.`,
         );
 
         return;
@@ -374,7 +374,7 @@ export default function FeaturesPage() {
         toast.error(
           `${FEATURES[dependent]?.label || dependent} needs ${
             FEATURES[key]?.label || key
-          } — remove it first.`,
+          } - remove it first.`,
         );
 
         return;
@@ -425,7 +425,7 @@ export default function FeaturesPage() {
 
      Requesting does not activate. The features switch on when the
      platform confirms the payment, so the success copy says "waiting"
-     rather than "done" — a tenant who reads "activated" here and then
+     rather than "done" - a tenant who reads "activated" here and then
      finds an empty sidebar has been told something untrue.
      ===================================================== */
 
@@ -466,7 +466,7 @@ export default function FeaturesPage() {
       if (!res.ok) throw new Error(payload.error || "Could not submit payment");
 
       toast.success(
-        `Payment submitted for ${selected.length} feature${selected.length === 1 ? "" : "s"} — waiting for confirmation`,
+        `Payment submitted for ${selected.length} feature${selected.length === 1 ? "" : "s"} - waiting for confirmation`,
       );
 
       setSelected([]);
@@ -530,10 +530,10 @@ export default function FeaturesPage() {
   const activeCount = features.filter((f) => f.state === "active").length;
 
   /*
-   * STOREFRONT PRO — the base plan, rendered as the first card in the grid.
+   * STOREFRONT PRO - the base plan, rendered as the first card in the grid.
    *
    * The server's overview returns the current active subscription row (or
-   * null when there is none — a lapsed tenant), every plan for the chooser,
+   * null when there is none - a lapsed tenant), every plan for the chooser,
    * any plan payment still awaiting confirmation, and the derived
    * `storefrontPro` entitlement that decides the card's free-vs-paid state
    * (it follows the EFFECTIVE plan, so a lapsed paid subscription already
@@ -543,7 +543,7 @@ export default function FeaturesPage() {
   const planIsFree = !isStorefrontPro;
 
   /*
-   * Storefront Pro is a PAID plan — the card must never show the free
+   * Storefront Pro is a PAID plan - the card must never show the free
    * plan's ₹0 / "lifetime" as if it were Storefront Pro's price. When
    * the tenant is on Starter (or lapsed) the card advertises the
    * entry-priced paid plan instead: "from ₹x,xxx / year".
@@ -557,16 +557,16 @@ export default function FeaturesPage() {
   const planIsActive = isStorefrontPro;
 
   /*
-   * On a zero-price plan the base plan is free too — and free is lifetime,
+   * On a zero-price plan the base plan is free too - and free is lifetime,
    * not a year: the card says "Lifetime free" instead of a ₹0 price with a
-   * "per year" caption and a "renews —" footer, exactly like the free
+   * "per year" caption and a "renews -" footer, exactly like the free
    * module cards below. A lapsed or never-subscribed tenant stays on the
    * paid pitch (`planIsActive` false), which is the upgrade path.
    */
   const planFree = planIsActive && planPrice <= 0;
 
   /*
-   * The card state follows the Storefront Pro entitlement — a real
+   * The card state follows the Storefront Pro entitlement - a real
    * feature row kept in step with the paid base plan, exactly like the
    * marketplace features below (a tenant can turn it off and pay to
    * reactivate; a lapsed plan reads as "Not active"). A payment still
@@ -579,7 +579,7 @@ export default function FeaturesPage() {
       : "off";
 
   /* Whether this tenant has had a paid plan before (the raw subscription
-   * row stays present after a lapse) — decides between "Reactivate" and
+   * row stays present after a lapse) - decides between "Reactivate" and
    * "Enable Storefront Pro" in the off state. */
   const previouslyPaid = Boolean(
     planData && String(planData.planSlug || "").toLowerCase() !== "free",
@@ -594,7 +594,7 @@ export default function FeaturesPage() {
           <h1 className="text-2xl font-bold">Features</h1>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Everything billing lives here on one page — your Storefront Pro
+          Everything billing lives here on one page - your Storefront Pro
           base plan is the first card below, and the add-on modules you pay
           for on top of it (Customer Login, Wallet, Membership, Inventory,
           Multi-Outlet and more) follow it. Modules activate as soon as we
@@ -629,7 +629,7 @@ export default function FeaturesPage() {
                   ? ""
                   : "s"}{" "}
                 submitted {formatDate(pendingRequest.submittedAt)}. Nothing is
-                lost — we just need to verify the transfer before switching
+                lost - we just need to verify the transfer before switching
                 things on.
               </p>
 
@@ -647,7 +647,7 @@ export default function FeaturesPage() {
                   Coupon{" "}
                   <span className="font-mono">{pendingRequest.couponCode}</span>
                   {Number(pendingRequest.discountAmount) > 0
-                    ? ` — ${inr(pendingRequest.discountAmount)} off`
+                    ? ` - ${inr(pendingRequest.discountAmount)} off`
                     : ""}
                 </p>
               )}
@@ -664,10 +664,10 @@ export default function FeaturesPage() {
         <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {/* =====================================================
-                STOREFRONT PRO — the base plan.
+                STOREFRONT PRO - the base plan.
 
                 The business's storefront plan, presented as the first
-                "feature" so the whole bill — base plan + add-on modules —
+                "feature" so the whole bill - base plan + add-on modules -
                 reads on one page. It matches the module cards in shape,
                 but its actions lead to the plan chooser (and from there
                 to the checkout page), never into the module cart below.
@@ -739,8 +739,8 @@ export default function FeaturesPage() {
 
               <p className="mt-1 flex-1 text-xs text-muted-foreground">
                 {planIsActive
-                  ? `Your base storefront plan — ${planData?.planName || "Starter"}. It covers what Indocia costs to run your store; the modules below extend it.`
-                  : "Your base storefront plan — what Indocia costs to run your store. Pick a plan below to switch it on."}
+                  ? `Your base storefront plan - ${planData?.planName || "Starter"}. It covers what Indocia costs to run your store; the modules below extend it.`
+                  : "Your base storefront plan - what Indocia costs to run your store. Pick a plan below to switch it on."}
               </p>
 
               {showPlanChooser ? (
@@ -780,7 +780,7 @@ export default function FeaturesPage() {
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">UTR</span>
                       <span className="max-w-[140px] truncate font-mono text-[10px]">
-                        {pendingPlanPayment.upiTransactionId || "—"}
+                        {pendingPlanPayment.upiTransactionId || "-"}
                       </span>
                     </div>
                   )}
@@ -872,16 +872,16 @@ export default function FeaturesPage() {
                 <div className="mt-3 flex items-center gap-2">
                   {planState === "pending" ? (
                     <span className="flex-1 text-[11px] text-amber-700">
-                      Payment submitted — nothing more to do
+                      Payment submitted - nothing more to do
                     </span>
                   ) : (
                     <>
                       <span className="flex-1 text-[11px] text-muted-foreground">
                         {planState === "active"
                           ? planFree
-                            ? "Lifetime free — nothing to renew"
-                            : `Active · renews ${formatDate(planData?.expiresAt) || "—"}`
-                          : "Enable Storefront Pro to lift the free limits — your data is kept."}
+                            ? "Lifetime free - nothing to renew"
+                            : `Active · renews ${formatDate(planData?.expiresAt) || "-"}`
+                          : "Enable Storefront Pro to lift the free limits - your data is kept."}
                       </span>
 
                       {planState === "active" && (
@@ -938,11 +938,11 @@ export default function FeaturesPage() {
               const isSelected = selected.includes(feature.key);
 
               /*
-               * A feature the platform prices at zero is free — and free is
+               * A feature the platform prices at zero is free - and free is
                * not a subscription: there is nothing to renew and no expiry to
                * count down. Wherever a paid card would say a year ("₹999 per
                * year", "Renew 1 year") or a number of days ("360 days left",
-               * "(360d)"), a free one says Lifetime free instead — even when an
+               * "(360d)"), a free one says Lifetime free instead - even when an
                * old activation row still carries a dated expiry.
                */
               const isFree = Number(feature.yearlyPrice || 0) <= 0;
@@ -1146,13 +1146,13 @@ export default function FeaturesPage() {
                     <div className="mt-3 flex items-center gap-2">
                       {isPending ? (
                         <span className="flex-1 text-[11px] text-amber-700">
-                          Payment submitted — nothing more to do
+                          Payment submitted - nothing more to do
                         </span>
                       ) : isActive ? (
                         <>
                           <span className="flex-1 text-[11px] text-muted-foreground">
                             {isFree
-                              ? "Lifetime free — nothing to renew"
+                              ? "Lifetime free - nothing to renew"
                               : left !== null && left >= 0
                                 ? `Active · ${left} day${left === 1 ? "" : "s"} left`
                                 : "Active"}
@@ -1180,7 +1180,7 @@ export default function FeaturesPage() {
                           <span className="flex-1 text-[11px] text-muted-foreground">
                             {feature.state === "expired" ||
                             feature.state === "deactivated"
-                              ? "Pay to bring it back — your data is intact"
+                              ? "Pay to bring it back - your data is intact"
                               : "Add to your next payment"}
                           </span>
 
@@ -1320,7 +1320,7 @@ export default function FeaturesPage() {
                 ))}
               </ul>
 
-              {/* Coupon code — optional, priced against this cart. */}
+              {/* Coupon code - optional, priced against this cart. */}
               <div className="mt-4">
                 <label
                   htmlFor="feature-coupon-code"
@@ -1362,7 +1362,7 @@ export default function FeaturesPage() {
 
                 {coupon && (
                   <p className="mt-2 text-sm font-medium text-green-600">
-                    {coupon.code} applied — {inr(coupon.discountAmount)} off.
+                    {coupon.code} applied - {inr(coupon.discountAmount)} off.
                     Pay {inr(coupon.amount)}.
                   </p>
                 )}
@@ -1456,7 +1456,7 @@ export default function FeaturesPage() {
               </div>
 
               <p className="mt-3 text-xs text-muted-foreground">
-                Your features switch on once we verify the transfer — usually
+                Your features switch on once we verify the transfer - usually
                 within a few hours. Renewing early stacks the new year on top,
                 so you never lose days.
               </p>

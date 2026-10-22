@@ -17,7 +17,7 @@ import { json } from "@/api/_lib/helpers";
  *
  * Visitor identity is an anonymous `indocia_vid` cookie minted here on
  * first sight. When the request carries a logged-in customer token, the
- * visit is also tied to that customerId — that is what lets the business
+ * visit is also tied to that customerId - that is what lets the business
  * see "named customer opened the store" on top of raw traffic.
  */
 
@@ -46,7 +46,7 @@ export async function POST(request) {
 
     if (!tenant) return json({ ok: true });
 
-    /* A suspended store is closed — nothing to track. */
+    /* A suspended store is closed - nothing to track. */
     const access = await getTenantAccess(tenant.id);
 
     if (access?.status === "suspended") return json({ ok: true });
@@ -77,7 +77,7 @@ export async function POST(request) {
         customerId = payload.customerId;
       }
     } catch {
-      /* ignore — anonymous visit */
+      /* ignore - anonymous visit */
     }
 
     await logVisit({

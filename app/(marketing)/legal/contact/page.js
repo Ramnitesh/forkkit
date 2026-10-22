@@ -3,10 +3,11 @@ import { ArrowLeft, Mail, MessageCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { pageMetadata } from "@/lib/seo";
+import { SUPPORT_EMAIL, supportEmailUrl, supportWhatsappUrl } from "@/lib/contact";
 
 export const metadata = pageMetadata({
   title: "Contact Indocia",
-  description: "Get in touch with the Indocia team — support, sales and partnership enquiries for your business website and WhatsApp ordering.",
+  description: "Get in touch with the Indocia team - support, sales and partnership enquiries for your business website and WhatsApp ordering.",
   path: "/legal/contact",
 });
 
@@ -67,7 +68,7 @@ export default function ContactPage() {
         <div className="grid gap-5 md:grid-cols-2">
           {/* Email */}
           <a
-            href="mailto:support@indocia.in"
+            href={supportEmailUrl("Indocia support request")}
             className="group rounded-3xl border border-white/10 bg-white/[0.04] p-8 transition hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
           >
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500/10">
@@ -81,14 +82,14 @@ export default function ContactPage() {
             </p>
 
             <div className="mt-5 flex items-center gap-2 font-semibold text-orange-400">
-              support@indocia.in
+              {SUPPORT_EMAIL}
               <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
             </div>
           </a>
 
           {/* WhatsApp */}
           <a
-            href="https://wa.me/918769886969"
+            href={supportWhatsappUrl("Hi Indocia, I need help.")}
             target="_blank"
             rel="noopener noreferrer"
             className="group rounded-3xl border border-white/10 bg-white/[0.04] p-8 transition hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
@@ -122,7 +123,7 @@ export default function ContactPage() {
             hear how Indocia can help.
           </p>
 
-          <a href="mailto:support@indocia.in">
+          <a href={supportEmailUrl("Indocia business enquiry")}>
             <Button
               size="lg"
               className="mt-7 bg-gradient-to-r from-orange-500 to-rose-500"
@@ -193,10 +194,10 @@ export default function ContactPage() {
               </p>
 
               <a
-                href="mailto:support@indocia.in"
+                href={supportEmailUrl("Indocia support request")}
                 className="mt-1 block font-medium text-orange-400 transition hover:text-orange-300"
               >
-                hello@hexatech.dev
+                {SUPPORT_EMAIL}
               </a>
             </div>
 

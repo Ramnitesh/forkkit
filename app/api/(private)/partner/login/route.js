@@ -4,7 +4,7 @@ import { signPartnerToken } from "@/api/_lib/partner-auth";
 import { getPartnerAccountByPhone, normalizePhone } from "@/lib/partners";
 
 /**
- * POST /api/partner/login — phone-OTP login for the partner portal.
+ * POST /api/partner/login - phone-OTP login for the partner portal.
  *
  * Same verification as the merchant dashboard, different destination:
  * a valid partner account gets a partner-scoped token and lands on

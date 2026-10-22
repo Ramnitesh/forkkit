@@ -28,7 +28,7 @@ const RANGES = [
 ];
 
 function fmt(value) {
-  if (!value) return "—";
+  if (!value) return "-";
 
   try {
     return new Date(value).toLocaleString("en-IN", {
@@ -38,7 +38,7 @@ function fmt(value) {
       minute: "2-digit",
     });
   } catch {
-    return "—";
+    return "-";
   }
 }
 
@@ -269,7 +269,7 @@ export default function BusinessActivityPage() {
                           {login.customerName || "Unnamed customer"}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {login.phone || "—"}
+                          {login.phone || "-"}
                         </p>
                       </div>
 

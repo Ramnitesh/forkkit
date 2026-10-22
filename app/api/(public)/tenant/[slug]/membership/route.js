@@ -12,7 +12,7 @@ import {
 } from "@/lib/membership";
 
 /**
- * GET /api/tenant/:slug/membership — active membership plans for the
+ * GET /api/tenant/:slug/membership - active membership plans for the
  * storefront, plus (for a logged-in customer) their current membership.
  *
  * `myMembership.sharedRun` is populated for a shared membership with the
@@ -133,9 +133,9 @@ export async function GET(request, { params }) {
 
           /*
            * Two different money figures, deliberately kept apart:
-           *   deducted — credit actually drawn from the prepaid
+           *   deducted - credit actually drawn from the prepaid
            *     allowance (discountReceived), i.e. what left the plan.
-           *   saved — the discount benefit granted on those bills
+           *   saved - the discount benefit granted on those bills
            *     (discountSaved). It can exceed the draw when the
            *     allowance ran short.
            * `used` mirrors `deducted` for existing callers.
@@ -174,7 +174,7 @@ export async function GET(request, { params }) {
             /*
              * Who else is in the run, and what everyone has redeemed.
              * Only ever populated for a shared membership, and it
-             * carries names only — no cohort member's phone number
+             * carries names only - no cohort member's phone number
              * crosses this public route.
              */
             sharedRun: membership.sharedRunId
@@ -197,7 +197,7 @@ export async function GET(request, { params }) {
 }
 
 /**
- * POST /api/tenant/:slug/membership — a logged-in customer joins a plan
+ * POST /api/tenant/:slug/membership - a logged-in customer joins a plan
  * (paid from their wallet) or tops up their shared-membership share.
  *
  * Body (join):           { planId }

@@ -13,7 +13,7 @@ import {
 const OUTLET_SLUG_RE = /^[a-z0-9-]{0,40}$/;
 
 /**
- * GET /api/business/outlets — list outlets for the tenant.
+ * GET /api/business/outlets - list outlets for the tenant.
  * Returns an empty, plan-flagged payload when the module is unavailable.
  */
 export async function GET(request) {
@@ -42,7 +42,7 @@ export async function GET(request) {
 }
 
 /**
- * POST /api/business/outlets — create an outlet.
+ * POST /api/business/outlets - create an outlet.
  *
  * Body: { name, slug?, address?, phone?, businessHours?, orderIndex? }
  * Plan limits: Business = 1 outlet, Growth = unlimited.

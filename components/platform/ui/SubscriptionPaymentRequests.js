@@ -68,7 +68,7 @@ export default function SubscriptionPaymentRequests({ requests = [], onView }) {
 
                   <td className="px-5 py-4">
                     <div className="font-medium text-slate-800">
-                      {request.planName || request.planSlug || "—"}
+                      {request.planName || request.planSlug || "-"}
                     </div>
 
                     {request.couponCode && (
@@ -102,7 +102,7 @@ export default function SubscriptionPaymentRequests({ requests = [], onView }) {
                       {request.upiTransactionId ||
                         request.transactionId ||
                         request.paymentReference ||
-                        "—"}
+                        "-"}
                     </div>
                   </td>
 
@@ -192,7 +192,7 @@ function Status({ status }) {
 ========================================================= */
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
 
   const date = new Date(value);
 

@@ -20,7 +20,7 @@ const RESOURCE_TYPES = [
 ];
 
 /**
- * PATCH /api/business/resources/:id — rename, retype, move zones,
+ * PATCH /api/business/resources/:id - rename, retype, move zones,
  * change capacity or toggle availability.
  */
 export async function PATCH(request, { params }) {
@@ -150,7 +150,7 @@ export async function PATCH(request, { params }) {
 }
 
 /**
- * DELETE /api/business/resources/:id — remove a resource. Existing
+ * DELETE /api/business/resources/:id - remove a resource. Existing
  * bookings keep working (resourceId is SET NULL on delete).
  */
 export async function DELETE(request, { params }) {

@@ -17,14 +17,14 @@ import {
  * Applies a coupon code on a customer's behalf.
  *
  * Why this exists: a coupon is usually claimed by the customer typing their
- * own code at signup. That misses everyone who never gets there — someone who
+ * own code at signup. That misses everyone who never gets there - someone who
  * orders by phone, someone whose friend told them the code in person, someone
  * who signed up before the feature was switched on. A staff member entering
  * the code on the customer record is the catch-all.
  *
  * It calls the same `bindCoupon` the customer's own signup does, so every
- * guard — program active, code resolves in this tenant, not self-coupon, not
- * the same phone number, one coupon per account — applies identically. A
+ * guard - program active, code resolves in this tenant, not self-coupon, not
+ * the same phone number, one coupon per account - applies identically. A
  * second implementation of those rules is a second set of rules to keep in
  * sync, and the guards are exactly what stops reward farming.
  *
@@ -83,7 +83,7 @@ export async function POST(request) {
       code,
       redeemerCustomerId: customerId,
       boundBy: BOUND_BY_STAFF,
-      /* The JWT claim is `userId`, not `id` — requireModule hands back the
+      /* The JWT claim is `userId`, not `id` - requireModule hands back the
          token payload. Passing `user.id` would silently record nothing. */
       boundByUserId: user.userId || null,
     });
@@ -92,7 +92,7 @@ export async function POST(request) {
       /* The guards return user-presentable messages ("This account already has
          a coupon", "You cannot use your own coupon code"). Surface them
          as 400 so the dialog can show the reason rather than a generic
-         failure — a tenant typing a code needs to know why it did not take. */
+         failure - a tenant typing a code needs to know why it did not take. */
       return err(bound.error || "Could not apply that code", 400);
     }
 

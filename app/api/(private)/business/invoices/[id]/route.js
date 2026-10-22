@@ -56,7 +56,7 @@ export async function GET(request, { params }) {
 
     return json({
       /*
-       * Items normalized on the way out — the invoice snapshot can hold a
+       * Items normalized on the way out - the invoice snapshot can hold a
        * pre-canonical booking line ({ name, price }, no qty/unitPrice),
        * and the share/print view renders straight from this payload. See
        * lib/order-items.js.

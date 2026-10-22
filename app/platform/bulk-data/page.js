@@ -768,7 +768,7 @@ export default function BulkDataPage() {
                   Business Name
                 </div>
                 <div className="mt-1 font-semibold text-slate-900">
-                  {selectedTenant.name || "—"}
+                  {selectedTenant.name || "-"}
                 </div>
               </div>
 
@@ -780,7 +780,7 @@ export default function BulkDataPage() {
                   {selectedTenant.template ||
                     selectedTenant.type ||
                     selectedTenant.businessType ||
-                    "—"}
+                    "-"}
                 </div>
               </div>
 
@@ -789,7 +789,7 @@ export default function BulkDataPage() {
                   Email
                 </div>
                 <div className="mt-1 font-semibold text-slate-900">
-                  {selectedTenant.email || "—"}
+                  {selectedTenant.email || "-"}
                 </div>
               </div>
 
@@ -992,13 +992,13 @@ export default function BulkDataPage() {
                           className="border-b border-slate-100"
                         >
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.name || "—"}
+                            {entry.name || "-"}
                           </td>
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.icon || "—"}
+                            {entry.icon || "-"}
                           </td>
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.order ?? "—"}
+                            {entry.order ?? "-"}
                           </td>
                           <td className="px-3 py-2 align-top">
                             <span
@@ -1070,23 +1070,23 @@ export default function BulkDataPage() {
                           className="border-b border-slate-100"
                         >
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.category || "—"}
+                            {entry.category || "-"}
                           </td>
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.name || "—"}
+                            {entry.name || "-"}
                           </td>
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.price ?? "—"}
+                            {entry.price ?? "-"}
                           </td>
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.discountPrice ?? "—"}
+                            {entry.discountPrice ?? "-"}
                           </td>
                           <td className="px-3 py-2 align-top text-slate-800">
-                            {entry.diet || "—"}
+                            {entry.diet || "-"}
                           </td>
                           <td className="px-3 py-2 align-top text-slate-800">
                             {entry.available === null
-                              ? "—"
+                              ? "-"
                               : String(entry.available)}
                           </td>
                           <td className="px-3 py-2 align-top">
@@ -1128,7 +1128,7 @@ export default function BulkDataPage() {
                         </div>
                         <div className="mt-1">
                           <span className="font-medium">Category:</span>{" "}
-                          {entry.category || "—"}
+                          {entry.category || "-"}
                         </div>
                         <div className="mt-1">
                           <span className="font-medium">Error:</span>{" "}

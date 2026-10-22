@@ -53,7 +53,7 @@ function check(name, ok, detail = "") {
     console.log(`✅ PASS  ${name}`);
   } else {
     failed += 1;
-    console.log(`❌ FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`❌ FAIL  ${name}${detail ? ` - ${detail}` : ""}`);
   }
 }
 

@@ -10,7 +10,7 @@ import { useCart } from "@/lib/cart-store";
  * The storefront home owns its `quickAdd` (it is passed down from
  * `app/t/[slug]/page.js`), but the standalone shop, product and wishlist
  * pages are their own routes and add directly. They share this so a cart line
- * always has the same shape — and always gets the right tenant, since the cart
+ * always has the same shape - and always gets the right tenant, since the cart
  * store is keyed by slug and a product page can be the first thing a visitor
  * opens.
  */

@@ -13,7 +13,7 @@
  * and receives the next value through `onChange`. Nothing is stored here
  * except the drill-down state (which group is open).
  *
- * Server-safe imports only — `lib/industries.js` and `lib/industry-setup.js`
+ * Server-safe imports only - `lib/industries.js` and `lib/industry-setup.js`
  * have no React or DB dependencies.
  */
 
@@ -59,7 +59,7 @@ export { carryOverIndustrySetup };
  * The industry picker.
  *
  * @param {object}   props
- * @param {object}   props.value  - `{ industry, setup }` — the current selection.
+ * @param {object}   props.value  - `{ industry, setup }` - the current selection.
  * @param {Function} props.onChange - called with the next `{ industry, setup }`.
  * @param {string}   [props.className]
  */
@@ -75,7 +75,7 @@ export default function IndustryPicker({
   /*
    * The picker is a two-level drill-down. `groupChoice` is `undefined` until
    * the visitor acts (then the open group is derived from the selected
-   * industry), an explicit group key once they pick one — with `null`
+   * industry), an explicit group key once they pick one - with `null`
    * meaning "back to the full industry list".
    */
   const [groupChoice, setGroupChoice] = useState(undefined);
@@ -114,8 +114,8 @@ export default function IndustryPicker({
 
   /*
    * The free-text business type behind the "Other" choice. Picking it works
-   * like picking any other industry — the industry is set first, then only
-   * the typed value updates — so an answer from a previously picked industry
+   * like picking any other industry - the industry is set first, then only
+   * the typed value updates - so an answer from a previously picked industry
    * can never leak in.
    */
   const setCustomBusinessType = (text) => {
@@ -140,7 +140,7 @@ export default function IndustryPicker({
               </h2>
 
               <p className="text-sm text-muted-foreground">
-                Pick the industry that fits you best — we&apos;ll then show
+                Pick the industry that fits you best - we&apos;ll then show
                 the business types inside it.
               </p>
             </div>
@@ -230,7 +230,7 @@ export default function IndustryPicker({
               />
 
               <p className="mt-2 text-xs text-muted-foreground">
-                Whatever you type becomes your business type — it does not have
+                Whatever you type becomes your business type - it does not have
                 to exist in our list.
               </p>
             </div>

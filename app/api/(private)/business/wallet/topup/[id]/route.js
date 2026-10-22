@@ -9,7 +9,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 
 /**
- * POST /api/business/wallet/topup/:id — approve or reject a customer
+ * POST /api/business/wallet/topup/:id - approve or reject a customer
  * wallet top-up request.
  *
  * Approve credits the wallet (ledger entry, reason "Top-up approved").

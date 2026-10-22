@@ -3,7 +3,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { publicJson } from "@/api/_lib/helpers";
 import { getDemoSlugs } from "@/lib/demo-fallbacks";
 
-/** GET /api/public/demo-tenants — demo storefronts for the landing page. */
+/** GET /api/public/demo-tenants - demo storefronts for the landing page. */
 export async function GET(request) {
   const db = getDb();
 

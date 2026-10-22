@@ -3,7 +3,7 @@ import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { registerPartner } from "@/lib/partners";
 
 /**
- * POST /api/partner/register — apply to join the partner program.
+ * POST /api/partner/register - apply to join the partner program.
  *
  * Phone-verified like every other account creation in this app: the
  * caller proves control of the number with a Supabase OTP access token,

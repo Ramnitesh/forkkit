@@ -84,7 +84,7 @@ function buildAnalytics(orders) {
   return { days, top };
 }
 
-/** GET /api/business/dashboard — stats, recent orders and 7-day analytics. */
+/** GET /api/business/dashboard - stats, recent orders and 7-day analytics. */
 export async function GET(request) {
   const { user, error } = await requireAuth(request);
 
@@ -201,7 +201,7 @@ export async function GET(request) {
       ),
       /*
        * Inventory alerts (Growth plan module). Counted for every
-       * tenant — the payload is only surfaced when the module is on.
+       * tenant - the payload is only surfaced when the module is on.
        */
       db.query(
         `

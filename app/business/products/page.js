@@ -595,7 +595,7 @@ function ProductsInner() {
      * Variants/addons are defined by the category. Rebuild them from the
      * category's current definitions, carrying over the product's own
      * price deltas/prices by label/name. New options appear, deleted
-     * options drop away — historical orders keep their own snapshot.
+     * options drop away - historical orders keep their own snapshot.
      */
     return {
       variants: syncVariantsFromCategory(

@@ -237,7 +237,7 @@ function CategorySection({
                   )}
                 </div>
 
-                {/* ACTION — ALWAYS RIGHT */}
+                {/* ACTION - ALWAYS RIGHT */}
                 <div
                   className={[
                     "shrink-0",

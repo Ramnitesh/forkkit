@@ -7,7 +7,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { platformApi } from "./platformApi";
 
 /**
- * Per-tenant feature overrides — the admin-side twin of the tenant's
+ * Per-tenant feature overrides - the admin-side twin of the tenant's
  * own Features page.
  *
  * A grant is how a payment becomes access, so it carries proof. The
@@ -171,7 +171,7 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
 
       <p className="text-sm text-slate-500 mb-4">
         Switch a feature on for this store directly. Normally the business
-        pays and you approve the request — use this when you have already
+        pays and you approve the request - use this when you have already
         collected the money yourself, and record the reference and amount.
       </p>
 
@@ -229,7 +229,7 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
                       "Included with every business"
                     ) : isStorefrontPro ? (
                       <>
-                        The paid base plan (Business / Growth) — normally
+                        The paid base plan (Business / Growth) - normally
                         set via subscription payment approval; use Grant /
                         Revoke here for comps and adjustments.{" "}
                         <span className="whitespace-nowrap">
@@ -357,7 +357,7 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
                       onChange={(e) => setIsComp(e.target.checked)}
                       className="h-3.5 w-3.5 rounded border-slate-300"
                     />
-                    No payment collected (comp) — records ₹0 and requires a
+                    No payment collected (comp) - records ₹0 and requires a
                     note
                   </label>
 

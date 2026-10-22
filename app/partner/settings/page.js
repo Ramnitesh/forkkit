@@ -62,18 +62,18 @@ export default function PartnerSettingsPage() {
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <div className="text-xs uppercase tracking-wide text-slate-500">Name</div>
-            <div className="mt-1 font-medium text-slate-900">{account?.name || "—"}</div>
+            <div className="mt-1 font-medium text-slate-900">{account?.name || "-"}</div>
           </div>
 
           <div>
             <div className="text-xs uppercase tracking-wide text-slate-500">Phone</div>
-            <div className="mt-1 font-medium text-slate-900">{account?.phone || "—"}</div>
+            <div className="mt-1 font-medium text-slate-900">{account?.phone || "-"}</div>
           </div>
 
           <div>
             <div className="text-xs uppercase tracking-wide text-slate-500">Referral code</div>
             <div className="mt-1 font-mono font-medium text-emerald-700">
-              {account?.referralCode || "—"}
+              {account?.referralCode || "-"}
             </div>
           </div>
         </div>

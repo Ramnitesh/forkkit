@@ -59,9 +59,9 @@ const STATUS_FILTERS = [
 ];
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
   const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "—";
+  if (Number.isNaN(parsed.getTime())) return "-";
   return parsed.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -71,7 +71,7 @@ function formatDate(value) {
 
 function maskPhone(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
-  if (digits.length < 4) return phone || "—";
+  if (digits.length < 4) return phone || "-";
   return `•••••• ${digits.slice(-4)}`;
 }
 
@@ -86,7 +86,7 @@ function maskPhone(phone) {
  * Rewards are paid as wallet credits on both sides once the redeemer
  * customer's qualifying order or booking is completed. Amounts are snapshotted
  * onto each coupon when it is created, so editing the amounts below only
- * affects coupons made from now on — it never rewrites what someone has
+ * affects coupons made from now on - it never rewrites what someone has
  * already earned.
  *
  * `embedded` drops the page-level heading, since the feature card above
@@ -102,7 +102,7 @@ export default function CouponPanel({ embedded = false }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
 
-  /* Draft form — held separately from `program` so a half-typed edit never
+  /* Draft form - held separately from `program` so a half-typed edit never
      makes the on-screen settings lie about what is saved. */
   const [form, setForm] = useState({
     isActive: true,
@@ -368,7 +368,7 @@ export default function CouponPanel({ embedded = false }) {
 
               {dirty && (
                 <p className="text-xs text-muted-foreground">
-                  Applies to new coupons only — existing coupons keep the
+                  Applies to new coupons only - existing coupons keep the
                   amounts they were created with.
                 </p>
               )}
@@ -479,9 +479,9 @@ export default function CouponPanel({ embedded = false }) {
                       </div>
 
                       <div className="mt-2 space-y-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[9px]">
-                        <div className="flex justify-between gap-2"><span className="text-slate-400">Shared by:</span><span className="truncate font-semibold text-slate-700">{coupon.sharerName || "—"} <span className="font-normal text-slate-400">({maskPhone(coupon.sharerPhone)})</span></span></div>
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Shared by:</span><span className="truncate font-semibold text-slate-700">{coupon.sharerName || "-"} <span className="font-normal text-slate-400">({maskPhone(coupon.sharerPhone)})</span></span></div>
                         <div className="flex justify-between gap-2"><span className="text-slate-400">Qualifying status:</span><span className="font-medium text-slate-700">{coupon.qualifyingOrderId ? "Qualified" : coupon.status === "expired" ? "Expired" : "Not yet"}</span></div>
-                        <div className="flex justify-between gap-2"><span className="text-slate-400">Bonus expires:</span><span className="font-medium text-slate-700">{coupon.expiresAt ? formatDate(coupon.expiresAt) : "—"}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-slate-400">Bonus expires:</span><span className="font-medium text-slate-700">{coupon.expiresAt ? formatDate(coupon.expiresAt) : "-"}</span></div>
                       </div>
 
                       <div className="mt-2 border-t border-slate-100 pt-2 text-[9px]">
@@ -522,7 +522,7 @@ export default function CouponPanel({ embedded = false }) {
 
                           <td className="px-3 py-2.5">
                             <p className="font-medium">
-                              {coupon.sharerName || "—"}
+                              {coupon.sharerName || "-"}
                             </p>
 
                             <p className="text-xs text-muted-foreground">
@@ -574,7 +574,7 @@ export default function CouponPanel({ embedded = false }) {
                              * The two sides settle at different moments, so
                              * they get separate lines rather than one "Paid"
                              * derived from `status`. The redeemer customer's
-                             * bonus is credited the moment the code binds —
+                             * bonus is credited the moment the code binds -
                              * `status` is still "pending" then, so anything
                              * reading the coupon state off `status` alone
                              * reports money that has already moved as unpaid.

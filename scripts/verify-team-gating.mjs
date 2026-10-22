@@ -7,8 +7,8 @@
  * called `requireModule` at all. A tenant that had switched the feature
  * off still saw the menu and every route still answered 200.
  *
- * The rule now: the whole area — nav item, all 12 private handlers and
- * the public staff roster — is gated on the single `teams` feature.
+ * The rule now: the whole area - nav item, all 12 private handlers and
+ * the public staff roster - is gated on the single `teams` feature.
  * Role checks are unchanged; this only adds the entitlement gate.
  *
  * Self-restoring. It reads existing tenants (one holder, one non-holder)
@@ -44,7 +44,7 @@ function check(name, ok, detail = "") {
   if (ok) pass++;
   else fail++;
 
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` - ${detail}` : ""}`);
 }
 
 async function api(token, path, init = {}) {
@@ -282,7 +282,7 @@ async function main() {
     );
 
     /* =========================================================
-       3. Public roster — empty, not a 403. It is unauthenticated
+       3. Public roster - empty, not a 403. It is unauthenticated
           and feeds a storefront picker; an error there would break
           the page instead of hiding an option.
        ========================================================= */
@@ -338,7 +338,7 @@ async function main() {
 
     /* A temp staff user on the holder, so the role assertions run
        regardless of which tenants happen to employ staff today. The
-       feature gate must not have replaced the owner-only check — that
+       feature gate must not have replaced the owner-only check - that
        is the failure mode this section exists to catch. */
     await pool.query(
       `INSERT INTO users (id, "tenantId", name, role, phone, permissions, "isActive", "createdAt")
@@ -403,7 +403,7 @@ async function main() {
     );
 
     /* A staff member on a NON-holder is refused the same clock-in the
-       holder grants them — the feature gate, not the role, is the
+       holder grants them - the feature gate, not the role, is the
        difference. This is Sunrise Café's Priya case, in miniature. */
     await pool.query(
       `UPDATE users SET "tenantId" = $1 WHERE id = $2`,

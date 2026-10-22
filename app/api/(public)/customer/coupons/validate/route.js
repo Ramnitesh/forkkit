@@ -10,14 +10,14 @@ import { json, err } from "@/api/_lib/helpers";
  *
  * Checks a coupon code while the customer is still typing it, so a
  * mistyped or forwarded-broken code is caught on the spot instead of
- * failing silently at OTP verification — by which point they have already
+ * failing silently at OTP verification - by which point they have already
  * typed their phone number and waited for an SMS.
  *
  * Public on purpose: this runs before the customer has an account, and the
  * code is a public identifier rather than a secret. It is safe to expose
  * because the code space is 6 characters from a 31-glyph alphabet (~887M
  * combinations, not brute-forceable), and the response carries only a first
- * name. It never confirms a code belongs to a *different* store — the lookup
+ * name. It never confirms a code belongs to a *different* store - the lookup
  * is tenant-scoped by slug.
  *
  * Returns { valid: true, invitedBy } or { valid: false, error }.
@@ -47,7 +47,7 @@ export async function POST(request) {
 
     return json({
       valid: true,
-      /* First name only — enough to confirm "your friend invited you"
+      /* First name only - enough to confirm "your friend invited you"
          without leaking the sharer's full name or phone. */
       invitedBy: resolved.sharer.firstName || "a friend",
     });

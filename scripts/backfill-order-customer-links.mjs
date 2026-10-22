@@ -18,9 +18,9 @@
  *
  * So an order with no customerId is only reachable if the snapshot is
  * byte-identical to the phone on the login token. Three separate write paths
- * disagreed on the format — the storefront sent the raw typed string, the
+ * disagreed on the format - the storefront sent the raw typed string, the
  * business dashboard only trimmed it, and ensureCustomerRecord stripped
- * non-digits — so "+91 87698 86969" and "8769886969" became two different
+ * non-digits - so "+91 87698 86969" and "8769886969" became two different
  * identities and the order belonged to neither from the owner's side.
  *
  * In this database that left 78 of 97 orders with a NULL customerId.
@@ -40,12 +40,12 @@
  * An order that already has a customerId which disagrees with its own phone
  * snapshot is REPORTED and left alone. That is a legitimate state: an
  * operator can pick a customer from the directory and record a different
- * contact number for that one delivery (see the "Ramjeet" rows — linked to
+ * contact number for that one delivery (see the "Ramjeet" rows - linked to
  * 8888888881, snapshot 9650172140). Re-pointing those would move an order
  * between two real people on the strength of a guess. Review them by hand.
  *
  * The same reasoning applies to an order whose phone matches no customer at
- * all — that is a genuine guest order and needs no link.
+ * all - that is a genuine guest order and needs no link.
  *
  * IDEMPOTENT
  * ----------
@@ -104,7 +104,7 @@ if (!tenants.length) {
 }
 
 console.log(
-  `${APPLY ? "APPLYING" : "DRY RUN"} — ${tenants.length} tenant(s)${
+  `${APPLY ? "APPLYING" : "DRY RUN"} - ${tenants.length} tenant(s)${
     TENANT_SLUG ? ` (${TENANT_SLUG})` : ""
   }\n`,
 );
@@ -115,7 +115,7 @@ console.log(
  *
  * Customers are matched through this same function in JS rather than in SQL
  * so the script and the application can never disagree about what a phone
- * number is — a divergence here would silently create links the running app
+ * number is - a divergence here would silently create links the running app
  * cannot reproduce.
  */
 const digits = (value) => String(value ?? "").replace(/\D/g, "");
@@ -206,7 +206,7 @@ for (const tenant of tenants) {
     const match = byPhone.get(orderPhone);
 
     if (!match) {
-      /* A genuine guest order — no account existed for this number. */
+      /* A genuine guest order - no account existed for this number. */
       guests.push({
         tenant: tenant.slug,
         orderId: order.id,
@@ -255,7 +255,7 @@ console.log(`  orders with no usable phone  ${untouchedPhone}`);
 if (conflicts.length) {
   console.log(
     `  customerId vs phone mismatch  ${conflicts.length}` +
-      `\n    (linked to a different customer than the snapshot names — ` +
+      `\n    (linked to a different customer than the snapshot names - ` +
       `usually an operator picking a customer from the directory and ` +
       `recording a different contact number)`,
   );
@@ -276,7 +276,7 @@ if (conflicts.length) {
 if (guests.length) {
   console.log(
     `  genuine guest orders           ${guests.length}` +
-      `\n    (phone matches no customer at that store — nothing to link)`,
+      `\n    (phone matches no customer at that store - nothing to link)`,
   );
 }
 

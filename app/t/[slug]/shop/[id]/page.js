@@ -25,7 +25,7 @@ import { useStorefrontCart } from "@/components/slug/templates/industry/shared/c
  * One product, on its own page, with related products underneath.
  *
  * The storefront home opens a bottom sheet for a quick look, but a shared
- * product link — the kind a shopper copies out of the address bar — deserves
+ * product link - the kind a shopper copies out of the address bar - deserves
  * a real page. It reads the same public product endpoint the sheet uses and
  * pulls a handful of siblings from the paginated catalogue for "You may also
  * like".

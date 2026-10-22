@@ -1,5 +1,5 @@
 /**
- * Live check of the CUSTOMER-facing side of the coupon feature — the part a
+ * Live check of the CUSTOMER-facing side of the coupon feature - the part a
  * customer actually touches.
  *
  * The gap this guards: a coupon code existed but there was nowhere to type
@@ -25,7 +25,7 @@ function check(name, ok, detail = "") {
     console.log(`✅ PASS  ${name}`);
   } else {
     failed += 1;
-    console.log(`❌ FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`❌ FAIL  ${name}${detail ? ` - ${detail}` : ""}`);
   }
 }
 
@@ -40,7 +40,7 @@ const { signToken } = await import("../lib/auth.js");
  * load it. lib/auth.js does import cleanly, and signCustomerToken is a thin
  * wrapper over its signToken. The claim list is duplicated rather than shared.
  * If it ever drifts, the token stops verifying and every authenticated check
- * below fails with a 401 — loudly, not silently.
+ * below fails with a 401 - loudly, not silently.
  */
 function customerToken(customer, tenant) {
   return signToken({
@@ -129,12 +129,12 @@ try {
     `SELECT id, slug FROM tenants ORDER BY id LIMIT 1`,
   );
 
-  if (!tenantRows[0]) throw new Error("No tenants found — run the seed first");
+  if (!tenantRows[0]) throw new Error("No tenants found - run the seed first");
 
   tenantId = tenantRows[0].id;
   tenantSlug = tenantRows[0].slug;
 
-  /* One customer holds the code — customers_coupon_code_idx is unique per
+  /* One customer holds the code - customers_coupon_code_idx is unique per
      (tenantId, couponCode), which is the guard that stops two customers
      answering to the same code. */
   await createCustomer("9990001001", "Riya Kapoor");
@@ -312,7 +312,7 @@ try {
   check(
     "capture no longer parses the pathname for a slug",
     !/location\.pathname/.test(captureSrc),
-    "still reads window.location.pathname — dead on a tenant subdomain",
+    "still reads window.location.pathname - dead on a tenant subdomain",
   );
 
   check(
@@ -350,7 +350,7 @@ try {
   );
 
   /* A code typed by hand has to reach the verify request, not only live in
-     the box — the OTP step is a separate render and reads storage. */
+     the box - the OTP step is a separate render and reads storage. */
   check(
     "a hand-typed code is persisted for the OTP step",
     /commitCouponInput/.test(accountSrc) &&
@@ -362,8 +362,8 @@ try {
     /setCouponInput\(captured\)/.test(accountSrc),
   );
 
-  /* The share message used to be written twice — once in the client, once
-     behind the endpoint — and the two drifted. The client must now ask the
+  /* The share message used to be written twice - once in the client, once
+     behind the endpoint - and the two drifted. The client must now ask the
      endpoint rather than assemble its own sentence. */
   const accountCode = stripComments(accountSrc);
 
@@ -381,7 +381,7 @@ try {
   );
 } catch (error) {
   failed += 1;
-  console.log(`❌ FAIL  harness error — ${error?.message}`);
+  console.log(`❌ FAIL  harness error - ${error?.message}`);
   console.error(error);
 } finally {
   try {

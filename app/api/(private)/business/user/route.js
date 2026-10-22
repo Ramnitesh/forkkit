@@ -3,7 +3,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
 
-/** PUT /api/business/user — update the authenticated user's profile. */
+/** PUT /api/business/user - update the authenticated user's profile. */
 export async function PUT(request) {
   const db = getDb();
 

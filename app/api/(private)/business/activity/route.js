@@ -5,7 +5,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 
 /**
- * GET /api/business/activity — the Activity page.
+ * GET /api/business/activity - the Activity page.
  *
  * Customers module. Returns login history, failed login attempts and
  * storefront traffic for the tenant within `?days=` (7 / 30 / 90).

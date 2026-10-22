@@ -26,7 +26,7 @@ import {
 } from "@/lib/business-capabilities";
 import { isCodEnabled } from "@/lib/payment-settings";
 
-/** POST /api/checkout — customer order that notifies the business via WhatsApp. */
+/** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
   const db = getDb();
 
@@ -55,7 +55,7 @@ export async function POST(request) {
    * it: when this is set, it is the only thing that decides which account
    * the order and its wallet/points movement belong to.
    *
-   * Also limits wallet/points to logged-in accounts — every order still gets
+   * Also limits wallet/points to logged-in accounts - every order still gets
    * linked to a customer record below (guests included).
    */
   const authHeader = request.headers.get("authorization") || "";
@@ -91,8 +91,8 @@ export async function POST(request) {
    * One canonical phone for the whole order.
    *
    * This value is what gets snapshotted into `orders.customer->>'phone'`,
-   * what `ensureCustomerRecord` resolves an account from, and — after the
-   * OTP gate below — the only number the order can be attached to. Storing
+   * what `ensureCustomerRecord` resolves an account from, and - after the
+   * OTP gate below - the only number the order can be attached to. Storing
    * the raw string the customer typed here while the lookup normalized it
    * was enough on its own to strand orders in history nobody could load, so
    * the snapshot and the lookup are now the same value by construction.
@@ -232,7 +232,7 @@ export async function POST(request) {
   ========================================================= */
 
   /*
-   * OTP GATE — required when this number already belongs to an account.
+   * OTP GATE - required when this number already belongs to an account.
    *
    * Order history is keyed to a phone number, so an order placed with an
    * unverified number can only ever be claimed by whoever later logs in
@@ -274,7 +274,7 @@ export async function POST(request) {
    * the token's account, but stamped with a number the owner of that account
    * has never heard of.
    *
-   * This is not hypothetical — a signed-in customer who edits the prefilled
+   * This is not hypothetical - a signed-in customer who edits the prefilled
    * phone field produces exactly that order, and neither account can then
    * make sense of it. So it is refused with an actionable message instead,
    * and the storefront offers to put their own number back.
@@ -292,7 +292,7 @@ export async function POST(request) {
    *
    * The forms ask for it only when the number is new, so a repeat customer
    * submits no name at all. Take it from the account instead of failing the
-   * order — and never let an unverified caller's typed name stand in for the
+   * order - and never let an unverified caller's typed name stand in for the
    * account's, so nobody can relabel a known customer's orders by typing a
    * different name at checkout.
    */
@@ -407,7 +407,7 @@ export async function POST(request) {
        * A redeemer customer's signup bonus is spent on their order without
        * them touching a toggle. It is already in the wallet (credited at bind
        * time), so without this it just sits there and the whole point of
-       * paying a redeemer customer immediately is lost — they would have to
+       * paying a redeemer customer immediately is lost - they would have to
        * find and tick a control they have no reason to know about.
        *
        * Only the bonus amount is applied, never the balance. A wallet mixes
@@ -415,8 +415,8 @@ export async function POST(request) {
        * silently is not what "use the coupon bonus" means.
        *
        * Clamped to the balance the customer actually has. The held bonus and
-       * the balance can legitimately disagree — an admin adjustment can take
-       * a wallet negative while `redeemerCreditedAt` is still set — and
+       * the balance can legitimately disagree - an admin adjustment can take
+       * a wallet negative while `redeemerCreditedAt` is still set - and
        * unlike a customer ticking a toggle with a stale figure, a failed debit
        * here must not block the order. Clamping up front means the auto path
        * can never be the thing that 400s the checkout.
@@ -456,8 +456,8 @@ export async function POST(request) {
         }
 
         /*
-         * Wallet covers part of what remains. Whichever is larger — what the
-         * customer asked for, or the bonus that applies itself — is what gets
+         * Wallet covers part of what remains. Whichever is larger - what the
+         * customer asked for, or the bonus that applies itself - is what gets
          * spent, and either way it cannot exceed what is due.
          */
         const dueAfterPoints = Math.max(0, total - pointsDiscount);
@@ -529,7 +529,7 @@ export async function POST(request) {
    * Retail stock check. Only products the business tracks (`stockQty` not
    * null) are enforced; food and services have no count. Reject the whole
    * order up front so nothing is written when something in the cart has
-   * sold out — the customer sees exactly which line is the problem.
+   * sold out - the customer sees exactly which line is the problem.
    */
   const requestedByProduct = new Map();
 
@@ -681,7 +681,7 @@ export async function POST(request) {
   }
 
   /*
-   * Membership usage is NOT recorded here — the discounted amount is
+   * Membership usage is NOT recorded here - the discounted amount is
    * consumed from the member's balance only when the order is marked
    * completed (see business/orders/[id] PATCH), then shown in the
    * payment details ("Paid via membership amount").

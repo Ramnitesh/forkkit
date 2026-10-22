@@ -214,7 +214,7 @@ export default function PartnerEarningsPage() {
                   >
                     <div className="min-w-0">
                       <div className="truncate font-medium text-slate-900">
-                        {commission.tenantName || "—"}
+                        {commission.tenantName || "-"}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-400">
                         {new Date(commission.createdAt).toLocaleDateString("en-IN")} ·{" "}
@@ -280,7 +280,7 @@ export default function PartnerEarningsPage() {
                       </td>
 
                       <td className="px-4 py-3 text-slate-700">
-                        {commission.tenantName || "—"}
+                        {commission.tenantName || "-"}
                       </td>
 
                       <td className="px-4 py-3 text-slate-600">{commission.typeLabel}</td>

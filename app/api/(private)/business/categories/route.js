@@ -69,7 +69,7 @@ export async function POST(request) {
   /*
    * Plan limit (server-authoritative): the free plan allows a fixed set
    * of categories. The business page blocks this client-side too and
-   * deep-links to the Features page on CATEGORY_LIMIT_REACHED — this is
+   * deep-links to the Features page on CATEGORY_LIMIT_REACHED - this is
    * the same boundary enforced here so API calls can't punch through it.
    */
   const { rows: countRows } = await db.query(

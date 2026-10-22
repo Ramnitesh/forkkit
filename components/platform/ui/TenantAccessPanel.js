@@ -128,7 +128,7 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={2}
-            placeholder="e.g. Payment overdue — contact support to restore"
+            placeholder="e.g. Payment overdue - contact support to restore"
             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-400 resize-none"
           />
 
@@ -167,7 +167,7 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
         message={
           <>
             <span className="font-semibold text-red-600">{tenant?.name}</span>{" "}
-            will immediately lose access everywhere — the owner and
+            will immediately lose access everywhere - the owner and
             staff cannot sign in, the dashboard is closed, and the
             public storefront, checkout and bookings all return an
             error.

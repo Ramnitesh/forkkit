@@ -4,7 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { deleteImage } from "@/api/_lib/media";
 
-/** DELETE /api/business/delete-image — delete one or more Cloudinary images. */
+/** DELETE /api/business/delete-image - delete one or more Cloudinary images. */
 export async function DELETE(request) {
   const db = getDb();
 

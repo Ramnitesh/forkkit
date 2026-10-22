@@ -74,7 +74,7 @@ async function getAuthenticatedUser(request) {
    REQUIRE BUSINESS USER
 
    Plan reads (overview/current/plans/features) are needed by every
-   dashboard role — staff pages read the tenant's plan to decide
+   dashboard role - staff pages read the tenant's plan to decide
    limits/banners, and rejecting them made staff pages fall back to
    "free plan" UI. Sensitive reads (payment history, pending payment
    requests, coupon validation) and all billing mutations stay
@@ -328,7 +328,7 @@ async function getPlan(planId) {
 
 async function activatePlan(tenantId, plan) {
   /*
-   * Idempotency: already on this exact plan — return it rather than
+   * Idempotency: already on this exact plan - return it rather than
    * churning subscription rows.
    */
   const current = await getTenantSubscription(tenantId);
@@ -372,7 +372,7 @@ export async function GET(request) {
 
     /*
      * Payment requests / history / coupon validation are billing
-     * matters — owner (or platform super_admin) only.
+     * matters - owner (or platform super_admin) only.
      */
     if (
       [
@@ -473,7 +473,7 @@ export async function GET(request) {
       );
 
       /*
-       * Storefront Pro — the tenant's paid-base-plan entitlement,
+       * Storefront Pro - the tenant's paid-base-plan entitlement,
        * derived from the effective subscription (a lapsed paid plan
        * downgrades to free). Every paid-vs-free client check reads
        * this one value.
@@ -492,7 +492,7 @@ export async function GET(request) {
     /*
      * Two callers: the plan checkout prices one plan, and the Features
      * page prices the bundle sitting in the feature cart. Either way the
-     * amount is recomputed here from the server's own catalog — the
+     * amount is recomputed here from the server's own catalog - the
      * client only says WHAT is being bought, never what it costs.
      */
     if (action === "validate-coupon") {
@@ -573,8 +573,8 @@ export async function POST(request) {
     await ensureSchema();
 
     /*
-     * All mutations — plan activation, feature payment requests,
-     * feature deactivation, payment submission — remain owner-only
+     * All mutations - plan activation, feature payment requests,
+     * feature deactivation, payment submission - remain owner-only
      * (super_admin included, matching the rest of the dashboard's
      * owner checks). Submitting a feature payment spends real money, so
      * it belongs with the other billing actions.
@@ -625,7 +625,7 @@ export async function POST(request) {
       /*
        * The coupon code is optional. When present it is re-priced
        * server-side inside createFeatureRequest against the catalog
-       * total — a stale or forged client discount cannot survive it.
+       * total - a stale or forged client discount cannot survive it.
        */
       const result = await createFeatureRequest({
         tenantId,

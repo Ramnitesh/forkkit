@@ -234,7 +234,7 @@ export default function TenantActivityFeed({ tenantId, compact = false }) {
       {/* Timeline */}
       {entries.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-400">
-          Nothing recorded yet — once this tenant signs in and explores
+          Nothing recorded yet - once this tenant signs in and explores
           the dashboard, their activity shows up here.
         </div>
       ) : (

@@ -3,8 +3,8 @@ import { requirePartner } from "@/api/_lib/partner-auth";
 import { createTeamMember, getVisibleTeam } from "@/lib/partners";
 
 /**
- * GET  /api/partner/team  — everyone the caller may see.
- * POST /api/partner/team  — recruit a manager (by a partner) or an
+ * GET  /api/partner/team  - everyone the caller may see.
+ * POST /api/partner/team  - recruit a manager (by a partner) or an
  *                           agent (by a partner or a manager).
  */
 export async function GET(request) {

@@ -3,7 +3,7 @@ import { requirePartner } from "@/api/_lib/partner-auth";
 import { updatePartnerPayoutDetails } from "@/lib/partners";
 
 /**
- * PUT /api/partner/settings — update the caller's payout details.
+ * PUT /api/partner/settings - update the caller's payout details.
  *
  * A partner/manager/agent maintains their own payment destination; the
  * platform never edits it on their behalf without an audit entry.

@@ -6,7 +6,7 @@
  * exactly. The live payout path (including the double-credit guard) is covered
  * by scripts/verify-coupons.mjs.
  *
- * Imports lib/coupon-rules.js rather than lib/coupons.js on purpose — the
+ * Imports lib/coupon-rules.js rather than lib/coupons.js on purpose - the
  * rules module has no imports at all, so it loads under plain node, whereas
  * lib/coupons.js reaches the database through extensionless specifiers that
  * only webpack resolves.
@@ -39,7 +39,7 @@ function check(name, ok, detail = "") {
     console.log(`✅ PASS  ${name}`);
   } else {
     failed += 1;
-    console.log(`❌ FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`❌ FAIL  ${name}${detail ? ` - ${detail}` : ""}`);
   }
 }
 
@@ -447,7 +447,7 @@ check(
    A clawed-back row is credited-null + clawback-stamped: the reversal
    cleared the credit column and kept its own stamp forever. That pairing is
    the whole signal, which is why the fixture below does not simply add a
-   clawback stamp to CREDITED — a row with both stamps is a bonus that was
+   clawback stamp to CREDITED - a row with both stamps is a bonus that was
    restored, not one that is waiting to be. */
 const CLAWED_BACK = {
   ...CREDITED,
@@ -491,7 +491,7 @@ check("no coupon means no restoration", shouldRestoreClawedBackBonus(null) === f
    back. It does NOT say the money is still in the wallet, because
    spending it is an ordinary debit that never touches this row. These
    pin the arithmetic that keeps a spent bonus from being offered
-   again — where it would take the customer's own topped-up cash.
+   again - where it would take the customer's own topped-up cash.
    --------------------------------------------------------------- */
 
 const HELD = {

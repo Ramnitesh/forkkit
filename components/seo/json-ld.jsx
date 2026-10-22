@@ -1,5 +1,5 @@
 /*
- * Renders schema.org JSON-LD. Server component — safe to use from any
+ * Renders schema.org JSON-LD. Server component - safe to use from any
  * page. The "<" guard keeps "</script>" inside strings from breaking out
  * of the script element.
  */

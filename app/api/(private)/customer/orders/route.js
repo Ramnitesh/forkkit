@@ -8,12 +8,12 @@ import { normalizeOrderItems } from "@/lib/order-items";
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
  * created automatically when the order is completed. Joined in as a LATERAL
- * so a completed order can offer a direct link to its invoice — the same
+ * so a completed order can offer a direct link to its invoice - the same
  * join the business order list uses, for the same reason.
  *
  * This is interpolated IMMEDIATELY AFTER `FROM orders`, never appended to the
  * end of the statement. It used to be concatenated after the LIMIT clause,
- * which built `... LIMIT 50 LEFT JOIN LATERAL (...)` — a syntax error, so
+ * which built `... LIMIT 50 LEFT JOIN LATERAL (...)` - a syntax error, so
  * every request 500'd and the storefront rendered the failure as "No orders
  * yet." Compare `FROM orders ${INVOICE_JOIN} WHERE ...` in
  * app/api/(private)/business/orders/route.js.
@@ -22,7 +22,7 @@ import { normalizeOrderItems } from "@/lib/order-items";
  * invoiceStatus rather than id/number/status. A LATERAL join puts those
  * names in the same scope as the orders columns the projection selects
  * unqualified, and `id` / `status` would then be ambiguous. This is why the
- * business route aliases the same way — keep the two in step.
+ * business route aliases the same way - keep the two in step.
  */
 const INVOICE_JOIN = `
   LEFT JOIN LATERAL (
@@ -123,7 +123,7 @@ export async function GET(request) {
     return json({
       /*
        * Normalized on the way out so a row written before the booking
-       * route stored canonical lines (`{ name, price }` — no qty, no
+       * route stored canonical lines (`{ name, price }` - no qty, no
        * unitPrice) still prints "1 × Haircut & Styling" here instead of
        * "undefined × ...", and its item count is a count rather than
        * zero. See lib/order-items.js.

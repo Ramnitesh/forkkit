@@ -7,7 +7,7 @@
  * a feature despite every one carrying a yearlyPrice.
  *
  * The rule now: an activation row may only exist because money was
- * collected and confirmed. Two routes — a tenant request the admin
+ * collected and confirmed. Two routes - a tenant request the admin
  * approves, or an admin recording a UTR (or a noted comp).
  *
  * Self-restoring: it picks tenants and features that are currently
@@ -46,7 +46,7 @@ function check(name, ok, detail = "") {
   if (ok) pass++;
   else fail++;
 
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` - ${detail}` : ""}`);
 }
 
 function uniqUtp() {
@@ -56,7 +56,7 @@ function uniqUtp() {
 const ADMIN = { userId: "harness-admin", name: "Harness Admin", role: "admin" };
 
 /* =========================================================
-   BASELINE — pick tenants and features that are currently off so
+   BASELINE - pick tenants and features that are currently off so
    the harness never has to disturb live entitlements.
    ========================================================= */
 
@@ -221,7 +221,7 @@ async function restore() {
 
   /*
    * The audit log is append-only and this harness writes to it on every
-   * approve/reject. Only the rows this run created are removed — the
+   * approve/reject. Only the rows this run created are removed - the
    * ids that were already there belong to real admins and must
    * survive. So the delete is "not one of the baseline ids", the
    * mirror of the activation delete above.
@@ -297,7 +297,7 @@ async function main() {
   const aActiveAfterRequest = await getActiveFeatures(tenantA.id);
 
   check(
-    "PAYING DOES NOT ACTIVATE — features stay off until approval",
+    "PAYING DOES NOT ACTIVATE - features stay off until approval",
     !aActiveAfterRequest.includes(cheap.key) &&
       !aActiveAfterRequest.includes(pricey.key),
     `active=${aActiveAfterRequest.join(",")}`,
@@ -504,7 +504,7 @@ async function main() {
   const aActiveAfterApproval = await getActiveFeatures(tenantA.id);
 
   check(
-    "APPROVAL IS WHAT ACTIVATES — both features now live",
+    "APPROVAL IS WHAT ACTIVATES - both features now live",
     aActiveAfterApproval.includes(cheap.key) &&
       aActiveAfterApproval.includes(pricey.key),
     `active=${aActiveAfterApproval.join(",")}`,
@@ -663,7 +663,7 @@ async function main() {
 
   /*
    * Number(null) and Number("") are both 0, not NaN. A grant that
-   * omits the amount entirely must fall through to the catalog price —
+   * omits the amount entirely must fall through to the catalog price -
    * if it doesn't, every amount-less grant silently becomes a free one,
    * which is exactly the hole this whole change closes.
    */

@@ -49,7 +49,7 @@ export function getStorefrontNav(slug, template) {
 
   /*
    * Retail-style businesses keep the same order/cart flow as food, but
-   * "Menu" reads wrong in a boutique — the label follows the catalogue.
+   * "Menu" reads wrong in a boutique - the label follows the catalogue.
    */
   const isShop = [
     "retail",

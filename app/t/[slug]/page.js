@@ -61,7 +61,7 @@ export default function StorefrontPage() {
         localStorage.removeItem(`indocia-outlet-${slug}`);
       }
     } catch {
-      /* storage unavailable — selection just won't persist */
+      /* storage unavailable - selection just won't persist */
     }
   };
 
@@ -145,7 +145,7 @@ export default function StorefrontPage() {
         setPreviewTemplate(preview);
       }
     } catch {
-      /* malformed query — no preview */
+      /* malformed query - no preview */
     }
   }, []);
 

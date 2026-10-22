@@ -6,7 +6,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 
 /**
- * GET /api/business/customers — the customer directory.
+ * GET /api/business/customers - the customer directory.
  *
  * Customers module. Everyone who ordered, booked, signed up or was
  * added manually shows up here, with wallet balance, points, active
@@ -15,7 +15,7 @@ import { requireModule } from "@/api/_lib/auth";
 export async function GET(request) {
   /*
    * Any-of grants: the Customers page needs "customers", but the POS
-   * customer picker also searches this directory — that's part of
+   * customer picker also searches this directory - that's part of
    * taking an order, so "orders" staff pass too.
    */
   const { user, error, upgradeRequired } = await requireModule(
@@ -134,7 +134,7 @@ export async function GET(request) {
 }
 
 /**
- * POST /api/business/customers — add a customer manually (walk-in).
+ * POST /api/business/customers - add a customer manually (walk-in).
  *
  * Body: { name, phone, email? }
  */

@@ -97,8 +97,8 @@ const VALID_TAB_KEYS = ACCOUNT_TABS.map((t) => t.key);
 /*
  * The menu list, with its first entry relabelled for booking businesses.
  *
- * Orders and bookings are the same `/api/customer/orders` data — the order row
- * carries a `mode` — so a salon/spa reads "Bookings" where a shop reads
+ * Orders and bookings are the same `/api/customer/orders` data - the order row
+ * carries a `mode` - so a salon/spa reads "Bookings" where a shop reads
  * "Orders". Keeping the key `orders` means the `?tab=` deep link, the API and
  * the extracted sections never change; only the label does.
  */
@@ -117,7 +117,7 @@ export function getAccountSections(template) {
  *
  * The menu's identity card now carries an "Edit profile" action, so the menu
  * itself no longer lists Profile as a row. Profile stays in ACCOUNT_TABS (and
- * so in `?tab=` and the section sheet's heading) — only the menu's copy drops
+ * so in `?tab=` and the section sheet's heading) - only the menu's copy drops
  * it, which is why this is a filter rather than an edit to the source list.
  */
 export function getMenuSections(template) {
@@ -164,7 +164,7 @@ function LoginView({ slug, onLoggedIn }) {
      showing one. */
   const [couponInput, setCouponInput] = useState("");
   const [couponField, setCouponField] = useState(false);
-  /* "checking" | "valid" | "invalid" | null — drives the hint under the box.
+  /* "checking" | "valid" | "invalid" | null - drives the hint under the box.
      Without this the field is a black box: a typo would only surface at OTP
      verification, after they had already typed a phone number and waited
      for an SMS. */
@@ -220,7 +220,7 @@ function LoginView({ slug, onLoggedIn }) {
           setInvitedBy(null);
         }
       } catch {
-        /* A failed check must not block signup — the code is re-resolved
+        /* A failed check must not block signup - the code is re-resolved
            server-side on verify anyway. Just stop showing a verdict. */
         if (!cancelled) setCouponCheck(null);
       }
@@ -246,7 +246,7 @@ function LoginView({ slug, onLoggedIn }) {
     try {
       localStorage.setItem(`indocia-coupon-${slug}`, clean);
     } catch {
-      /* storage disabled — the code still goes out in this request */
+      /* storage disabled - the code still goes out in this request */
     }
   };
 
@@ -293,9 +293,9 @@ function LoginView({ slug, onLoggedIn }) {
     setVerifying(true);
 
     try {
-      /* The server binds the code to the customer row — creating it if this
+      /* The server binds the code to the customer row - creating it if this
          is a first-time signup, or using the row guest checkout already made
-         if it is not — and credits their bonus there. An
+         if it is not - and credits their bonus there. An
          already-redeemed customer is refused by the same one-per-account
          guard as everyone else, so re-logging in cannot claim a second one. */
       const couponCode = readPendingCouponCode(slug);
@@ -320,18 +320,18 @@ function LoginView({ slug, onLoggedIn }) {
         customer: data.customer,
       });
 
-      /* The code has been spent either way — accepted or rejected — so it
+      /* The code has been spent either way - accepted or rejected - so it
          must not be offered again on a later visit. */
       clearPendingCouponCode(slug);
 
       if (data.coupon?.applied) {
         /* The bonus is credited server-side before this response, so saying
-           "on the way" would be wrong — it is already spendable. Zero means
+           "on the way" would be wrong - it is already spendable. Zero means
            the store runs a sharer-only program, so there is nothing to
            announce. */
         toast.success(
           data.coupon.bonusAmount > 0
-            ? `Coupon applied — ${inr(data.coupon.bonusAmount)} added to your wallet`
+            ? `Coupon applied - ${inr(data.coupon.bonusAmount)} added to your wallet`
             : "Coupon applied",
         );
       } else if (data.coupon?.message) {
@@ -409,8 +409,8 @@ function LoginView({ slug, onLoggedIn }) {
                 COUPON CODE
 
                 Most people arrive via the shared link, which pre-fills this.
-                But a coupon is usually forwarded as plain text — "use my
-                code ABC123" on WhatsApp — and links get stripped, so the code
+                But a coupon is usually forwarded as plain text - "use my
+                code ABC123" on WhatsApp - and links get stripped, so the code
                 has to be typeable by hand too. Without this the only way in
                 was a link, and a forwarded code was a dead end.
             ===================================================== */}
@@ -460,7 +460,7 @@ function LoginView({ slug, onLoggedIn }) {
                   ) : couponCheck === "invalid" ? (
                     <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                       <XCircle className="h-3.5 w-3.5" />
-                      That code isn&apos;t valid here — check it with your
+                      That code isn&apos;t valid here - check it with your
                       friend
                     </span>
                   ) : couponInput ? (
@@ -592,7 +592,7 @@ function WalletTab({ customer, slug }) {
   const [topups, setTopups] = useState([]);
   const [loading, setLoading] = useState(true);
   /* False when the store hasn't enabled the customerWallet feature
-     (the route answers enabled:false) — mirrors the membership tab. */
+     (the route answers enabled:false) - mirrors the membership tab. */
   const [enabled, setEnabled] = useState(true);
 
   const [showTopup, setShowTopup] = useState(false);
@@ -1060,8 +1060,8 @@ function AddressBook({ value, onChange }) {
    The standalone “Manage addresses” entry.
 
    The saved-address book used to live only inside Profile, and the menu does
-   not list Profile at all — the menu's profile entry is the “Edit profile”
-   button in the identity card — so a customer looking for an Addresses row
+   not list Profile at all - the menu's profile entry is the “Edit profile”
+   button in the identity card - so a customer looking for an Addresses row
    in the profile menu found nothing.
 
    This section surfaces the same book (and the same editor) as a first-class
@@ -1084,7 +1084,7 @@ function AddressesTab({ customer, slug, onSaved }) {
 
   /*
    * Re-synced when the account page refreshes the profile from the server and
-   * replaces the `customer` prop — `useState` only reads its initializer once,
+   * replaces the `customer` prop - `useState` only reads its initializer once,
    * so without this an address added in another tab would never appear here.
    */
   useEffect(() => {
@@ -1118,7 +1118,7 @@ function AddressesTab({ customer, slug, onSaved }) {
       /*
        * Published through the shared session so the header's "Deliver to"
        * line and the avatar menu update now rather than on the next
-       * navigation — same reason ProfileTab does it this way.
+       * navigation - same reason ProfileTab does it this way.
        */
       adoptSession({ accessToken: stored.token, customer: data.customer });
 
@@ -1136,7 +1136,7 @@ function AddressesTab({ customer, slug, onSaved }) {
       <p className="text-xs text-muted-foreground">
         Save every place you order to. The one marked{" "}
         <span className="font-semibold text-foreground">Default</span> is
-        prefilled at checkout and shown as your delivery address — tap the star
+        prefilled at checkout and shown as your delivery address - tap the star
         on any other address to move it.
       </p>
 
@@ -1188,7 +1188,7 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
    * The account page mounts with the cached session and then refreshes the
    * profile from the server, which replaces the `customer` prop. `useState`
    * only reads its initializer once, so without this the fields would keep the
-   * cached values — most visibly the address list, which arrives empty in a
+   * cached values - most visibly the address list, which arrives empty in a
    * session saved before the first address was added and never appeared.
    */
   useEffect(() => {
@@ -1356,7 +1356,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
    * Set when the request itself failed, as opposed to returning no rows.
    *
    * These two used to be the same state: any response without an `orders`
-   * key — including a 500 — fell through to `setOrders([])` and rendered
+   * key - including a 500 - fell through to `setOrders([])` and rendered
    * "No orders yet." A broken history endpoint therefore looked exactly
    * like a customer who has never ordered, which is how a malformed SQL
    * join went unnoticed while orders were plainly visible to the store.
@@ -1463,7 +1463,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         <XCircle className="mx-auto h-10 w-10 text-destructive/50" />
         <p className="mt-3 text-sm font-medium">{loadError}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          This is not the same as having no orders — please try again.
+          This is not the same as having no orders - please try again.
         </p>
         <Button
           size="sm"
@@ -1502,7 +1502,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
   const recentCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
   /*
-   * An order with no usable timestamp is kept in Recent rather than hidden —
+   * An order with no usable timestamp is kept in Recent rather than hidden -
    * dropping a row because its date could not be parsed is worse than showing
    * a slightly old one.
    */
@@ -1557,7 +1557,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
       {visibleOrders.map((order) => {
         /*
          * `qty || 1` rather than `qty || 0`: a line with no quantity is
-         * one of something, not none — the shape the booking route used
+         * one of something, not none - the shape the booking route used
          * to write has no `qty` at all, and counting those as zero printed
          * "0 items" under a booking the customer had just made. The
          * business list has always read it this way (see
@@ -1712,7 +1712,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
              * The invoice for this order, once one exists.
              *
              * Issued automatically the moment the order is completed, so this
-             * is the row a customer comes back to when they want a receipt —
+             * is the row a customer comes back to when they want a receipt -
              * and there was nowhere to get one. The page itself has always
              * existed at /t/[slug]/invoice/[id] and already authorizes the
              * logged-in owner, but nothing in the account ever linked to it,
@@ -1748,7 +1748,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
             {String(order.status || "").toLowerCase() === "pending" && (
               <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3">
                 <span className="text-[11px] text-muted-foreground">
-                  Not confirmed yet — you can still cancel.
+                  Not confirmed yet - you can still cancel.
                 </span>
 
                 <Button
@@ -1786,18 +1786,18 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
 /* =========================================================
    MEMBERSHIP TAB
 
-   The member's own plan, and — for a shared run — who else is
+   The member's own plan, and - for a shared run - who else is
    in the pot and what everyone has redeemed. A cohort member
    shows their name, or their number when the counter enrolled
    them without one; the API sends nothing else.
    ========================================================= */
 
 const formatDate = (value) => {
-  if (!value) return "—";
+  if (!value) return "-";
 
   const parsed = new Date(value);
 
-  if (Number.isNaN(parsed.getTime())) return "—";
+  if (Number.isNaN(parsed.getTime())) return "-";
 
   return parsed.toLocaleDateString("en-IN", {
     day: "numeric",
@@ -1966,7 +1966,7 @@ function MembershipTab({ slug }) {
         ) : null}
       </Card>
 
-      {/* SHARED RUN — pool, members, activity */}
+      {/* SHARED RUN - pool, members, activity */}
 
       {shared ? (
         <>
@@ -2085,7 +2085,7 @@ function MembershipTab({ slug }) {
             <h2 className="text-sm font-bold">Recent activity</h2>
 
             <p className="mt-1 text-xs text-muted-foreground">
-              Every benefit redeemed from the shared balance — the credit
+              Every benefit redeemed from the shared balance - the credit
               drawn from the pool, and the discount applied on the bill.
             </p>
 
@@ -2146,7 +2146,7 @@ function MembershipTab({ slug }) {
           </Card>
         </>
       ) : (
-        /* Solo member — their own contribution ledger. */
+        /* Solo member - their own contribution ledger. */
 
         <Card className="p-5">
           <h2 className="text-sm font-bold">Your balance</h2>
@@ -2206,7 +2206,7 @@ function MembershipTab({ slug }) {
 
    The customer's own share code, the friends they have brought in, and
    the wallet credit those coupons have actually paid. Only shows when
-   the store runs a coupon program — the API sends isActive: false
+   the store runs a coupon program - the API sends isActive: false
    otherwise, so the tab renders nothing rather than an empty shell.
    ========================================================= */
 
@@ -2219,8 +2219,8 @@ const COUPON_STATUS_STYLES = {
 };
 
 const COUPON_STATUS_LABELS = {
-  pending: "Joined — waiting for their first order",
-  qualified: "Order completed — reward on the way",
+  pending: "Joined - waiting for their first order",
+  qualified: "Order completed - reward on the way",
   credited: "Reward credited",
   expired: "Expired before their first order",
   rejected: "Not eligible",
@@ -2286,8 +2286,8 @@ function CouponsTab({ slug }) {
 
   /*
    * The message comes from the server rather than being assembled here.
-   * There used to be two copies of this sentence — one in the client and one
-   * behind /api/customer/coupons/share — which drift apart the moment either
+   * There used to be two copies of this sentence - one in the client and one
+   * behind /api/customer/coupons/share - which drift apart the moment either
    * is edited. Asking the endpoint also mints the code on demand, so this
    * works for a customer who has never shared before.
    */
@@ -2309,7 +2309,7 @@ function CouponsTab({ slug }) {
       if (typeof navigator !== "undefined" && navigator.share) {
         try {
           /* `message` already ends with the link, so it must not also be
-             passed as `url` — the sheet would render it twice. */
+             passed as `url` - the sheet would render it twice. */
           await navigator.share({ title: "Coupon", text: message });
 
           return;
@@ -2324,7 +2324,7 @@ function CouponsTab({ slug }) {
 
         toast.success("Coupon copied to clipboard");
       } catch {
-        toast.error("Could not copy — your code is " + code);
+        toast.error("Could not copy - your code is " + code);
       }
     } catch (error) {
       toast.error(error.message);
@@ -2361,7 +2361,7 @@ function CouponsTab({ slug }) {
               </p>
 
               {/* The bonus is credited the moment the code binds, so the
-                  honest thing to say is "in your wallet" — not "will be
+                  honest thing to say is "in your wallet" - not "will be
                   credited after your first order". It stops being there if
                   an order is cancelled, and it drops as it is spent, so the
                   amount shown is what is genuinely left rather than the
@@ -2371,10 +2371,10 @@ function CouponsTab({ slug }) {
                   <p className="mt-1 text-xs text-green-800">
                     {inr(data.sharedBy.bonusAvailable)} is in your wallet
                     {data.sharedBy.bonusApplied > 0
-                      ? ` — ${inr(data.sharedBy.bonusApplied)} of your ${inr(
+                      ? ` - ${inr(data.sharedBy.bonusApplied)} of your ${inr(
                           data.sharedBy.rewardAmount,
                         )} bonus has been used.`
-                      : " — use it on your next order."}
+                      : " - use it on your next order."}
                   </p>
                 ) : data.sharedBy.bonusHeld ? (
                   /* Credited, not reversed, and none of it left: spent. */
@@ -2418,7 +2418,7 @@ function CouponsTab({ slug }) {
 
         <div className="mt-2 flex items-center gap-3">
           <span className="font-mono text-3xl font-bold tracking-[0.2em]">
-            {data.code || "—"}
+            {data.code || "-"}
           </span>
 
           {data.code && (
@@ -2502,7 +2502,7 @@ function CouponsTab({ slug }) {
         <Card className="p-8 text-center">
           <Users className="mx-auto h-10 w-10 text-muted-foreground/40" />
           <p className="mt-3 text-sm text-muted-foreground">
-            No coupons yet — share your code to get started.
+            No coupons yet - share your code to get started.
           </p>
         </Card>
       ) : (

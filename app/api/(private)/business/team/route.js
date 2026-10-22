@@ -7,14 +7,14 @@ import { requireModule } from "@/api/_lib/auth";
 import { PERMISSION_KEYS, DEFAULT_STAFF_PERMISSIONS, sanitizePermissions } from "@/lib/permissions";
 
 /**
- * The whole Team & Staff area — this page and every tab on it — is one
+ * The whole Team & Staff area - this page and every tab on it - is one
  * paid feature, `teams`. Owner-only AND feature-gated, which is why it
  * needs the `roles` argument to requireModule rather than a permission.
  */
 const TEAM_OWNER_ROLES = ["owner", "super_admin"];
 
 /**
- * GET /api/business/team — list business users (owner/super_admin only).
+ * GET /api/business/team - list business users (owner/super_admin only).
  *
  * Includes the tenant's outlets so the Members tab can assign members
  * to an outlet.
@@ -70,7 +70,7 @@ export async function GET(request) {
 }
 
 /**
- * POST /api/business/team — add a staff or manager account.
+ * POST /api/business/team - add a staff or manager account.
  *
  * The account is created directly (no self-signup). Everyone logs in
  * with phone + OTP via the normal business login.

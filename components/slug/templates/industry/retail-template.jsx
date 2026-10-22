@@ -458,7 +458,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
             </p>
 
             <h2 className="mx-auto mt-2 max-w-xl text-2xl font-black leading-tight md:text-4xl">
-              {t.name} — handpicked for you
+              {t.name} - handpicked for you
             </h2>
 
             <p className="mx-auto mt-3 max-w-lg text-sm text-white/75">

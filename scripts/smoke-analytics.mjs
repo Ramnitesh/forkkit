@@ -37,7 +37,7 @@ function check(name, ok, detail = "") {
   if (ok) pass++;
   else fail++;
 
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` - ${detail}` : ""}`);
 }
 
 /* ---- 1. Schema ---- */
@@ -75,7 +75,7 @@ const { rows: tenantRows } = await pool.query(
 let tenant = tenantRows[0];
 
 if (!tenant) {
-  console.log("SKIP  no tenant exists — inserting tenant first");
+  console.log("SKIP  no tenant exists - inserting tenant first");
 
   const { v4: uuid } = await import("uuid");
 

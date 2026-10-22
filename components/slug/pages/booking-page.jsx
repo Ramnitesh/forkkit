@@ -298,7 +298,7 @@ export default function BookingPage({ data }) {
 
   /*
    * The gate in front of the submit button, and the one owner of the stored
-   * link — `openSoftLogin` because the session it hands back arrives as a
+   * link - `openSoftLogin` because the session it hands back arrives as a
    * callback argument (the token has to reach `submitBooking` in the same tick,
    * and state does not get there in time), and `signOut` so unlinking here
    * empties the avatar in the corner too.
@@ -338,8 +338,8 @@ export default function BookingPage({ data }) {
    *
    * This is what switches off the "save my incomplete form" effect. Checking
    * `placing` would not do: the effect that wipes the stored form runs while
-   * `placing` is still true, so the very next render — the one that clears it
-   * — would write the same form straight back and hand the customer's next
+   * `placing` is still true, so the very next render - the one that clears it
+   * - would write the same form straight back and hand the customer's next
    * visit a booking that already happened.
    */
   const [placed, setPlaced] = useState(false);
@@ -351,7 +351,7 @@ export default function BookingPage({ data }) {
    * Has the server asked for a name?
    *
    * The name is a label on the phone, and a label the salon already holds
-   * should never be typed twice — worse, typing it files the booking under a
+   * should never be typed twice - worse, typing it files the booking under a
    * spelling the account doesn't use. So it isn't asked for up front: the
    * phone is submitted on its own, and /api/booking either takes the name
    * from the account or answers 400 `name_required`, which is the only thing
@@ -359,7 +359,7 @@ export default function BookingPage({ data }) {
    *
    * There is deliberately no client-side check for whether the number is on
    * file. That question was asked here before, and asking it made the form
-   * announce "we already have your details" to anyone who typed a number —
+   * announce "we already have your details" to anyone who typed a number -
    * including someone who simply mistyped and landed on a real customer. The
    * phone is not a credential, so the form has nothing to say about it until
    * the number is proved.
@@ -392,7 +392,7 @@ export default function BookingPage({ data }) {
   /*
    * Ticked add-ons, keyed by add-on id (or its index). A set of booleans
    * rather than a list, because the same add-on is either on the booking
-   * or not — and a service can be booked with none.
+   * or not - and a service can be booked with none.
    */
   const [selectedAddons, setSelectedAddons] = useState({});
 
@@ -437,7 +437,7 @@ export default function BookingPage({ data }) {
 
   /*
    * Bookable resources (tables/rooms/beds). Loaded once; the customer
-   * optionally picks one — availability then scopes to that single
+   * optionally picks one - availability then scopes to that single
    * resource, and the effect below clears a chosen time the new pick
    * just closed.
    */
@@ -448,18 +448,18 @@ export default function BookingPage({ data }) {
 
   /*
    * Staff preference: the customer can request a specific team member
-   * when the business has staff. Optional — "Any" keeps the old flow.
+   * when the business has staff. Optional - "Any" keeps the old flow.
    */
   const [staffList, setStaffList] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState("");
 
   /*
-   * Logged-in customer (optional) — enables the wallet payment option
+   * Logged-in customer (optional) - enables the wallet payment option
    * and the membership discount line in the booking summary.
    *
    * The link is only honoured while the form phone still matches the
    * linked account, because /api/booking resolves the membership by the
-   * *submitted phone* (ensureCustomerRecord) — only the wallet needs the
+   * *submitted phone* (ensureCustomerRecord) - only the wallet needs the
    * JWT. See `isCustomerLinked` below.
    */
   const [customerAuth, setCustomerAuth] = useState(null);
@@ -483,7 +483,7 @@ export default function BookingPage({ data }) {
    * Reset the variant and add-on picks whenever the selected service changes.
    *
    * The form survives a trip back to the services page, so the options
-   * chosen for the previous service must not follow the new one — a
+   * chosen for the previous service must not follow the new one - a
    * "Medium · +₹300" choice left over from another service would price and
    * describe the wrong booking. Selecting a service starts it on its first
    * option, which is also the base price, and with no add-ons ticked.
@@ -648,7 +648,7 @@ export default function BookingPage({ data }) {
 
   /*
    * Load bookable resources for this store (empty when the business
-   * has none — the picker simply doesn't render).
+   * has none - the picker simply doesn't render).
    */
   useEffect(() => {
     if (!slug) return;
@@ -690,12 +690,12 @@ export default function BookingPage({ data }) {
   }, [slug]);
 
   /*
-   * Wallet balance and active membership for the summary below. Display only —
+   * Wallet balance and active membership for the summary below. Display only -
    * /api/booking re-computes and enforces the scope-aware discount and the
    * wallet debit cap authoritatively.
    *
    * Both calls are needed before the summary can be drawn, so they settle
-   * together, and one failure must not hide the other — the wallet and the
+   * together, and one failure must not hide the other - the wallet and the
    * membership are independent features.
    *
    * Takes the token rather than reading the session, because a guest who
@@ -704,7 +704,7 @@ export default function BookingPage({ data }) {
    * are about to confirm rather than in their next visit.
    *
    * `isStale` lets the mount effect drop a response that arrives after the
-   * slug has changed. Called with no guard — from the submit button — it has
+   * slug has changed. Called with no guard - from the submit button - it has
    * nothing to be stale against.
    */
   const loadCustomerExtras = useCallback(
@@ -747,7 +747,7 @@ export default function BookingPage({ data }) {
         /*
          * A redeemer customer's signup bonus is applied to this booking by the
          * server whether or not they tick anything. Pre-ticking the toggle is
-         * not what makes that happen — it only means the reduction appears in
+         * not what makes that happen - it only means the reduction appears in
          * the total they are about to confirm, with a reason, instead of
          * arriving later as an unexplained debit. Unticking sends
          * couponBonusOptOut, which is how they keep it for next time.
@@ -883,7 +883,7 @@ export default function BookingPage({ data }) {
          * The draft does not overwrite the identity of a linked customer.
          *
          * Restoring it here would put back a number the verified token does
-         * not carry, and the booking would be refused as phone_mismatch —
+         * not carry, and the booking would be refused as phone_mismatch -
          * signed in and still unable to book, for a reason that looks like an
          * application bug. The link effect sets these too, and since it is
          * declared above this one its state lands last.
@@ -945,7 +945,7 @@ export default function BookingPage({ data }) {
    * Save incomplete booking form, so a half-filled one survives a reload or a
    * trip to the menu to look at something else.
    *
-   * Stopped once the booking exists — `clearSavedForm` removes the key at that
+   * Stopped once the booking exists - `clearSavedForm` removes the key at that
    * point, and this effect would otherwise write the form straight back on the
    * next render, handing the next visit a booking that has already happened.
    */
@@ -1012,7 +1012,7 @@ export default function BookingPage({ data }) {
 
   /*
    * Slots are spaced by the tenant's average preparation/service time
-   * (prepTimeMins) — clamped to a sane 15–120 minute window.
+   * (prepTimeMins) - clamped to a sane 15–120 minute window.
    */
   const slotStep = Math.min(120, Math.max(15, Number(t.prepTimeMins) || 15));
 
@@ -1079,7 +1079,7 @@ export default function BookingPage({ data }) {
    * resource pool is left.
    *
    * A tenant with several tables keeps every slot open until all of them
-   * are taken, so `booked` alone must not close the slot — only
+   * are taken, so `booked` alone must not close the slot - only
    * `remaining === 0` does.
    */
   function getSlotStatus(slot) {
@@ -1106,7 +1106,7 @@ export default function BookingPage({ data }) {
   }
 
   /*
-   * Slots still bookable — drives the per-period counts and the
+   * Slots still bookable - drives the per-period counts and the
    * "nothing left in this period" message.
    */
   const availableTimeSlots = useMemo(() => {
@@ -1135,7 +1135,7 @@ export default function BookingPage({ data }) {
   }, [availableTimeSlots]);
 
   /*
-   * Drop a chosen time that a fresh availability result just closed — this
+   * Drop a chosen time that a fresh availability result just closed - this
    * is what happens when the guest switches to a table that's already
    * booked at that time.
    */
@@ -1203,7 +1203,7 @@ export default function BookingPage({ data }) {
       (slot) => getSlotStatus(slot).available,
     );
 
-    /* Enough bookable times already — no need to pad with taken ones. */
+    /* Enough bookable times already - no need to pad with taken ones. */
     if (open.length >= 9) return open.slice(0, 9);
 
     const taken = currentPeriodSlots.filter(
@@ -1325,7 +1325,7 @@ export default function BookingPage({ data }) {
    * The sheet opens here rather than after a rejection. /api/booking answers
    * 409 `otp_required` whenever the number already belongs to an account, which
    * meant a first-time guest and a returning customer got visibly different
-   * treatment for the same button press — and only the second was told why.
+   * treatment for the same button press - and only the second was told why.
    * Gating up front gives everyone the same step, and the 409 handling further
    * down now only fires for a session that went stale while the form was open.
    *
@@ -1347,7 +1347,7 @@ export default function BookingPage({ data }) {
   /*
    * Carry on with a session the customer has just proved.
    *
-   * Adopting it is the point — the booking is attached to an account, so their
+   * Adopting it is the point - the booking is attached to an account, so their
    * history tab is signed in afterwards without a second login, and the retry
    * can carry the token the server asks for.
    */
@@ -1462,7 +1462,7 @@ export default function BookingPage({ data }) {
    * The submit button.
    *
    * A linked customer goes straight through. Everyone else proves their number
-   * first, and the booking goes out the moment it checks out — the form is
+   * first, and the booking goes out the moment it checks out - the form is
    * already filled in, so there is no second confirmation click.
    */
   async function handleSubmit(event) {
@@ -1481,8 +1481,8 @@ export default function BookingPage({ data }) {
    * The booking request.
    *
    * Split out of `handleSubmit` because the OTP gate needs to run it again the
-   * moment it holds a token, and the obvious way to do that —
-   * `handleSubmit(new Event("submit"))` — reaches into a form handler to reuse
+   * moment it holds a token, and the obvious way to do that -
+   * `handleSubmit(new Event("submit"))` - reaches into a form handler to reuse
    * a function that never needed a form.
    *
    * `authToken` is passed rather than read from `customerAuth` for the same
@@ -1490,7 +1490,7 @@ export default function BookingPage({ data }) {
    * until React re-renders, so a caller that has just set it still holds the
    * previous value. Reading it here would resend without the token, the server
    * would answer 409 `otp_required` a second time, and the gate would re-send
-   * the SMS — clicking again repeating it, which reads as a dead button.
+   * the SMS - clicking again repeating it, which reads as a dead button.
    */
   async function submitBooking({ authToken, customer } = {}) {
     const token = authToken || customerAuth?.token;
@@ -1500,7 +1500,7 @@ export default function BookingPage({ data }) {
      * than read from state.
      *
      * `withVerifiedSession` calls this in the same tick as its `setPhone`, so
-     * the `phone` state is still whatever was typed before the sheet opened —
+     * the `phone` state is still whatever was typed before the sheet opened -
      * empty, in the normal case where the customer never touched the field.
      *
      * A verified identity outranks the field by definition: this is the same
@@ -1522,7 +1522,7 @@ export default function BookingPage({ data }) {
      * Digits only, for the OTP gate below.
      *
      * `validateForm` has its own copy, and reading that one from here would
-     * be a ReferenceError — different function. It would fire exactly when
+     * be a ReferenceError - different function. It would fire exactly when
      * the server answers `otp_required`, so the gate would never open: the
      * request would throw instead, and the customer would see the red toast
      * for the crash rather than the OTP step.
@@ -1579,7 +1579,7 @@ export default function BookingPage({ data }) {
         /*
          * Sent whenever a coupon bonus is held, not only when the toggle is
          * on. Unticking is how the customer keeps the bonus for the next
-         * booking, and this is the only signal that says so — without it the
+         * booking, and this is the only signal that says so - without it the
          * server applies the bonus they just declined.
          */
         ...(token && Number(wallet?.couponBonus?.amount || 0) > 0
@@ -1590,7 +1590,7 @@ export default function BookingPage({ data }) {
          * /api/booking resolves the membership by the *submitted phone*, so
          * the opt-in is only forwarded while the link still matches the
          * form. The membership discount also applies to guests who are not
-         * logged in — the server finds them by phone — which is why this
+         * logged in - the server finds them by phone - which is why this
          * isn't gated on the token.
          */
         ...(isCustomerLinked ? { applyMembership: useMembership } : {}),
@@ -1633,7 +1633,7 @@ export default function BookingPage({ data }) {
                 null,
 
               /*
-               * "Duration: 60 min | Style: Curly" — the salon needs to see
+               * "Duration: 60 min | Style: Curly" - the salon needs to see
                * which option the customer picked, since a booking stores a
                * single combined line rather than one line per variant.
                */
@@ -1665,7 +1665,7 @@ export default function BookingPage({ data }) {
 
       if (!response.ok) {
         /*
-         * Neither of these is a failure. The order was never wrong — the
+         * Neither of these is a failure. The order was never wrong - the
          * server is asking a question the form has to answer, so each one
          * returns instead of throwing, and the customer sees the OTP panel or
          * the name field rather than a red toast about a booking that did not
@@ -1675,7 +1675,7 @@ export default function BookingPage({ data }) {
           /*
            * A stale session: this form thought it was signed in as one number
            * and the server disagreed. Re-open the sheet for the number actually
-           * typed — the same path the submit button takes when nobody is signed
+           * typed - the same path the submit button takes when nobody is signed
            * in at all, so there is one way to prove a number here and one place
            * the retry comes from.
            */
@@ -1769,7 +1769,7 @@ export default function BookingPage({ data }) {
          * Stored as a real timestamp rather than left as a date and a time
          * string. `date` is a local "YYYY-MM-DD" and `time` is whatever the
          * slot list printed, so the pair means nothing without the store's own
-         * timezone behind it — which is exactly what the banner has to resolve
+         * timezone behind it - which is exactly what the banner has to resolve
          * when it shows this back on the account page tomorrow.
          */
         scheduledAt:
@@ -1785,7 +1785,7 @@ export default function BookingPage({ data }) {
        *
        * A `window.open` issued once a client-side navigation has committed has
        * no user gesture behind it and is treated as a pop-up, which is the one
-       * part of this flow that cannot be recovered from — the WhatsApp message
+       * part of this flow that cannot be recovered from - the WhatsApp message
        * is what actually reaches the salon. So the window goes out first,
        * while the click that created the booking is still the gesture.
        */
@@ -1814,7 +1814,7 @@ export default function BookingPage({ data }) {
    *
    * Goes through the shared session rather than deleting the keys directly, so
    * the avatar in the corner empties on the same render and other open tabs
-   * pick it up via the `storage` event. The opt-ins are cleared too —
+   * pick it up via the `storage` event. The opt-ins are cleared too -
    * otherwise the discount box would stay ticked with nothing behind it.
    */
   function unlinkCustomer() {
@@ -1898,7 +1898,7 @@ export default function BookingPage({ data }) {
    * balance; the wallet debit is capped at the discounted payable.
    *
    * The base includes the chosen variant deltas and add-ons so the summary
-   * and the submitted price agree — /api/booking recomputes the membership
+   * and the submitted price agree - /api/booking recomputes the membership
    * discount from whatever this submits.
    */
   const servicePrice = selectedService
@@ -1915,7 +1915,7 @@ export default function BookingPage({ data }) {
    * (ensureCustomerRecord → applyMembershipDiscount), so a member who
    * clears or changes the phone number must not keep seeing (or opting
    * into) a discount the server would not grant. The wallet is stricter
-   * still — it needs the JWT.
+   * still - it needs the JWT.
    */
   const linkedPhone = normalizePhone(customerAuth?.customer?.phone);
 
@@ -1924,7 +1924,7 @@ export default function BookingPage({ data }) {
   /*
    * Why the membership toggle can't be used right now, or "" when it can.
    *
-   * The card always renders for a member — previously it silently vanished
+   * The card always renders for a member - previously it silently vanished
    * whenever the balance ran out or no service was picked, which read as
    * "my membership disappeared". Each condition mirrors a real server
    * guard in computeScopedMembershipDiscount.
@@ -1944,7 +1944,7 @@ export default function BookingPage({ data }) {
 
   /*
    * Losing the link (phone cleared/replaced, or an unlink) must drop the
-   * opt-ins too — otherwise the box stays ticked for an account the
+   * opt-ins too - otherwise the box stays ticked for an account the
    * server is about to bill as a different customer.
    *
    * The fetched membership/wallet stay cached so retyping the same number
@@ -1980,7 +1980,7 @@ export default function BookingPage({ data }) {
 
   /*
    * The wallet needs the JWT (unlike the membership, which the server keys
-   * by phone) and can only settle a positive payable — /api/booking runs it
+   * by phone) and can only settle a positive payable - /api/booking runs it
    * behind `jwtCustomerId && payable > 0`.
    */
   const walletApplied =
@@ -2544,7 +2544,7 @@ export default function BookingPage({ data }) {
             </div>
           </section>
 
-          {/* STAY (hotel / guest house) — check-out + room selection */}
+          {/* STAY (hotel / guest house) - check-out + room selection */}
           {config.stay && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
               <div className="mb-4 flex items-center justify-between gap-3">
@@ -2993,12 +2993,12 @@ export default function BookingPage({ data }) {
                 A verified or linked session has already answered both
                 questions this form could ask, so it asks neither. The number
                 comes from the token, which is why it can't be edited here
-                without breaking the identity the booking is filed under — the
+                without breaking the identity the booking is filed under - the
                 summary below shows it instead.
               */}
               {isCustomerLinked ? null : (
                 <>
-                  {/* Phone — asked first, because it is the identity */}
+                  {/* Phone - asked first, because it is the identity */}
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
                       Phone number
@@ -3035,7 +3035,7 @@ export default function BookingPage({ data }) {
                   </div>
 
                   {/*
-                    NAME — revealed only by the server.
+                    NAME - revealed only by the server.
 
                     Sent empty on the first submit. /api/booking either stamps
                     the booking from the account it finds or answers 400
@@ -3064,11 +3064,11 @@ export default function BookingPage({ data }) {
               )}
 
               {/*
-                OTP gate — inline, so the number it applies to stays on
+                OTP gate - inline, so the number it applies to stays on
                 screen. A dialog that covered the form would hide the very
                 thing being confirmed.
 
-              {/* LINKED ACCOUNT — makes the membership link visible and clearable */}
+              {/* LINKED ACCOUNT - makes the membership link visible and clearable */}
               {customerAuthResolved && customerAuth && (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5">
                   <span className="min-w-0 text-xs text-neutral-600">
@@ -3079,7 +3079,7 @@ export default function BookingPage({ data }) {
                     <span className="font-mono">{maskPhone(linkedPhone)}</span>
                     {!isCustomerLinked && (
                       <span className="mt-0.5 block text-[10px] text-amber-700">
-                        Phone doesn’t match — your membership won’t apply.
+                        Phone doesn’t match - your membership won’t apply.
                       </span>
                     )}
                   </span>
@@ -3106,7 +3106,7 @@ export default function BookingPage({ data }) {
 
                   {/*
                    * With more than one table the guest should see the pool
-                   * size up front — picking a single resource scopes
+                   * size up front - picking a single resource scopes
                    * availability to just that table.
                    */}
                   {resources.length > 1 && selectedResourceId === "" && (
@@ -3311,7 +3311,7 @@ export default function BookingPage({ data }) {
 
           {/* PAYMENT SUMMARY (logged-in members) */}
           {/*
-           * Gated on the link matching the form phone — NOT on
+           * Gated on the link matching the form phone - NOT on
            * `servicePrice > 0`. That old condition hid the whole summary
            * for every restaurant/cafe booking (no service step, so no
            * price), which is exactly why a member's discount toggle
@@ -3420,7 +3420,7 @@ export default function BookingPage({ data }) {
                   )}
 
                   {/*
-                   * WALLET — needs the JWT and a positive payable, which
+                   * WALLET - needs the JWT and a positive payable, which
                    * is why it's gated on `payableBeforeWallet > 0`
                    * (mirrors the `jwtCustomerId && payable > 0` guard in
                    * /api/booking).
@@ -3467,7 +3467,7 @@ export default function BookingPage({ data }) {
 
                   {/*
                    * Total only means something once there's a price to
-                   * pay — restaurant/cafe bookings have none, so skip
+                   * pay - restaurant/cafe bookings have none, so skip
                    * the row rather than showing a confident "₹0".
                    */}
                   {servicePrice > 0 && (

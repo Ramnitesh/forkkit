@@ -79,7 +79,7 @@ function SignupForm() {
   /*
    * Partner referral: a /signup?ref=CODE link records the code in a
    * cookie that survives the multi-step form and the OTP round-trip, and
-   * the code is echoed back in the signup payload. Purely additive —
+   * the code is echoed back in the signup payload. Purely additive -
    * with no ref, signup behaves exactly as before.
    */
   const referralCode = String(searchParams.get("ref") || "")
@@ -785,7 +785,7 @@ function SignupForm() {
   }, [isHydrated]);
 
   // ============================================================
-  // WEB OTP API — automatically reads SMS OTP where supported
+  // WEB OTP API - automatically reads SMS OTP where supported
   // ============================================================
 
   useEffect(() => {
@@ -929,7 +929,7 @@ function SignupForm() {
 
           <Card className="p-6 md:p-8">
             <AnimatePresence mode="wait">
-              {/* STEP 1 — INDUSTRY PICKER */}
+              {/* STEP 1 - INDUSTRY PICKER */}
 
               {step === 1 && (
                 <motion.div
@@ -945,7 +945,7 @@ function SignupForm() {
                 </motion.div>
               )}
 
-              {/* STEP 2 — BUSINESS DETAILS + INDUSTRY SETUP */}
+              {/* STEP 2 - BUSINESS DETAILS + INDUSTRY SETUP */}
 
               {step === 2 && (
                 <motion.div
@@ -1166,7 +1166,7 @@ function SignupForm() {
                 </motion.div>
               )}
 
-              {/* STEP 3 — OWNER + OTP */}
+              {/* STEP 3 - OWNER + OTP */}
 
               {step === 3 && (
                 <motion.div

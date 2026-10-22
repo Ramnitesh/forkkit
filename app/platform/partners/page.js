@@ -107,14 +107,14 @@ function ReferralGroup({ title, referrals, nested = false }) {
                   {referral.tenantName || "Unnamed store"}
                 </td>
 
-                <td className="px-3 py-2 text-slate-500">{referral.tenantSlug || "—"}</td>
+                <td className="px-3 py-2 text-slate-500">{referral.tenantSlug || "-"}</td>
 
                 <td className="px-3 py-2 font-mono text-xs text-slate-600">
-                  {referral.referralCode || "—"}
+                  {referral.referralCode || "-"}
                 </td>
 
                 <td className="px-3 py-2 capitalize text-slate-500">
-                  {referral.channel || "—"}
+                  {referral.channel || "-"}
                 </td>
 
                 <td className="px-3 py-2">
@@ -124,7 +124,7 @@ function ReferralGroup({ title, referrals, nested = false }) {
                 <td className="px-3 py-2 text-slate-500">
                   {referral.firstPaymentAt
                     ? new Date(referral.firstPaymentAt).toLocaleDateString("en-IN")
-                    : "—"}
+                    : "-"}
                 </td>
               </tr>
             ))}
@@ -257,7 +257,7 @@ export default function PlatformPartnersPage() {
   }, [accounts, search, statusFilter]);
 
   /* The team tree is filtered on the partner, the member, or the
-     merchant either of them brought in — an admin looking for "who
+     merchant either of them brought in - an admin looking for "who
      referred Sukho?" should find it by the store name too. */
   const filteredTeams = useMemo(() => {
     const q = teamSearch.toLowerCase().trim();
@@ -576,7 +576,7 @@ export default function PlatformPartnersPage() {
                   {filteredAccounts.map((account) => (
                     <tr key={account.id} className="border-b border-slate-100 last:border-0">
                       <td className="px-4 py-3 font-medium text-slate-900">
-                        {account.name || "—"}
+                        {account.name || "-"}
                       </td>
                       <td className="px-4 py-3 capitalize text-slate-600">{account.accountType}</td>
                       <td className="px-4 py-3 text-slate-500">{account.phone}</td>
@@ -666,7 +666,7 @@ export default function PlatformPartnersPage() {
                   <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-900">
-                        {team.partner.name || "—"}
+                        {team.partner.name || "-"}
                         <span className="ml-2 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white">
                           Partner
                         </span>
@@ -699,7 +699,7 @@ export default function PlatformPartnersPage() {
                       <div key={member.account.id} className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-slate-900">
-                            {member.account.name || "—"}
+                            {member.account.name || "-"}
                           </span>
 
                           <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">
@@ -779,14 +779,14 @@ export default function PlatformPartnersPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-900">
-                        {commission.accountName || "—"}
+                        {commission.accountName || "-"}
                       </div>
                       <div className="text-xs capitalize text-slate-400">
                         {commission.accountType}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-slate-600">{commission.typeLabel}</td>
-                    <td className="px-4 py-3 text-slate-600">{commission.tenantName || "—"}</td>
+                    <td className="px-4 py-3 text-slate-600">{commission.tenantName || "-"}</td>
                     <td className="px-4 py-3 text-xs capitalize text-slate-500">
                       {String(commission.sourceType || "").replace("_", " ")}
                     </td>
@@ -868,13 +868,13 @@ export default function PlatformPartnersPage() {
                   <tr key={payout.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-3 font-medium text-slate-700">{payout.periodMonth}</td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{payout.accountName || "—"}</div>
+                      <div className="font-medium text-slate-900">{payout.accountName || "-"}</div>
                       <div className="text-xs text-slate-400">{payout.accountPhone}</div>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
                       {inr(payout.amount)}
                     </td>
-                    <td className="px-4 py-3 uppercase text-slate-500">{payout.method || "—"}</td>
+                    <td className="px-4 py-3 uppercase text-slate-500">{payout.method || "-"}</td>
                     <td className="px-4 py-3">
                       <Pill status={payout.status} styles={PAYOUT_STATUS_STYLES} />
                     </td>

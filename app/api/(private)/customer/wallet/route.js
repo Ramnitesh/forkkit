@@ -14,8 +14,8 @@ import { requireCustomer } from "@/api/_lib/customer-auth";
  * logged-in storefront customer.
  *
  * The wallet is a feature the store pays for (customerWallet). When it is
- * not active the route answers `enabled: false` with empty data — the same
- * shape the membership route uses — so the storefront can render "This
+ * not active the route answers `enabled: false` with empty data - the same
+ * shape the membership route uses - so the storefront can render "This
  * store doesn't offer wallet" instead of a zero-balance UI that asks for
  * top-ups nobody can approve.
  */
@@ -85,7 +85,7 @@ export async function GET(request) {
     /*
      * The signup bonus this customer is still holding, if a coupon was applied
      * to them at all. Checkout and booking apply this automatically, so the storefront
-     * has to be able to name it — a silent reduction on the total is not
+     * has to be able to name it - a silent reduction on the total is not
      * something a customer should have to work out for themselves. Null when
      * there is no coupon, when the bonus was never granted, or after a
      * clawback cleared it.

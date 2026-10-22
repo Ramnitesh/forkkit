@@ -45,7 +45,7 @@ export default function PlatformAuditLogPage() {
 
         const data = await platformApi("audit-log", {
           query: {
-            /* `type`, not `action` — see the route's note. */
+            /* `type`, not `action` - see the route's note. */
             type: action || undefined,
             limit: PAGE_SIZE,
             offset,

@@ -78,7 +78,7 @@ export function commissionHighlights(accountType, rates) {
       key: "team",
       label: "On your team's referrals",
       rate: teamOwnerShare,
-      hint: `When your agents bring in a merchant, they earn ${plan.agent}% and you get this share — no selling needed.`,
+      hint: `When your agents bring in a merchant, they earn ${plan.agent}% and you get this share - no selling needed.`,
     });
   }
 
@@ -303,8 +303,8 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
               <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
               <span>
                 {accountType === "manager"
-                  ? "Every agent you add from the Team page gets their own referral code — you keep earning on everything they bring in."
-                  : "Add agents to your team from the Team page. Their referral code is their own — you keep earning on everything they bring in."}
+                  ? "Every agent you add from the Team page gets their own referral code - you keep earning on everything they bring in."
+                  : "Add agents to your team from the Team page. Their referral code is their own - you keep earning on everything they bring in."}
               </span>
             </div>
           ) : null}
@@ -392,6 +392,6 @@ export function markAutoShown(rates) {
   try {
     window.localStorage.setItem(storageKey(), ratesVersion(rates));
   } catch {
-    /* storage unavailable — the popup simply shows again next time */
+    /* storage unavailable - the popup simply shows again next time */
   }
 }

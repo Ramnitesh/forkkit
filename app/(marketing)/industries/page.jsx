@@ -82,7 +82,7 @@ export default function IndustriesPage() {
               </span>
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-8 text-white/65">
-              Indocia is built around how each industry actually sells —
+              Indocia is built around how each industry actually sells -
               ordering for bakeries and restaurants, bookings for salons and
               hotels, catalogues for boutiques and shops. Pick yours and see
               the setup.

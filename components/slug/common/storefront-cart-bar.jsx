@@ -20,7 +20,7 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
  * with the line count, the running total and a link into the cart. It replaces
  * the per-page bars that used to carry this (the home page's desktop-only pill
  * and the order page's own bar), which were missing on phones and on the
- * standalone shop, product and wishlist pages entirely — the pages a shopper
+ * standalone shop, product and wishlist pages entirely - the pages a shopper
  * actually adds from.
  *
  * The chrome hides it on the cart page itself (the bar would point at the page

@@ -535,7 +535,7 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
           <div className="mb-5">
             <UpgradeNotice
               title="Room bookings are off"
-              body="This layout is built around reservations. Add the bookings flow (Growth plan) to turn the room search into real bookings — customers currently enquire via WhatsApp instead."
+              body="This layout is built around reservations. Add the bookings flow (Growth plan) to turn the room search into real bookings - customers currently enquire via WhatsApp instead."
             />
           </div>
         )}

@@ -11,7 +11,7 @@ import { normalizeOrderItems } from "@/lib/order-items";
  * Public invoice payload for the customer-facing invoice page. Access is
  * granted by either:
  *
- *   - ?key= — the first 8 chars of the invoice id (unguessable link
+ *   - ?key= - the first 8 chars of the invoice id (unguessable link
  *     shared by the business over WhatsApp/email), or
  *   - a customer Bearer token owning the invoice.
  */
@@ -273,7 +273,7 @@ export async function GET(request, { params }) {
         /*
          * Normalized: an invoice snapshots the order's items verbatim, so
          * one raised from a pre-canonical booking line would otherwise
-         * print "undefined × Haircut & Styling — ₹0" here. Read-side
+         * print "undefined × Haircut & Styling - ₹0" here. Read-side
          * normalization keeps every already-issued invoice correct
          * without touching a row. See lib/order-items.js.
          */

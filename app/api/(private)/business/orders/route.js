@@ -82,7 +82,7 @@ import { ALLOWED_STATUSES, normalizeOrderStatus } from "@/lib/order-status";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 
-/** GET /api/business/orders — tenant's orders & bookings. */
+/** GET /api/business/orders - tenant's orders & bookings. */
 export async function GET(request) {
   const { user, error } = await requirePermission(request, "orders", "read");
 
@@ -117,8 +117,8 @@ export async function GET(request) {
      * Fulfillment date, falling back to when the order was placed.
      *
      * Compared as parsed instants, NOT as text. `scheduledAt` is a `text`
-     * column holding several different shapes — naive `2026-10-04T20:00`,
-     * `2026-10-04T17:30:00`, `...+05:30`, `...000Z` — and a string comparison
+     * column holding several different shapes - naive `2026-10-04T20:00`,
+     * `2026-10-04T17:30:00`, `...+05:30`, `...000Z` - and a string comparison
      * against a UTC boundary reads the naive ones as UTC. An 8pm booking then
      * sorts past the end of its own IST day, which is `18:30Z`, and "Today"
      * drops it. See lib/order-window.js for the full account.
@@ -138,7 +138,7 @@ export async function GET(request) {
 
       // `::timestamptz` on the bound value is not optional. Every value in
       // `params` arrives as text, and Postgres will not compare a `timestamp`
-      // against a `text` — it only ever worked here because both sides used to
+      // against a `text` - it only ever worked here because both sides used to
       // be text. Without the cast this throws "operator does not exist" on the
       // first filtered request rather than returning wrong rows, which at least
       // fails loudly.
@@ -260,7 +260,7 @@ export async function GET(request) {
     ).toLowerCase();
 
     /*
-     * "Free" means "not Storefront Pro" — the same single predicate
+     * "Free" means "not Storefront Pro" - the same single predicate
      * every paid-vs-free gate uses. Informational only on this page;
      * the booking entitlement comes from getRecordAccess below.
      */
@@ -310,7 +310,7 @@ export async function GET(request) {
     return json({
       /*
        * Items are normalized on the way out, not at the write alone.
-       * Rows written by older builds — bookings, chiefly — carry
+       * Rows written by older builds - bookings, chiefly - carry
        * `{ name, price }` with no `qty`/`unitPrice`, and this list is
        * what the order drawer seeds its bill from: read raw, one of
        * those rows prices at ₹0, reads as settled and completes itself
@@ -354,7 +354,7 @@ export async function GET(request) {
 }
 
 /**
- * POST /api/business/orders — tenant records an offline order / appointment.
+ * POST /api/business/orders - tenant records an offline order / appointment.
  */
 export async function POST(request) {
   const { user, error } = await requirePermission(request, "orders", "create");
@@ -432,10 +432,10 @@ export async function POST(request) {
     /*
      * Who served the customer, resolved by the shared helper (see
      * lib/assign-staff.js): the person asked for while they are still an
-     * active user of this tenant (the owner counts — the public booking
+     * active user of this tenant (the owner counts - the public booking
      * route has always accepted them), the OWNER when that id no longer
      * resolves, and the OWNER by default while the tenant has no active
-     * staff yet — the first record a new business creates should belong
+     * staff yet - the first record a new business creates should belong
      * to the person actually doing the work, not to nobody.
      *
      * This used to 400 with "Staff member not found" whenever the id was
@@ -444,8 +444,8 @@ export async function POST(request) {
      * to correct the record with.
      *
      * Only an EXPLICIT assignment is permission-gated, as before. The
-     * fallbacks are not a staff choice — they are the record defaulting
-     * to the owner — and a staff-role user's own record must not 403 on
+     * fallbacks are not a staff choice - they are the record defaulting
+     * to the owner - and a staff-role user's own record must not 403 on
      * its way in.
      */
     const requestedStaffId = String(body.assignedStaffId || "").trim();
@@ -468,7 +468,7 @@ export async function POST(request) {
     /*
      * The shared normalizer (lib/order-items.js) is used rather than a
      * third local copy: same trimmed name, whole qty >= 1, non-negative
-     * unit price — plus the `price` fallback, so an order line submitted
+     * unit price - plus the `price` fallback, so an order line submitted
      * in the shape the booking route used to store cannot be written
      * back at ₹0.
      */
@@ -597,7 +597,7 @@ export async function POST(request) {
 
     /*
      * The chosen table/room/bed/seat, validated to belong to this tenant
-     * and still active — the same rules the storefront booking route uses,
+     * and still active - the same rules the storefront booking route uses,
      * so a walk-in booking and a guest booking cannot disagree about what
      * is bookable.
      */
@@ -683,7 +683,7 @@ export async function POST(request) {
         membershipApplied,
         jsonValue(membershipItems),
         membershipEligibleAmount,
-        // Defaults to "membership" — the behaviour every record had
+        // Defaults to "membership" - the behaviour every record had
         // before paymentSource existed.
         normalizePaymentSource(body.paymentSource),
         new Date().toISOString(),
@@ -699,7 +699,7 @@ export async function POST(request) {
     );
 
     /*
-     * Membership usage is NOT recorded here — the discounted amount is
+     * Membership usage is NOT recorded here - the discounted amount is
      * consumed from the member's balance only when the order is marked
      * completed (see business/orders/[id] PATCH).
      */
@@ -769,12 +769,12 @@ export async function POST(request) {
       summary: `Record created (${mode})${
         assignedStaffId
           ? assignedStaffId === requestedStaffId
-            ? " — staff assigned"
+            ? " - staff assigned"
             : requestedStaffId
-              ? " — owner assigned (requested staff not found)"
-              : " — owner assigned (no staff yet)"
+              ? " - owner assigned (requested staff not found)"
+              : " - owner assigned (no staff yet)"
           : ""
-      }${membershipDiscount > 0 ? ` — membership discount ₹${membershipDiscount}` : ""}`,
+      }${membershipDiscount > 0 ? ` - membership discount ₹${membershipDiscount}` : ""}`,
       detail: {
         mode,
         items: items.length,

@@ -11,7 +11,7 @@
  *
  * Covers the sharer side of the payout. The redeemer customer's bonus now
  * lands at bind time and is reversed on cancellation, which has its own
- * harness in scripts/verify-coupon-immediate.mjs — this script seeds that
+ * harness in scripts/verify-coupon-immediate.mjs - this script seeds that
  * side of the coupon so the completion path has a realistic row to work on.
  *
  * Runs against a real tenant and a real database, creating its own throwaway
@@ -32,7 +32,7 @@ function check(name, ok, detail = "") {
     console.log(`✅ PASS  ${name}`);
   } else {
     failed += 1;
-    console.log(`❌ FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`❌ FAIL  ${name}${detail ? ` - ${detail}` : ""}`);
   }
 }
 
@@ -133,7 +133,7 @@ async function couponRow(couponId) {
 
 try {
   /* ---------------------------------------------------------------
-     SETUP — pick a tenant and grant it the feature directly.
+     SETUP - pick a tenant and grant it the feature directly.
      Activation normally happens through a paid feature request, which
      needs a platform admin; for a verification run a direct grant is
      fine and is undone in the finally block.
@@ -143,7 +143,7 @@ try {
     `SELECT id FROM tenants ORDER BY id LIMIT 1`,
   );
 
-  if (!tenantRows[0]) throw new Error("No tenants found — run the seed first");
+  if (!tenantRows[0]) throw new Error("No tenants found - run the seed first");
 
   tenantId = tenantRows[0].id;
 
@@ -234,8 +234,8 @@ try {
   ]);
 
   /* Mint a code and bind the coupon with plain SQL, mirroring what
-     lib/coupons.js does. This script cannot import that module — its import
-     chain uses extensionless specifiers that only webpack resolves — and the
+     lib/coupons.js does. This script cannot import that module - its import
+     chain uses extensionless specifiers that only webpack resolves - and the
      point here is to exercise the live HTTP payout path end to end. The
      decision rules it calls are imported from lib/coupon-rules.js below, and
      the bind guards are covered by check-coupons.mjs.
@@ -522,7 +522,7 @@ try {
   /* --- THE ONCE-PER-ACCOUNT INVARIANT -------------------------------
      The OTP route binds a coupon for an EXISTING customer row, not only one
      it created itself, because guest checkout creates that row first via
-     ensureCustomerRecord — and a friend who redeems usually checks out as a guest
+     ensureCustomerRecord - and a friend who redeems usually checks out as a guest
      rather than signing up. That change is only safe while an account can
      still be attributed exactly once, which is what stops a customer re-running
      login to farm a fresh sharer's credit. Assert it against the live schema
@@ -610,7 +610,7 @@ try {
   check(
     "a second attribution for the SAME account is refused by the database",
     secondInsert === "23505",
-    `got ${secondInsert} — the once-per-account guard does not hold`,
+    `got ${secondInsert} - the once-per-account guard does not hold`,
   );
 
   /* A different account under the same sharer must still be allowed, or the
@@ -657,11 +657,11 @@ try {
   );
 } catch (error) {
   failed += 1;
-  console.log(`❌ FAIL  harness error — ${error?.message}`);
+  console.log(`❌ FAIL  harness error - ${error?.message}`);
   console.error(error);
 } finally {
   /* ---------------------------------------------------------------
-     CLEANUP — remove every row this run created, then restore the
+     CLEANUP - remove every row this run created, then restore the
      tenant's coupon program and feature activation exactly as found.
      --------------------------------------------------------------- */
 

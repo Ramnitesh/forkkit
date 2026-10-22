@@ -13,8 +13,8 @@ import {
    Authenticated activity beacon for the business dashboard. The
    dashboard layout and feature pages fire page views and interest
    events (opening the plan chooser, opening a feature's settings)
-   through here. Server-side events — logins, payments, feature
-   requests — are written directly by their own routes instead.
+   through here. Server-side events - logins, payments, feature
+   requests - are written directly by their own routes instead.
 
    Tracking is best-effort: it must never fail the page that fired
    it, so auth failures are ignored silently and every write is
@@ -38,7 +38,7 @@ export async function POST(request) {
     const payload = token ? verifyToken(token) : null;
 
     if (!payload || !payload.userId || !payload.tenantId) {
-      /* Unauthenticated — nothing to track. Return ok to keep the
+      /* Unauthenticated - nothing to track. Return ok to keep the
          beacon fire-and-forget from the client's perspective. */
       return json({ ok: true });
     }

@@ -26,7 +26,7 @@ function check(name, ok, detail = "") {
   if (ok) pass++;
   else fail++;
 
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` - ${detail}` : ""}`);
 }
 
 const { rows } = await pool.query(

@@ -20,7 +20,7 @@ import { useStorefrontCart } from "@/components/slug/templates/industry/shared/c
  * Every saved product in one place.
  *
  * The wishlist itself is local (ids only), so this page resolves those ids
- * through the public catalogue — stock and price stay live, and a product the
+ * through the public catalogue - stock and price stay live, and a product the
  * store has since deleted simply disappears instead of going stale. Each row
  * can be moved to the cart or removed without touching the other.
  */

@@ -217,7 +217,7 @@ export default function BusinessCategories() {
         variantOptionPlaceholder: "Option value (e.g. 30 min, 60 min)",
 
         noVariants:
-          "No service options — services in this category will not offer choices.",
+          "No service options - services in this category will not offer choices.",
 
         addonsLabel: "Extras",
 
@@ -226,7 +226,7 @@ export default function BusinessCategories() {
         addonPlaceholder: "Extra name (e.g. Hair Wash, Serum, Head Massage)",
 
         noAddons:
-          "No extras — services in this category won't have additional options.",
+          "No extras - services in this category won't have additional options.",
 
         namePlaceholder: "e.g. Hair, Facial, Nails, Spa",
 
@@ -298,7 +298,7 @@ export default function BusinessCategories() {
         variantOptionPlaceholder: "Option label (e.g. 1 kg)",
 
         noVariants:
-          "No variants — products in this category will not offer size/style choices.",
+          "No variants - products in this category will not offer size/style choices.",
 
         addonsLabel: "Add-ons",
 
@@ -306,7 +306,7 @@ export default function BusinessCategories() {
 
         addonPlaceholder: "Add-on name (e.g. Candles, Extra shot)",
 
-        noAddons: "No add-ons — products in this category won't have extras.",
+        noAddons: "No add-ons - products in this category won't have extras.",
 
         namePlaceholder: "e.g. Cakes, Bouquets, Meeting Rooms",
 
@@ -413,7 +413,7 @@ export default function BusinessCategories() {
       setTenant(detectedTenant);
 
       /*
-       * Storefront Pro is the overview's top-level derived flag — merge
+       * Storefront Pro is the overview's top-level derived flag - merge
        * it onto the subscription object so the free-vs-paid limit checks
        * below read one value (`subscription.storefrontPro`).
        */

@@ -4,7 +4,7 @@ import { getPublicPartnerRates } from "@/lib/partners";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/partner/rates — the commission plan as the portal advertises it.
+ * GET /api/partner/rates - the commission plan as the portal advertises it.
  *
  * Public on purpose: the sign-in and "become a partner" screens have no
  * session yet, and the numbers are a headline, not sensitive data. The rates

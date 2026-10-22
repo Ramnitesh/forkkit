@@ -8,7 +8,7 @@ import {
 import { getPartnerSettings } from "@/lib/partners";
 
 /**
- * GET /api/partner/earnings — commission history + running totals.
+ * GET /api/partner/earnings - commission history + running totals.
  *
  * Runs the qualification sweep first so a commission whose hold window
  * has elapsed shows as available without waiting for a scheduler.

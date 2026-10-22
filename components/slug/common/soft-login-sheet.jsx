@@ -31,7 +31,7 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
  * A customer reaching the checkout or the booking form does not have an
  * account and did not ask for one. Sending them to a login page would throw
  * away the cart they just filled in, so identity is settled here instead,
- * immediately before the action that needs it — the same phone, the same
+ * immediately before the action that needs it - the same phone, the same
  * tenant, the same two OTP endpoints the account screen uses. There is
  * deliberately no second OTP system here: the code has to prove control of the
  * number, which means it has to go through the one verifier.
@@ -134,7 +134,7 @@ export default function SoftLoginSheet({
     onAdoptSession?.({ accessToken, customer });
 
     /*
-     * The code is spent either way — accepted or rejected — so it must not be
+     * The code is spent either way - accepted or rejected - so it must not be
      * offered again on a later visit.
      */
     clearPendingCouponCode(slug);
@@ -142,12 +142,12 @@ export default function SoftLoginSheet({
     if (coupon?.applied) {
       /*
        * The bonus is credited server-side before this response, so saying
-       * "on the way" would be wrong — it is already spendable. Zero means the
+       * "on the way" would be wrong - it is already spendable. Zero means the
        * store runs a sharer-only program, so there is nothing to announce.
        */
       toast.success(
         coupon.bonusAmount > 0
-          ? `Coupon applied — ${inr(coupon.bonusAmount)} added to your wallet`
+          ? `Coupon applied - ${inr(coupon.bonusAmount)} added to your wallet`
           : "Coupon applied",
       );
     } else if (coupon?.message) {
@@ -209,8 +209,8 @@ export default function SoftLoginSheet({
        * `coupon` is held alongside the token rather than announced here.
        *
        * A number with no account on file is asked for a name, which means the
-       * first-time customer — the one most likely to have arrived on a `?ref=`
-       * link — is the one who goes through a second step. Announcing the bonus
+       * first-time customer - the one most likely to have arrived on a `?ref=`
+       * link - is the one who goes through a second step. Announcing the bonus
        * before asking for the name would have it vanish off the screen before
        * they finished, and a customer who reads nothing else would never learn
        * their wallet had just been credited.
@@ -223,7 +223,7 @@ export default function SoftLoginSheet({
 
       /*
        * The number is proved at this point, so asking for a name is safe. It
-       * is still only asked when the account has none — a returning customer
+       * is still only asked when the account has none - a returning customer
        * already told the store what to call them, and re-typing it here is how
        * an order ends up filed under a spelling the account never had.
        */
@@ -281,7 +281,7 @@ export default function SoftLoginSheet({
        * who has already verified their number.
        *
        * The coupon comes along from the pending session, so the announcement
-       * survives the extra step — see where `pending` is set for why it is
+       * survives the extra step - see where `pending` is set for why it is
        * held rather than shown.
        */
       finish(

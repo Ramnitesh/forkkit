@@ -26,7 +26,7 @@ const formatDateTime = (value) =>
         dateStyle: "medium",
         timeStyle: "short",
       })
-    : "—";
+    : "-";
 
 const STATUS_STYLES = {
   requested: "bg-amber-100 text-amber-800",
@@ -257,7 +257,7 @@ export default function BusinessReturnsPage() {
                 <div className="mt-3 space-y-1 text-sm">
                   <p>
                     <span className="text-muted-foreground">Reason: </span>
-                    {request.reason || "—"}
+                    {request.reason || "-"}
                   </p>
 
                   {request.note && (

@@ -17,7 +17,7 @@ import {
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
 
-/** POST /api/signup — email-based storefront signup. */
+/** POST /api/signup - email-based storefront signup. */
 export async function POST(request) {
   const db = getDb();
 
@@ -45,7 +45,7 @@ export async function POST(request) {
     businessEmail,
     address,
 
-    // PARTNER REFERRAL (optional) — a code from a partner/agent link.
+    // PARTNER REFERRAL (optional) - a code from a partner/agent link.
     ref,
   } = body;
 
@@ -116,7 +116,7 @@ export async function POST(request) {
 
     /*
      * The "Other" industry stores the visitor's own words as the business
-     * type — without it the tenant would have no label at all, so it is
+     * type - without it the tenant would have no label at all, so it is
      * refused before anything is written.
      */
     if (cleanIndustry === CUSTOM_INDUSTRY_SLUG) {
@@ -223,7 +223,7 @@ export async function POST(request) {
       ],
     );
 
-    /* Fresh "Other" tenants get a genuinely empty catalogue — their
+    /* Fresh "Other" tenants get a genuinely empty catalogue - their
      * business type is unknown, so even generic placeholder categories
      * would be guesswork. An admin who later changes an existing store to
      * "Other" with catalog replacement still gets the generic placeholder

@@ -252,7 +252,7 @@ export default function BusinessOutletsPage() {
           <div className="py-10 text-center">
             <Building2 className="mx-auto h-10 w-10 text-muted-foreground/30" />
             <p className="mt-3 text-sm text-muted-foreground">
-              No outlets yet. Add your branches — products, orders and
+              No outlets yet. Add your branches - products, orders and
               bookings can then be scoped per outlet.
             </p>
           </div>

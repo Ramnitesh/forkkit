@@ -10,7 +10,7 @@ import {
 export const metadata = pageMetadata({
   title: "Indocia - Websites & WhatsApp Ordering for Local Businesses",
   description:
-    "Build a free website for your bakery, café, restaurant, salon, hotel or local shop. Customers order and book directly — all conversations continue on WhatsApp.",
+    "Build a free website for your bakery, café, restaurant, salon, hotel or local shop. Customers order and book directly - all conversations continue on WhatsApp.",
   path: "/",
 });
 

@@ -7,7 +7,7 @@ import { platformApi } from "./platformApi";
 
 /**
  * Edit one feature's admin-owned fields: label, description, icon and
- * annual price. Availability is deliberately not here — it lives on the
+ * annual price. Availability is deliberately not here - it lives on the
  * catalog card as a one-click control so a kill switch never needs a
  * form submission to be obvious.
  */
@@ -138,7 +138,7 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
 
               {isBase && (
                 <p className="mt-1.5 text-xs text-slate-400">
-                  Base feature — always free and always on.
+                  Base feature - always free and always on.
                 </p>
               )}
             </div>

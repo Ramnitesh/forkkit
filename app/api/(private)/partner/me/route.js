@@ -2,7 +2,7 @@ import { json } from "@/api/_lib/helpers";
 import { requirePartner } from "@/api/_lib/partner-auth";
 import { getPublicPartnerRates } from "@/lib/partners";
 
-/** GET /api/partner/me — the signed-in partner account. */
+/** GET /api/partner/me - the signed-in partner account. */
 export async function GET(request) {
   const auth = await requirePartner(request);
 

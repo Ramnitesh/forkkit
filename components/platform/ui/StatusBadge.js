@@ -2,7 +2,7 @@ import { CheckCircle2, XCircle } from "lucide-react";
 
 export default function StatusBadge({ status }) {
   if (!status) {
-    return <span className="text-xs text-slate-400">—</span>;
+    return <span className="text-xs text-slate-400">-</span>;
   }
 
   const normalized = String(status).toLowerCase();

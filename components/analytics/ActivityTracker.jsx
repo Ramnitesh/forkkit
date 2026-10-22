@@ -11,7 +11,7 @@ import { usePathname } from "next/navigation";
    business page the tenant opens, so the platform admin can see
    what each tenant is actually exploring. Fires only when a
    token exists (signed-in), never on the login page, and is
-   best-effort on the server — it can't disturb the dashboard.
+   best-effort on the server - it can't disturb the dashboard.
 ========================================================= */
 
 const SKIP_PATHS = ["/business/login"];
@@ -37,7 +37,7 @@ export default function ActivityTracker() {
     if (!token) return;
 
     /*
-     * Same dedupe window as the public tracker — counts real
+     * Same dedupe window as the public tracker - counts real
      * navigation between pages, swallows StrictMode double-fires.
      */
     const now = Date.now();
@@ -67,7 +67,7 @@ export default function ActivityTracker() {
           keepalive: true,
         }).catch(() => {});
       } catch {
-        /* Tracking is additive — never let it disturb the page. */
+        /* Tracking is additive - never let it disturb the page. */
       }
     };
 

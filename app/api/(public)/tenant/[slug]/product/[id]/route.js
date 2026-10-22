@@ -4,7 +4,7 @@ import { publicJson, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 
 /**
- * GET /api/tenant/:slug/product/:id — public product detail with a minimal
+ * GET /api/tenant/:slug/product/:id - public product detail with a minimal
  * tenant snippet for theming.
  */
 export async function GET(request, { params }) {

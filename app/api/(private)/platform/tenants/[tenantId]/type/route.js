@@ -49,8 +49,8 @@ async function requirePlatformAdmin(request) {
 /**
  * Change the business type of a store.
  *
- * Accepts `{ industry, setup, replaceCatalog }` — the same shape the signup
- * flow uses — and keeps the legacy `{ template }` shape working for older
+ * Accepts `{ industry, setup, replaceCatalog }` - the same shape the signup
+ * flow uses - and keeps the legacy `{ template }` shape working for older
  * clients. Writes the industry, the industry answers, the storefront theme
  * and clears the storefront override when the industry changes.
  */
@@ -104,10 +104,10 @@ export async function PUT(request, { params }) {
     /*
      * Two shapes are accepted:
      *
-     *   1. `industry` — the shape the signup flow uses. The industry decides
+     *   1. `industry` - the shape the signup flow uses. The industry decides
      *      the template, the answers and the storefront theme, exactly like
      *      it does for a self-serve signup.
-     *   2. `template` — the legacy shape, kept so older clients keep
+     *   2. `template` - the legacy shape, kept so older clients keep
      *      working. It only changes the layout; the industry (and therefore
      *      the industry layout of the storefront) is left untouched.
      */
@@ -138,7 +138,7 @@ export async function PUT(request, { params }) {
 
       /*
        * The "Other" industry stores the admin's own words as the business
-       * type — without it the store would have no label at all.
+       * type - without it the store would have no label at all.
        */
       if (industry === CUSTOM_INDUSTRY_SLUG) {
         const businessType = String(industrySetup.businessType || "").trim();

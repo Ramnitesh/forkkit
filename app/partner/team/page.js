@@ -152,7 +152,7 @@ export default function PartnerTeamPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate font-medium text-slate-900">
-                      {member.name || "—"}
+                      {member.name || "-"}
                     </div>
                     <div className="text-xs text-slate-400">
                       {TYPE_LABELS[member.accountType] || member.accountType}
@@ -198,7 +198,7 @@ export default function PartnerTeamPage() {
               <tbody>
                 {team.map((member) => (
                   <tr key={member.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-3 font-medium text-slate-900">{member.name || "—"}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900">{member.name || "-"}</td>
 
                     <td className="px-4 py-3 text-slate-600">
                       {TYPE_LABELS[member.accountType] || member.accountType}

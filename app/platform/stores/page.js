@@ -14,7 +14,7 @@ import {
   getIndustryLabel,
 } from "@/lib/industry-setup";
 
-/* The business type of a store — the free-text "Other" type, the industry
+/* The business type of a store - the free-text "Other" type, the industry
  * label, or the storefront layout for stores created before the industry
  * column existed. */
 function businessTypeLabel(tenant) {

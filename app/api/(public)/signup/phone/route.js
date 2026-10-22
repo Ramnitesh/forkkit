@@ -18,7 +18,7 @@ import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
 import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
 
-/** POST /api/signup/phone — OTP-verified phone signup. */
+/** POST /api/signup/phone - OTP-verified phone signup. */
 export async function POST(request) {
   const db = getDb();
 
@@ -216,7 +216,7 @@ export async function POST(request) {
         ],
       );
 
-      /* Fresh "Other" tenants start with an empty catalogue — their business
+      /* Fresh "Other" tenants start with an empty catalogue - their business
        * type is unknown, so placeholder categories would be guesswork. */
       if (cleanIndustry !== CUSTOM_INDUSTRY_SLUG) {
         await createStarterCatalog(db, tenantId, resolvedTemplate);
@@ -256,7 +256,7 @@ export async function POST(request) {
     }
 
     /*
-     * Partner attribution — first-touch, immutable, best-effort. The
+     * Partner attribution - first-touch, immutable, best-effort. The
      * cookie carries `CODE~issuedAt`; the body's `ref` wins as the code,
      * and its click time is only trusted when the cookie names the same
      * code (otherwise the timestamp belongs to a different link).

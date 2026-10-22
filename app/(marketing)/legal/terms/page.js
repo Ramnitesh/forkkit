@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, FileText } from "lucide-react";
 
 import { pageMetadata } from "@/lib/seo";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata = pageMetadata({
   title: "Terms of Service | Indocia",
@@ -397,7 +398,7 @@ export default function TermsPage() {
                 Jodhpur - 342001, Rajasthan, India
               </p>
 
-              <p className="mt-1 text-white/50">Email: hello@hexatech.dev</p>
+              <p className="mt-1 text-white/50">Email: {LEGAL_CONTACT_EMAIL}</p>
 
               <p className="mt-1 text-white/50">Website: www.hexatech.dev</p>
 

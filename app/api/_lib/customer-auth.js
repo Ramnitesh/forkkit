@@ -33,7 +33,7 @@ export function signCustomerToken(customer, tenant) {
  * Pass expectedTenantId to enforce that the token belongs to the tenant
  * whose resource is being accessed.
  *
- * A customer of a suspended store is refused too — the storefront is
+ * A customer of a suspended store is refused too - the storefront is
  * closed, so their session has nothing to act on.
  *
  * Returns `{ customer }` payload on success or `{ error }` (a

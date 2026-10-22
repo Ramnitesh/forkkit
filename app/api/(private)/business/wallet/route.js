@@ -67,7 +67,7 @@ export async function GET(request) {
 }
 
 /**
- * PATCH /api/business/wallet — save loyalty settings.
+ * PATCH /api/business/wallet - save loyalty settings.
  *
  * Body: { pointsRate, pointValue }
  */

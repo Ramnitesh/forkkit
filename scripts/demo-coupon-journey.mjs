@@ -62,7 +62,7 @@ try {
   const customer = c[0];
 
   console.log(`\n${"=".repeat(64)}`);
-  console.log(`  ${tenant.name || tenant.slug}  —  ${customer.name} (${customer.phone})`);
+  console.log(`  ${tenant.name || tenant.slug}  -  ${customer.name} (${customer.phone})`);
   console.log(`${"=".repeat(64)}`);
 
   /* Mirror signCustomerToken in app/api/_lib/customer-auth.js, which cannot be
@@ -88,10 +88,10 @@ try {
   const d = summary.body;
 
   if (summary.status !== 200) {
-    console.log(`    HTTP ${summary.status} — ${JSON.stringify(summary.body)}`);
+    console.log(`    HTTP ${summary.status} - ${JSON.stringify(summary.body)}`);
   } else {
 
-    line("program active", d.isActive ? "yes" : "NO — tab will say 'no program'");
+    line("program active", d.isActive ? "yes" : "NO - tab will say 'no program'");
     line("their code", d.code);
     line("friends joined", d.stats?.total ?? 0);
     line("rewards credited", `${d.stats?.credited ?? 0} (${fmt(d.stats?.creditedAmount)})`);
@@ -119,7 +119,7 @@ try {
     for (const l of wrap(share.body.message, 58)) console.log(`  │ ${l}`);
     console.log(`  └${"─".repeat(60)}`);
   } else {
-    console.log(`    HTTP ${share.status} — ${JSON.stringify(share.body)}`);
+    console.log(`    HTTP ${share.status} - ${JSON.stringify(share.body)}`);
   }
 
   /* ---- SCREEN 3: the friend opens that link ----------------------- */
@@ -137,7 +137,7 @@ try {
 
   /* ---- SCREEN 3b: or the friend types the code instead ------------ */
 
-  console.log("\n[4] Friend got only the code as text — taps 'Have a coupon code?'");
+  console.log("\n[4] Friend got only the code as text - taps 'Have a coupon code?'");
 
   const good = await api("/api/customer/coupons/validate", {
     body: { tenantSlug: TENANT_SLUG, code: share.body?.code || customer.couponCode },
@@ -184,7 +184,7 @@ try {
   console.log(`  Window: ${program.attributionWindowDays} days from signup, then it expires`);
   console.log(`  ${"─".repeat(62)}`);
 
-  console.log("\n[6] Screen 1 again — the same tab now shows the result\n");
+  console.log("\n[6] Screen 1 again - the same tab now shows the result\n");
   console.log(`      Friends ${d?.stats?.total ?? 0}   Rewarded ${d?.stats?.credited ?? 0}   Earned ${fmt(d?.stats?.earned)}`);
   console.log(`      ─────────────────────────────────────────────`);
   console.log(`      ${share.body?.code}  Your friend   ✓ Reward credited   ${fmt(program.sharerRewardAmount)}`);

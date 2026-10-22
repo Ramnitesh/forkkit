@@ -6,9 +6,9 @@
  * The bug this guards: a paid, activated feature that a tenant cannot find.
  * Each of these three is reachable from the Feature page's Manage panel AND
  * from its own /business/* route, but a nav entry that never renders makes an
- * active feature look broken. The two halves are gated on different keys —
+ * active feature look broken. The two halves are gated on different keys -
  * canAccess() reads the permission grant, hasModule() reads the
- * tenants.enabledModules feature mirror — so both are asserted here.
+ * tenants.enabledModules feature mirror - so both are asserted here.
  *
  * Usage: node --env-file=.env scripts/verify-customer-modules-nav.mjs
  */
@@ -24,15 +24,15 @@ function check(name, ok, detail = "") {
     console.log(`✅ PASS  ${name}`);
   } else {
     failed += 1;
-    console.log(`❌ FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`❌ FAIL  ${name}${detail ? ` - ${detail}` : ""}`);
   }
 }
 
 /*
- * featureKey  — what hasModule() looks for in tenants.enabledModules
- * permission  — what canAccess() looks for in the user's grants
- * route       — the page the sidebar entry links to
- * apiPath     — the list endpoint, to prove the backend gate agrees
+ * featureKey  - what hasModule() looks for in tenants.enabledModules
+ * permission  - what canAccess() looks for in the user's grants
+ * route       - the page the sidebar entry links to
+ * apiPath     - the list endpoint, to prove the backend gate agrees
  */
 const MODULES = [
   {
@@ -76,7 +76,7 @@ const originalActivations = new Map();
  * Cleanup deletes by these exact ids rather than by (tenantId, featureKey).
  * Deleting by the pair looks equivalent but is not: this script removes the
  * existing activation before re-creating it, so a row that existed at the
- * start does NOT stop the insert from succeeding — ON CONFLICT never fires.
+ * start does NOT stop the insert from succeeding - ON CONFLICT never fires.
  * Deleting by pair would then leave the freshly inserted row behind, leaking
  * one activation per run. Tracking the ids removes the guesswork.
  */
@@ -124,7 +124,7 @@ try {
     `SELECT id, "enabledModules" FROM tenants ORDER BY id LIMIT 1`,
   );
 
-  if (!tenantRows[0]) throw new Error("No tenants found — run the seed first");
+  if (!tenantRows[0]) throw new Error("No tenants found - run the seed first");
 
   tenantId = tenantRows[0].id;
   originalModules = tenantRows[0].enabledModules;
@@ -319,7 +319,7 @@ try {
   );
 } catch (error) {
   failed += 1;
-  console.log(`❌ FAIL  harness error — ${error?.message}`);
+  console.log(`❌ FAIL  harness error - ${error?.message}`);
   console.error(error);
 } finally {
   try {
@@ -363,7 +363,7 @@ try {
     }
 
     if (tenantId) {
-      /* Restore NULL as NULL, not as an empty array — the mirror is
+      /* Restore NULL as NULL, not as an empty array - the mirror is
          denormalised and a tenant that never activated anything must keep
          reading back as unactivated. */
       if (originalModules === null || originalModules === undefined) {

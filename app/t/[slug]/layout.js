@@ -51,7 +51,7 @@ const getTenant = cache(async (slug, host, protocol) => {
 });
 
 /*
- * Metadata for a store we cannot describe — an unknown slug, a suspended
+ * Metadata for a store we cannot describe - an unknown slug, a suspended
  * store, or a store API that is momentarily unreachable. Generic and
  * noindex, which is what a page that renders its own "Store not found" /
  * "Temporarily unavailable" screen should advertise.
@@ -418,7 +418,7 @@ export async function generateMetadata({ params }) {
     };
   } catch (error) {
     /*
-     * Only reached for genuinely unexpected failures now — a missing tenant
+     * Only reached for genuinely unexpected failures now - a missing tenant
      * returns early above. Keep the log, because this one is not routine.
      */
     console.error("Tenant metadata error:", error);
@@ -491,7 +491,7 @@ export default async function TenantLayout({ children, params }) {
         */}
         <StorefrontSessionProvider slug={slug}>
           {/*
-            The shell's own fields — name for the header and More sheet, logo
+            The shell's own fields - name for the header and More sheet, logo
             for the header, and the contact details the More sheet offers as
             actions. Passed as plain props so the whole subtree stays
             server-rendered; only the chrome itself is client.

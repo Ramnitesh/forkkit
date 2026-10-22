@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Platform control plane — enforcement checks.
+ * Platform control plane - enforcement checks.
  *
  * Exercises the live domain layer (no HTTP) against the configured
  * database: tenant suspension, feature pricing, per-tenant grants and
@@ -16,7 +16,7 @@ const results = [];
 
 function check(name, passed, detail = "") {
   results.push({ name, passed, detail });
-  console.log(`${passed ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`${passed ? "PASS" : "FAIL"}  ${name}${detail ? ` - ${detail}` : ""}`);
 }
 
 const pool = new pg.Pool({
@@ -37,7 +37,7 @@ async function main() {
   );
 
   if (!tenants.length) {
-    console.error("No tenants in the database — seed first (npm run seed).");
+    console.error("No tenants in the database - seed first (npm run seed).");
     process.exit(2);
   }
 
@@ -159,7 +159,7 @@ async function main() {
 
   /* ---- 4. Admin grants carry payment proof ----
      Grants used to be free and silent. A grant is now how a payment
-     becomes access, so it must name a UTR — or be an explicit comp
+     becomes access, so it must name a UTR - or be an explicit comp
      with a reason. Both are asserted here; see
      scripts/verify-feature-payments.mjs for the full flow.
   */

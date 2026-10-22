@@ -36,7 +36,7 @@ const priceOf = (product) =>
  * It used to be added at 1 and then corrected on the order line, which put
  * two editable numbers on the same fact in two places. The line was edited
  * after the fact and never re-checked, so a quantity typed on the order
- * disagreed with the one the owner meant when they picked the item — and the
+ * disagreed with the one the owner meant when they picked the item - and the
  * price beside it had to stay read-only anyway, because it is the catalogue's
  * number and not the order's to change.
  *
@@ -50,7 +50,7 @@ const priceOf = (product) =>
  *
  * An order is rarely one item, and closing after each add turns building a
  * four-line order into four open-search-close cycles. It stays open, the staged
- * item clears, and the row that was just added says so — so "did that go in?"
+ * item clears, and the row that was just added says so - so "did that go in?"
  * has a visible answer without closing anything.
  */
 
@@ -89,7 +89,7 @@ export default function ServiceProductPicker({
 
   /*
    * Ids added during this visit, so each row can confirm itself. Reset with the
-   * dialog — the next time it opens the order has usually been saved, and a
+   * dialog - the next time it opens the order has usually been saved, and a
    * stale tick would be a lie.
    */
   const [addedIds, setAddedIds] = useState([]);
@@ -205,8 +205,8 @@ export default function ServiceProductPicker({
     if (!staged) return;
 
     /*
-     * The line carries the base price with the chosen options folded in — one
-     * unitPrice, because that is what the bill arithmetic reads — plus the
+     * The line carries the base price with the chosen options folded in - one
+     * unitPrice, because that is what the bill arithmetic reads - plus the
      * variant label and add-ons, which qualify the name rather than the price.
      */
     onSelect?.(staged, stagedQty, {
@@ -322,7 +322,7 @@ export default function ServiceProductPicker({
             The quantity, here rather than on the order line.
 
             The line total is shown beside it because the number about to be
-            committed is the one worth confirming — "3 × ₹99" is a decision,
+            committed is the one worth confirming - "3 × ₹99" is a decision,
             "3" on its own is a number that only means something once you
             remember the price.
         */}
@@ -349,7 +349,7 @@ export default function ServiceProductPicker({
                 Variants and add-ons, when the item offers them.
 
                 They fold into the line's unitPrice, so the choice has to be
-                made before the line exists — which is why they live with the
+                made before the line exists - which is why they live with the
                 quantity rather than on the order row afterwards.
               */}
               {stagedVariantList.length > 0 && (

@@ -30,11 +30,11 @@ import { ProfileCircle } from "@/components/business/ProfileCircle";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
 
   const parsed = new Date(value);
 
-  if (Number.isNaN(parsed.getTime())) return "—";
+  if (Number.isNaN(parsed.getTime())) return "-";
 
   return parsed.toLocaleDateString("en-IN", {
     day: "numeric",
@@ -59,7 +59,7 @@ const EMPTY_PLAN_FORM = {
 };
 
 /**
- * Membership management — plans, groups, enrolments, usage and top-ups.
+ * Membership management - plans, groups, enrolments, usage and top-ups.
  *
  * Lives here rather than in `app/business/membership/page.js` because the
  * Feature page embeds it: once the `membership` feature is active, its Manage
@@ -542,7 +542,7 @@ export default function MembershipPanel({ embedded = false }) {
                 <h1 className="text-2xl font-bold">Membership</h1>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                Sell paid memberships — members get discounts and benefits on
+                Sell paid memberships - members get discounts and benefits on
                 eligible orders, services and bookings. Every customer&apos;s
                 usage is tracked separately.
               </p>
@@ -622,7 +622,7 @@ export default function MembershipPanel({ embedded = false }) {
           <Crown className="mx-auto h-10 w-10 text-muted-foreground/40" />
           <h3 className="mt-3 font-semibold">No membership plans yet</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create a plan like "Gold — ₹999/year, 10% off, 12 free uses".
+            Create a plan like "Gold - ₹999/year, 10% off, 12 free uses".
           </p>
         </Card>
       ) : (
@@ -1716,7 +1716,7 @@ export default function MembershipPanel({ embedded = false }) {
                   <option value="">Select a plan...</option>
                   {plans.map((plan) => (
                     <option key={plan.id} value={plan.id}>
-                      {plan.name} — {inr(plan.price)}
+                      {plan.name} - {inr(plan.price)}
                     </option>
                   ))}
                 </select>
@@ -1836,7 +1836,7 @@ export default function MembershipPanel({ embedded = false }) {
           <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto p-6">
             <h2 className="text-lg font-bold">New shared membership</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              One plan funded by several customers — each chips in their own
+              One plan funded by several customers - each chips in their own
               amount and uses their own balance.
             </p>
             <form onSubmit={createShared} className="mt-4 space-y-4">
@@ -1851,7 +1851,7 @@ export default function MembershipPanel({ embedded = false }) {
                   <option value="">Select a plan...</option>
                   {plans.map((plan) => (
                     <option key={plan.id} value={plan.id}>
-                      {plan.name} — {inr(plan.price)}
+                      {plan.name} - {inr(plan.price)}
                     </option>
                   ))}
                 </select>
@@ -2035,11 +2035,11 @@ export default function MembershipPanel({ embedded = false }) {
                     Funded {inr(funded)}
                     {price > 0 ? ` of ${inr(price)}` : ""}
                     {over
-                      ? " — contributions exceed the plan price"
+                      ? " - contributions exceed the plan price"
                       : price > 0 && plan && funded === price
-                        ? " — fully funded"
+                        ? " - fully funded"
                         : price > 0 && funded > 0
-                          ? " — partial funding (top ups allowed)"
+                          ? " - partial funding (top ups allowed)"
                           : ""}
                   </div>
                 );

@@ -53,8 +53,8 @@ export default function PrintInvoiceButton({
 
           toast.info(
             error?.code === "cancel"
-              ? "Printer not selected — opening print dialog instead"
-              : "Couldn't reach the printer — opening print dialog instead",
+              ? "Printer not selected - opening print dialog instead"
+              : "Couldn't reach the printer - opening print dialog instead",
           );
         }
       }

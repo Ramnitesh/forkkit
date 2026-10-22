@@ -22,8 +22,8 @@ import { platformApi } from "./platformApi";
  * Two distinct things happen here, and the UI keeps them apart on
  * purpose:
  *
- *   Edit  — reprice / relabel. Takes effect for new activations.
- *   Status — global availability. 'disabled' is a kill switch that
+ *   Edit  - reprice / relabel. Takes effect for new activations.
+ *   Status - global availability. 'disabled' is a kill switch that
  *            takes a feature away from every tenant immediately, so
  *            it is behind a confirmation that names the blast radius.
  */

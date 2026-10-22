@@ -20,7 +20,7 @@ const formatDateTime = (value) =>
         dateStyle: "medium",
         timeStyle: "short",
       })
-    : "—";
+    : "-";
 
 async function makePdfFromRgb(rgbData, pixelWidth, pixelHeight) {
   const compressedData =
@@ -299,7 +299,7 @@ export default function CustomerInvoicePage() {
   }, [slug, id]);
 
   /*
-   * ?print=1 — opened by the dashboard Print button as a fallback when
+   * ?print=1 - opened by the dashboard Print button as a fallback when
    * no direct printer is connected. Waits for the invoice data, then
    * opens the print dialog once.
    */
@@ -466,7 +466,7 @@ export default function CustomerInvoicePage() {
                     dateStyle: "medium",
                     timeStyle: "short",
                   })
-                : "—"}
+                : "-"}
             </span>
           </div>
           <div className="flex justify-between gap-3 border-t border-dotted border-neutral-300 pt-1">

@@ -39,8 +39,8 @@ import {
    page module to stay in step -- one rename away from the three of them
    quietly holding different sessions for the same customer.
 
-   Re-exported so a page that has not been updated yet keeps working — the
-   booking flow in particular — and because this screen is where a session is
+   Re-exported so a page that has not been updated yet keeps working - the
+   booking flow in particular - and because this screen is where a session is
    earned in the first place.
    ========================================================= */
 
@@ -71,8 +71,8 @@ export default function CustomerAccountPage() {
    * The confirmation for an order or booking placed in this browser, read once
    * on arrival.
    *
-   * Null in the common case — the customer is not arriving straight from a
-   * checkout — so the whole thing is a single storage read on mount rather
+   * Null in the common case - the customer is not arriving straight from a
+   * checkout - so the whole thing is a single storage read on mount rather
    * than anything that has to be kept in step. It is dropped from storage the
    * moment it is dismissed, because the order itself is on the server and
    * this only says it has not been acknowledged yet.
@@ -91,7 +91,7 @@ export default function CustomerAccountPage() {
    * Which slice of the order history the Orders tab is showing. Lifted out
    * of `OrdersTab` so the confirmation banner's "View all orders" can put
    * the list on the All tab, where the order just placed is guaranteed to
-   * be — scrolling to a list that still says "recent" answered nothing.
+   * be - scrolling to a list that still says "recent" answered nothing.
    */
   const [ordersScope, setOrdersScope] = useState("recent");
 
@@ -113,7 +113,7 @@ export default function CustomerAccountPage() {
    *
    * A freshly placed order outranks a deep link, though. Someone arriving here
    * from checkout wants to see what they just did, and the confirmation is only
-   * on the Orders tab — honouring `?tab=wallet` over it would hide the very
+   * on the Orders tab - honouring `?tab=wallet` over it would hide the very
    * message they came for.
    */
   useEffect(() => {
@@ -181,14 +181,14 @@ export default function CustomerAccountPage() {
          * Written through the shared session, not straight to storage. This
          * refresh is where the wallet and points figures get corrected after
          * an order, and the avatar in the corner is drawn from the same copy
-         * — two writers to one key is how those two start disagreeing.
+         * - two writers to one key is how those two start disagreeing.
          */
         adoptSession({ accessToken: stored.token, customer: data.customer });
 
         setCustomer({ ...data.customer, _slug: slug });
       }
     } catch {
-      /* offline — keep cached copy */
+      /* offline - keep cached copy */
     }
   }, [slug, adoptSession]);
 
@@ -240,7 +240,7 @@ export default function CustomerAccountPage() {
             {/* CONFIRMATION */}
             {/*
               Only ever shown to a signed-in customer, because only a signed-in
-              customer can reach this page with something to confirm — a guest
+              customer can reach this page with something to confirm - a guest
               is verified at the submit button before an order is created, so by
               the time they land here they have an account and the order is
               already attached to it.
@@ -257,9 +257,9 @@ export default function CustomerAccountPage() {
                 onViewOrders={() => {
                   /*
                    * The Orders list is already mounted underneath this. Put
-                   * it on the All tab first — the customer asked for "all
+                   * it on the All tab first - the customer asked for "all
                    * orders", and an order old enough to fall outside Recent
-                   * would otherwise stay hidden — then nudge it into view.
+                   * would otherwise stay hidden - then nudge it into view.
                    */
                   setOrdersScope("all");
 
@@ -283,8 +283,8 @@ export default function CustomerAccountPage() {
             {/*
               A scroll anchor for the confirmation banner above. It is a
               wrapper rather than an id inside `OrdersTab` because that
-              component returns four different shapes — loading, error, empty
-              and list — and all four are the panel the banner is pointing at.
+              component returns four different shapes - loading, error, empty
+              and list - and all four are the panel the banner is pointing at.
             */}
             <div id="account-orders-panel" className="scroll-mt-20">
               {tab === "orders" && (

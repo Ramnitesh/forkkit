@@ -170,7 +170,7 @@ export async function POST(request) {
      * Plan limits (server-authoritative): the free plan caps the number
      * of products and the images per product. The business page blocks
      * these client-side and deep-links to the Features page on
-     * PRODUCT_LIMIT_REACHED — this is the same boundary enforced here so
+     * PRODUCT_LIMIT_REACHED - this is the same boundary enforced here so
      * API calls cannot punch through it. Existing data (e.g. from a
      * downgrade) is never removed; only new additions are checked.
      */

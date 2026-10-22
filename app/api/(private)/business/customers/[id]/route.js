@@ -8,7 +8,7 @@ import {
 } from "@/lib/coupons";
 
 /**
- * GET /api/business/customers/:id — profile with orders, wallet
+ * GET /api/business/customers/:id - profile with orders, wallet
  * ledger, membership history and coupon state.
  *
  * Coupon state is included so the dialog can show whether a code has
@@ -32,7 +32,7 @@ export async function GET(request, { params }) {
 
     /*
      * Membership dates are stored as ISO text, so a lexicographic
-     * comparison is a correct timestamp comparison — same convention
+     * comparison is a correct timestamp comparison - same convention
      * expireStaleMemberships() uses in lib/membership.js. A membership
      * can still read status = 'active' after its expiry passes (the
      * sweep only runs on membership reads), so both the header badge
@@ -127,7 +127,7 @@ export async function GET(request, { params }) {
     ]);
 
     /* Both directions: who brought this customer in, and who they brought in.
-       A customer can be both, and the dialog needs to distinguish them —
+       A customer can be both, and the dialog needs to distinguish them -
        "you received a coupon from X" and "you shared a coupon with Y" are
        different facts. */
     let sharedBy = null;
@@ -144,7 +144,7 @@ export async function GET(request, { params }) {
     }
 
     /* Only money that actually landed counts as earned, same rule the
-       storefront uses — a claimed reward is not an earned one. */
+       storefront uses - a claimed reward is not an earned one. */
     const couponEarned = redeemer
       .filter((coupon) => coupon.sharerCreditedAt)
       .reduce((sum, coupon) => sum + Number(coupon.sharerRewardAmount || 0), 0);
@@ -165,7 +165,7 @@ export async function GET(request, { params }) {
 }
 
 /**
- * PATCH /api/business/customers/:id — edit profile or toggle active.
+ * PATCH /api/business/customers/:id - edit profile or toggle active.
  * Owner/manager always pass; staff need the "customers:edit" grant.
  *
  * Body: { name?, email?, phone?, isActive? }
@@ -220,7 +220,7 @@ export async function PATCH(request, { params }) {
       }
 
       /*
-       * One account per phone per tenant — enforced by the
+       * One account per phone per tenant - enforced by the
        * customers_tenant_phone_unique index, so check first to return
        * a readable message instead of a constraint violation.
        */
