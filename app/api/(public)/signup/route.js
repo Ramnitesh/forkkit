@@ -17,6 +17,45 @@ import {
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
 
+function getDefaultTagline(industry, template, businessName) {
+  const name = businessName?.trim() || "Your Business";
+  const key = String(industry || template || "").toLowerCase();
+
+  const taglines = {
+    bakery: "Freshly baked with love",
+    restaurant: "Delicious food, served fresh",
+    cafe: "Brewed with love, served with a smile",
+    "tiffin-service": "Homely food, delivered daily",
+    tiffin: "Homely food, delivered daily",
+    "cloud-kitchen": "Fresh food, straight to your door",
+    cloud_kitchen: "Fresh food, straight to your door",
+    "ice-cream": "Scoops of happiness",
+    ice_cream: "Scoops of happiness",
+    florist: "Flowers for every occasion",
+    boutique: "Style that speaks for itself",
+    "local-shop": "Everyday essentials, curated with care",
+    retail: "Everyday essentials, curated with care",
+    "gift-shop": "Perfect gifts for every occasion",
+    "home-decor": "Beautiful spaces, thoughtful decor",
+    stationery: "All your stationery needs in one place",
+    salon: "Look good. Feel even better.",
+    spa: "Relax. Rejuvenate. Refresh.",
+    "pet-grooming": "Pampering your furry friends",
+    pet_grooming: "Pampering your furry friends",
+    gym: "Train. Transform. Thrive.",
+    hotel: "Comfortable stays, warm hospitality",
+    "guest-house": "Your home away from home",
+    guest_house: "Your home away from home",
+    coworking: "Work your way",
+    laundry: "Fresh. Clean. Delivered.",
+    local_services: "Reliable services at your doorstep",
+    other: "Made with love",
+  };
+
+  if (taglines[key]) return taglines[key];
+  return `Order from ${name}`;
+}
+
 /** POST /api/signup - email-based storefront signup. */
 export async function POST(request) {
   const db = getDb();
@@ -193,7 +232,7 @@ export async function POST(request) {
         tenantId,
         slug,
         businessName.trim(),
-        tagline?.trim() || "Made with love",
+        tagline?.trim() || getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
         resolvedTemplate,
         cleanIndustry,
         jsonValue(industrySetup),
@@ -219,7 +258,7 @@ export async function POST(request) {
           facebook: "",
         }),
         businessName.trim(),
-        tagline?.trim() || `Order from ${businessName.trim()}`,
+        tagline?.trim() || getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
       ],
     );
 

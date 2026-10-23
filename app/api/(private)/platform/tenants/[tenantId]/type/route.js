@@ -14,6 +14,45 @@ import {
   sanitizeIndustrySetup,
 } from "@/lib/industry-setup";
 
+function getDefaultTagline(industry, template, businessName) {
+  const name = businessName?.trim() || "Your Business";
+  const key = String(industry || template || "").toLowerCase();
+
+  const taglines = {
+    bakery: "Freshly baked with love",
+    restaurant: "Delicious food, served fresh",
+    cafe: "Brewed with love, served with a smile",
+    "tiffin-service": "Homely food, delivered daily",
+    tiffin: "Homely food, delivered daily",
+    "cloud-kitchen": "Fresh food, straight to your door",
+    cloud_kitchen: "Fresh food, straight to your door",
+    "ice-cream": "Scoops of happiness",
+    ice_cream: "Scoops of happiness",
+    florist: "Flowers for every occasion",
+    boutique: "Style that speaks for itself",
+    "local-shop": "Everyday essentials, curated with care",
+    retail: "Everyday essentials, curated with care",
+    "gift-shop": "Perfect gifts for every occasion",
+    "home-decor": "Beautiful spaces, thoughtful decor",
+    stationery: "All your stationery needs in one place",
+    salon: "Look good. Feel even better.",
+    spa: "Relax. Rejuvenate. Refresh.",
+    "pet-grooming": "Pampering your furry friends",
+    pet_grooming: "Pampering your furry friends",
+    gym: "Train. Transform. Thrive.",
+    hotel: "Comfortable stays, warm hospitality",
+    "guest-house": "Your home away from home",
+    guest_house: "Your home away from home",
+    coworking: "Work your way",
+    laundry: "Fresh. Clean. Delivered.",
+    local_services: "Reliable services at your doorstep",
+    other: "Made with love",
+  };
+
+  if (taglines[key]) return taglines[key];
+  return `Order from ${name}`;
+}
+
 function json(data, status = 200) {
   return NextResponse.json(data, { status });
 }
@@ -174,6 +213,25 @@ export async function PUT(request, { params }) {
     const storefrontSettings = industryChanged ? null : tenant.storefrontSettings ?? null;
 
     const updateTenant = async (client) => {
+      const updates = [
+        template,
+        industry,
+        JSON.stringify(industrySetup || {}),
+        theme.banner,
+        theme.primaryColor,
+        theme.accentColor,
+        theme.bgTint,
+        storefrontSettings === null || storefrontSettings === undefined
+          ? null
+          : JSON.stringify(storefrontSettings),
+      ];
+
+      let taglineClause = "";
+      if (industryChanged) {
+        taglineClause = ', tagline = COALESCE(NULLIF(trim(tagline), \'\'), $10)';
+        updates.push(getDefaultTagline(industry, template, tenant.name));
+      }
+
       const result = await client.query(
         `
           UPDATE tenants
@@ -184,23 +242,11 @@ export async function PUT(request, { params }) {
               "primaryColor" = $5,
               "accentColor" = $6,
               "bgTint" = $7,
-              "storefrontSettings" = $8::jsonb
-          WHERE id = $9
-          RETURNING id, slug, name, template, industry, "industrySetup", banner, "primaryColor", "accentColor", "bgTint", "storefrontSettings"
+              "storefrontSettings" = $8::jsonb${taglineClause}
+          WHERE id = $${updates.length + 1}
+          RETURNING id, slug, name, template, industry, "industrySetup", banner, "primaryColor", "accentColor", "bgTint", "storefrontSettings", tagline
         `,
-        [
-          template,
-          industry,
-          JSON.stringify(industrySetup || {}),
-          theme.banner,
-          theme.primaryColor,
-          theme.accentColor,
-          theme.bgTint,
-          storefrontSettings === null || storefrontSettings === undefined
-            ? null
-            : JSON.stringify(storefrontSettings),
-          tenantId,
-        ],
+        [...updates, tenantId],
       );
 
       return result.rows[0];
