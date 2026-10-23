@@ -76,7 +76,8 @@ export async function PUT(request) {
         email,
         name,
         phone,
-        role
+        role,
+        "partnerAccountId"
       FROM users
       WHERE id=$1
     `,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Check, Users, Share2, Wallet, Clock } from "lucide-react";
+import { Copy, Check, Users, Share2, Wallet, Clock, Store } from "lucide-react";
 
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
 import {
@@ -97,6 +97,33 @@ export default function PartnerDashboardPage() {
           Your referral performance and earnings at a glance.
         </p>
       </div>
+
+      {/* SAME PHONE, TWO IDENTITIES */}
+
+      {data.linkedTenant ? (
+        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <Store className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+
+          <div className="min-w-0 text-sm">
+            <div className="font-semibold text-slate-800">
+              You also own {data.linkedTenant.name}
+            </div>
+
+            <p className="mt-0.5 text-xs text-slate-500">
+              Your store login and this partner login are separate accounts on the same phone
+              number. Sign in to the store dashboard with the same number, or open the storefront
+              below.
+            </p>
+
+            <a
+              href={`/s/${data.linkedTenant.slug}`}
+              className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
+            >
+              Open storefront
+            </a>
+          </div>
+        </div>
+      ) : null}
 
       {/* REFERRAL LINK */}
 

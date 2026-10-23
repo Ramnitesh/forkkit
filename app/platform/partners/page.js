@@ -138,6 +138,7 @@ function ReferralGroup({ title, referrals, nested = false }) {
 export default function PlatformPartnersPage() {
   const [tab, setTab] = useState("partners");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   const [overview, setOverview] = useState(null);
@@ -335,7 +336,9 @@ export default function PlatformPartnersPage() {
 
   const createPartner = () =>
     run(async () => {
-      await platformApi(null, {
+      setNotice("");
+
+      const result = await platformApi(null, {
         method: "POST",
         body: {
           action: "create-partner",
@@ -347,6 +350,13 @@ export default function PlatformPartnersPage() {
 
       setNewPartner({ name: "", phone: "", email: "" });
       setShowNewPartner(false);
+
+      setNotice(
+        result?.linkedTenantId
+          ? "Partner saved and linked to their store. The same phone can sign into both portals."
+          : "Partner saved. If this number also belongs to a store owner, the two are separate logins.",
+      );
+
       await loadOverview();
     });
 
@@ -446,6 +456,12 @@ export default function PlatformPartnersPage() {
         <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       ) : null}
 
+      {notice ? (
+        <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {notice}
+        </div>
+      ) : null}
+
       {busy ? (
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin" /> Working…
@@ -528,31 +544,39 @@ export default function PlatformPartnersPage() {
           </div>
 
           {showNewPartner ? (
-            <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
-              <input
-                placeholder="Name"
-                value={newPartner.name}
-                onChange={(e) => setNewPartner((p) => ({ ...p, name: e.target.value }))}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                placeholder="10-digit phone"
-                value={newPartner.phone}
-                onChange={(e) => setNewPartner((p) => ({ ...p, phone: e.target.value }))}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                placeholder="Email (optional)"
-                value={newPartner.email}
-                onChange={(e) => setNewPartner((p) => ({ ...p, email: e.target.value }))}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-              <button
-                onClick={createPartner}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-              >
-                Create
-              </button>
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+              <div className="grid gap-3 sm:grid-cols-4">
+                <input
+                  placeholder="Name"
+                  value={newPartner.name}
+                  onChange={(e) => setNewPartner((p) => ({ ...p, name: e.target.value }))}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="10-digit phone"
+                  value={newPartner.phone}
+                  onChange={(e) => setNewPartner((p) => ({ ...p, phone: e.target.value }))}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Email (optional)"
+                  value={newPartner.email}
+                  onChange={(e) => setNewPartner((p) => ({ ...p, email: e.target.value }))}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button
+                  onClick={createPartner}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Create
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                A store owner can be added with the same phone they sign into their store with.
+                Store and partner logins are separate identities, so the number works on both
+                portals and the pair is linked automatically.
+              </p>
             </div>
           ) : null}
 
@@ -567,6 +591,7 @@ export default function PlatformPartnersPage() {
                     <th className="px-4 py-3">Role</th>
                     <th className="px-4 py-3">Phone</th>
                     <th className="px-4 py-3">Code</th>
+                    <th className="px-4 py-3">Store</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
@@ -582,6 +607,9 @@ export default function PlatformPartnersPage() {
                       <td className="px-4 py-3 text-slate-500">{account.phone}</td>
                       <td className="px-4 py-3 font-mono text-xs text-slate-600">
                         {account.referralCode}
+                      </td>
+                      <td className="px-4 py-3 text-slate-500">
+                        {account.linkedTenantName || <span className="text-slate-300">-</span>}
                       </td>
                       <td className="px-4 py-3">
                         <Pill status={account.status} styles={ACCOUNT_STATUS_STYLES} />
@@ -625,7 +653,7 @@ export default function PlatformPartnersPage() {
 
                   {filteredAccounts.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
+                      <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
                         No partners match.
                       </td>
                     </tr>

@@ -59,7 +59,7 @@ export default function PartnerLoginPage() {
     setLoading(true);
 
     try {
-      await requestLoginOtp(cleanPhone, { requireUserExists: false });
+      await requestLoginOtp(cleanPhone, { forPartner: true });
       setOtpSent(true);
     } catch (err) {
       setError(err?.message || "Could not send the OTP.");

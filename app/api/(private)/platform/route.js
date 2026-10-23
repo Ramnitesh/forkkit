@@ -52,6 +52,7 @@ import {
   listPartnerTeamsWithReferrals,
   registerPartner,
   getPartnerAccountById,
+  findTenantForOwnerPhone,
   approvePartnerAccount,
   rejectPartnerAccount,
   setPartnerAccountStatus,
@@ -1314,12 +1315,26 @@ export async function POST(request) {
     ===================================================== */
 
     if (action === "create-partner") {
+      /*
+       * An admin may add a store owner as a partner on the SAME phone the
+       * owner already uses for their store. The two logins live in
+       * separate tables (`users` vs `partner_accounts`), so the number can
+       * legitimately exist in both. When no tenant is passed we look the
+       * owner up by phone and link the two identities.
+       */
+      const tenant =
+        body.tenantId
+          ? { id: body.tenantId }
+          : await findTenantForOwnerPhone(body.phone).catch(() => null);
+
       const result = await registerPartner({
         name: body.name,
         phone: body.phone,
         email: body.email,
         payoutMethod: body.payoutMethod,
         payoutDetails: body.payoutDetails,
+        tenantId: tenant?.id || null,
+        adminInvite: true,
       });
 
       if (!result.ok) {
@@ -1341,11 +1356,22 @@ export async function POST(request) {
         targetType: "partner",
         targetId: account.id,
         targetLabel: account.name || account.phone,
-        summary: `Created partner ${account.name || account.phone}`,
-        detail: { phone: account.phone, referralCode: account.referralCode },
+        summary: `Created partner ${account.name || account.phone}${
+          tenant?.id ? " (linked to their store)" : ""
+        }`,
+        detail: {
+          phone: account.phone,
+          referralCode: account.referralCode,
+          linkedTenantId: tenant?.id || null,
+          existingAccount: Boolean(result.existing),
+          promoted: Boolean(result.promoted),
+        },
       });
 
-      return json({ success: true, account }, 201);
+      return json(
+        { success: true, account, linkedTenantId: tenant?.id || null },
+        201,
+      );
     }
 
     /* =====================================================

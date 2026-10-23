@@ -67,7 +67,9 @@ export default function PartnerTeamPage() {
     }
   };
 
-  const canAddManagers = account?.accountType === "partner";
+  /* Partner and team-manager roles both build a team. An agent does not
+   * (the server enforces the same rule). */
+  const canAddManagers = Boolean(account && account.accountType !== "agent");
 
   return (
     <div className="space-y-6">
@@ -76,6 +78,7 @@ export default function PartnerTeamPage() {
 
         <p className="text-sm text-slate-500">
           Recruit managers and agents. Each member gets their own referral code.
+          A store owner who joined as a partner can build a team the same way.
         </p>
       </div>
 
