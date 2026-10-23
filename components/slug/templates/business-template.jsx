@@ -303,11 +303,9 @@ export default function BusinessTemplate({
 
   return (
     <main
-      className="min-h-screen overflow-hidden"
+      className="min-h-screen overflow-hidden text-neutral-900"
       style={{
         backgroundColor: `${t.accentColor || "#fafafa"}`,
-        /* Accent can be white or black; keep inherited copy readable on it. */
-        color: getReadableColor(t.accentColor || "#fafafa"),
       }}
     >
       {/* =====================================================
@@ -399,9 +397,11 @@ export default function BusinessTemplate({
                     rel="noopener noreferrer"
                     className="block cursor-pointer"
                   >
-                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
+                    <span className="inline-flex max-w-full items-start gap-1 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold backdrop-blur">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{t.address}</span>
+                      <span className="min-w-0 whitespace-normal break-words">
+                        {t.address}
+                      </span>
                     </span>
                   </a>
                 )}
@@ -867,7 +867,7 @@ export default function BusinessTemplate({
                 className="grid h-12 w-12 place-items-center rounded-2xl text-white"
                 style={{
                   backgroundColor: t.primaryColor || "#111827",
-                  color: t.accentColor,
+                  color: getReadableColor(t.primaryColor || "#111827"),
                 }}
               >
                 <MapPin className="h-5 w-5" />
@@ -900,7 +900,7 @@ export default function BusinessTemplate({
               className="grid h-12 w-12 place-items-center rounded-2xl text-white"
               style={{
                 backgroundColor: t.primaryColor || "#111827",
-                color: t.accentColor,
+                color: getReadableColor(t.primaryColor || "#111827"),
               }}
             >
               <Star className="h-5 w-5 fill-current" />
@@ -933,7 +933,7 @@ export default function BusinessTemplate({
       {/* =====================================================
           FOOTER
       ===================================================== */}
-      <footer className="border-t bg-white">
+      <footer className="border-t bg-white text-neutral-900">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-3 md:px-8">
           <div>
             <div className="flex items-center gap-3">

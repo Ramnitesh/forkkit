@@ -8,7 +8,7 @@ import { CalendarDays, Heart, ShoppingBag, Store } from "lucide-react";
 
 import { useCart } from "@/lib/cart-store";
 import { useWishlistStore } from "@/lib/wishlist-store";
-import { getDefaultAddress, shortAddress } from "@/lib/addresses";
+import { getDefaultAddress } from "@/lib/addresses";
 import { formatTimeShort, getDayShifts, isOpenAroundTheClock } from "@/lib/business-hours";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
@@ -167,7 +167,7 @@ export default function StorefrontHeader({
 
   return (
     <header className={headerClass}>
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 md:px-6">
+      <div className="mx-auto flex min-h-14 max-w-6xl items-center gap-2 px-4 py-2 md:px-6">
         <Link
           href={getTenantUrl(slug, "")}
           className="flex min-w-0 shrink items-center gap-2"
@@ -202,12 +202,12 @@ export default function StorefrontHeader({
 
             {showDeliveryAddress ? (
               <span
-                className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${
+                className={`max-w-[8rem] whitespace-normal break-words text-[11px] leading-tight sm:max-w-[12rem] ${
                   onLight ? "text-neutral-500" : "text-white/80"
                 }`}
                 title={defaultAddress.line}
               >
-                Deliver to {shortAddress(defaultAddress.line, 28)}
+                Deliver to {defaultAddress.line}
               </span>
             ) : (
               todayHours &&
