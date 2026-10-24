@@ -19,6 +19,7 @@ import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
 import ProfileInfo from "@/components/platform/ui/ProfileInfo";
 import RoleBadge from "@/components/platform/ui/RoleBadge";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 import {
   getStoredUser,
   platformApi,
@@ -225,7 +226,7 @@ export default function PlatformProfilePage() {
 
                 {business.slug && (
                   <p className="text-sm text-slate-400 mt-1">
-                    /{business.slug}
+                    <StoreSlugLink slug={business.slug} />
                   </p>
                 )}
               </div>
@@ -270,7 +271,13 @@ export default function PlatformProfilePage() {
                 <ProfileInfo
                   icon={Store}
                   label="Store Slug"
-                  value={business.slug ? `/${business.slug}` : "Not available"}
+                  value={
+                    business.slug ? (
+                      <StoreSlugLink slug={business.slug} />
+                    ) : (
+                      "Not available"
+                    )
+                  }
                 />
 
                 <ProfileInfo

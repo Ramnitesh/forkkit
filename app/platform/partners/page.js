@@ -7,6 +7,7 @@ import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import Modal from "@/components/platform/ui/Modal";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 
 const TABS = [
   { key: "partners", label: "Partners" },
@@ -107,7 +108,9 @@ function ReferralGroup({ title, referrals, nested = false }) {
                   {referral.tenantName || "Unnamed store"}
                 </td>
 
-                <td className="px-3 py-2 text-slate-500">{referral.tenantSlug || "-"}</td>
+                <td className="px-3 py-2 text-slate-500">
+                  <StoreSlugLink slug={referral.tenantSlug} prefix="" />
+                </td>
 
                 <td className="px-3 py-2 font-mono text-xs text-slate-600">
                   {referral.referralCode || "-"}

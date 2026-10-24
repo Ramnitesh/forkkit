@@ -10,6 +10,7 @@ import TenantFeatureGrid from "./TenantFeatureGrid";
 import TenantActivityFeed from "./TenantActivityFeed";
 import { platformApi } from "./platformApi";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 import IndustryPicker, {
   IndustrySetupFields,
 } from "@/components/ui/industry-picker";
@@ -202,7 +203,7 @@ export default function TenantModal({ tenantId, onClose }) {
               </h2>
 
               <p className="text-sm text-slate-500 mt-1">
-                /{data?.tenant?.slug || "-"}
+                <StoreSlugLink slug={data?.tenant?.slug} />
               </p>
             </div>
 
@@ -288,7 +289,13 @@ export default function TenantModal({ tenantId, onClose }) {
 
             <Info
               label="Store Slug"
-              value={data?.tenant?.slug ? `/${data.tenant.slug}` : "-"}
+              value={
+                data?.tenant?.slug ? (
+                  <StoreSlugLink slug={data.tenant.slug} />
+                ) : (
+                  "-"
+                )
+              }
             />
 
             <Info

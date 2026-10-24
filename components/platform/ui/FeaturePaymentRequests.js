@@ -2,6 +2,8 @@
 
 import { CheckCircle2, Clock3, Eye, XCircle, Sparkles } from "lucide-react";
 
+import StoreSlugLink from "@/components/ui/store-slug-link";
+
 export default function FeaturePaymentRequests({ requests = [], onView }) {
   return (
     <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
@@ -59,7 +61,7 @@ export default function FeaturePaymentRequests({ requests = [], onView }) {
 
                     {request.tenantSlug && (
                       <div className="text-xs text-slate-400 mt-1">
-                        /{request.tenantSlug}
+                        <StoreSlugLink slug={request.tenantSlug} />
                       </div>
                     )}
                   </td>

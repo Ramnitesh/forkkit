@@ -9,6 +9,7 @@ import SubscriptionsTable from "@/components/platform/ui/SubscriptionsTable";
 import ChangeSubscriptionModal from "@/components/platform/ui/ChangeSubscriptionModal";
 import SubscriptionPaymentRequests from "@/components/platform/ui/SubscriptionPaymentRequests";
 import { platformApi } from "@/components/platform/ui/platformApi";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 
 export default function PlatformSubscriptionsPage() {
   const [subscriptions, setSubscriptions] = useState([]);
@@ -589,7 +590,11 @@ function PaymentRequestModal({ request, onClose, onRefresh }) {
 
                 <Info
                   label="Store Slug"
-                  value={request?.tenantSlug ? `/${request.tenantSlug}` : null}
+                  value={
+                    request?.tenantSlug ? (
+                      <StoreSlugLink slug={request.tenantSlug} />
+                    ) : null
+                  }
                 />
 
                 <Info label="Business Email" value={request?.tenantEmail} />
@@ -887,7 +892,12 @@ function SubscriptionPaymentReviewConfirmationModal({
   const isApprove = status === "approved";
 
   const businessName =
-    request?.tenantName || request?.tenantSlug || "this business";
+    request?.tenantName ||
+    (request?.tenantSlug ? (
+      <StoreSlugLink slug={request.tenantSlug} prefix="" />
+    ) : (
+      "this business"
+    ));
 
   const amount =
     request?.amount !== undefined && request?.amount !== null

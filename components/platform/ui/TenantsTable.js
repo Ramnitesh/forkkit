@@ -4,6 +4,7 @@ import { Eye, MessageCircle, Phone } from "lucide-react";
 
 import StatusBadge from "./StatusBadge";
 import EmptyState from "./EmptyState";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 import { getTemplateLabel } from "@/lib/templates";
 import {
   getBusinessTypeLabel,
@@ -67,7 +68,7 @@ export default function TenantsTable({ tenants, onView }) {
                   </div>
 
                   <div className="text-xs text-slate-400 mt-1">
-                    /{tenant.slug || "-"}
+                    <StoreSlugLink slug={tenant.slug} />
                   </div>
                 </td>
 

@@ -802,9 +802,8 @@ export default function CartPage() {
   );
 
   /*
-   * Service businesses (salon, spa) take appointments rather than
-   * deliveries. Only "salon" used to reach this branch, which sent spas down
-   * the pickup/delivery path; both are service templates now.
+   * Service businesses (salon, spa, pet grooming) take appointments rather
+   * than deliveries.
    */
   const isSalon = isServiceTemplate(tenant?.template);
 

@@ -26,6 +26,7 @@ import {
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import { platformApi } from "@/components/platform/ui/platformApi";
 import TenantActivityFeed from "@/components/platform/ui/TenantActivityFeed";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 
 const RANGES = [
   { days: 7, label: "7 days" },
@@ -610,7 +611,7 @@ export default function PlatformAnalyticsPage() {
                         </div>
 
                         <div className="text-[11px] text-slate-400">
-                          /{store.slug} · {templateLabel(store.template)}
+                          <StoreSlugLink slug={store.slug} /> · {templateLabel(store.template)}
                         </div>
                       </div>
 
@@ -835,8 +836,14 @@ export default function PlatformAnalyticsPage() {
                                 <div className="truncate text-[11px] text-slate-400">
                                   <span className="font-medium text-slate-500">
                                     {view.tenantName ||
-                                      view.tenantSlug ||
-                                      "Platform site"}
+                                      (view.tenantSlug ? (
+                                        <StoreSlugLink
+                                          slug={view.tenantSlug}
+                                          prefix=""
+                                        />
+                                      ) : (
+                                        "Platform site"
+                                      ))}
                                   </span>
 
                                   {view.referrer
@@ -1043,7 +1050,15 @@ export default function PlatformAnalyticsPage() {
                       >
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-medium text-slate-800">
-                            {entry.tenantName || entry.tenantSlug || "Store"}
+                            {entry.tenantName ||
+                              (entry.tenantSlug ? (
+                                <StoreSlugLink
+                                  slug={entry.tenantSlug}
+                                  prefix=""
+                                />
+                              ) : (
+                                "Store"
+                              ))}
                           </div>
 
                           <div className="truncate text-xs text-slate-500">
@@ -1128,7 +1143,7 @@ export default function PlatformAnalyticsPage() {
                             </div>
 
                             <div className="text-xs text-slate-400">
-                              /{tenant.slug}
+                              <StoreSlugLink slug={tenant.slug} />
                             </div>
                           </td>
 
@@ -1175,7 +1190,7 @@ export default function PlatformAnalyticsPage() {
                     </h3>
 
                     <p className="text-sm text-slate-500">
-                      /{selectedTenant.slug}
+                      <StoreSlugLink slug={selectedTenant.slug} />
                     </p>
 
                     <p className="mt-1 text-xs text-slate-400">

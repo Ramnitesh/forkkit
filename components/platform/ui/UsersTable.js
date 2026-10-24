@@ -4,6 +4,7 @@ import { MoreVertical } from "lucide-react";
 
 import RoleBadge from "./RoleBadge";
 import EmptyState from "./EmptyState";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 
 export default function UsersTable({ users }) {
   return (
@@ -47,7 +48,7 @@ export default function UsersTable({ users }) {
                       <div className="text-slate-900">{user.tenantName}</div>
 
                       <div className="text-xs text-slate-400 mt-1">
-                        /{user.tenantSlug || "-"}
+                        <StoreSlugLink slug={user.tenantSlug} />
                       </div>
                     </>
                   ) : (

@@ -2,6 +2,7 @@
 
 import EmptyState from "./EmptyState";
 import StatusBadge from "./StatusBadge";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 
 export default function SubscriptionsTable({ subscriptions, onChange }) {
   return (
@@ -33,7 +34,7 @@ export default function SubscriptionsTable({ subscriptions, onChange }) {
                   </div>
 
                   <div className="text-xs text-slate-400 mt-1">
-                    /{subscription.tenantSlug || "-"}
+                    <StoreSlugLink slug={subscription.tenantSlug} />
                   </div>
                 </td>
 

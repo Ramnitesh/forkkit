@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Check, Users, Share2, Wallet, Clock, Store } from "lucide-react";
 
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
+import { getTenantUrl } from "@/lib/navigation";
 import {
   CommissionPlanCard,
   CommissionPlanPopup,
@@ -116,7 +117,9 @@ export default function PartnerDashboardPage() {
             </p>
 
             <a
-              href={`/s/${data.linkedTenant.slug}`}
+              href={getTenantUrl(data.linkedTenant.slug)}
+              target="_blank"
+              rel="noopener noreferrer"
               className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
             >
               Open storefront

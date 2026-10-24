@@ -6,6 +6,7 @@ import { BadgeIndianRupee, Image as ImageIcon, X } from "lucide-react";
 import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import FeaturePaymentRequests from "@/components/platform/ui/FeaturePaymentRequests";
 import { platformApi } from "@/components/platform/ui/platformApi";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 
 const FILTERS = [
   { value: "pending", label: "Pending" },
@@ -159,7 +160,14 @@ export default function PlatformFeatureRequestsPage() {
 
                 <p className="mt-0.5 text-sm text-slate-500">
                   {reviewing.tenantName}
-                  {reviewing.tenantSlug ? ` · /${reviewing.tenantSlug}` : ""}
+                  {reviewing.tenantSlug ? (
+                    <>
+                      {" · "}
+                      <StoreSlugLink slug={reviewing.tenantSlug} />
+                    </>
+                  ) : (
+                    ""
+                  )}
                 </p>
               </div>
 

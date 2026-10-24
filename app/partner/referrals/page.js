@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { partnerApi } from "@/components/partner/partnerApi";
+import StoreSlugLink from "@/components/ui/store-slug-link";
 
 const STATUS_STYLES = {
   pending: "bg-amber-50 text-amber-700 ring-amber-200",
@@ -81,7 +82,7 @@ export default function PartnerReferralsPage() {
                       {referral.tenantName || "Unnamed store"}
                     </div>
                     <div className="truncate text-xs text-slate-400">
-                      {referral.tenantSlug}
+                      <StoreSlugLink slug={referral.tenantSlug} prefix="" fallback={null} />
                     </div>
                   </div>
 
@@ -139,7 +140,9 @@ export default function PartnerReferralsPage() {
                         {referral.tenantName || "Unnamed store"}
                       </div>
 
-                      <div className="text-xs text-slate-400">{referral.tenantSlug}</div>
+                      <div className="text-xs text-slate-400">
+                        <StoreSlugLink slug={referral.tenantSlug} prefix="" fallback={null} />
+                      </div>
                     </td>
 
                     <td className="px-4 py-3 text-slate-600">
