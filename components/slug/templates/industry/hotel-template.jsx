@@ -143,7 +143,10 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
   const [guests, setGuests] = useState(2);
   const [roomsCount, setRoomsCount] = useState(1);
 
-  const nights = useMemo(() => stayNights(checkIn, checkOut), [checkIn, checkOut]);
+  const nights = useMemo(
+    () => stayNights(checkIn, checkOut),
+    [checkIn, checkOut],
+  );
 
   /* ---------------------------------------------------------------
      ROOMS = bookable resources with a per-night price and stock count.
@@ -307,7 +310,7 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
     if (!ent.bookings) {
       if (t.whatsappNumber) {
         window.open(
-          `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(
+          `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
             `Hi ${t.name}, I'd like to enquire about "${room.name}" from ${checkIn} to ${checkOut} for ${guests} ${
               guests === 1 ? "guest" : "guests"
             } (${roomsCount} ${roomsCount === 1 ? "room" : "rooms"}).`,
@@ -978,9 +981,7 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
           side="right"
           className="flex w-full flex-col overflow-y-auto sm:max-w-sm"
         >
-          <SheetTitle className="text-base font-bold">
-            Property menu
-          </SheetTitle>
+          <SheetTitle className="text-base font-bold">Property menu</SheetTitle>
 
           <SheetDescription className="sr-only">
             Jump to a section of {t.name}
@@ -1232,9 +1233,7 @@ function HotelFoodMenuSheet({
 
     if (term) {
       list = list.filter((p) =>
-        `${p.name || ""} ${p.description || ""}`
-          .toLowerCase()
-          .includes(term),
+        `${p.name || ""} ${p.description || ""}`.toLowerCase().includes(term),
       );
     }
 
@@ -1388,8 +1387,7 @@ function MenuCard({
 }) {
   const price = product.discountPrice || product.price;
 
-  const tracked =
-    product.stockQty !== null && product.stockQty !== undefined;
+  const tracked = product.stockQty !== null && product.stockQty !== undefined;
 
   const soldOut = tracked && Number(product.stockQty) <= 0;
 

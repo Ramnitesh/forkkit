@@ -63,7 +63,10 @@ export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
     () =>
       products
         .filter((p) => p.available !== false)
-        .map((p) => ({ ...p, cat: catById[p.categoryId]?.name || p.cat || "" })),
+        .map((p) => ({
+          ...p,
+          cat: catById[p.categoryId]?.name || p.cat || "",
+        })),
     [products, catById],
   );
 
@@ -76,7 +79,7 @@ export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
   const quote = () => {
     if (t.whatsappNumber) {
       window.open(
-        `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(
+        `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
           `Hi ${t.name}, I would like a quote.`,
         )}`,
         "_blank",
@@ -169,7 +172,12 @@ export function LocalServicesTemplate({ data, slug, quickAdd, previewMode }) {
           </p>
 
           {t.whatsappNumber && (
-            <Button size="lg" variant="secondary" className="mt-4" onClick={quote}>
+            <Button
+              size="lg"
+              variant="secondary"
+              className="mt-4"
+              onClick={quote}
+            >
               <MessageCircle className="h-5 w-5" />
               Send a quote request
             </Button>

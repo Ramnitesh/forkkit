@@ -63,7 +63,10 @@ export function SalonTemplate({ data, slug, quickAdd, previewMode }) {
     () =>
       products
         .filter((p) => p.available !== false)
-        .map((p) => ({ ...p, cat: catById[p.categoryId]?.name || p.cat || "" })),
+        .map((p) => ({
+          ...p,
+          cat: catById[p.categoryId]?.name || p.cat || "",
+        })),
     [products, catById],
   );
 
@@ -73,7 +76,7 @@ export function SalonTemplate({ data, slug, quickAdd, previewMode }) {
     if (ent.bookings) window.location.href = getTenantUrl(slug, "/booking");
     else if (t.whatsappNumber)
       window.open(
-        `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(
+        `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
           `Hi ${t.name}, I would like to book an appointment.`,
         )}`,
         "_blank",
@@ -228,9 +231,13 @@ export function SalonTemplate({ data, slug, quickAdd, previewMode }) {
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
               About
             </p>
-            <h2 className="mt-2 text-2xl font-black text-slate-900">{t.name}</h2>
+            <h2 className="mt-2 text-2xl font-black text-slate-900">
+              {t.name}
+            </h2>
             {t.tagline && (
-              <p className="mt-3 text-sm leading-7 text-slate-500">{t.tagline}</p>
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                {t.tagline}
+              </p>
             )}
 
             {previewMode && ent.canBook && !ent.bookings && (

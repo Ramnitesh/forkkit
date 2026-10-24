@@ -78,7 +78,11 @@ export function Hero({ t, fallback, children }) {
   return (
     <div className="relative h-[300px] w-full overflow-hidden md:h-[400px]">
       {t.banner ? (
-        <img src={t.banner} alt={t.name} className="h-full w-full object-cover" />
+        <img
+          src={t.banner}
+          alt={t.name}
+          className="h-full w-full object-cover"
+        />
       ) : (
         <div
           className="h-full w-full"
@@ -170,9 +174,19 @@ export function fallbackColor(t) {
   return t?.primaryColor || "#ea580c";
 }
 
-export function SectionHeading({ eyebrow, title, action, actionHref, onAction, id }) {
+export function SectionHeading({
+  eyebrow,
+  title,
+  action,
+  actionHref,
+  onAction,
+  id,
+}) {
   return (
-    <div id={id} className="mb-6 flex flex-wrap items-end justify-between gap-3 scroll-mt-24">
+    <div
+      id={id}
+      className="mb-6 flex flex-wrap items-end justify-between gap-3 scroll-mt-24"
+    >
       <div>
         {eyebrow && (
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
@@ -193,12 +207,7 @@ export function SectionHeading({ eyebrow, title, action, actionHref, onAction, i
             </a>
           </Button>
         ) : (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onAction}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={onAction}>
             {action}
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -484,7 +493,7 @@ export function ContactCard({ t }) {
       <div className="mt-4 space-y-2">
         {t.whatsappNumber && (
           <a
-            href={`https://wa.me/${t.whatsappNumber}`}
+            href={`https://wa.me/91${t.whatsappNumber}`}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
@@ -534,7 +543,13 @@ export function UpgradeNotice({ title, body }) {
  * bookings this links to the real flow; otherwise it degrades to a
  * WhatsApp enquiry so a customer never hits a dead form.
  */
-export function BookingButton({ slug, t, ent, label = "Book now", previewMode }) {
+export function BookingButton({
+  slug,
+  t,
+  ent,
+  label = "Book now",
+  previewMode,
+}) {
   if (ent.bookings) {
     return (
       <Button asChild size="lg">

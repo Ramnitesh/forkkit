@@ -303,9 +303,9 @@ export default function ClassicTemplate({
             )}
 
             {filterConfig && (
-            <div className="ml-auto shrink-0">
-              <div
-                className="
+              <div className="ml-auto shrink-0">
+                <div
+                  className="
                   relative flex h-8 w-[138px]
                   items-center
                   overflow-hidden
@@ -315,9 +315,9 @@ export default function ClassicTemplate({
                   p-1
                   shadow-inner
                 "
-              >
-                <div
-                  className={`
+                >
+                  <div
+                    className={`
                     absolute bottom-1 top-1
                     w-[42px]
                     rounded-full
@@ -332,103 +332,103 @@ export default function ClassicTemplate({
                           : "left-[92px]"
                     }
                   `}
-                />
+                  />
 
-                <button
-                  type="button"
-                  onClick={() => setDietFilter("all")}
-                  className="
+                  <button
+                    type="button"
+                    onClick={() => setDietFilter("all")}
+                    className="
                     relative z-10
                     flex h-full flex-1
                     items-center justify-center
                     text-[11px] font-semibold
                     active:scale-90
                   "
-                  style={{
-                    color:
-                      dietFilter === "all"
-                        ? getReadableTextColor(t.primaryColor)
-                        : "#737373",
-                  }}
-                >
-                  All
-                </button>
+                    style={{
+                      color:
+                        dietFilter === "all"
+                          ? getReadableTextColor(t.primaryColor)
+                          : "#737373",
+                    }}
+                  >
+                    All
+                  </button>
 
-                {typeMode === "gender" ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setDietFilter(filterConfig.first.value)}
-                      className="
+                  {typeMode === "gender" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setDietFilter(filterConfig.first.value)}
+                        className="
                         relative z-10
                         flex h-full flex-1
                         items-center justify-center
                         text-[10px] font-semibold
                         active:scale-90
                       "
-                      style={{
-                        color:
-                          dietFilter === filterConfig.first.value
-                            ? getReadableTextColor(t.primaryColor)
-                            : "#737373",
-                      }}
-                    >
-                      {filterConfig.first.label}
-                    </button>
+                        style={{
+                          color:
+                            dietFilter === filterConfig.first.value
+                              ? getReadableTextColor(t.primaryColor)
+                              : "#737373",
+                        }}
+                      >
+                        {filterConfig.first.label}
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setDietFilter(filterConfig.second.value)}
-                      className="
+                      <button
+                        type="button"
+                        onClick={() => setDietFilter(filterConfig.second.value)}
+                        className="
                         relative z-10
                         flex h-full flex-1
                         items-center justify-center
                         text-[10px] font-semibold
                         active:scale-90
                       "
-                      style={{
-                        color:
-                          dietFilter === filterConfig.second.value
-                            ? getReadableTextColor(t.primaryColor)
-                            : "#737373",
-                      }}
-                    >
-                      {filterConfig.second.label}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setDietFilter(filterConfig.first.value)}
-                      className="
+                        style={{
+                          color:
+                            dietFilter === filterConfig.second.value
+                              ? getReadableTextColor(t.primaryColor)
+                              : "#737373",
+                        }}
+                      >
+                        {filterConfig.second.label}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setDietFilter(filterConfig.first.value)}
+                        className="
                         relative z-10
                         flex h-full flex-1
                         items-center justify-center
                         active:scale-90
                       "
-                      aria-label={filterConfig.first.label}
-                    >
-                      <DietSymbol diet={filterConfig.first.value} />
-                    </button>
+                        aria-label={filterConfig.first.label}
+                      >
+                        <DietSymbol diet={filterConfig.first.value} />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setDietFilter(filterConfig.second.value)}
-                      className="
+                      <button
+                        type="button"
+                        onClick={() => setDietFilter(filterConfig.second.value)}
+                        className="
                         relative z-10
                         flex h-full flex-1
                         items-center justify-center
                         active:scale-90
                       "
-                      aria-label={filterConfig.second.label}
-                    >
-                      <DietSymbol diet={filterConfig.second.value} />
-                    </button>
-                  </>
-                )}
+                        aria-label={filterConfig.second.label}
+                      >
+                        <DietSymbol diet={filterConfig.second.value} />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
             )}
           </div>
         </div>
@@ -1021,7 +1021,7 @@ export default function ClassicTemplate({
             <div className="mt-3 space-y-2">
               {t.whatsappNumber && (
                 <a
-                  href={`https://wa.me/${t.whatsappNumber}`}
+                  href={`https://wa.me/91${t.whatsappNumber}`}
                   className="flex items-center gap-2 hover:underline"
                 >
                   <MessageCircleMore className="h-4 w-4" />

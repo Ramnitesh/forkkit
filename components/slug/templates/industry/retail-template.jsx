@@ -53,11 +53,7 @@ import { isCodEnabled } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import { useCartQty } from "./shared/cart-qty";
 import { WishlistRow } from "./shared/wishlist-row";
-import {
-  ContactCard,
-  ProductCard,
-  SectionHeading,
-} from "./shared/ui";
+import { ContactCard, ProductCard, SectionHeading } from "./shared/ui";
 
 /* =========================================================
    HELPERS
@@ -104,8 +100,11 @@ export function RetailTemplate({ data, slug, quickAdd }) {
   /* Live cart counts drive the add → stepper swap on every card. */
   const { counts, decrement, increment } = useCartQty();
 
-  const { ids: wishlistIds, toggle: toggleWish, remove: removeWish } =
-    useWishlistStore(slug);
+  const {
+    ids: wishlistIds,
+    toggle: toggleWish,
+    remove: removeWish,
+  } = useWishlistStore(slug);
 
   const [search, setSearch] = useState("");
 
@@ -147,10 +146,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
     [available],
   );
 
-  const preview = useMemo(
-    () => available.slice(0, PREVIEW_COUNT),
-    [available],
-  );
+  const preview = useMemo(() => available.slice(0, PREVIEW_COUNT), [available]);
 
   /* Product taps open the dedicated product page (with related items). */
   const open = (p) => router.push(getTenantUrl(slug, `/shop/${p.id}`));
@@ -184,7 +180,10 @@ export function RetailTemplate({ data, slug, quickAdd }) {
     const term = search.trim();
 
     router.push(
-      getTenantUrl(slug, term ? `/shop?q=${encodeURIComponent(term)}` : "/shop"),
+      getTenantUrl(
+        slug,
+        term ? `/shop?q=${encodeURIComponent(term)}` : "/shop",
+      ),
     );
   };
 
@@ -259,7 +258,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
               {t.whatsappNumber && (
                 <Button asChild size="lg" variant="secondary">
                   <a
-                    href={`https://wa.me/${t.whatsappNumber}`}
+                    href={`https://wa.me/91${t.whatsappNumber}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -330,7 +329,10 @@ export function RetailTemplate({ data, slug, quickAdd }) {
             <Button
               type="submit"
               className="h-10 shrink-0 rounded-full"
-              style={{ backgroundColor: t.primaryColor || "#0f172a", color: "#fff" }}
+              style={{
+                backgroundColor: t.primaryColor || "#0f172a",
+                color: "#fff",
+              }}
             >
               Search
             </Button>
@@ -375,10 +377,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
                 type="button"
                 onClick={() =>
                   router.push(
-                    getTenantUrl(
-                      slug,
-                      `/shop?cat=${encodeURIComponent(c.id)}`,
-                    ),
+                    getTenantUrl(slug, `/shop?cat=${encodeURIComponent(c.id)}`),
                   )
                 }
                 className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
@@ -586,10 +585,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
         id="catalogue"
         className="mx-auto max-w-6xl scroll-mt-40 px-4 pb-20 pt-12 md:px-8"
       >
-        <SectionHeading
-          eyebrow="Curated for you"
-          title="All products"
-        />
+        <SectionHeading eyebrow="Curated for you" title="All products" />
 
         {preview.length > 0 && (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-4">
@@ -612,7 +608,10 @@ export function RetailTemplate({ data, slug, quickAdd }) {
           <Button
             type="button"
             size="lg"
-            style={{ backgroundColor: t.primaryColor || "#0f172a", color: "#fff" }}
+            style={{
+              backgroundColor: t.primaryColor || "#0f172a",
+              color: "#fff",
+            }}
             onClick={() => router.push(shopHref)}
           >
             Browse all {available.length > 0 ? available.length : ""} products

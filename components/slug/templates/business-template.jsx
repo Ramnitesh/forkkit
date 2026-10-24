@@ -159,7 +159,8 @@ export default function BusinessTemplate({
       categorySubtitle: "Explore memberships & classes",
       bookingLabel: "Book your session",
       bookingText: "Start your fitness journey with us today.",
-      qualityText: "Professional fitness services to help you reach your goals.",
+      qualityText:
+        "Professional fitness services to help you reach your goals.",
     },
 
     laundry: {
@@ -1101,7 +1102,7 @@ export default function BusinessTemplate({
 
               {t.whatsappNumber && (
                 <Link
-                  href={`https://wa.me/${t.whatsappNumber}`}
+                  href={`https://wa.me/91${t.whatsappNumber}`}
                   className="flex items-center gap-2"
                 >
                   <MessageCircleMore className="h-4 w-4" />

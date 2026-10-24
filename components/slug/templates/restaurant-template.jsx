@@ -28,10 +28,7 @@ import {
   Info,
 } from "lucide-react";
 
-import {
-  getDayShifts,
-  getDayHoursDetail,
-} from "@/lib/business-hours";
+import { getDayShifts, getDayHoursDetail } from "@/lib/business-hours";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
@@ -185,7 +182,7 @@ export default function RestaurantTemplate({
       );
 
       window.open(
-        `https://wa.me/${t.whatsappNumber}?text=${message}`,
+        `https://wa.me/91${t.whatsappNumber}?text=${message}`,
         "_blank",
         "noopener,noreferrer",
       );
@@ -451,10 +448,7 @@ export default function RestaurantTemplate({
             </p>
 
             <div className="mt-1 text-sm font-bold text-slate-900">
-              <TodayHours
-                businessHours={t.businessHours}
-                variant="light"
-              />
+              <TodayHours businessHours={t.businessHours} variant="light" />
             </div>
           </div>
 
@@ -986,7 +980,7 @@ export default function RestaurantTemplate({
 
                 {t.whatsappNumber && (
                   <a
-                    href={`https://wa.me/${t.whatsappNumber}`}
+                    href={`https://wa.me/91${t.whatsappNumber}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"

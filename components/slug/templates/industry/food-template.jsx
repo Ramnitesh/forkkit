@@ -86,7 +86,7 @@ export function FoodTemplate({ data, slug, quickAdd, previewMode }) {
   const whatsapp = (message) => {
     if (!t.whatsappNumber) return;
     window.open(
-      `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(message)}`,
+      `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(message)}`,
       "_blank",
       "noopener,noreferrer",
     );
@@ -104,7 +104,8 @@ export function FoodTemplate({ data, slug, quickAdd, previewMode }) {
             {
               icon: Truck,
               label: "Delivery",
-              onClick: () => whatsapp(`Hi ${t.name}, I would like to order for delivery.`),
+              onClick: () =>
+                whatsapp(`Hi ${t.name}, I would like to order for delivery.`),
             },
             {
               icon: CalendarDays,
@@ -168,15 +169,22 @@ export function FoodTemplate({ data, slug, quickAdd, previewMode }) {
         )}
       </section>
 
-      <section id="contact" className="border-t border-slate-200 bg-white py-14">
+      <section
+        id="contact"
+        className="border-t border-slate-200 bg-white py-14"
+      >
         <div className="mx-auto grid max-w-6xl gap-8 px-4 md:grid-cols-2 md:px-8">
           <div className="flex flex-col justify-center">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
               Order with us
             </p>
-            <h2 className="mt-2 text-2xl font-black text-slate-900">{t.name}</h2>
+            <h2 className="mt-2 text-2xl font-black text-slate-900">
+              {t.name}
+            </h2>
             {t.tagline && (
-              <p className="mt-3 text-sm leading-7 text-slate-500">{t.tagline}</p>
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                {t.tagline}
+              </p>
             )}
 
             {previewMode && ent.canBook && !ent.bookings && (

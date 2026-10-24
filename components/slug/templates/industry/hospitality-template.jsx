@@ -74,7 +74,7 @@ export function HospitalityTemplate({ data, slug, quickAdd, previewMode }) {
     if (ent.bookings) window.location.href = getTenantUrl(slug, "/booking");
     else if (t.whatsappNumber)
       window.open(
-        `https://wa.me/${t.whatsappNumber}?text=${encodeURIComponent(
+        `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
           `Hi ${t.name}, I would like to book a tour.`,
         )}`,
         "_blank",
