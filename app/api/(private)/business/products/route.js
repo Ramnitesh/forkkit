@@ -4,6 +4,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
+import { getTenantEnabledModules } from "@/lib/wallet";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { getImageLimit, getProductLimit } from "@/lib/plan-limits";
 import { normalizeBadges } from "@/lib/badges";
@@ -23,6 +24,9 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
 
     const outletFilter = searchParams.get("outletId") || null;
+    const hasProductBarcode = (
+      await getTenantEnabledModules(user.tenantId)
+    ).includes("productBarcode");
 
     const [productResult, categoryResult] = await Promise.all([
       db.query(
@@ -44,7 +48,11 @@ export async function GET(request) {
             "allowCakeMessage",
             variants,
             addons,
-            "stockQty"
+            "stockQty",
+            barcode,
+            "manufacturingDate",
+            "expiryDate",
+            "labelConfig"
           FROM products
           WHERE "tenantId" = $1
             AND ($2::text IS NULL OR "outletId" = $2::text OR "outletId" IS NULL)
@@ -73,7 +81,14 @@ export async function GET(request) {
     ]);
 
     return json({
-      products: productResult.rows,
+      products: hasProductBarcode
+        ? productResult.rows
+        : productResult.rows.map((product) => {
+            const visibleProduct = { ...product };
+            delete visibleProduct.barcode;
+            delete visibleProduct.labelConfig;
+            return visibleProduct;
+          }),
       categories: categoryResult.rows,
     });
   } catch (error) {
@@ -91,6 +106,16 @@ export async function POST(request) {
     await ensureSchema();
     const db = getDb();
     const body = await request.json();
+    const hasBarcodeFields = ["barcode", "labelConfig"].some((field) =>
+      Object.prototype.hasOwnProperty.call(body, field),
+    );
+
+    if (
+      hasBarcodeFields &&
+      !(await getTenantEnabledModules(user.tenantId)).includes("productBarcode")
+    ) {
+      return json({ error: "Enable the Product Barcode feature to manage barcodes." }, 403);
+    }
 
     const name = String(body.name || "").trim();
     const categoryId = String(body.categoryId || "").trim();
@@ -166,6 +191,18 @@ export async function POST(request) {
       );
     }
 
+    const barcode = String(body.barcode || "").trim().slice(0, 64);
+    const manufacturingDate = body.manufacturingDate || null;
+    const expiryDate = body.expiryDate || null;
+
+    if (manufacturingDate && expiryDate && expiryDate < manufacturingDate) {
+      return json({ error: "Expiry date cannot be before manufacturing date." }, 400);
+    }
+    const labelConfig =
+      body.labelConfig && typeof body.labelConfig === "object"
+        ? body.labelConfig
+        : null;
+
     /*
      * Plan limits (server-authoritative): the free plan caps the number
      * of products and the images per product. The business page blocks
@@ -229,9 +266,13 @@ export async function POST(request) {
           "allowCakeMessage",
           variants,
           addons,
-          "stockQty"
+          "stockQty",
+          barcode,
+          "manufacturingDate",
+          "expiryDate",
+          "labelConfig"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb, $16)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb, $16, $17, $18, $19::date, $20::date, $21::jsonb)
         RETURNING
           id,
           "tenantId",
@@ -249,7 +290,11 @@ export async function POST(request) {
           "allowCakeMessage",
           variants,
           addons,
-          "stockQty"
+          "stockQty",
+          barcode,
+          "manufacturingDate",
+          "expiryDate",
+          "labelConfig"
       `,
       [
         productId,
@@ -268,6 +313,10 @@ export async function POST(request) {
         jsonValue(sanitizeVariants(body.variants)),
         jsonValue(sanitizeAddons(body.addons)),
         stockQty,
+        barcode || null,
+        manufacturingDate,
+        expiryDate,
+        labelConfig ? JSON.stringify(labelConfig) : null,
       ],
     );
 

@@ -111,6 +111,11 @@ const COMMON_SALON_ICONS = [
 
 const RESTAURANT_FLAG_DEFS = [
   {
+    key: "hasExpiryDate",
+    label: "Expiry-dated products",
+    hint: "Show manufacturing and expiry dates when adding products in this category",
+  },
+  {
     key: "allowCakeMessage",
     label: "Custom message",
     hint: "Let customers add a personal message (e.g. on a cake or card)",

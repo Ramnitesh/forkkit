@@ -14,6 +14,7 @@ import {
   Armchair,
   Users,
   Boxes,
+  Barcode,
   Building2,
   Gift,
   Check,
@@ -50,6 +51,7 @@ const ICONS = {
   Armchair,
   Users,
   Boxes,
+  Barcode,
   Building2,
   Gift,
 };

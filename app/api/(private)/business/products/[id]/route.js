@@ -5,6 +5,7 @@ import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
 
 import { json, err, buildUpdate } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
+import { getTenantEnabledModules } from "@/lib/wallet";
 
 /** PUT/DELETE /api/business/products/:id */
 export async function PUT(request, { params }) {
@@ -19,6 +20,16 @@ export async function PUT(request, { params }) {
   const { id: productId } = await params;
 
   const body = await request.json();
+  const hasBarcodeFields = ["barcode", "labelConfig"].some((field) =>
+    Object.prototype.hasOwnProperty.call(body, field),
+  );
+
+  if (
+    hasBarcodeFields &&
+    !(await getTenantEnabledModules(user.tenantId)).includes("productBarcode")
+  ) {
+    return err("Enable the Product Barcode feature to manage barcodes", 403);
+  }
 
   const { rows: tenantRows } = await db.query(
     `SELECT template FROM tenants WHERE id = $1 LIMIT 1`,
@@ -66,6 +77,14 @@ export async function PUT(request, { params }) {
     }
   }
 
+  if (Object.prototype.hasOwnProperty.call(body, "barcode")) {
+    body.barcode = String(body.barcode || "").trim().slice(0, 64) || null;
+  }
+
+  if (body.manufacturingDate && body.expiryDate && body.expiryDate < body.manufacturingDate) {
+    return err("Expiry date cannot be before manufacturing date", 400);
+  }
+
   const allowed = [
     "categoryId",
     "name",
@@ -81,6 +100,10 @@ export async function PUT(request, { params }) {
     "variants",
     "addons",
     "stockQty",
+    "barcode",
+    "manufacturingDate",
+    "expiryDate",
+    "labelConfig",
   ];
 
   const { set, values } = buildUpdate(body, allowed);

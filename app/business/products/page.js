@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, Suspense } from "react";
+import { useEffect, useState, useMemo, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -47,6 +47,22 @@ import {
   Loader2,
   Crown,
   ArrowUpRight,
+  Barcode,
+  RefreshCw,
+  Printer,
+  QrCode,
+  Tag,
+  Package,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  IndianRupee,
+  ScanLine,
+  Minus,
+  Settings,
+  Camera,
+  Keyboard,
+  Layers,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -191,6 +207,129 @@ const BLANK = {
    * out-of-stock state on the storefront.
    */
   stockQty: "",
+  barcode: "",
+  manufacturingDate: "",
+  expiryDate: "",
+  labelConfig: {
+    format: "50 × 25 mm",
+    showName: true,
+    showPrice: true,
+    showStock: false,
+    showManufacturingDate: false,
+    showExpiryDate: false,
+  },
+};
+
+const eanCheckDigit = (value) => {
+  const digits = String(value).replace(/\D/g, "").slice(0, 12).padStart(12, "0");
+  const sum = [...digits].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+  return `${digits}${(10 - (sum % 10)) % 10}`;
+};
+
+/* EAN-13 needs a check digit. Crypto makes repeated clicks genuinely unique,
+   while the time/counter fallback still works in older embedded browsers. */
+const createBarcode = () => {
+  const entropy = typeof crypto !== "undefined" && crypto.getRandomValues
+    ? crypto.getRandomValues(new Uint32Array(1))[0]
+    : Date.now() + Math.floor(Math.random() * 1000000);
+  return eanCheckDigit(`890${String(entropy).padStart(9, "0").slice(-9)}`);
+};
+
+/* Old products may not have a stored barcode. Give them a stable, unique
+   EAN preview/print value instead of printing the same fallback everywhere. */
+const barcodeFor = (product) => {
+  if (product?.barcode) return eanCheckDigit(product.barcode);
+  const seed = String(product?.id || product?.name || "product");
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
+  }
+  return eanCheckDigit(`890${String(hash).padStart(9, "0").slice(-9)}`);
+};
+
+const EAN_L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"];
+const EAN_G = ["0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111"];
+const EAN_R = ["1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100"];
+const EAN_PARITY = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
+
+const eanBarcodeData = (value) => {
+  const code = eanCheckDigit(value || "890000000000");
+  const bits = `101${[...code.slice(1, 7)].map((digit, index) => (EAN_PARITY[Number(code[0])][index] === "L" ? EAN_L : EAN_G)[Number(digit)]).join("")}01010${[...code.slice(7)].map((digit) => EAN_R[Number(digit)]).join("")}101`;
+  const guard = new Set([0, 1, 2, 45, 46, 47, 48, 49, 50, 92, 93, 94]);
+  return { code, bits, guard };
+};
+
+const eanBarcodeMarkup = (value) => {
+  const { code, bits, guard } = eanBarcodeData(value);
+  return `<svg viewBox="-10 0 115 48" role="img" aria-label="EAN-13 barcode ${code}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect x="-10" width="115" height="48" fill="white"/>${[...bits].map((bit, index) => bit === "1" ? `<rect x="${index}" y="0" width="1" height="${guard.has(index) ? 39 : 34}" fill="currentColor"/>` : "").join("")}<text x="47.5" y="46" text-anchor="middle" font-size="7" letter-spacing="2" fill="currentColor">${code}</text></svg>`;
+};
+
+function EanBarcode({ value, className = "", compact = false }) {
+  const { code, bits, guard } = eanBarcodeData(value);
+  return <svg viewBox="-10 0 115 48" role="img" aria-label={`EAN-13 barcode ${code}`} className={`w-full ${className}`} preserveAspectRatio="none" shapeRendering="crispEdges">
+    <rect x="-10" width="115" height="48" fill="white" />
+    {[...bits].map((bit, index) => bit === "1" ? <rect key={index} x={index} y="0" width="1" height={guard.has(index) ? 39 : 34} fill="currentColor" /> : null)}
+    {!compact && <text x="47.5" y="46" textAnchor="middle" fontSize="7" letterSpacing="2" fill="currentColor">{code}</text>}
+  </svg>;
+}
+
+const labelPreviewWidth = (format) => {
+  const [width = 50] = String(format).match(/\d+/g)?.map(Number) || [];
+  return Math.min(280, Math.max(150, width * 4));
+};
+
+const labelPreviewHeight = (format) => {
+  const [, height = 25] = String(format).match(/\d+/g)?.map(Number) || [];
+  return Math.min(180, Math.max(80, height * 4));
+};
+
+const labelDimensions = (format) => {
+  const [width = 50, height = 25] = String(format).match(/\d+/g)?.map(Number) || [];
+  return `${width} mm × ${height} mm`;
+};
+
+const isCompactLabel = (format) => {
+  const [, height = 25] = String(format).match(/\d+/g)?.map(Number) || [];
+  return height <= 25;
+};
+
+const normalizeCode = (value = "") =>
+  String(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+/*
+ * The catalog stores a barcode but not a separate SKU column. Derive a
+ * stable, readable SKU for display/printing from the category + product
+ * name + record id so staff still get a consistent human code on labels.
+ */
+const skuFor = (product, categories = []) => {
+  if (!product) return "SKU-0000";
+
+  const cat = categories.find((c) => c.id === product.categoryId);
+
+  const prefix =
+    (cat?.name || "SKU")
+      .replace(/[^a-zA-Z]/g, "")
+      .slice(0, 3)
+      .toUpperCase()
+      .padEnd(3, "X") || "SKU";
+
+  const name =
+    (product.name || "")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 4)
+      .toUpperCase()
+      .padEnd(4, "0") || "ITEM";
+
+  const tail =
+    String(product.id || "")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(-2)
+      .toUpperCase()
+      .padStart(2, "0") || "00";
+
+  return `${prefix}-${name}-${tail}`;
 };
 
 /* =========================================================
@@ -205,6 +344,7 @@ function schemaFor(cat) {
     showAddons: Array.isArray(cat?.customAddons) && cat.customAddons.length > 0,
 
     showCakeMessage: !!cat?.customFlags?.allowCakeMessage,
+    showExpiryDates: !!cat?.customFlags?.hasExpiryDate,
   };
 }
 
@@ -225,6 +365,27 @@ function ProductsInner() {
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [printMenuOpen, setPrintMenuOpen] = useState(false);
+  const [labelCustomizerOpen, setLabelCustomizerOpen] = useState(false);
+  const [labelFormat, setLabelFormat] = useState("50 × 25 mm");
+  const [labelQuantity, setLabelQuantity] = useState(14);
+  const [printMedia, setPrintMedia] = useState("sheet");
+  const [labelProduct, setLabelProduct] = useState(null);
+  const [labelProductSearch, setLabelProductSearch] = useState("");
+  const [labelFields, setLabelFields] = useState({ store: true, name: true, price: true, sku: true, barcode: true, manufacturingDate: false, expiryDate: false, diet: false });
+  const [batch, setBatch] = useState("");
+  const [bestBefore, setBestBefore] = useState("");
+  const [showLabelAdvanced, setShowLabelAdvanced] = useState(false);
+
+  const [stockFilter, setStockFilter] = useState("all");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanInput, setScanInput] = useState("");
+  const [cameraState, setCameraState] = useState("idle");
+  const scannerRef = useRef(null);
+  const scannerRequestRef = useRef(0);
+  const [bulkStockOpen, setBulkStockOpen] = useState(false);
+  const [bulkDraft, setBulkDraft] = useState({});
+  const [adjustingId, setAdjustingId] = useState(null);
 
   const [f, setF] = useState(BLANK);
 
@@ -250,6 +411,10 @@ function ProductsInner() {
   ========================================================= */
 
   const isSalon = isServiceTemplate(t?.template);
+  const hasProductBarcode =
+    !isSalon &&
+    Array.isArray(t?.enabledModules) &&
+    t.enabledModules.includes("productBarcode");
 
   /*
    * Fallback to localStorage when tenant state has
@@ -258,26 +423,12 @@ function ProductsInner() {
   const salonMode = isSalon;
 
   /*
-   * Stock tracking. Only physical-goods businesses count inventory, so the
-   * stock field appears for retail-style templates and stays hidden for food
-   * (made to order) and salon (services). `stockQty` is left out of the
-   * payload entirely elsewhere so it is never touched.
+   * Stock tracking. Every physical catalogue (retail + food/bakery) can
+   * count inventory, so the stock field and steppers appear for all
+   * non-salon businesses. Salon services have no stock. `stockQty` is left
+   * out of the payload entirely elsewhere so it is never touched.
    */
-  const stockMode =
-    !salonMode &&
-    [
-      "retail",
-      "boutique",
-      "florist",
-      "florist_shop",
-      "stationery",
-      "grocery",
-      "supermarket",
-      "electronics",
-      "pharmacy",
-      "pet_store",
-      "bookstore",
-    ].includes(String(t?.template || "").toLowerCase());
+  const stockMode = !salonMode;
 
   /* =========================================================
      DYNAMIC LABELS
@@ -730,6 +881,10 @@ function ProductsInner() {
       /* Blank means untracked; 0 is a real, meaningful count. */
       stockQty:
         p.stockQty === null || p.stockQty === undefined ? "" : String(p.stockQty),
+      barcode: p.barcode || "",
+      manufacturingDate: p.manufacturingDate ? String(p.manufacturingDate).slice(0, 10) : "",
+      expiryDate: p.expiryDate ? String(p.expiryDate).slice(0, 10) : "",
+      labelConfig: { ...BLANK.labelConfig, ...(p.labelConfig || {}) },
     });
 
     setOpen(true);
@@ -1145,6 +1300,15 @@ function ProductsInner() {
                 : Math.max(0, Math.floor(Number(f.stockQty))),
           }
         : {}),
+
+      /* Every new product receives a real, unique EAN if staff leave the
+         field blank; this prevents labels from sharing a placeholder code. */
+      ...(hasProductBarcode
+        ? { barcode: f.barcode.trim() || createBarcode() }
+        : {}),
+      manufacturingDate: s.showExpiryDates ? f.manufacturingDate || null : null,
+      expiryDate: s.showExpiryDates ? f.expiryDate || null : null,
+      ...(hasProductBarcode ? { labelConfig: f.labelConfig } : {}),
     };
 
     const url = editing
@@ -1400,24 +1564,397 @@ function ProductsInner() {
       list = list.filter((p) => p.categoryId === activeCat);
     }
 
-    if (q) {
-      const s = q.toLowerCase();
+    if (!salonMode && stockFilter !== "all") {
+      list = list.filter((p) => {
+        const tracked = p.stockQty !== null && p.stockQty !== undefined;
 
-      list = list.filter(
-        (p) =>
+        if (!tracked) return false;
+
+        const qty = Number(p.stockQty);
+
+        if (stockFilter === "low") return qty > 0 && qty <= 3;
+
+        if (stockFilter === "out") return qty <= 0;
+
+        return true;
+      });
+    }
+
+    if (q && q.trim()) {
+      const s = q.toLowerCase();
+      const sn = normalizeCode(q);
+
+      list = list.filter((p) => {
+        const barcodeN = hasProductBarcode ? normalizeCode(p.barcode) : "";
+        const skuN = normalizeCode(skuFor(p, cats));
+
+        return (
           p.name.toLowerCase().includes(s) ||
-          p.description?.toLowerCase().includes(s),
-      );
+          p.description?.toLowerCase().includes(s) ||
+          barcodeN.includes(sn) ||
+          barcodeN === sn ||
+          skuN.includes(sn) ||
+          skuN === sn
+        );
+      });
     }
 
     return list;
-  }, [items, activeCat, q]);
+  }, [items, activeCat, q, stockFilter, cats, hasProductBarcode, salonMode]);
 
   /* =========================================================
      CATEGORY COUNT
   ========================================================= */
 
   const countFor = (cid) => items.filter((p) => p.categoryId === cid).length;
+
+  const trackedProducts = items.filter(
+    (p) => p.stockQty !== null && p.stockQty !== undefined,
+  );
+  const lowStockProducts = trackedProducts.filter(
+    (p) => Number(p.stockQty) > 0 && Number(p.stockQty) <= 3,
+  );
+  const outOfStockProducts = trackedProducts.filter(
+    (p) => Number(p.stockQty) <= 0,
+  );
+
+  const stockStatus = (p) => {
+    if (p.stockQty === null || p.stockQty === undefined) return "untracked";
+
+    const qty = Number(p.stockQty);
+
+    if (qty <= 0) return "out";
+
+    if (qty <= 3) return "low";
+
+    return "in";
+  };
+
+  /* Quickly persist a single stock change without opening the full dialog. */
+  const adjustStock = async (product, nextQty) => {
+    const qty = Math.max(0, Math.floor(Number(nextQty) || 0));
+
+    const previous = product.stockQty;
+
+    setAdjustingId(product.id);
+
+    setItems((current) =>
+      current.map((p) => (p.id === product.id ? { ...p, stockQty: qty } : p)),
+    );
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(`/api/business/products/${product.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ stockQty: qty }),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to update stock");
+      }
+    } catch (error) {
+      setItems((current) =>
+        current.map((p) =>
+          p.id === product.id ? { ...p, stockQty: previous } : p,
+        ),
+      );
+
+      toast.error(error?.message || "Failed to update stock");
+    } finally {
+      setAdjustingId(null);
+    }
+  };
+
+  const openBulkStock = () => {
+    const draft = {};
+
+    trackedProducts.forEach((p) => {
+      draft[p.id] = String(p.stockQty ?? 0);
+    });
+
+    setBulkDraft(draft);
+    setBulkStockOpen(true);
+  };
+
+  const applyBulkStock = async () => {
+    const changes = trackedProducts.filter(
+      (p) =>
+        String(p.stockQty ?? 0) !== String(bulkDraft[p.id] ?? p.stockQty ?? 0),
+    );
+
+    if (changes.length === 0) {
+      setBulkStockOpen(false);
+      return;
+    }
+
+    setBulkStockOpen(false);
+
+    for (const p of changes) {
+      // eslint-disable-next-line no-await-in-loop
+      await adjustStock(p, bulkDraft[p.id]);
+    }
+
+    toast.success(`Updated stock for ${changes.length} item${changes.length !== 1 ? "s" : ""}`);
+  };
+
+  const scanMatch = useMemo(() => {
+    const term = scanInput.trim();
+
+    if (!term) return null;
+
+    const tn = normalizeCode(term);
+    const tl = term.toLowerCase();
+
+    return (
+      (hasProductBarcode && items.find((p) => normalizeCode(p.barcode) === tn)) ||
+      (hasProductBarcode && items.find((p) => normalizeCode(p.barcode).includes(tn) && tn.length > 0)) ||
+      items.find((p) => normalizeCode(skuFor(p, cats)) === tn) ||
+      items.find((p) => normalizeCode(skuFor(p, cats)).includes(tn) && tn.length > 0) ||
+      items.find((p) => String(p.id || "").toLowerCase() === tl) ||
+      items.find((p) => p.name.toLowerCase().includes(tl)) ||
+      null
+    );
+  }, [scanInput, items, cats, hasProductBarcode]);
+
+  const stopCamera = async () => {
+    scannerRequestRef.current += 1;
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    setCameraState("idle");
+    if (!scanner) return;
+
+    try {
+      if (scanner.isScanning) await scanner.stop();
+      scanner.clear();
+    } catch (error) {
+      console.error("Barcode scanner stop error:", error);
+      toast.error("Could not stop the camera. Close this page to release it.");
+    }
+  };
+
+  const startCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+      toast.error(
+        window.isSecureContext
+          ? "Camera access is not available in this browser. Use a scanner or enter the code."
+          : "Camera scanning requires a secure HTTPS connection. Open this page using HTTPS and try again.",
+      );
+      return;
+    }
+
+    const requestId = scannerRequestRef.current + 1;
+    scannerRequestRef.current = requestId;
+    let scanner = null;
+    try {
+      setCameraState("starting");
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      if (scannerRequestRef.current !== requestId) return;
+      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode");
+      if (scannerRequestRef.current !== requestId) return;
+      let cameras = [];
+      try {
+        cameras = await Html5Qrcode.getCameras();
+      } catch (error) {
+        console.warn("Could not enumerate cameras; trying browser camera selection.", error);
+      }
+      if (scannerRequestRef.current !== requestId) return;
+      const rearCamera = cameras.find((camera) =>
+        /back|rear|environment|world/i.test(camera.label),
+      );
+      const cameraSources = [
+        { facingMode: "environment" },
+        ...(rearCamera ? [rearCamera.id] : []),
+        { facingMode: "user" },
+        ...cameras.filter((camera) => camera.id !== rearCamera?.id).map((camera) => camera.id),
+      ];
+      const scannerConfig = {
+        fps: 10,
+        qrbox: (viewfinderWidth, viewfinderHeight) => ({
+          width: Math.min(280, Math.floor(viewfinderWidth * 0.9)),
+          height: Math.min(120, Math.floor(viewfinderHeight * 0.75)),
+        }),
+        aspectRatio: 1.777,
+      };
+      let lastCameraError;
+
+      for (const cameraSource of cameraSources) {
+        if (scannerRequestRef.current !== requestId) return;
+        const currentScanner = new Html5Qrcode("product-barcode-reader", {
+          verbose: false,
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.QR_CODE,
+          ],
+        });
+        scanner = currentScanner;
+        scannerRef.current = currentScanner;
+
+        try {
+          await currentScanner.start(
+            cameraSource,
+            scannerConfig,
+            (decodedText) => {
+              if (scannerRef.current !== currentScanner) return;
+              setScanInput(decodedText);
+              void stopCamera();
+              toast.success("Barcode detected");
+            },
+            () => {},
+          );
+          break;
+        } catch (error) {
+          lastCameraError = error;
+          if (scannerRef.current === currentScanner) scannerRef.current = null;
+          try {
+            if (currentScanner.isScanning) await currentScanner.stop();
+            currentScanner.clear();
+          } catch (cleanupError) {
+            console.error("Barcode scanner retry cleanup error:", cleanupError);
+          }
+          scanner = null;
+        }
+      }
+      if (!scanner) throw lastCameraError || new Error("No camera is available.");
+      if (scannerRef.current !== scanner || scannerRequestRef.current !== requestId) {
+        if (scanner.isScanning) await scanner.stop();
+        scanner.clear();
+        return;
+      }
+      setCameraState("active");
+    } catch (error) {
+      if (scannerRef.current === scanner) scannerRef.current = null;
+      try {
+        if (scanner?.isScanning) await scanner.stop();
+        scanner?.clear();
+      } catch (stopError) {
+        console.error("Barcode scanner cleanup error:", stopError);
+      }
+      if (scannerRequestRef.current !== requestId) return;
+      setCameraState("idle");
+      toast.error(
+        error?.name === "NotAllowedError"
+          ? "Camera access was denied. Allow camera permission and try again."
+          : error?.name === "NotFoundError"
+            ? "No camera was found on this device."
+            : error?.name === "NotReadableError"
+              ? "The camera is already in use by another app."
+              : error?.message || "Could not start the camera scanner.",
+      );
+    }
+  };
+
+  useEffect(() => () => stopCamera(), []);
+
+  const openLabelCustomizer = (product = null, format = labelFormat) => {
+    if (!hasProductBarcode) return;
+    const selectedProduct = product || items[0] || null;
+    setLabelProduct(selectedProduct);
+    setLabelProductSearch("");
+    setLabelFormat(format);
+    if (selectedProduct?.labelConfig) {
+      setLabelFields((fields) => ({
+        ...fields,
+        name: selectedProduct.labelConfig.showName !== false,
+        price: selectedProduct.labelConfig.showPrice !== false,
+        manufacturingDate: !!selectedProduct.labelConfig.showManufacturingDate,
+        expiryDate: !!selectedProduct.labelConfig.showExpiryDate,
+      }));
+    }
+    setLabelCustomizerOpen(true);
+  };
+
+  const selectLabelProduct = (product) => {
+    if (!product) return;
+    setLabelProduct(product);
+    setLabelFields((fields) => ({
+      ...fields,
+      name: product.labelConfig?.showName !== false,
+      price: product.labelConfig?.showPrice !== false,
+      manufacturingDate: !!product.labelConfig?.showManufacturingDate,
+      expiryDate: !!product.labelConfig?.showExpiryDate,
+    }));
+  };
+
+  const printLabels = () => {
+    const product = labelProduct || items[0];
+    if (!product) return toast.error("Add a product before printing labels");
+    const barcode = barcodeFor(product);
+    const [labelWidth = "50", labelHeight = "25"] = String(labelFormat).match(/\d+/g) || [];
+    const compactPrint = Number(labelHeight) <= 25;
+    const thermalRollHeight = Math.max(Number(labelHeight) * labelQuantity, Number(labelHeight));
+    const mediaCss = printMedia === "thermal"
+      ? `@page{size:${labelWidth}mm ${thermalRollHeight}mm;margin:0}body{margin:0}.sheet{display:flex;flex-direction:column;width:${labelWidth}mm}.label{margin:0;page-break-after:auto}`
+      : `@page{size:A4 portrait;margin:8mm}.sheet{display:grid;grid-template-columns:repeat(auto-fill,${labelWidth}mm);grid-auto-rows:${labelHeight}mm;gap:2mm;align-content:start}`;
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;",
+    }[character]));
+    const printLabel = `<section class="label">
+      <header>
+        <strong>${escapeHtml(labelFields.store ? (t?.name || "YOUR STORE") : "PRODUCT LABEL")}</strong>
+        ${labelFields.sku ? `<small class="sku">SKU: ${escapeHtml(skuFor(product, cats))}</small>` : ""}
+      </header>
+      <div class="product-row">
+        <div class="product-info">
+          ${labelFields.name ? `<span class="product-name">${escapeHtml(product.name || "Sample Product")}</span>` : ""}
+          ${labelFields.diet ? `<span class="diet">${product.diet === "nonveg" ? "Non-vegetarian" : "Vegetarian"}</span>` : ""}
+        </div>
+        ${labelFields.price ? `<strong class="price">${escapeHtml(inr(product.discountPrice || product.price || items[0]?.discountPrice || items[0]?.price || 199))}</strong>` : ""}
+      </div>
+      ${labelFields.barcode ? `<div class="barcode">${eanBarcodeMarkup(barcode)}</div>` : ""}
+      ${(labelFields.manufacturingDate || labelFields.expiryDate) ? `<footer>
+        ${labelFields.manufacturingDate ? `<span class="manufacturing-date">MFG: ${escapeHtml(product.manufacturingDate || "—")}</span>` : ""}
+        ${labelFields.expiryDate ? `<span class="expiry-date">EXP: ${escapeHtml(product.expiryDate || "—")}</span>` : ""}
+      </footer>` : ""}
+    </section>`;
+    const popup = window.open("", "product-label-print", "width=900,height=700");
+    if (!popup) return toast.error("Print window was blocked. Please allow pop-ups for this site and try again.");
+    popup.opener = null;
+    popup.document.open();
+    popup.document.write(`<html><head><title>Product labels</title><style>
+      *{box-sizing:border-box}
+      body{margin:0;font-family:Arial,sans-serif;color:#111}
+      .label{display:flex;flex-direction:column;position:relative;width:${labelWidth}mm;height:${labelHeight}mm;overflow:hidden;padding:1.5mm;border:.5mm solid #d1d5db;background:#fff;font-size:2mm;line-height:1.2;break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .label header,.label footer,.product-row{display:flex;align-items:center;justify-content:space-between;gap:1mm;min-width:0}
+      .label header{border-bottom:.25mm solid #d1d5db;padding-bottom:1mm}
+      .label header strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:2mm;font-weight:900;letter-spacing:.025em;text-transform:uppercase}
+      .label .sku{flex-shrink:0;color:#9ca3af;font-family:monospace;font-size:1.75mm}
+      .product-row{align-items:flex-start;margin-top:1mm}
+      .product-info{display:flex;flex:1;flex-direction:column;min-width:0}
+      .product-name,.diet{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .product-name{font-size:2.25mm;font-weight:700}
+      .diet{color:#737373;font-size:1.75mm}
+      .price{flex-shrink:0;text-align:right;font-size:2.25mm;font-weight:900;white-space:nowrap}
+      .barcode{margin:.5mm 0;padding:.5mm 0;border-radius:1.5mm;background:#f9fafb;text-align:center}
+      .barcode svg{display:block;width:100%;height:${compactPrint ? "8mm" : "9mm"};color:#111;shape-rendering:crispEdges}
+      .label footer{margin-top:auto;border-top:.25mm solid #d1d5db;padding-top:1mm;font-size:1.75mm}
+      .manufacturing-date{overflow:hidden;color:#737373;text-overflow:ellipsis;white-space:nowrap}
+      .expiry-date{overflow:hidden;color:#e11d48;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+      ${mediaCss}
+      @media screen{body{padding:12mm;background:#f5f5f5}.sheet{max-width:194mm;margin:auto;background:white;box-shadow:0 1px 6px #bbb}.label{box-shadow:0 1px 3px #ddd}}
+      @media print{.label{border-color:#d1d5db}}
+    </style></head><body><main class="sheet">${Array.from({ length: labelQuantity }, () => printLabel).join("")}</main></body></html>`);
+    popup.document.close();
+    window.setTimeout(() => {
+      popup.focus();
+      popup.print();
+    }, 300);
+    toast.success("Print dialog opened");
+  };
 
   /* =========================================================
      VARIANT UPDATE
@@ -1487,7 +2024,7 @@ function ProductsInner() {
   ========================================================= */
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       {/* =====================================================
           DELETE CONFIRMATION
       ===================================================== */}
@@ -1519,41 +2056,220 @@ function ProductsInner() {
           HEADER
       ===================================================== */}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div className="mb-5 flex flex-col gap-4 border-b pb-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">{labels.items}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+              {salonMode ? labels.items : "Products & Stock Inventory"}
+            </h1>
+            <span className="rounded-full border bg-neutral-50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+              {items.length}/{productLimit} {labels.items.toLowerCase()}
+            </span>
+          </div>
 
-          <p className="text-sm text-muted-foreground">
-            {salonMode ? "Manage your services" : "Manage your menu items"}
+          <p className="mt-0.5 text-xs text-muted-foreground md:text-sm">
+            {salonMode
+              ? "Manage your services"
+              : hasProductBarcode
+                ? "Manage menu items, live stock levels, and product barcodes"
+                : "Manage menu items and live stock levels"}
           </p>
         </div>
 
-        <div className="flex flex-col items-end gap-1">
-          <Button onClick={() => openNewInCat()} disabled={!t || loading}>
+        <div className="flex flex-wrap items-center gap-2">
+          {!salonMode && hasProductBarcode && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setScanInput("");
+                setScannerOpen(true);
+              }}
+            >
+              <ScanLine className="mr-1.5 h-4 w-4 text-primary" />
+              Scan Barcode
+            </Button>
+          )}
+          {!salonMode && hasProductBarcode && (
+            <div className="relative">
+              <Button
+                type="button"
+                size="sm"
+                className="bg-neutral-900 text-white hover:bg-neutral-800"
+                onClick={() => setPrintMenuOpen((value) => !value)}
+              >
+                <Printer className="mr-1.5 h-4 w-4 text-orange-400" />
+                Print Labels
+                <span className="ml-1 text-[10px]">▾</span>
+              </Button>
+
+              {printMenuOpen && (
+                <div className="absolute right-0 top-full z-30 mt-2 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-white py-2 shadow-xl">
+                  <div className="flex items-center justify-between border-b px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                    <span>Available label formats</span>
+                    <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[9px] text-neutral-600">4 standard</span>
+                  </div>
+                  {[
+                    [QrCode, "Product Barcode Labels", "50 × 25 mm", "Item name, MRP, barcode, batch & expiry", "bg-orange-50 text-orange-600"],
+                    [Tag, "Shelf Edge Price Tags", "70 × 35 mm", "Large price, SKU, product specs & diet icon", "bg-neutral-100 text-neutral-600"],
+                    [Package, "Bakery / Deli Expiry Stickers", "38 × 25 mm", "Baked-on date, best before & allergen info", "bg-rose-50 text-rose-600"],
+                    [ScanLine, "QR Code / Dynamic Matrix", "40 × 40 mm", "Menu item link, ingredients & digital info", "bg-emerald-50 text-emerald-600"],
+                  ].map(([Icon, name, format, description, color]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="group flex w-full items-start gap-3 px-3 py-2 text-left transition hover:bg-neutral-50"
+                      onClick={() => {
+                        setPrintMenuOpen(false);
+                        openLabelCustomizer(null, format);
+                      }}
+                    >
+                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200/60 ${color}`}>
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span>
+                        <span className="block text-xs font-bold text-neutral-900 group-hover:text-primary">
+                          {name} <span className="ml-1 font-mono text-[10px] font-normal text-muted-foreground">{format}</span>
+                        </span>
+                        <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">{description}</span>
+                      </span>
+                    </button>
+                  ))}
+                  <div className="mt-1 space-y-1 border-t bg-neutral-50/60 px-1.5 py-1.5">
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-white"
+                      onClick={() => {
+                        setPrintMenuOpen(false);
+                        openLabelCustomizer();
+                      }}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Settings className="h-4 w-4 text-primary" />
+                        + Configure Tenant Custom Template
+                      </span>
+                      <span>→</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium text-neutral-600 hover:bg-white"
+                      onClick={() => {
+                        setPrintMenuOpen(false);
+                        setLabelCustomizerOpen(true);
+                      }}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Printer className="h-4 w-4 text-neutral-500" />
+                        Printer Setup (Thermal / A4 Sheet)
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-emerald-600">Zebra TSC Connected</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <Button
+            onClick={() => openNewInCat()}
+            disabled={!t || loading}
+            className="bg-neutral-900 text-white hover:bg-neutral-800"
+          >
             <Plus className="h-4 w-4 mr-2" />
             {labels.newItem}
           </Button>
-
-          {freePlan && (
-            <span
-              className={`text-xs ${
-                productLimitReached
-                  ? "text-red-600 font-medium"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {items.length}/{FREE_PRODUCT_LIMIT} {labels.items.toLowerCase()}{" "}
-              added
-            </span>
-          )}
-
-          {!freePlan && t && (
-            <span className="text-xs text-muted-foreground">
-              {items.length}/{PAID_PRODUCT_LIMIT} {labels.items.toLowerCase()}
-            </span>
-          )}
         </div>
       </div>
+
+      {!salonMode && (
+        <div className="mb-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+          <Card className="flex items-center justify-between gap-2 p-3.5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Total SKUs</p>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-xl font-bold">{items.length}</span>
+                <span className="text-[11px] font-medium text-emerald-600">
+                  {items.filter((p) => p.available !== false).length} Active
+                </span>
+              </div>
+            </div>
+            <div className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600">
+              <Package className="h-[18px] w-[18px]" />
+            </div>
+          </Card>
+
+          <Card className="flex items-center justify-between gap-2 p-3.5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">In Stock</p>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-xl font-bold text-neutral-900">
+                  {trackedProducts.length - outOfStockProducts.length}
+                </span>
+                <span className="text-[11px] font-medium text-neutral-400">Optimal</span>
+              </div>
+            </div>
+            <div className="grid h-9 w-9 place-items-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-[18px] w-[18px]" />
+            </div>
+          </Card>
+
+          <Card className="flex items-center justify-between gap-2 border-amber-200/80 bg-gradient-to-r from-amber-50/40 to-transparent p-3.5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Low Stock Alert</p>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-xl font-bold text-amber-700">
+                  {lowStockProducts.length}
+                </span>
+                <span className="text-[11px] font-medium text-amber-600">Needs Restock</span>
+              </div>
+            </div>
+            <div className="grid h-9 w-9 place-items-center rounded-lg border border-amber-200 bg-amber-100/60 text-amber-700">
+              <AlertTriangle className="h-[18px] w-[18px]" />
+            </div>
+          </Card>
+
+          <Card className="flex items-center justify-between gap-2 border-rose-200/80 bg-gradient-to-r from-rose-50/30 to-transparent p-3.5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600">Out of Stock</p>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-xl font-bold text-rose-700">
+                  {outOfStockProducts.length}
+                </span>
+                <span className="max-w-[7rem] truncate text-[11px] font-medium text-neutral-400">
+                  {outOfStockProducts[0]?.name || "All stocked"}
+                </span>
+              </div>
+            </div>
+            <div className="grid h-9 w-9 place-items-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600">
+              <XCircle className="h-[18px] w-[18px]" />
+            </div>
+          </Card>
+
+          <Card className="flex items-center justify-between gap-2 p-3.5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Inventory Value</p>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-xl font-bold">
+                  {inr(
+                    items.reduce((sum, p) => {
+                      const tracked =
+                        p.stockQty !== null && p.stockQty !== undefined;
+
+                      const qty = tracked ? Math.max(0, Number(p.stockQty)) : 1;
+
+                      return sum + Number(p.discountPrice || p.price || 0) * qty;
+                    }, 0),
+                  )}
+                </span>
+                <span className="text-[11px] font-medium text-emerald-600">Retail</span>
+              </div>
+            </div>
+            <div className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600">
+              <IndianRupee className="h-[18px] w-[18px]" />
+            </div>
+          </Card>
+        </div>
+      )}
 
       {/* =====================================================
           FREE PLAN LIMIT NOTICE
@@ -1603,17 +2319,137 @@ function ProductsInner() {
           SEARCH
       ===================================================== */}
 
-      <div className="relative mb-4">
-        <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+      <Card className="mb-6 space-y-3 p-4">
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" />
+          <Input
+            value={q}
+            maxLength={80}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={
+              salonMode
+                ? labels.search
+                : hasProductBarcode
+                  ? "Search by name, SKU, barcode or scan..."
+                  : "Search by name or SKU..."
+            }
+            className="h-11 pl-10 pr-28"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !salonMode && hasProductBarcode) {
+                const match = scanMatch;
+                if (match) {
+                  e.preventDefault();
+                  openEdit(match);
+                  setQ("");
+                }
+              }
+            }}
+          />
+          <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+            {q && (
+              <button
+                type="button"
+                onClick={() => setQ("")}
+                className="rounded px-1.5 py-0.5 text-[11px] text-neutral-400 hover:text-neutral-600"
+              >
+                Clear
+              </button>
+            )}
+            <span className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] text-neutral-500">
+              ⌘K
+            </span>
+            {!salonMode && hasProductBarcode && (
+              <button
+                type="button"
+                onClick={() => {
+                  setScanInput("");
+                  setScannerOpen(true);
+                }}
+                className="grid h-8 w-8 place-items-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-primary"
+                title="Scan barcode"
+              >
+                <ScanLine className="h-[18px] w-[18px]" />
+              </button>
+            )}
+          </div>
+        </div>
 
-        <Input
-          value={q}
-          maxLength={50}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={labels.search}
-          className="pl-9"
-        />
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              onClick={() => setActiveCat("all")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                activeCat === "all"
+                  ? "bg-neutral-900 text-white shadow-sm"
+                  : "bg-white hover:bg-neutral-50 border border-neutral-200 text-neutral-700"
+              }`}
+            >
+              All ({items.length})
+            </button>
+
+            {cats.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setActiveCat(c.id)}
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors ${
+                  activeCat === c.id
+                    ? "bg-neutral-900 text-white font-semibold shadow-sm"
+                    : "bg-white hover:bg-neutral-50 border border-neutral-200 font-medium text-neutral-700"
+                }`}
+              >
+                <span>{c.icon}</span>
+                <span>
+                  {c.name} ({countFor(c.id)})
+                </span>
+              </button>
+            ))}
+
+            <Link
+              href="/business/categories"
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-900"
+            >
+              <Settings className="h-[15px] w-[15px]" />
+              {labels.manageCategories}
+            </Link>
+          </div>
+
+          {!salonMode && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center rounded-lg border border-neutral-200 bg-neutral-100 p-0.5">
+                {[
+                  ["all", "All Stock"],
+                  ["low", `Low Stock (${lowStockProducts.length})`],
+                  ["out", `Out of Stock (${outOfStockProducts.length})`],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setStockFilter(value)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
+                      stockFilter === value
+                        ? "bg-white font-semibold text-neutral-800 shadow-sm"
+                        : "font-medium text-neutral-600 hover:text-neutral-900"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={openBulkStock}
+                className="h-8"
+              >
+                <RefreshCw className="mr-1.5 h-[15px] w-[15px] text-neutral-500" />
+                Bulk Stock Update
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
 
       {/* =====================================================
           NO CATEGORIES
@@ -1639,70 +2475,32 @@ function ProductsInner() {
       ) : (
         <>
           {/* =================================================
-              CATEGORIES
-          ================================================= */}
-
-          <div className="flex flex-wrap gap-2 mb-6">
-            <button
-              onClick={() => setActiveCat("all")}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium border ${
-                activeCat === "all"
-                  ? "bg-neutral-900 text-white border-neutral-900"
-                  : "bg-white hover:bg-neutral-50"
-              }`}
-            >
-              All <span className="opacity-70">({items.length})</span>
-            </button>
-
-            {cats.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setActiveCat(c.id)}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium border ${
-                  activeCat === c.id
-                    ? "bg-neutral-900 text-white border-neutral-900"
-                    : "bg-white hover:bg-neutral-50"
-                }`}
-              >
-                <span className="mr-1">{c.icon}</span>
-                {c.name} <span className="opacity-70">({countFor(c.id)})</span>
-              </button>
-            ))}
-
-            <Link
-              href="/business/categories"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm text-neutral-500 hover:text-neutral-900 border border-dashed"
-            >
-              <FolderTree className="h-3.5 w-3.5" />
-              {labels.manageCategories}
-            </Link>
-          </div>
-
-          {/* =================================================
               PRODUCT LIST
           ================================================= */}
 
           {activeCat === "all" ? (
-            <div className="space-y-8">
+            <div className="space-y-6">
               {cats.map((c) => {
                 const catProducts = filtered.filter(
                   (p) => p.categoryId === c.id,
                 );
 
-                if (catProducts.length === 0 && q) {
+                if (
+                  catProducts.length === 0 &&
+                  (q || (!salonMode && stockFilter !== "all"))
+                ) {
                   return null;
                 }
 
                 return (
-                  <section key={c.id}>
-                    <div className="flex items-center justify-between mb-3">
-                      <h2 className="text-base md:text-lg font-bold flex items-center gap-2">
+                  <section key={c.id} className="space-y-3">
+                    <div className="flex items-center justify-between px-1">
+                      <h2 className="flex items-center gap-2 text-base font-bold md:text-lg">
                         <span className="text-xl">{c.icon}</span>
-
                         {c.name}
-
-                        <span className="text-sm font-normal text-muted-foreground">
-                          ({catProducts.length})
+                        <span className="text-xs font-normal text-muted-foreground">
+                          ({catProducts.length} item
+                          {catProducts.length !== 1 ? "s" : ""})
                         </span>
                       </h2>
 
@@ -1711,6 +2509,7 @@ function ProductsInner() {
                         variant="outline"
                         onClick={() => openNewInCat(c.id)}
                         disabled={!t || loading}
+                        className="h-8"
                       >
                         <Plus className="h-3.5 w-3.5 mr-1" />
                         Add
@@ -1728,15 +2527,21 @@ function ProductsInner() {
                         </button>
                       </Card>
                     ) : (
-                      <div className="grid gap-2">
+                      <div className="grid gap-3">
                         <AnimatePresence>
                           {catProducts.map((p) => (
                             <ProductRow
                               key={p.id}
                               p={p}
+                              cats={cats}
                               onEdit={openEdit}
                               onDelete={del}
                               salonMode={salonMode}
+                              hasProductBarcode={hasProductBarcode}
+                              stockMode={stockMode}
+                              onAdjustStock={adjustStock}
+                              onPrint={openLabelCustomizer}
+                              adjusting={adjustingId === p.id}
                             />
                           ))}
                         </AnimatePresence>
@@ -1747,7 +2552,7 @@ function ProductsInner() {
               })}
             </div>
           ) : (
-            <div className="grid gap-2">
+            <div className="grid gap-3">
               {filtered.length === 0 ? (
                 <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
                   {labels.noItems}.{" "}
@@ -1764,9 +2569,15 @@ function ProductsInner() {
                     <ProductRow
                       key={p.id}
                       p={p}
+                      cats={cats}
                       onEdit={openEdit}
                       onDelete={del}
                       salonMode={salonMode}
+                      hasProductBarcode={hasProductBarcode}
+                      stockMode={stockMode}
+                      onAdjustStock={adjustStock}
+                      onPrint={openLabelCustomizer}
+                      adjusting={adjustingId === p.id}
                     />
                   ))}
                 </AnimatePresence>
@@ -1776,9 +2587,275 @@ function ProductsInner() {
         </>
       )}
 
+      {hasProductBarcode && <Dialog open={labelCustomizerOpen} onOpenChange={setLabelCustomizerOpen}>
+        <DialogContent className="max-w-4xl overflow-hidden p-0">
+          <div className="flex items-center justify-between bg-neutral-900 px-5 py-4 text-white">
+            <div className="flex items-center gap-3">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <QrCode className="h-4 w-4" />
+              </span>
+              <div>
+                <DialogTitle className="text-base">Label & Barcode Customizer</DialogTitle>
+                <p className="text-[11px] text-white/70">Design sticker layout, select fields and print directly to thermal/A4.</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid max-h-[75vh] gap-0 overflow-y-auto lg:grid-cols-[1.15fr_.85fr]">
+            <div className="space-y-5 p-5 md:p-6">
+              <div className="rounded-xl border bg-primary/[0.03] p-3">
+                <Label className="text-xs font-semibold">Product to print</Label>
+                <Input value={labelProductSearch} onChange={(e) => setLabelProductSearch(e.target.value)} placeholder="Search by product name or barcode" className="mt-1.5 h-9" />
+                <select value={labelProduct?.id || ""} onChange={(e) => selectLabelProduct(items.find((product) => String(product.id) === e.target.value))} className="mt-2 h-10 w-full rounded-md border bg-white px-3 text-sm font-medium">
+                  {items.filter((product) => `${product.name} ${product.barcode || ""}`.toLowerCase().includes(labelProductSearch.toLowerCase())).map((product) => <option key={product.id} value={product.id}>{product.name}{product.barcode ? ` — ${product.barcode}` : ""}</option>)}
+                </select>
+              </div>
+              <div>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-700">1. Label Preset</p>
+                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-500">Perforated Ready</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {[
+                    ["50 × 25 mm", "Standard"],
+                    ["70 × 35 mm", "Shelf Edge"],
+                    ["38 × 25 mm", "Bakery Fresh"],
+                    ["40 × 40 mm", "QR Matrix"],
+                  ].map(([format, name]) => (
+                    <button
+                      key={format}
+                      type="button"
+                      onClick={() => setLabelFormat(format)}
+                      className={`rounded-lg border p-2.5 text-left transition ${labelFormat === format ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-neutral-50"}`}
+                    >
+                      <span className="block text-xs font-bold text-neutral-900">{name}</span>
+                      <span className="mt-1 block font-mono text-[10px] text-muted-foreground">{format}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-700">2. What to show</p>
+                  <button type="button" onClick={() => setShowLabelAdvanced((visible) => !visible)} className="text-xs font-semibold text-primary hover:underline">{showLabelAdvanced ? "Hide extras" : "More options"}</button>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {[["name", "Product name"], ["price", "Price"], ["sku", "SKU"], ["barcode", "Barcode"], ["manufacturingDate", "Manufacturing date"], ["expiryDate", "Expiry date"], ...(showLabelAdvanced ? [["store", "Store name"], ["diet", "Veg / Non-Veg"]] : [])].map(([key, field]) => (
+                    <label key={field} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium transition ${labelFields[key] ? "border-primary/30 bg-primary/5" : "bg-white hover:bg-neutral-50"}`}>
+                      <input type="checkbox" checked={labelFields[key]} onChange={(e) => setLabelFields((fields) => ({ ...fields, [key]: e.target.checked }))} className="accent-primary" />
+                      {field}
+                    </label>
+                  ))}
+                </div>
+                {(labelFields.manufacturingDate || labelFields.expiryDate) && (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
+                    <span className="font-semibold">Dates on this label:</span>{" "}
+                    {labelFields.manufacturingDate && <span>MFG {labelProduct?.manufacturingDate || "not set"}</span>}
+                    {labelFields.manufacturingDate && labelFields.expiryDate && <span className="mx-1.5 text-amber-400">•</span>}
+                    {labelFields.expiryDate && <span>EXP {labelProduct?.expiryDate || "not set"}</span>}
+                    {(!labelProduct?.manufacturingDate && labelFields.manufacturingDate) || (!labelProduct?.expiryDate && labelFields.expiryDate) ? <span className="ml-2 text-amber-700">Add missing dates in Edit Product.</span> : null}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-700">3. Printer type</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setPrintMedia("sheet")} className={`rounded-lg border p-2 text-left text-xs ${printMedia === "sheet" ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-white hover:bg-neutral-50"}`}><span className="block font-bold">A4 / big printer</span><span className="text-[10px] text-muted-foreground">Many labels per sheet</span></button>
+                    <button type="button" onClick={() => setPrintMedia("thermal")} className={`rounded-lg border p-2 text-left text-xs ${printMedia === "thermal" ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-white hover:bg-neutral-50"}`}><span className="block font-bold">Thermal / small printer</span><span className="text-[10px] text-muted-foreground">Continuous label roll</span></button>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-700">4. Number of labels</p>
+                  <div className="mt-3 flex items-center gap-3 rounded-xl border bg-white p-2">
+                    <button type="button" onClick={() => setLabelQuantity((quantity) => Math.max(1, quantity - 1))} className="grid h-9 w-9 place-items-center rounded-lg border text-neutral-600 hover:bg-neutral-50" aria-label="Decrease label quantity"><Minus className="h-4 w-4" /></button>
+                    <div className="min-w-12 text-center"><p className="text-lg font-bold leading-none">{labelQuantity}</p><p className="mt-1 text-[10px] text-muted-foreground">labels</p></div>
+                    <button type="button" onClick={() => setLabelQuantity((quantity) => Math.min(999, quantity + 1))} className="grid h-9 w-9 place-items-center rounded-lg border text-neutral-600 hover:bg-neutral-50" aria-label="Increase label quantity"><Plus className="h-4 w-4" /></button>
+                    <div className="ml-auto text-right text-[11px] text-muted-foreground">Ready for<br /><span className="font-semibold text-neutral-700">browser print</span></div>
+                    </div>
+                  </div>
+              </div>
+            </div>
+
+            <div className="relative border-t bg-gradient-to-b from-neutral-50 to-white p-6 md:border-l md:border-t-0">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-neutral-700">Live WYSIWYG Preview</p>
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">{printMedia === "thermal" ? "Thermal sticker" : "A4 sheet"}</span>
+              </div>
+
+              <div className="mt-5 flex justify-center">
+                <div>
+                  <div className="mb-2 flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>Actual label size</span>
+                    <span className="font-mono font-semibold text-neutral-700">{labelDimensions(labelFormat)}</span>
+                  </div>
+                  <div className="relative flex flex-col overflow-hidden rounded-lg border-2 border-dashed border-neutral-300 bg-white p-1.5 shadow-sm" style={{ width: `${labelPreviewWidth(labelFormat)}px`, height: `${labelPreviewHeight(labelFormat)}px` }}>
+                  <div className="flex items-center justify-between gap-1 border-b pb-1">
+                    <span className="truncate text-[8px] font-black uppercase tracking-wide text-neutral-900">{labelFields.store ? (t?.name || "YOUR STORE") : "PRODUCT LABEL"}</span>
+                    {labelFields.sku && <span className="shrink-0 text-[7px] font-mono text-neutral-400">SKU: {skuFor(labelProduct || items[0] || {}, cats)}</span>}
+                  </div>
+                  <div className="mt-1 flex items-start justify-between gap-1">
+                    <div className="min-w-0">
+                      {labelFields.name && <p className="truncate text-[9px] font-bold text-neutral-900">{labelProduct?.name || items[0]?.name || "Sample Product"}</p>}
+                      {labelFields.diet && <p className="text-[7px] text-neutral-500">{labelProduct?.diet === "nonveg" ? "Non-vegetarian" : "Vegetarian"}</p>}
+                    </div>
+                    <div className="text-right">
+                      {labelFields.price && <p className="text-[9px] font-black text-neutral-900">{inr(labelProduct?.discountPrice || labelProduct?.price || items[0]?.discountPrice || items[0]?.price || 199)}</p>}
+                    </div>
+                  </div>
+                  {labelFields.barcode && <div className="my-0.5 rounded bg-neutral-50 py-0.5 text-center"><EanBarcode value={barcodeFor(labelProduct || items[0])} className={`${isCompactLabel(labelFormat) ? "h-8" : "h-9"} text-neutral-900`} /></div>}
+                  {(labelFields.manufacturingDate || labelFields.expiryDate) && <div className="mt-auto flex items-center justify-between gap-1 border-t pt-1 text-[7px]">{labelFields.manufacturingDate && <span className="truncate font-mono text-neutral-500">MFG: {labelProduct?.manufacturingDate || "—"}</span>}{labelFields.expiryDate && <span className="truncate font-semibold text-rose-600">EXP: {labelProduct?.expiryDate || "—"}</span>}</div>}
+                  </div>
+                  <p className="mt-2 text-center text-[9px] text-muted-foreground">Preview scale: 4 px = 1 mm</p>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-2 text-center">
+                <p className="text-[11px] font-semibold text-neutral-700">{labelFormat} • Adhesive Label Stock</p>
+                <p className="text-[10px] text-muted-foreground">{printMedia === "thermal" ? "All labels print in one continuous roll. Choose Actual size / 100% scale in the print dialog." : "Labels will be arranged across an A4 sheet."}</p>
+              </div>
+
+              <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-[11px] font-medium text-emerald-700">
+                <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" /> Zebra/TSC ready • {labelQuantity} label{labelQuantity !== 1 ? "s" : ""}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-neutral-50 px-6 py-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => { localStorage.setItem("product-label-template", JSON.stringify({ labelFormat, labelFields, batch, bestBefore })); toast.success("Default label template saved"); }}>
+              <Settings className="mr-1.5 h-3.5 w-3.5" />
+              Save as Default Template
+            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setLabelCustomizerOpen(false)}>Cancel</Button>
+              <Button type="button" size="sm" className="bg-neutral-900 text-white hover:bg-neutral-800" onClick={printLabels}>
+                <Printer className="mr-1.5 h-3.5 w-3.5" />
+                Print {labelQuantity} Label{labelQuantity !== 1 ? "s" : ""}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>}
+
       {/* =====================================================
           PRODUCT / SERVICE DIALOG
       ===================================================== */}
+
+      {/* BARCODE SCANNER */}
+      {hasProductBarcode && <Dialog open={scannerOpen} onOpenChange={(next) => { setScannerOpen(next); if (!next) stopCamera(); }}>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <div className="flex items-center justify-between bg-neutral-900 px-5 py-4 text-white">
+            <div className="flex items-center gap-3">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <ScanLine className="h-4 w-4" />
+              </span>
+              <div>
+                <DialogTitle className="text-base">Barcode Scanner</DialogTitle>
+                <p className="text-[11px] text-white/70">Scan with device or enter barcode / SKU</p>
+              </div>
+            </div>
+          </div>
+          <div className="space-y-4 p-5">
+            <div className="relative overflow-hidden rounded-xl border bg-black">
+              <div
+                id="product-barcode-reader"
+                className={`aspect-video w-full ${cameraState === "idle" ? "invisible" : ""}`}
+              />
+              {cameraState === "idle" && (
+                <div className="absolute inset-0 grid place-items-center bg-neutral-950 p-5 text-center text-white">
+                  <div><Camera className="mx-auto h-7 w-7 text-white/60" /><p className="mt-2 text-sm font-medium">Scan with your camera</p><p className="mt-1 text-xs text-white/60">Point it at an EAN, UPC or Code 128 barcode.</p></div>
+                </div>
+              )}
+              {cameraState === "starting" && (
+                <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/50 text-sm font-medium text-white">
+                  Starting camera…
+                </div>
+              )}
+              <div className="relative z-20 flex justify-center bg-neutral-900 p-2">
+                <Button type="button" size="sm" variant="secondary" onClick={cameraState === "idle" ? startCamera : stopCamera}>
+                  {cameraState === "starting" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Camera className="mr-1.5 h-3.5 w-3.5" />}
+                  {cameraState === "starting" ? "Cancel" : cameraState === "active" ? "Stop camera" : "Open camera"}
+                </Button>
+              </div>
+            </div>
+            <Input
+              value={scanInput}
+              onChange={(e) => setScanInput(e.target.value)}
+              placeholder="Scan or enter barcode / SKU / product name"
+              className="h-10 font-mono"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && scanMatch) {
+                  e.preventDefault();
+                  setScannerOpen(false);
+                  openEdit(scanMatch);
+                }
+              }}
+            />
+            {scanMatch ? (
+              <div className="rounded-xl border p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{scanMatch.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {skuFor(scanMatch, cats)} {scanMatch.barcode ? `• ${scanMatch.barcode}` : ""}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setScannerOpen(false);
+                      openEdit(scanMatch);
+                    }}
+                  >
+                    Open Product
+                  </Button>
+                </div>
+              </div>
+            ) : scanInput.trim() ? (
+              <p className="text-center text-sm text-muted-foreground">No product found for this code</p>
+            ) : (
+              <div className="rounded-xl border border-dashed p-6 text-center">
+                <Camera className="mx-auto h-8 w-8 text-neutral-300" />
+                <p className="mt-2 text-sm font-medium">Ready to scan</p>
+                <p className="mt-1 text-xs text-muted-foreground">Use the camera, a USB scanner, or type manually</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>}
+
+      {/* BULK STOCK UPDATE */}
+      <Dialog open={bulkStockOpen} onOpenChange={setBulkStockOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Bulk Stock Update</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+            {trackedProducts.map((p) => (
+              <div key={p.id} className="flex items-center justify-between rounded-lg border p-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{p.name}</p>
+                  <p className="text-xs text-muted-foreground">{skuFor(p, cats)}</p>
+                </div>
+                <Input
+                  type="number"
+                  min="0"
+                  className="w-24 text-center"
+                  value={bulkDraft[p.id] ?? String(p.stockQty ?? 0)}
+                  onChange={(e) => setBulkDraft((d) => ({ ...d, [p.id]: e.target.value }))}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setBulkStockOpen(false)}>Cancel</Button>
+            <Button onClick={applyBulkStock} className="bg-neutral-900 text-white hover:bg-neutral-800">Apply Changes</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={open}
@@ -1940,6 +3017,125 @@ function ProductsInner() {
                   Set to 0 to mark it out of stock. Leave blank to sell
                   without a limit.
                 </p>
+              </div>
+            )}
+
+            {schema.showExpiryDates && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+                <div className="mb-3">
+                  <Label>Product dates</Label>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {hasProductBarcode
+                      ? "These dates will be available when printing the product label."
+                      : "These dates are used for expiry tracking."}
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div><Label className="text-xs">Manufacturing date</Label><Input type="date" value={f.manufacturingDate} onChange={(e) => setF({ ...f, manufacturingDate: e.target.value })} /></div>
+                  <div><Label className="text-xs">Expiry date</Label><Input type="date" min={f.manufacturingDate || undefined} value={f.expiryDate} onChange={(e) => setF({ ...f, expiryDate: e.target.value })} /></div>
+                </div>
+              </div>
+            )}
+
+            {/* =================================================
+                BARCODE & PRINT LABEL
+            ================================================= */}
+
+            {hasProductBarcode && (
+              <div className="rounded-xl border bg-neutral-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                    <Barcode className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <Label>Barcode & label</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Search, scan and print this product identifier.
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-white px-2 py-1 font-mono text-[10px] text-muted-foreground ring-1 ring-neutral-200">
+                  {f.barcode ? "Ready to print" : "Optional"}
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+                <div>
+                  <Label className="text-xs">Barcode value</Label>
+                  <Input
+                    value={f.barcode}
+                    maxLength={64}
+                    placeholder="Enter barcode or generate one"
+                    className="font-mono"
+                    onChange={(e) => setF({ ...f, barcode: e.target.value })}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-end"
+                  onClick={() => setF({ ...f, barcode: createBarcode() })}
+                >
+                  <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                  Generate
+                </Button>
+              </div>
+
+              <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
+                <div>
+                  <Label className="text-xs">Label size</Label>
+                  <select
+                    value={f.labelConfig.format}
+                    onChange={(e) =>
+                      setF({
+                        ...f,
+                        labelConfig: { ...f.labelConfig, format: e.target.value },
+                      })
+                    }
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm"
+                  >
+                    <option>50 × 25 mm</option>
+                    <option>38 × 25 mm</option>
+                    <option>100 × 50 mm</option>
+                  </select>
+                </div>
+                <div className="rounded-lg border bg-white px-3 py-2">
+                  <EanBarcode value={f.barcode} className="h-12 text-neutral-900" />
+                  {(f.labelConfig.showManufacturingDate || f.labelConfig.showExpiryDate) && (
+                    <div className="mt-1 flex justify-between border-t pt-1 font-mono text-[9px] text-neutral-500">
+                      {f.labelConfig.showManufacturingDate && <span>MFG: {f.manufacturingDate || "—"}</span>}
+                      {f.labelConfig.showExpiryDate && <span>EXP: {f.expiryDate || "—"}</span>}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                {[
+                  ["showName", "Product name"],
+                  ["showPrice", "Price"],
+                  ["showStock", "Stock"],
+                  ...(schema.showExpiryDates ? [["showManufacturingDate", "Manufacturing date"], ["showExpiryDate", "Expiry date"]] : []),
+                ].map(([key, label]) => (
+                  <label key={key} className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={!!f.labelConfig[key]}
+                      onChange={(e) =>
+                        setF({
+                          ...f,
+                          labelConfig: {
+                            ...f.labelConfig,
+                            [key]: e.target.checked,
+                          },
+                        })
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
               </div>
             )}
 
@@ -2355,7 +3551,33 @@ function ProductsInner() {
    PRODUCT / SERVICE ROW
 ========================================================= */
 
-function ProductRow({ p, onEdit, onDelete, salonMode }) {
+function ProductRow({
+  p,
+  onEdit,
+  onDelete,
+  salonMode,
+  hasProductBarcode = false,
+  cats = [],
+  stockMode,
+  onAdjustStock,
+  onPrint,
+  adjusting = false,
+}) {
+  const sku = useMemo(() => skuFor(p, cats), [p, cats]);
+  const outOfStock = stockMode && (p.stockQty === null || p.stockQty === undefined ? false : Number(p.stockQty) <= 0);
+  const lowStock = stockMode && (p.stockQty === null || p.stockQty === undefined ? false : Number(p.stockQty) > 0 && Number(p.stockQty) <= 3);
+  const isTracked = stockMode && p.stockQty !== null && p.stockQty !== undefined;
+  const qty = isTracked ? Math.max(0, Number(p.stockQty) || 0) : 0;
+
+  const copy = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Copied to clipboard");
+    } catch {
+      toast.error("Failed to copy");
+    }
+  };
+
   return (
     <motion.div
       layout
@@ -2372,78 +3594,202 @@ function ProductRow({ p, onEdit, onDelete, salonMode }) {
         scale: 0.98,
       }}
     >
-      <Card className="p-3 flex items-center gap-3 hover:shadow-sm transition">
-        <img
-          src={p.images?.[0]}
-          onError={(e) => (e.currentTarget.style.opacity = "0.3")}
-          className="h-14 w-14 rounded-lg object-cover bg-neutral-100 shrink-0"
-          alt={p.name || (salonMode ? "Service" : "Product")}
-        />
-
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-sm truncate">{p.name}</div>
-
-          <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2 mt-0.5">
-            <span className="font-medium text-neutral-800">
-              {inr(p.discountPrice || p.price)}
-            </span>
-
-            {p.discountPrice && (
-              <span className="line-through text-neutral-400">
-                {inr(p.price)}
+      <Card className={`group relative grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden p-3 transition hover:shadow-md ${
+        salonMode
+          ? "md:grid-cols-[auto_minmax(0,1fr)_auto]"
+          : hasProductBarcode
+            ? "md:grid-cols-[auto_minmax(220px,1fr)_minmax(120px,180px)_auto]"
+            : "md:grid-cols-[auto_minmax(220px,1fr)_auto]"
+      }`}>
+        <div className="relative h-14 w-14 shrink-0">
+          <img
+            src={p.images?.[0]}
+            onError={(e) => (e.currentTarget.style.opacity = "0.25")}
+            className={`h-14 w-14 rounded-lg bg-neutral-100 object-cover ${outOfStock ? "opacity-40 grayscale" : ""}`}
+            alt={p.name || (salonMode ? "Service" : "Product")}
+          />
+          {outOfStock && (
+            <div className="absolute inset-0 grid place-items-center rounded-lg bg-black/20">
+              <span className="rounded bg-black/70 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-white">
+                Sold Out
               </span>
-            )}
+            </div>
+          )}
+        </div>
 
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            {p.veg === true ? (
+              <span className="grid h-4 w-4 place-items-center rounded-sm border border-emerald-600" title="Vegetarian">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              </span>
+            ) : p.veg === false ? (
+              <span className="grid h-4 w-4 place-items-center rounded-sm border border-rose-600" title="Non-Vegetarian">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
+              </span>
+            ) : null}
+            <div className="truncate text-sm font-semibold text-neutral-900" title={p.name}>{p.name}</div>
             {p.available === false && (
-              <span className="text-red-500">· unavailable</span>
-            )}
-
-            {p.stockQty !== null && p.stockQty !== undefined && (
-              <span
-                className={
-                  Number(p.stockQty) <= 0
-                    ? "text-red-500"
-                    : Number(p.stockQty) <= 3
-                      ? "text-amber-600"
-                      : ""
-                }
-              >
-                {Number(p.stockQty) <= 0
-                  ? "· out of stock"
-                  : `· ${p.stockQty} in stock`}
+              <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-600">
+                Unavailable
               </span>
             )}
+            {outOfStock && (
+              <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-600">
+                Out of stock
+              </span>
+            )}
+            {lowStock && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700">
+                Low stock
+              </span>
+            )}
+          </div>
 
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
+              {sku}
+            </span>
+            {hasProductBarcode && (
+              <>
+                <span className="h-2.5 w-px bg-neutral-200" />
+                <span className="font-mono text-[10px] text-neutral-500">
+                  {p.barcode ? `Barcode: ${p.barcode}` : "No barcode assigned"}
+                </span>
+              </>
+            )}
+            <span className="h-2.5 w-px bg-neutral-200" />
+            <span className="flex items-center gap-1">
+              <span className="font-medium text-neutral-800">
+                {inr(p.discountPrice || p.price)}
+              </span>
+              {p.discountPrice && (
+                <span className="line-through text-neutral-400">
+                  {inr(p.price)}
+                </span>
+              )}
+            </span>
             {p.variants?.length > 0 && (
-              <span>
-                · {p.variants.length} variant
-                {p.variants.length !== 1 ? "s" : ""}
-              </span>
+              <>
+                <span className="h-2.5 w-px bg-neutral-200" />
+                <span>
+                  {p.variants.length} variant{p.variants.length !== 1 ? "s" : ""}
+                </span>
+              </>
             )}
-
             {p.addons?.length > 0 && (
-              <span>
-                · {p.addons.length} add-on
-                {p.addons.length !== 1 ? "s" : ""}
-              </span>
-            )}
-
-            {p.images?.length > 0 && (
-              <span>
-                · {p.images.length} image
-                {p.images.length !== 1 ? "s" : ""}
-              </span>
+              <>
+                <span className="h-2.5 w-px bg-neutral-200" />
+                <span>
+                  {p.addons.length} add-on{p.addons.length !== 1 ? "s" : ""}
+                </span>
+              </>
             )}
           </div>
         </div>
 
-        <Button size="icon" variant="ghost" onClick={() => onEdit(p)}>
-          <Edit className="h-3.5 w-3.5" />
-        </Button>
+        {!salonMode && hasProductBarcode && (
+          <div className="hidden min-w-0 md:block">
+            {p.barcode ? (
+              <button
+                type="button"
+                onClick={() => copy(p.barcode)}
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50/80 px-2 py-1.5 text-left transition hover:bg-white"
+                title="Click to copy barcode"
+              >
+                <Barcode className="h-3.5 w-3.5 text-neutral-400" />
+                <div className="min-w-0">
+                  <EanBarcode value={p.barcode} compact className="h-7 text-neutral-900" />
+                  <span className="block font-mono text-[9px] tracking-wide text-neutral-600">
+                    {p.barcode}
+                  </span>
+                </div>
+              </button>
+            ) : (
+              <span className="text-[11px] text-neutral-400">No barcode assigned</span>
+            )}
+          </div>
+        )}
 
-        <Button size="icon" variant="ghost" onClick={() => onDelete(p)}>
-          <Trash2 className="h-3.5 w-3.5 text-red-500" />
-        </Button>
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 md:gap-1.5">
+          {!salonMode && stockMode && (
+            <div className="hidden flex-col items-center gap-1 md:flex">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-400">Stock</p>
+              <div className="flex items-center rounded-lg border border-neutral-200 bg-white shadow-sm">
+                <button
+                  type="button"
+                  disabled={adjusting || !isTracked}
+                  onClick={() => onAdjustStock?.(p, qty - 1)}
+                  className="grid h-8 w-8 place-items-center text-neutral-500 transition hover:bg-neutral-50 disabled:opacity-40"
+                  aria-label={`Decrease stock for ${p.name}`}
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <div className="flex w-12 flex-col items-center">
+                  <span className={`text-sm font-bold ${outOfStock ? "text-rose-600" : lowStock ? "text-amber-600" : "text-neutral-900"}`}>
+                    {isTracked ? qty : "--"}
+                  </span>
+                  {isTracked && (
+                    <span className="text-[9px] uppercase tracking-wide text-neutral-400">
+                      {outOfStock ? "Out" : lowStock ? "Low" : "In"}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={adjusting || !isTracked}
+                  onClick={() => onAdjustStock?.(p, qty + 1)}
+                  className="grid h-8 w-8 place-items-center text-neutral-500 transition hover:bg-neutral-50 disabled:opacity-40"
+                  aria-label={`Increase stock for ${p.name}`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {!salonMode && hasProductBarcode && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => onEdit(p)}
+                aria-label={`Edit barcode for ${p.name}`}
+                title="Edit barcode"
+              >
+                <Barcode className="h-3.5 w-3.5 text-neutral-500" />
+              </Button>
+            )}
+            {!salonMode && hasProductBarcode && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => onPrint?.(p)}
+                aria-label={`Print label for ${p.name}`}
+                title="Print label"
+              >
+                <Printer className="h-3.5 w-3.5 text-neutral-500" />
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => onEdit(p)}
+              aria-label={`Edit ${p.name}`}
+              title="Edit"
+            >
+              <Edit className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => onDelete(p)}
+              aria-label={`Delete ${p.name}`}
+              title="Delete"
+            >
+              <Trash2 className="h-3.5 w-3.5 text-red-500" />
+            </Button>
+          </div>
+        </div>
       </Card>
     </motion.div>
   );
