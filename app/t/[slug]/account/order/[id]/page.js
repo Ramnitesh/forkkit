@@ -26,6 +26,7 @@ import { getTenantUrl } from "@/lib/navigation";
 import { getStoredCustomer } from "@/lib/customer-session";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import { canRequestReturn, resolveReturnSettings } from "@/lib/return-settings";
+import { ProductLabelMarker } from "@/components/slug/common/product-label";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -401,7 +402,11 @@ export default function CustomerOrderDetailPage() {
                     className="flex items-start justify-between gap-3 text-sm"
                   >
                     <div className="min-w-0">
-                      <div className="font-medium">{item.name}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium">{item.name}</span>
+
+                        <ProductLabelMarker t={tenant} value={item.diet} />
+                      </div>
 
                       {qualifiers.length > 0 && (
                         <div className="text-xs text-muted-foreground">

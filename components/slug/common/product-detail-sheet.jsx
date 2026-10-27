@@ -21,7 +21,9 @@ import { useCart } from "@/lib/cart-store";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { badgeList } from "@/lib/badges";
-import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import { normalizeProductValue } from "@/lib/product-types";
+import { productLabelValueText } from "@/components/slug/common/product-label";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -160,7 +162,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
    * businesses, and neither to shops/hotels. Resolved per industry (with
    * a business override) rather than a hard-coded template check.
    */
-  const display = resolveStorefrontSettings(t);
+  const productLabel = resolveProductLabel(t);
 
   const base = Number(p?.discountPrice ?? p?.price ?? 0);
 
@@ -193,17 +195,10 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
 
   const total = unitPrice * qty;
 
-  const diet = p?.diet || "veg";
+  const diet = normalizeProductValue(p?.diet, productLabel.kind);
 
-  /* Men / Women / Unisex label for a beauty product. */
-  const rawDiet = String(p?.diet || "").toLowerCase();
-
-  const genderType = ["men", "women", "unisex"].includes(rawDiet)
-    ? rawDiet
-    : "unisex";
-
-  const genderLabel =
-    genderType === "men" ? "Men" : genderType === "women" ? "Women" : "Unisex";
+  /* Men / Women / Unisex label for a gender-labelled store. */
+  const genderLabel = productLabelValueText(t, p?.diet);
 
   /*
    * Retail stock. A null/undefined count means the product isn't tracked
@@ -376,13 +371,18 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                   </div>
                 )}
 
-                {display.diet && diet !== "all" && (
+                {productLabel.enabled &&
+                  productLabel.kind === "diet" &&
+                  diet !== "all" && (
                   <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-1 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
-                    <DietSymbol diet={diet} />
+                    <DietSymbol
+                      diet={diet}
+                      title={productLabelValueText(t, diet)}
+                    />
                   </div>
                 )}
 
-                {display.gender && (
+                {productLabel.enabled && productLabel.kind === "gender" && (
                   <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-700 shadow-sm backdrop-blur">
                     {genderLabel}
                   </div>

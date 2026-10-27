@@ -20,6 +20,7 @@ import {
 } from "@/components/slug/templates/industry/shared/ui";
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
 import { useStorefrontCart } from "@/components/slug/templates/industry/shared/cart-add";
+import { ProductLabelMarker } from "@/components/slug/common/product-label";
 
 /**
  * One product, on its own page, with related products underneath.
@@ -39,8 +40,6 @@ export default function RetailProductPage() {
 
   const { primary } = useTenantTheme();
 
-  const t = useMemo(() => ({ primaryColor: primary }), [primary]);
-
   const { add } = useStorefrontCart(slug);
 
   const { counts, decrement, increment } = useCartQty();
@@ -48,6 +47,7 @@ export default function RetailProductPage() {
   const { ids: wishlistIds, toggle: toggleWish } = useWishlistStore(slug);
 
   const [product, setProduct] = useState(null);
+  const [tenantInfo, setTenantInfo] = useState(null);
   const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -56,6 +56,13 @@ export default function RetailProductPage() {
   const [variantIdx, setVariantIdx] = useState({});
   const [selectedAddons, setSelectedAddons] = useState({});
   const [qty, setQty] = useState(1);
+
+  /* Theme colour + the label-relevant tenant fields the product API
+     returns, so the product marker resolves the label config. */
+  const t = useMemo(
+    () => ({ primaryColor: primary, ...(tenantInfo || {}) }),
+    [primary, tenantInfo],
+  );
 
   /* Load the product, then its category siblings. */
   useEffect(() => {
@@ -96,6 +103,8 @@ export default function RetailProductPage() {
         if (!data?.product) throw new Error("Product not found");
 
         setProduct(data.product);
+
+        if (data.tenant) setTenantInfo(data.tenant);
 
         const initialVariants = {};
 
@@ -346,6 +355,8 @@ export default function RetailProductPage() {
                 </span>
               ) : null}
             </div>
+
+            <ProductLabelMarker t={t} value={p.diet} className="mt-2 w-fit" />
 
             <div className="mt-3 flex items-baseline gap-2">
               <span className="text-2xl font-black text-slate-900">

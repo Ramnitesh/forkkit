@@ -16,7 +16,7 @@ import { normalizeBusinessHours, WEEK_DAYS } from "@/lib/business-hours";
 import { Switch } from "@/components/ui/switch";
 import {
   getStorefrontNature,
-  resolveStorefrontSettings,
+  resolveProductLabel,
 } from "@/lib/storefront-settings";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
@@ -56,12 +56,23 @@ export default function BusinessSettings() {
    * to the per-industry default. See lib/storefront-settings.js.
    */
   const storefrontNature = getStorefrontNature(t || {});
-  const storefrontDisplay = resolveStorefrontSettings(t || {});
 
-  const setStorefrontDisplay = (key, value) =>
+  /*
+   * Product label: one visible/hidden toggle plus the two custom option
+   * names (the storefront filter always offers an "All" chip besides
+   * them). Resolved through the same helper the storefront uses, so an
+   * unset value reads with the business type's signup defaults.
+   */
+  const productLabel = resolveProductLabel(t || {});
+
+  const setProductLabel = (patch) =>
     setBusinessField("storefrontSettings", {
       ...(t?.storefrontSettings || {}),
-      [key]: value,
+      productLabel: {
+        enabled: productLabel.enabled,
+        labels: productLabel.labels,
+        ...patch,
+      },
     });
 
   /*
@@ -1699,50 +1710,81 @@ export default function BusinessSettings() {
               </div>
 
               {/* STOREFRONT PRODUCT LABELS */}
-              {storefrontNature !== "general" && (
-                <div className="md:col-span-2">
-                  <Label>Storefront product labels</Label>
+              <div className="md:col-span-2">
+                <Label>Product label</Label>
 
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {storefrontNature === "food"
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {productLabel.kind === "gender"
+                    ? "Add a Men / Women marker to your items and let customers filter by it."
+                    : storefrontNature === "food"
                       ? "Show a Veg / Non-Veg marker and let customers filter by diet."
-                      : "Show a Men / Women marker on your services."}
-                  </p>
+                      : "Add your own label to every product and let customers filter by it."}
+                </p>
 
-                  <div className="mt-3">
-                    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 hover:bg-neutral-50">
-                      <div>
-                        <div className="text-sm font-medium">
-                          {storefrontNature === "food"
-                            ? "Veg / Non-Veg"
-                            : "Men / Women"}
-                        </div>
-
-                        <div className="text-xs text-muted-foreground">
-                          {storefrontNature === "food"
-                            ? "Displayed on product cards and the product page."
-                            : "Displayed on service cards and the service page."}
-                        </div>
+                <div className="mt-3 rounded-lg border">
+                  <label className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 hover:bg-neutral-50">
+                    <div>
+                      <div className="text-sm font-medium">
+                        Show product label
                       </div>
 
-                      <Switch
-                        checked={
-                          storefrontNature === "food"
-                            ? storefrontDisplay.diet
-                            : storefrontDisplay.gender
-                        }
-                        disabled={isBusy}
-                        onCheckedChange={(v) =>
-                          setStorefrontDisplay(
-                            storefrontNature === "food" ? "diet" : "gender",
-                            v,
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
+                      <div className="text-xs text-muted-foreground">
+                        Appears on the add / edit product screen, in the
+                        storefront filter and on every product.
+                      </div>
+                    </div>
+
+                    <Switch
+                      checked={productLabel.enabled}
+                      disabled={isBusy}
+                      onCheckedChange={(v) => setProductLabel({ enabled: v })}
+                    />
+                  </label>
+
+                  {productLabel.enabled && (
+                    <div className="grid gap-3 p-3 sm:grid-cols-2">
+                      <div>
+                        <Label>First option</Label>
+
+                        <Input
+                          maxLength={24}
+                          disabled={isBusy}
+                          value={productLabel.labels[0]}
+                          onChange={(e) =>
+                            setProductLabel({
+                              labels: [e.target.value, productLabel.labels[1]],
+                            })
+                          }
+                          className="mt-1.5"
+                        />
+                      </div>
+
+                      <div>
+                        <Label>Second option</Label>
+
+                        <Input
+                          maxLength={24}
+                          disabled={isBusy}
+                          value={productLabel.labels[1]}
+                          onChange={(e) =>
+                            setProductLabel({
+                              labels: [productLabel.labels[0], e.target.value],
+                            })
+                          }
+                          className="mt-1.5"
+                        />
+                      </div>
+
+                      <p className="text-xs text-muted-foreground sm:col-span-2">
+                        Customers always get an "All" option besides these two
+                        in the storefront filter.
+                        {productLabel.kind === "gender" &&
+                          " Services that suit everyone can stay on Unisex."}
+                      </p>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
 
               {/* RETURNS */}
 

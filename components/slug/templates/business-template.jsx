@@ -36,6 +36,7 @@ const toMinutes = (time) => {
 };
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import { ProductLabelMarker } from "@/components/slug/common/product-label";
 
 export default function BusinessTemplate({
   data,
@@ -740,6 +741,12 @@ export default function BusinessTemplate({
                     />
 
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-4 pt-16">
+                      <ProductLabelMarker
+                        t={t}
+                        value={product.diet}
+                        className="mb-1.5"
+                      />
+
                       <h3 className="line-clamp-2 font-bold text-white md:text-lg">
                         {product.name}
                       </h3>

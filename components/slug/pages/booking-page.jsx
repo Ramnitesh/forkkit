@@ -28,6 +28,7 @@ import {
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
+import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import {
   estimateMembershipDiscount,
   getMembershipBlocker,
@@ -2039,6 +2040,13 @@ export default function BookingPage({ data }) {
                           selectedService.title ||
                           "Service"}
                       </p>
+
+                      <div className="mt-1">
+                        <ProductLabelMarker
+                          t={t}
+                          value={selectedService.diet}
+                        />
+                      </div>
                     </div>
 
                     <button
@@ -2275,6 +2283,12 @@ export default function BookingPage({ data }) {
                 <p className="text-sm font-semibold text-neutral-900">
                   {selectedService.name || selectedService.title || "Service"}
                 </p>
+
+                <ProductLabelMarker
+                  t={t}
+                  value={selectedService.diet}
+                  className="mx-2"
+                />
 
                 {(selectedService.discountPrice || selectedService.price) && (
                   <p className="text-sm font-semibold text-neutral-900">

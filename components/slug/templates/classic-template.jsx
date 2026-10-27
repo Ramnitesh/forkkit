@@ -22,8 +22,8 @@ import {
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
-import { isServiceTemplate, normalizeProductType } from "@/lib/product-types";
-import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { isServiceTemplate, normalizeProductValue } from "@/lib/product-types";
+import { resolveProductLabel } from "@/lib/storefront-settings";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { badgeList } from "@/lib/badges";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
@@ -83,14 +83,14 @@ export default function ClassicTemplate({
   const isSalon = isServiceTemplate(t.template);
 
   /*
-   * Whether the storefront shows Veg/Non-Veg or Men/Women is an
-   * industry-level decision (food vs beauty vs everything else), not the
-   * hard-coded `isSalon` switch - a shop or hotel has no product type to
-   * show or filter by. See lib/storefront-settings.js.
+   * Whether the storefront shows a Veg / Non-Veg or Men / Women label is
+   * an industry-level decision (food vs beauty vs retail vs custom), not
+   * the hard-coded `isSalon` switch - and the store may rename the two
+   * options or hide the label entirely. See lib/storefront-settings.js.
    */
-  const display = resolveStorefrontSettings(t);
+  const productLabel = resolveProductLabel(t);
 
-  const typeMode = display.gender ? "gender" : display.diet ? "diet" : null;
+  const typeMode = productLabel.enabled ? productLabel.kind : null;
 
   /*
    * Retail and hotels are effectively open around the clock (online orders and
@@ -123,30 +123,36 @@ export default function ClassicTemplate({
     openProduct({ productId: product.id, catIcon });
   };
 
-  const filterConfig =
-    typeMode === "gender"
-      ? {
-          first: {
-            value: "men",
-            label: "Men",
-          },
-          second: {
-            value: "women",
-            label: "Women",
-          },
-        }
-      : typeMode === "diet"
-        ? {
-            first: {
-              value: "veg",
-              label: "Veg",
-            },
-            second: {
-              value: "nonveg",
-              label: "Non-Veg",
-            },
-          }
-        : null;
+  const filterConfig = typeMode
+    ? {
+        first: {
+          value: productLabel.values[0],
+          label: productLabel.labels[0],
+        },
+        second: {
+          value: productLabel.values[1],
+          label: productLabel.labels[1],
+        },
+      }
+    : null;
+
+  /*
+   * Which of the three segments (All, first, second) is active. The
+   * moving highlight is positioned from this index rather than a
+   * hand-tuned `left` class per option, so it stays centred as soon as
+   * the chip width or the option labels change.
+   */
+  const filterIndex =
+    !filterConfig || dietFilter === "all"
+      ? 0
+      : dietFilter === filterConfig.first.value
+        ? 1
+        : dietFilter === filterConfig.second.value
+          ? 2
+          : 0;
+
+  const filterTextColor = (active) =>
+    active ? getReadableTextColor(t.primaryColor) : "#737373";
 
   const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
 
@@ -187,7 +193,7 @@ export default function ClassicTemplate({
         return;
       }
     } else if (typeMode === "diet" && filterConfig) {
-      const diet = normalizeProductType(p?.diet, t.template);
+      const diet = normalizeProductValue(p?.diet, productLabel.kind);
 
       if (
         dietFilter === filterConfig.first.value &&
@@ -306,7 +312,7 @@ export default function ClassicTemplate({
               <div className="ml-auto shrink-0">
                 <div
                   className="
-                  relative flex h-8 w-[138px]
+                  relative flex h-8 w-[200px]
                   items-center
                   overflow-hidden
                   rounded-full
@@ -317,21 +323,17 @@ export default function ClassicTemplate({
                 "
                 >
                   <div
-                    className={`
+                    className="
                     absolute bottom-1 top-1
-                    w-[42px]
                     rounded-full
                     bg-white
                     shadow-[0_2px_8px_rgba(0,0,0,0.15)]
                     transition-all duration-300
-                    ${
-                      dietFilter === "all"
-                        ? "left-1"
-                        : dietFilter === filterConfig.first.value
-                          ? "left-[48px]"
-                          : "left-[92px]"
-                    }
-                  `}
+                  "
+                    style={{
+                      left: `calc(4px + (100% - 8px) / 3 * ${filterIndex})`,
+                      width: "calc((100% - 8px) / 3)",
+                    }}
                   />
 
                   <button
@@ -345,11 +347,9 @@ export default function ClassicTemplate({
                     active:scale-90
                   "
                     style={{
-                      color:
-                        dietFilter === "all"
-                          ? getReadableTextColor(t.primaryColor)
-                          : "#737373",
+                      color: filterTextColor(dietFilter === "all"),
                     }}
+                    aria-pressed={dietFilter === "all"}
                   >
                     All
                   </button>
@@ -367,11 +367,13 @@ export default function ClassicTemplate({
                         active:scale-90
                       "
                         style={{
-                          color:
-                            dietFilter === filterConfig.first.value
-                              ? getReadableTextColor(t.primaryColor)
-                              : "#737373",
+                          color: filterTextColor(
+                            dietFilter === filterConfig.first.value,
+                          ),
                         }}
+                        aria-pressed={
+                          dietFilter === filterConfig.first.value
+                        }
                       >
                         {filterConfig.first.label}
                       </button>
@@ -387,11 +389,13 @@ export default function ClassicTemplate({
                         active:scale-90
                       "
                         style={{
-                          color:
-                            dietFilter === filterConfig.second.value
-                              ? getReadableTextColor(t.primaryColor)
-                              : "#737373",
+                          color: filterTextColor(
+                            dietFilter === filterConfig.second.value,
+                          ),
                         }}
+                        aria-pressed={
+                          dietFilter === filterConfig.second.value
+                        }
                       >
                         {filterConfig.second.label}
                       </button>
@@ -407,9 +411,25 @@ export default function ClassicTemplate({
                         items-center justify-center
                         active:scale-90
                       "
+                        style={{
+                          color: filterTextColor(
+                            dietFilter === filterConfig.first.value,
+                          ),
+                        }}
                         aria-label={filterConfig.first.label}
+                        aria-pressed={
+                          dietFilter === filterConfig.first.value
+                        }
                       >
-                        <DietSymbol diet={filterConfig.first.value} />
+                        <span className="flex min-w-0 items-center justify-center gap-1">
+                          <DietSymbol
+                            diet={filterConfig.first.value}
+                            title={filterConfig.first.label}
+                          />
+                          <span className="truncate text-[10px] font-semibold">
+                            {filterConfig.first.label}
+                          </span>
+                        </span>
                       </button>
 
                       <button
@@ -421,9 +441,25 @@ export default function ClassicTemplate({
                         items-center justify-center
                         active:scale-90
                       "
+                        style={{
+                          color: filterTextColor(
+                            dietFilter === filterConfig.second.value,
+                          ),
+                        }}
                         aria-label={filterConfig.second.label}
+                        aria-pressed={
+                          dietFilter === filterConfig.second.value
+                        }
                       >
-                        <DietSymbol diet={filterConfig.second.value} />
+                        <span className="flex min-w-0 items-center justify-center gap-1">
+                          <DietSymbol
+                            diet={filterConfig.second.value}
+                            title={filterConfig.second.label}
+                          />
+                          <span className="truncate text-[10px] font-semibold">
+                            {filterConfig.second.label}
+                          </span>
+                        </span>
                       </button>
                     </>
                   )}
@@ -721,7 +757,7 @@ export default function ClassicTemplate({
                       typeMode === "gender"
                         ? detectServiceType(p)
                         : typeMode === "diet"
-                          ? p?.diet || "veg"
+                          ? normalizeProductValue(p?.diet, productLabel.kind)
                           : null;
 
                     return (
@@ -812,16 +848,23 @@ export default function ClassicTemplate({
                                 displayType !== "all" && (
                                   <div className="absolute left-1 top-1 rounded-full bg-white/90 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
                                     {displayType === "men"
-                                      ? "Men"
+                                      ? productLabel.labels[0]
                                       : displayType === "women"
-                                        ? "Women"
+                                        ? productLabel.labels[1]
                                         : "Unisex"}
                                   </div>
                                 )}
 
                               {typeMode === "diet" && (
                                 <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
-                                  <DietSymbol diet={displayType} />
+                                  <DietSymbol
+                                    diet={displayType}
+                                    title={
+                                      displayType === "veg"
+                                        ? productLabel.labels[0]
+                                        : productLabel.labels[1]
+                                    }
+                                  />
                                 </div>
                               )}
 

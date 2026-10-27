@@ -8,8 +8,12 @@ import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { normalizeProductType } from "@/lib/product-types";
-import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { normalizeProductValue } from "@/lib/product-types";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  LabelChips,
+  productLabelValueText,
+} from "@/components/slug/common/product-label";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 
 /* =========================================================
@@ -43,6 +47,7 @@ const MENU_WHEEL_RESET_MS = 280;
 
 function CategorySection({
   typeMode,
+  productLabel,
   category,
   categoryIndex,
   slug,
@@ -162,8 +167,17 @@ function CategorySection({
               <div className="flex min-w-0 items-start gap-[clamp(3px,0.4vw,6px)]">
                 {typeMode === "diet" && (
                   <div className="pt-[1px]">
-                    <DietSymbol diet={p?.diet || "veg"} />
+                    <DietSymbol
+                      diet={normalizeProductValue(p?.diet, productLabel.kind)}
+                      title={productLabelValueText(t, p?.diet)}
+                    />
                   </div>
+                )}
+
+                {typeMode === "gender" && (
+                  <span className="shrink-0 rounded-full bg-[#f3f3f3] px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide text-[#353535]">
+                    {productLabelValueText(t, p?.diet)}
+                  </span>
                 )}
 
                 <Link
@@ -407,6 +421,7 @@ export default function MenuMode({
   q,
   setActiveCat,
   dietFilter,
+  setDietFilter,
   items,
   cartCounts,
   quickAdd,
@@ -432,9 +447,9 @@ export default function MenuMode({
 
   const products = Array.isArray(data?.products) ? data.products : [];
 
-  const display = resolveStorefrontSettings(t);
+  const productLabel = resolveProductLabel(t);
 
-  const typeMode = display.gender ? "gender" : display.diet ? "diet" : null;
+  const typeMode = productLabel.enabled ? productLabel.kind : null;
 
   /* =========================================================
      FILTER MENU
@@ -457,7 +472,7 @@ export default function MenuMode({
       }
 
       if (typeMode === "gender") {
-        const serviceType = normalizeProductType(product.diet, t?.template);
+        const serviceType = normalizeProductValue(product.diet, productLabel.kind);
 
         if (
           ["men", "women"].includes(dietFilter) &&
@@ -467,7 +482,7 @@ export default function MenuMode({
           return;
         }
       } else if (typeMode === "diet") {
-        const diet = normalizeProductType(product.diet, t?.template);
+        const diet = normalizeProductValue(product.diet, productLabel.kind);
 
         if (["veg", "nonveg"].includes(dietFilter) && diet !== dietFilter) {
           return;
@@ -1109,6 +1124,7 @@ export default function MenuMode({
                             <CategorySection
                               key={category.id}
                               typeMode={typeMode}
+                              productLabel={productLabel}
                               category={category}
                               categoryIndex={categoryIndex}
                               slug={slug}
@@ -1134,6 +1150,7 @@ export default function MenuMode({
                             <CategorySection
                               key={category.id}
                               typeMode={typeMode}
+                              productLabel={productLabel}
                               category={category}
                               categoryIndex={categoryIndex}
                               slug={slug}
@@ -1325,8 +1342,25 @@ export default function MenuMode({
       </div>
 
       {/* =====================================================
-          DIET LEGEND
+          LABEL FILTER + DIET LEGEND
       ===================================================== */}
+
+      {typeMode && (
+        <div
+          className={[
+            "mx-auto max-w-3xl",
+            "px-[clamp(10px,1.5vw,16px)]",
+            "pt-[clamp(4px,0.6vw,8px)]",
+          ].join(" ")}
+        >
+          <LabelChips
+            t={t}
+            value={dietFilter}
+            onChange={setDietFilter}
+            className="justify-center"
+          />
+        </div>
+      )}
 
       {typeMode === "diet" && (
         <div
@@ -1346,13 +1380,13 @@ export default function MenuMode({
             ].join(" ")}
           >
             <span className="flex items-center gap-1">
-              <DietSymbol diet="veg" />
-              Indicates Veg
+              <DietSymbol diet="veg" title={productLabel.labels[0]} />
+              Indicates {productLabel.labels[0]}
             </span>
 
             <span className="flex items-center gap-1">
-              <DietSymbol diet="nonveg" />
-              Indicates Non-Veg
+              <DietSymbol diet="nonveg" title={productLabel.labels[1]} />
+              Indicates {productLabel.labels[1]}
             </span>
           </div>
 

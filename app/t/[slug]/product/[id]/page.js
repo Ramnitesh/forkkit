@@ -16,7 +16,9 @@ import { toast } from "sonner";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { getReadableTextColor, getReadableColor } from "@/lib/utils";
 import { badgeList } from "@/lib/badges";
-import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import { normalizeProductValue } from "@/lib/product-types";
+import { productLabelValueText } from "@/components/slug/common/product-label";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -229,21 +231,19 @@ export default function ProductDetail() {
   const total = unitPrice * qty;
 
   /* =========================================================
-     DIET
+     DIET / GENDER PRODUCT LABEL
   ========================================================= */
 
-  const diet = p?.diet || "veg";
-
   /*
-   * Diet/gender markers are an industry-level decision (see
-   * lib/storefront-settings.js), not a hard-coded template check.
+   * Markers are an industry-level decision with optional custom option
+   * names (see lib/storefront-settings.js), not a hard-coded template
+   * check.
    */
-  const display = resolveStorefrontSettings(data?.tenant || {});
+  const productLabel = resolveProductLabel(data?.tenant || {});
 
-  const rawDiet = String(p?.diet || "").toLowerCase();
+  const diet = normalizeProductValue(p?.diet, productLabel.kind);
 
-  const genderLabel =
-    rawDiet === "men" ? "Men" : rawDiet === "women" ? "Women" : "Unisex";
+  const genderLabel = productLabelValueText(data?.tenant || {}, p?.diet);
 
   /* =========================================================
      ADD TO CART
@@ -353,13 +353,18 @@ export default function ProductDetail() {
                   VEG / NON VEG
               ================================================= */}
 
-              {display.diet && diet !== "all" && (
+              {productLabel.enabled &&
+                productLabel.kind === "diet" &&
+                diet !== "all" && (
                 <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-1 py-1 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur">
-                  <DietSymbol diet={diet} />
+                  <DietSymbol
+                    diet={diet}
+                    title={productLabelValueText(data?.tenant || {}, diet)}
+                  />
                 </div>
               )}
 
-              {display.gender && (
+              {productLabel.enabled && productLabel.kind === "gender" && (
                 <div className="absolute left-2 top-2 inline-flex items-center gap-2 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-700 shadow-sm backdrop-blur">
                   {genderLabel}
                 </div>

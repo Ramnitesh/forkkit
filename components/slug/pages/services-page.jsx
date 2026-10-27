@@ -2,10 +2,17 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays } from "lucide-react";
+import { ArrowRight, CalendarDays, Search } from "lucide-react";
 
+import { Input } from "@/components/ui/input";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  LabelChips,
+  ProductLabelMarker,
+  filterByProductLabel,
+} from "@/components/slug/common/product-label";
 
 export default function ServicesPage({ data, slug, businessType = "salon" }) {
   const t = data?.tenant || {};
@@ -19,17 +26,33 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
   const isSpa = template === "spa";
 
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [q, setQ] = useState("");
+
+  /* Product-label filter (All + up to two custom labels). */
+  const [labelFilter, setLabelFilter] = useState("all");
+
+  const productLabel = resolveProductLabel(t);
 
   const services = useMemo(() => {
     return products.filter((product) => product.available !== false);
   }, [products]);
 
   const filteredServices = useMemo(() => {
-    if (selectedCategory === "all") {
-      return services;
-    }
+    const searchTerm = q.trim().toLowerCase();
 
-    return services.filter((service) => {
+    return filterByProductLabel(t, services, labelFilter).filter((service) => {
+      if (
+        searchTerm &&
+        !service.name?.toLowerCase().includes(searchTerm) &&
+        !service.description?.toLowerCase().includes(searchTerm)
+      ) {
+        return false;
+      }
+
+      if (selectedCategory === "all") {
+        return true;
+      }
+
       const categoryId =
         service.categoryId ?? service.category_id ?? service.category?.id ?? "";
 
@@ -44,7 +67,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
           String(selectedCategory).toLowerCase()
       );
     });
-  }, [services, selectedCategory]);
+  }, [services, selectedCategory, labelFilter, t, q]);
 
   const title = "Our Services";
 
@@ -71,9 +94,41 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         )}
       </section>
 
+      {/* =====================================================
+          SEARCH
+
+          Same field, spacing and behaviour as the order page so both
+          storefronts feel identical.
+      ===================================================== */}
+
+      <div className="container relative z-10 max-w-6xl -mt-6 px-4">
+        <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-xl">
+          <Search className="ml-2 h-5 w-5 shrink-0 text-neutral-400" />
+
+          <Input
+            value={q}
+            onChange={(event) => setQ(event.target.value)}
+            placeholder={
+              isSalon || isSpa ? "Search services..." : "Search items..."
+            }
+            className="border-0 shadow-none focus-visible:ring-0"
+          />
+        </div>
+      </div>
+
+      {productLabel.enabled && (
+        <section className="mx-auto max-w-6xl px-4 pt-4">
+          <LabelChips
+            t={t}
+            value={labelFilter}
+            onChange={setLabelFilter}
+          />
+        </section>
+      )}
+
       {categories.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4">
-          <div className="flex gap-2 overflow-x-auto pb-5">
+        <section className="mx-auto mt-4 max-w-6xl px-4">
+          <div className="flex gap-2 overflow-x-auto pb-2">
             <button
               type="button"
               onClick={() => setSelectedCategory("all")}
@@ -127,36 +182,43 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
         </section>
       )}
 
-      <section className="mx-auto max-w-6xl px-4">
+      <section className="mx-auto max-w-6xl px-4 pt-4">
         {filteredServices.length === 0 ? (
           <div className="rounded-3xl bg-white p-10 text-center">
             <div className="text-4xl">✨</div>
 
             <h2 className="mt-4 text-xl font-black">
-              {selectedCategory === "all"
-                ? isSalon || isSpa
-                  ? "Services coming soon"
-                  : "Items coming soon"
-                : "Nothing in this category"}
+              {q.trim()
+                ? "No matches found"
+                : selectedCategory === "all"
+                  ? isSalon || isSpa
+                    ? "Services coming soon"
+                    : "Items coming soon"
+                  : "Nothing in this category"}
             </h2>
 
             <p className="mt-2 text-sm text-neutral-500">
-              {selectedCategory === "all"
-                ? `Please contact ${t.name} for more information.`
-                : "Try another category to see more."}
+              {q.trim()
+                ? "Try a different search or category."
+                : selectedCategory === "all"
+                  ? `Please contact ${t.name} for more information.`
+                  : "Try another category to see more."}
             </p>
 
-            {selectedCategory !== "all" && (
+            {(selectedCategory !== "all" || q.trim()) && (
               <button
                 type="button"
-                onClick={() => setSelectedCategory("all")}
+                onClick={() => {
+                  setSelectedCategory("all");
+                  setQ("");
+                }}
                 className="mt-5 rounded-xl px-5 py-3 text-sm font-bold text-white"
                 style={{
                   backgroundColor: t.primaryColor || "#111827",
                   color: getReadableColor(t.primaryColor || "#111827"),
                 }}
               >
-                View all
+                {q.trim() ? "Clear search" : "View all"}
               </button>
             )}
           </div>
@@ -190,6 +252,10 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                   <div className="flex min-w-0 flex-1 flex-col justify-between p-4 md:p-5">
                     <div>
                       <h2 className="font-black md:text-lg">{service.name}</h2>
+
+                      <div className="mt-1">
+                        <ProductLabelMarker t={t} value={service.diet} />
+                      </div>
 
                       {service.description && (
                         <p className="mt-2 line-clamp-3 text-xs leading-5 text-neutral-500">

@@ -20,6 +20,11 @@ import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { ProductCard } from "@/components/slug/templates/industry/shared/ui";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  LabelChips,
+  productLabelValueText,
+} from "@/components/slug/common/product-label";
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
 import { useStorefrontCart } from "@/components/slug/templates/industry/shared/cart-add";
 
@@ -56,8 +61,6 @@ export default function ShopPage() {
 
   const { primary } = useTenantTheme();
 
-  const t = useMemo(() => ({ primaryColor: primary }), [primary]);
-
   const { counts, decrement, increment } = useCartQty();
   const { add } = useStorefrontCart(slug);
 
@@ -68,12 +71,23 @@ export default function ShopPage() {
   const [priceBand, setPriceBand] = useState("all");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState("featured");
+  const [label, setLabel] = useState("all");
   const [page, setPage] = useState(1);
 
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  /*
+   * Theme colour plus the label-relevant tenant fields the products API
+   * returns, so the chips and card markers resolve the product label
+   * without a second catalogue fetch.
+   */
+  const t = useMemo(
+    () => ({ primaryColor: primary, ...(result?.tenant || {}) }),
+    [primary, result],
+  );
 
   /* Seed the filters from the URL once, so a shared link or a "browse all"
      button can land on a pre-filtered view. Read from window rather than
@@ -88,12 +102,13 @@ export default function ShopPage() {
     if (sp.get("price")) setPriceBand(sp.get("price"));
     if (sp.get("stock") === "1") setInStockOnly(true);
     if (sp.get("sort")) setSort(sp.get("sort"));
+    if (sp.get("label")) setLabel(sp.get("label"));
   }, []);
 
   /* A new filter set always restarts at page one. */
   useEffect(() => {
     setPage(1);
-  }, [q, categoryId, priceBand, inStockOnly, sort]);
+  }, [q, categoryId, priceBand, inStockOnly, sort, label]);
 
   useEffect(() => {
     if (!slug) return undefined;
@@ -113,6 +128,7 @@ export default function ShopPage() {
       search.set("maxPrice", String(band.max));
     if (inStockOnly) search.set("inStock", "true");
     if (sort !== "featured") search.set("sort", sort);
+    if (label !== "all") search.set("label", label);
 
     setLoading(true);
 
@@ -142,7 +158,7 @@ export default function ShopPage() {
       });
 
     return () => controller.abort();
-  }, [slug, q, categoryId, priceBand, inStockOnly, sort, page]);
+  }, [slug, q, categoryId, priceBand, inStockOnly, sort, label, page]);
 
   const products = result?.products || [];
   const categories = result?.categories || [];
@@ -180,10 +196,17 @@ export default function ShopPage() {
     setPriceBand("all");
     setInStockOnly(false);
     setSort("featured");
+    setLabel("all");
   };
 
   const hasFilters =
-    Boolean(q) || categoryId !== "all" || priceBand !== "all" || inStockOnly;
+    Boolean(q) ||
+    categoryId !== "all" ||
+    priceBand !== "all" ||
+    inStockOnly ||
+    label !== "all";
+
+  const productLabel = resolveProductLabel(t);
 
   const filters = (
     <ShopFilters
@@ -271,11 +294,26 @@ export default function ShopPage() {
               </div>
             </div>
 
+            {productLabel.enabled && (
+              <LabelChips
+                t={t}
+                value={label}
+                onChange={setLabel}
+                className="mb-4"
+              />
+            )}
+
             {hasFilters && (
               <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-slate-400">Active filters:</span>
 
                 {q && <FilterPill onClear={() => setQ("")}>{q}</FilterPill>}
+
+                {label !== "all" && (
+                  <FilterPill onClear={() => setLabel("all")}>
+                    {productLabelValueText(t, label)}
+                  </FilterPill>
+                )}
 
                 {categoryId !== "all" && (
                   <FilterPill onClear={() => setCategoryId("all")}>

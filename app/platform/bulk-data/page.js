@@ -87,7 +87,16 @@ function parseDiet(value) {
     return null;
   }
 
-  return ["veg", "nonveg"].includes(normalized) ? normalized : null;
+  if (normalized === "non-veg") return "nonveg";
+
+  /*
+   * The column carries either the diet set or the gender set depending
+   * on the store's product label; the server re-validates against the
+   * store's kind on import.
+   */
+  return ["veg", "nonveg", "men", "women", "unisex"].includes(normalized)
+    ? normalized
+    : null;
 }
 
 function parseBadges(value) {
@@ -363,7 +372,7 @@ function buildPreviewData({
       getCellValue(entry, ["diet"]) !== undefined &&
       !dietValue
     ) {
-      errors.push("Diet must be veg or nonveg");
+      errors.push("Diet must be veg or nonveg (men, women or unisex)");
     }
 
     if (

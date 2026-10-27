@@ -9,6 +9,8 @@ import { validateOutletForWrite } from "@/lib/outlets";
 import { getImageLimit, getProductLimit } from "@/lib/plan-limits";
 import { normalizeBadges } from "@/lib/badges";
 import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
+import { normalizeProductValue } from "@/lib/product-types";
+import { resolveProductLabel } from "@/lib/storefront-settings";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
@@ -246,6 +248,17 @@ export async function POST(request) {
       );
     }
 
+    /*
+     * The type column's value set (veg/nonveg vs men/women/unisex) comes
+     * from the store's resolved product label, so create mirrors update.
+     */
+    const { rows: tenantRows } = await db.query(
+      `SELECT template, industry, "storefrontSettings" FROM tenants WHERE id = $1 LIMIT 1`,
+      [user.tenantId],
+    );
+
+    const labelKind = resolveProductLabel(tenantRows[0] || {}).kind;
+
     const productId = crypto.randomUUID();
     const result = await db.query(
       `
@@ -308,7 +321,7 @@ export async function POST(request) {
         discountPrice,
         jsonValue(normalizeBadges(body.badges)),
         body.available !== false,
-        body.diet || "veg",
+        normalizeProductValue(body.diet, labelKind),
         body.allowCakeMessage === true,
         jsonValue(sanitizeVariants(body.variants)),
         jsonValue(sanitizeAddons(body.addons)),

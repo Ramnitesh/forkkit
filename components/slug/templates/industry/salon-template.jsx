@@ -32,6 +32,12 @@ import {
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  LabelChips,
+  ProductLabelMarker,
+  filterByProductLabel,
+} from "@/components/slug/common/product-label";
 import {
   BookingButton,
   CategoryRail,
@@ -47,12 +53,21 @@ import {
   useEntitlements,
 } from "./shared/ui";
 
-export function SalonTemplate({ data, slug, quickAdd, previewMode }) {
+export function SalonTemplate({
+  data,
+  slug,
+  quickAdd,
+  previewMode,
+  dietFilter,
+  setDietFilter,
+}) {
   const t = data?.tenant || {};
   const categories = data?.categories || [];
   const products = data?.products || [];
   const ent = useEntitlements(t);
   const { openProduct } = useStorefrontSession();
+
+  const productLabel = resolveProductLabel(t);
 
   const catById = useMemo(
     () => Object.fromEntries(categories.map((c) => [c.id, c])),
@@ -61,13 +76,13 @@ export function SalonTemplate({ data, slug, quickAdd, previewMode }) {
 
   const services = useMemo(
     () =>
-      products
+      filterByProductLabel(t, products, dietFilter)
         .filter((p) => p.available !== false)
         .map((p) => ({
           ...p,
           cat: catById[p.categoryId]?.name || p.cat || "",
         })),
-    [products, catById],
+    [products, catById, dietFilter, t],
   );
 
   const open = (p) => openProduct({ productId: p.id, catIcon: "💇" });
@@ -119,6 +134,15 @@ export function SalonTemplate({ data, slug, quickAdd, previewMode }) {
           actionHref={ent.bookings ? getTenantUrl(slug, "/booking") : undefined}
         />
 
+        {productLabel.enabled && (
+          <LabelChips
+            t={t}
+            value={dietFilter}
+            onChange={setDietFilter}
+            className="mb-4"
+          />
+        )}
+
         {services.length === 0 ? (
           <p className="py-12 text-center text-sm text-slate-500">
             Services are being added. Please check back soon.
@@ -138,6 +162,10 @@ export function SalonTemplate({ data, slug, quickAdd, previewMode }) {
                       <h3 className="text-base font-bold text-slate-900">
                         {p.name}
                       </h3>
+
+                      <div className="mt-1">
+                        <ProductLabelMarker t={t} value={p.diet} />
+                      </div>
                       {p.cat && (
                         <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
                           {p.cat}

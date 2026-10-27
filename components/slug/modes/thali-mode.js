@@ -6,7 +6,13 @@ import { getTenantUrl } from "@/lib/navigation";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getReadableTextColor } from "@/lib/utils";
-import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import { normalizeProductValue } from "@/lib/product-types";
+import {
+  LabelChips,
+  filterByProductLabel,
+  productLabelValueText,
+} from "@/components/slug/common/product-label";
 
 /* =========================================================
    PRODUCT
@@ -18,7 +24,8 @@ function ThaliProduct({
   slug,
   accentColor,
   textColor,
-  showDiet,
+  t,
+  productLabel,
 }) {
   /* The name opens the detail sheet; the link is kept as the deep-link path. */
   const { openProduct } = useStorefrontSession();
@@ -38,10 +45,21 @@ function ThaliProduct({
       <div className="flex min-w-0 items-start gap-2">
         {/* DIET SYMBOL */}
 
-        {showDiet && (
+        {/* PRODUCT LABEL */}
+
+        {productLabel.enabled && productLabel.kind === "diet" && (
           <div className="shrink-0 pt-[2px]">
-            <DietSymbol diet={product?.diet || "veg"} />
+            <DietSymbol
+              diet={normalizeProductValue(product?.diet, "diet")}
+              title={productLabelValueText(t, product?.diet)}
+            />
           </div>
+        )}
+
+        {productLabel.enabled && productLabel.kind === "gender" && (
+          <span className="shrink-0 rounded-full bg-black/5 px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide">
+            {productLabelValueText(t, product?.diet)}
+          </span>
         )}
 
         {/* PRODUCT NAME */}
@@ -120,7 +138,8 @@ function ThaliCategory({
   primaryColor,
   accentColor,
   textColor,
-  showDiet,
+  t,
+  productLabel,
 }) {
   const categoryProducts = category?.products || [];
 
@@ -200,7 +219,8 @@ function ThaliCategory({
             slug={slug}
             accentColor={accentColor}
             textColor={textColor}
-            showDiet={showDiet}
+            t={t}
+            productLabel={productLabel}
           />
         ))}
       </div>
@@ -212,11 +232,11 @@ function ThaliCategory({
    MAIN THALI MODE
 ========================================================= */
 
-export default function ThaliMode({ data, slug }) {
+export default function ThaliMode({ data, slug, dietFilter, setDietFilter }) {
   const t = data?.tenant || {};
 
   /* Industry-level decision (see lib/storefront-settings.js). */
-  const showDiet = resolveStorefrontSettings(t).diet;
+  const productLabel = resolveProductLabel(t);
 
   /* =======================================================
      COLORS
@@ -241,18 +261,20 @@ export default function ThaliMode({ data, slug }) {
   ======================================================= */
 
   const visibleCategories = useMemo(() => {
+    const labelProducts = filterByProductLabel(t, products, dietFilter);
+
     return categories
       .map((category) => ({
         ...category,
 
-        products: products.filter(
+        products: labelProducts.filter(
           (product) =>
             String(product.categoryId) === String(category.id) &&
             product.available !== false,
         ),
       }))
       .filter((category) => category.products.length > 0);
-  }, [categories, products]);
+  }, [categories, products, dietFilter, t]);
 
   /* =======================================================
      TWO COLUMN SPLIT
@@ -619,6 +641,20 @@ export default function ThaliMode({ data, slug }) {
               </div>
 
               {/* =================================================
+                  LABEL FILTER
+              ================================================= */}
+
+              {productLabel.enabled && (
+                <div className="mt-[clamp(14px,2vw,24px)] flex justify-center">
+                  <LabelChips
+                    t={t}
+                    value={dietFilter}
+                    onChange={setDietFilter}
+                  />
+                </div>
+              )}
+
+              {/* =================================================
                   MENU
               ================================================= */}
 
@@ -648,7 +684,8 @@ export default function ThaliMode({ data, slug }) {
                       primaryColor={primaryColor}
                       accentColor={accentColor}
                       textColor={textColor}
-                      showDiet={showDiet}
+                      t={t}
+                      productLabel={productLabel}
                     />
                   ))}
                 </div>
@@ -670,7 +707,8 @@ export default function ThaliMode({ data, slug }) {
                       primaryColor={primaryColor}
                       accentColor={accentColor}
                       textColor={textColor}
-                      showDiet={showDiet}
+                      t={t}
+                      productLabel={productLabel}
                     />
                   ))}
                 </div>

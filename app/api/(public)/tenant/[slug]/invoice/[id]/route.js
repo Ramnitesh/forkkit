@@ -80,7 +80,10 @@ export async function GET(request, { params }) {
           "whatsappNumber",
           email,
           logo,
-          "primaryColor"
+          "primaryColor",
+          template,
+          industry,
+          "storefrontSettings"
         FROM tenants
         WHERE id = $1
         LIMIT 1

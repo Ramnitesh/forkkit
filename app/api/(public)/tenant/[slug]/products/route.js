@@ -2,6 +2,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
+import { resolveProductLabel } from "@/lib/storefront-settings";
 
 /**
  * GET /api/tenant/:slug/products - the paginated public catalogue.
@@ -60,7 +61,7 @@ export async function GET(request, { params }) {
     const { searchParams } = new URL(request.url);
 
     const { rows: tenantRows } = await db.query(
-      `SELECT id FROM tenants WHERE slug = $1 LIMIT 1`,
+      `SELECT id, template, industry, "storefrontSettings" FROM tenants WHERE slug = $1 LIMIT 1`,
       [slug],
     );
 
@@ -73,6 +74,22 @@ export async function GET(request, { params }) {
     const suspended = await tenantSuspendedGuard(tenant.id);
 
     if (suspended) return suspended;
+
+    /*
+     * Product-label filter (`label=veg|nonveg|men|women`), resolved
+     * against the store's label kind. The predicates mirror
+     * normalizeProductValue() (lib/product-types.js) exactly, so this
+     * list agrees with every client-side filter: anything that isn't the
+     * opposite value normalizes to the neutral fallback (veg / unisex),
+     * legacy "non-veg" spellings count as nonveg, and gender labels
+     * match unisex items on both chips.
+     */
+    const productLabel = resolveProductLabel(tenant);
+
+    const labelValue = (searchParams.get("label") || "").trim().toLowerCase();
+
+    const labelMatches =
+      labelValue && productLabel.values.includes(labelValue);
 
     const page = clampInt(searchParams.get("page"), 1, 100000, 1);
     const limit = clampInt(searchParams.get("limit"), 1, 48, 24);
@@ -123,6 +140,23 @@ export async function GET(request, { params }) {
     if (ids.length) {
       values.push(ids);
       conditions.push(`p.id = ANY($${values.length}::text[])`);
+    }
+
+    if (labelMatches) {
+      const normalized = `LOWER(REPLACE(REPLACE(TRIM(p.diet), ' ', ''), '-', ''))`;
+
+      if (productLabel.kind === "gender") {
+        /* Anything but the opposite value (unisex, NULL, legacy rows). */
+        conditions.push(
+          labelValue === "men"
+            ? `LOWER(TRIM(p.diet)) IS DISTINCT FROM 'women'`
+            : `LOWER(TRIM(p.diet)) IS DISTINCT FROM 'men'`,
+        );
+      } else if (labelValue === "nonveg") {
+        conditions.push(`COALESCE(${normalized}, '') = 'nonveg'`);
+      } else {
+        conditions.push(`COALESCE(${normalized}, '') <> 'nonveg'`);
+      }
     }
 
     if (exclude.length) {
@@ -186,6 +220,16 @@ export async function GET(request, { params }) {
       page,
       pages: Math.max(1, Math.ceil(total / limit)),
       limit,
+      /*
+       * Enough of the tenant for a client that only fetches this list
+       * (shop, wishlist) to resolve the product label and render the
+       * filter chips and markers without pulling the whole catalogue.
+       */
+      tenant: {
+        template: tenant.template,
+        industry: tenant.industry,
+        storefrontSettings: tenant.storefrontSettings,
+      },
     });
   } catch (error) {
     console.error("Public products error:", error);

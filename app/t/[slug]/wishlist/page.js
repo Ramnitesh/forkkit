@@ -32,15 +32,19 @@ export default function WishlistPage() {
 
   const { primary } = useTenantTheme();
 
-  const t = useMemo(() => ({ primaryColor: primary }), [primary]);
+  const [products, setProducts] = useState([]);
+  const [tenantInfo, setTenantInfo] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const t = useMemo(
+    () => ({ primaryColor: primary, ...(tenantInfo || {}) }),
+    [primary, tenantInfo],
+  );
 
   const { counts, decrement, increment } = useCartQty();
   const { add } = useStorefrontCart(slug);
 
   const { ids, remove: removeWish } = useWishlistStore(slug);
-
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
 
   const idsKey = ids.join(",");
 
@@ -66,7 +70,10 @@ export default function WishlistPage() {
     )
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (!cancelled) setProducts(data?.products || []);
+        if (!cancelled) {
+          setProducts(data?.products || []);
+          setTenantInfo(data?.tenant || null);
+        }
       })
       .catch(() => {
         if (!cancelled) setProducts([]);

@@ -71,6 +71,11 @@ import {
 } from "./shared/ui";
 import { nextStayDate, stayDate, stayNights } from "./shared/stay-dates";
 import { useCartQty } from "./shared/cart-qty";
+import {
+  LabelChips,
+  ProductLabelMarker,
+  filterByProductLabel,
+} from "@/components/slug/common/product-label";
 
 /* =========================================================
    CONSTANTS
@@ -108,7 +113,14 @@ function scrollToId(id) {
    TEMPLATE
 ========================================================= */
 
-export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
+export function HotelTemplate({
+  data,
+  slug,
+  quickAdd,
+  previewMode,
+  dietFilter,
+  setDietFilter,
+}) {
   const t = data?.tenant || {};
   const categories = data?.categories || [];
   const products = data?.products || [];
@@ -755,8 +767,17 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
               onAction={() => setMenuSheetOpen(true)}
             />
 
+            <LabelChips
+              t={t}
+              value={dietFilter}
+              onChange={setDietFilter}
+              className="mb-4"
+            />
+
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-              {menuProducts.slice(0, 8).map((p) => (
+              {filterByProductLabel(t, menuProducts, dietFilter)
+                .slice(0, 8)
+                .map((p) => (
                 <ProductCard
                   key={p.id}
                   p={p}
@@ -1079,6 +1100,8 @@ export function HotelTemplate({ data, slug, quickAdd, previewMode }) {
         tenant={t}
         categories={menuCategories}
         products={menuProducts}
+        labelFilter={dietFilter}
+        onLabelFilterChange={setDietFilter}
         onAdd={addMenu}
         onOpen={openMenu}
         counts={counts}
@@ -1211,6 +1234,8 @@ function HotelFoodMenuSheet({
   tenant,
   categories,
   products,
+  labelFilter,
+  onLabelFilterChange,
   onAdd,
   onOpen,
   counts,
@@ -1223,7 +1248,7 @@ function HotelFoodMenuSheet({
   const [activeCat, setActiveCat] = useState("all");
 
   const filtered = useMemo(() => {
-    let list = products;
+    let list = filterByProductLabel(tenant, products, labelFilter);
 
     if (activeCat !== "all") {
       list = list.filter((p) => p.categoryId === activeCat);
@@ -1238,7 +1263,7 @@ function HotelFoodMenuSheet({
     }
 
     return list;
-  }, [products, activeCat, q]);
+  }, [products, activeCat, q, labelFilter, tenant]);
 
   const cartCount = items.reduce((sum, item) => sum + Number(item.qty || 0), 0);
 
@@ -1293,6 +1318,13 @@ function HotelFoodMenuSheet({
               className="h-10 rounded-full pl-9"
             />
           </div>
+
+          <LabelChips
+            t={tenant}
+            value={labelFilter}
+            onChange={onLabelFilterChange}
+            className="mt-3"
+          />
 
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
             <MenuChip
@@ -1428,6 +1460,12 @@ function MenuCard({
             </p>
           )}
         </button>
+
+        <ProductLabelMarker
+          t={tenant}
+          value={product.diet}
+          className="mt-1 w-fit"
+        />
 
         <div className="mt-auto flex items-center justify-between pt-2">
           <span className="text-sm font-black text-slate-900">

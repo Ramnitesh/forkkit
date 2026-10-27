@@ -1,12 +1,14 @@
 "use client";
 
-export const DietSymbol = ({ diet }) => {
+export const DietSymbol = ({ diet, title }) => {
   const isNonVeg = diet === "nonveg";
+
+  const label = title || (isNonVeg ? "Non-Veg" : "Veg");
 
   return (
     <span
-      aria-label={isNonVeg ? "Non-vegetarian" : "Vegetarian"}
-      title={isNonVeg ? "Non-Veg" : "Veg"}
+      aria-label={label}
+      title={label}
       className={[
         "relative inline-flex shrink-0 items-center justify-center",
         "h-[clamp(13px,1.15vw,17px)]",

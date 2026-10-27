@@ -29,6 +29,7 @@ import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
 import { planIncludesBookings } from "@/lib/record-access";
 import { badgeList } from "@/lib/badges";
 import { getTenantUrl } from "@/lib/navigation";
+import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { formatInr } from "../../common/format-currency";
 
 /*
@@ -378,6 +379,8 @@ export function ProductCard({
             <h3 className="text-sm font-bold text-slate-900">{p.name}</h3>
             {showRating && <Rating value={p.rating} />}
           </div>
+
+          <ProductLabelMarker t={t} value={p.diet} className="mt-1.5 w-fit" />
 
           {p.description && (
             <p className="mt-1 line-clamp-2 text-xs text-slate-500">

@@ -17,10 +17,14 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
-import { normalizeProductType } from "@/lib/product-types";
+import { normalizeProductValue } from "@/lib/product-types";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { badgeList } from "@/lib/badges";
-import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  LabelChips,
+  productLabelValueText,
+} from "@/components/slug/common/product-label";
 
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -71,13 +75,13 @@ export default function OrderPage({
   const t = data?.tenant || {};
 
   /*
-   * Whether to show Veg/Non-Veg or Men/Women is an industry-level
-   * decision, not a hard-coded template check. See
-   * lib/storefront-settings.js.
+   * Whether to show a Veg/Non-Veg or Men/Women label is an industry-level
+   * decision (with optional custom option names), not a hard-coded
+   * template check. See lib/storefront-settings.js.
    */
-  const display = resolveStorefrontSettings(t);
+  const productLabel = resolveProductLabel(t);
 
-  const typeMode = display.gender ? "gender" : display.diet ? "diet" : null;
+  const typeMode = productLabel.enabled ? productLabel.kind : null;
 
   const categories = data?.categories || [];
   const products = data?.products || [];
@@ -118,7 +122,7 @@ export default function OrderPage({
       return;
     }
 
-    const productType = normalizeProductType(product.diet, t.template);
+    const productType = normalizeProductValue(product.diet, productLabel.kind);
 
     if (
       typeMode === "gender" &&
@@ -230,132 +234,24 @@ export default function OrderPage({
   return (
     <main className="min-h-screen bg-neutral-50 pb-32">
       <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
-        <div className="mt-2 mb-2 flex items-end justify-between gap-2">
-          <div>
-            <p
-              className="text-sm font-bold uppercase tracking-[0.18em]"
-              style={{
-                color: getReadableTextColor(t.primaryColor || "#111827"),
-              }}
-            >
-              {t.name}
+        <div className="mt-2 mb-2">
+          <p
+            className="text-sm font-bold uppercase tracking-[0.18em]"
+            style={{
+              color: getReadableTextColor(t.primaryColor || "#111827"),
+            }}
+          >
+            {t.name}
+          </p>
+
+          <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">
+            {title}
+          </h1>
+
+          {t.tagline && (
+            <p className="mt-4 max-w-2xl text-lg text-neutral-500">
+              {t.tagline}
             </p>
-
-            <h1 className="mt-3 text-4xl font-black tracking-tight md:text-6xl">
-              {title}
-            </h1>
-
-            {t.tagline && (
-              <p className="mt-4 max-w-2xl text-lg text-neutral-500">
-                {t.tagline}
-              </p>
-            )}
-          </div>
-          {typeMode && (
-          <div className="ml-auto shrink-0">
-            <div
-              className="
-              relative
-              flex
-              h-8
-              w-[118px]
-              items-center
-              overflow-hidden
-              rounded-full
-              border
-              border-neutral-200
-              bg-neutral-100
-              p-1
-              shadow-inner
-            "
-            >
-              <div
-                className="
-                absolute
-                bottom-1
-                top-1
-                w-[36px]
-                rounded-full
-                bg-white
-                shadow-[0_2px_8px_rgba(0,0,0,0.15)]
-                transition-all
-                duration-300
-              "
-                style={{
-                  left:
-                    dietFilter === "all"
-                      ? "4px"
-                      : dietFilter ===
-                          (typeMode === "gender" ? "men" : "veg")
-                        ? "41px"
-                        : "80px",
-                }}
-              />
-
-              <button
-                type="button"
-                onClick={() => setDietFilter("all")}
-                className="
-                relative
-                z-10
-                flex
-                h-full
-                flex-1
-                items-center
-                justify-center
-                text-[11px]
-                font-semibold
-                active:scale-90
-              "
-                style={{
-                  color:
-                    dietFilter === "all"
-                      ? getReadableTextColor(t.primaryColor || "#111827")
-                      : "#737373",
-                }}
-              >
-                All
-              </button>
-
-              {typeMode === "gender" ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setDietFilter("men")}
-                    className="relative z-10 flex h-full flex-1 items-center justify-center text-[11px] font-semibold active:scale-90"
-                  >
-                    Men
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDietFilter("women")}
-                    className="relative z-10 flex h-full flex-1 items-center justify-center text-[11px] font-semibold active:scale-90"
-                  >
-                    Women
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setDietFilter("veg")}
-                    className="relative z-10 flex h-full flex-1 items-center justify-center active:scale-90"
-                    aria-label="Vegetarian"
-                  >
-                    <DietSymbol diet="veg" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDietFilter("nonveg")}
-                    className="relative z-10 flex h-full flex-1 items-center justify-center active:scale-90"
-                    aria-label="Non-vegetarian"
-                  >
-                    <DietSymbol diet="nonveg" />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
           )}
         </div>
       </section>
@@ -376,6 +272,19 @@ export default function OrderPage({
           />
         </div>
       </div>
+
+      {/* =====================================================
+          LABEL FILTER (All + the store's two options)
+
+          Same chips, alignment and behaviour as the services page so
+          the Men / Women and Veg / Non-Veg filters never swap sides.
+      ===================================================== */}
+
+      {typeMode && (
+        <section className="mx-auto max-w-6xl px-4 pt-4">
+          <LabelChips t={t} value={dietFilter} onChange={setDietFilter} />
+        </section>
+      )}
 
       {/* =====================================================
           CATEGORY NAVIGATION
@@ -772,8 +681,23 @@ export default function OrderPage({
                                   {typeMode === "diet" && (
                                     <div className="absolute left-1 top-1 inline-flex items-center gap-2 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] text-xs font-semibold text-slate-900 shadow-sm">
                                       <DietSymbol
-                                        diet={product.diet || "veg"}
+                                        diet={normalizeProductValue(
+                                          product.diet,
+                                          productLabel.kind,
+                                        )}
+                                        title={productLabelValueText(
+                                          t,
+                                          product.diet,
+                                        )}
                                       />
+                                    </div>
+                                  )}
+
+                                  {/* GENDER */}
+
+                                  {typeMode === "gender" && (
+                                    <div className="absolute left-1 top-1 rounded-full bg-white/90 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
+                                      {productLabelValueText(t, product.diet)}
                                     </div>
                                   )}
 

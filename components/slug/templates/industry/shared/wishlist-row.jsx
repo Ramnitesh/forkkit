@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Minus, Plus } from "lucide-react";
 
 import { formatInr } from "./ui";
+import { ProductLabelMarker } from "@/components/slug/common/product-label";
 
 /**
  * One saved product, with the same stepper the cards use plus a quiet
@@ -55,6 +56,12 @@ export function WishlistRow({
             {product.name}
           </p>
         </button>
+
+        <ProductLabelMarker
+          t={t}
+          value={product.diet}
+          className="mt-1 w-fit"
+        />
 
         <div className="mt-1 flex items-baseline gap-1.5">
           <span className="text-sm font-black text-slate-900">

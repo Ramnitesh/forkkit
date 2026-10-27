@@ -12,6 +12,7 @@ import html2canvas from "html2canvas";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ProductLabelMarker } from "@/components/slug/common/product-label";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 const formatDateTime = (value) =>
@@ -520,7 +521,11 @@ export default function CustomerInvoicePage() {
             {(invoice.items || []).map((item, index) => (
               <tr key={index}>
                 <td className="break-words py-2 pr-1 font-sans font-bold text-neutral-950">
-                  {item.name}
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {item.name}
+
+                    <ProductLabelMarker t={tenant} value={item.diet} />
+                  </span>
                 </td>
                 <td className="py-2 text-center font-semibold">
                   {item.qty}

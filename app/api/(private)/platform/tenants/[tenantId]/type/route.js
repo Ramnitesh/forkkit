@@ -205,12 +205,16 @@ export async function PUT(request, { params }) {
     };
 
     /*
-     * `storefrontSettings` holds the business' own override for the Veg /
-     * Non-Veg and Men / Women markers. It is cleared when the industry
-     * changes so the new industry's defaults apply (see
-     * lib/storefront-settings.js).
+     * `storefrontSettings` holds the business' own product-label override
+     * (visibility + custom option names). A business type change resets it
+     * to the new type's signup defaults - industry *or* template change,
+     * since the template decides the label kind for legacy stores without
+     * an industry. See lib/storefront-settings.js.
      */
-    const storefrontSettings = industryChanged ? null : tenant.storefrontSettings ?? null;
+    const typeChanged =
+      industryChanged || template !== String(tenant.template || "");
+
+    const storefrontSettings = typeChanged ? null : tenant.storefrontSettings ?? null;
 
     const updateTenant = async (client) => {
       const updates = [

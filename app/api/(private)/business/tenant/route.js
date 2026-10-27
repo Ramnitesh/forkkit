@@ -60,6 +60,39 @@ export async function PUT(request) {
   }
 
   /*
+   * A real business type change (industry, or template for legacy stores
+   * without one) resets the stored product label to the new type's
+   * signup defaults - the same behaviour as signup and the admin type
+   * route. An explicit storefrontSettings payload in the same request
+   * still wins.
+   */
+  let typeChanged = false;
+
+  if (
+    Object.prototype.hasOwnProperty.call(body, "industry") ||
+    Object.prototype.hasOwnProperty.call(body, "template")
+  ) {
+    const { rows: currentRows } = await db.query(
+      `SELECT template, industry FROM tenants WHERE id = $1 LIMIT 1`,
+      [user.tenantId],
+    );
+
+    const current = currentRows[0] || {};
+
+    const industryChanged =
+      Object.prototype.hasOwnProperty.call(body, "industry") &&
+      (body.industry || null) !== (current.industry || null);
+
+    const templateChanged =
+      !industryChanged &&
+      Object.prototype.hasOwnProperty.call(body, "template") &&
+      body.template !== String(current.template || "") &&
+      !current.industry;
+
+    typeChanged = industryChanged || templateChanged;
+  }
+
+  /*
    * Storefront display overrides are clamped to the known booleans so a
    * bad client cannot widen what the storefront shows. Absent fields fall
    * back to the per-industry default at read time.
@@ -89,6 +122,13 @@ export async function PUT(request) {
   const updateBody = {
     ...body,
   };
+
+  if (
+    typeChanged &&
+    !Object.prototype.hasOwnProperty.call(body, "storefrontSettings")
+  ) {
+    updateBody.storefrontSettings = null;
+  }
 
   if (Object.prototype.hasOwnProperty.call(body, "businessEmail")) {
     updateBody.email = body.businessEmail;

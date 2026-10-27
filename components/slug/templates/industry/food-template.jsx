@@ -32,6 +32,11 @@ import {
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  LabelChips,
+  filterByProductLabel,
+} from "@/components/slug/common/product-label";
 import {
   BookingButton,
   CategoryRail,
@@ -47,12 +52,21 @@ import {
   useEntitlements,
 } from "./shared/ui";
 
-export function FoodTemplate({ data, slug, quickAdd, previewMode }) {
+export function FoodTemplate({
+  data,
+  slug,
+  quickAdd,
+  previewMode,
+  dietFilter,
+  setDietFilter,
+}) {
   const t = data?.tenant || {};
   const categories = data?.categories || [];
   const products = data?.products || [];
   const ent = useEntitlements(t);
   const { openProduct } = useStorefrontSession();
+
+  const productLabel = resolveProductLabel(t);
 
   const [activeCat, setActiveCat] = useState("all");
 
@@ -63,10 +77,10 @@ export function FoodTemplate({ data, slug, quickAdd, previewMode }) {
 
   const available = useMemo(
     () =>
-      products
+      filterByProductLabel(t, products, dietFilter)
         .filter((p) => p.available !== false)
         .map((p) => ({ ...p, cat: catById[p.categoryId]?.icon || "🍽️" })),
-    [products, catById],
+    [products, catById, dietFilter, t],
   );
 
   const shown = useMemo(
@@ -141,6 +155,15 @@ export function FoodTemplate({ data, slug, quickAdd, previewMode }) {
           activeId={activeCat}
           onSelect={setActiveCat}
         />
+
+        {productLabel.enabled && (
+          <LabelChips
+            t={t}
+            value={dietFilter}
+            onChange={setDietFilter}
+            className="mb-4"
+          />
+        )}
 
         {shown.length === 0 ? (
           <p className="py-12 text-center text-sm text-slate-500">

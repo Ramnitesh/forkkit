@@ -52,7 +52,9 @@ import {
   getReadableColor,
 } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
-import { resolveStorefrontSettings } from "@/lib/storefront-settings";
+import { resolveProductLabel } from "@/lib/storefront-settings";
+import { normalizeProductValue } from "@/lib/product-types";
+import { productLabelValueText } from "@/components/slug/common/product-label";
 import { supportsScheduling } from "@/lib/business-capabilities";
 import { isServiceTemplate } from "@/lib/product-types";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
@@ -820,7 +822,7 @@ export default function CartPage() {
    * Whether to mark a line as Veg/Non-Veg or Men/Women is an
    * industry-level decision. See lib/storefront-settings.js.
    */
-  const display = resolveStorefrontSettings(tenant || {});
+  const productLabel = resolveProductLabel(tenant || {});
 
   /*
    * Checkout payment options the business has enabled. COD is opt-in per
@@ -1640,10 +1642,19 @@ export default function CartPage() {
                         />
                       )}
 
-                      {display.diet && i.diet && i.diet !== "all" && (
-                        <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] font-semibold text-slate-900 shadow-sm">
-                          <DietSymbol diet={i.diet} />
-                        </div>
+                      {productLabel.enabled && i.diet && i.diet !== "all" && (
+                        productLabel.kind === "gender" ? (
+                          <div className="absolute left-1 top-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
+                            {productLabelValueText(tenant, i.diet)}
+                          </div>
+                        ) : (
+                          <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] font-semibold text-slate-900 shadow-sm">
+                            <DietSymbol
+                              diet={normalizeProductValue(i.diet, "diet")}
+                              title={productLabelValueText(tenant, i.diet)}
+                            />
+                          </div>
+                        )
                       )}
                     </div>
 

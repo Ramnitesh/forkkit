@@ -1,5 +1,6 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { normalizeProductType } from "@/lib/product-types";
+import { normalizeProductValue } from "@/lib/product-types";
+import { resolveProductLabel } from "@/lib/storefront-settings";
 import { normalizeBadges } from "@/lib/badges";
 import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
 
@@ -32,7 +33,7 @@ export async function PUT(request, { params }) {
   }
 
   const { rows: tenantRows } = await db.query(
-    `SELECT template FROM tenants WHERE id = $1 LIMIT 1`,
+    `SELECT template, industry, "storefrontSettings" FROM tenants WHERE id = $1 LIMIT 1`,
     [user.tenantId],
   );
 
@@ -41,7 +42,14 @@ export async function PUT(request, { params }) {
   }
 
   if (Object.prototype.hasOwnProperty.call(body, "diet")) {
-    body.diet = normalizeProductType(body.diet, tenantRows[0].template);
+    /*
+     * Value set follows the store's resolved product label (diet for food
+     * / custom stores, gender for salon and retail) - not the template.
+     */
+    body.diet = normalizeProductValue(
+      body.diet,
+      resolveProductLabel(tenantRows[0]).kind,
+    );
   }
 
   if (Object.prototype.hasOwnProperty.call(body, "badges")) {

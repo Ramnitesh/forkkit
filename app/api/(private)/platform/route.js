@@ -3,7 +3,8 @@ import crypto from "crypto";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { extractToken, verifyToken } from "@/lib/auth";
-import { normalizeProductType, isServiceTemplate } from "@/lib/product-types";
+import { normalizeProductValue } from "@/lib/product-types";
+import { resolveProductLabel } from "@/lib/storefront-settings";
 import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
 import {
   getPlatformFeatureCatalog,
@@ -143,25 +144,27 @@ function parseBooleanField(value) {
   return null;
 }
 
-function parseDiet(value, template) {
+/*
+ * Validate a product type cell against the store's resolved label kind:
+ * gender stores accept men/women/unisex, diet stores veg/nonveg (the
+ * "non-veg" spelling from exports is folded in).
+ */
+function parseDiet(value, kind) {
   const normalized = normalizeText(value).toLowerCase();
 
   if (!normalized) {
     return null;
   }
 
-  if (
-    isServiceTemplate(template) &&
-    ["men", "women", "unisex"].includes(normalized)
-  ) {
-    return normalized;
+  if (kind === "gender") {
+    return ["men", "women", "unisex"].includes(normalized)
+      ? normalized
+      : null;
   }
 
-  if (!isServiceTemplate(template) && ["veg", "nonveg"].includes(normalized)) {
-    return normalized;
-  }
+  if (normalized === "non-veg") return "nonveg";
 
-  return null;
+  return ["veg", "nonveg"].includes(normalized) ? normalized : null;
 }
 
 function parseBadges(value) {
@@ -1392,7 +1395,7 @@ export async function POST(request) {
 
       const tenantResult = await db.query(
         `
-          SELECT id, name, template
+          SELECT id, name, template, industry, "storefrontSettings"
           FROM tenants
           WHERE id = $1
           LIMIT 1
@@ -1410,6 +1413,8 @@ export async function POST(request) {
       }
 
       const tenant = tenantResult.rows[0];
+
+      const labelKind = resolveProductLabel(tenant).kind;
 
       const client = await db.connect();
 
@@ -1587,7 +1592,7 @@ export async function POST(request) {
             continue;
           }
 
-          const dietValue = parseDiet(product?.diet, tenant.template);
+          const dietValue = parseDiet(product?.diet, labelKind);
 
           if (
             product?.diet !== undefined &&
@@ -1598,9 +1603,10 @@ export async function POST(request) {
             skippedProducts.push({
               row: product?.row ?? null,
               product,
-              reason: isServiceTemplate(tenant.template)
-                ? "Gender must be one of: men, women or unisex."
-                : "Diet must be one of: veg or nonveg.",
+              reason:
+                labelKind === "gender"
+                  ? "Gender must be one of: men, women or unisex."
+                  : "Diet must be one of: veg or nonveg.",
             });
             continue;
           }
@@ -1642,7 +1648,7 @@ export async function POST(request) {
             discountPrice: discountPrice ?? null,
             badges: parseBadges(product?.badges || []),
             available: available ?? true,
-            diet: normalizeProductType(dietValue, tenant.template),
+            diet: normalizeProductValue(dietValue, labelKind),
           });
 
           existingProductKeys.add(productKey);
@@ -3563,6 +3569,22 @@ export async function PUT(request) {
           values.push(body[field]);
 
           index++;
+        }
+      }
+
+      /*
+       * A template change from the admin is a business type change: the
+       * stored product-label override is cleared so the new type's signup
+       * defaults apply (same as the dedicated type route and signup).
+       */
+      if (body.template !== undefined) {
+        const { rows: currentRows } = await db.query(
+          `SELECT template FROM tenants WHERE id = $1 LIMIT 1`,
+          [tenantId],
+        );
+
+        if (body.template !== (currentRows[0]?.template || "")) {
+          updates.push('"storefrontSettings" = NULL');
         }
       }
 
