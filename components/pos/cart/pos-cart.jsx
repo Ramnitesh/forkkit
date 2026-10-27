@@ -1,0 +1,697 @@
+"use client";
+
+import {
+  BadgePercent,
+  ChevronDown,
+  CreditCard,
+  Crown,
+  Minus,
+  PencilLine,
+  Plus,
+  ReceiptText,
+  RotateCcw,
+  ShoppingCart,
+  Smartphone,
+  Split,
+  StickyNote,
+  Trash2,
+  UserRound,
+  Wallet,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  inr,
+  paymentLabel,
+} from "@/components/pos/shared/pos-utils";
+
+const PAYMENT_METHODS = [
+  { id: "cash", label: "Cash", icon: Wallet },
+  { id: "upi", label: "UPI", icon: Smartphone },
+  { id: "card", label: "Card", icon: CreditCard },
+  { id: "membership", label: "Membership", icon: Crown },
+];
+
+export default function PosCart({
+  cart,
+  customer,
+  membership,
+  applyMembership,
+  pricing,
+  mode,
+  taxRate,
+  onTaxRateChange,
+  onQtyChange,
+  onRemove,
+  onNotes,
+  onClear,
+  onPickCustomer,
+  onClearCustomer,
+  onToggleMembership,
+  onOpenDiscount,
+  onOpenCustomItem,
+  onKot,
+  onPrintBill,
+  onOpenInvoice,
+  onHold,
+  paymentMode,
+  onPaymentModeChange,
+  tender,
+  onTenderChange,
+  splitPayments,
+  onOpenSplit,
+  onClearSplit,
+  onCharge,
+  busy,
+  charging,
+}) {
+  const membershipAvailable = Boolean(membership);
+  const membershipCredit = Number(membership?.remaining || 0);
+  const hasSplit = splitPayments?.length > 0;
+  const splitTotal = (splitPayments || []).reduce(
+    (sum, payment) => sum + Number(payment.amount || 0),
+    0,
+  );
+  const splitMismatch =
+    hasSplit && Math.abs(splitTotal - pricing.total) > 0.01;
+  const membershipShort =
+    !hasSplit &&
+    paymentMode === "membership" &&
+    membershipCredit + 0.01 < pricing.total;
+  const cashShort =
+    !hasSplit &&
+    paymentMode === "cash" &&
+    tender !== "" &&
+    Number(tender) + 0.01 < pricing.total;
+  const canCharge =
+    cart.length > 0 &&
+    !busy &&
+    !charging &&
+    !splitMismatch &&
+    !membershipShort &&
+    !cashShort &&
+    (hasSplit ||
+      paymentMode !== "membership" ||
+      membershipAvailable);
+
+  const change = Math.max(0, Number(tender || 0) - pricing.total);
+
+  const exactCash = Math.max(0, Math.round(pricing.total * 100) / 100);
+  const suggestions = buildCashSuggestions(pricing.total);
+
+  return (
+    <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-slate-200 bg-white lg:w-[390px] xl:w-[420px]">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+            <ShoppingCart className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-900">Current order</p>
+            <p className="text-[10px] text-slate-400">
+              {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)} items
+              · {modeLabel(mode)}
+            </p>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 gap-1 rounded-lg px-2 text-[10px] text-slate-500"
+          onClick={onClear}
+          disabled={!cart.length || busy || charging}
+        >
+          <RotateCcw className="h-3 w-3" />
+          Clear
+        </Button>
+      </div>
+
+      <div className="border-b border-slate-100 px-3 py-2.5">
+        {customer ? (
+          <div className="flex items-center gap-2 rounded-xl border border-orange-100 bg-orange-50/70 px-2.5 py-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-white">
+              {(customer.name || customer.phone || "C")
+                .slice(0, 2)
+                .toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px] font-semibold text-slate-800">
+                {customer.name || "Customer"}
+              </p>
+              <p className="truncate text-[10px] text-slate-500">
+                {customer.phone || "No phone"}
+                {customer.points !== undefined
+                  ? ` · ${Number(customer.points || 0)} pts`
+                  : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onPickCustomer}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-white"
+              aria-label="Change customer"
+            >
+              <PencilLine className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onClearCustomer}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-rose-500"
+              aria-label="Remove customer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onPickCustomer}
+            className="flex w-full items-center gap-2 rounded-xl border border-dashed border-slate-300 px-2.5 py-2 text-left transition hover:border-orange-300 hover:bg-orange-50/40"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+              <UserRound className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold text-slate-700">
+                Add customer
+              </p>
+              <p className="text-[10px] text-slate-400">
+                Search name or phone · optional
+              </p>
+            </div>
+            <Plus className="h-4 w-4 text-slate-400" />
+          </button>
+        )}
+
+        {membership && (
+          <button
+            type="button"
+            onClick={onToggleMembership}
+            className={`mt-2 flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition ${
+              applyMembership
+                ? "border-emerald-200 bg-emerald-50"
+                : "border-slate-200 bg-slate-50"
+            }`}
+          >
+            <div
+              className={`flex h-6 w-6 items-center justify-center rounded-lg ${
+                applyMembership
+                  ? "bg-emerald-500 text-white"
+                  : "bg-slate-200 text-slate-500"
+              }`}
+            >
+              <Crown className="h-3.5 w-3.5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[10px] font-semibold text-slate-700">
+                {membership.planName || "Membership"}
+              </p>
+              <p className="text-[9px] text-slate-500">
+                {Number(membership.discountPercent || 0)}% off ·{" "}
+                {inr(membership.remaining)} credit left
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                applyMembership
+                  ? "bg-emerald-600 text-white"
+                  : "bg-white text-slate-500"
+              }`}
+            >
+              {applyMembership ? "Applied" : "Apply"}
+            </span>
+          </button>
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        {cart.length === 0 ? (
+          <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-6 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-300">
+              <ShoppingCart className="h-6 w-6" />
+            </div>
+            <p className="mt-2 text-xs font-semibold text-slate-600">
+              Cart is empty
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+              Tap a product to start a bill, or add a custom item.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3 h-7 gap-1 rounded-lg text-[10px]"
+              onClick={onOpenCustomItem}
+            >
+              <Plus className="h-3 w-3" />
+              Custom item
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {cart.map((item) => (
+              <CartLine
+                key={item.lineId}
+                item={item}
+                onQtyChange={onQtyChange}
+                onRemove={onRemove}
+                onNotes={onNotes}
+              />
+            ))}
+            <button
+              type="button"
+              onClick={onOpenCustomItem}
+              className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 py-1.5 text-[10px] font-medium text-slate-400 transition hover:border-orange-200 hover:text-orange-600"
+            >
+              <Plus className="h-3 w-3" />
+              Add custom item
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-slate-100 bg-slate-50/60 px-3 pb-2 pt-2">
+        <div className="space-y-1 text-[11px]">
+          <SummaryRow label="Subtotal" value={inr(pricing.subtotal)} />
+          {pricing.deliveryFee > 0 && (
+            <SummaryRow label="Delivery" value={inr(pricing.deliveryFee)} />
+          )}
+          {pricing.membershipDiscount > 0 && (
+            <SummaryRow
+              label="Membership"
+              value={`-${inr(pricing.membershipDiscount)}`}
+              accent="emerald"
+            />
+          )}
+          <button
+            type="button"
+            onClick={onOpenDiscount}
+            className="flex w-full items-center justify-between py-0.5 text-left"
+          >
+            <span className="flex items-center gap-1 text-slate-500">
+              <BadgePercent className="h-3 w-3" />
+              Discount
+            </span>
+            <span
+              className={
+                pricing.manualDiscount > 0
+                  ? "font-semibold text-emerald-600"
+                  : "text-slate-400"
+              }
+            >
+              {pricing.manualDiscount > 0
+                ? `-${inr(pricing.manualDiscount)}`
+                : "Add"}
+            </span>
+          </button>
+
+          <div className="flex items-center justify-between py-0.5">
+            <span className="text-slate-500">GST</span>
+            <div className="flex items-center gap-1">
+              <span className="font-medium text-slate-700">
+                {inr(pricing.taxAmount)}
+              </span>
+              <div className="relative">
+                <select
+                  value={taxRate}
+                  onChange={(event) =>
+                    onTaxRateChange(Number(event.target.value))
+                  }
+                  className="h-6 appearance-none rounded-md border border-slate-200 bg-white pl-1.5 pr-5 text-[10px] font-semibold text-slate-600 outline-none focus:border-orange-300"
+                  aria-label="GST rate"
+                >
+                  {[0, 5, 12, 18, 28].map((rate) => (
+                    <option key={rate} value={rate}>
+                      {rate}%
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-1.5 flex items-end justify-between border-t border-dashed border-slate-300 pt-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
+            Total
+          </span>
+          <span className="text-xl font-black tracking-tight text-slate-900">
+            {inr(pricing.total)}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5 border-t border-slate-100 px-3 py-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+          onClick={onKot}
+          disabled={!cart.length || busy || charging}
+          title="Send to kitchen (F7)"
+        >
+          <ReceiptText className="mr-1 h-3.5 w-3.5" />
+          KOT
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+          onClick={onPrintBill}
+          disabled={!cart.length || busy || charging}
+          title="Print bill / invoice (F8)"
+        >
+          <ReceiptText className="mr-1 h-3.5 w-3.5" />
+          Bill/Invoice
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+          onClick={onHold}
+          disabled={!cart.length || busy || charging}
+          title="Hold order (F9)"
+        >
+          <StickyNote className="mr-1 h-3.5 w-3.5" />
+          Hold
+        </Button>
+      </div>
+
+      <div className="space-y-2 border-t border-slate-100 px-3 pb-3 pt-2.5">
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Payment
+          </p>
+          {splitPayments?.length > 0 && (
+            <button
+              type="button"
+              onClick={onClearSplit}
+              className="text-[9px] font-semibold text-rose-500"
+            >
+              Clear split
+            </button>
+          )}
+        </div>
+
+        {splitPayments?.length > 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
+            <div className="space-y-1">
+              {splitPayments.map((payment, index) => (
+                <div
+                  key={`${payment.method}-${index}`}
+                  className="flex items-center justify-between text-[10px]"
+                >
+                  <span className="font-medium text-slate-600">
+                    {paymentLabel(payment.method)}
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {inr(payment.amount)}
+                  </span>
+                </div>
+              ))}
+            </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+          onClick={onOpenInvoice}
+          disabled={!cart.length || busy || charging}
+          title="Open invoice preview (same as invoice page)"
+        >
+          <ReceiptText className="mr-1 h-3.5 w-3.5" />
+          Invoice
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+          onClick={onHold}
+          disabled={!cart.length || busy || charging}
+          title="Hold order (F9)"
+        >
+              Edit split
+            </Button>
+            {splitMismatch && (
+              <p className="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[9px] font-medium text-rose-600">
+                Split totals {inr(splitTotal)}. Update it to {inr(pricing.total)}.
+              </p>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-4 gap-1">
+              {PAYMENT_METHODS.map((method) => {
+                const Icon = method.icon;
+                const disabled =
+                  method.id === "membership" && !membershipAvailable;
+                const active = paymentMode === method.id;
+
+                return (
+                  <button
+                    key={method.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onPaymentModeChange(method.id)}
+                    className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[9px] font-semibold transition ${
+                      active
+                        ? "border-orange-300 bg-orange-50 text-orange-700"
+                        : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+                    } disabled:cursor-not-allowed disabled:opacity-35`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {method.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {paymentMode === "cash" && (
+              <div className="space-y-1.5">
+                <div className="flex gap-1">
+                  {suggestions.map((amount) => (
+                    <button
+                      key={amount}
+                      type="button"
+                      onClick={() => onTenderChange(String(amount))}
+                      className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${
+                        (tender === "" && amount === exactCash) ||
+                        (tender !== "" && Number(tender) === amount)
+                          ? "border-orange-300 bg-orange-50 text-orange-700"
+                          : "border-slate-200 bg-white text-slate-500 hover:border-orange-200"
+                      }`}
+                    >
+                      {amount === exactCash ? "Exact" : `₹${amount}`}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={tender}
+                    onChange={(event) => onTenderChange(event.target.value)}
+                    className="h-8 rounded-lg text-xs"
+                    placeholder="Cash received"
+                  />
+                  {change > 0 && (
+                    <span className="whitespace-nowrap rounded-lg bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-700">
+                      Change {inr(change)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {paymentMode === "membership" && membershipShort && (
+              <p className="rounded-lg bg-rose-50 px-2 py-1.5 text-[9px] font-medium text-rose-600">
+                Membership credit is short by{" "}
+                {inr(pricing.total - membershipCredit)}. Use split payment or
+                another method.
+              </p>
+            )}
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenSplit}
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600"
+        >
+          <Split className="h-3 w-3" />
+          Split payment
+        </button>
+
+        <Button
+          type="button"
+          className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
+          disabled={!canCharge}
+          onClick={onCharge}
+        >
+          {charging ? (
+            <span className="flex items-center gap-2">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              Processing...
+            </span>
+          ) : (
+            `Charge ${inr(pricing.total)}`
+          )}
+        </Button>
+
+        <p className="text-center text-[9px] text-slate-400">
+          F9 Hold · F8 Bill · F7 KOT · Ctrl+Enter Charge
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+function SummaryRow({ label, value, accent }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-slate-500">{label}</span>
+      <span
+        className={
+          accent === "emerald"
+            ? "font-medium text-emerald-600"
+            : "font-medium text-slate-700"
+        }
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function CartLine({ item, onQtyChange, onRemove, onNotes }) {
+  const editingNotes = item._editingNotes || false;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-2 py-1.5">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-800">
+            {item.name}
+          </p>
+          <p className="mt-0.5 text-[10px] text-slate-400">
+            {inr(item.unitPrice)} each
+          </p>
+          {item.notes && !editingNotes && (
+            <button
+              type="button"
+              onClick={() => onNotes(item.lineId, { _editingNotes: true })}
+              className="mt-0.5 block max-w-full truncate text-left text-[9px] italic text-orange-600"
+            >
+              {item.notes}
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              onQtyChange(item.lineId, Math.max(0, Number(item.qty) - 1))
+            }
+            className="flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
+            aria-label="Decrease quantity"
+          >
+            <Minus className="h-3 w-3" />
+          </button>
+          <span className="w-5 text-center text-[11px] font-bold text-slate-800">
+            {item.qty}
+          </span>
+          <button
+            type="button"
+            onClick={() => onQtyChange(item.lineId, Number(item.qty) + 1)}
+            className="flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
+            aria-label="Increase quantity"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+
+      {editingNotes && (
+        <div className="mt-1.5 flex gap-1">
+          <Input
+            autoFocus
+            value={item.notes || ""}
+            onChange={(event) =>
+              onNotes(item.lineId, { notes: event.target.value })
+            }
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === "Escape") {
+                onNotes(item.lineId, { _editingNotes: false });
+              }
+            }}
+            placeholder="Item note (e.g. no onion)"
+            className="h-7 rounded-lg text-[10px]"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-[9px]"
+            onClick={() => onNotes(item.lineId, { _editingNotes: false })}
+          >
+            Done
+          </Button>
+        </div>
+      )}
+
+      <div className="mt-1 flex items-center justify-between border-t border-dashed border-slate-100 pt-1">
+        <button
+          type="button"
+          onClick={() =>
+            onNotes(item.lineId, { _editingNotes: !editingNotes })
+          }
+          className="flex items-center gap-1 text-[9px] font-medium text-slate-400 hover:text-orange-600"
+        >
+          <StickyNote className="h-2.5 w-2.5" />
+          Note
+        </button>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold text-slate-800">
+            {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
+          </span>
+          <button
+            type="button"
+            onClick={() => onRemove(item.lineId)}
+            className="text-slate-300 hover:text-rose-500"
+            aria-label="Remove item"
+          >
+            <Trash2 className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function buildCashSuggestions(total) {
+  if (total <= 0) return [];
+
+  const exact = Math.round(total * 100) / 100;
+  const values = new Set([exact]);
+
+  for (const step of [50, 100, 500, 1000]) {
+    const value = Math.ceil(total / step) * step;
+    if (value > 0 && value !== exact) values.add(value);
+  }
+
+  return [...values].sort((a, b) => a - b).slice(0, 4);
+}
+
+function modeLabel(mode) {
+  if (mode === "dine-in") return "Dine in";
+  if (mode === "delivery") return "Delivery";
+  return "Pickup";
+}

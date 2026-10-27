@@ -475,8 +475,9 @@ function ProductsInner() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanInput, setScanInput] = useState("");
   const [cameraState, setCameraState] = useState("idle");
-  const scannerRef = useRef(null);
-  const scannerRequestRef = useRef(0);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const scanTimerRef = useRef(null);
   const [bulkStockOpen, setBulkStockOpen] = useState(false);
   const [bulkDraft, setBulkDraft] = useState({});
   const [adjustingId, setAdjustingId] = useState(null);
@@ -1834,35 +1835,23 @@ function ProductsInner() {
     );
   }, [scanInput, items, cats, hasProductBarcode]);
 
-  const stopCamera = async () => {
-    scannerRequestRef.current += 1;
-    const scanner = scannerRef.current;
-    scannerRef.current = null;
+  const stopCamera = () => {
+    if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);
+    scanTimerRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
     setCameraState("idle");
-    if (!scanner) return;
-
-    try {
-      if (scanner.isScanning) await scanner.stop();
-      scanner.clear();
-    } catch (error) {
-      console.error("Barcode scanner stop error:", error);
-      toast.error("Could not stop the camera. Close this page to release it.");
-    }
   };
 
   const startCamera = async () => {
-    if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
-      toast.error(
-        window.isSecureContext
-          ? "Camera access is not available in this browser. Use a scanner or enter the code."
-          : "Camera scanning requires a secure HTTPS connection. Open this page using HTTPS and try again.",
-      );
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error("This browser does not support camera scanning. Use a scanner or enter the code.");
       return;
     }
-
-    const requestId = scannerRequestRef.current + 1;
-    scannerRequestRef.current = requestId;
-    let scanner = null;
+    if (!("BarcodeDetector" in window)) {
+      toast.error("Camera barcode scanning is not supported in this browser. Use Chrome/Edge or enter the code.");
+      return;
+    }
     try {
       setCameraState("starting");
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
@@ -1953,26 +1942,22 @@ function ProductsInner() {
         scanner.clear();
         return;
       }
+      const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "qr_code"] });
       setCameraState("active");
+      scanTimerRef.current = window.setInterval(async () => {
+        if (!videoRef.current || videoRef.current.readyState < 2) return;
+        try {
+          const results = await detector.detect(videoRef.current);
+          if (results[0]?.rawValue) {
+            setScanInput(results[0].rawValue);
+            stopCamera();
+            toast.success("Barcode detected");
+          }
+        } catch { /* A blurred frame is normal; keep scanning. */ }
+      }, 350);
     } catch (error) {
-      if (scannerRef.current === scanner) scannerRef.current = null;
-      try {
-        if (scanner?.isScanning) await scanner.stop();
-        scanner?.clear();
-      } catch (stopError) {
-        console.error("Barcode scanner cleanup error:", stopError);
-      }
-      if (scannerRequestRef.current !== requestId) return;
-      setCameraState("idle");
-      toast.error(
-        error?.name === "NotAllowedError"
-          ? "Camera access was denied. Allow camera permission and try again."
-          : error?.name === "NotFoundError"
-            ? "No camera was found on this device."
-            : error?.name === "NotReadableError"
-              ? "The camera is already in use by another app."
-              : error?.message || "Could not start the camera scanner.",
-      );
+      stopCamera();
+      toast.error(error?.name === "NotAllowedError" ? "Camera access was denied. Allow camera permission and try again." : "Could not start the camera. Check that it is not in use by another app.");
     }
   };
 

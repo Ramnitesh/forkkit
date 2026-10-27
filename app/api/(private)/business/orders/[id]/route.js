@@ -50,6 +50,13 @@ import {
   drawsMembershipAtCompletion,
 } from "@/lib/payment-source";
 import { getMembershipAllowance } from "@/lib/membership";
+import { supportsDelivery } from "@/lib/business-capabilities";
+import { computeOrderPricing } from "@/lib/order-pricing";
+import {
+  externalPaymentsTotal,
+  normalizeOrderPayments,
+  paymentsTotal,
+} from "@/lib/order-payments";
 
 /**
  * Body fields that describe WHAT was sold, FOR whom, WHEN and BY whom.
@@ -73,6 +80,9 @@ const SETTLED_RECORD_FIELDS = [
   "paymentType",
   "paymentAmount",
   "paymentSource",
+  "manualDiscount",
+  "taxRate",
+  "payments",
   "trackingNote",
 ];
 
@@ -127,6 +137,13 @@ const ORDER_PROJECTION = `
     "membershipDiscount",
     "membershipPlanId",
     "membershipId",
+    "manualDiscount",
+    "taxRate",
+    "taxAmount",
+    "payments",
+    "token",
+    "tokenDate",
+    "tokenNumber",
     "deliveryFee",
     "paymentSource",
     "checkOut",
@@ -298,6 +315,13 @@ export async function PATCH(request, { params }) {
         "membershipApplied",
         "membershipItems",
         "membershipEligibleAmount",
+        "manualDiscount",
+        "taxRate",
+        "taxAmount",
+        "payments",
+        "token",
+        "tokenDate",
+        "tokenNumber",
         "refundProcessed",
         "paymentType",
         "paymentAmount",
@@ -424,14 +448,29 @@ export async function PATCH(request, { params }) {
       applyMembership: body.applyMembership === true,
     });
 
+    const pricing = computeOrderPricing({
+      subtotal,
+      deliveryFee,
+      membershipDiscount: membership.membershipDiscount,
+      manualDiscount:
+        body.manualDiscount !== undefined
+          ? body.manualDiscount
+          : beforeSnapshot.manualDiscount,
+      taxRate:
+        body.taxRate !== undefined ? body.taxRate : beforeSnapshot.taxRate,
+    });
+
     return json({
       ok: true,
       preview: {
-        subtotal,
-        deliveryFee,
-        total: Math.max(0, subtotal + deliveryFee - membership.membershipDiscount),
+        subtotal: pricing.subtotal,
+        deliveryFee: pricing.deliveryFee,
+        total: pricing.total,
+        manualDiscount: pricing.manualDiscount,
+        taxRate: pricing.taxRate,
+        taxAmount: pricing.taxAmount,
         membershipApplied: membership.membershipApplied,
-        membershipDiscount: membership.membershipDiscount,
+        membershipDiscount: pricing.membershipDiscount,
         membershipItems: membership.membershipItems,
         membershipEligibleAmount: membership.membershipEligibleAmount,
         recomputed: membership.recomputed,
@@ -675,7 +714,41 @@ export async function PATCH(request, { params }) {
    */
   let recomputedTotal = null;
 
-  if (itemsProvided || consentProvided || membershipDrawRequested) {
+  const pricingProvided =
+    body.manualDiscount !== undefined || body.taxRate !== undefined;
+
+  const modeProvided = body.mode !== undefined;
+
+  const nextMode = modeProvided
+    ? String(body.mode || "pickup").trim()
+    : beforeSnapshot.mode;
+
+  let nextDeliveryFee = Number(beforeSnapshot.deliveryFee || 0);
+
+  if (modeProvided) {
+    const { rows: tenantRows } = await db.query(
+      `
+        SELECT template, "deliveryFee"
+        FROM tenants
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [user.tenantId],
+    );
+
+    nextDeliveryFee =
+      nextMode === "delivery" && supportsDelivery(tenantRows[0]?.template)
+        ? Number(tenantRows[0]?.deliveryFee || 0)
+        : 0;
+  }
+
+  if (
+    itemsProvided ||
+    consentProvided ||
+    membershipDrawRequested ||
+    pricingProvided ||
+    modeProvided
+  ) {
     /*
      * Normalized: when the request carries no item list, the bill is
      * re-derived from what is STORED, and a booking written before the
@@ -691,8 +764,7 @@ export async function PATCH(request, { params }) {
 
     const subtotal = itemsSubtotal(normalizedItems);
 
-    // Keep the current delivery fee so the total stays consistent.
-    const deliveryFee = Number(beforeSnapshot.deliveryFee || 0);
+    const deliveryFee = nextDeliveryFee;
 
     const itemsChanged =
       itemsProvided &&
@@ -746,7 +818,19 @@ export async function PATCH(request, { params }) {
 
     const membershipDiscount = membership.membershipDiscount;
 
-    const total = Math.max(0, subtotal + deliveryFee - membershipDiscount);
+    const pricing = computeOrderPricing({
+      subtotal,
+      deliveryFee,
+      membershipDiscount,
+      manualDiscount:
+        body.manualDiscount !== undefined
+          ? body.manualDiscount
+          : beforeSnapshot.manualDiscount,
+      taxRate:
+        body.taxRate !== undefined ? body.taxRate : beforeSnapshot.taxRate,
+    });
+
+    const total = pricing.total;
 
     recomputedTotal = total;
 
@@ -755,8 +839,25 @@ export async function PATCH(request, { params }) {
       values.push(JSON.stringify(normalizedItems));
     }
 
+    if (modeProvided) {
+      setParts.push(`"mode"=$${index++}`);
+      values.push(nextMode);
+
+      setParts.push(`"deliveryFee"=$${index++}`);
+      values.push(nextDeliveryFee);
+    }
+
     setParts.push(`"subtotal"=$${index++}`);
-    values.push(subtotal);
+    values.push(pricing.subtotal);
+
+    setParts.push(`"manualDiscount"=$${index++}`);
+    values.push(pricing.manualDiscount);
+
+    setParts.push(`"taxRate"=$${index++}`);
+    values.push(pricing.taxRate);
+
+    setParts.push(`"taxAmount"=$${index++}`);
+    values.push(pricing.taxAmount);
 
     setParts.push(`"total"=$${index++}`);
     values.push(total);
@@ -1111,6 +1212,48 @@ export async function PATCH(request, { params }) {
 
   const paymentChanged_fields = [];
 
+  if (body.payments !== undefined) {
+    const parsedPayments = normalizeOrderPayments(body.payments);
+
+    if (!parsedPayments.ok) {
+      return err(parsedPayments.error, 400);
+    }
+
+    const payments = parsedPayments.payments;
+    const allocated = paymentsTotal(payments);
+    const targetTotal = Number(
+      recomputedTotal === null ? beforeSnapshot.total || 0 : recomputedTotal,
+    );
+
+    if (payments.length && Math.abs(allocated - targetTotal) > 0.01) {
+      return err("Payment rows must add up to the order total", 400);
+    }
+
+    if (
+      payments.some((payment) => payment.method === "membership") &&
+      !(beforeSnapshot.membershipId || membership?.membershipId)
+    ) {
+      return err("This customer has no membership to charge", 400);
+    }
+
+    setParts.push(`"payments"=$${index++}::jsonb`);
+    values.push(JSON.stringify(payments));
+
+    paymentChanged_fields.push("split");
+
+    if (body.paymentAmount === undefined) {
+      setParts.push(`"paymentAmount"=$${index++}`);
+      values.push(externalPaymentsTotal(payments));
+    }
+
+    if (body.paymentStatus === undefined) {
+      const nextStatus = payments.length ? "paid" : "unpaid";
+
+      setParts.push(`"paymentStatus"=$${index++}`);
+      values.push(nextStatus);
+    }
+  }
+
   if (body.paymentType !== undefined) {
     const nextType = String(body.paymentType || "").trim();
 
@@ -1211,11 +1354,13 @@ export async function PATCH(request, { params }) {
         paymentAmount: body.paymentAmount,
         paymentStatus: body.paymentStatus,
         paymentSource: body.paymentSource,
+        payments: body.payments,
         before: {
           paymentType: beforeSnapshot.paymentType || "",
           paymentAmount: Number(beforeSnapshot.paymentAmount || 0),
           paymentStatus: beforeSnapshot.paymentStatus || "unpaid",
           paymentSource: normalizePaymentSource(beforeSnapshot.paymentSource),
+          payments: beforeSnapshot.payments || [],
         },
       },
     });

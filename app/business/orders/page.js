@@ -12,7 +12,9 @@ import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useOutletStore } from "@/lib/outlet-context";
+import { canAccess } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/utils";
+import PosWorkspace from "@/components/pos/layout/pos-workspace";
 import { isServiceTemplate } from "@/lib/product-types";
 import {
   ORDER_STATUS_OPTIONS,
@@ -65,6 +67,7 @@ import {
   Crown,
   History,
   Loader2,
+  MonitorSmartphone,
   Receipt,
   RefreshCw,
   Search,
@@ -937,6 +940,16 @@ function CustomerPickerDialog({
 }
 
 export default function BusinessOrders() {
+  const searchParams = useSearchParams();
+
+  if (searchParams.get("view") === "pos") {
+    return <PosWorkspace />;
+  }
+
+  return <OrdersWorkspace />;
+}
+
+function OrdersWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -1725,6 +1738,29 @@ export default function BusinessOrders() {
 
   // Only owners / managers / super admins can assign staff.
   const canAssignStaff = ["owner", "manager", "super_admin"].includes(me?.role);
+
+  const canCreateOrders =
+    ["owner", "manager", "super_admin"].includes(me?.role) ||
+    canAccess(me?.permissions, "orders", "create");
+
+  const canEditOrders =
+    ["owner", "manager", "super_admin"].includes(me?.role) ||
+    canAccess(me?.permissions, "orders", "edit");
+
+  const canReadOrders =
+    ["owner", "manager", "super_admin"].includes(me?.role) ||
+    canAccess(me?.permissions, "orders", "read");
+
+  const canReadProducts =
+    ["owner", "manager", "super_admin"].includes(me?.role) ||
+    canAccess(me?.permissions, "products", "read");
+
+  const canUsePos =
+    canReadOrders && canCreateOrders && canEditOrders && canReadProducts;
+
+  const posParams = new URLSearchParams(searchParams.toString());
+  posParams.set("view", "pos");
+  const posHref = `/business/orders?${posParams.toString()}`;
 
   /* --------------------------------------------------------
      SETTLED RECORDS ARE READ-ONLY
@@ -7064,6 +7100,20 @@ export default function BusinessOrders() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          {access.hasOrders && canUsePos && (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+            >
+              <Link href={posHref}>
+                <MonitorSmartphone className="h-3.5 w-3.5" />
+                POS
+              </Link>
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="outline"

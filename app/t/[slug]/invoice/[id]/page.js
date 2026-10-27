@@ -567,6 +567,18 @@ export default function CustomerInvoicePage() {
               <span>{inr(invoice.membershipDiscount)}</span>
             </div>
           )}
+          {Number(invoice.manualDiscount) > 0 && (
+            <div className="flex justify-between pl-2 text-[9px] text-neutral-600">
+              <span>Manual discount:</span>
+              <span>{inr(invoice.manualDiscount)}</span>
+            </div>
+          )}
+          {Number(invoice.taxAmount) > 0 && (
+            <div className="flex justify-between text-neutral-700">
+              <span>GST ({Number(invoice.taxRate || 0)}%):</span>
+              <span>{inr(invoice.taxAmount)}</span>
+            </div>
+          )}
         </section>
 
         <section className="mt-2.5 flex items-center justify-between border-y-2 border-neutral-950 bg-neutral-50 px-2 py-2.5">
@@ -608,6 +620,32 @@ export default function CustomerInvoicePage() {
                 {settlement.paymentStatus}
               </span>
             </div>
+          )}
+          {(invoice.payments || []).map((payment, index) => (
+            <div
+              key={`${payment.method}-${index}`}
+              className="flex justify-between gap-2 text-neutral-700"
+            >
+              <span>{String(payment.method || "payment").toUpperCase()}:</span>
+              <span className="font-bold text-neutral-950">
+                {inr(payment.amount)}
+              </span>
+            </div>
+          ))}
+          {(invoice.payments || []).map((payment, index) =>
+            Number(payment.tendered || 0) > 0 ? (
+              <div
+                key={`tender-${index}`}
+                className="flex justify-between gap-2 pl-2 text-[9px] text-neutral-600"
+              >
+                <span>
+                  Tendered / change ({String(payment.method || "cash")}):
+                </span>
+                <span>
+                  {inr(payment.tendered)} / {inr(payment.change)}
+                </span>
+              </div>
+            ) : null,
           )}
           {walletDeducted > 0 && (
             settlement?.wallet?.previousBalance !== null &&

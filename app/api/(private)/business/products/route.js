@@ -5,6 +5,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import { hasPermission } from "@/lib/permissions";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { getImageLimit, getProductLimit } from "@/lib/plan-limits";
 import { normalizeBadges } from "@/lib/badges";
@@ -18,7 +19,6 @@ export async function GET(request) {
   const { user, error } = await requirePermission(request, "products", "read");
 
   if (error) return error;
-
   try {
     await ensureSchema();
     const db = getDb();
@@ -26,9 +26,14 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
 
     const outletFilter = searchParams.get("outletId") || null;
-    const hasProductBarcode = (
-      await getTenantEnabledModules(user.tenantId)
-    ).includes("productBarcode");
+
+    const enabledModules = await getTenantEnabledModules(user.tenantId);
+    const hasProductBarcode =
+      enabledModules.includes("productBarcode") ||
+      hasPermission(user, "products", "edit") ||
+      ["owner", "manager", "super_admin"].includes(
+        String(user.role || "").toLowerCase(),
+      );
 
     const [productResult, categoryResult] = await Promise.all([
       db.query(

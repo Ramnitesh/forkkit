@@ -22,6 +22,12 @@ import { getMembershipAllowance } from "@/lib/membership";
 import { getRecordAccess } from "@/lib/record-access";
 import { PAYMENT_SOURCES, normalizePaymentSource } from "@/lib/payment-source";
 import { bindFulfillmentInstant } from "@/lib/order-window";
+import { computeOrderPricing } from "@/lib/order-pricing";
+import {
+  normalizeOrderPayments,
+  paymentsTotal,
+} from "@/lib/order-payments";
+import { nextOrderToken } from "@/lib/order-token";
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -69,6 +75,13 @@ const ORDER_PROJECTION = `
     "membershipApplied",
     "membershipItems",
     "membershipEligibleAmount",
+    "manualDiscount",
+    "taxRate",
+    "taxAmount",
+    "payments",
+    "token",
+    "tokenDate",
+    "tokenNumber",
     "walletApplied",
     "membershipWalletPaid",
     "paymentSource",
@@ -209,6 +222,13 @@ export async function GET(request) {
           "membershipApplied",
           "membershipItems",
           "membershipEligibleAmount",
+          "manualDiscount",
+          "taxRate",
+          "taxAmount",
+          "payments",
+          "token",
+          "tokenDate",
+          "tokenNumber",
           "walletApplied",
           "membershipWalletPaid",
           "pointsRedeemed",
@@ -564,6 +584,39 @@ export async function POST(request) {
       }
     }
 
+    const pricing = computeOrderPricing({
+      subtotal,
+      deliveryFee,
+      membershipDiscount,
+      manualDiscount: body.manualDiscount,
+      taxRate: body.taxRate,
+    });
+
+    total = pricing.total;
+
+    const parsedPayments = normalizeOrderPayments(body.payments);
+
+    if (!parsedPayments.ok) {
+      return err(parsedPayments.error, 400);
+    }
+
+    const payments = parsedPayments.payments;
+
+    if (payments.length) {
+      const allocated = paymentsTotal(payments);
+
+      if (Math.abs(allocated - total) > 0.01) {
+        return err("Payment rows must add up to the order total", 400);
+      }
+
+      if (
+        payments.some((payment) => payment.method === "membership") &&
+        !membershipRunId
+      ) {
+        return err("This customer has no membership to charge", 400);
+      }
+    }
+
     const scheduledAt =
       body.scheduledAt === null || String(body.scheduledAt || "").trim() === ""
         ? null
@@ -577,6 +630,14 @@ export async function POST(request) {
 
     if (!ALLOWED_STATUSES.includes(status)) {
       return err("Invalid status", 400);
+    }
+
+    if (body.paymentSource !== undefined) {
+      const source = String(body.paymentSource || "").trim().toLowerCase();
+
+      if (!PAYMENT_SOURCES.includes(source)) {
+        return err("Invalid payment source", 400);
+      }
     }
 
     /* -------------------------------------------------------
@@ -621,6 +682,24 @@ export async function POST(request) {
     }
 
     /* -------------------------------------------------------
+       POS TOKEN
+    ------------------------------------------------------- */
+
+    let tokenInfo = {
+      token: null,
+      tokenDate: null,
+      tokenNumber: null,
+    };
+
+    if (body.tokenize === true) {
+      tokenInfo = await nextOrderToken(
+        db,
+        user.tenantId,
+        body.businessDate,
+      );
+    }
+
+    /* -------------------------------------------------------
        INSERT
     ------------------------------------------------------- */
 
@@ -653,10 +732,17 @@ export async function POST(request) {
           "membershipApplied",
           "membershipItems",
           "membershipEligibleAmount",
+          "manualDiscount",
+          "taxRate",
+          "taxAmount",
+          "payments",
+          "token",
+          "tokenDate",
+          "tokenNumber",
           "paymentSource",
           "createdAt"
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)
       `,
       [
         orderId,
@@ -683,8 +769,13 @@ export async function POST(request) {
         membershipApplied,
         jsonValue(membershipItems),
         membershipEligibleAmount,
-        // Defaults to "membership" - the behaviour every record had
-        // before paymentSource existed.
+        pricing.manualDiscount,
+        pricing.taxRate,
+        pricing.taxAmount,
+        jsonValue(payments),
+        tokenInfo.token,
+        tokenInfo.tokenDate,
+        tokenInfo.tokenNumber,
         normalizePaymentSource(body.paymentSource),
         new Date().toISOString(),
       ],
@@ -719,14 +810,6 @@ export async function POST(request) {
 
     let walletResult = null;
     let walletError = null;
-
-    if (body.paymentSource !== undefined) {
-      const source = String(body.paymentSource || "").trim().toLowerCase();
-
-      if (!PAYMENT_SOURCES.includes(source)) {
-        return err("Invalid payment source", 400);
-      }
-    }
 
     if (body.walletDraw !== undefined) {
       /*

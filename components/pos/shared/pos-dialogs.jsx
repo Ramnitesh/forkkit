@@ -1,0 +1,1029 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Camera,
+  Check,
+  CircleAlert,
+  ExternalLink,
+  History,
+  Loader2,
+  Plus,
+  Printer,
+  ReceiptText,
+  ScanLine,
+  Search,
+  Split,
+  Trash2,
+  UserPlus,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  inr,
+  paymentLabel,
+} from "@/components/pos/shared/pos-utils";
+
+export function CustomerPickerDialog({
+  open,
+  onOpenChange,
+  customersEnabled,
+  onSelect,
+  searchCustomers,
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+
+  useEffect(() => {
+    if (!open) {
+      setQuery("");
+      setResults([]);
+      setName("");
+      setPhone("");
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !customersEnabled) return;
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      const list = await searchCustomers(query);
+      if (active) {
+        setResults(list);
+        setLoading(false);
+      }
+    }, query ? 250 : 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, query, customersEnabled, searchCustomers]);
+
+  const addManual = () => {
+    if (!name.trim() && !phone.trim()) {
+      toast.error("Enter a name or phone number");
+      return;
+    }
+
+    onSelect({
+      id: null,
+      name: name.trim(),
+      phone: phone.trim(),
+      points: 0,
+      walletBalance: 0,
+    });
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Add customer</DialogTitle>
+          <DialogDescription>
+            Search the directory or enter a new name and phone. A customer
+            record is created automatically when the bill is saved.
+          </DialogDescription>
+        </DialogHeader>
+
+        {customersEnabled ? (
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search name, phone or email"
+                className="h-10 pl-9"
+              />
+            </div>
+
+            <div className="max-h-[280px] space-y-1 overflow-y-auto">
+              {loading ? (
+                <div className="flex justify-center py-8 text-slate-400">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                </div>
+              ) : results.length ? (
+                results.map((customer) => (
+                  <button
+                    key={customer.id}
+                    type="button"
+                    onClick={() => {
+                      onSelect(customer);
+                      onOpenChange(false);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl border border-transparent px-2 py-2 text-left transition hover:border-orange-100 hover:bg-orange-50/60"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">
+                      {(customer.name || customer.phone || "C")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-semibold text-slate-800">
+                        {customer.name || "Unnamed customer"}
+                      </span>
+                      <span className="block truncate text-[10px] text-slate-500">
+                        {customer.phone || "No phone"}
+                        {customer.membershipName
+                          ? ` · ${customer.membershipName}`
+                          : ""}
+                      </span>
+                    </span>
+                    <span className="text-right text-[10px] text-slate-500">
+                      <span className="block font-semibold text-slate-700">
+                        {inr(customer.walletBalance)}
+                      </span>
+                      <span>{Number(customer.points || 0)} pts</span>
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <p className="py-5 text-center text-xs text-slate-400">
+                  {query ? "No matching customers" : "No customers yet"}
+                </p>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+            Customer directory is not enabled. You can still add a name and
+            phone to this bill.
+          </p>
+        )}
+
+        <div className="border-t border-slate-100 pt-3">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            New customer
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Name"
+              className="h-9"
+            />
+            <Input
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="Phone"
+              className="h-9"
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button type="button" onClick={addManual}>
+            <UserPlus className="mr-1.5 h-4 w-4" />
+            Use customer
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function CustomItemDialog({ open, onOpenChange, onAdd }) {
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [qty, setQty] = useState("1");
+  const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    if (!open) {
+      setName("");
+      setPrice("");
+      setQty("1");
+      setNotes("");
+    }
+  }, [open]);
+
+  const submit = () => {
+    const amount = Number(price);
+
+    if (!name.trim() || !Number.isFinite(amount) || amount < 0) {
+      toast.error("Enter an item name and a valid price");
+      return;
+    }
+
+    onAdd({
+      productId: `custom-${Date.now()}`,
+      name: name.trim(),
+      unitPrice: amount,
+      qty: Math.max(1, Math.floor(Number(qty) || 1)),
+      notes: notes.trim(),
+    });
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Custom item</DialogTitle>
+          <DialogDescription>
+            Add something that is not in the catalog.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-2">
+          <Input
+            autoFocus
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Item name"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={price}
+              onChange={(event) => setPrice(event.target.value)}
+              placeholder="Price"
+            />
+            <Input
+              type="number"
+              min="1"
+              step="1"
+              value={qty}
+              onChange={(event) => setQty(event.target.value)}
+              placeholder="Qty"
+            />
+          </div>
+          <Input
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="Note (optional)"
+          />
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button type="button" onClick={submit}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            Add item
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function DiscountDialog({
+  open,
+  onOpenChange,
+  maximum = 0,
+  current = 0,
+  onApply,
+}) {
+  const [mode, setMode] = useState("percent");
+  const [value, setValue] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setMode("percent");
+      setValue("");
+    }
+  }, [open]);
+
+  const amount = useMemo(() => {
+    const number = Number(value);
+
+    if (!Number.isFinite(number) || number <= 0) return 0;
+
+    return mode === "percent"
+      ? Math.min(maximum, Math.round(((maximum * number) / 100) * 100) / 100)
+      : Math.min(maximum, Math.round(number * 100) / 100);
+  }, [mode, value, maximum]);
+
+  const apply = () => {
+    onApply(amount);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Order discount</DialogTitle>
+          <DialogDescription>
+            Applies after membership discount. Maximum{" "}
+            {inr(maximum)} on this bill.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex rounded-xl border border-slate-200 p-1">
+          <button
+            type="button"
+            onClick={() => setMode("percent")}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+              mode === "percent"
+                ? "bg-slate-900 text-white"
+                : "text-slate-500"
+            }`}
+          >
+            Percentage
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("flat")}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+              mode === "flat"
+                ? "bg-slate-900 text-white"
+                : "text-slate-500"
+            }`}
+          >
+            Flat amount
+          </button>
+        </div>
+
+        <Input
+          autoFocus
+          type="number"
+          min="0"
+          step="0.01"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder={mode === "percent" ? "Discount %" : "Discount amount"}
+        />
+
+        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
+          <span className="text-slate-500">Discount</span>
+          <span className="font-bold text-emerald-600">-{inr(amount)}</span>
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              onApply(0);
+              onOpenChange(false);
+            }}
+          >
+            Remove
+          </Button>
+          <Button type="button" onClick={apply}>
+            Apply discount
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function BarcodeDialog({
+  open,
+  onOpenChange,
+  products,
+  barcodeEnabled,
+  onScan,
+}) {
+  const [value, setValue] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const scannerRef = useRef(null);
+  const regionId = "pos-barcode-camera";
+
+  useEffect(() => {
+    if (!open) {
+      setValue("");
+      setScanning(false);
+      scannerRef.current = null;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !scanning) return;
+
+    let cancelled = false;
+
+    const start = async () => {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode");
+
+        if (cancelled) return;
+
+        const scanner = new Html5Qrcode(regionId);
+        scannerRef.current = scanner;
+
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 140 } },
+        async (decoded) => {
+          try {
+            await scanner.stop();
+          } catch {
+            /* ignore */
+          }
+          try {
+            scanner.clear();
+          } catch {
+            /* ignore */
+          }
+          setScanning(false);
+          const code = String(decoded || "").trim();
+
+          if (!code) {
+            toast.error("Could not read barcode");
+            return;
+          }
+
+            const match = products.find((product) => {
+              const normalizedCode = code.trim().replace(/\s+/g, "").toLowerCase();
+
+              return [product?.barcode, product?.id, product?.sku]
+                .filter(Boolean)
+                .some((field) => {
+                  const normalizedField = String(field)
+                    .trim()
+                    .replace(/\s+/g, "")
+                    .toLowerCase();
+
+                  if (!normalizedField || !normalizedCode) return false;
+                  if (normalizedField === normalizedCode) return true;
+
+                  if (normalizedField.length >= 3 && normalizedCode.length >= 3) {
+                    return (
+                      normalizedField.includes(normalizedCode) ||
+                      normalizedCode.includes(normalizedField)
+                    );
+                  }
+
+                  return false;
+                });
+            });
+
+          if (!match) {
+            toast.error("No product matches that barcode");
+            setValue(code);
+            return;
+          }
+
+          setValue(code);
+          onScan(code);
+          onOpenChange(false);
+        },
+        () => {},
+      );
+      } catch (error) {
+        console.error("Barcode camera error:", error);
+        toast.error(
+          error?.message?.includes("Permission")
+            ? "Camera permission denied"
+            : "Could not start the camera",
+        );
+        setScanning(false);
+      }
+    };
+
+    start();
+
+      return () => {
+        cancelled = true;
+        const scanner = scannerRef.current;
+        scannerRef.current = null;
+
+        if (scanner) {
+          try {
+            if (typeof scanner.stop === "function") {
+              scanner.stop().catch(() => {});
+            }
+          } catch {
+            /* ignore */
+          }
+          try {
+            if (typeof scanner.clear === "function") {
+              scanner.clear();
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+      };
+  }, [open, scanning, onScan, onOpenChange]);
+
+  const submit = () => {
+    const code = value.trim();
+
+    if (!code) return;
+
+    const match = products.find(
+      (product) =>
+        [product?.barcode, product?.id, product?.sku]
+          .filter(Boolean)
+          .some(
+            (field) =>
+              String(field).trim().toLowerCase() === code.toLowerCase(),
+          ),
+    );
+
+    if (!match) {
+      toast.error("No product matches that barcode");
+      return;
+    }
+
+    onScan(code);
+    setValue("");
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Scan or enter barcode</DialogTitle>
+          <DialogDescription>
+            {barcodeEnabled
+              ? "Use a USB scanner, the camera, or type the code."
+              : "Product barcode feature is off. Type a product id to add it."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="relative overflow-hidden rounded-xl bg-slate-950">
+          <div
+            id={regionId}
+            className={`min-h-[190px] w-full ${scanning ? "" : "hidden"}`}
+          />
+          {!scanning && (
+            <div className="flex min-h-[190px] flex-col items-center justify-center text-center text-white/70">
+              <Camera className="h-8 w-8" />
+              <p className="mt-2 text-[11px]">Camera is off</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="mt-2 h-7 text-[10px]"
+                onClick={() => setScanning(true)}
+              >
+                Start camera
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-2">
+          <Input
+            autoFocus
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") submit();
+            }}
+            placeholder="Barcode or product id"
+          />
+          <Button type="button" onClick={submit}>
+            <ScanLine className="mr-1.5 h-4 w-4" />
+            Add
+          </Button>
+        </div>
+
+        {scanning && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setScanning(false)}
+          >
+            Stop camera
+          </Button>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function SplitPaymentDialog({
+  open,
+  onOpenChange,
+  total,
+  initial = [],
+  onSave,
+}) {
+  const [rows, setRows] = useState([]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    if (initial.length) {
+      setRows(initial.map((row) => ({ ...row, amount: String(row.amount) })));
+    } else {
+      setRows([
+        {
+          method: "cash",
+          amount: String(total),
+        },
+      ]);
+    }
+  }, [open, initial, total]);
+
+  const allocated = rows.reduce(
+    (sum, row) => sum + (Number(row.amount) || 0),
+    0,
+  );
+  const remaining = Math.round((total - allocated) * 100) / 100;
+
+  const updateRow = (index, patch) => {
+    setRows((current) =>
+      current.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, ...patch } : row,
+      ),
+    );
+  };
+
+  const save = () => {
+    const cleaned = rows
+      .map((row) => ({
+        method: row.method,
+        amount: Math.round((Number(row.amount) || 0) * 100) / 100,
+      }))
+      .filter((row) => row.amount > 0);
+
+    if (!cleaned.length) {
+      toast.error("Add at least one payment");
+      return;
+    }
+
+    if (Math.abs(remaining) > 0.01) {
+      toast.error(
+        remaining > 0
+          ? `Allocate another ${inr(remaining)}`
+          : `Remove ${inr(Math.abs(remaining))}`,
+      );
+      return;
+    }
+
+    onSave(cleaned);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Split payment</DialogTitle>
+          <DialogDescription>
+            Split {inr(total)} across multiple methods.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-2">
+          {rows.map((row, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <select
+                value={row.method}
+                onChange={(event) =>
+                  updateRow(index, { method: event.target.value })
+                }
+                className="h-9 w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+              >
+                {["cash", "upi", "card"].map((method) => (
+                  <option key={method} value={method}>
+                    {paymentLabel(method)}
+                  </option>
+                ))}
+              </select>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={row.amount}
+                onChange={(event) =>
+                  updateRow(index, { amount: event.target.value })
+                }
+                className="h-9 flex-1"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-slate-400"
+                onClick={() =>
+                  setRows((current) =>
+                    current.filter((_, rowIndex) => rowIndex !== index),
+                  )
+                }
+                aria-label="Remove payment row"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            setRows((current) => [
+              ...current,
+              { method: "upi", amount: String(Math.max(0, remaining)) },
+            ])
+          }
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-2 text-[11px] font-semibold text-slate-500 hover:border-orange-200 hover:text-orange-600"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add payment
+        </button>
+
+        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
+          <span className="text-slate-500">
+            {remaining >= 0 ? "Remaining" : "Over"}
+          </span>
+          <span
+            className={
+              Math.abs(remaining) < 0.01
+                ? "font-bold text-emerald-600"
+                : "font-bold text-orange-600"
+            }
+          >
+            {inr(Math.abs(remaining))}
+          </span>
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button type="button" onClick={save}>
+            <Split className="mr-1.5 h-4 w-4" />
+            Use split
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function HeldOrdersDialog({
+  open,
+  onOpenChange,
+  orders,
+  onRecall,
+  onDiscard,
+}) {
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const value = query.trim().toLowerCase();
+
+    if (!value) return orders;
+
+    return orders.filter((order) => {
+      const customer = order.customer || {};
+      return (
+        String(order.token || "").toLowerCase().includes(value) ||
+        String(customer.name || "").toLowerCase().includes(value) ||
+        String(customer.phone || "").includes(value)
+      );
+    });
+  }, [orders, query]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Held orders</DialogTitle>
+          <DialogDescription>
+            Recall a parked bill or discard it. Pending orders from the list
+            also appear here.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search token, name or phone"
+            className="h-9 pl-9"
+          />
+        </div>
+
+        <div className="max-h-[380px] space-y-1.5 overflow-y-auto">
+          {filtered.length === 0 ? (
+            <div className="flex flex-col items-center py-10 text-center">
+              <History className="h-8 w-8 text-slate-300" />
+              <p className="mt-2 text-xs font-semibold text-slate-600">
+                No held orders
+              </p>
+            </div>
+          ) : (
+            filtered.map((order) => {
+              const customer = order.customer || {};
+              const items = Array.isArray(order.items) ? order.items : [];
+
+              return (
+                <div
+                  key={order.id}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-2"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[10px] font-bold text-orange-700">
+                    {order.token || "—"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-semibold text-slate-800">
+                      {customer.name || "Walk-in"}
+                      <span className="ml-1 font-normal text-slate-400">
+                        · {items.length} items
+                      </span>
+                    </p>
+                    <p className="truncate text-[10px] text-slate-500">
+                      {new Date(order.createdAt).toLocaleString("en-IN", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-slate-900">
+                    {inr(order.total)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-[10px]"
+                    onClick={() => {
+                      if (onRecall(order) !== false) onOpenChange(false);
+                    }}
+                  >
+                    Recall
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7 text-slate-300 hover:text-rose-500"
+                    onClick={() => onDiscard(order)}
+                    aria-label="Discard held order"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function PaymentSuccessDialog({
+  open,
+  onOpenChange,
+  order,
+  onNewOrder,
+  onPrint,
+  printing,
+}) {
+  const invoiceUrl =
+    order?.tenantSlug && order?.invoiceId
+      ? `/t/${order.tenantSlug}/invoice/${order.invoiceId}`
+      : order?.invoiceId
+        ? `/api/tenant/invoice/${order.invoiceId}`
+        : null;
+
+  const openInvoice = () => {
+    if (!order?.invoiceId) return;
+
+    if (invoiceUrl && order?.tenantSlug) {
+      window.open(`${invoiceUrl}?print=1`, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    if (order?.invoiceId) {
+      window.open(`/t/invoice/${order.invoiceId}?print=1`, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm text-center">
+        <DialogHeader>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <Check className="h-6 w-6" />
+          </div>
+          <DialogTitle className="mt-2 text-center">Payment received</DialogTitle>
+          <DialogDescription className="text-center">
+            Token {order?.token || "—"} • {inr(order?.total)}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="rounded-xl bg-slate-50 px-3 py-2 text-left text-[11px] text-slate-600">
+          <div className="flex justify-between">
+            <span>Order</span>
+            <span className="font-semibold text-slate-800">
+              {String(order?.id || "").slice(0, 8)}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span>Customer</span>
+            <span className="font-semibold text-slate-800">
+              {order?.customer?.name || "Walk-in"}
+            </span>
+          </div>
+          {order?.invoiceNumber && (
+            <div className="flex justify-between">
+              <span>Invoice</span>
+              <span className="font-semibold text-slate-800">
+                {order.invoiceNumber}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
+          <Button type="button" variant="outline" onClick={onPrint} disabled={printing}>
+            {printing ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Printer className="mr-1.5 h-4 w-4" />
+            )}
+            Print bill
+          </Button>
+          <Button type="button" onClick={onNewOrder}>
+            New order
+          </Button>
+        </DialogFooter>
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9"
+            onClick={openInvoice}
+            disabled={!order?.invoiceId}
+          >
+            <ReceiptText className="mr-1.5 h-4 w-4" />
+            View Invoice
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-9"
+            onClick={openInvoice}
+            disabled={!order?.invoiceId}
+          >
+            <ExternalLink className="mr-1.5 h-4 w-4" />
+            Open in new tab
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function PosErrorDialog({ open, onOpenChange, message }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+          <CircleAlert className="h-6 w-6" />
+        </div>
+        <DialogTitle className="text-center">Could not complete</DialogTitle>
+        <DialogDescription className="text-center">{message}</DialogDescription>
+        <Button type="button" onClick={() => onOpenChange(false)}>
+          Close
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
