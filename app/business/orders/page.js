@@ -918,15 +918,19 @@ function CustomerPickerDialog({
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <ProfileCircle name={customer.name} phone={customer.phone} className="h-8 w-8 text-[11px]" />
+                  <ProfileCircle
+                    name={customer.name}
+                    phone={customer.phone}
+                    className="h-8 w-8 text-[11px]"
+                  />
                   <div className="min-w-0">
-                  <div className="truncate font-medium">
-                    {customer.name || "Unnamed customer"}
-                  </div>
+                    <div className="truncate font-medium">
+                      {customer.name || "Unnamed customer"}
+                    </div>
 
-                  <div className="truncate text-xs text-muted-foreground">
-                    {customer.phone || "No phone"}
-                  </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {customer.phone || "No phone"}
+                    </div>
                   </div>
                 </div>
 
@@ -962,6 +966,7 @@ function OrdersWorkspace() {
   const searchParams = useSearchParams();
 
   const [orders, setOrders] = useState([]);
+  const [activeStage, setActiveStage] = useState("stage1"); // stage1, stage2, stage3, stage4, cancelled, orphan
   const [tenantTemplate, setTenantTemplate] = useState(null);
 
   /*
@@ -1035,9 +1040,7 @@ function OrdersWorkspace() {
    */
   const isAllTime = searchParams.get("range") === "all";
 
-  const dateFrom = isAllTime
-    ? null
-    : (searchParams.get("from") ?? null);
+  const dateFrom = isAllTime ? null : (searchParams.get("from") ?? null);
 
   const dateTo = isAllTime ? null : (searchParams.get("to") ?? null);
 
@@ -1071,7 +1074,9 @@ function OrdersWorkspace() {
 
   const hasActiveFilters =
     Boolean(dateFrom || dateTo) ||
-    (statusFilter && statusFilter !== "pending,confirmed,preparing,ready,in_transit,delivered") ||
+    (statusFilter &&
+      statusFilter !==
+        "pending,confirmed,preparing,ready,in_transit,delivered") ||
     Boolean(searchTerm);
 
   /**
@@ -2770,7 +2775,12 @@ function OrdersWorkspace() {
           throw new Error(data.error || "Unable to load records");
         }
 
-        setOrders(data.orders || []);
+        const sortedOrders = (data.orders || []).slice().sort((a, b) => {
+          const ta = new Date(a.createdAt || a.scheduledAt || 0).getTime();
+          const tb = new Date(b.createdAt || b.scheduledAt || 0).getTime();
+          return tb - ta;
+        });
+        setOrders(sortedOrders);
         setTotal(Number(data.total || 0));
         setTotalPages(Math.max(Number(data.totalPages) || 1, 1));
         setTenantTemplate(data.tenant?.template || null);
@@ -2844,6 +2854,60 @@ function OrdersWorkspace() {
    * Records without a known mode fall back to scheduledAt presence.
    */
   const getRecordType = (order) => getRecordKind(order);
+
+  // ============================================================
+  // STAGE MAPPING
+  // ============================================================
+
+  const getOrderStage = (status) => {
+    const s = String(status || "").toLowerCase();
+    if (s === "cancelled") return "cancelled";
+    if (s === "completed") return "stage4";
+    if (s === "ready" || s === "in_transit" || s === "delivered")
+      return "stage3";
+    if (s === "confirmed" || s === "preparing") return "stage2";
+    if (s === "pending") return "stage1";
+    // Handle any other/unknown statuses - put them in appropriate stage or orphan
+    if (["on_hold", "hold", "paused", "awaiting", "review"].includes(s))
+      return "stage1";
+    if (["processing", "in_progress", "assigned"].includes(s)) return "stage2";
+    if (["out_for_delivery", "dispatched"].includes(s)) return "stage3";
+    return "orphan";
+  };
+
+  const stageCounts = useMemo(() => {
+    const counts = {
+      stage1: 0,
+      stage2: 0,
+      stage3: 0,
+      stage4: 0,
+      cancelled: 0,
+      orphan: 0,
+    };
+    for (const o of orders) {
+      const st = getOrderStage(o.status);
+      if (counts[st] !== undefined) counts[st]++;
+    }
+    return counts;
+  }, [orders]);
+
+  const getStageActionHint = (status) => {
+    const s = String(status || "").toLowerCase();
+    if (s === "pending") return "Action needed: Confirm";
+    if (s === "confirmed") return "Ready to prepare";
+    if (s === "preparing") return "In progress";
+    if (s === "ready") return "Ready for pickup/service";
+    if (s === "in_transit") return "Out for delivery";
+    if (s === "delivered") return "Awaiting completion";
+    if (s === "completed") return "Delivered & checked out";
+    if (s === "cancelled") return "Void or refunded";
+    if (["on_hold", "hold"].includes(s)) return "On hold";
+    if (["processing", "in_progress"].includes(s)) return "In progress";
+    if (["out_for_delivery", "dispatched"].includes(s))
+      return "Out for delivery";
+    if (["awaiting", "review"].includes(s)) return "Needs review";
+    return "Other status";
+  };
 
   // ============================================================
   // COUNTS
@@ -3244,7 +3308,13 @@ function OrdersWorkspace() {
 
   const draftTotal =
     draftSubtotal +
-    (showDeliveryFee ? Number(draftDeliveryFee !== undefined ? draftDeliveryFee : selectedOrder?.deliveryFee || 0) : 0);
+    (showDeliveryFee
+      ? Number(
+          draftDeliveryFee !== undefined
+            ? draftDeliveryFee
+            : selectedOrder?.deliveryFee || 0,
+        )
+      : 0);
 
   // Ignore a preview that belongs to a different record.
   const activePreview =
@@ -3511,9 +3581,7 @@ function OrdersWorkspace() {
    */
   const draftStatusKey = String(draftStatus || "").toLowerCase();
 
-  const draftPaymentStatusKey = String(
-    draftPaymentStatus || "",
-  ).toLowerCase();
+  const draftPaymentStatusKey = String(draftPaymentStatus || "").toLowerCase();
 
   const completionEligible = Boolean(
     billSettled &&
@@ -3906,9 +3974,7 @@ function OrdersWorkspace() {
     const LinkPendingNote = ({ pot }) => (
       <>
         Paying here saves the record first, linking{" "}
-        <span className="font-semibold text-foreground">
-          {linkPendingName}
-        </span>{" "}
+        <span className="font-semibold text-foreground">{linkPendingName}</span>{" "}
         before taking from {linkPendingTail[pot]}
       </>
     );
@@ -3964,7 +4030,10 @@ function OrdersWorkspace() {
      * record's STORED customerId, so an unsaved link must hold the button
      * rather than move the previously linked customer's money.
      */
-    const membershipWillPay = Math.min(Math.max(0, draftTotal - membershipDiscount - walletPaid), membershipSpendable);
+    const membershipWillPay = Math.min(
+      Math.max(0, draftTotal - membershipDiscount - walletPaid),
+      membershipSpendable,
+    );
 
     /*
      * The general wallet's take, computed as the server computes it.
@@ -4206,9 +4275,7 @@ function OrdersWorkspace() {
         paymentSource === "membership" &&
         methodPickUnsaved;
 
-      const externalDue = switchingFromMembership
-        ? undiscountedDue
-        : amountDue;
+      const externalDue = switchingFromMembership ? undiscountedDue : amountDue;
 
       if (externalDue <= 0) {
         toast.error("Nothing is left to pay on this record");
@@ -4907,7 +4974,7 @@ function OrdersWorkspace() {
                   {billSettled && !recordLocked && (
                     <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
                       {draftPaymentStatusKey === "paid"
-                        ? "Paid in full. Move the status as the order progresses, or press \"Mark completed\" when it is done - completion does not follow the payment on its own."
+                        ? 'Paid in full. Move the status as the order progresses, or press "Mark completed" when it is done - completion does not follow the payment on its own.'
                         : "Nothing left to pay on this bill. Record the payment if it was taken, then set the status - the two are independent."}
                     </p>
                   )}
@@ -4923,7 +4990,7 @@ function OrdersWorkspace() {
                           </>
                         ) : (
                           <>
-                            This bill is paid in full, so the record is fixed - 
+                            This bill is paid in full, so the record is fixed -
                             the items, the price, the schedule and the customer
                             are locked the moment the money is taken.
                           </>
@@ -4977,9 +5044,9 @@ function OrdersWorkspace() {
                     <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
                       Visible to the customer on their order page. Paste the
                       courier&apos;s tracking link so they can follow the
-                      delivery - it stays editable until the order is
-                      completed or cancelled, so it can be added once the
-                      parcel is on its way.
+                      delivery - it stays editable until the order is completed
+                      or cancelled, so it can be added once the parcel is on its
+                      way.
                     </p>
                   </div>
                 )}
@@ -5618,7 +5685,13 @@ function OrdersWorkspace() {
                 {showDeliveryFee && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">Delivery fee</span>
-                    <span className="tabular-nums">{inr(draftDeliveryFee !== undefined ? draftDeliveryFee : selectedOrder?.deliveryFee || 0)}</span>
+                    <span className="tabular-nums">
+                      {inr(
+                        draftDeliveryFee !== undefined
+                          ? draftDeliveryFee
+                          : selectedOrder?.deliveryFee || 0,
+                      )}
+                    </span>
                   </div>
                 )}
 
@@ -5885,21 +5958,21 @@ function OrdersWorkspace() {
                       )}
 
                       {/*
-                        * Blocked for a reason other than the pot missing.
-                        *
-                        * Separate from `reason` above because that one is gated
-                        * on `!method.available`, and an unsaved link hits the
-                        * opposite case: the row IS available, shows a real
-                        * balance, and is drawn with live-looking figures. Its
-                        * only tell was the missing button, which reads as a
-                        * broken control rather than a pending save.
-                        *
-                        * Suppressed once the pot is chosen, because the panel
-                        * underneath then says it with the button it belongs to -
-                        * two copies of one sentence stacked on each other is
-                        * noise, and the panel's is the one positioned to
-                        * explain what to press.
-                        */}
+                       * Blocked for a reason other than the pot missing.
+                       *
+                       * Separate from `reason` above because that one is gated
+                       * on `!method.available`, and an unsaved link hits the
+                       * opposite case: the row IS available, shows a real
+                       * balance, and is drawn with live-looking figures. Its
+                       * only tell was the missing button, which reads as a
+                       * broken control rather than a pending save.
+                       *
+                       * Suppressed once the pot is chosen, because the panel
+                       * underneath then says it with the button it belongs to -
+                       * two copies of one sentence stacked on each other is
+                       * noise, and the panel's is the one positioned to
+                       * explain what to press.
+                       */}
                       {!isChosen && method.linkPending && (
                         <p className="mt-1 pl-5 text-[10px] leading-snug text-muted-foreground">
                           <LinkPendingNote pot={method.value} />
@@ -5929,7 +6002,9 @@ function OrdersWorkspace() {
                             <Button
                               type="button"
                               size="sm"
-                              disabled={walletBusy || orderSaving || !method.canPay}
+                              disabled={
+                                walletBusy || orderSaving || !method.canPay
+                              }
                               onClick={async () => {
                                 /*
                                  * Save first, then ask.
@@ -6141,147 +6216,139 @@ function OrdersWorkspace() {
                               is nothing to confirm, and a live ₹0 button would
                               be the same dead end in a different shape.
                             */}
-                            {isChosen &&
-                              method.canPay &&
-                              !recordFixed && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  disabled={walletBusy || orderSaving}
-                                  onClick={async () => {
-                                    const switchingFromMembership =
-                                      method.value === "wallet" &&
-                                      paymentSource === "membership" &&
-                                      methodPickUnsaved;
+                            {isChosen && method.canPay && !recordFixed && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={walletBusy || orderSaving}
+                                onClick={async () => {
+                                  const switchingFromMembership =
+                                    method.value === "wallet" &&
+                                    paymentSource === "membership" &&
+                                    methodPickUnsaved;
 
-                                    const amount = switchingFromMembership
-                                      ? Math.min(
-                                          undiscountedDue,
-                                          Math.max(
-                                            0,
-                                            Number(walletBalance ?? 0),
-                                          ),
-                                        )
-                                      : method.willPay;
+                                  const amount = switchingFromMembership
+                                    ? Math.min(
+                                        undiscountedDue,
+                                        Math.max(0, Number(walletBalance ?? 0)),
+                                      )
+                                    : method.willPay;
 
-                                    if (
-                                      !Number.isFinite(amount) ||
-                                      amount <= 0
-                                    ) {
-                                      toast.error(
-                                        "Nothing is left to pay from this method",
-                                      );
-                                      return;
-                                    }
+                                  if (!Number.isFinite(amount) || amount <= 0) {
+                                    toast.error(
+                                      "Nothing is left to pay from this method",
+                                    );
+                                    return;
+                                  }
 
-                                    if (payNeedsSave) {
-                                      const saved = await saveOrderChanges();
-                                      if (!saved) return;
-                                    }
+                                  if (payNeedsSave) {
+                                    const saved = await saveOrderChanges();
+                                    if (!saved) return;
+                                  }
 
-                                    askWalletMove({
-                                      title:
-                                        amount >=
-                                        (switchingFromMembership
-                                          ? undiscountedDue
-                                          : selectedMethodPayable)
-                                          ? "Settle this record?"
-                                          : "Pay from wallet?",
-                                      message: (
-                                        <>
-                                          Take{" "}
-                                          <span className="font-semibold text-foreground">
-                                            {inr(amount)}
-                                          </span>{" "}
-                                          from the{" "}
-                                          {method.value === "membership"
-                                            ? "membership wallet"
-                                            : "customer wallet"}
-                                          .
-                                          {switchingFromMembership && (
-                                            <>
-                                              {" "}
-                                              The membership discount is removed
-                                              because you switched this record
-                                              to the customer wallet.
-                                            </>
-                                          )}
-                                          {/*
-                                            * Naming the customer whose balance is
-                                            * about to be debited. The save above
-                                            * has already linked them by the time
-                                            * this is read, so this is a statement
-                                            * of fact rather than a warning - but
-                                            * it is the last point at which the
-                                            * owner can see that the person they
-                                            * picked a moment ago is the person
-                                            * about to be charged.
-                                            */}
-                                          {linkPending && (
-                                            <>
-                                              {" "}
-                                              This record will be linked to{" "}
-                                              <span className="font-semibold text-foreground">
-                                                {linkPendingName}
-                                              </span>
-                                              .
-                                            </>
-                                          )}
-                                        </>
-                                      ),
-                                      confirmText:
-                                        amount >=
-                                        (switchingFromMembership
-                                          ? undiscountedDue
-                                          : selectedMethodPayable)
-                                          ? "Settle"
-                                          : "Pay",
-                                      type: "debit",
-                                      amount,
-                                      pot:
-                                        method.value === "membership"
-                                          ? "membership"
-                                          : "wallet",
-                                      paymentSource: method.value,
-                                      applyMembership:
-                                        method.value === "membership" &&
-                                        membershipDiscountOn,
-                                    });
-                                  }}
-                                  className="mt-1.5 h-8 w-full justify-between px-2 text-xs"
-                                >
-                                  <span className="flex items-center gap-1.5">
-                                    {walletBusy || orderSaving ? (
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : method.value === "membership" ? (
-                                      <Crown className="h-3.5 w-3.5" />
-                                    ) : (
-                                      <Wallet className="h-3.5 w-3.5" />
-                                    )}
-                                    {/*
-                                      * The label names the work the press is
-                                      * about to do, because it now does the
-                                      * save too. "Pay" over a button that also
-                                      * commits a customer link would be
-                                      * understating it - and the one case where
-                                      * that matters is the case where the owner
-                                      * just changed who they were taking from.
-                                      */}
-                                    {payNeedsSave
-                                      ? selectedMethodAmount >=
-                                        (switchingFromMembership
-                                          ? undiscountedDue
-                                          : selectedMethodPayable)
-                                        ? "Save & settle"
-                                        : "Save & pay"
-                                      : selectedMethodAmount >=
-                                          selectedMethodPayable
+                                  askWalletMove({
+                                    title:
+                                      amount >=
+                                      (switchingFromMembership
+                                        ? undiscountedDue
+                                        : selectedMethodPayable)
+                                        ? "Settle this record?"
+                                        : "Pay from wallet?",
+                                    message: (
+                                      <>
+                                        Take{" "}
+                                        <span className="font-semibold text-foreground">
+                                          {inr(amount)}
+                                        </span>{" "}
+                                        from the{" "}
+                                        {method.value === "membership"
+                                          ? "membership wallet"
+                                          : "customer wallet"}
+                                        .
+                                        {switchingFromMembership && (
+                                          <>
+                                            {" "}
+                                            The membership discount is removed
+                                            because you switched this record to
+                                            the customer wallet.
+                                          </>
+                                        )}
+                                        {/*
+                                         * Naming the customer whose balance is
+                                         * about to be debited. The save above
+                                         * has already linked them by the time
+                                         * this is read, so this is a statement
+                                         * of fact rather than a warning - but
+                                         * it is the last point at which the
+                                         * owner can see that the person they
+                                         * picked a moment ago is the person
+                                         * about to be charged.
+                                         */}
+                                        {linkPending && (
+                                          <>
+                                            {" "}
+                                            This record will be linked to{" "}
+                                            <span className="font-semibold text-foreground">
+                                              {linkPendingName}
+                                            </span>
+                                            .
+                                          </>
+                                        )}
+                                      </>
+                                    ),
+                                    confirmText:
+                                      amount >=
+                                      (switchingFromMembership
+                                        ? undiscountedDue
+                                        : selectedMethodPayable)
                                         ? "Settle"
-                                        : "Pay"}{" "}
-                                    {inr(selectedMethodAmount)}
-                                  </span>
-                                </Button>
-                              )}
+                                        : "Pay",
+                                    type: "debit",
+                                    amount,
+                                    pot:
+                                      method.value === "membership"
+                                        ? "membership"
+                                        : "wallet",
+                                    paymentSource: method.value,
+                                    applyMembership:
+                                      method.value === "membership" &&
+                                      membershipDiscountOn,
+                                  });
+                                }}
+                                className="mt-1.5 h-8 w-full justify-between px-2 text-xs"
+                              >
+                                <span className="flex items-center gap-1.5">
+                                  {walletBusy || orderSaving ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : method.value === "membership" ? (
+                                    <Crown className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Wallet className="h-3.5 w-3.5" />
+                                  )}
+                                  {/*
+                                   * The label names the work the press is
+                                   * about to do, because it now does the
+                                   * save too. "Pay" over a button that also
+                                   * commits a customer link would be
+                                   * understating it - and the one case where
+                                   * that matters is the case where the owner
+                                   * just changed who they were taking from.
+                                   */}
+                                  {payNeedsSave
+                                    ? selectedMethodAmount >=
+                                      (switchingFromMembership
+                                        ? undiscountedDue
+                                        : selectedMethodPayable)
+                                      ? "Save & settle"
+                                      : "Save & pay"
+                                    : selectedMethodAmount >=
+                                        selectedMethodPayable
+                                      ? "Settle"
+                                      : "Pay"}{" "}
+                                  {inr(selectedMethodAmount)}
+                                </span>
+                              </Button>
+                            )}
 
                             {!linkSaved && (
                               <p className="mb-1 text-[10px] leading-snug text-muted-foreground">
@@ -7153,83 +7220,374 @@ function OrdersWorkspace() {
   return (
     <div className="space-y-3">
       {/* HEADER - POS Style */}
-      <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 rounded-xl shadow-sm">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <ShoppingCart className="h-5 w-5" />
+      <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex items-center space-x-3.5">
+          <div className="w-12 h-12 bg-slate-900 rounded-xl flex items-center justify-center text-white shadow-inner">
+            <ShoppingCart className="w-6 h-6" />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-base font-bold text-slate-900 sm:text-lg">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
                 {access.hasOrders && access.supportsBookings
                   ? "Orders & Appointments"
                   : access.isService
                     ? "Appointments"
                     : "Orders"}
               </h1>
-              <span className="hidden rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 sm:inline-flex">
-                {loading ? "…" : total}
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                {loading ? "…" : total} Records
               </span>
             </div>
-            <p className="truncate text-[11px] text-slate-500">
-              {loading ? "Loading..." : `${total} ${total === 1 ? "record" : "records"}`}
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
+              Manage live orders, client bookings, and fulfillment stages
             </p>
           </div>
         </div>
-
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           {canUsePos && (
             <Button
               asChild
               variant="outline"
-              size="sm"
-              className="h-9 gap-1.5 rounded-xl"
+              className="inline-flex items-center px-3.5 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-sm"
             >
               <Link href={posHref}>
-                <MonitorSmartphone className="h-4 w-4" />
-                <span className="hidden sm:inline">POS</span>
+                <MonitorSmartphone className="w-4 h-4 mr-1.5 text-slate-500" />
+                POS Terminal
               </Link>
             </Button>
           )}
-
           <Button
             type="button"
             variant="outline"
             size="icon"
             onClick={() => loadOrders(false)}
             disabled={refreshing}
-            aria-label="Refresh"
-            className="h-9 w-9 rounded-xl"
+            title="Refresh records"
+            className="p-2 border border-slate-200 rounded-lg text-slate-600 bg-white hover:bg-slate-50 transition-colors shadow-sm"
           >
             <RefreshCw
-              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              className={`w-4 h-4 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
             />
           </Button>
-
           <Button
             type="button"
             onClick={openCreateDialog}
-            className="h-9 gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-sm focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
           >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">{recordCaps.isService ? "New appointment" : "New order"}</span>
+            <Plus className="w-4 h-4 mr-1.5" />
+            New Order / Appointment
           </Button>
         </div>
       </header>
 
-      {/* SEGMENTED VIEW TABS */}
-      <RecordTypeTabs
-        typeFilter={typeFilter}
-        onChange={setTypeFilter}
-        access={access}
-        orderLabel={orderLabel}
-        bookingLabel={bookingLabel}
-      />
+      {/* TYPE FILTER TABS (Orders vs Appointments) */}
+      <nav className="flex items-center justify-between border-b border-slate-200/80 px-1">
+        <div className="flex items-center space-x-1 sm:space-x-2">
+          <button
+            onClick={() => setTypeFilter("all")}
+            className={`px-4 py-2.5 text-sm font-semibold transition-all ${
+              typeFilter === "all"
+                ? "text-slate-900 border-b-2 border-slate-900"
+                : "text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
+            }`}
+          >
+            All{" "}
+            <span className="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-medium">
+              {loading ? "…" : total}
+            </span>
+          </button>
+          {access.hasOrders && (
+            <button
+              onClick={() => setTypeFilter("order")}
+              className={`px-4 py-2.5 text-sm flex items-center gap-2 transition-all ${
+                typeFilter === "order"
+                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
+                  : "font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
+              }`}
+            >
+              <span>🛍️ {orderLabel}</span>
+              <span
+                className={`px-2 py-0.5 text-xs rounded-full font-semibold ${
+                  typeFilter === "order"
+                    ? "bg-blue-100 text-blue-700"
+                    : "bg-slate-100 text-slate-600 font-medium"
+                }`}
+              >
+                {loading
+                  ? "…"
+                  : orders.filter((o) => getRecordType(o) === "order").length}
+              </span>
+            </button>
+          )}
+          {(access.supportsBookings || access.bookingAvailable) && (
+            <button
+              onClick={() => setTypeFilter("booking")}
+              className={`px-4 py-2.5 text-sm flex items-center gap-2 transition-all ${
+                typeFilter === "booking"
+                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
+                  : "font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
+              }`}
+            >
+              <span>📅 {bookingLabel}</span>
+              <span
+                className={`px-2 py-0.5 text-xs rounded-full font-semibold ${
+                  typeFilter === "booking"
+                    ? "bg-blue-100 text-blue-700"
+                    : "bg-slate-100 text-slate-600 font-medium"
+                }`}
+              >
+                {loading
+                  ? "…"
+                  : orders.filter((o) => getRecordType(o) === "booking").length}
+              </span>
+            </button>
+          )}
+          {access.bookingAvailable && (
+            <button
+              onClick={() => setTypeFilter("calendar")}
+              className={`px-4 py-2.5 text-sm flex items-center gap-1.5 transition-all ${
+                typeFilter === "calendar"
+                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
+                  : "font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent"
+              }`}
+            >
+              <CalendarDays className="w-4 h-4 text-slate-400" />
+              Calendar View
+            </button>
+          )}
+        </div>
+        <div className="hidden md:flex items-center text-xs text-slate-500 gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Live auto-refresh enabled
+        </div>
+      </nav>
+
+      {/* WORKFLOW STEPPER TABS */}
+      <section className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+          <button
+            onClick={() => setActiveStage("stage1")}
+            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none ${activeStage === "stage1" ? "bg-amber-50/70 border-2 border-amber-400" : "bg-white border border-slate-200 hover:border-amber-300 hover:bg-slate-50"}`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span
+                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage1" ? "text-amber-800" : "text-slate-500"}`}
+              >
+                <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                Stage 1
+              </span>
+              <span
+                className={`px-2 py-0.5 text-xs font-bold rounded-full border ${activeStage === "stage1" ? "bg-amber-200/80 text-amber-900 border-amber-300" : "bg-amber-50 text-amber-700 border-amber-200"}`}
+              >
+                {stageCounts.stage1}
+              </span>
+            </div>
+            <span className="text-sm font-bold text-slate-900 mt-1">
+              New / Requested
+            </span>
+            <span
+              className={`text-[11px] font-medium ${activeStage === "stage1" ? "text-amber-700/90" : "text-slate-500"}`}
+            >
+              Action needed: Confirm
+            </span>
+            {activeStage === "stage1" && (
+              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-amber-400">
+                <svg
+                  className="w-4 h-4"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    clipRule="evenodd"
+                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                    fillRule="evenodd"
+                  ></path>
+                </svg>
+              </div>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveStage("stage2")}
+            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "stage2" ? "bg-blue-50/70 border-2 border-blue-400" : "bg-white border border-slate-200 hover:border-blue-300 hover:bg-slate-50"}`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span
+                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage2" ? "text-blue-800" : "text-slate-500 group-hover:text-blue-600"}`}
+              >
+                <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                Stage 2
+              </span>
+              <span
+                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "stage2" ? "bg-blue-200/80 text-blue-900 border-blue-300" : "bg-blue-50 text-blue-700 border-blue-200"}`}
+              >
+                {stageCounts.stage2}
+              </span>
+            </div>
+            <span
+              className={`text-sm font-bold mt-1 ${activeStage === "stage2" ? "text-slate-900" : "text-slate-800 group-hover:text-blue-700"}`}
+            >
+              Confirmed &amp; Prep
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Being packed or slot locked
+            </span>
+            {activeStage === "stage2" && (
+              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-blue-400">
+                <svg
+                  className="w-4 h-4"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    clipRule="evenodd"
+                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                    fillRule="evenodd"
+                  ></path>
+                </svg>
+              </div>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveStage("stage3")}
+            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "stage3" ? "bg-purple-50/70 border-2 border-purple-400" : "bg-white border border-slate-200 hover:border-purple-300 hover:bg-slate-50"}`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span
+                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage3" ? "text-purple-800" : "text-slate-500 group-hover:text-purple-600"}`}
+              >
+                <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                Stage 3
+              </span>
+              <span
+                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "stage3" ? "bg-purple-200/80 text-purple-900 border-purple-300" : "bg-purple-50 text-purple-700 border-purple-200"}`}
+              >
+                {stageCounts.stage3}
+              </span>
+            </div>
+            <span
+              className={`text-sm font-bold mt-1 ${activeStage === "stage3" ? "text-slate-900" : "text-slate-800 group-hover:text-purple-700"}`}
+            >
+              Ready / Ongoing
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Ready to pickup or in service
+            </span>
+            {activeStage === "stage3" && (
+              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-purple-400">
+                <svg
+                  className="w-4 h-4"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    clipRule="evenodd"
+                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                    fillRule="evenodd"
+                  ></path>
+                </svg>
+              </div>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveStage("stage4")}
+            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "stage4" ? "bg-emerald-50/70 border-2 border-emerald-400" : "bg-white border border-slate-200 hover:border-emerald-300 hover:bg-slate-50"}`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span
+                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage4" ? "text-emerald-800" : "text-slate-500 group-hover:text-emerald-600"}`}
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Stage 4
+              </span>
+              <span
+                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "stage4" ? "bg-emerald-200/80 text-emerald-900 border-emerald-300" : "bg-emerald-50 text-emerald-700 border-emerald-200"}`}
+              >
+                {stageCounts.stage4}
+              </span>
+            </div>
+            <span
+              className={`text-sm font-bold mt-1 ${activeStage === "stage4" ? "text-slate-900" : "text-slate-800 group-hover:text-emerald-700"}`}
+            >
+              Completed
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Delivered &amp; checked out
+            </span>
+            {activeStage === "stage4" && (
+              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-emerald-400">
+                <svg
+                  className="w-4 h-4"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    clipRule="evenodd"
+                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                    fillRule="evenodd"
+                  ></path>
+                </svg>
+              </div>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveStage("cancelled")}
+            className={`flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "cancelled" ? "bg-rose-50/70 border-2 border-rose-400" : "bg-white border border-slate-200 hover:border-rose-300 hover:bg-slate-50"}`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span
+                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "cancelled" ? "text-rose-700" : "text-slate-400 group-hover:text-rose-500"}`}
+              >
+                <span className="w-2 h-2 rounded-full bg-rose-400"></span>
+                Inactive
+              </span>
+              <span
+                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "cancelled" ? "bg-rose-200/80 text-rose-900 border-rose-300" : "bg-slate-100 text-slate-600 border-slate-200"}`}
+              >
+                {stageCounts.cancelled}
+              </span>
+            </div>
+            <span
+              className={`text-sm font-bold mt-1 ${activeStage === "cancelled" ? "text-slate-900" : "text-slate-800 group-hover:text-rose-600"}`}
+            >
+              Cancelled
+            </span>
+            <span className="text-[11px] text-slate-400">Void or refunded</span>
+          </button>
+          {stageCounts.orphan > 0 && (
+            <button
+              onClick={() => setActiveStage("orphan")}
+              className={`flex flex-col p-3 rounded-lg text-left transition focus:outline-none group col-span-2 md:col-span-1 ${activeStage === "orphan" ? "bg-slate-100/70 border-2 border-slate-400" : "bg-white border border-slate-200 hover:border-slate-400 hover:bg-slate-50"}`}
+            >
+              <div className="flex items-center justify-between w-full">
+                <span
+                  className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "orphan" ? "text-slate-700" : "text-slate-500 group-hover:text-slate-700"}`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-slate-500"></span>
+                  Other
+                </span>
+                <span
+                  className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "orphan" ? "bg-slate-300/80 text-slate-900 border-slate-400" : "bg-slate-100 text-slate-700 border-slate-300"}`}
+                >
+                  {stageCounts.orphan}
+                </span>
+              </div>
+              <span
+                className={`text-sm font-bold mt-1 ${activeStage === "orphan" ? "text-slate-900" : "text-slate-800 group-hover:text-slate-700"}`}
+              >
+                Orphan / Unmapped
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Unclassified statuses
+              </span>
+            </button>
+          )}
+        </div>
+      </section>
 
       {/* FILTER TOOLBAR - POS Style */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <section className="flex flex-col md:flex-row items-stretch md:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={searchTerm}
             onChange={(e) =>
@@ -7238,9 +7596,9 @@ function OrdersWorkspace() {
                 page: undefined,
               })
             }
-            placeholder="Search name, phone or order ID..."
+            placeholder="Search name, phone, order ID (#D32...), or service..."
             aria-label="Search by customer name, phone or order ID"
-            className="h-9 rounded-xl border-slate-200 bg-white pl-9 text-sm shadow-sm"
+            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50/50"
           />
         </div>
 
@@ -7259,7 +7617,7 @@ function OrdersWorkspace() {
           }}
         >
           <SelectTrigger
-            className="h-9 w-[130px] shrink-0 rounded-xl border-slate-200 text-sm"
+            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             aria-label="Date range"
           >
             <SelectValue />
@@ -7282,19 +7640,16 @@ function OrdersWorkspace() {
           }
         >
           <SelectTrigger
-            className="h-9 w-[120px] shrink-0 rounded-xl border-slate-200 text-sm"
-            aria-label="Status"
+            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            aria-label="Payment Status"
           >
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder="All Payments" />
           </SelectTrigger>
 
           <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {filterStatusOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
+            <SelectItem value="all">All Payments</SelectItem>
+            <SelectItem value="paid">Paid</SelectItem>
+            <SelectItem value="unpaid">Unpaid</SelectItem>
           </SelectContent>
         </Select>
 
@@ -7316,9 +7671,21 @@ function OrdersWorkspace() {
               type="button"
               size="sm"
               variant={activePreset === "custom" ? "default" : "outline"}
-              className="h-9 shrink-0 rounded-xl px-3 text-sm"
+              className="inline-flex items-center px-3 py-2 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50"
             >
-              <ChevronDown className="mr-1.5 h-4 w-4" />
+              <svg
+                className="w-4 h-4 mr-1 text-slate-500"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                ></path>
+              </svg>
               More filters
             </Button>
           </PopoverTrigger>
@@ -7384,255 +7751,349 @@ function OrdersWorkspace() {
             Clear
           </Button>
         )}
-      </div>
+      </section>
 
-      {/* LIST
-
-          The bookings segments resolve to the upgrade state instead of a
-          list. Tested before the emptiness check so a locked tenant gets
-          the same upsell whether or not the active filter happens to
-          return rows - otherwise "no bookings match today" would read as
-          a normal empty result and never mention the upgrade. */}
+      {/* LIST */}
       {isBookingsLocked ? (
         <BookingsUpgradeCard access={access} />
-      ) : filteredOrders.length === 0 ? (
+      ) : filteredOrders.filter((o) => getOrderStage(o.status) === activeStage)
+          .length === 0 ? (
         <Card className="p-8 text-center border-slate-200 shadow-sm">
           <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-slate-50 text-slate-300 mb-3">
             <ShoppingBag className="h-6 w-6" />
           </div>
           <p className="text-sm font-semibold text-slate-900">
-            No{" "}
-            {statusFilter
-              ? `${statusFilter.charAt(0).toUpperCase()}${statusFilter.slice(1)} `
-              : ""}
-            {typeFilter === "booking"
-              ? bookingLabel.toLowerCase()
-              : typeFilter === "order"
-                ? orderLabel.toLowerCase()
-                : "records"}
+            No records in this stage
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Nothing matches {describeDateRange(dateFrom, dateTo).toLowerCase()}
-            {statusFilter ? ` with status ${statusFilter}` : ""}.
+            Nothing matches the current filters.
           </p>
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-4 h-9 rounded-xl"
-              onClick={clearFilters}
-            >
-              Clear filters
-            </Button>
-          )}
         </Card>
       ) : (
-        <Card className="overflow-hidden border-slate-200 shadow-sm">
-          {/* TABLE HEADER - desktop only */}
-          <div className="hidden grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2 text-[9px] font-semibold uppercase tracking-wider text-slate-500 lg:grid">
-            <span>Order / customer</span>
-            <span>Schedule</span>
-            <span className="text-center">Items</span>
-            <span>Payment</span>
-            <span>Status</span>
-            <span className="text-right">Total</span>
+        <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Current Stage:
+              </span>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded">
+                {activeStage === "stage1" && (
+                  <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                    Stage 1: New / Requested ({stageCounts.stage1})
+                  </span>
+                )}
+                {activeStage === "stage2" && (
+                  <span className="bg-blue-100 text-blue-800 px-2 py-0.5 rounded">
+                    Stage 2: Confirmed &amp; Prep ({stageCounts.stage2})
+                  </span>
+                )}
+                {activeStage === "stage3" && (
+                  <span className="bg-purple-100 text-purple-800 px-2 py-0.5 rounded">
+                    Stage 3: Ready / Ongoing ({stageCounts.stage3})
+                  </span>
+                )}
+                {activeStage === "stage4" && (
+                  <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
+                    Stage 4: Completed ({stageCounts.stage4})
+                  </span>
+                )}
+                {activeStage === "cancelled" && (
+                  <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded">
+                    Inactive: Cancelled ({stageCounts.cancelled})
+                  </span>
+                )}
+                {activeStage === "orphan" && (
+                  <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded">
+                    Other: Unmapped ({stageCounts.orphan})
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="text-xs text-slate-500">
+              Showing{" "}
+              {
+                filteredOrders.filter(
+                  (o) => getOrderStage(o.status) === activeStage,
+                ).length
+              }{" "}
+              of {stageCounts[activeStage]} matching items
+            </div>
           </div>
+          {/* Desktop Table View */}
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200">
+              <thead className="bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="py-3 px-5 text-left w-72" scope="col">
+                    Order / Customer Details
+                  </th>
+                  <th className="py-3 px-4 text-left w-56" scope="col">
+                    Lifecycle Progression
+                  </th>
+                  <th className="py-3 px-4 text-left" scope="col">
+                    Schedule &amp; Duration
+                  </th>
+                  <th className="py-3 px-3 text-center" scope="col">
+                    Items
+                  </th>
+                  <th className="py-3 px-3 text-center" scope="col">
+                    Payment
+                  </th>
+                  <th className="py-3 px-4 text-left" scope="col">
+                    Status Badge
+                  </th>
+                  <th className="py-3 px-5 text-right" scope="col">
+                    Total Amount
+                  </th>
+                  <th className="py-3 px-3 text-right" scope="col">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {filteredOrders
+                  .filter((o) => getOrderStage(o.status) === activeStage)
+                  .map((o) => {
+                    const type = getRecordType(o);
+                    const customer = o.customer || {};
 
-          <div className="divide-y">
-            {filteredOrders.map((o) => {
-              const type = getRecordType(o);
-              const customer = o.customer || {};
+                    const itemCount = Array.isArray(o.items)
+                      ? o.items.reduce(
+                          (sum, item) => sum + Number(item?.qty || 1),
+                          0,
+                        )
+                      : 0;
 
-              const itemCount = Array.isArray(o.items)
-                ? o.items.reduce((sum, item) => sum + Number(item?.qty || 1), 0)
-                : 0;
+                    const staffName =
+                      o.assignedStaffId && staffNameById(o.assignedStaffId)
+                        ? staffNameById(o.assignedStaffId)
+                        : null;
 
-              const staffName =
-                o.assignedStaffId && staffNameById(o.assignedStaffId)
-                  ? staffNameById(o.assignedStaffId)
-                  : null;
+                    const hasOverlap =
+                      type === "booking" &&
+                      Boolean(o.scheduledAt) &&
+                      getOverlapCount(
+                        o,
+                        bookingRecords.filter((record) =>
+                          sameDay(record.scheduledAt, o.scheduledAt),
+                        ),
+                      ) > 0;
 
-              const hasOverlap =
-                type === "booking" &&
-                Boolean(o.scheduledAt) &&
-                getOverlapCount(
-                  o,
-                  bookingRecords.filter((record) =>
-                    sameDay(record.scheduledAt, o.scheduledAt),
-                  ),
-                ) > 0;
+                    // Bookings lead with their slot; orders fall back to when
+                    // the record was raised.
+                    const rowTime = o.scheduledAt || o.createdAt;
 
-              // Bookings lead with their slot; orders fall back to when
-              // the record was raised.
-              const rowTime = o.scheduledAt || o.createdAt;
+                    const stage = getOrderStage(o.status);
+                    const actionHint = getStageActionHint(o.status);
+                    return (
+                      <tr
+                        key={o.id}
+                        onClick={() => openOrder(o)}
+                        className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                      >
+                        <td className="py-4 px-5">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+                              {type === "booking" ? (
+                                <CalendarDays className="w-5 h-5" />
+                              ) : (
+                                <ShoppingCart className="w-5 h-5" />
+                              )}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold text-slate-900">
+                                  {customer.name || "Unknown customer"}
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.2 rounded text-[10px] font-medium border ${type === "booking" ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-blue-50 text-blue-700 border-blue-200"}`}
+                                >
+                                  {type === "booking"
+                                    ? isSalon
+                                      ? "Appointment"
+                                      : "Booking"
+                                    : isSalon
+                                      ? "Service Order"
+                                      : "Order"}
+                                </span>
+                              </div>
+                              <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                                <span className="font-mono text-slate-600 font-semibold">
+                                  #{String(o.id).slice(0, 8).toUpperCase()}
+                                </span>
+                                <span>•</span>
+                                <span>{customer.phone || "No phone"}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
 
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => openOrder(o)}
-                  className="group block w-full text-left transition hover:bg-slate-50"
-                >
-                  {/* DESKTOP - one dense row */}
-                  <div className="hidden min-h-[68px] grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 px-4 py-2.5 lg:grid">
-                    {/* ID + CUSTOMER */}
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                        {type === "booking" ? (
-                          <CalendarDays className="h-4 w-4" />
-                        ) : (
-                          <ShoppingCart className="h-4 w-4" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-slate-900 leading-tight">
-                          {customer.name || "Unknown customer"}
-                        </div>
-
-                        <div className="flex items-center gap-1.5 truncate text-[10px] leading-tight text-slate-500">
-                          <span className="font-mono">#{String(o.id).slice(0, 8).toUpperCase()}</span>
-                          <span>·</span>
-                          <span>{customer.phone || "No phone"}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* SCHEDULE */}
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold leading-tight tabular-nums text-slate-900">
-                        {rowTime ? formatRowTime(rowTime) : "-"}
-                      </div>
-
-                      <div className="truncate text-[10px] leading-tight text-slate-500">
-                        {rowTime ? formatRowDate(rowTime) : "No date"}
-                        {o.scheduledAt ? ` · ${getDurationMinutes(o)}m` : ""}
-                      </div>
-                    </div>
-
-                    {/* ITEM COUNT */}
-                    <div className="text-center text-xs tabular-nums text-slate-600">
-                      {itemCount > 0 ? itemCount : "-"}
-                    </div>
-
-                    {/* PAYMENT STATE */}
-                    <PaymentStateChip order={o} />
-
-                    {/* STATUS */}
-                    <div className="flex min-w-0 flex-col items-start gap-0.5">
-                      <OrderStatusBadge
-                        status={o.status}
-                        mode={o.mode}
-                        config={statusConfig}
-                        className="max-w-full truncate px-1.5 py-0 text-[10px]"
-                      />
-
-                      <div className="flex min-w-0 items-center gap-1 text-[9px] text-slate-500">
-                        <span className="truncate">
-                          {type === "booking" ? bookingLabel : orderLabel}
-                        </span>
-
-                        {staffName && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex min-w-0 items-center gap-0.5">
-                              <UserCheck className="h-2.5 w-2.5 shrink-0" />
-                              <span className="truncate">{staffName}</span>
+                        <td className="py-4 px-4">
+                          <div className="w-48">
+                            <div className="grid grid-cols-4 gap-1 mb-1">
+                              <div
+                                className={`h-1.5 rounded-full ${stage === "stage1" || stage === "stage2" || stage === "stage3" || stage === "stage4" ? "bg-amber-500" : stage === "cancelled" ? "bg-rose-400" : stage === "orphan" ? "bg-slate-500" : "bg-slate-200"}`}
+                                title="Stage 1"
+                              ></div>
+                              <div
+                                className={`h-1.5 rounded-full ${stage === "stage2" || stage === "stage3" || stage === "stage4" ? "bg-blue-500" : stage === "cancelled" ? "bg-rose-300" : stage === "orphan" ? "bg-slate-400" : "bg-slate-200"}`}
+                                title="Stage 2"
+                              ></div>
+                              <div
+                                className={`h-1.5 rounded-full ${stage === "stage3" || stage === "stage4" ? "bg-purple-500" : stage === "cancelled" ? "bg-rose-200" : stage === "orphan" ? "bg-slate-300" : "bg-slate-200"}`}
+                                title="Stage 3"
+                              ></div>
+                              <div
+                                className={`h-1.5 rounded-full ${stage === "stage4" ? "bg-emerald-500" : stage === "cancelled" ? "bg-rose-100" : stage === "orphan" ? "bg-slate-200" : "bg-slate-200"}`}
+                                title="Stage 4"
+                              ></div>
+                            </div>
+                            <span
+                              className={`text-[11px] font-medium flex items-center gap-1 ${stage === "stage1" ? "text-amber-700" : stage === "stage2" ? "text-blue-700" : stage === "stage3" ? "text-purple-700" : stage === "stage4" ? "text-emerald-700" : stage === "orphan" ? "text-slate-700" : "text-rose-700"}`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${stage === "stage1" ? "bg-amber-500" : stage === "stage2" ? "bg-blue-500" : stage === "stage3" ? "bg-purple-500" : stage === "stage4" ? "bg-emerald-500" : stage === "orphan" ? "bg-slate-500" : "bg-rose-400"}`}
+                              ></span>
+                              {actionHint}
                             </span>
-                          </>
-                        )}
-                      </div>
+                          </div>
+                        </td>
 
-                      {o.invoiceId && (
-                        <span className="inline-flex items-center gap-0.5 text-[9px] text-slate-500">
-                          <Receipt className="h-2.5 w-2.5" />
-                          {o.invoiceNumber || "Invoice"}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* TOTAL */}
-                    <div className="flex items-center justify-end gap-1.5">
-                      <span className="text-sm font-bold tabular-nums text-slate-900">
-                        {inr(o.total)}
-                      </span>
-
-                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-600" />
-                    </div>
-                  </div>
-
-                  {/* MOBILE - two compact lines */}
-                  <div className="space-y-1.5 px-4 py-2.5 lg:hidden">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
-                        {type === "booking" ? (
-                          <CalendarDays className="h-3.5 w-3.5" />
-                        ) : (
-                          <ShoppingCart className="h-3.5 w-3.5" />
-                        )}
-                      </div>
-
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
-                        {customer.name || "Unknown customer"}
-                      </span>
-
-                      <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
-                        {inr(o.total)}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-muted-foreground">
-                      {rowTime && (
-                        <span className="tabular-nums">
-                          {formatRowTime(rowTime)} · {formatRowDate(rowTime)}
-                        </span>
-                      )}
-
-                      <span>{customer.phone || "No phone"}</span>
-
-                      {itemCount > 0 && (
-                        <span>
-                          {itemCount} item{itemCount === 1 ? "" : "s"}
-                        </span>
-                      )}
-
-                      {staffName && (
-                        <span className="inline-flex items-center gap-0.5">
-                          <UserCheck className="h-2.5 w-2.5" />
-                          {staffName}
-                        </span>
-                      )}
-
-                      {hasOverlap && (
-                        <Badge className="bg-orange-100 px-1.5 py-0 text-[9px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
-                          <AlertTriangle className="mr-1 h-2.5 w-2.5" />
-                          Overlap
-                        </Badge>
-                      )}
-
-                      {o.invoiceId && (
-                        <span className="inline-flex items-center gap-0.5">
-                          <Receipt className="h-2.5 w-2.5" />
-                          {o.invoiceNumber || "Invoice"}
-                        </span>
-                      )}
-
-                      <OrderStatusBadge
-                        status={o.status}
-                        mode={o.mode}
-                        config={statusConfig}
-                        className="px-1.5 py-0 text-[9px]"
-                      />
-
-                      <PaymentStateChip order={o} />
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+                        <td className="py-4 px-4">
+                          <div className="text-slate-900 font-semibold text-xs md:text-sm">
+                            {rowTime ? formatRowTime(rowTime) : "-"}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {rowTime ? formatRowDate(rowTime) : "No date"}
+                            {o.scheduledAt
+                              ? ` · ${getDurationMinutes(o)}m`
+                              : ""}
+                          </div>
+                        </td>
+                        <td className="py-4 px-3 text-center">
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">
+                            {itemCount > 0 ? itemCount : 0}
+                          </span>
+                        </td>
+                        <td className="py-4 px-3 text-center">
+                          {(() => {
+                            const ps = getPaymentState(o);
+                            if (ps.key === "paid")
+                              return (
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Paid
+                                </span>
+                              );
+                            if (ps.key === "partial")
+                              return (
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                  Partial
+                                </span>
+                              );
+                            if (ps.key === "cod")
+                              return (
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">
+                                  COD
+                                </span>
+                              );
+                            if (ps.key === "wallet" || ps.key === "membership")
+                              return (
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                  {ps.label}
+                                </span>
+                              );
+                            return (
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                Unpaid
+                              </span>
+                            );
+                          })()}
+                        </td>
+                        <td className="py-4 px-4">
+                          <div className="inline-flex flex-col items-start">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                stage === "stage1"
+                                  ? "bg-amber-100 text-amber-800 border-amber-200"
+                                  : stage === "stage2"
+                                    ? "bg-blue-100 text-blue-800 border-blue-200"
+                                    : stage === "stage3"
+                                      ? "bg-purple-100 text-purple-800 border-purple-200"
+                                      : stage === "stage4"
+                                        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                                        : stage === "orphan"
+                                          ? "bg-slate-100 text-slate-800 border-slate-200"
+                                          : "bg-rose-100 text-rose-800 border-rose-200"
+                              }`}
+                            >
+                              {getOrderStatusLabel(o.status)}
+                            </span>
+                            <span className="text-[11px] text-slate-400 mt-0.5 ml-1">
+                              {type === "booking"
+                                ? isSalon
+                                  ? "Appointments"
+                                  : "Bookings"
+                                : isSalon
+                                  ? "Service Orders"
+                                  : "Orders"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-4 px-5 text-right">
+                          <span className="text-base font-bold text-slate-900">
+                            {inr(o.total)}
+                          </span>
+                        </td>
+                        <td className="py-4 px-3 text-right">
+                          <button className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition">
+                            <svg
+                              className="w-5 h-5"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                d="M9 5l7 7-7 7"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                              ></path>
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
           </div>
-        </Card>
+          <footer className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <div>
+              Showing page{" "}
+              <span className="font-semibold text-slate-800">{page}</span> of{" "}
+              <span className="font-semibold text-slate-800">{totalPages}</span>
+            </div>
+            <div className="flex items-center space-x-1.5">
+              <button
+                onClick={() => setPage(page - 1)}
+                disabled={page <= 1 || loading}
+                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-400 bg-white disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <button className="px-3 py-1.5 border border-blue-600 rounded-md font-bold text-white bg-blue-600">
+                {page}
+              </button>
+              <button
+                onClick={() => setPage(page + 1)}
+                disabled={page >= totalPages || loading}
+                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-700 bg-white hover:bg-slate-50"
+              >
+                Next
+              </button>
+            </div>
+          </footer>
+        </main>
       )}
 
       {/* PAGINATION */}
@@ -8059,8 +8520,8 @@ function OrdersWorkspace() {
                      * - and the tenant has no staff to put there anyway.
                      */
                     <p className="text-xs text-muted-foreground">
-                      No active staff members on this team yet - the booking
-                      is assigned to you, the owner.
+                      No active staff members on this team yet - the booking is
+                      assigned to you, the owner.
                     </p>
                   )}
                 </div>
