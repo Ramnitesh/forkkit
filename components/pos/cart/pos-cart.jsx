@@ -31,12 +31,14 @@ const PAYMENT_METHODS = [
   { id: "upi", label: "UPI", icon: Smartphone },
   { id: "card", label: "Card", icon: CreditCard },
   { id: "membership", label: "Membership", icon: Crown },
+  { id: "wallet", label: "Wallet", icon: Wallet },
 ];
 
 export default function PosCart({
   cart,
   customer,
   membership,
+  walletInfo,
   applyMembership,
   pricing,
   mode,
@@ -65,6 +67,7 @@ export default function PosCart({
   onCharge,
   busy,
   charging,
+  posConfig,
 }) {
   const membershipAvailable = Boolean(membership);
   const membershipCredit = Number(membership?.remaining || 0);
@@ -207,11 +210,10 @@ export default function PosCart({
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[10px] font-semibold text-slate-700">
-                {membership.planName || "Membership"}
+                {membership.planName || "Membership"} · {inr(membership.remaining)} left
               </p>
               <p className="text-[9px] text-slate-500">
-                {Number(membership.discountPercent || 0)}% off ·{" "}
-                {inr(membership.remaining)} credit left
+                {Number(membership.discountPercent || 0)}% off
               </p>
             </div>
             <span
@@ -224,6 +226,17 @@ export default function PosCart({
               {applyMembership ? "Applied" : "Apply"}
             </span>
           </button>
+        )}
+        {customer && walletInfo && Number(walletInfo.balance || 0) > 0 && (
+          <div className="mt-1.5 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/50 px-2 py-1 text-[9px]">
+            <span className="flex items-center gap-1 text-blue-700">
+              <Wallet className="h-3 w-3" />
+              Wallet
+            </span>
+            <span className="font-semibold text-blue-700">
+              {inr(walletInfo.balance || 0)} · {Number(walletInfo.points || 0)} pts
+            </span>
+          </div>
         )}
       </div>
 
@@ -345,7 +358,8 @@ export default function PosCart({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5 border-t border-slate-100 px-3 py-2">
+      <div className={`grid ${posConfig?.showKot !== false ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 border-t border-slate-100 px-3 py-2`}>
+        {posConfig?.showKot !== false && (
         <Button
           type="button"
           variant="outline"
@@ -357,6 +371,7 @@ export default function PosCart({
           <ReceiptText className="mr-1 h-3.5 w-3.5" />
           KOT
         </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -448,8 +463,14 @@ export default function PosCart({
             <div className="grid grid-cols-4 gap-1">
               {PAYMENT_METHODS.map((method) => {
                 const Icon = method.icon;
+                const walletBalance = Number(walletInfo?.balance || 0);
+                const walletAvailable = walletBalance > 0;
                 const disabled =
-                  method.id === "membership" && !membershipAvailable;
+                  method.id === "membership"
+                    ? !membershipAvailable
+                    : method.id === "wallet"
+                      ? !walletAvailable
+                      : false;
                 const active = paymentMode === method.id;
 
                 return (
@@ -516,6 +537,23 @@ export default function PosCart({
                 {inr(pricing.total - membershipCredit)}. Use split payment or
                 another method.
               </p>
+            )}
+            {paymentMode === "membership" && membership && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[9px] text-emerald-700">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">Membership</span>
+                  <span className="font-bold">{inr(membershipCredit)} credit</span>
+                </div>
+              </div>
+            )}
+            {paymentMode === "wallet" && walletInfo && (
+              <div className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[9px] text-blue-700">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">Wallet</span>
+                  <span className="font-bold">{inr(walletInfo.balance || 0)} balance</span>
+                </div>
+                <div className="mt-0.5 text-[8px]">Points: {Number(walletInfo.points || 0)}</div>
+              </div>
             )}
           </>
         )}

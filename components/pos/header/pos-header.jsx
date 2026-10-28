@@ -60,7 +60,7 @@ export default function PosHeader({
             </span>
           </div>
           <p className="truncate text-[11px] text-slate-500">
-            {greeting(now)}, {userName || "there"} · {formatClock(now)}
+            {greeting(now)}, {userName || "there"}
           </p>
         </div>
       </div>

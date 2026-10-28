@@ -838,7 +838,7 @@ export function HeldOrdersDialog({
           />
         </div>
 
-        <div className="max-h-[380px] space-y-1.5 overflow-y-auto">
+        <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center py-10 text-center">
               <History className="h-8 w-8 text-slate-300" />

@@ -46,6 +46,7 @@ import { hasPermission } from "@/lib/permissions";
 import { hasSavedPrinter } from "@/lib/printer-transport";
 import { useOutletStore } from "@/lib/outlet-context";
 import { Button } from "@/components/ui/button";
+import { getPosConfig } from "@/lib/pos/industry-config";
 
 const DEFAULT_TAX_RATE = 5;
 
@@ -63,12 +64,15 @@ export default function PosWorkspace() {
   const [categories, setCategories] = useState([]);
   const [heldOrders, setHeldOrders] = useState([]);
 
-  const [mode, setMode] = useState("dine-in");
+  const posConfig = useMemo(() => getPosConfig(tenant), [tenant]);
+
+  const [mode, setMode] = useState(() => posConfig?.modes?.[0] || "dine-in");
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("all");
   const [cart, setCart] = useState([]);
   const [customer, setCustomer] = useState(null);
   const [membership, setMembership] = useState(null);
+  const [walletInfo, setWalletInfo] = useState(null);
   const [manualDiscount, setManualDiscount] = useState(0);
   const [taxRate, setTaxRate] = useState(DEFAULT_TAX_RATE);
   const [paymentMode, setPaymentMode] = useState("cash");
@@ -323,6 +327,7 @@ export default function PosWorkspace() {
     setCart([]);
     setCustomer(null);
     setMembership(null);
+    setWalletInfo(null);
     setManualDiscount(0);
     setTaxRate(DEFAULT_TAX_RATE);
     setTender("");
@@ -349,6 +354,22 @@ export default function PosWorkspace() {
 
       setCustomer(nextCustomer);
       setMembership(null);
+      setWalletInfo(null);
+
+      if (nextCustomer?.id) {
+        try {
+          const token = typeof window !== "undefined" ? localStorage.getItem("indocia-token") : null;
+          const res = await fetch(`/api/business/customers/${nextCustomer.id}/wallet`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (requestId === customerRequest.current) {
+              setWalletInfo(data.wallet || data);
+            }
+          }
+        } catch {}
+      }
 
       if (!nextCustomer?.id || !modules.includes("membership")) return;
 
@@ -365,6 +386,7 @@ export default function PosWorkspace() {
     customerRequest.current += 1;
     setCustomer(null);
     setMembership(null);
+    setWalletInfo(null);
     setPaymentMode("cash");
   }, []);
 
@@ -875,19 +897,15 @@ export default function PosWorkspace() {
     );
   }
 
-  if (access?.hasOrders === false || !canUsePos) {
+  if (!canUsePos) {
     return (
       <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-slate-100 p-6 sm:-m-6">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
           <p className="text-sm font-bold text-slate-900">
-            {access?.hasOrders === false
-              ? "Orders are not enabled"
-              : "POS access required"}
+            POS access required
           </p>
           <p className="mt-2 text-xs text-slate-500">
-            {access?.hasOrders === false
-              ? "Enable the Orders feature for this business to use the POS."
-              : "Ask an owner or manager for permission to use orders and products."}
+            Ask an owner or manager for permission to use orders and products.
           </p>
           <Button className="mt-4" type="button" variant="outline" onClick={exit}>
             Back to orders
@@ -929,18 +947,20 @@ export default function PosWorkspace() {
           onCategoryChange={setCategoryId}
           mode={mode}
           onModeChange={setMode}
-          supportsDelivery={deliveryAvailable}
+          supportsDelivery={posConfig?.modes?.includes('delivery') || deliveryAvailable}
           cartQuantities={cartQuantities}
           onAddProduct={addProduct}
           onCustomItem={() => setCustomOpen(true)}
           onOpenBarcode={() => setBarcodeOpen(true)}
           onOpenScanner={() => setBarcodeOpen(true)}
+          posConfig={posConfig}
         />
 
         <PosCart
           cart={cart}
           customer={customer}
           membership={membership}
+          walletInfo={walletInfo}
           applyMembership={membershipTender}
           pricing={pricing}
           mode={mode}
@@ -960,7 +980,8 @@ export default function PosWorkspace() {
           onOpenCustomItem={() => setCustomOpen(true)}
           onKot={handleKot}
           onPrintBill={handlePrintBill}
-        onOpenInvoice={() => {
+          posConfig={posConfig}
+          onOpenInvoice={() => {
           if (success?.invoiceId && success?.tenantSlug) {
             window.open(`/t/${success.tenantSlug}/invoice/${success.invoiceId}?print=1`, "_blank", "noopener,noreferrer");
             return;

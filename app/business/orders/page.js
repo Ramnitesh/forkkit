@@ -1013,27 +1013,28 @@ function OrdersWorkspace() {
    * "No filter" has to be representable in the URL, and a *missing* param
    * has to mean "use the default". Those are different things, so the
    * explicit `all` sentinel carries "no filter" and an absent param keeps
-   * meaning the default (today / pending).
+   * meaning the default (attention items).
    *
-   * Deleting the param instead would let the `??` default below quietly
-   * reinstate pending/today the moment the user asked for everything.
+   * Prioritize orders/appointments needing attention across a wider window.
    */
   const isAllTime = searchParams.get("range") === "all";
 
   const dateFrom = isAllTime
     ? null
-    : (searchParams.get("from") ?? todayRange.from);
+    : (searchParams.get("from") ?? null);
 
-  const dateTo = isAllTime ? null : (searchParams.get("to") ?? todayRange.to);
+  const dateTo = isAllTime ? null : (searchParams.get("to") ?? null);
 
   const statusParam = searchParams.get("status");
 
   // Absent → the default. Present as "all" (or anything unrecognised) →
-  // no status narrowing at all.
+  // no status narrowing at all. Prioritize orders that need attention.
   const statusFilter =
     statusParam === null
-      ? DEFAULT_ORDER_STATUS
-      : normalizeOrderStatus(statusParam);
+      ? "pending,confirmed,preparing,ready,in_transit,delivered"
+      : statusParam === "all"
+        ? null
+        : normalizeOrderStatus(statusParam);
 
   const searchTerm = searchParams.get("search") || "";
 
@@ -1053,8 +1054,8 @@ function OrdersWorkspace() {
   const activePreset = matchDatePreset(dateFrom, dateTo);
 
   const hasActiveFilters =
-    activePreset !== "today" ||
-    statusFilter !== DEFAULT_ORDER_STATUS ||
+    Boolean(dateFrom || dateTo) ||
+    (statusFilter && statusFilter !== "pending,confirmed,preparing,ready,in_transit,delivered") ||
     Boolean(searchTerm);
 
   /**
@@ -7100,7 +7101,7 @@ function OrdersWorkspace() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {access.hasOrders && canUsePos && (
+          {canUsePos && (
             <Button
               asChild
               variant="outline"

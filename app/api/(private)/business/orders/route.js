@@ -117,13 +117,36 @@ export async function GET(request) {
 
     const params = [user.tenantId, outletFilter];
 
-    let where = `"tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)`;
+    let baseWhere = `"tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)`;
 
-    const statusFilter = normalizeOrderStatus(searchParams.get("status"));
+    const statusParam = searchParams.get("status");
+    let isAttentionMode = false;
+    let statusClause = '';
+    if (statusParam) {
+      const statuses = String(statusParam).split(',').map(st => normalizeOrderStatus(st)).filter(Boolean);
+      isAttentionMode = statuses.length > 1;
+      if (statuses.length > 1) {
+        const placeholders = statuses.map((_, i) => `$${params.length + i + 1}`).join(', ');
+        params.push(...statuses);
+        statusClause = ` AND status IN (${placeholders})`;
+      } else if (statuses.length === 1) {
+        params.push(statuses[0]);
+        statusClause = ` AND status = $${params.length}`;
+      }
+    }
 
-    if (statusFilter) {
-      params.push(statusFilter);
-      where += ` AND status = $${params.length}`;
+    let where = baseWhere + statusClause;
+
+    // Prioritize future appointments/bookings that need attention (regardless of date filter)
+    if (isAttentionMode) {
+      where = `(${where} OR (
+        "tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)
+        AND (LOWER(COALESCE(mode,'')) IN ('booking','appointment','reservation') OR "scheduledAt" IS NOT NULL)
+        AND LOWER(COALESCE(status,'')) NOT IN ('completed','cancelled')
+        AND "scheduledAt" IS NOT NULL
+        AND "scheduledAt"::timestamptz >= (NOW() - interval '2 hours')
+        AND LOWER(COALESCE(status,'')) IN ('pending','confirmed','preparing','ready','in_transit','delivered')
+      ))`;
     }
 
     /*
@@ -327,6 +350,8 @@ export async function GET(request) {
      * a tenant that already holds booking records.
      */
 
+    const statusFilterOut = statusParam || null;
+
     return json({
       /*
        * Items are normalized on the way out, not at the write alone.
@@ -350,7 +375,7 @@ export async function GET(request) {
       // Echoed back so the client can render the active filter chips
       // without re-deriving the server's normalization.
       filters: {
-        status: statusFilter,
+        status: statusFilterOut,
         from: from || null,
         to: to || null,
         search: search || null,

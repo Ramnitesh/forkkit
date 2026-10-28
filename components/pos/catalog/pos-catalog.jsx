@@ -43,6 +43,7 @@ export default function PosCatalog({
   onCustomItem,
   onOpenBarcode,
   onOpenScanner,
+  posConfig,
 }) {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -133,8 +134,9 @@ export default function PosCatalog({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {posConfig?.showModes !== false && (
           <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-            {FULFILLMENT.map((item) => {
+            {(posConfig?.modes ? FULFILLMENT.filter(f => posConfig.modes.includes(f.id)) : FULFILLMENT).map((item) => {
               const Icon = item.icon;
               const disabled = item.id === "delivery" && !supportsDelivery;
 
@@ -156,6 +158,7 @@ export default function PosCatalog({
               );
             })}
           </div>
+          )}
 
           <span className="hidden h-5 w-px bg-slate-200 sm:block" />
 
