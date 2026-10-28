@@ -286,7 +286,7 @@ export async function GET(request) {
 
     const { rows: tenant } = await db.query(
       `
-        SELECT id, slug, name, template
+        SELECT id, slug, name, template, "orderStatusSettings"
         FROM tenants
         WHERE id = $1
         LIMIT 1

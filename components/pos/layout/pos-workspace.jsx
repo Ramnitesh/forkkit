@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, MonitorSmartphone, Printer, Wifi } from "lucide-react";
 import { toast } from "sonner";
 
@@ -47,12 +47,36 @@ import { hasSavedPrinter } from "@/lib/printer-transport";
 import { useOutletStore } from "@/lib/outlet-context";
 import { Button } from "@/components/ui/button";
 import { getPosConfig } from "@/lib/pos/industry-config";
+import OrderStatusStepper from "@/components/business/OrderStatusStepper";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { orderStatusesForMode, getOrderStatusLabel } from "@/lib/order-status";
+import {
+  resolveOrderStatusSettings,
+  statusOptionsForKind,
+  kindForMode,
+} from "@/lib/order-status-config";
 
 const DEFAULT_TAX_RATE = 5;
 
 export default function PosWorkspace() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const outletId = useOutletStore((state) => state.outletId);
+  const loadOrderId = searchParams.get("orderId");
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -63,8 +87,20 @@ export default function PosWorkspace() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [heldOrders, setHeldOrders] = useState([]);
+  const [statusOpen, setStatusOpen] = useState(false);
 
   const posConfig = useMemo(() => getPosConfig(tenant), [tenant]);
+
+  /*
+   * The tenant's resolved status workflows (lib/order-status-config.js):
+   * the register's status stepper and its change dialog follow the same
+   * renamed / hidden steps the orders list reads. Falls back to the
+   * canonical workflow until the bootstrap answers.
+   */
+  const statusConfig = useMemo(
+    () => resolveOrderStatusSettings(tenant),
+    [tenant],
+  );
 
   const [mode, setMode] = useState(() => posConfig?.modes?.[0] || "dine-in");
   const [search, setSearch] = useState("");
@@ -96,11 +132,22 @@ export default function PosWorkspace() {
   const [heldOpen, setHeldOpen] = useState(false);
   const [success, setSuccess] = useState(null);
   const [successOpen, setSuccessOpen] = useState(false);
+  const [statusNote, setStatusNote] = useState("");
+  const [statusUpdating, setStatusUpdating] = useState(false);
 
   const refreshTimer = useRef(null);
   const customerRequest = useRef(0);
   const currentOutlet = useRef(outletId);
   currentOutlet.current = outletId;
+
+  /*
+   * `modules` lives in state for rendering, but `selectCustomer` is called
+   * from the bootstrap effect before that state has flushed (the effect runs
+   * on the render whose closure still holds the previous - often empty -
+   * modules). Reading the list through a ref lets the effect publish the
+   * modules it just received and the lookup see them immediately.
+   */
+  const modulesRef = useRef([]);
 
   useEffect(() => {
     let active = true;
@@ -109,20 +156,79 @@ export default function PosWorkspace() {
     setLoadError(null);
 
     loadPosBootstrap(outletId)
-      .then((payload) => {
+      .then(async (payload) => {
         if (!active) return;
 
         setTenant(payload.tenant);
         setUser(payload.me?.user || null);
-        setModules(
+        const enabledModules =
           payload.me?.business?.enabledModules ||
             payload.me?.tenant?.enabledModules ||
-            [],
-        );
+            [];
+
+        setModules(enabledModules);
+        modulesRef.current = enabledModules;
         setAccess(payload.access);
         setProducts(payload.products);
         setCategories(payload.categories);
         setHeldOrders(payload.heldOrders);
+
+        if (loadOrderId) {
+          try {
+            const token = typeof window !== "undefined" ? localStorage.getItem("indocia-token") : null;
+            const res = await fetch(`/api/business/orders/${loadOrderId}`, {
+              headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            if (!res.ok) {
+              const body = await res.json().catch(() => ({}));
+
+              if (active) {
+                toast.error(body.error || "Could not open that order");
+              }
+            } else if (res.ok && active) {
+              const data = await res.json();
+              const order = data.order;
+              if (order) {
+                const items = Array.isArray(order.items) ? order.items : [];
+                setCart(
+                  items.map((item, index) => ({
+                    lineId: `${item.productId || item.id || "line"}-${index}`,
+                    productId: item.productId || item.id || `line-${index}`,
+                    name: item.name || "Item",
+                    unitPrice: Number(item.unitPrice || item.price || 0),
+                    qty: Number(item.qty || 1),
+                    notes: item.notes || "",
+                    image: null,
+                  })),
+                );
+                setDraft(order);
+                setMode(order.mode || "dine-in");
+                setManualDiscount(Number(order.manualDiscount || 0));
+                setTaxRate(Number(order.taxRate ?? DEFAULT_TAX_RATE));
+                setSplitPayments([]);
+                setTender("");
+                setPaymentMode("cash");
+                const nextCustomer = order.customer
+                  ? {
+                      id: order.customerId || null,
+                      ...order.customer,
+                    }
+                  : null;
+                if (nextCustomer) {
+                  // Route through selectCustomer so the wallet balance and
+                  // membership credit are fetched too, not just the name.
+                  selectCustomer(nextCustomer);
+                } else {
+                  setCustomer(null);
+                  setMembership(null);
+                  setWalletInfo(null);
+                }
+              }
+            }
+          } catch (error) {
+            console.error("Failed to load order:", error);
+          }
+        }
       })
       .catch((error) => {
         if (active) setLoadError(error.message);
@@ -134,7 +240,7 @@ export default function PosWorkspace() {
     return () => {
       active = false;
     };
-  }, [outletId]);
+  }, [outletId, loadOrderId]);
 
   useEffect(() => {
     setPrinterReady(hasSavedPrinter());
@@ -371,7 +477,8 @@ export default function PosWorkspace() {
         } catch {}
       }
 
-      if (!nextCustomer?.id || !modules.includes("membership")) return;
+      if (!nextCustomer?.id || !modulesRef.current.includes("membership"))
+        return;
 
       const result = await lookupMembership(nextCustomer.id);
 
@@ -379,7 +486,7 @@ export default function PosWorkspace() {
         setMembership(result.membership);
       }
     },
-    [modules],
+    [],
   );
 
   const clearCustomer = useCallback(() => {
@@ -512,6 +619,17 @@ export default function PosWorkspace() {
 
   const handleCharge = useCallback(async () => {
     if (!cart.length || charging || busy) return;
+
+    /*
+     * An order opened from the list may already be settled. Charging a
+     * completed or cancelled record would take money a second time, and
+     * the server refuses the write - say so here instead. `clear` it via
+     * the New Order button to start a fresh ticket.
+     */
+    if (["completed", "cancelled"].includes(String(draft?.status))) {
+      toast.error("This order is already settled and cannot be charged");
+      return;
+    }
 
     const freeOrder = pricing.total <= 0;
 
@@ -668,6 +786,7 @@ export default function PosWorkspace() {
     pricing.total,
     tender,
     membership?.remaining,
+    draft?.status,
     ensureDraft,
     clearCart,
     reloadHeld,
@@ -771,7 +890,31 @@ export default function PosWorkspace() {
     if (charging) return;
     if (cart.length && !window.confirm("Clear the current cart?")) return;
     clearCart();
-  }, [cart.length, charging, clearCart]);
+
+    /*
+     * While the URL still carries ?orderId=, a reload would resurrect the
+     * opened order into what the user just cleared. Drop the param so the
+     * register behaves like a genuinely new ticket.
+     */
+    if (loadOrderId) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("orderId");
+
+      const query = params.toString();
+
+      router.replace(
+        query ? `/business/orders?${query}` : "/business/orders",
+        { scroll: false },
+      );
+    }
+  }, [
+    cart.length,
+    charging,
+    clearCart,
+    loadOrderId,
+    router,
+    searchParams,
+  ]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -936,6 +1079,12 @@ export default function PosWorkspace() {
         onHeldOrders={() => setHeldOpen(true)}
         onToggleFullscreen={toggleFullscreen}
       />
+      {(draft?.status) && (
+        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-1.5">
+          <div className="text-xs font-medium text-slate-600">Order Status</div>
+          <OrderStatusStepper status={draft.status} mode={draft.mode || mode} config={statusConfig} clickable onClick={() => setStatusOpen(true)} className="flex-1 justify-end" />
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <PosCatalog
@@ -981,15 +1130,6 @@ export default function PosWorkspace() {
           onKot={handleKot}
           onPrintBill={handlePrintBill}
           posConfig={posConfig}
-          onOpenInvoice={() => {
-          if (success?.invoiceId && success?.tenantSlug) {
-            window.open(`/t/${success.tenantSlug}/invoice/${success.invoiceId}?print=1`, "_blank", "noopener,noreferrer");
-            return;
-          }
-          if (success?.invoiceId) {
-            window.open(`/t/invoice/${success.invoiceId}?print=1`, "_blank", "noopener,noreferrer");
-          }
-        }}
           onHold={handleHold}
           paymentMode={paymentMode}
           onPaymentModeChange={setPaymentMode}
@@ -1119,6 +1259,85 @@ export default function PosWorkspace() {
           clearCart();
         }}
       />
+
+      <Dialog open={statusOpen} onOpenChange={(open) => {
+        setStatusOpen(open);
+        if (!open) setStatusNote("");
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Update Order Status</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {draft?.status && (
+              <div className="flex justify-center py-2">
+                <OrderStatusStepper status={draft.status} mode={draft.mode || mode} config={statusConfig} />
+              </div>
+            )}
+            {draft && (
+              <>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-slate-700">Change Status</label>
+                  <Select
+                    value={draft.status}
+                    onValueChange={async (newStatus) => {
+                      if (!draft?.id) return;
+                      setStatusUpdating(true);
+                      try {
+                        const result = await updateOrder(draft.id, {
+                          status: newStatus,
+                          ...(statusNote.trim() ? { statusNote: statusNote.trim() } : {}),
+                        });
+                        setDraft(result.order || result);
+                        toast.success(`Status updated to ${getOrderStatusLabel(newStatus)}`);
+                        setStatusNote("");
+                        reloadHeld();
+                      } catch (error) {
+                        toast.error(error.message);
+                      } finally {
+                        setStatusUpdating(false);
+                      }
+                    }}
+                    disabled={statusUpdating}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(statusOptionsForKind(
+                        statusConfig,
+                        kindForMode(draft.mode || mode),
+                        /* Delivery states only for delivery records. */
+                        String(draft?.mode || mode).toLowerCase() ===
+                          "delivery",
+                      ) || []).map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="cancelled">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-slate-700">Notes (optional)</label>
+                  <Textarea
+                    value={statusNote}
+                    onChange={(e) => setStatusNote(e.target.value)}
+                    placeholder="Add a note about this status change..."
+                    className="min-h-[60px] text-sm"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStatusOpen(false)} disabled={statusUpdating}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

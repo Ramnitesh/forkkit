@@ -9,6 +9,7 @@ import { isKnownIndustry } from "@/lib/industry-setup";
 import { normalizeStorefrontSettings } from "@/lib/storefront-settings";
 import { normalizePaymentSettings } from "@/lib/payment-settings";
 import { normalizeReturnSettings } from "@/lib/return-settings";
+import { normalizeOrderStatusSettings } from "@/lib/order-status-config";
 
 /** PUT /api/business/tenant - update the business's storefront settings. */
 export async function PUT(request) {
@@ -119,6 +120,18 @@ export async function PUT(request) {
     body.returnSettings = normalizeReturnSettings(body.returnSettings);
   }
 
+  /*
+   * Status workflows are clamped the same way as the other jsonb settings:
+   * only canonical keys survive, labels are capped, and a half-formed merge
+   * from whatever client sent it cannot widen the vocabulary the server
+   * settles bills against. See lib/order-status-config.js.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "orderStatusSettings")) {
+    body.orderStatusSettings = normalizeOrderStatusSettings(
+      body.orderStatusSettings,
+    );
+  }
+
   const updateBody = {
     ...body,
   };
@@ -165,6 +178,7 @@ export async function PUT(request) {
     "storefrontSettings",
     "paymentSettings",
     "returnSettings",
+    "orderStatusSettings",
   ];
 
   const { set, values } = buildUpdate(updateBody, allowed);

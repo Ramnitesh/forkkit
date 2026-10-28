@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Loader2, Store, Settings, User, Check, Eye, Lock, LayoutTemplate, CreditCard } from "lucide-react";
+import { Loader2, Store, Settings, User, Check, Eye, Lock, LayoutTemplate, CreditCard, ListOrdered } from "lucide-react";
 import { isServiceTemplate } from "@/lib/product-types";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
 import { getIndustriesByGroup } from "@/lib/industry-setup";
@@ -20,6 +20,10 @@ import {
 } from "@/lib/storefront-settings";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
+import {
+  resolveOrderStatusSettings,
+  hasBookingWorkflow,
+} from "@/lib/order-status-config";
 
 const Required = () => <span className="ml-1 text-red-500">*</span>;
 
@@ -87,6 +91,82 @@ export default function BusinessSettings() {
       ...(t?.paymentSettings || {}),
       cod: { ...paymentSettings.cod, ...patch },
     });
+
+  /*
+   * Per-business-type status workflows (orders + bookings). Resolved to the
+   * template's defaults whenever nothing (or something unusable) is stored,
+   * so the editor always renders a full workflow even for a brand-new
+   * tenant. Saved inside businessData as part of "Save business settings".
+   */
+  const statusConfig = resolveOrderStatusSettings(t || {});
+
+  const workflows = [
+    {
+      kind: "orders",
+      title: "Order workflow",
+      note: "Pickup, delivery and dine-in records.",
+    },
+    ...(hasBookingWorkflow(t?.template)
+      ? [
+          {
+            kind: "bookings",
+            title: "Booking workflow",
+            note: "Bookings, appointments and reservations.",
+          },
+        ]
+      : []),
+  ];
+
+  const writeStatusConfig = (kind, rows) =>
+    /*
+     * Writes only the kind being edited over the STORED settings, never the
+     * resolved config - baking resolved template defaults into the row would
+     * stop them following a later change to the business type.
+     */
+    setBusinessField("orderStatusSettings", {
+      ...(t?.orderStatusSettings || {}),
+      [kind]: rows,
+    });
+
+  const renameStep = (kind, key, label) =>
+    writeStatusConfig(
+      kind,
+      (statusConfig[kind] || []).map((row) =>
+        row.key === key ? { ...row, label } : row,
+      ),
+    );
+
+  const moveStep = (kind, index, direction) => {
+    const rows = [...(statusConfig[kind] || [])];
+    const target = index + direction;
+
+    if (target < 0 || target >= rows.length) return;
+
+    [rows[index], rows[target]] = [rows[target], rows[index]];
+
+    writeStatusConfig(kind, rows);
+  };
+
+  const toggleStep = (kind, index, enabled) =>
+    writeStatusConfig(
+      kind,
+      (statusConfig[kind] || []).map((row, i) =>
+        i === index ? { ...row, enabled } : row,
+      ),
+    );
+
+  const resetWorkflow = (kind) => {
+    /*
+     * Reset REMOVES the stored override for the kind rather than writing the
+     * resolved list back, so the kind follows the template's defaults again
+     * from then on.
+     */
+    const stored = { ...(t?.orderStatusSettings || {}) };
+
+    delete stored[kind];
+
+    setBusinessField("orderStatusSettings", stored);
+  };
 
   /*
    * Return policy. Resolved through the shared helper so the form and the
@@ -682,6 +762,16 @@ export default function BusinessSettings() {
         },
 
         /*
+         * Status workflow overrides (canonical keys, custom labels, hidden
+         * steps). Sanitized to the canonical shape server-side. Absent when
+         * untouched, so the template defaults stay in charge. See
+         * lib/order-status-config.js.
+         */
+        ...(t.orderStatusSettings
+          ? { orderStatusSettings: t.orderStatusSettings }
+          : {}),
+
+        /*
          * Persist normalized per-day hours (shift, break, second shift and
          * closed flag) so the storefront can resolve each weekday's
          * schedule reliably.
@@ -858,7 +948,7 @@ export default function BusinessSettings() {
       {/* TABS */}
       {/* ================================================= */}
 
-      <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 sm:grid-cols-5">
         {/* BUSINESS */}
 
         <button
@@ -925,11 +1015,26 @@ export default function BusinessSettings() {
           <CreditCard className="h-4 w-4" />
           <span>Payments</span>
         </button>
+        {/*
+          Statuses lives beside the store tabs because what it writes - the
+          workflow your team follows on orders and bookings - is operational
+          behaviour, like payments. Owner/manager only, like every other
+          tenant setting.
+        */}
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => setActiveTab("statuses")}
+          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
+            activeTab === "statuses"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-500 hover:text-slate-900"
+          }`}
+        >
+          <ListOrdered className="h-4 w-4" />
+          <span>Statuses</span>
+        </button>
       </div>
-
-      {/* ================================================= */}
-      {/* CARD */}
-      {/* ================================================= */}
 
       <Card className="overflow-hidden">
         {/* ================================================= */}
@@ -1921,6 +2026,106 @@ export default function BusinessSettings() {
         {/* MY PROFILE */}
         {/* ================================================= */}
 
+        {/* ================================================= */}
+        {/* STATUSES */}
+        {/* ================================================= */}
+
+        {activeTab === "statuses" && (
+          <div className="p-6">
+            <div className="mb-6">
+              <h2 className="text-lg font-semibold">Order & booking statuses</h2>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                The workflow your team follows on each record type, set up for
+                your business type. Rename a step, hide one you don't use, or
+                reorder them. "Completed" and "Cancelled" are always the
+                final steps.
+              </p>
+            </div>
+
+            {workflows.map(({ kind, title, note }) => (
+              <div key={kind} className="mb-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Label className="text-sm font-semibold">{title}</Label>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => resetWorkflow(kind)}
+                  >
+                    Reset to default
+                  </Button>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  {(statusConfig[kind] || []).map((row, index) => (
+                    <div
+                      key={row.key}
+                      className="flex flex-wrap items-center gap-2 rounded-xl border p-2"
+                    >
+                      {/* Up / down */}
+                      <div className="flex flex-col gap-0.5">
+                        <button
+                          type="button"
+                          aria-label="Move step up"
+                          disabled={isBusy || index === 0}
+                          onClick={() => moveStep(kind, index, -1)}
+                          className="rounded px-1 text-xs text-slate-400 disabled:opacity-30"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Move step down"
+                          disabled={
+                            isBusy ||
+                            index === (statusConfig[kind] || []).length - 1
+                          }
+                          onClick={() => moveStep(kind, index, 1)}
+                          className="rounded px-1 text-xs text-slate-400 disabled:opacity-30"
+                        >
+                          ▼
+                        </button>
+                      </div>
+
+                      <Input
+                        className="h-8 min-w-0 flex-1 text-sm"
+                        maxLength={40}
+                        disabled={isBusy}
+                        value={row.label}
+                        onChange={(e) =>
+                          renameStep(kind, row.key, e.target.value)
+                        }
+                      />
+
+                      <span className="text-[11px] text-slate-400">
+                        #{row.key}
+                      </span>
+
+                      <Switch
+                        checked={row.enabled !== false}
+                        disabled={isBusy}
+                        onCheckedChange={(value) =>
+                          toggleStep(kind, index, value)
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            <p className="mt-2 text-xs text-muted-foreground">
+              Hidden steps no longer appear on new records, but older records
+              saved with them stay intact and readable.
+            </p>
+          </div>
+        )}
+
         {activeTab === "profile" && (
           <div className="p-6">
             <div className="mb-6">
@@ -2040,7 +2245,8 @@ export default function BusinessSettings() {
 
           {(activeTab === "business" ||
             activeTab === "store" ||
-            activeTab === "payments") && (
+            activeTab === "payments" ||
+            activeTab === "statuses") && (
             <Button
               onClick={saveBusiness}
               disabled={isBusy}

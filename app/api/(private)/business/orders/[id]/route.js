@@ -259,6 +259,54 @@ async function recomputeMembership({
 }
 
 /**
+ * GET /api/business/orders/:id - one record for the tenant.
+ *
+ * Serves the POS hydrate: opening a record from the orders list pushes
+ * `?view=pos&orderId=...` and the workspace fetches this row to seed the
+ * cart, mode, discounts and customer. This handler did not exist, so the
+ * POS saw a 405 and silently opened an empty register.
+ *
+ * Returns the same `order` envelope as the PATCH save, with items
+ * normalized for the same reason - the payload re-seeds a client draft,
+ * and a legacy raw item list would put a zeroed price on screen.
+ */
+export async function GET(request, { params }) {
+  const db = getDb();
+
+  await ensureSchema();
+
+  const { user, error } = await requirePermission(request, "orders", "read");
+
+  if (error) return error;
+
+  const { id: orderId } = await params;
+
+  if (!orderId) {
+    return err("Order id is required", 400);
+  }
+
+  const { rows: orderRows } = await db.query(
+    `
+      ${ORDER_PROJECTION}
+      WHERE id=$1 AND "tenantId"=$2
+      LIMIT 1
+    `,
+    [orderId, user.tenantId],
+  );
+
+  const order = orderRows[0];
+
+  if (!order) {
+    return err("Order not found", 404);
+  }
+
+  return json({
+    success: true,
+    order: { ...order, items: normalizeOrderItems(order.items) },
+  });
+}
+
+/**
  * PATCH /api/business/orders/:id - tenant edits an order/booking
  * (items & prices, status, payment type / amount / status).
  *

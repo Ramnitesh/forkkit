@@ -33,7 +33,8 @@ export async function getTenantById(db, tenantId) {
         "industrySetup",
         "storefrontSettings",
         "paymentSettings",
-        "returnSettings"
+        "returnSettings",
+        "orderStatusSettings"
       FROM tenants
       WHERE id = $1
       LIMIT 1

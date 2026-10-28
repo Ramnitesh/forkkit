@@ -32,7 +32,13 @@ import { normalizePaymentSource } from "@/lib/payment-source";
 import {
   getRecordCapabilities,
   supportsDelivery,
+  supportsOrders,
 } from "@/lib/business-capabilities";
+import {
+  resolveOrderStatusSettings,
+  statusOptionsForKind,
+  kindForMode,
+} from "@/lib/order-status-config";
 import {
   getRecordAccess,
   describeBookingLock,
@@ -40,6 +46,7 @@ import {
 } from "@/lib/record-access";
 import ServiceProductPicker from "@/components/business/ServiceProductPicker";
 import OrderStatusBadge from "@/components/business/OrderStatusBadge";
+import OrderStatusStepper from "@/components/business/OrderStatusStepper";
 import {
   Dialog,
   DialogContent,
@@ -57,6 +64,7 @@ import {
   Clock,
   MapPin,
   ShoppingBag,
+  ShoppingCart,
   User,
   X,
   Plus,
@@ -957,6 +965,14 @@ function OrdersWorkspace() {
   const [tenantTemplate, setTenantTemplate] = useState(null);
 
   /*
+   * The tenant row as the list API returned it, kept whole so the status
+   * workflow resolver can read the tenant's stored `orderStatusSettings`
+   * (lib/order-status-config.js). `tenantTemplate` above already serves the
+   * capability checks; this serves label resolution.
+   */
+  const [tenantInfo, setTenantInfo] = useState(null);
+
+  /*
    * Server-resolved booking entitlement (lib/record-access.js). Preferred
    * over re-deriving it here because the server's verdict includes the
    * all-time grandfather count, which the client cannot see from a single
@@ -1758,6 +1774,46 @@ function OrdersWorkspace() {
 
   const canUsePos =
     canReadOrders && canCreateOrders && canEditOrders && canReadProducts;
+
+  /*
+   * The tenant's resolved status workflows (lib/order-status-config.js):
+   * per-business-type steps, renamed / hidden / reordered from Settings.
+   * Undefined until the first list load resolves, but every consumer
+   * guards on it and falls back to canonical labels, so the first paint
+   * is never blocked on it.
+   */
+  const statusConfig = useMemo(
+    () => resolveOrderStatusSettings(tenantInfo),
+    [tenantInfo],
+  );
+
+  /*
+   * The filter dropdown lists the workflow this business actually runs,
+   * labeled the way Settings named it. Service templates (salon / spa /
+   * gym) run no order workflow, so their filter speaks bookings instead.
+   */
+  const filterStatusOptions =
+    statusOptionsForKind(
+      statusConfig,
+      supportsOrders(tenantTemplate) ? "orders" : "bookings",
+      true,
+    ) || [];
+
+  /*
+   * Options for one open record's dropdown: its own workflow kind, with
+   * the delivery rail only when the record is (or the business supports)
+   * delivery. The server still validates every canonical key, so a stale
+   * filter can never strangle a save - see the invariant in
+   * lib/order-status-config.js.
+   */
+  const recordStatusOptions =
+    (selectedOrder &&
+      statusOptionsForKind(
+        statusConfig,
+        kindForMode(selectedOrder.mode),
+        supportsDelivery(tenantTemplate) || selectedOrder.mode === "delivery",
+      )) ||
+    [];
 
   const posParams = new URLSearchParams(searchParams.toString());
   posParams.set("view", "pos");
@@ -2718,6 +2774,7 @@ function OrdersWorkspace() {
         setTotal(Number(data.total || 0));
         setTotalPages(Math.max(Number(data.totalPages) || 1, 1));
         setTenantTemplate(data.tenant?.template || null);
+        setTenantInfo(data.tenant || null);
         setTenantSlug(data.tenant?.slug || null);
         setServerAccess(data.access || null);
       } catch (error) {
@@ -3637,10 +3694,12 @@ function OrdersWorkspace() {
   // ============================================================
 
   const openOrder = (order) => {
-    setSelectedOrder(order);
-
-    // Merge rather than replace, so the filters survive the round trip.
-    applyFilters({ id: order.id });
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("view", "pos");
+    if (order?.id) {
+      params.set("orderId", order.id);
+    }
+    router.push(`/business/orders?${params.toString()}`, { scroll: false });
   };
 
   // ============================================================
@@ -4245,30 +4304,47 @@ function OrdersWorkspace() {
             right, so the primary action never scrolls out of reach.
         ================================================================= */}
 
-        <div className="sticky top-0 z-30 flex h-12 items-center gap-2 rounded-lg border bg-background/95 px-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="sticky top-0 z-30 flex flex-wrap items-center gap-2 rounded-xl border bg-white px-3 py-2 shadow-sm">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             onClick={closeOrderDetails}
             aria-label="Back to list"
-            className="h-8 w-8 shrink-0"
+            className="h-9 w-9 shrink-0 rounded-xl text-slate-600"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-5 w-5" />
           </Button>
 
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              #{String(o.id).slice(0, 8).toUpperCase()}
-            </span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+              {type === "booking" ? (
+                <CalendarDays className="h-5 w-5" />
+              ) : (
+                <ShoppingCart className="h-5 w-5" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-sm font-bold sm:text-base">
+                  {type === "booking" ? "Appointment / Booking" : "Order"}
+                </span>
+                <span className="hidden rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 sm:inline-flex">
+                  #{String(o.id).slice(0, 8).toUpperCase()}
+                </span>
+              </div>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {o.customer?.name || "Walk-in customer"}
+                {o.createdAt ? ` · ${formatDateTime(o.createdAt)}` : ""}
+              </p>
+            </div>
+          </div>
 
-            <span className="hidden truncate text-sm font-semibold sm:inline">
-              {getTypeLabel(o)}
-            </span>
-
-            <OrderStatusBadge
+          <div className="hidden flex-1 justify-center md:flex">
+            <OrderStatusStepper
               status={draftStatus || o.status}
-              className="shrink-0 px-1.5 py-0 text-[10px]"
+              mode={o.mode}
+              config={statusConfig}
             />
           </div>
 
@@ -4356,12 +4432,12 @@ function OrdersWorkspace() {
           </div>
         </div>
 
-        <div className="grid gap-2 lg:grid-cols-[minmax(0,1.68fr)_minmax(296px,1fr)] lg:items-start lg:gap-3">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)] lg:items-start">
           {/* ============================================================
-              LEFT - the record itself
+              LEFT - the record items
           ============================================================= */}
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             {/* BOOKING QUICK GLANCE - one dense strip, not a hero card */}
 
             {type === "booking" && (
@@ -4814,9 +4890,9 @@ function OrdersWorkspace() {
                     disabled={recordLocked}
                     className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {orderStatusesForMode(o.mode).map((status) => (
-                      <option key={status} value={status}>
-                        {getOrderStatusLabel(status)}
+                    {recordStatusOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
                       </option>
                     ))}
                   </select>
@@ -5526,7 +5602,7 @@ function OrdersWorkspace() {
               is being edited.
           ============================================================= */}
 
-          <div className="space-y-2 lg:sticky lg:top-14">
+          <div className="space-y-3 lg:sticky lg:top-[4.5rem]">
             <Card className="p-3">
               <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <CreditCard className="h-3.5 w-3.5" />
@@ -7008,6 +7084,8 @@ function OrdersWorkspace() {
 
                           <OrderStatusBadge
                             status={record.status}
+                            mode={record.mode}
+                            config={statusConfig}
                             className="px-1.5 py-0 text-[10px]"
                           />
 
@@ -7073,44 +7151,43 @@ function OrdersWorkspace() {
   // ============================================================
 
   return (
-    <div className="space-y-2">
-      {/* COMPACT HEADER */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-lg font-bold tracking-tight sm:text-xl">
-            {access.hasOrders && access.supportsBookings
-              ? "Orders & Appointments"
-              : access.isService
-                ? "Appointments"
-                : "Orders"}
-          </h1>
-
-          <Badge
-            variant="secondary"
-            className="shrink-0 text-[10px] font-medium"
-          >
-            {loading ? "…" : total}{" "}
-            {total === 1
-              ? isSalon
-                ? "appointment"
-                : "record"
-              : isSalon
-                ? "appointments"
-                : "records"}
-          </Badge>
+    <div className="space-y-3">
+      {/* HEADER - POS Style */}
+      <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 rounded-xl shadow-sm">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <ShoppingCart className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-base font-bold text-slate-900 sm:text-lg">
+                {access.hasOrders && access.supportsBookings
+                  ? "Orders & Appointments"
+                  : access.isService
+                    ? "Appointments"
+                    : "Orders"}
+              </h1>
+              <span className="hidden rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 sm:inline-flex">
+                {loading ? "…" : total}
+              </span>
+            </div>
+            <p className="truncate text-[11px] text-slate-500">
+              {loading ? "Loading..." : `${total} ${total === 1 ? "record" : "records"}`}
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5">
           {canUsePos && (
             <Button
               asChild
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 text-xs"
+              className="h-9 gap-1.5 rounded-xl"
             >
               <Link href={posHref}>
-                <MonitorSmartphone className="h-3.5 w-3.5" />
-                POS
+                <MonitorSmartphone className="h-4 w-4" />
+                <span className="hidden sm:inline">POS</span>
               </Link>
             </Button>
           )}
@@ -7122,24 +7199,23 @@ function OrdersWorkspace() {
             onClick={() => loadOrders(false)}
             disabled={refreshing}
             aria-label="Refresh"
-            className="h-8 w-8"
+            className="h-9 w-9 rounded-xl"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
             />
           </Button>
 
           <Button
             type="button"
-            size="sm"
             onClick={openCreateDialog}
-            className="h-8 bg-gradient-to-r from-orange-500 to-rose-500 text-xs"
+            className="h-9 gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800"
           >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {recordCaps.isService ? "New appointment" : "New order"}
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">{recordCaps.isService ? "New appointment" : "New order"}</span>
           </Button>
         </div>
-      </div>
+      </header>
 
       {/* SEGMENTED VIEW TABS */}
       <RecordTypeTabs
@@ -7150,9 +7226,10 @@ function OrdersWorkspace() {
         bookingLabel={bookingLabel}
       />
 
-      {/* COMPACT FILTER TOOLBAR */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-background p-1.5">
-        <div className="relative min-w-[160px] flex-1">
+      {/* FILTER TOOLBAR - POS Style */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={searchTerm}
             onChange={(e) =>
@@ -7161,19 +7238,16 @@ function OrdersWorkspace() {
                 page: undefined,
               })
             }
-            placeholder="Search name, phone or order ID…"
+            placeholder="Search name, phone or order ID..."
             aria-label="Search by customer name, phone or order ID"
-            className="h-8 pl-7 text-xs"
+            className="h-9 rounded-xl border-slate-200 bg-white pl-9 text-sm shadow-sm"
           />
-
-          <Search className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
         </div>
 
         <Select
           value={activePreset}
           onValueChange={(value) => {
             if (value === "custom") {
-              // Opens the More Filters popover, which owns the picker.
               setRangeOpen(true);
               setRangeDraft({
                 from: dateFrom ? new Date(dateFrom) : undefined,
@@ -7185,7 +7259,7 @@ function OrdersWorkspace() {
           }}
         >
           <SelectTrigger
-            className="h-8 w-[124px] shrink-0 text-xs"
+            className="h-9 w-[130px] shrink-0 rounded-xl border-slate-200 text-sm"
             aria-label="Date range"
           >
             <SelectValue />
@@ -7208,7 +7282,7 @@ function OrdersWorkspace() {
           }
         >
           <SelectTrigger
-            className="h-8 w-[112px] shrink-0 text-xs"
+            className="h-9 w-[120px] shrink-0 rounded-xl border-slate-200 text-sm"
             aria-label="Status"
           >
             <SelectValue placeholder="Status" />
@@ -7216,7 +7290,7 @@ function OrdersWorkspace() {
 
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
-            {ORDER_STATUS_OPTIONS.map((option) => (
+            {filterStatusOptions.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>
@@ -7224,12 +7298,6 @@ function OrdersWorkspace() {
           </SelectContent>
         </Select>
 
-        {/*
-          Custom range and page size live in here rather than as permanent
-          toolbar controls, so the bar stays one row tall. `rangeOpen` is
-          the same state the "Custom range" item in the Date dropdown sets,
-          so both entries point at one popover.
-        */}
         <Popover
           open={rangeOpen}
           onOpenChange={(open) => {
@@ -7248,9 +7316,9 @@ function OrdersWorkspace() {
               type="button"
               size="sm"
               variant={activePreset === "custom" ? "default" : "outline"}
-              className="h-8 shrink-0 px-2 text-xs"
+              className="h-9 shrink-0 rounded-xl px-3 text-sm"
             >
-              <ChevronDown className="mr-1 h-3.5 w-3.5" />
+              <ChevronDown className="mr-1.5 h-4 w-4" />
               More filters
             </Button>
           </PopoverTrigger>
@@ -7311,7 +7379,7 @@ function OrdersWorkspace() {
             size="sm"
             variant="ghost"
             onClick={clearFilters}
-            className="h-8 shrink-0 px-2 text-xs"
+            className="h-9 shrink-0 rounded-xl px-3 text-sm text-slate-600"
           >
             Clear
           </Button>
@@ -7328,8 +7396,11 @@ function OrdersWorkspace() {
       {isBookingsLocked ? (
         <BookingsUpgradeCard access={access} />
       ) : filteredOrders.length === 0 ? (
-        <Card className="p-6 text-center">
-          <p className="text-sm font-medium text-foreground">
+        <Card className="p-8 text-center border-slate-200 shadow-sm">
+          <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-slate-50 text-slate-300 mb-3">
+            <ShoppingBag className="h-6 w-6" />
+          </div>
+          <p className="text-sm font-semibold text-slate-900">
             No{" "}
             {statusFilter
               ? `${statusFilter.charAt(0).toUpperCase()}${statusFilter.slice(1)} `
@@ -7340,7 +7411,7 @@ function OrdersWorkspace() {
                 ? orderLabel.toLowerCase()
                 : "records"}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-slate-500">
             Nothing matches {describeDateRange(dateFrom, dateTo).toLowerCase()}
             {statusFilter ? ` with status ${statusFilter}` : ""}.
           </p>
@@ -7349,7 +7420,7 @@ function OrdersWorkspace() {
               type="button"
               variant="outline"
               size="sm"
-              className="mt-3 h-8"
+              className="mt-4 h-9 rounded-xl"
               onClick={clearFilters}
             >
               Clear filters
@@ -7357,9 +7428,9 @@ function OrdersWorkspace() {
           )}
         </Card>
       ) : (
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden border-slate-200 shadow-sm">
           {/* TABLE HEADER - desktop only */}
-          <div className="hidden grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 border-b bg-muted/30 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 border-b border-slate-100 bg-slate-50/50 px-4 py-2 text-[9px] font-semibold uppercase tracking-wider text-slate-500 lg:grid">
             <span>Order / customer</span>
             <span>Schedule</span>
             <span className="text-center">Items</span>
@@ -7401,41 +7472,47 @@ function OrdersWorkspace() {
                   key={o.id}
                   type="button"
                   onClick={() => openOrder(o)}
-                  className="group block w-full text-left transition hover:bg-muted/40"
+                  className="group block w-full text-left transition hover:bg-slate-50"
                 >
                   {/* DESKTOP - one dense row */}
-                  <div className="hidden min-h-[68px] grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 px-3 py-2 lg:grid">
+                  <div className="hidden min-h-[68px] grid-cols-[minmax(0,1fr)_104px_56px_112px_100px_86px] items-center gap-2 px-4 py-2.5 lg:grid">
                     {/* ID + CUSTOMER */}
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                        #{String(o.id).slice(0, 8).toUpperCase()}
-                      </span>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+                        {type === "booking" ? (
+                          <CalendarDays className="h-4 w-4" />
+                        ) : (
+                          <ShoppingCart className="h-4 w-4" />
+                        )}
+                      </div>
 
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold leading-tight">
+                        <div className="truncate text-sm font-semibold text-slate-900 leading-tight">
                           {customer.name || "Unknown customer"}
                         </div>
 
-                        <div className="truncate text-[10px] leading-tight text-muted-foreground">
-                          {customer.phone || "No phone"}
+                        <div className="flex items-center gap-1.5 truncate text-[10px] leading-tight text-slate-500">
+                          <span className="font-mono">#{String(o.id).slice(0, 8).toUpperCase()}</span>
+                          <span>·</span>
+                          <span>{customer.phone || "No phone"}</span>
                         </div>
                       </div>
                     </div>
 
                     {/* SCHEDULE */}
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold leading-tight tabular-nums">
+                      <div className="truncate text-xs font-semibold leading-tight tabular-nums text-slate-900">
                         {rowTime ? formatRowTime(rowTime) : "-"}
                       </div>
 
-                      <div className="truncate text-[10px] leading-tight text-muted-foreground">
+                      <div className="truncate text-[10px] leading-tight text-slate-500">
                         {rowTime ? formatRowDate(rowTime) : "No date"}
                         {o.scheduledAt ? ` · ${getDurationMinutes(o)}m` : ""}
                       </div>
                     </div>
 
                     {/* ITEM COUNT */}
-                    <div className="text-center text-xs tabular-nums text-muted-foreground">
+                    <div className="text-center text-xs tabular-nums text-slate-600">
                       {itemCount > 0 ? itemCount : "-"}
                     </div>
 
@@ -7446,10 +7523,12 @@ function OrdersWorkspace() {
                     <div className="flex min-w-0 flex-col items-start gap-0.5">
                       <OrderStatusBadge
                         status={o.status}
+                        mode={o.mode}
+                        config={statusConfig}
                         className="max-w-full truncate px-1.5 py-0 text-[10px]"
                       />
 
-                      <div className="flex min-w-0 items-center gap-1 text-[9px] text-muted-foreground">
+                      <div className="flex min-w-0 items-center gap-1 text-[9px] text-slate-500">
                         <span className="truncate">
                           {type === "booking" ? bookingLabel : orderLabel}
                         </span>
@@ -7466,7 +7545,7 @@ function OrdersWorkspace() {
                       </div>
 
                       {o.invoiceId && (
-                        <span className="inline-flex items-center gap-0.5 text-[9px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-0.5 text-[9px] text-slate-500">
                           <Receipt className="h-2.5 w-2.5" />
                           {o.invoiceNumber || "Invoice"}
                         </span>
@@ -7474,27 +7553,31 @@ function OrdersWorkspace() {
                     </div>
 
                     {/* TOTAL */}
-                    <div className="flex items-center justify-end gap-1">
-                      <span className="text-sm font-bold tabular-nums">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <span className="text-sm font-bold tabular-nums text-slate-900">
                         {inr(o.total)}
                       </span>
 
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-600" />
                     </div>
                   </div>
 
                   {/* MOBILE - two compact lines */}
-                  <div className="space-y-1 px-3 py-2 lg:hidden">
+                  <div className="space-y-1.5 px-4 py-2.5 lg:hidden">
                     <div className="flex items-center gap-2">
-                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                        #{String(o.id).slice(0, 8).toUpperCase()}
-                      </span>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
+                        {type === "booking" ? (
+                          <CalendarDays className="h-3.5 w-3.5" />
+                        ) : (
+                          <ShoppingCart className="h-3.5 w-3.5" />
+                        )}
+                      </div>
 
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
                         {customer.name || "Unknown customer"}
                       </span>
 
-                      <span className="shrink-0 text-sm font-bold tabular-nums">
+                      <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
                         {inr(o.total)}
                       </span>
                     </div>
@@ -7537,6 +7620,8 @@ function OrdersWorkspace() {
 
                       <OrderStatusBadge
                         status={o.status}
+                        mode={o.mode}
+                        config={statusConfig}
                         className="px-1.5 py-0 text-[9px]"
                       />
 
@@ -7552,13 +7637,13 @@ function OrdersWorkspace() {
 
       {/* PAGINATION */}
       {!isCalendarView && totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+          <div className="flex items-center gap-2 text-sm text-slate-600">
             <span>
               Page {page} of {totalPages}
             </span>
             <Select value={String(pageSize)} onValueChange={setPageSize}>
-              <SelectTrigger className="h-7 w-[92px] text-[11px]">
+              <SelectTrigger className="h-8 w-[100px] rounded-lg text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -7575,23 +7660,23 @@ function OrdersWorkspace() {
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 px-2 text-xs"
+              className="h-8 rounded-lg px-3 text-sm"
               disabled={page <= 1 || loading}
               onClick={() => setPage(page - 1)}
             >
-              <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+              <ChevronLeft className="mr-1 h-4 w-4" />
               Prev
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 px-2 text-xs"
+              className="h-8 rounded-lg px-3 text-sm"
               disabled={page >= totalPages || loading}
               onClick={() => setPage(page + 1)}
             >
               Next
-              <ChevronRight className="ml-1 h-3.5 w-3.5" />
+              <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -7600,7 +7685,7 @@ function OrdersWorkspace() {
       {/* CREATE ORDER / APPOINTMENT DIALOG */}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle>
               {createForm.mode === "booking"

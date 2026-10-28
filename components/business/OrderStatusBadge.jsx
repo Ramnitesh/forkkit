@@ -1,6 +1,10 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { getOrderStatusLabel } from "@/lib/order-status";
+import {
+  kindForMode,
+  getStatusLabel,
+} from "@/lib/order-status-config";
 
 /**
  * Colour per order status, so the state of a record is readable at a glance
@@ -27,8 +31,19 @@ const STATUS_STYLES = {
 const FALLBACK_STYLE =
   "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600";
 
-export default function OrderStatusBadge({ status, className }) {
+export default function OrderStatusBadge({ status, className, config = null, mode = null }) {
   const normalized = String(status || "pending").trim().toLowerCase();
+
+  /*
+   * With a tenant config passed in, the label follows the business type's
+   * workflow (lib/order-status-config.js) - the chip's colour stays keyed on
+   * the canonical status so list scanning never changes meaning. Without a
+   * config this falls back to canonical labels, as before.
+   */
+  const label = config
+    ? getStatusLabel(config, kindForMode(mode), normalized) ||
+      getOrderStatusLabel(normalized)
+    : getOrderStatusLabel(normalized);
 
   return (
     <Badge
@@ -38,7 +53,7 @@ export default function OrderStatusBadge({ status, className }) {
         className,
       )}
     >
-      {getOrderStatusLabel(normalized)}
+      {label}
     </Badge>
   );
 }
