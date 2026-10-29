@@ -2,6 +2,7 @@
 
 import {
   BadgePercent,
+  CheckCircle2,
   ChevronDown,
   CreditCard,
   Crown,
@@ -68,6 +69,14 @@ export default function PosCart({
   busy,
   charging,
   posConfig,
+  /*
+   * The order currently open in the register may already be settled - an
+   * order recalled from the held list can have collected its full bill.
+   * `chargedMode` names the rail it was paid on so the mode strip can show
+   * that method as the selected one while blocking edits.
+   */
+  alreadyPaid = false,
+  chargedMode = null,
 }) {
   const membershipAvailable = Boolean(membership);
   const membershipCredit = Number(membership?.remaining || 0);
@@ -89,6 +98,7 @@ export default function PosCart({
     Number(tender) + 0.01 < pricing.total;
   const canCharge =
     cart.length > 0 &&
+    !alreadyPaid &&
     !busy &&
     !charging &&
     !splitMismatch &&
@@ -466,12 +476,20 @@ export default function PosCart({
                 const walletBalance = Number(walletInfo?.balance || 0);
                 const walletAvailable = walletBalance > 0;
                 const disabled =
-                  method.id === "membership"
+                  alreadyPaid ||
+                  (method.id === "membership"
                     ? !membershipAvailable
                     : method.id === "wallet"
                       ? !walletAvailable
-                      : false;
-                const active = paymentMode === method.id;
+                      : false);
+                /*
+                 * When the bill is already collected, the mode strip turns
+                 * into a readout: the rail the bill was paid on is kept in
+                 * the selected state and the others are inert.
+                 */
+                const active = alreadyPaid
+                  ? chargedMode === method.id
+                  : paymentMode === method.id;
 
                 return (
                   <button
@@ -481,9 +499,13 @@ export default function PosCart({
                     onClick={() => onPaymentModeChange(method.id)}
                     className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[9px] font-semibold transition ${
                       active
-                        ? "border-orange-300 bg-orange-50 text-orange-700"
+                        ? alreadyPaid
+                          ? "border-emerald-400 bg-emerald-50 text-emerald-700"
+                          : "border-orange-300 bg-orange-50 text-orange-700"
                         : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
-                    } disabled:cursor-not-allowed disabled:opacity-35`}
+                    } disabled:cursor-not-allowed ${
+                      alreadyPaid && active ? "" : "disabled:opacity-35"
+                    }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     {method.label}
@@ -491,6 +513,14 @@ export default function PosCart({
                 );
               })}
             </div>
+
+            {alreadyPaid && (
+              <p className="flex items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700">
+                <CheckCircle2 className="h-3 w-3" />
+                Bill collected
+                {chargedMode ? ` · ${paymentLabel(chargedMode)}` : ""}
+              </p>
+            )}
 
             {paymentMode === "cash" && (
               <div className="space-y-1.5">
@@ -561,7 +591,8 @@ export default function PosCart({
         <button
           type="button"
           onClick={onOpenSplit}
-          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600"
+          disabled={alreadyPaid}
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Split className="h-3 w-3" />
           Split payment
@@ -569,7 +600,11 @@ export default function PosCart({
 
         <Button
           type="button"
-          className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
+          className={`h-11 w-full rounded-xl text-sm font-bold text-white shadow-sm ${
+            alreadyPaid
+              ? "bg-emerald-600"
+              : "bg-slate-900 hover:bg-slate-800 disabled:opacity-50"
+          }`}
           disabled={!canCharge}
           onClick={onCharge}
         >
@@ -577,6 +612,11 @@ export default function PosCart({
             <span className="flex items-center gap-2">
               <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
               Processing...
+            </span>
+          ) : alreadyPaid ? (
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4" />
+              {`Payment charged ${inr(pricing.total)}`}
             </span>
           ) : (
             `Charge ${inr(pricing.total)}`

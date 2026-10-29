@@ -10,6 +10,7 @@ import PosCart from "@/components/pos/cart/pos-cart";
 import PosHeader from "@/components/pos/header/pos-header";
 import {
   BarcodeDialog,
+  ConfirmDialog,
   CustomerPickerDialog,
   CustomItemDialog,
   DiscountDialog,
@@ -43,6 +44,7 @@ import {
 } from "@/lib/pos/print";
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { hasPermission } from "@/lib/permissions";
+import { orderBalanceDue } from "@/lib/order-payments";
 import { hasSavedPrinter } from "@/lib/printer-transport";
 import { useOutletStore } from "@/lib/outlet-context";
 import { Button } from "@/components/ui/button";
@@ -134,6 +136,14 @@ export default function PosWorkspace() {
   const [successOpen, setSuccessOpen] = useState(false);
   const [statusNote, setStatusNote] = useState("");
   const [statusUpdating, setStatusUpdating] = useState(false);
+
+  /*
+   * In-register confirmation, replacing the browser window.confirm(): the
+   * flow that needs approval opens this modal and stores its "proceed"
+   * action here (clear cart / replace cart / cancel held order). The dialog
+   * below is a dumb shell over this state.
+   */
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const refreshTimer = useRef(null);
   const customerRequest = useRef(0);
@@ -617,21 +627,135 @@ export default function PosWorkspace() {
     }
   }, [busy, charging, ensureDraft, clearCart, reloadHeld]);
 
+  /*
+   * A record opened in the register (held order recall, ?orderId= deep
+   * link) can already have collected its full bill. A settled record must
+   * not be charged a second time - so the charge button reads "Payment
+   * charged" and the rail the bill was paid on is highlighted in the
+   * payment strip instead of staying selectable.
+   */
+  const alreadyPaid = useMemo(() => {
+    if (!draft?.id) return false;
+
+    const total = Math.max(0, Number(draft?.total || 0));
+    if (total <= 0.01) return false;
+
+    return orderBalanceDue(draft) <= 0.01;
+  }, [draft]);
+
+  const chargedMode = useMemo(() => {
+    if (!alreadyPaid) return null;
+
+    const rails = ["cash", "upi", "card", "wallet", "membership"];
+    const payments = Array.isArray(draft?.payments) ? draft.payments : [];
+
+    /*
+     * A single recorded payment names the rail this bill settled with -
+     * it beats any paymentType echo from an older write.
+     */
+    if (payments.length === 1) {
+      const method = String(payments[0]?.method || "").trim().toLowerCase();
+
+      if (rails.includes(method)) return method;
+    }
+
+    // Split bills crossed multiple rails; there is no single one to mark.
+    if (payments.length > 1) return null;
+
+    const type = String(draft?.paymentType || "").trim().toLowerCase();
+
+    if (type.includes("upi")) return "upi";
+    if (type.includes("card")) return "card";
+    if (type.includes("membership")) return "membership";
+    if (type.includes("wallet")) return "wallet";
+    if (type.includes("cash")) return "cash";
+
+    return null;
+  }, [alreadyPaid, draft]);
+
   const handleCharge = useCallback(async () => {
     if (!cart.length || charging || busy) return;
 
     /*
-     * An order opened from the list may already be settled. Charging a
-     * completed or cancelled record would take money a second time, and
-     * the server refuses the write - say so here instead. `clear` it via
-     * the New Order button to start a fresh ticket.
+     * A settled bill cannot take another charge - the PAID state is not an
+     * invitation to re-collect. The cart already communicates this by
+     * swapping the charge button for "Payment charged"; this guard keeps
+     * the Ctrl+Enter keyboard path from bypassing the disabled button.
      */
-    if (["completed", "cancelled"].includes(String(draft?.status))) {
-      toast.error("This order is already settled and cannot be charged");
+    if (alreadyPaid) {
+      toast.error("This bill has already been paid");
       return;
     }
 
-    const freeOrder = pricing.total <= 0;
+    /*
+     * An order opened from the list may already be completed. Completion
+     * and settlement are independent: a record can reach `completed`
+     * before the counter collects the money, and its invoice is still
+     * payable. Those records can be charged here - the server accepts the
+     * payment-only write - but a completed bill that has already
+     * collected its total (or a cancelled one) must not be charged again.
+     *
+     * "Already collected" is measured, not assumed: an order completed
+     * with a wallet draw has `walletApplied` set and owes nothing, while
+     * a merely completed one still owes the full total. The register has
+     * no way to show a balance left over after a part payment, so those
+     * are redirected to the reset flow rather than charging the full total
+     * a second time.
+     */
+    const draftStatus = String(draft?.status || "").toLowerCase();
+    const collectingOnCompleted = draftStatus === "completed";
+
+    if (draftStatus === "cancelled") {
+      toast.error("This order was cancelled and cannot be charged");
+      return;
+    }
+
+    if (collectingOnCompleted) {
+      const due = orderBalanceDue(draft);
+      const collected = Math.max(0, Number(draft?.total || 0) - due);
+
+      if (due <= 0.01) {
+        toast.error("This order is already settled and cannot be charged");
+        return;
+      }
+
+      if (collected > 0.01) {
+        toast.error(
+          "This order already has part of its payment recorded. Reset it from the Orders screen if the balance still needs to be collected.",
+        );
+        return;
+      }
+
+      /*
+       * Membership credit is drawn when the record completes, so it is
+       * gone by the time we are here; a wallet draw is refused by the
+       * server on a settled record. Only the external rails can settle a
+       * completed bill.
+       */
+      if (
+        ["membership", "wallet"].includes(paymentMode) ||
+        splitPayments.some((payment) =>
+          ["membership", "wallet"].includes(String(payment.method || "")),
+        )
+      ) {
+        toast.error(
+          "This order is already completed. Collect the balance with cash, UPI or card.",
+        );
+        return;
+      }
+    }
+
+    /*
+     * The figure this charge has to cover. A completed record's stored total
+     * is final (its items are locked), and it is the number the server will
+     * measure the payment rows against - so use it rather than the live
+     * cart quote, which can lag or omit the stored membership discount.
+     */
+    const chargeTotal = collectingOnCompleted
+      ? Number(draft?.total || 0)
+      : pricing.total;
+
+    const freeOrder = chargeTotal <= 0;
 
     let payments =
       splitPayments.length > 0
@@ -641,11 +765,11 @@ export default function PosWorkspace() {
           : [
               {
                 method: paymentMode,
-                amount: pricing.total,
+                amount: chargeTotal,
                 ...(paymentMode === "cash"
                   ? {
-                      tendered: Number(tender || pricing.total),
-                      change: Math.max(0, Number(tender || 0) - pricing.total),
+                      tendered: Number(tender || chargeTotal),
+                      change: Math.max(0, Number(tender || 0) - chargeTotal),
                     }
                   : {}),
               },
@@ -656,7 +780,7 @@ export default function PosWorkspace() {
       0,
     );
 
-    if (Math.abs(allocated - pricing.total) > 0.01) {
+    if (Math.abs(allocated - chargeTotal) > 0.01) {
       toast.error("Payments do not add up to the total");
       return;
     }
@@ -673,7 +797,7 @@ export default function PosWorkspace() {
       paymentMode === "cash" &&
       splitPayments.length === 0 &&
       tender !== "" &&
-      Number(tender) + 0.01 < pricing.total
+      Number(tender) + 0.01 < chargeTotal
     ) {
       toast.error("Cash received is less than the total");
       return;
@@ -682,7 +806,7 @@ export default function PosWorkspace() {
     if (
       paymentMode === "membership" &&
       splitPayments.length === 0 &&
-      Number(membership?.remaining || 0) + 0.01 < pricing.total
+      Number(membership?.remaining || 0) + 0.01 < chargeTotal
     ) {
       toast.error("Membership credit is not enough for this bill");
       return;
@@ -691,10 +815,17 @@ export default function PosWorkspace() {
     setCharging(true);
 
     try {
-      const order = await ensureDraft({ tokenize: true });
-      const serverTotal = Number(order.total ?? pricing.total);
+      /*
+       * A completed record is read-only apart from the payment fields, so
+       * `ensureDraft`'s item write would be refused. Its stored items and
+       * total are already final - charge against that snapshot.
+       */
+      const order = collectingOnCompleted
+        ? draft
+        : await ensureDraft({ tokenize: true });
+      const serverTotal = Number(order.total ?? chargeTotal);
 
-      if (Math.abs(serverTotal - pricing.total) > 0.01) {
+      if (Math.abs(serverTotal - chargeTotal) > 0.01) {
         if (splitPayments.length > 0) {
           toast.error(
             `The order total changed to ${inr(serverTotal)}. Review the split payment.`,
@@ -781,11 +912,13 @@ export default function PosWorkspace() {
     cart.length,
     charging,
     busy,
+    alreadyPaid,
     splitPayments,
     paymentMode,
     pricing.total,
     tender,
     membership?.remaining,
+    draft,
     draft?.status,
     ensureDraft,
     clearCart,
@@ -797,17 +930,8 @@ export default function PosWorkspace() {
     setSplitOpen(true);
   }, [paymentMode]);
 
-  const recallOrder = useCallback(
+  const applyRecall = useCallback(
     (order) => {
-      if (charging) return false;
-
-      if (
-        cart.length &&
-        !window.confirm("Replace the current cart with this held order?")
-      ) {
-        return false;
-      }
-
       const items = Array.isArray(order.items) ? order.items : [];
 
       setCart(
@@ -845,14 +969,40 @@ export default function PosWorkspace() {
 
       return true;
     },
-    [cart.length, charging, selectCustomer],
+    [selectCustomer],
   );
 
-  const discardHeld = useCallback(
-    async (order) => {
-      if (charging) return;
-      if (!window.confirm("Cancel this held order?")) return;
+  /*
+   * Replacing a cart the user has built is destructive, so it goes through
+   * the in-register confirm modal instead of window.confirm().
+   */
+  const recallOrder = useCallback(
+    (order) => {
+      if (charging) return false;
 
+      if (cart.length) {
+        setConfirmAction({
+          title: "Replace the current cart with this held order?",
+          description:
+            "Items currently in the register will be cleared and this held order loaded instead.",
+          confirmLabel: "Replace cart",
+          onConfirm: () => {
+            setConfirmAction(null);
+            setHeldOpen(false);
+            applyRecall(order);
+          },
+        });
+
+        return true;
+      }
+
+      return applyRecall(order);
+    },
+    [applyRecall, cart.length, charging],
+  );
+
+  const performDiscard = useCallback(
+    async (order) => {
       try {
         await updateOrder(order.id, { status: "cancelled" });
 
@@ -868,6 +1018,52 @@ export default function PosWorkspace() {
     },
     [charging, draft?.id, clearCart],
   );
+
+  const discardHeld = useCallback(
+    (order) => {
+      if (charging) return;
+
+      setConfirmAction({
+        title: "Cancel this held order?",
+        description: `${order?.token || "This held order"} will be marked cancelled.`,
+        confirmLabel: "Cancel order",
+        onConfirm: () => {
+          setConfirmAction(null);
+          setHeldOpen(false);
+          performDiscard(order);
+        },
+      });
+    },
+    [charging, performDiscard],
+  );
+
+  /*
+   * The note field is independent of the status: a save here writes
+   * `trackingNote` on its own, so a note can be added or edited without
+   * moving the status. The status select carries the same field along so a
+   * status change with a fresh note uploads both in one call.
+   */
+  const handleSaveStatusNote = useCallback(async () => {
+    const orderId = draft?.id;
+
+    if (!orderId || statusUpdating) return;
+
+    setStatusUpdating(true);
+
+    try {
+      const result = await updateOrder(orderId, {
+        trackingNote: statusNote.trim(),
+      });
+
+      setDraft(result.order || result);
+      toast.success("Note saved");
+      setStatusOpen(false);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setStatusUpdating(false);
+    }
+  }, [draft?.id, statusUpdating, statusNote]);
 
   const scanBarcode = useCallback(
     (code) => {
@@ -886,9 +1082,7 @@ export default function PosWorkspace() {
     [products, addProduct],
   );
 
-  const handleNewOrder = useCallback(() => {
-    if (charging) return;
-    if (cart.length && !window.confirm("Clear the current cart?")) return;
+  const performNewOrder = useCallback(() => {
     clearCart();
 
     /*
@@ -907,14 +1101,28 @@ export default function PosWorkspace() {
         { scroll: false },
       );
     }
-  }, [
-    cart.length,
-    charging,
-    clearCart,
-    loadOrderId,
-    router,
-    searchParams,
-  ]);
+  }, [clearCart, loadOrderId, router, searchParams]);
+
+  const handleNewOrder = useCallback(() => {
+    if (charging) return;
+
+    if (cart.length) {
+      setConfirmAction({
+        title: "Clear the current cart?",
+        description:
+          "The items in the current order will be removed to start a new one.",
+        confirmLabel: "Clear cart",
+        onConfirm: () => {
+          setConfirmAction(null);
+          performNewOrder();
+        },
+      });
+
+      return;
+    }
+
+    performNewOrder();
+  }, [cart.length, charging, performNewOrder]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -1080,9 +1288,19 @@ export default function PosWorkspace() {
         onToggleFullscreen={toggleFullscreen}
       />
       {(draft?.status) && (
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-1.5">
-          <div className="text-xs font-medium text-slate-600">Order Status</div>
-          <OrderStatusStepper status={draft.status} mode={draft.mode || mode} config={statusConfig} clickable onClick={() => setStatusOpen(true)} className="flex-1 justify-end" />
+        <div className="border-b border-slate-200 bg-white px-4 py-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-medium text-slate-600">Order Status</div>
+            <OrderStatusStepper status={draft.status} mode={draft.mode || mode} config={statusConfig} clickable onClick={() => setStatusOpen(true)} className="flex-1 justify-end" />
+          </div>
+          {draft?.trackingNote && (
+            <p
+              className="mt-0.5 truncate text-[11px] italic text-slate-500"
+              title={draft.trackingNote}
+            >
+              Note: {draft.trackingNote}
+            </p>
+          )}
         </div>
       )}
 
@@ -1170,6 +1388,8 @@ export default function PosWorkspace() {
           }}
           busy={busy}
           charging={charging}
+          alreadyPaid={alreadyPaid}
+          chargedMode={chargedMode}
         />
       </div>
 
@@ -1260,9 +1480,29 @@ export default function PosWorkspace() {
         }}
       />
 
+      {/*
+       * replaces window.confirm() for all destructive register actions -
+       * the pending action lives in confirmAction state.
+       */}
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        title={confirmAction?.title}
+        description={confirmAction?.description}
+        confirmLabel={confirmAction?.confirmLabel}
+        onConfirm={confirmAction?.onConfirm}
+      />
+
       <Dialog open={statusOpen} onOpenChange={(open) => {
         setStatusOpen(open);
-        if (!open) setStatusNote("");
+        /*
+         * The saved note lives on the record, so opening the editor seeds
+         * the textarea with it - the current note is visible (and editable)
+         * right where it was written, instead of hanging in mid-air.
+         */
+        setStatusNote(open ? draft?.trackingNote || "" : "");
       }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -1286,7 +1526,9 @@ export default function PosWorkspace() {
                       try {
                         const result = await updateOrder(draft.id, {
                           status: newStatus,
-                          ...(statusNote.trim() ? { statusNote: statusNote.trim() } : {}),
+                          ...(statusNote.trim()
+                            ? { trackingNote: statusNote.trim() }
+                            : {}),
                         });
                         setDraft(result.order || result);
                         toast.success(`Status updated to ${getOrderStatusLabel(newStatus)}`);
@@ -1315,7 +1557,6 @@ export default function PosWorkspace() {
                           {option.label}
                         </SelectItem>
                       ))}
-                      <SelectItem value="cancelled">Cancelled</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1331,8 +1572,25 @@ export default function PosWorkspace() {
               </>
             )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setStatusOpen(false)} disabled={statusUpdating}>
+          <DialogFooter className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              onClick={handleSaveStatusNote}
+              disabled={
+                statusUpdating ||
+                !draft ||
+                (statusNote.trim() || "") ===
+                  String(draft?.trackingNote || "").trim()
+              }
+            >
+              Save note
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStatusOpen(false)}
+              disabled={statusUpdating}
+            >
               Close
             </Button>
           </DialogFooter>

@@ -55,6 +55,7 @@ import { computeOrderPricing } from "@/lib/order-pricing";
 import {
   externalPaymentsTotal,
   normalizeOrderPayments,
+  orderBalanceDue,
   paymentsTotal,
 } from "@/lib/order-payments";
 
@@ -84,6 +85,30 @@ const SETTLED_RECORD_FIELDS = [
   "taxRate",
   "payments",
   "trackingNote",
+];
+
+/**
+ * The subset of a record that may still be written after it has completed,
+ * but ONLY while it still carries an unpaid balance.
+ *
+ * Completion is not the same thing as settlement. An order can reach
+ * `completed` before the counter has collected the money for it (the
+ * register and the orders screen both allow this on purpose), and the
+ * invoice it issued then remains payable - exactly like a bill handed to a
+ * customer. Locking the payment fields at completion left those records
+ * unpayable: the register showed "already settled" and the server refused
+ * the write, even though nothing had been collected.
+ *
+ * These fields record money against the bill; they do not re-price it, so
+ * allowing them cannot change what was sold or what the invoice says. A
+ * record that has already collected its total stays fully locked, and a
+ * cancelled record never takes payment.
+ */
+const PAYMENT_COLLECTION_FIELDS = [
+  "paymentType",
+  "paymentAmount",
+  "paymentSource",
+  "payments",
 ];
 
 /*
@@ -626,18 +651,52 @@ export async function PATCH(request, { params }) {
   }
 
   if (!hardResetRequested && !canEditRecord(beforeSnapshot)) {
+    const normalizedStoredStatus = String(
+      beforeSnapshot.status || "",
+    ).toLowerCase();
+
     /*
-     * Only the fields that describe WHAT was sold, FOR whom, WHEN and BY
-     * whom. Deliberately not `walletReturn`: handing money back is itself
-     * an unwind, and the reversal machinery below depends on it staying
-     * reachable. `applyMembership` is not listed either - it has its own
-     * guard that is stricter about when a consent may move.
+     * A completed record that still owes money is closed, not settled.
+     *
+     * The invoice issued at completion is payable, and money collected
+     * afterwards (cash / UPI / card at the counter) is a normal receipt
+     * against it. Only the fields that RECORD that money are reachable;
+     * everything that describes what was sold stays locked.
+     *
+     * Cancelled records take no payment at all, and a completed record
+     * that has already collected its total is genuinely settled - both
+     * fall through to the old read-only answer.
      */
+    const collectingBalance =
+      normalizedStoredStatus === "completed" &&
+      orderBalanceDue(beforeSnapshot) > 0.01;
+
     const settledEdits = SETTLED_RECORD_FIELDS.filter(
-      (field) => body[field] !== undefined,
+      (field) =>
+        body[field] !== undefined &&
+        !(collectingBalance && PAYMENT_COLLECTION_FIELDS.includes(field)),
     );
 
     if (settledEdits.length > 0) {
+      return err(
+        `A ${beforeSnapshot.status} record can't be edited. Reset it first if something needs to change.`,
+        409,
+      );
+    }
+
+    /*
+     * `paymentStatus` is not in SETTLED_RECORD_FIELDS (an open record has
+     * always been able to correct it), so guard the one thing it could do
+     * here: mark a record paid without collecting anything on it.
+     */
+    const paymentStatusChanging =
+      body.paymentStatus !== undefined &&
+      String(body.paymentStatus || "unpaid")
+        .trim()
+        .toLowerCase() !==
+        String(beforeSnapshot.paymentStatus || "unpaid").toLowerCase();
+
+    if (!collectingBalance && paymentStatusChanging) {
       return err(
         `A ${beforeSnapshot.status} record can't be edited. Reset it first if something needs to change.`,
         409,
@@ -1282,6 +1341,24 @@ export async function PATCH(request, { params }) {
       !(beforeSnapshot.membershipId || membership?.membershipId)
     ) {
       return err("This customer has no membership to charge", 400);
+    }
+
+    /*
+     * Membership credit is drawn once, when the record completes. A
+     * completed bill therefore cannot record a membership payment now:
+     * the draw has already happened (so this would mark money collected
+     * that never moved) or the record was settled from another pot (so
+     * the allowance was deliberately left alone). Either way the credit
+     * cannot be spent from here.
+     */
+    if (
+      String(beforeSnapshot.status || "").toLowerCase() === "completed" &&
+      payments.some((payment) => payment.method === "membership")
+    ) {
+      return err(
+        "Membership credit is settled when an order completes, so it can't be used on this bill now",
+        400,
+      );
     }
 
     setParts.push(`"payments"=$${index++}::jsonb`);

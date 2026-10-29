@@ -19,7 +19,11 @@ import {
 import { getTenantEnabledModules } from "@/lib/wallet";
 import { moveOrderWallet } from "@/lib/order-wallet";
 import { getMembershipAllowance } from "@/lib/membership";
-import { getRecordAccess } from "@/lib/record-access";
+import {
+  BOOKING_MODES,
+  ORDER_MODES,
+  getRecordAccess,
+} from "@/lib/record-access";
 import { PAYMENT_SOURCES, normalizePaymentSource } from "@/lib/payment-source";
 import { bindFulfillmentInstant } from "@/lib/order-window";
 import { computeOrderPricing } from "@/lib/order-pricing";
@@ -91,7 +95,12 @@ const ORDER_PROJECTION = `
   FROM orders
 `;
 
-import { ALLOWED_STATUSES, normalizeOrderStatus } from "@/lib/order-status";
+import {
+  ALLOWED_STATUSES,
+  ORDER_STAGE_STATUSES,
+  getOrderStage,
+  normalizeOrderStatus,
+} from "@/lib/order-status";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 
@@ -117,37 +126,59 @@ export async function GET(request) {
 
     const params = [user.tenantId, outletFilter];
 
-    let baseWhere = `"tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)`;
+    const baseWhere = `"tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)`;
 
-    const statusParam = searchParams.get("status");
-    let isAttentionMode = false;
-    let statusClause = '';
-    if (statusParam) {
-      const statuses = String(statusParam).split(',').map(st => normalizeOrderStatus(st)).filter(Boolean);
-      isAttentionMode = statuses.length > 1;
-      if (statuses.length > 1) {
-        const placeholders = statuses.map((_, i) => `$${params.length + i + 1}`).join(', ');
-        params.push(...statuses);
-        statusClause = ` AND status IN (${placeholders})`;
-      } else if (statuses.length === 1) {
-        params.push(statuses[0]);
-        statusClause = ` AND status = $${params.length}`;
-      }
+    /*
+     * TYPE - order vs booking.
+     *
+     * Also previously client-side, which made the counts disagree with the
+     * rows (and made "6 of 16" appear when the other 10 were bookings). The
+     * SQL mirrors getRecordKind(): a recognised mode wins, and a record with
+     * no recognised mode falls back to whether it carries a schedule.
+     */
+    const bookingModeSql = BOOKING_MODES.map((mode) => `'${mode}'`).join(", ");
+    const orderModeSql = ORDER_MODES.map((mode) => `'${mode}'`).join(", ");
+
+    const typeParam = String(searchParams.get("type") || "")
+      .trim()
+      .toLowerCase();
+
+    // Only these two values narrow the list. Anything else (including the
+    // page's pseudo-type "calendar") means "both record types".
+    const recordTypeFilter =
+      typeParam === "order" || typeParam === "booking" ? typeParam : "";
+
+    let typeClause = "";
+
+    if (recordTypeFilter === "booking") {
+      typeClause = ` AND (
+        LOWER(TRIM(COALESCE(mode, ''))) IN (${bookingModeSql})
+        OR (
+          LOWER(TRIM(COALESCE(mode, ''))) NOT IN (${orderModeSql})
+          AND NULLIF("scheduledAt", '') IS NOT NULL
+        )
+      )`;
+    } else if (recordTypeFilter === "order") {
+      typeClause = ` AND (
+        LOWER(TRIM(COALESCE(mode, ''))) IN (${orderModeSql})
+        OR (
+          LOWER(TRIM(COALESCE(mode, ''))) NOT IN (${bookingModeSql})
+          AND NULLIF("scheduledAt", '') IS NULL
+        )
+      )`;
     }
 
-    let where = baseWhere + statusClause;
-
-    // Prioritize future appointments/bookings that need attention (regardless of date filter)
-    if (isAttentionMode) {
-      where = `(${where} OR (
-        "tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)
-        AND (LOWER(COALESCE(mode,'')) IN ('booking','appointment','reservation') OR "scheduledAt" IS NOT NULL)
-        AND LOWER(COALESCE(status,'')) NOT IN ('completed','cancelled')
-        AND "scheduledAt" IS NOT NULL
-        AND "scheduledAt"::timestamptz >= (NOW() - interval '2 hours')
-        AND LOWER(COALESCE(status,'')) IN ('pending','confirmed','preparing','ready','in_transit','delivered')
-      ))`;
-    }
+    /*
+     * The same classification as a SELECT expression. The badge query scans
+     * every type once and groups by this value, so it can produce both the
+     * type-scoped stage counts and the all-types header total.
+     */
+    const recordKindSql = `CASE
+      WHEN LOWER(TRIM(COALESCE(mode, ''))) IN (${bookingModeSql}) THEN 'booking'
+      WHEN LOWER(TRIM(COALESCE(mode, ''))) IN (${orderModeSql}) THEN 'order'
+      WHEN NULLIF("scheduledAt", '') IS NOT NULL THEN 'booking'
+      ELSE 'order'
+    END`;
 
     /*
      * Fulfillment date, falling back to when the order was placed.
@@ -166,6 +197,39 @@ export async function GET(request) {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
 
+    /*
+     * Date and search are built as separate clauses even though they always
+     * ride together in the list WHERE: the badge/count query is allowed to
+     * keep the search but must DROP the date window (see scopeWhere below),
+     * so the two cannot stay glued into one string.
+     *
+     * Search is bound FIRST, so the badge/count query's parameter prefix ends
+     * exactly at the value its WHERE references - the date params that follow
+     * sit outside `scopeParamCount` instead of being bound to a query that
+     * never uses them.
+     */
+    let dateClause = "";
+    let searchClause = "";
+
+    // Deep-link support: /business/orders?search= matches the order
+    // reference, customer name, or customer phone.
+    const search = String(searchParams.get("search") || "")
+      .trim()
+      .slice(0, 120);
+
+    if (search) {
+      params.push(`%${search}%`);
+      searchClause += ` AND (id ILIKE $${params.length} OR customer->>'name' ILIKE $${params.length} OR customer->>'phone' ILIKE $${params.length})`;
+    }
+
+    /*
+     * The scope query's parameter count. Date, payment and status/stage
+     * params are appended below, so the stage-count query can take only the
+     * prefix it uses (`params.slice(0, scopeParamCount)`) without Postgres
+     * rejecting the extra bindings.
+     */
+    const scopeParamCount = params.length;
+
     if (from || to) {
       const { expression } = bindFulfillmentInstant(
         params,
@@ -180,25 +244,132 @@ export async function GET(request) {
       // fails loudly.
       if (from) {
         params.push(from);
-        where += ` AND ${expression} >= $${params.length}::timestamptz`;
+        dateClause += ` AND ${expression} >= $${params.length}::timestamptz`;
       }
 
       if (to) {
         params.push(to);
-        where += ` AND ${expression} < $${params.length}::timestamptz`;
+        dateClause += ` AND ${expression} < $${params.length}::timestamptz`;
       }
     }
 
-    // Deep-link support: /business/orders?search= matches the order
-    // reference, customer name, or customer phone.
-    const search = String(searchParams.get("search") || "")
-      .trim()
-      .slice(0, 120);
+    /*
+     * SCOPE = tenant/outlet + search, but NOT type, NOT status, NOT the date
+     * window and NOT the payment filter. It is the WHERE for the badge/count
+     * query, so switching Orders/Bookings, opening a stage, picking a day or
+     * filtering paid/unpaid does not move the stage cards or the header
+     * total - those filters narrow the list below, and the list simply shows
+     * fewer rows than the cards count. The query derives the record kind
+     * itself and groups by it.
+     */
+    const scopeWhere = baseWhere + searchClause;
 
-    if (search) {
-      params.push(`%${search}%`);
-      where += ` AND (id ILIKE $${params.length} OR customer->>'name' ILIKE $${params.length} OR customer->>'phone' ILIKE $${params.length})`;
+    /*
+     * PAYMENT - paid vs unpaid. A client-side "paid/unpaid" pick fell back to
+     * "everything" because `status=paid` is not a record status; this is the
+     * real filter, applied to the list only (never to the badge counts).
+     * "Unpaid" is anything that is not paid - pending wallets, cash owed,
+     * refunded zero-balance records all remain findable.
+     */
+    let payParam = "";
+    let payClause = "";
+
+    const requestedPay = String(searchParams.get("pay") || "")
+      .trim()
+      .toLowerCase();
+
+    if (requestedPay === "paid" || requestedPay === "unpaid") {
+      payParam = requestedPay;
+      // The bound value is always 'paid'; only the operator discriminates.
+      // (Binding `payParam` here would turn "unpaid" into
+      // `paymentStatus <> 'unpaid'` - which matches the PAID records.)
+      params.push("paid");
+      payClause = ` AND LOWER(COALESCE("paymentStatus", '')) ${
+        payParam === "paid" ? "=" : "<>"
+      } $${params.length}`;
     }
+
+    /*
+     * STAGE / STATUS
+     *
+     * A stage tab is the status filter: it names the exact statuses that
+     * belong to that tab. It overrides the older `status` parameter, which
+     * stays supported for direct API callers that do not use the tabs.
+     */
+    const statusParam = searchParams.get("status");
+
+    const stageParam = String(searchParams.get("stage") || "")
+      .trim()
+      .toLowerCase();
+
+    const stageStatuses = Object.prototype.hasOwnProperty.call(
+      ORDER_STAGE_STATUSES,
+      stageParam,
+    )
+      ? ORDER_STAGE_STATUSES[stageParam]
+      : null;
+
+    let statusClause = "";
+    let isAttentionMode = false;
+
+    if (stageStatuses) {
+      const placeholders = stageStatuses
+        .map((_, i) => `$${params.length + i + 1}`)
+        .join(", ");
+
+      params.push(...stageStatuses);
+      statusClause = ` AND LOWER(COALESCE(status, '')) IN (${placeholders})`;
+    } else if (stageParam === "orphan") {
+      const knownStatuses = [
+        ...new Set(Object.values(ORDER_STAGE_STATUSES).flat()),
+      ];
+
+      const placeholders = knownStatuses
+        .map((_, i) => `$${params.length + i + 1}`)
+        .join(", ");
+
+      params.push(...knownStatuses);
+      statusClause = ` AND LOWER(COALESCE(status, '')) NOT IN (${placeholders})`;
+    } else if (statusParam) {
+      const statuses = String(statusParam)
+        .split(",")
+        .map((st) => normalizeOrderStatus(st))
+        .filter(Boolean);
+
+      isAttentionMode = statuses.length > 1;
+
+      if (statuses.length > 1) {
+        const placeholders = statuses
+          .map((_, i) => `$${params.length + i + 1}`)
+          .join(", ");
+
+        params.push(...statuses);
+        statusClause = ` AND status IN (${placeholders})`;
+      } else if (statuses.length === 1) {
+        params.push(statuses[0]);
+        statusClause = ` AND status = $${params.length}`;
+      }
+    }
+
+    let where = baseWhere + statusClause;
+
+    // Prioritize future appointments/bookings that need attention.
+    if (isAttentionMode) {
+      where = `(${where} OR (
+        "tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)
+        AND (LOWER(COALESCE(mode,'')) IN ('booking','appointment','reservation') OR "scheduledAt" IS NOT NULL)
+        AND LOWER(COALESCE(status,'')) NOT IN ('completed','cancelled')
+        AND "scheduledAt" IS NOT NULL
+        AND "scheduledAt"::timestamptz >= (NOW() - interval '2 hours')
+        AND LOWER(COALESCE(status,'')) IN ('pending','confirmed','preparing','ready','in_transit','delivered')
+      ))`;
+    }
+
+    // Type, date/search and payment narrow both sides of the attention OR.
+    // The stage clauses above are the status side, and stage tabs always
+    // disable the OR, so this is the only place those clauses need to be
+    // added to the list.
+    where += typeClause + dateClause + searchClause + payClause;
 
     // Clamped to a numeric range here, so interpolating the resulting
     // limit/offset as literals is safe. Postgres cannot infer the type of a
@@ -283,6 +454,69 @@ export async function GET(request) {
     );
 
     const total = Number(countRows[0]?.count || 0);
+
+    /*
+     * Per-stage totals for the workflow tabs, plus the header's all-records
+     * total, from one scan.
+     *
+     * Grouping by (status, kind) lets the loop answer two questions with the
+     * same rows:
+     *
+     *   stageCounts  only the active Orders/Bookings tab, every stage
+     *                (including cancelled and orphan). This is what the
+     *                stage cards render.
+     *
+     *   scopeTotal   every type and every stage in the current date/search/
+     *                outlet window. This is the header badge, so it does not
+     *                shrink when a tab or stage is opened.
+     *
+     * Deliberately excludes the stage/status clauses so a badge stays put
+     * when its tab is opened.
+     */
+    const { rows: stageCountRows } = await db.query(
+      `
+        SELECT
+          LOWER(COALESCE(status, '')) AS status,
+          ${recordKindSql} AS kind,
+          COUNT(*)::int AS count
+        FROM orders
+        WHERE ${scopeWhere}
+        GROUP BY 1, 2
+      `,
+      params.slice(0, scopeParamCount),
+    );
+
+    const stageCounts = {
+      stage1: 0,
+      stage2: 0,
+      stage3: 0,
+      stage4: 0,
+      cancelled: 0,
+      orphan: 0,
+    };
+
+    let scopeTotal = 0;
+    const typeCounts = { order: 0, booking: 0 };
+
+    for (const row of stageCountRows) {
+      const count = Number(row.count || 0);
+
+      // The header and the type tabs count both kinds, so add before the
+      // type check that narrows the stage cards.
+      scopeTotal += count;
+
+      if (typeCounts[row.kind] !== undefined) {
+        typeCounts[row.kind] += count;
+      }
+
+      if (recordTypeFilter && row.kind !== recordTypeFilter) continue;
+
+      const stage = getOrderStage(row.status);
+
+      if (stageCounts[stage] !== undefined) {
+        stageCounts[stage] += count;
+      }
+    }
 
     const { rows: tenant } = await db.query(
       `
@@ -372,13 +606,24 @@ export async function GET(request) {
       page,
       limit,
       totalPages: Math.max(Math.ceil(total / limit), 1),
+      stageCounts,
+      // All records in the current date/search/outlet scope, regardless of
+      // record type or stage. Used by the page header ("N Records").
+      scopeTotal,
+      // Per-type totals over ALL stages (including orphan/cancelled), so the
+      // All / Orders / Bookings tabs can each show their own count even while
+      // another tab is active.
+      typeCounts,
       // Echoed back so the client can render the active filter chips
       // without re-deriving the server's normalization.
       filters: {
         status: statusFilterOut,
+        stage: stageParam || null,
+        type: typeParam || null,
         from: from || null,
         to: to || null,
         search: search || null,
+        pay: payParam || null,
       },
       tenant: tenant[0] || null,
       // Server-resolved so the page renders the same view the API decided

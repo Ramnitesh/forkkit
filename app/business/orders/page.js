@@ -18,10 +18,12 @@ import PosWorkspace from "@/components/pos/layout/pos-workspace";
 import { isServiceTemplate } from "@/lib/product-types";
 import {
   ORDER_STATUS_OPTIONS,
+  ORDER_STAGE_KEYS,
   DEFAULT_ORDER_STATUS,
   normalizeOrderStatus,
   orderStatusesForMode,
   getOrderStatusLabel,
+  getOrderStage,
   canEditMembership,
   canEditRecord,
   isTerminalStatus,
@@ -966,7 +968,6 @@ function OrdersWorkspace() {
   const searchParams = useSearchParams();
 
   const [orders, setOrders] = useState([]);
-  const [activeStage, setActiveStage] = useState("stage1"); // stage1, stage2, stage3, stage4, cancelled, orphan
   const [tenantTemplate, setTenantTemplate] = useState(null);
 
   /*
@@ -997,6 +998,19 @@ function OrdersWorkspace() {
   // Server-side pagination metadata.
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+
+  // Header count: every record in the current date/search/outlet scope,
+  // across both record types and every stage - not just the active tab.
+  const [scopeTotal, setScopeTotal] = useState(0);
+
+  // Per-type totals over every stage. The tab badges must not be derived
+  // from the current page: the API only returns the active type, so the
+  // inactive tab would always read zero.
+  const [typeCounts, setTypeCounts] = useState({ order: 0, booking: 0 });
+
+  // Per-stage totals from the API, so a tab badge is the whole stage rather
+  // than however many of its records happened to land on this page.
+  const [serverStageCounts, setServerStageCounts] = useState(null);
 
   // Custom range picker, kept open while the user picks both endpoints.
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -1055,6 +1069,16 @@ function OrdersWorkspace() {
         ? null
         : normalizeOrderStatus(statusParam);
 
+  /*
+   * Paid/unpaid pick for the toolbar select. Independent of `statusFilter`,
+   * which is a record-STATUS filter (pending/confirmed/...); "paid" is a
+   * payment state, not a status, so it gets its own URL param. Absent → all.
+   */
+  const payParam = searchParams.get("pay");
+
+  const paymentFilter =
+    payParam === "paid" || payParam === "unpaid" ? payParam : null;
+
   const searchTerm = searchParams.get("search") || "";
 
   const page = Math.max(Number(searchParams.get("page")) || 1, 1);
@@ -1070,10 +1094,23 @@ function OrdersWorkspace() {
     ? searchParams.get("type")
     : "all";
 
+  /*
+   * The stage tab is a real filter, not just a highlight - it is sent to the
+   * API with the page number. Keeping it in the URL means pagination and
+   * deep links describe the same view, and switching tabs resets to page 1
+   * instead of landing on a page that does not exist for the new stage.
+   */
+  const stageParam = searchParams.get("stage");
+
+  const activeStage = ORDER_STAGE_KEYS.includes(stageParam)
+    ? stageParam
+    : "stage1";
+
   const activePreset = matchDatePreset(dateFrom, dateTo);
 
   const hasActiveFilters =
     Boolean(dateFrom || dateTo) ||
+    Boolean(paymentFilter) ||
     (statusFilter &&
       statusFilter !==
         "pending,confirmed,preparing,ready,in_transit,delivered") ||
@@ -1117,11 +1154,25 @@ function OrdersWorkspace() {
         "to",
         new Date(now.getFullYear(), now.getMonth() + 2, 1).toISOString(),
       );
+      // The grid only plots bookings, so ask for both booking modes only
+      // (booking + appointment + reservation) instead of every order.
+      params.set("type", "booking");
       params.set("limit", "100");
     } else {
       if (dateFrom) params.set("from", dateFrom);
       if (dateTo) params.set("to", dateTo);
+      /*
+       * The stage is the status filter now. `status` is still sent for
+       * compatibility with direct API callers, but the server gives the
+       * stage precedence - paginating a stage must not be narrowed again by
+       * the attention-status default.
+       */
+      params.set("stage", activeStage);
       if (statusFilter) params.set("status", statusFilter);
+      if (paymentFilter) params.set("pay", paymentFilter);
+      if (typeFilter === "order" || typeFilter === "booking") {
+        params.set("type", typeFilter);
+      }
       params.set("page", String(page));
       params.set("limit", String(pageSize));
     }
@@ -1134,6 +1185,9 @@ function OrdersWorkspace() {
     dateFrom,
     dateTo,
     statusFilter,
+    paymentFilter,
+    activeStage,
+    typeFilter,
     page,
     pageSize,
   ]);
@@ -1208,12 +1262,12 @@ function OrdersWorkspace() {
     [applyFilters],
   );
 
-  const setStatusFilter = useCallback(
+  const setPaymentFilter = useCallback(
     (value) => {
-      // "All statuses" must be written as an explicit `status=all` rather
-      // than removing the param, or the pending default comes straight back.
+      // "All payments" clears the param rather than sending a value, so the
+      // URL stays clean - `pay` absent means unfiltered.
       applyFilters(
-        { status: value || "all", page: undefined },
+        { pay: value === "all" ? undefined : value, page: undefined },
         { replace: false },
       );
     },
@@ -1223,6 +1277,20 @@ function OrdersWorkspace() {
   const setTypeFilter = useCallback(
     (value) => {
       applyFilters({ type: value, page: undefined }, { replace: false });
+    },
+    [applyFilters],
+  );
+
+  const setActiveStage = useCallback(
+    (value) => {
+      // Stage 1 is the default, so it does not need a URL parameter.
+      applyFilters(
+        {
+          stage: value === "stage1" ? undefined : value,
+          page: undefined,
+        },
+        { replace: false },
+      );
     },
     [applyFilters],
   );
@@ -2780,9 +2848,24 @@ function OrdersWorkspace() {
           const tb = new Date(b.createdAt || b.scheduledAt || 0).getTime();
           return tb - ta;
         });
+        const nextScopeTotal =
+          data.scopeTotal ??
+          (data.stageCounts
+            ? Object.values(data.stageCounts).reduce(
+                (sum, count) => sum + Number(count || 0),
+                0,
+              )
+            : data.total);
+
         setOrders(sortedOrders);
         setTotal(Number(data.total || 0));
         setTotalPages(Math.max(Number(data.totalPages) || 1, 1));
+        setScopeTotal(Number(nextScopeTotal || 0));
+        setTypeCounts({
+          order: Number(data.typeCounts?.order || 0),
+          booking: Number(data.typeCounts?.booking || 0),
+        });
+        setServerStageCounts(data.stageCounts || null);
         setTenantTemplate(data.tenant?.template || null);
         setTenantInfo(data.tenant || null);
         setTenantSlug(data.tenant?.slug || null);
@@ -2859,23 +2942,18 @@ function OrdersWorkspace() {
   // STAGE MAPPING
   // ============================================================
 
-  const getOrderStage = (status) => {
-    const s = String(status || "").toLowerCase();
-    if (s === "cancelled") return "cancelled";
-    if (s === "completed") return "stage4";
-    if (s === "ready" || s === "in_transit" || s === "delivered")
-      return "stage3";
-    if (s === "confirmed" || s === "preparing") return "stage2";
-    if (s === "pending") return "stage1";
-    // Handle any other/unknown statuses - put them in appropriate stage or orphan
-    if (["on_hold", "hold", "paused", "awaiting", "review"].includes(s))
-      return "stage1";
-    if (["processing", "in_progress", "assigned"].includes(s)) return "stage2";
-    if (["out_for_delivery", "dispatched"].includes(s)) return "stage3";
-    return "orphan";
-  };
-
+  /*
+   * The API counts every stage for the current type/date/search/outlet
+   * scope. Prefer those totals: counting the loaded page under-reported a
+   * stage as soon as it had more than one page.
+   *
+   * The local fallback stays type-aware so an older API response cannot
+   * resurrect the "6 of 16" mismatch (the 16 included the other tab's
+   * bookings, while only the 6 orders were rendered).
+   */
   const stageCounts = useMemo(() => {
+    if (serverStageCounts) return serverStageCounts;
+
     const counts = {
       stage1: 0,
       stage2: 0,
@@ -2884,12 +2962,24 @@ function OrdersWorkspace() {
       cancelled: 0,
       orphan: 0,
     };
+
     for (const o of orders) {
+      if (
+        typeFilter !== "all" &&
+        typeFilter !== "calendar" &&
+        getRecordType(o) !== typeFilter
+      ) {
+        continue;
+      }
+
       const st = getOrderStage(o.status);
       if (counts[st] !== undefined) counts[st]++;
     }
+
     return counts;
-  }, [orders]);
+  }, [serverStageCounts, orders, typeFilter]);
+  // `getRecordType` is a stable, component-local classifier; the memo only
+  // depends on the data it reads.
 
   const getStageActionHint = (status) => {
     const s = String(status || "").toLowerCase();
@@ -2959,7 +3049,13 @@ function OrdersWorkspace() {
   useEffect(() => {
     if (!tenantTemplate) return;
 
-    if (typeFilter !== "all") return;
+    /*
+     * Only choose a default segment when the URL has not named one. An
+     * explicit `type=all` must survive - otherwise clicking All is undone
+     * on the next render, which also means "all orders + bookings" can
+     * never be viewed at once.
+     */
+    if (searchParams.get("type") === typeFilter) return;
 
     if (!access.hasOrders && access.supportsBookings) {
       setTypeFilter("booking");
@@ -2971,6 +3067,7 @@ function OrdersWorkspace() {
       setTypeFilter("order");
     }
   }, [
+    searchParams,
     tenantTemplate,
     typeFilter,
     access.hasOrders,
@@ -3248,9 +3345,9 @@ function OrdersWorkspace() {
   // ============================================================
 
   /*
-   * Date, status and search are applied by the API, so the only narrowing
-   * left to do here is the record-type split - which is a purely local
-   * classification and needs no round trip.
+   * Date, stage, status, type and search are applied by the API. The
+   * record-type split is re-applied locally as a cheap safety net, but it
+   * no longer decides how many rows the server sends.
    */
   const filteredOrders = useMemo(() => {
     if (typeFilter === "all" || typeFilter === "calendar") {
@@ -3259,6 +3356,16 @@ function OrdersWorkspace() {
 
     return orders.filter((order) => getRecordType(order) === typeFilter);
   }, [orders, typeFilter]);
+
+  /*
+   * The active stage's rows. The server already filters to the stage, so
+   * this is normally the whole page; the local pass keeps the empty state
+   * and the table in step if an older response is still in flight.
+   */
+  const stageOrders = useMemo(
+    () => filteredOrders.filter((o) => getOrderStage(o.status) === activeStage),
+    [filteredOrders, activeStage],
+  );
 
   // ============================================================
   // BILL ARITHMETIC - component scope, single source of truth
@@ -7235,7 +7342,7 @@ function OrdersWorkspace() {
                     : "Orders"}
               </h1>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                {loading ? "…" : total} Records
+                {loading ? "…" : scopeTotal} Records
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
@@ -7293,7 +7400,7 @@ function OrdersWorkspace() {
           >
             All{" "}
             <span className="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-medium">
-              {loading ? "…" : total}
+              {loading ? "…" : scopeTotal}
             </span>
           </button>
           {access.hasOrders && (
@@ -7313,9 +7420,7 @@ function OrdersWorkspace() {
                     : "bg-slate-100 text-slate-600 font-medium"
                 }`}
               >
-                {loading
-                  ? "…"
-                  : orders.filter((o) => getRecordType(o) === "order").length}
+                {loading ? "…" : typeCounts.order}
               </span>
             </button>
           )}
@@ -7336,9 +7441,7 @@ function OrdersWorkspace() {
                     : "bg-slate-100 text-slate-600 font-medium"
                 }`}
               >
-                {loading
-                  ? "…"
-                  : orders.filter((o) => getRecordType(o) === "booking").length}
+                {loading ? "…" : typeCounts.booking}
               </span>
             </button>
           )}
@@ -7634,9 +7737,9 @@ function OrdersWorkspace() {
         </Select>
 
         <Select
-          value={statusFilter || "all"}
+          value={paymentFilter || "all"}
           onValueChange={(value) =>
-            setStatusFilter(value === "all" ? null : value)
+            setPaymentFilter(value === "all" ? null : value)
           }
         >
           <SelectTrigger
@@ -7756,8 +7859,7 @@ function OrdersWorkspace() {
       {/* LIST */}
       {isBookingsLocked ? (
         <BookingsUpgradeCard access={access} />
-      ) : filteredOrders.filter((o) => getOrderStage(o.status) === activeStage)
-          .length === 0 ? (
+      ) : stageOrders.length === 0 ? (
         <Card className="p-8 text-center border-slate-200 shadow-sm">
           <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-slate-50 text-slate-300 mb-3">
             <ShoppingBag className="h-6 w-6" />
@@ -7810,13 +7912,14 @@ function OrdersWorkspace() {
               </span>
             </div>
             <div className="text-xs text-slate-500">
-              Showing{" "}
-              {
-                filteredOrders.filter(
-                  (o) => getOrderStage(o.status) === activeStage,
-                ).length
-              }{" "}
-              of {stageCounts[activeStage]} matching items
+              Showing <span className="font-semibold text-slate-700">
+                {stageOrders.length}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-slate-700">
+                {isCalendarView ? stageOrders.length : total}
+              </span>{" "}
+              matching items
             </div>
           </div>
           {/* Desktop Table View */}
@@ -7851,9 +7954,7 @@ function OrdersWorkspace() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredOrders
-                  .filter((o) => getOrderStage(o.status) === activeStage)
-                  .map((o) => {
+                {stageOrders.map((o) => {
                     const type = getRecordType(o);
                     const customer = o.customer || {};
 
