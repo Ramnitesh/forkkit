@@ -37,7 +37,6 @@ import {
 import {
   ALLOWED_STATUSES,
   DEFAULT_ORDER_STATUS,
-  DELIVERY_ONLY_STATUSES,
   canEditRecord,
   getOrderStatusLabel,
   isTerminalStatus,
@@ -1201,18 +1200,6 @@ export async function PATCH(request, { params }) {
 
     if (!ALLOWED_STATUSES.includes(status)) {
       return err("Invalid status", 400);
-    }
-
-    /*
-     * Delivery statuses belong to delivery records. The edit screen only
-     * offers them there, but the server is the authority: a stale client
-     * or a hand-crafted request must not put a dine-in bill "in transit".
-     */
-    if (
-      DELIVERY_ONLY_STATUSES.includes(status) &&
-      String(beforeSnapshot.mode || "").trim().toLowerCase() !== "delivery"
-    ) {
-      return err("Delivery statuses only apply to delivery orders", 400);
     }
 
     const storedStatus = String(beforeSnapshot.status || "").toLowerCase();

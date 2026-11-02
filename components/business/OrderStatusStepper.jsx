@@ -1,10 +1,20 @@
 "use client";
 
-import { Check, Clock, ChefHat, Bell, Truck, CheckCircle2, XCircle } from "lucide-react";
+import {
+  Check,
+  Clock,
+  ChefHat,
+  Bell,
+  Truck,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import {
+  canonicalStatusKey,
   kindForMode,
   getStatusLabel,
+  statusOptionsForKind,
 } from "@/lib/order-status-config";
 
 const STEP_ICONS = {
@@ -18,9 +28,35 @@ const STEP_ICONS = {
   cancelled: XCircle,
 };
 
-export default function OrderStatusStepper({ status, mode, className = "", onClick, clickable = false, config = null }) {
-  const s = String(status || "").toLowerCase();
-  const m = String(mode || "").toLowerCase();
+const CANONICAL_STEPS = ["pending", "confirmed", "preparing", "ready"];
+const DELIVERY_STEPS = [
+  ...CANONICAL_STEPS,
+  "in_transit",
+  "delivered",
+];
+
+export default function OrderStatusStepper({
+  status,
+  mode,
+  kind: kindProp = null,
+  className = "",
+  onClick,
+  clickable = false,
+  config = null,
+}) {
+  const m = String(mode || "")
+    .trim()
+    .toLowerCase();
+  /*
+   * `kind` lets a caller pin the workflow when the mode alone is not the
+   * answer - the POS is always the order register, even when the record
+   * opened there is an appointment/booking.
+   *
+   * The enabled workflow is the only gate. The record mode does not hide
+   * delivery steps: owners can move any record through every step they left
+   * visible in Settings, and hide unused steps there instead.
+   */
+  const kind = kindProp || kindForMode(m);
 
   /*
    * Labels come from the tenant's resolved status workflow when one is
@@ -28,37 +64,56 @@ export default function OrderStatusStepper({ status, mode, className = "", onCli
    * where a restaurant says "Preparing". Without a config this stays a
    * plain canonical stepper, so every existing call keeps working.
    */
-  const kind = kindForMode(m);
-
   const labelFor = (step) =>
     getStatusLabel(config, kind, step) || getOrderStatusLabel(step);
 
-  let steps = ["pending", "confirmed", "preparing", "ready"];
-  if (m === "delivery") {
-    steps = ["pending", "confirmed", "preparing", "ready", "in_transit", "delivered"];
-  }
+  /*
+   * The register follows the SAME enabled / reordered / renamed steps the
+   * tenant configured in Settings. The canonical rail is only a first-paint
+   * fallback for callers that have not resolved a config yet.
+   */
+  const fallbackSteps = kind === "orders" ? DELIVERY_STEPS : CANONICAL_STEPS;
+  const configuredSteps =
+    statusOptionsForKind(config, kind, { includeTerminal: false }) ||
+    fallbackSteps.map((value) => ({ value }));
 
-  const allSteps = [...steps, "completed"];
-  if (s === "cancelled") {
+  const steps = [
+    ...configuredSteps,
+    { value: "completed", label: labelFor("completed") },
+  ];
+
+  const normalized = canonicalStatusKey(status);
+
+  if (normalized === "cancelled") {
     return (
-      <div className={`flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 ${className}`}>
+      <div
+        className={`flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 ${className}`}
+      >
         <XCircle className="h-4 w-4 text-rose-600" />
-        <span className="text-xs font-semibold text-rose-700">{labelFor("cancelled")}</span>
+        <span className="text-xs font-semibold text-rose-700">
+          {labelFor("cancelled")}
+        </span>
       </div>
     );
   }
 
-  const currentIndex = allSteps.indexOf(s);
+  const currentIndex = steps.findIndex((step) => step.value === normalized);
+  const hiddenCurrent =
+    Boolean(normalized) && currentIndex === -1 && normalized !== "cancelled";
+  const CurrentIcon = STEP_ICONS[normalized] || Clock;
 
   return (
-    <div className={`flex flex-wrap items-center gap-1 ${className} ${clickable ? 'cursor-pointer' : ''}`} onClick={onClick}>
-      {allSteps.map((step, idx) => {
-        const Icon = STEP_ICONS[step] || Clock;
-        const isActive = idx <= currentIndex && currentIndex >= 0;
-        const isCurrent = step === s;
+    <div
+      className={`flex flex-wrap items-center gap-1 ${className} ${clickable ? "cursor-pointer" : ""}`}
+      onClick={onClick}
+    >
+      {steps.map((step, idx) => {
+        const Icon = STEP_ICONS[step.value] || Clock;
+        const isActive = currentIndex >= 0 && idx <= currentIndex;
+        const isCurrent = step.value === normalized;
 
         return (
-          <div key={step} className="flex items-center gap-1">
+          <div key={step.value} className="flex items-center gap-1">
             <div
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
                 isCurrent
@@ -69,9 +124,9 @@ export default function OrderStatusStepper({ status, mode, className = "", onCli
               }`}
             >
               <Icon className="h-3 w-3" />
-              <span>{labelFor(step)}</span>
+              <span>{labelFor(step.value)}</span>
             </div>
-            {idx < allSteps.length - 1 && (
+            {idx < steps.length - 1 && (
               <div
                 className={`h-px w-4 ${
                   idx < currentIndex ? "bg-emerald-400" : "bg-slate-200"
@@ -81,6 +136,25 @@ export default function OrderStatusStepper({ status, mode, className = "", onCli
           </div>
         );
       })}
+
+      {/*
+       * A status raised under a step the owner has since hidden still has to
+       * be legible. It is shown as the current pill after the rail instead of
+       * silently lighting up every step (which would claim progress through
+       * statuses this record never had).
+       */}
+      {hiddenCurrent && (
+        <div
+          className="flex items-center gap-1"
+          title="Current status is not part of the visible workflow"
+        >
+          <div className="h-px w-4 bg-slate-200" />
+          <div className="flex items-center gap-1.5 rounded-full bg-orange-500 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+            <CurrentIcon className="h-3 w-3" />
+            <span>{labelFor(status)}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

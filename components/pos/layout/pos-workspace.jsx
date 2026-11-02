@@ -65,11 +65,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { orderStatusesForMode, getOrderStatusLabel } from "@/lib/order-status";
 import {
+  canonicalStatusKey,
+  getStatusLabel,
   resolveOrderStatusSettings,
   statusOptionsForKind,
-  kindForMode,
+  withCurrentStatusOption,
 } from "@/lib/order-status-config";
 
 const DEFAULT_TAX_RATE = 5;
@@ -1266,6 +1267,34 @@ export default function PosWorkspace() {
     );
   }
 
+  /*
+   * The register always works to the ORDER workflow, even when the record
+   * opened here is an appointment/booking. The POS is an order surface: its
+   * own title says "Update Order Status", and this is the rail it showed
+   * before the workflows became configurable. Booking records still use
+   * their own workflow in the Orders screen; opening one here must not
+   * silently swap to a shorter booking rail.
+   */
+  const statusKind = "orders";
+
+  /*
+   * The change dialog's options come from the same workflow as the stepper:
+   * every enabled step in Settings order, plus the terminal states. The
+   * record mode does not restrict the list - an owner can move a pickup or
+   * dine-in record into in-transit/delivered too. Hide unused steps in
+   * Settings if a business does not deliver.
+   *
+   * If the record still carries a step that was hidden later, it is added as
+   * a disabled current value so the Select never renders blank.
+   */
+  const statusOptions = withCurrentStatusOption(
+    statusOptionsForKind(statusConfig, statusKind) || [],
+    statusConfig,
+    statusKind,
+    draft?.status,
+  );
+  const currentStatusValue = canonicalStatusKey(draft?.status);
+
   return (
     <div className="-m-4 flex min-h-[calc(100vh-1px)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:h-[calc(100vh-1px)]">
       {charging && (
@@ -1291,7 +1320,7 @@ export default function PosWorkspace() {
         <div className="border-b border-slate-200 bg-white px-4 py-1.5">
           <div className="flex items-center justify-between gap-3">
             <div className="text-xs font-medium text-slate-600">Order Status</div>
-            <OrderStatusStepper status={draft.status} mode={draft.mode || mode} config={statusConfig} clickable onClick={() => setStatusOpen(true)} className="flex-1 justify-end" />
+            <OrderStatusStepper status={draft.status} mode={draft.mode || mode} kind="orders" config={statusConfig} clickable onClick={() => setStatusOpen(true)} className="flex-1 justify-end" />
           </div>
           {draft?.trackingNote && (
             <p
@@ -1511,7 +1540,7 @@ export default function PosWorkspace() {
           <div className="space-y-4">
             {draft?.status && (
               <div className="flex justify-center py-2">
-                <OrderStatusStepper status={draft.status} mode={draft.mode || mode} config={statusConfig} />
+                <OrderStatusStepper status={draft.status} mode={draft.mode || mode} kind="orders" config={statusConfig} />
               </div>
             )}
             {draft && (
@@ -1519,7 +1548,7 @@ export default function PosWorkspace() {
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-slate-700">Change Status</label>
                   <Select
-                    value={draft.status}
+                    value={currentStatusValue || draft.status}
                     onValueChange={async (newStatus) => {
                       if (!draft?.id) return;
                       setStatusUpdating(true);
@@ -1531,7 +1560,12 @@ export default function PosWorkspace() {
                             : {}),
                         });
                         setDraft(result.order || result);
-                        toast.success(`Status updated to ${getOrderStatusLabel(newStatus)}`);
+                        toast.success(
+                          `Status updated to ${
+                            getStatusLabel(statusConfig, statusKind, newStatus) ||
+                            newStatus
+                          }`,
+                        );
                         setStatusNote("");
                         reloadHeld();
                       } catch (error) {
@@ -1546,14 +1580,12 @@ export default function PosWorkspace() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(statusOptionsForKind(
-                        statusConfig,
-                        kindForMode(draft.mode || mode),
-                        /* Delivery states only for delivery records. */
-                        String(draft?.mode || mode).toLowerCase() ===
-                          "delivery",
-                      ) || []).map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
+                      {statusOptions.map((option) => (
+                        <SelectItem
+                          key={option.value}
+                          value={option.value}
+                          disabled={option.disabled}
+                        >
                           {option.label}
                         </SelectItem>
                       ))}

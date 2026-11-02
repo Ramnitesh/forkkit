@@ -98,9 +98,15 @@ const ORDER_PROJECTION = `
 import {
   ALLOWED_STATUSES,
   ORDER_STAGE_STATUSES,
-  getOrderStage,
   normalizeOrderStatus,
 } from "@/lib/order-status";
+import {
+  buildStageStatusMap,
+  buildStages,
+  kindForRecordType,
+  resolveOrderStatusSettings,
+  withOrphanStage,
+} from "@/lib/order-status-config";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 
@@ -179,6 +185,36 @@ export async function GET(request) {
       WHEN NULLIF("scheduledAt", '') IS NOT NULL THEN 'booking'
       ELSE 'order'
     END`;
+
+    /*
+     * The tenant's workflow config decides which stage tabs exist. Read it
+     * before the badge/filter queries so the tabs, their counts and the SQL
+     * status filter all describe exactly the same workflow. The row is reused
+     * below for the template (record access) and the response payload.
+     */
+    const { rows: tenantRows } = await db.query(
+      `
+        SELECT id, slug, name, template, "orderStatusSettings"
+        FROM tenants
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [user.tenantId],
+    );
+
+    const tenant = tenantRows[0] || null;
+    const statusConfig = resolveOrderStatusSettings(tenant || {});
+    const workflowStages = withOrphanStage(
+      buildStages(statusConfig, kindForRecordType(recordTypeFilter)),
+    );
+    const stageStatusMap = buildStageStatusMap(workflowStages);
+    const visibleStageStatuses = [
+      ...new Set(
+        workflowStages.flatMap((stage) =>
+          stage.orphan ? [] : stage.statuses || [],
+        ),
+      ),
+    ];
 
     /*
      * Fulfillment date, falling back to when the order was placed.
@@ -284,7 +320,7 @@ export async function GET(request) {
       // (Binding `payParam` here would turn "unpaid" into
       // `paymentStatus <> 'unpaid'` - which matches the PAID records.)
       params.push("paid");
-      payClause = ` AND LOWER(COALESCE("paymentStatus", '')) ${
+      payClause = ` AND LOWER(TRIM(COALESCE("paymentStatus", 'unpaid'))) ${
         payParam === "paid" ? "=" : "<>"
       } $${params.length}`;
     }
@@ -302,34 +338,70 @@ export async function GET(request) {
       .trim()
       .toLowerCase();
 
-    const stageStatuses = Object.prototype.hasOwnProperty.call(
-      ORDER_STAGE_STATUSES,
-      stageParam,
-    )
-      ? ORDER_STAGE_STATUSES[stageParam]
-      : null;
+    /*
+     * Resolve the requested stage against the tenant's visible workflow.
+     *
+     *   - A configured step key filters that step's statuses (plus legacy
+     *     aliases such as `processing` for `preparing`).
+     *   - The old stage1..stage4 keys still work for bookmarked URLs.
+     *   - "orphan" owns every status no visible step claims, including the
+     *     statuses of steps the owner has hidden.
+     *   - An unknown key falls back to the first visible workflow step, so a
+     *     stale link never silently widens to every status.
+     */
+    const dynamicStage = workflowStages.find(
+      (stage) => stage.key === stageParam,
+    );
+    const legacyStageStatuses = ORDER_STAGE_STATUSES[stageParam] || null;
+
+    let stageStatuses = null;
+    let orphanStage = false;
+    let effectiveStage = "";
+
+    if (dynamicStage) {
+      effectiveStage = dynamicStage.key;
+
+      if (dynamicStage.orphan) {
+        orphanStage = true;
+      } else {
+        stageStatuses = dynamicStage.statuses;
+      }
+    } else if (legacyStageStatuses) {
+      effectiveStage = stageParam;
+      stageStatuses = legacyStageStatuses;
+    } else if (stageParam) {
+      const firstStage =
+        workflowStages.find((stage) => !stage.terminal && !stage.orphan) ||
+        workflowStages[0];
+
+      if (firstStage) {
+        effectiveStage = firstStage.key;
+
+        if (firstStage.orphan) {
+          orphanStage = true;
+        } else {
+          stageStatuses = firstStage.statuses;
+        }
+      }
+    }
 
     let statusClause = "";
     let isAttentionMode = false;
 
-    if (stageStatuses) {
+    if (orphanStage) {
+      const placeholders = visibleStageStatuses
+        .map((_, i) => `$${params.length + i + 1}`)
+        .join(", ");
+
+      params.push(...visibleStageStatuses);
+      statusClause = ` AND LOWER(TRIM(COALESCE(status, ''))) NOT IN (${placeholders})`;
+    } else if (stageStatuses) {
       const placeholders = stageStatuses
         .map((_, i) => `$${params.length + i + 1}`)
         .join(", ");
 
       params.push(...stageStatuses);
-      statusClause = ` AND LOWER(COALESCE(status, '')) IN (${placeholders})`;
-    } else if (stageParam === "orphan") {
-      const knownStatuses = [
-        ...new Set(Object.values(ORDER_STAGE_STATUSES).flat()),
-      ];
-
-      const placeholders = knownStatuses
-        .map((_, i) => `$${params.length + i + 1}`)
-        .join(", ");
-
-      params.push(...knownStatuses);
-      statusClause = ` AND LOWER(COALESCE(status, '')) NOT IN (${placeholders})`;
+      statusClause = ` AND LOWER(TRIM(COALESCE(status, ''))) IN (${placeholders})`;
     } else if (statusParam) {
       const statuses = String(statusParam)
         .split(",")
@@ -476,7 +548,7 @@ export async function GET(request) {
     const { rows: stageCountRows } = await db.query(
       `
         SELECT
-          LOWER(COALESCE(status, '')) AS status,
+          LOWER(TRIM(COALESCE(status, ''))) AS status,
           ${recordKindSql} AS kind,
           COUNT(*)::int AS count
         FROM orders
@@ -486,14 +558,9 @@ export async function GET(request) {
       params.slice(0, scopeParamCount),
     );
 
-    const stageCounts = {
-      stage1: 0,
-      stage2: 0,
-      stage3: 0,
-      stage4: 0,
-      cancelled: 0,
-      orphan: 0,
-    };
+    const stageCounts = Object.fromEntries(
+      workflowStages.map((stage) => [stage.key, 0]),
+    );
 
     let scopeTotal = 0;
     const typeCounts = { order: 0, booking: 0 };
@@ -511,22 +578,30 @@ export async function GET(request) {
 
       if (recordTypeFilter && row.kind !== recordTypeFilter) continue;
 
-      const stage = getOrderStage(row.status);
+      // A hidden/unknown status is not a reason to lose the row; it lands
+      // in the orphan bucket, which is always rendered when non-empty.
+      const stageKey = stageStatusMap[row.status] || "orphan";
 
-      if (stageCounts[stage] !== undefined) {
-        stageCounts[stage] += count;
+      if (stageCounts[stageKey] !== undefined) {
+        stageCounts[stageKey] += count;
       }
     }
 
-    const { rows: tenant } = await db.query(
-      `
-        SELECT id, slug, name, template, "orderStatusSettings"
-        FROM tenants
-        WHERE id = $1
-        LIMIT 1
-      `,
-      [user.tenantId],
-    );
+    /*
+     * The tabs the client renders: order, labels, counts and the raw status
+     * bucket each one owns. `buildStages` has already omitted hidden steps;
+     * the orphan bucket catches those and any unknown status, so changing
+     * the workflow never makes an old record disappear.
+     */
+    const stages = workflowStages.map((stage) => ({
+      key: stage.key,
+      label: stage.label,
+      statuses: stage.statuses || [],
+      terminal: Boolean(stage.terminal),
+      cancelled: Boolean(stage.cancelled),
+      orphan: Boolean(stage.orphan),
+      count: stageCounts[stage.key] || 0,
+    }));
 
     const effectiveSubscription = await getEffectiveTenantSubscription(
       user.tenantId,
@@ -573,7 +648,7 @@ export async function GET(request) {
     );
 
     const access = getRecordAccess({
-      template: tenant[0]?.template,
+      template: tenant?.template,
       planSlug,
       bookingCount: Number(bookingCountRows[0]?.count || 0),
     });
@@ -606,6 +681,9 @@ export async function GET(request) {
       page,
       limit,
       totalPages: Math.max(Math.ceil(total / limit), 1),
+      // The visible workflow steps for the active Orders/Bookings/All tab.
+      // The client renders these instead of a fixed Stage 1..4 vocabulary.
+      stages,
       stageCounts,
       // All records in the current date/search/outlet scope, regardless of
       // record type or stage. Used by the page header ("N Records").
@@ -618,14 +696,14 @@ export async function GET(request) {
       // without re-deriving the server's normalization.
       filters: {
         status: statusFilterOut,
-        stage: stageParam || null,
+        stage: effectiveStage || null,
         type: typeParam || null,
         from: from || null,
         to: to || null,
         search: search || null,
         pay: payParam || null,
       },
-      tenant: tenant[0] || null,
+      tenant,
       // Server-resolved so the page renders the same view the API decided
       // on. Orders are always visible; bookings are gated on the
       // `bookings` feature, grandfathered by the count above.

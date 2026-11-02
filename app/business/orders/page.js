@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -18,12 +18,9 @@ import PosWorkspace from "@/components/pos/layout/pos-workspace";
 import { isServiceTemplate } from "@/lib/product-types";
 import {
   ORDER_STATUS_OPTIONS,
-  ORDER_STAGE_KEYS,
   DEFAULT_ORDER_STATUS,
   normalizeOrderStatus,
-  orderStatusesForMode,
   getOrderStatusLabel,
-  getOrderStage,
   canEditMembership,
   canEditRecord,
   isTerminalStatus,
@@ -39,7 +36,14 @@ import {
 import {
   resolveOrderStatusSettings,
   statusOptionsForKind,
-  kindForMode,
+  kindForRecordType,
+  buildStages,
+  withOrphanStage,
+  buildStageStatusMap,
+  stageKeyForStatus,
+  getStatusLabel,
+  canonicalStatusKey,
+  withCurrentStatusOption,
 } from "@/lib/order-status-config";
 import {
   getRecordAccess,
@@ -611,6 +615,146 @@ const PAYMENT_STATE_STYLES = {
     "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300",
 };
 
+/*
+ * The workflow steps are tenant-configured, but the canonical status keys
+ * behind them are stable. Styling by key (rather than by fixed Stage 1..4)
+ * means renaming or reordering a step keeps its familiar colour, and a new
+ * delivery step does not inherit a random "stage 5" look.
+ */
+const STAGE_THEMES = {
+  pending: {
+    dot: "bg-amber-500",
+    text: "text-amber-800",
+    activeBg: "bg-amber-50/70",
+    activeBorder: "border-amber-400",
+    hover: "hover:border-amber-300 hover:bg-slate-50",
+    badge: "bg-amber-50 text-amber-700 border-amber-200",
+    badgeActive: "bg-amber-200/80 text-amber-900 border-amber-300",
+    arrow: "text-amber-400",
+  },
+  confirmed: {
+    dot: "bg-blue-500",
+    text: "text-blue-800",
+    activeBg: "bg-blue-50/70",
+    activeBorder: "border-blue-400",
+    hover: "hover:border-blue-300 hover:bg-slate-50",
+    badge: "bg-blue-50 text-blue-700 border-blue-200",
+    badgeActive: "bg-blue-200/80 text-blue-900 border-blue-300",
+    arrow: "text-blue-400",
+  },
+  preparing: {
+    dot: "bg-purple-500",
+    text: "text-purple-800",
+    activeBg: "bg-purple-50/70",
+    activeBorder: "border-purple-400",
+    hover: "hover:border-purple-300 hover:bg-slate-50",
+    badge: "bg-purple-50 text-purple-700 border-purple-200",
+    badgeActive: "bg-purple-200/80 text-purple-900 border-purple-300",
+    arrow: "text-purple-400",
+  },
+  ready: {
+    dot: "bg-indigo-500",
+    text: "text-indigo-800",
+    activeBg: "bg-indigo-50/70",
+    activeBorder: "border-indigo-400",
+    hover: "hover:border-indigo-300 hover:bg-slate-50",
+    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    badgeActive: "bg-indigo-200/80 text-indigo-900 border-indigo-300",
+    arrow: "text-indigo-400",
+  },
+  in_transit: {
+    dot: "bg-sky-500",
+    text: "text-sky-800",
+    activeBg: "bg-sky-50/70",
+    activeBorder: "border-sky-400",
+    hover: "hover:border-sky-300 hover:bg-slate-50",
+    badge: "bg-sky-50 text-sky-700 border-sky-200",
+    badgeActive: "bg-sky-200/80 text-sky-900 border-sky-300",
+    arrow: "text-sky-400",
+  },
+  delivered: {
+    dot: "bg-teal-500",
+    text: "text-teal-800",
+    activeBg: "bg-teal-50/70",
+    activeBorder: "border-teal-400",
+    hover: "hover:border-teal-300 hover:bg-slate-50",
+    badge: "bg-teal-50 text-teal-700 border-teal-200",
+    badgeActive: "bg-teal-200/80 text-teal-900 border-teal-300",
+    arrow: "text-teal-400",
+  },
+  completed: {
+    dot: "bg-emerald-500",
+    text: "text-emerald-800",
+    activeBg: "bg-emerald-50/70",
+    activeBorder: "border-emerald-400",
+    hover: "hover:border-emerald-300 hover:bg-slate-50",
+    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    badgeActive: "bg-emerald-200/80 text-emerald-900 border-emerald-300",
+    arrow: "text-emerald-400",
+  },
+  cancelled: {
+    dot: "bg-rose-400",
+    text: "text-rose-700",
+    activeBg: "bg-rose-50/70",
+    activeBorder: "border-rose-400",
+    hover: "hover:border-rose-300 hover:bg-slate-50",
+    badge: "bg-slate-100 text-slate-600 border-slate-200",
+    badgeActive: "bg-rose-200/80 text-rose-900 border-rose-300",
+    arrow: "text-rose-400",
+  },
+  orphan: {
+    dot: "bg-slate-500",
+    text: "text-slate-700",
+    activeBg: "bg-slate-100/70",
+    activeBorder: "border-slate-400",
+    hover: "hover:border-slate-400 hover:bg-slate-50",
+    badge: "bg-slate-100 text-slate-700 border-slate-300",
+    badgeActive: "bg-slate-300/80 text-slate-900 border-slate-400",
+    arrow: "text-slate-500",
+  },
+};
+
+const DEFAULT_STAGE_THEME = STAGE_THEMES.orphan;
+
+const STAGE_HINTS = {
+  pending: "Action needed: Confirm",
+  confirmed: "Ready to prepare",
+  preparing: "In progress",
+  ready: "Ready for pickup/service",
+  in_transit: "Out for delivery",
+  delivered: "Awaiting completion",
+  completed: "Delivered & checked out",
+  cancelled: "Void or refunded",
+  orphan: "Unclassified statuses",
+};
+
+/*
+ * Old bookmarks used the fixed Stage 1..4 vocabulary. The workflow now has
+ * separate steps, so map each legacy bucket onto the first still-visible step
+ * it used to contain. That keeps deep links close to their original meaning
+ * instead of dropping the visitor on the first step.
+ */
+const LEGACY_STAGE_FALLBACKS = {
+  stage1: ["pending"],
+  stage2: ["confirmed", "preparing"],
+  stage3: ["ready", "in_transit", "delivered"],
+  stage4: ["completed"],
+};
+
+function stageForLegacyKey(key, stages) {
+  const candidates = LEGACY_STAGE_FALLBACKS[key];
+
+  if (!candidates) return null;
+
+  for (const candidate of candidates) {
+    const match = stages.find((stage) => stage.key === candidate);
+
+    if (match) return match.key;
+  }
+
+  return null;
+}
+
 /**
  * One row's payment state, plus the membership discount indicator when
  * one was granted. Purely presentational - the parent passes the record
@@ -995,6 +1139,14 @@ function OrdersWorkspace() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  /*
+   * Opening a stage or switching type can start a second list request while
+   * the first is still in flight. Only the newest response may write state;
+   * otherwise a slow response for the previous tab can restore its stages
+   * and counts after the user has already moved on.
+   */
+  const loadSequence = useRef(0);
+
   // Server-side pagination metadata.
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -1009,8 +1161,9 @@ function OrdersWorkspace() {
   const [typeCounts, setTypeCounts] = useState({ order: 0, booking: 0 });
 
   // Per-stage totals from the API, so a tab badge is the whole stage rather
-  // than however many of its records happened to land on this page.
-  const [serverStageCounts, setServerStageCounts] = useState(null);
+  // than however many of its records happened to land on this page. The
+  // visible workflow steps (and their counts) arrive together in `serverStages`.
+  const [serverStages, setServerStages] = useState(null);
 
   // Custom range picker, kept open while the user picks both endpoints.
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -1038,11 +1191,9 @@ function OrdersWorkspace() {
   /*
    * Every filter below is read straight off the query string so that a
    * refresh keeps the view, back/forward works, and a filtered view can be
-   * bookmarked or shared. Defaults land on "today" + "pending", which is
-   * what a business owner wants to see on open.
+   * bookmarked or shared. With no params the view is all time and opens on
+   * the first workflow stage.
    */
-
-  const todayRange = DATE_PRESETS[0].resolve();
 
   /*
    * "No filter" has to be representable in the URL, and a *missing* param
@@ -1099,12 +1250,77 @@ function OrdersWorkspace() {
    * API with the page number. Keeping it in the URL means pagination and
    * deep links describe the same view, and switching tabs resets to page 1
    * instead of landing on a page that does not exist for the new stage.
+   *
+   * The stage list comes from the tenant's workflow settings (via the API).
+   * Until the first response arrives, resolve the same config locally so the
+   * page has a sensible first-stage default instead of the old fixed Stage 1.
    */
+  const resolvedStatusConfig = useMemo(
+    () => resolveOrderStatusSettings(tenantInfo || {}),
+    [tenantInfo],
+  );
+
+  const stages = useMemo(() => {
+    if (serverStages?.length) return serverStages;
+
+    const defs = withOrphanStage(
+      buildStages(
+        resolvedStatusConfig,
+        typeFilter === "calendar"
+          ? "bookings"
+          : kindForRecordType(typeFilter),
+      ),
+    );
+    const counts = Object.fromEntries(defs.map((stage) => [stage.key, 0]));
+    const statusToStage = buildStageStatusMap(defs);
+
+    for (const order of orders) {
+      if (
+        typeFilter !== "all" &&
+        typeFilter !== "calendar" &&
+        getRecordKind(order) !== typeFilter
+      ) {
+        continue;
+      }
+
+      const status = String(order.status || "")
+        .trim()
+        .toLowerCase();
+      const key = statusToStage[status] || "orphan";
+
+      counts[key] = (counts[key] || 0) + 1;
+    }
+
+    return defs.map((stage) => ({
+      ...stage,
+      count: counts[stage.key] || 0,
+    }));
+  }, [serverStages, resolvedStatusConfig, typeFilter, orders]);
+
   const stageParam = searchParams.get("stage");
 
-  const activeStage = ORDER_STAGE_KEYS.includes(stageParam)
-    ? stageParam
-    : "stage1";
+  const stageKeys = useMemo(
+    () => new Set(stages.map((stage) => stage.key)),
+    [stages],
+  );
+
+  const defaultStage = stages[0]?.key || "pending";
+
+  /*
+   * A deep link to a step the tenant has since hidden/removed falls back to
+   * the first visible step rather than showing an empty list. Legacy
+   * stage1..stage4 links map onto the first matching modern step; the URL is
+   * rewritten by the effect below once the server confirms the workflow.
+   */
+  const requestedStage = stageParam
+    ? stageKeys.has(stageParam)
+      ? stageParam
+      : serverStages
+        ? stageForLegacyKey(stageParam, stages)
+        : stageParam
+    : null;
+
+  const activeStage = requestedStage || defaultStage;
 
   const activePreset = matchDatePreset(dateFrom, dateTo);
 
@@ -1276,24 +1492,62 @@ function OrdersWorkspace() {
 
   const setTypeFilter = useCallback(
     (value) => {
-      applyFilters({ type: value, page: undefined }, { replace: false });
+      if (value === typeFilter) {
+        applyFilters({ type: value, page: undefined }, { replace: false });
+        return;
+      }
+
+      /*
+       * The two record kinds have different workflows, so the current stage
+       * key and cached stage tabs belong to the old kind. Clearing both lets
+       * the next response pick the first step of the new kind instead of
+       * keeping a stage that may not exist (or means something else) there.
+       */
+      setServerStages(null);
+
+      applyFilters(
+        { type: value, stage: undefined, page: undefined },
+        { replace: false },
+      );
     },
-    [applyFilters],
+    [applyFilters, typeFilter],
   );
 
   const setActiveStage = useCallback(
     (value) => {
-      // Stage 1 is the default, so it does not need a URL parameter.
+      // The first visible step is the default and does not need a URL param.
       applyFilters(
         {
-          stage: value === "stage1" ? undefined : value,
+          stage: value === defaultStage ? undefined : value,
           page: undefined,
         },
         { replace: false },
       );
     },
-    [applyFilters],
+    [applyFilters, defaultStage],
   );
+
+  /*
+   * A saved link can point at a step this tenant has since hidden, renamed
+   * away, or expressed in the old stage1..stage4 vocabulary. Rewrite it to
+   * the modern key so a refresh does not keep sending the stale value.
+   */
+  useEffect(() => {
+    if (!serverStages?.length) return;
+
+    const requested = searchParams.get("stage");
+
+    if (!requested || serverStages.some((stage) => stage.key === requested)) {
+      return;
+    }
+
+    const mapped = stageForLegacyKey(requested, serverStages);
+
+    applyFilters(
+      { stage: !mapped || mapped === defaultStage ? undefined : mapped },
+      { replace: true },
+    );
+  }, [serverStages, searchParams, applyFilters, defaultStage]);
 
   const setPage = useCallback(
     (value) => {
@@ -1316,18 +1570,22 @@ function OrdersWorkspace() {
   );
 
   const clearFilters = useCallback(() => {
-    // Reset to the documented defaults: today's window and pending.
+    // Reset to the page's real defaults: all time, all payments, first stage.
+    // Leaving any of these behind made "Clear" only partly clear the view.
     applyFilters(
       {
         range: undefined,
-        from: todayRange.from,
-        to: todayRange.to,
-        status: DEFAULT_ORDER_STATUS,
+        from: undefined,
+        to: undefined,
+        status: undefined,
+        search: undefined,
+        pay: undefined,
+        stage: undefined,
         page: undefined,
       },
       { replace: false },
     );
-  }, [applyFilters, todayRange.from, todayRange.to]);
+  }, [applyFilters]);
 
   // ============================================================
   // EDIT DRAFT STATE (items / status / payment)
@@ -1869,24 +2127,31 @@ function OrdersWorkspace() {
     statusOptionsForKind(
       statusConfig,
       supportsOrders(tenantTemplate) ? "orders" : "bookings",
-      true,
     ) || [];
 
   /*
-   * Options for one open record's dropdown: its own workflow kind, with
-   * the delivery rail only when the record is (or the business supports)
-   * delivery. The server still validates every canonical key, so a stale
-   * filter can never strangle a save - see the invariant in
-   * lib/order-status-config.js.
+   * Options for one open record's dropdown: its own workflow kind. Every
+   * enabled step is offered regardless of the record mode, so an owner can
+   * move a pickup/dine-in order into in-transit/delivered too. The server
+   * still validates every canonical key, so a stale filter can never
+   * strangle a save - see the invariant in lib/order-status-config.js.
+   *
+   * A status hidden after the record was raised is added as a disabled
+   * current value; otherwise the native select would render blank.
    */
-  const recordStatusOptions =
+  const recordStatusKind = selectedOrder
+    ? getRecordKind(selectedOrder) === "booking"
+      ? "bookings"
+      : "orders"
+    : "orders";
+  const recordStatusOptions = withCurrentStatusOption(
     (selectedOrder &&
-      statusOptionsForKind(
-        statusConfig,
-        kindForMode(selectedOrder.mode),
-        supportsDelivery(tenantTemplate) || selectedOrder.mode === "delivery",
-      )) ||
-    [];
+      statusOptionsForKind(statusConfig, recordStatusKind)) ||
+      [],
+    statusConfig,
+    recordStatusKind,
+    draftStatus || selectedOrder?.status,
+  );
 
   const posParams = new URLSearchParams(searchParams.toString());
   posParams.set("view", "pos");
@@ -2822,6 +3087,9 @@ function OrdersWorkspace() {
 
   const loadOrders = useCallback(
     async (showLoader = true) => {
+      const requestId = loadSequence.current + 1;
+      loadSequence.current = requestId;
+
       try {
         if (showLoader) {
           setLoading(true);
@@ -2838,6 +3106,8 @@ function OrdersWorkspace() {
         });
 
         const data = await res.json();
+
+        if (requestId !== loadSequence.current) return;
 
         if (!res.ok) {
           throw new Error(data.error || "Unable to load records");
@@ -2865,16 +3135,20 @@ function OrdersWorkspace() {
           order: Number(data.typeCounts?.order || 0),
           booking: Number(data.typeCounts?.booking || 0),
         });
-        setServerStageCounts(data.stageCounts || null);
+        setServerStages(data.stages || null);
         setTenantTemplate(data.tenant?.template || null);
         setTenantInfo(data.tenant || null);
         setTenantSlug(data.tenant?.slug || null);
         setServerAccess(data.access || null);
       } catch (error) {
-        console.error("Orders loading error:", error);
+        if (requestId === loadSequence.current) {
+          console.error("Orders loading error:", error);
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === loadSequence.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [listParams],
@@ -2943,43 +3217,25 @@ function OrdersWorkspace() {
   // ============================================================
 
   /*
-   * The API counts every stage for the current type/date/search/outlet
-   * scope. Prefer those totals: counting the loaded page under-reported a
-   * stage as soon as it had more than one page.
-   *
-   * The local fallback stays type-aware so an older API response cannot
-   * resurrect the "6 of 16" mismatch (the 16 included the other tab's
-   * bookings, while only the 6 orders were rendered).
+   * Counts for the stage cards. The API's `stages` array carries one count
+   * per visible step for the active type, already scoped to the outlet,
+   * search and (deliberately) not the drill-down date/payment filters. The
+   * fallback in `stages` above covers the first render before that response.
    */
-  const stageCounts = useMemo(() => {
-    if (serverStageCounts) return serverStageCounts;
+  const stageCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        stages.map((stage) => [stage.key, Number(stage.count || 0)]),
+      ),
+    [stages],
+  );
 
-    const counts = {
-      stage1: 0,
-      stage2: 0,
-      stage3: 0,
-      stage4: 0,
-      cancelled: 0,
-      orphan: 0,
-    };
-
-    for (const o of orders) {
-      if (
-        typeFilter !== "all" &&
-        typeFilter !== "calendar" &&
-        getRecordType(o) !== typeFilter
-      ) {
-        continue;
-      }
-
-      const st = getOrderStage(o.status);
-      if (counts[st] !== undefined) counts[st]++;
-    }
-
-    return counts;
-  }, [serverStageCounts, orders, typeFilter]);
-  // `getRecordType` is a stable, component-local classifier; the memo only
-  // depends on the data it reads.
+  // The non-terminal steps that make up a record's progress rail. Completed,
+  // cancelled and orphan are outcomes, not steps, so they are excluded.
+  const workflowStages = useMemo(
+    () => stages.filter((stage) => !stage.terminal && !stage.orphan),
+    [stages],
+  );
 
   const getStageActionHint = (status) => {
     const s = String(status || "").toLowerCase();
@@ -3004,10 +3260,11 @@ function OrdersWorkspace() {
   // ============================================================
 
   /*
-   * Only the server knows the true result count now that the list is
-   * filtered and paginated - deriving per-type counts from the loaded page
-   * would report "Orders 25" for a page of 25. The type buttons therefore
-   * show the filtered `total` rather than a per-type tally.
+   * Only the server knows the true per-type totals now that the list is
+   * filtered and paginated - deriving them from the loaded page would report
+   * "Orders 25" for a page of 25. The type buttons therefore use the API's
+   * `typeCounts`, and the header uses `scopeTotal`; both cover every stage
+   * and ignore the stage/date/payment drill-down.
    */
   const isSalon = isServiceTemplate(tenantTemplate);
   const recordCaps = getRecordCapabilities(tenantTemplate);
@@ -3345,27 +3602,70 @@ function OrdersWorkspace() {
   // ============================================================
 
   /*
-   * Date, stage, status, type and search are applied by the API. The
-   * record-type split is re-applied locally as a cheap safety net, but it
-   * no longer decides how many rows the server sends.
+   * Date, stage, status, type, search and payment are applied by the API.
+   * The record-type and payment splits are re-applied locally as a cheap
+   * safety net, but they no longer decide how many rows the server sends.
    */
   const filteredOrders = useMemo(() => {
-    if (typeFilter === "all" || typeFilter === "calendar") {
-      return orders;
+    let result = orders;
+
+    if (typeFilter !== "all" && typeFilter !== "calendar") {
+      result = result.filter((order) => getRecordType(order) === typeFilter);
     }
 
-    return orders.filter((order) => getRecordType(order) === typeFilter);
-  }, [orders, typeFilter]);
+    if (paymentFilter) {
+      // Mirror the server's pay clause exactly, so a stale/in-flight page
+      // can never show a row the selected payment filter excludes.
+      result = result.filter((order) => {
+        const status = String(order?.paymentStatus || "unpaid")
+          .trim()
+          .toLowerCase();
+
+        return paymentFilter === "paid" ? status === "paid" : status !== "paid";
+      });
+    }
+
+    return result;
+  }, [orders, typeFilter, paymentFilter]);
+
+  const activeStageDef = useMemo(
+    () => stages.find((stage) => stage.key === activeStage) || null,
+    [stages, activeStage],
+  );
+
+  const stageStatusMap = useMemo(
+    () => buildStageStatusMap(stages),
+    [stages],
+  );
 
   /*
    * The active stage's rows. The server already filters to the stage, so
    * this is normally the whole page; the local pass keeps the empty state
    * and the table in step if an older response is still in flight.
    */
-  const stageOrders = useMemo(
-    () => filteredOrders.filter((o) => getOrderStage(o.status) === activeStage),
-    [filteredOrders, activeStage],
-  );
+  const stageOrders = useMemo(() => {
+    if (!activeStageDef) return filteredOrders;
+
+    if (activeStageDef.orphan) {
+      return filteredOrders.filter((order) => {
+        const status = String(order?.status || "")
+          .trim()
+          .toLowerCase();
+
+        return !stageStatusMap[status];
+      });
+    }
+
+    const statuses = new Set(activeStageDef.statuses || []);
+
+    return filteredOrders.filter((order) =>
+      statuses.has(
+        String(order?.status || "")
+          .trim()
+          .toLowerCase(),
+      ),
+    );
+  }, [filteredOrders, activeStageDef, stageStatusMap]);
 
   // ============================================================
   // BILL ARITHMETIC - component scope, single source of truth
@@ -4518,6 +4818,13 @@ function OrdersWorkspace() {
             <OrderStatusStepper
               status={draftStatus || o.status}
               mode={o.mode}
+              /*
+               * A booking may have no mode (or a stale one), so the same
+               * classifier the rows use picks the workflow. Every enabled
+               * step in that workflow is shown, regardless of the record
+               * mode, because the owner can set any of them.
+               */
+              kind={getRecordKind(o) === "booking" ? "bookings" : "orders"}
               config={statusConfig}
             />
           </div>
@@ -5038,7 +5345,7 @@ function OrdersWorkspace() {
                   </div>
 
                   <select
-                    value={draftStatus}
+                    value={canonicalStatusKey(draftStatus)}
                     onChange={(e) => setDraftStatus(e.target.value)}
                     /*
                      * Locked only on a TERMINAL record = not merely on a
@@ -5065,7 +5372,11 @@ function OrdersWorkspace() {
                     className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {recordStatusOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
+                      <option
+                        key={option.value}
+                        value={option.value}
+                        disabled={option.disabled}
+                      >
                         {option.label}
                       </option>
                     ))}
@@ -7467,223 +7778,81 @@ function OrdersWorkspace() {
 
       {/* WORKFLOW STEPPER TABS */}
       <section className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-          <button
-            onClick={() => setActiveStage("stage1")}
-            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none ${activeStage === "stage1" ? "bg-amber-50/70 border-2 border-amber-400" : "bg-white border border-slate-200 hover:border-amber-300 hover:bg-slate-50"}`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span
-                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage1" ? "text-amber-800" : "text-slate-500"}`}
-              >
-                <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                Stage 1
-              </span>
-              <span
-                className={`px-2 py-0.5 text-xs font-bold rounded-full border ${activeStage === "stage1" ? "bg-amber-200/80 text-amber-900 border-amber-300" : "bg-amber-50 text-amber-700 border-amber-200"}`}
-              >
-                {stageCounts.stage1}
-              </span>
-            </div>
-            <span className="text-sm font-bold text-slate-900 mt-1">
-              New / Requested
-            </span>
-            <span
-              className={`text-[11px] font-medium ${activeStage === "stage1" ? "text-amber-700/90" : "text-slate-500"}`}
-            >
-              Action needed: Confirm
-            </span>
-            {activeStage === "stage1" && (
-              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-amber-400">
-                <svg
-                  className="w-4 h-4"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
+          {stages
+            .filter(
+              (stage) => !stage.orphan || (stageCounts[stage.key] || 0) > 0,
+            )
+            .map((stage, index) => {
+              const theme = STAGE_THEMES[stage.key] || DEFAULT_STAGE_THEME;
+              const isActive = activeStage === stage.key;
+              const count = stageCounts[stage.key] || 0;
+              const isOrphan = Boolean(stage.orphan);
+              const isCancelled = Boolean(stage.cancelled);
+              const kicker = isOrphan
+                ? "Other"
+                : isCancelled
+                  ? "Inactive"
+                  : stage.terminal
+                    ? "Final"
+                    : `Step ${index + 1}`;
+              const hint = STAGE_HINTS[stage.key] || "Workflow step";
+
+              return (
+                <button
+                  key={stage.key}
+                  onClick={() => setActiveStage(stage.key)}
+                  className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${
+                    isActive
+                      ? `${theme.activeBg} border-2 ${theme.activeBorder}`
+                      : `bg-white border border-slate-200 ${theme.hover}`
+                  }`}
                 >
-                  <path
-                    clipRule="evenodd"
-                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                    fillRule="evenodd"
-                  ></path>
-                </svg>
-              </div>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveStage("stage2")}
-            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "stage2" ? "bg-blue-50/70 border-2 border-blue-400" : "bg-white border border-slate-200 hover:border-blue-300 hover:bg-slate-50"}`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span
-                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage2" ? "text-blue-800" : "text-slate-500 group-hover:text-blue-600"}`}
-              >
-                <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                Stage 2
-              </span>
-              <span
-                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "stage2" ? "bg-blue-200/80 text-blue-900 border-blue-300" : "bg-blue-50 text-blue-700 border-blue-200"}`}
-              >
-                {stageCounts.stage2}
-              </span>
-            </div>
-            <span
-              className={`text-sm font-bold mt-1 ${activeStage === "stage2" ? "text-slate-900" : "text-slate-800 group-hover:text-blue-700"}`}
-            >
-              Confirmed &amp; Prep
-            </span>
-            <span className="text-[11px] text-slate-500">
-              Being packed or slot locked
-            </span>
-            {activeStage === "stage2" && (
-              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-blue-400">
-                <svg
-                  className="w-4 h-4"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    clipRule="evenodd"
-                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                    fillRule="evenodd"
-                  ></path>
-                </svg>
-              </div>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveStage("stage3")}
-            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "stage3" ? "bg-purple-50/70 border-2 border-purple-400" : "bg-white border border-slate-200 hover:border-purple-300 hover:bg-slate-50"}`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span
-                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage3" ? "text-purple-800" : "text-slate-500 group-hover:text-purple-600"}`}
-              >
-                <span className="w-2 h-2 rounded-full bg-purple-500"></span>
-                Stage 3
-              </span>
-              <span
-                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "stage3" ? "bg-purple-200/80 text-purple-900 border-purple-300" : "bg-purple-50 text-purple-700 border-purple-200"}`}
-              >
-                {stageCounts.stage3}
-              </span>
-            </div>
-            <span
-              className={`text-sm font-bold mt-1 ${activeStage === "stage3" ? "text-slate-900" : "text-slate-800 group-hover:text-purple-700"}`}
-            >
-              Ready / Ongoing
-            </span>
-            <span className="text-[11px] text-slate-500">
-              Ready to pickup or in service
-            </span>
-            {activeStage === "stage3" && (
-              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-purple-400">
-                <svg
-                  className="w-4 h-4"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    clipRule="evenodd"
-                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                    fillRule="evenodd"
-                  ></path>
-                </svg>
-              </div>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveStage("stage4")}
-            className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "stage4" ? "bg-emerald-50/70 border-2 border-emerald-400" : "bg-white border border-slate-200 hover:border-emerald-300 hover:bg-slate-50"}`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span
-                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "stage4" ? "text-emerald-800" : "text-slate-500 group-hover:text-emerald-600"}`}
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                Stage 4
-              </span>
-              <span
-                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "stage4" ? "bg-emerald-200/80 text-emerald-900 border-emerald-300" : "bg-emerald-50 text-emerald-700 border-emerald-200"}`}
-              >
-                {stageCounts.stage4}
-              </span>
-            </div>
-            <span
-              className={`text-sm font-bold mt-1 ${activeStage === "stage4" ? "text-slate-900" : "text-slate-800 group-hover:text-emerald-700"}`}
-            >
-              Completed
-            </span>
-            <span className="text-[11px] text-slate-500">
-              Delivered &amp; checked out
-            </span>
-            {activeStage === "stage4" && (
-              <div className="hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 text-emerald-400">
-                <svg
-                  className="w-4 h-4"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    clipRule="evenodd"
-                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                    fillRule="evenodd"
-                  ></path>
-                </svg>
-              </div>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveStage("cancelled")}
-            className={`flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${activeStage === "cancelled" ? "bg-rose-50/70 border-2 border-rose-400" : "bg-white border border-slate-200 hover:border-rose-300 hover:bg-slate-50"}`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span
-                className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "cancelled" ? "text-rose-700" : "text-slate-400 group-hover:text-rose-500"}`}
-              >
-                <span className="w-2 h-2 rounded-full bg-rose-400"></span>
-                Inactive
-              </span>
-              <span
-                className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "cancelled" ? "bg-rose-200/80 text-rose-900 border-rose-300" : "bg-slate-100 text-slate-600 border-slate-200"}`}
-              >
-                {stageCounts.cancelled}
-              </span>
-            </div>
-            <span
-              className={`text-sm font-bold mt-1 ${activeStage === "cancelled" ? "text-slate-900" : "text-slate-800 group-hover:text-rose-600"}`}
-            >
-              Cancelled
-            </span>
-            <span className="text-[11px] text-slate-400">Void or refunded</span>
-          </button>
-          {stageCounts.orphan > 0 && (
-            <button
-              onClick={() => setActiveStage("orphan")}
-              className={`flex flex-col p-3 rounded-lg text-left transition focus:outline-none group col-span-2 md:col-span-1 ${activeStage === "orphan" ? "bg-slate-100/70 border-2 border-slate-400" : "bg-white border border-slate-200 hover:border-slate-400 hover:bg-slate-50"}`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <span
-                  className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${activeStage === "orphan" ? "text-slate-700" : "text-slate-500 group-hover:text-slate-700"}`}
-                >
-                  <span className="w-2 h-2 rounded-full bg-slate-500"></span>
-                  Other
-                </span>
-                <span
-                  className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${activeStage === "orphan" ? "bg-slate-300/80 text-slate-900 border-slate-400" : "bg-slate-100 text-slate-700 border-slate-300"}`}
-                >
-                  {stageCounts.orphan}
-                </span>
-              </div>
-              <span
-                className={`text-sm font-bold mt-1 ${activeStage === "orphan" ? "text-slate-900" : "text-slate-800 group-hover:text-slate-700"}`}
-              >
-                Orphan / Unmapped
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Unclassified statuses
-              </span>
-            </button>
-          )}
+                  <div className="flex items-center justify-between w-full gap-2">
+                    <span
+                      className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${
+                        isActive ? theme.text : "text-slate-500"
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${theme.dot}`} />
+                      {kicker}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
+                        isActive ? theme.badgeActive : theme.badge
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900 mt-1 break-words">
+                    {stage.label}
+                  </span>
+                  <span
+                    className={`text-[11px] font-medium ${isActive ? theme.text : "text-slate-500"}`}
+                  >
+                    {hint}
+                  </span>
+                  {isActive && (
+                    <div
+                      className={`hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 ${theme.arrow}`}
+                    >
+                      <svg
+                        className="w-4 h-4"
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                      >
+                        <path
+                          clipRule="evenodd"
+                          d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                          fillRule="evenodd"
+                        />
+                      </svg>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
         </div>
       </section>
 
@@ -7868,7 +8037,9 @@ function OrdersWorkspace() {
             No records in this stage
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Nothing matches the current filters.
+            {activeStageDef && (stageCounts[activeStageDef.key] || 0) > 0
+              ? `${stageCounts[activeStageDef.key]} in ${activeStageDef.label}, but none match the selected date/payment filters.`
+              : "Nothing matches the current filters."}
           </p>
         </Card>
       ) : (
@@ -7879,34 +8050,15 @@ function OrdersWorkspace() {
                 Current Stage:
               </span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded">
-                {activeStage === "stage1" && (
-                  <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
-                    Stage 1: New / Requested ({stageCounts.stage1})
-                  </span>
-                )}
-                {activeStage === "stage2" && (
-                  <span className="bg-blue-100 text-blue-800 px-2 py-0.5 rounded">
-                    Stage 2: Confirmed &amp; Prep ({stageCounts.stage2})
-                  </span>
-                )}
-                {activeStage === "stage3" && (
-                  <span className="bg-purple-100 text-purple-800 px-2 py-0.5 rounded">
-                    Stage 3: Ready / Ongoing ({stageCounts.stage3})
-                  </span>
-                )}
-                {activeStage === "stage4" && (
-                  <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
-                    Stage 4: Completed ({stageCounts.stage4})
-                  </span>
-                )}
-                {activeStage === "cancelled" && (
-                  <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded">
-                    Inactive: Cancelled ({stageCounts.cancelled})
-                  </span>
-                )}
-                {activeStage === "orphan" && (
-                  <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded">
-                    Other: Unmapped ({stageCounts.orphan})
+                {activeStageDef && (
+                  <span
+                    className={`px-2 py-0.5 rounded border ${
+                      (STAGE_THEMES[activeStageDef.key] ||
+                        DEFAULT_STAGE_THEME).badgeActive
+                    }`}
+                  >
+                    {activeStageDef.label} (
+                    {stageCounts[activeStageDef.key] || 0})
                   </span>
                 )}
               </span>
@@ -7916,10 +8068,15 @@ function OrdersWorkspace() {
                 {stageOrders.length}
               </span>{" "}
               of{" "}
-              <span className="font-semibold text-slate-700">
-                {isCalendarView ? stageOrders.length : total}
-              </span>{" "}
+              <span className="font-semibold text-slate-700">{total}</span>{" "}
               matching items
+              {activeStageDef &&
+                total !== (stageCounts[activeStageDef.key] || 0) && (
+                  <span className="text-slate-400">
+                    {" "}
+                    · {stageCounts[activeStageDef.key] || 0} total in this stage
+                  </span>
+                )}
             </div>
           </div>
           {/* Desktop Table View */}
@@ -7984,8 +8141,22 @@ function OrdersWorkspace() {
                     // the record was raised.
                     const rowTime = o.scheduledAt || o.createdAt;
 
-                    const stage = getOrderStage(o.status);
+                    const rowStageKey = stageKeyForStatus(stages, o.status);
+                    const rowTheme =
+                      STAGE_THEMES[rowStageKey] || DEFAULT_STAGE_THEME;
+                    const rowStageIndex = workflowStages.findIndex(
+                      (step) => step.key === rowStageKey,
+                    );
+                    const rowIsCompleted = rowStageKey === "completed";
+                    const rowIsCancelled = rowStageKey === "cancelled";
+                    const rowIsOrphan = rowStageKey === "orphan";
                     const actionHint = getStageActionHint(o.status);
+                    const statusLabel =
+                      getStatusLabel(
+                        resolvedStatusConfig,
+                        getRecordKind(o) === "booking" ? "bookings" : "orders",
+                        o.status,
+                      ) || getOrderStatusLabel(o.status);
                     return (
                       <tr
                         key={o.id}
@@ -8031,29 +8202,55 @@ function OrdersWorkspace() {
 
                         <td className="py-4 px-4">
                           <div className="w-48">
-                            <div className="grid grid-cols-4 gap-1 mb-1">
+                            {workflowStages.length > 0 ? (
                               <div
-                                className={`h-1.5 rounded-full ${stage === "stage1" || stage === "stage2" || stage === "stage3" || stage === "stage4" ? "bg-amber-500" : stage === "cancelled" ? "bg-rose-400" : stage === "orphan" ? "bg-slate-500" : "bg-slate-200"}`}
-                                title="Stage 1"
-                              ></div>
+                                className="grid gap-1 mb-1"
+                                style={{
+                                  gridTemplateColumns: `repeat(${workflowStages.length}, minmax(0, 1fr))`,
+                                }}
+                              >
+                                {workflowStages.map((step, index) => {
+                                  const stepTheme =
+                                    STAGE_THEMES[step.key] ||
+                                    DEFAULT_STAGE_THEME;
+                                  const filled =
+                                    rowIsCompleted ||
+                                    (!rowIsCancelled &&
+                                      !rowIsOrphan &&
+                                      rowStageIndex >= 0 &&
+                                      index <= rowStageIndex);
+
+                                  return (
+                                    <div
+                                      key={step.key}
+                                      className={`h-1.5 rounded-full ${
+                                        filled
+                                          ? stepTheme.dot
+                                          : rowIsCancelled
+                                            ? "bg-rose-100"
+                                            : "bg-slate-200"
+                                      }`}
+                                      title={step.label}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            ) : (
                               <div
-                                className={`h-1.5 rounded-full ${stage === "stage2" || stage === "stage3" || stage === "stage4" ? "bg-blue-500" : stage === "cancelled" ? "bg-rose-300" : stage === "orphan" ? "bg-slate-400" : "bg-slate-200"}`}
-                                title="Stage 2"
-                              ></div>
-                              <div
-                                className={`h-1.5 rounded-full ${stage === "stage3" || stage === "stage4" ? "bg-purple-500" : stage === "cancelled" ? "bg-rose-200" : stage === "orphan" ? "bg-slate-300" : "bg-slate-200"}`}
-                                title="Stage 3"
-                              ></div>
-                              <div
-                                className={`h-1.5 rounded-full ${stage === "stage4" ? "bg-emerald-500" : stage === "cancelled" ? "bg-rose-100" : stage === "orphan" ? "bg-slate-200" : "bg-slate-200"}`}
-                                title="Stage 4"
-                              ></div>
-                            </div>
+                                className={`h-1.5 rounded-full mb-1 ${
+                                  rowIsCompleted
+                                    ? "bg-emerald-500"
+                                    : rowIsCancelled
+                                      ? "bg-rose-200"
+                                      : "bg-slate-300"
+                                }`}
+                              />
+                            )}
                             <span
-                              className={`text-[11px] font-medium flex items-center gap-1 ${stage === "stage1" ? "text-amber-700" : stage === "stage2" ? "text-blue-700" : stage === "stage3" ? "text-purple-700" : stage === "stage4" ? "text-emerald-700" : stage === "orphan" ? "text-slate-700" : "text-rose-700"}`}
+                              className={`text-[11px] font-medium flex items-center gap-1 ${rowTheme.text}`}
                             >
                               <span
-                                className={`w-1.5 h-1.5 rounded-full ${stage === "stage1" ? "bg-amber-500" : stage === "stage2" ? "bg-blue-500" : stage === "stage3" ? "bg-purple-500" : stage === "stage4" ? "bg-emerald-500" : stage === "orphan" ? "bg-slate-500" : "bg-rose-400"}`}
+                                className={`w-1.5 h-1.5 rounded-full ${rowTheme.dot}`}
                               ></span>
                               {actionHint}
                             </span>
@@ -8113,21 +8310,9 @@ function OrdersWorkspace() {
                         <td className="py-4 px-4">
                           <div className="inline-flex flex-col items-start">
                             <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                                stage === "stage1"
-                                  ? "bg-amber-100 text-amber-800 border-amber-200"
-                                  : stage === "stage2"
-                                    ? "bg-blue-100 text-blue-800 border-blue-200"
-                                    : stage === "stage3"
-                                      ? "bg-purple-100 text-purple-800 border-purple-200"
-                                      : stage === "stage4"
-                                        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                        : stage === "orphan"
-                                          ? "bg-slate-100 text-slate-800 border-slate-200"
-                                          : "bg-rose-100 text-rose-800 border-rose-200"
-                              }`}
+                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rowTheme.badge}`}
                             >
-                              {getOrderStatusLabel(o.status)}
+                              {statusLabel}
                             </span>
                             <span className="text-[11px] text-slate-400 mt-0.5 ml-1">
                               {type === "booking"
