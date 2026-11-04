@@ -59,6 +59,7 @@ import {
   externalPaymentsTotal,
   normalizeOrderPayments,
   orderBalanceDue,
+  orderPaidTotal,
   paymentsTotal,
 } from "@/lib/order-payments";
 
@@ -602,7 +603,30 @@ export async function PATCH(request, { params }) {
      trail. That is the opposite of a reset.
   ------------------------------------------------------- */
 
-  const hardResetRequested = body.hardReset === true;
+  const explicitReset = body.hardReset === true;
+
+  /*
+   * Dragging a settled record back to an open status (completed → pending,
+   * cancelled → confirmed, ...) is a re-open, whichever way the client asks
+   * for it. Instead of refusing the request and making the owner press a
+   * separate reset button, it is promoted here to a full reset: the money
+   * machinery below unwinds and the audit trail says what actually
+   * happened. Role-gated just below.
+   *
+   * Moving between the two terminal states (completed ⇄ cancelled) is
+   * deliberately NOT a reset - an ordinary, audited status change, with
+   * the transition machinery below handling invoice, stock and refunds
+   * per move.
+   */
+  const implicitTarget = normalizeOrderStatus(body.status);
+
+  const implicitReset =
+    !explicitReset &&
+    implicitTarget !== null &&
+    !isTerminalStatus(implicitTarget) &&
+    isTerminalStatus(beforeSnapshot);
+
+  const hardResetRequested = explicitReset || implicitReset;
 
   if (hardResetRequested) {
     /*
@@ -670,10 +694,18 @@ export async function PATCH(request, { params }) {
      * way rather than left open to whoever can edit orders.
      */
     if (!["owner", "manager", "super_admin"].includes(user.role)) {
-      return err("Only the owner or a manager can reset a settled record", 403);
+      return err(
+        implicitReset
+          ? "Only the owner or a manager can re-open a settled record"
+          : "Only the owner or a manager can reset a settled record",
+        403,
+      );
     }
 
-    if (normalizeOrderStatus(body.status) !== DEFAULT_ORDER_STATUS) {
+    if (
+      explicitReset &&
+      normalizeOrderStatus(body.status) !== DEFAULT_ORDER_STATUS
+    ) {
       return err("A reset can only put a record back to pending", 400);
     }
   }
@@ -1231,26 +1263,35 @@ export async function PATCH(request, { params }) {
       return err("Invalid status", 400);
     }
 
-    const storedStatus = String(beforeSnapshot.status || "").toLowerCase();
-
     /*
-     * Leaving a settled status is a reset, not a status edit.
-     *
-     * Every one of these reversals used to fire as a side effect of dragging
-     * a dropdown - money back to the wallet, the membership run rewound, the
-     * points clawed back - with no permission check and one generic audit
-     * row. Anything that is genuinely "this was a mistake" has to say so.
+     * Delivery statuses belong to delivery records. The edit screen only
+     * offers them there, but the server is the authority: a stale client
+     * or a hand-crafted request must not put a dine-in bill "in transit".
      */
     if (
-      isTerminalStatus(storedStatus) &&
-      status !== storedStatus &&
-      !hardResetRequested
+      DELIVERY_ONLY_STATUSES.includes(status) &&
+      String(beforeSnapshot.mode || "").trim().toLowerCase() !== "delivery"
     ) {
-      return err(
-        `A ${storedStatus} record can only be re-opened by resetting it`,
-        409,
-      );
+      return err("Delivery statuses only apply to delivery orders", 400);
     }
+
+    /*
+     * The settled rules above cover everything a terminal record can be
+     * asked to do:
+     *
+     *   terminal → open        promoted to a full reset (implicitReset),
+     *                          owner/manager only, audited as record_reset.
+     *   terminal → terminal    completed ⇄ cancelled is an ordinary,
+     *                          audited status change; the transition
+     *                          machinery below cancels/re-issues the
+     *                          invoice, restocks, refunds and claws back
+     *                          exactly once per move.
+     *   terminal → same        nothing moves.
+     *
+     * So apart from the explicit hardReset block, no extra gate is needed
+     * here - a status edit on a settled record is no longer a silent
+     * money-mover, it is either an honest transition or a promoted reset.
+     */
 
     setParts.push(`"status"=$${index++}`);
     values.push(status);
@@ -1474,7 +1515,7 @@ export async function PATCH(request, { params }) {
       .trim()
       .toLowerCase();
 
-    if (!["unpaid", "pending", "paid"].includes(paymentStatus)) {
+    if (!["unpaid", "pending", "paid", "refunded"].includes(paymentStatus)) {
       return err("Invalid payment status", 400);
     }
 
@@ -2175,6 +2216,78 @@ export async function PATCH(request, { params }) {
       } catch (couponError) {
         console.error("Coupon reward failed:", couponError);
       }
+
+      /*
+       * COMPLETION SETTLES THE BILL.
+       *
+       * Marking a record completed is its own statement that the sale is
+       * done, so whatever still owes on it is taken as collected at the
+       * counter - the record reads paid and its due reads zero. Left alone,
+       * flipping the status charged nothing and the screen kept showing an
+       * outstanding amount on a record that was already closed out.
+       *
+       * Runs AFTER the membership draw so a settled member bill (draw
+       * already covered the total) is untouched: outstanding re-reads the
+       * row fresh here, catching the draw that just landed in the database.
+       * A short allowance leaves the remainder collected externally, exactly
+       * how a member paying cash for the rest would read.
+       */
+      try {
+        const { rows: settledRows } = await db.query(
+          `
+            SELECT
+              "paymentStatus",
+              "paymentAmount",
+              "walletApplied",
+              "paymentSource",
+              total
+            FROM orders
+            WHERE id = $1 AND "tenantId" = $2
+          `,
+          [orderId, user.tenantId],
+        );
+
+        const settledNow = settledRows[0];
+
+        if (settledNow) {
+          const due = Math.max(
+            0,
+            Math.round(
+              (Number(settledNow.total || 0) -
+                orderPaidTotal(settledNow)) *
+                100,
+            ) / 100,
+          );
+
+          if (due > 0.005) {
+            await db.query(
+              `
+                UPDATE orders
+                SET
+                  "paymentAmount" = $1,
+                  "paymentStatus" = 'paid',
+                  "paymentSource" = 'external'
+                WHERE id = $2 AND "tenantId" = $3
+              `,
+              [Number(settledNow.paymentAmount || 0) + due, orderId, user.tenantId],
+            );
+
+            events.push({
+              eventType: "payment_changed",
+              summary: `Bill collected on completion (₹${ Number(
+                due.toFixed(2),
+              )})`,
+              detail: {
+                amount: due,
+                status: "paid",
+                reason: "completed",
+              },
+            });
+          }
+        }
+      } catch (settleError) {
+        console.error("Completion settle failed:", settleError);
+      }
     }
 
     /*
@@ -2346,47 +2459,94 @@ export async function PATCH(request, { params }) {
           `,
           [orderId],
         );
-
-        /*
-         * A RESET goes further than a cancellation: it puts the record back
-         * to pending, so nothing on it may still say a payment happened.
-         *
-         * Cancelling deliberately KEEPS `walletApplied` - the record is a
-         * record of a sale that was taken and given back, and the credit is
-         * visible on the wallet ledger. A pending record cannot be read that
-         * way: with `walletApplied` left in place the bill still totals zero,
-         * the client immediately marks it completed again, and completing it
-         * a second time draws the membership credit AGAIN against a usage row
-         * that was just deleted. The record re-settles itself the moment it
-         * is re-opened, and the customer is charged twice for one order.
-         *
-         * `refundProcessed` goes back to false for the same reason: the
-         * record is open, so if it is paid off again and reset again, that
-         * second reset must be able to unwind too. The `true` written above
-         * is there to stop a DOUBLE unwind within this one request.
-         *
-         * Placed last so every reversal above has already read what it needs
-         * off `before` - in particular the lifetime-spend give-back, which is
-         * keyed on `pointsEarned` and would find it zeroed if it ran after.
-         */
-        if (hardResetRequested) {
-          await db.query(
-            `
-              UPDATE orders
-              SET
-                "walletApplied" = 0,
-                "membershipWalletPaid" = 0,
-                "pointsEarned" = 0,
-                "pointsRedeemed" = 0,
-                "refundProcessed" = false
-              WHERE id = $1 AND "tenantId" = $2
-            `,
-            [orderId, user.tenantId],
-          );
-        }
       } catch (refundError) {
         console.error("Order cancel refund effects failed:", refundError);
       }
+    }
+
+    /*
+     * A RESET goes further than a cancellation: it puts the record back to
+     * an open status, so nothing on it may still say a payment happened.
+     * Cancelling deliberately KEEPS `walletApplied` - the record is a record
+     * of a sale that was taken and given back, and the credit is visible on
+     * the wallet ledger. An open record cannot be read that way: with
+     * `walletApplied` left in place the bill still totals zero, the client
+     * immediately marks it completed again, and completing it a second time
+     * draws the membership credit AGAIN against a usage row that was just
+     * deleted. The record re-settles itself the moment it is re-opened, and
+     * the customer is charged twice for one order.
+     *
+     * `refundProcessed` goes back to false as well: the record is open, so
+     * if it is paid off again and reset again, that second reset must be
+     * able to unwind too.
+     *
+     * Deliberately NOT inline with the refund block above: that one is
+     * guarded by `!before.refundProcessed`, and a record already refunded
+     * once (cancelled, then re-opened, still unpaid) would skip the block
+     * and keep its stale "paid" money columns forever - the screen said
+     * pending while the payment said settled.
+     */
+    if (hardResetRequested) {
+      await db.query(
+        `
+          UPDATE orders
+          SET
+            "walletApplied" = 0,
+            "membershipWalletPaid" = 0,
+            "pointsEarned" = 0,
+            "pointsRedeemed" = 0,
+            "refundProcessed" = false,
+            "paymentAmount" = 0,
+            "paymentStatus" = 'unpaid'
+          WHERE id = $1 AND "tenantId" = $2
+        `,
+        [orderId, user.tenantId],
+      );
+    }
+
+    /*
+     * CANCELLATION UNCHARGES THE BILL.
+     *
+     * The wallet pots above were refunded into the wallet; the externally
+     * recorded figure is money the counter holds, and the collected amount
+     * column shall not stay on the record saying "the customer owes nothing
+     * and the sale carried 240 rupees that never came back" without any
+     * statement about what happened to it. So an entry into cancelled reads
+     * as a RETURN of what the record took, and the columns change:
+     *
+     *   status     -> refunded
+     *   amount       -> 0 (the money went back)
+     *
+     * Every screen then reads the cancelled record as Refunded, the same
+     * way a completed record reads Paid - the status ITSELF carrying the
+     * payment statement, instead of leaving stale collected figures
+     * under a record that no longer stands.
+     */
+    if (
+      nowCancelled &&
+      String(prevStatus).toLowerCase() !== "cancelled" &&
+      Number(before.paymentAmount || 0) > 0
+    ) {
+      await db.query(
+        `
+          UPDATE orders
+          SET
+            "paymentAmount" = 0,
+            "paymentStatus" = 'refunded'
+          WHERE id = $1 AND "tenantId" = $2
+        `,
+        [orderId, user.tenantId],
+      );
+
+      events.push({
+        eventType: "payment_changed",
+        summary: `Bill returned on cancellation (₹${Number(before.paymentAmount).toFixed(2)})`,
+        detail: {
+          amount: Number(before.paymentAmount),
+          status: "refunded",
+          reason: "cancelled",
+        },
+      });
     }
 
     /*

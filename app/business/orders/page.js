@@ -28,6 +28,7 @@ import {
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
 import { browserUtcOffsetMinutes, formatUtcOffset } from "@/lib/order-window";
 import { normalizePaymentSource } from "@/lib/payment-source";
+import { getOrderPaymentState } from "@/lib/order-payment-state";
 import {
   getRecordCapabilities,
   supportsDelivery,
@@ -526,83 +527,27 @@ const formatRowDate = (date) => {
 /**
  * Classify a record's payment state for the list.
  *
- * Reads only the stored columns the list query already returns
+ * THE shared resolver (`lib/order-payment-state.js`) - the same one the
+ * POS register reads. It used to live here with the logic inline, and the
+ * moment the register grew its own read of the money columns the two
+ * screens began to disagree on closed records: a row said "Nothing to pay"
+ * while the same record was open in the register as "Payment refunded".
+ * One function, imported by both, is the only way they cannot drift.
+ *
+ * It reads only the stored columns the list query already returns
  * (`paymentStatus`, `paymentAmount`, `walletApplied`,
  * `membershipWalletPaid`, `membershipDiscount`) and labels them. It does
  * not recompute what is owed - the server stays the only authority on
  * the bill - so a row can never disagree with the detail view.
- *
- * A wallet draw wins over the payment status because money demonstrably
- * left the pot, and "Partial" is only claimed when an amount was
- * recorded that is short of the stored total.
  */
-const getPaymentState = (order) => {
-  const walletPaid = Math.max(0, Number(order?.walletApplied || 0));
-
-  const membershipWalletPaid = Math.max(
-    0,
-    Number(order?.membershipWalletPaid || 0),
-  );
-
-  const membershipDiscount = Math.max(
-    0,
-    Number(order?.membershipDiscount || 0),
-  );
-
-  const paymentStatus = String(order?.paymentStatus || "unpaid").toLowerCase();
-
-  const paid = Math.max(0, Number(order?.paymentAmount || 0));
-  const total = Math.max(0, Number(order?.total || 0));
-
-  /*
-   * Cash on delivery is a customer choice made at checkout, not a payment
-   * record. When the money has not been collected yet the row should say so
-   * - the team has to go and take it - so COD outranks a bare "Unpaid" but
-   * never a recorded payment.
-   */
-  const isCod = String(order?.paymentMethod || "").toLowerCase() === "cod";
-
-  if (walletPaid > 0 || membershipWalletPaid > 0) {
-    const figure = walletPaid > 0 ? walletPaid : membershipWalletPaid;
-
-    return {
-      key: "wallet",
-      label: membershipWalletPaid > 0 ? "Membership" : "Wallet",
-      detail: inr(figure),
-    };
-  }
-
-  const short = total > 0 && paid > 0 && paid < total;
-
-  if (paymentStatus === "paid") {
-    return {
-      key: short ? "partial" : "paid",
-      label: short ? "Partial" : "Paid",
-      detail: short ? inr(paid) : null,
-    };
-  }
-
-  if (paid > 0) {
-    return { key: "partial", label: "Partial", detail: inr(paid) };
-  }
-
-  if (paymentStatus === "pending") {
-    return { key: "pending", label: "Pending", detail: null };
-  }
-
-  if (membershipDiscount > 0) {
-    return { key: "membership", label: "Membership", detail: null };
-  }
-
-  if (isCod) {
-    return { key: "cod", label: "COD", detail: null };
-  }
-
-  return { key: "unpaid", label: "Unpaid", detail: null };
-};
+const getPaymentState = getOrderPaymentState;
 
 const PAYMENT_STATE_STYLES = {
   paid: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300",
+  refunded:
+    "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300",
+  nothing:
+    "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
   partial:
     "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300",
   pending:
@@ -5614,21 +5559,31 @@ function OrdersWorkspace() {
                   </div>
                 )}
 
-                {o.scheduledAt && (
-                  <div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Scheduled
-                    </div>
-
-                    <input
-                      type="datetime-local"
-                      value={draftScheduledAt}
-                      onChange={(e) => setDraftScheduledAt(e.target.value)}
-                      disabled={recordFixed}
-                      className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                    />
+                {/*
+                  The schedule editor is always offered, not only when the
+                  record already carries a time. The create form ships
+                  "Schedule (optional)" for orders, so a record made without
+                  one must still be able to GAIN a slot later - gating the
+                  input on o.scheduledAt made a schedule-less order a
+                  one-way door it could never back out of.
+                */}
+                <div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {o.mode === "appointment"
+                      ? "Appointment time"
+                      : type === "booking"
+                        ? "Schedule time *"
+                        : "Schedule (optional)"}
                   </div>
-                )}
+
+                  <input
+                    type="datetime-local"
+                    value={draftScheduledAt}
+                    onChange={(e) => setDraftScheduledAt(e.target.value)}
+                    disabled={recordFixed}
+                    className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </div>
 
                 {/*
                  * Stays are measured in nights, not minutes. A hotel booking
@@ -6279,42 +6234,76 @@ function OrdersWorkspace() {
                 )}
 
                 {/* Credit actually drawn - a payment, not a discount. */}
-                {membershipWalletPaid > 0 && (
-                  <div className="flex items-start justify-between gap-2 text-sky-700 dark:text-sky-300">
-                    <span className="min-w-0">
-                      Paid from membership wallet
-                      <span className="block text-[10px] font-normal leading-snug text-muted-foreground">
-                        Credit drawn to settle this bill - separate from the
-                        discount above.
+                {membershipWalletPaid > 0 &&
+                  getPaymentState(o).key !== "refunded" && (
+                    <div className="flex items-start justify-between gap-2 text-sky-700 dark:text-sky-300">
+                      <span className="min-w-0">
+                        Paid from membership wallet
+                        <span className="block text-[10px] font-normal leading-snug text-muted-foreground">
+                          Credit drawn to settle this bill - separate from the
+                          discount above.
+                        </span>
                       </span>
-                    </span>
 
-                    <span className="shrink-0 tabular-nums">
-                      −{inr(membershipWalletPaid)}
-                    </span>
+                      <span className="shrink-0 tabular-nums">
+                        −{inr(membershipWalletPaid)}
+                      </span>
+                    </div>
+                  )}
+
+                {generalWalletPaid > 0 &&
+                  getPaymentState(o).key !== "refunded" && (
+                    <div className="flex items-center justify-between gap-2 text-sky-700 dark:text-sky-300">
+                      <span>Paid from wallet</span>
+                      <span className="tabular-nums">
+                        −{inr(generalWalletPaid)}
+                      </span>
+                    </div>
+                  )}
+
+                {/*
+                  A cancelled record does not carry a payable figure - its
+                  bill was returned. Charging it on screen would be charging
+                  for a sale that never stands, so the summary collapses into
+                  one honest line: what the record took, where it went back.
+                */}
+                {getPaymentState(o).key === "refunded" ? (
+                  <div className="mt-2 rounded-md border border-violet-200 bg-violet-50 px-2 py-1.5 text-[11px] leading-snug text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300">
+                    <div className="flex items-center justify-between text-sm font-bold">
+                      <span>Payment refunded</span>
+                      <span className="tabular-nums">{inr(0)} to pay</span>
+                    </div>
+                    <p className="mt-0.5">
+                      This record was cancelled after its money was collected -
+                      the bill was returned, the wallet money went back to the
+                      customer, and nothing is owed. The refund shows on the
+                      customer wallet ledger.
+                    </p>
+                  </div>
+                ) : getPaymentState(o).key === "nothing" ? (
+                  <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] leading-snug text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                    <div className="flex items-center justify-between text-sm font-bold">
+                      <span>Nothing to pay</span>
+                      <span className="tabular-nums">{inr(0)}</span>
+                    </div>
+                    <p className="mt-0.5">
+                      This record was cancelled before any payment was taken,
+                      so there is nothing to refund - no money moved.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-1 space-y-1 border-t pt-1.5">
+                    <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                      <span>Final amount payable</span>
+                      <span className="tabular-nums">{inr(finalBill)}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 rounded-md bg-muted/70 px-2 py-1 text-sm font-bold">
+                      <span>Amount to be paid</span>
+                      <span className="tabular-nums">{inr(amountDue)}</span>
+                    </div>
                   </div>
                 )}
-
-                {generalWalletPaid > 0 && (
-                  <div className="flex items-center justify-between gap-2 text-sky-700 dark:text-sky-300">
-                    <span>Paid from wallet</span>
-                    <span className="tabular-nums">
-                      −{inr(generalWalletPaid)}
-                    </span>
-                  </div>
-                )}
-
-                <div className="mt-1 space-y-1 border-t pt-1.5">
-                  <div className="flex items-center justify-between gap-2 text-sm font-semibold">
-                    <span>Final amount payable</span>
-                    <span className="tabular-nums">{inr(finalBill)}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 rounded-md bg-muted/70 px-2 py-1 text-sm font-bold">
-                    <span>Amount to be paid</span>
-                    <span className="tabular-nums">{inr(amountDue)}</span>
-                  </div>
-                </div>
 
                 {activePreview && (
                   <p className="text-[11px] text-muted-foreground">
@@ -6364,13 +6353,27 @@ function OrdersWorkspace() {
                 "what does this bill still need?" without opening the panel that
                 mentioned it.
               */}
+              {/*
+                The cancel reads differ by what the bill actually went
+                through - "refunded" of money that was never taken is not a
+                refund. Payment states keys: "refunded" (money went back),
+                "nothing" (nothing was ever taken).
+              */}
               <div className="mb-2 flex items-baseline justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs">
                 <span className="text-muted-foreground">
-                  {amountDue > 0 ? "Due now" : "Nothing left to collect"}
+                  {getPaymentState(o).key === "refunded"
+                    ? "Payment refunded. Nothing to collect"
+                    : getPaymentState(o).key === "nothing"
+                      ? "Nothing to pay. No payment was taken"
+                      : amountDue > 0
+                        ? "Due now"
+                        : "Nothing left to collect"}
                 </span>
 
                 <span className="tabular-nums font-semibold">
-                  {inr(amountDue)}
+                  {["refunded", "nothing"].includes(getPaymentState(o).key)
+                    ? inr(0)
+                    : inr(amountDue)}
                 </span>
               </div>
 
@@ -8389,12 +8392,24 @@ function OrdersWorkspace() {
                           </span>
                         </td>
                         <td className="py-4 px-3 text-center">
-                          {(() => {
+                            {(() => {
                             const ps = getPaymentState(o);
                             if (ps.key === "paid")
                               return (
                                 <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   Paid
+                                </span>
+                              );
+                            if (ps.key === "refunded")
+                              return (
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
+                                  {ps.label}
+                                </span>
+                              );
+                            if (ps.key === "nothing")
+                              return (
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                                  Nothing to pay
                                 </span>
                               );
                             if (ps.key === "partial")

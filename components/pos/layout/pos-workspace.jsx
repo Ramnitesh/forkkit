@@ -47,6 +47,7 @@ import {
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { hasPermission } from "@/lib/permissions";
 import { orderBalanceDue } from "@/lib/order-payments";
+import { getOrderPaymentState } from "@/lib/order-payment-state";
 import { hasSavedPrinter } from "@/lib/printer-transport";
 import { useOutletStore } from "@/lib/outlet-context";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,25 @@ import {
 } from "@/lib/order-status-config";
 
 const DEFAULT_TAX_RATE = 5;
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/*
+ * A stored timestamp back into the datetime-local input format, in the
+ * browser's own timezone - the same round trip the Orders page makes, so
+ * a recalled order's slot reads back exactly what was entered.
+ */
+const toLocalInput = (value) => {
+  if (!value) return "";
+
+  const d = new Date(value);
+
+  if (Number.isNaN(d.getTime())) return "";
+
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(
+    d.getHours(),
+  )}:${pad2(d.getMinutes())}`;
+};
 
 export default function PosWorkspace() {
   const router = useRouter();
@@ -131,6 +151,14 @@ export default function PosWorkspace() {
   const [tender, setTender] = useState("");
   const [splitPayments, setSplitPayments] = useState([]);
   const [draft, setDraft] = useState(null);
+  /*
+   * The two optional details the register's own order card edits - where
+   * the order happens and its schedule slot. Held on the workspace rather
+   * than the cart so they ride with the create / update payload and reset
+   * with the register (clearCart) like every other per-order figure.
+   */
+  const [posAddress, setPosAddress] = useState("");
+  const [posSchedule, setPosSchedule] = useState("");
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
 
@@ -244,6 +272,10 @@ export default function PosWorkspace() {
                 setSplitPayments([]);
                 setTender("");
                 setPaymentMode("cash");
+                // Same as applyRecall: the order's own location and slot
+                // read back for editing.
+                setPosAddress(order.customer?.address || "");
+                setPosSchedule(toLocalInput(order.scheduledAt));
                 const nextCustomer = order.customer
                   ? {
                       id: order.customerId || null,
@@ -507,6 +539,8 @@ export default function PosWorkspace() {
     setPaymentMode("cash");
     setDraft(null);
     setAssignedStaffId("");
+    setPosAddress("");
+    setPosSchedule("");
     setQuote(null);
   }, []);
 
@@ -571,7 +605,21 @@ export default function PosWorkspace() {
       customer: {
         name: customer?.name || customer?.phone || "Walk-in",
         phone: customer?.phone || null,
+        /*
+         * Order-scoped location: typed against THIS order in the register,
+         * never copied from the directory. Empty is allowed - it is the
+         * same "(optional)" field the New Order dialog ships.
+         */
+        address: posAddress.trim() || null,
       },
+      /*
+       * Schedule slot. Optional for every mode the register can start -
+       * the server validates bookings separately, and it stores whatever
+       * parses (ISO), else nothing.
+       */
+      scheduledAt: posSchedule
+        ? new Date(posSchedule).toISOString()
+        : null,
       customerId: customer?.id || null,
       manualDiscount,
       taxRate,
@@ -587,6 +635,8 @@ export default function PosWorkspace() {
       cart,
       mode,
       customer,
+      posAddress,
+      posSchedule,
       manualDiscount,
       taxRate,
       membershipTender,
@@ -707,6 +757,17 @@ export default function PosWorkspace() {
     return orderBalanceDue(draft) <= 0.01;
   }, [draft]);
 
+  /*
+   * THE payment-state judge - the same resolver the orders list and the
+   * detail view read. A cancelled record's wording ("Payment refunded" vs
+   * "Nothing to pay") is decided here once, so the register can never say
+   * the opposite of the row it belongs to.
+   */
+  const draftPaymentStateKey = useMemo(
+    () => getOrderPaymentState(draft).key,
+    [draft],
+  );
+
   const chargedMode = useMemo(() => {
     if (!alreadyPaid) return null;
 
@@ -748,6 +809,19 @@ export default function PosWorkspace() {
      */
     if (alreadyPaid) {
       toast.error("This bill has already been paid");
+      return;
+    }
+
+    /*
+     * A cancelled order's bill was returned - charging it again would be
+     * charging for a sale that never stands. The cart shows "Payment
+     * refunded" and this keeps Ctrl+Enter from bypassing it.
+     */
+    if (
+      String(draft?.status || "").trim().toLowerCase() === "cancelled" &&
+      draft?.id
+    ) {
+      toast.error("Payment refunded - this order was cancelled");
       return;
     }
 
@@ -1016,6 +1090,10 @@ export default function PosWorkspace() {
       setSplitPayments([]);
       setTender("");
       setPaymentMode("cash");
+      // The recalled order's own two optional details read back into the
+      // register, so they can be edited and saved again unchanged.
+      setPosAddress(order.customer?.address || "");
+      setPosSchedule(toLocalInput(order.scheduledAt));
 
       const nextCustomer = order.customer
         ? {
@@ -1617,6 +1695,12 @@ export default function PosWorkspace() {
           charging={charging}
           alreadyPaid={alreadyPaid}
           chargedMode={chargedMode}
+          draftStatus={draft?.status || ""}
+          paymentStateKey={draftPaymentStateKey}
+          posAddress={posAddress}
+          onPosAddressChange={setPosAddress}
+          posSchedule={posSchedule}
+          onPosScheduleChange={setPosSchedule}
         />
       </div>
 
@@ -1655,6 +1739,10 @@ export default function PosWorkspace() {
         customersEnabled={modules.includes("customers")}
         onSelect={selectCustomer}
         searchCustomers={searchCustomers}
+        posAddress={posAddress}
+        onPosAddressChange={setPosAddress}
+        posSchedule={posSchedule}
+        onPosScheduleChange={setPosSchedule}
       />
 
       <CustomItemDialog

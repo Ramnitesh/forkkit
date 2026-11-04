@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
+
 import {
   BadgePercent,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   CreditCard,
   Crown,
+  MapPin,
   Minus,
   PencilLine,
   Plus,
@@ -17,6 +21,8 @@ import {
   StickyNote,
   Trash2,
   UserRound,
+  X,
+  XCircle,
   Wallet,
 } from "lucide-react";
 
@@ -34,6 +40,33 @@ const PAYMENT_METHODS = [
   { id: "membership", label: "Membership", icon: Crown },
   { id: "wallet", label: "Wallet", icon: Wallet },
 ];
+
+/*
+ * The collapsed schedule chip reads "Today 6:30 pm" rather than the raw
+ * datetime-local value - a chip is a reminder, not a form.
+ */
+const formatSchedule = (value) => {
+  const d = new Date(value);
+
+  if (Number.isNaN(d.getTime())) return value;
+
+  const today = new Date();
+  const sameDay =
+    d.getFullYear() === today.getFullYear() &&
+    d.getMonth() === today.getMonth() &&
+    d.getDate() === today.getDate();
+
+  const time = d.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  return sameDay ? `Today ${time}` : `${d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+  })} ${time}`;
+};
 
 export default function PosCart({
   cart,
@@ -77,9 +110,52 @@ export default function PosCart({
    */
   alreadyPaid = false,
   chargedMode = null,
+  /*
+   * The resolved payment-state key from THE shared resolver
+   * (lib/order-payment-state.js) - "refunded" / "nothing" / ... - so the
+   * register wordings agree by construction with the orders list row and
+   * the detail view for the same record.
+   */
+  paymentStateKey = "",
+  /*
+   * The two optional order details the New Order dialog on the Orders page
+   * ships - where the order happens and when. Both are typed by the
+   * counter, both are sent with the order payload, and both stay editable
+   * until the register's record is closed.
+   */
+  posAddress = "",
+  onPosAddressChange = null,
+  posSchedule = "",
+  onPosScheduleChange = null,
+  /*
+   * The open record's status, so the charge area can speak honestly about
+   * closed bills: a cancelled order must not offer a charge button quoting
+   * its total.
+   */
+  draftStatus = "",
 }) {
+  /*
+   * The location/schedule block is collapsed to a single quiet line - the
+   * item list is the register's centre of gravity and must not shrink for
+   * fields that are optional. Expanding is a click, and it happens on its
+   * own the moment either value needs the space.
+   */
+  const [addressExpanded, setAddressExpanded] = useState(false);
   const membershipAvailable = Boolean(membership);
   const membershipCredit = Number(membership?.remaining || 0);
+
+  const isCancelledDraft =
+    String(draftStatus || "").trim().toLowerCase() === "cancelled";
+
+  /*
+   * The resolver's word is the only judge for what happened to a cancelled
+   * bill: "refunded" = the money went back (wallet ledger or the refunded
+   * flag), "nothing" = no payment was ever taken. Judging it here from the
+   * due figure instead is how "Payment refunded" ended up on a record the
+   * list called "Nothing to pay".
+   */
+  const cancelledTookMoney =
+    isCancelledDraft && paymentStateKey === "refunded";
   const hasSplit = splitPayments?.length > 0;
   const splitTotal = (splitPayments || []).reduce(
     (sum, payment) => sum + Number(payment.amount || 0),
@@ -99,6 +175,7 @@ export default function PosCart({
   const canCharge =
     cart.length > 0 &&
     !alreadyPaid &&
+    !isCancelledDraft &&
     !busy &&
     !charging &&
     !splitMismatch &&
@@ -249,6 +326,81 @@ export default function PosCart({
           </div>
         )}
       </div>
+
+      {/* Order location + schedule - the same two optional fields the
+          New Order dialog offers, collapsed into one quiet line. The
+          address input is inline (borderless until focused) so the whole
+          block costs the item list ~40px, not ~120px; opening the full
+          card happens only when either value is actually set. */}
+      {!isCancelledDraft && (
+        <div className="border-b border-slate-100 px-3 py-1.5">
+          {addressExpanded ? (
+            <div className="rounded-lg border border-orange-100 bg-white px-2 py-1.5">
+              <div className="flex items-start gap-1">
+                <MapPin className="mt-2 h-3 w-3 shrink-0 text-slate-400" />
+
+                <input
+                  type="text"
+                  value={posAddress}
+                  onChange={(e) => onPosAddressChange?.(e.target.value)}
+                  autoFocus
+                  disabled={busy || charging}
+                  maxLength={300}
+                  placeholder={
+                    mode === "delivery"
+                      ? "Where should this order be delivered?"
+                      : "Where does this order happen?"
+                  }
+                  className="h-7 min-w-0 flex-1 bg-transparent text-[11px] text-slate-700 outline-none placeholder:text-slate-300 disabled:cursor-not-allowed disabled:opacity-60"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setAddressExpanded(false)}
+                  className="shrink-0 rounded p-0.5 text-slate-300 hover:text-slate-500"
+                  aria-label="Collapse"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="mt-1 flex items-center gap-1">
+                <CalendarClock className="h-3 w-3 shrink-0 text-slate-400" />
+
+                <input
+                  type="datetime-local"
+                  value={posSchedule}
+                  onChange={(e) => onPosScheduleChange?.(e.target.value)}
+                  disabled={busy || charging}
+                  className="h-7 min-w-0 flex-1 bg-transparent text-[11px] text-slate-700 outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                />
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAddressExpanded(true)}
+              disabled={busy || charging}
+              className="flex w-full items-center gap-1.5 rounded-lg px-1 py-1 text-left transition hover:bg-slate-50"
+            >
+              <MapPin className="h-3 w-3 shrink-0 text-slate-300" />
+
+              <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">
+                {posAddress
+                  ? posAddress
+                  : "Address · optional (e.g. table, counter 2)"}
+              </span>
+
+              {posSchedule && (
+                <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-slate-500">
+                  <CalendarClock className="h-3 w-3" />
+                  {formatSchedule(posSchedule)}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         {cart.length === 0 ? (
@@ -475,19 +627,25 @@ export default function PosCart({
                 const Icon = method.icon;
                 const walletBalance = Number(walletInfo?.balance || 0);
                 const walletAvailable = walletBalance > 0;
+                /*
+                 * The strip locks for a settled bill AND for a cancelled
+                 * one - the latter's money has gone back, so its rails
+                 * must not be editable either.
+                 */
+                const stripLocked = alreadyPaid || isCancelledDraft;
                 const disabled =
-                  alreadyPaid ||
+                  stripLocked ||
                   (method.id === "membership"
                     ? !membershipAvailable
                     : method.id === "wallet"
                       ? !walletAvailable
                       : false);
                 /*
-                 * When the bill is already collected, the mode strip turns
-                 * into a readout: the rail the bill was paid on is kept in
-                 * the selected state and the others are inert.
+                 * When the bill is already collected (or returned), the mode
+                 * strip turns into a readout: the rail the bill was paid on
+                 * is kept in the selected state and the others are inert.
                  */
-                const active = alreadyPaid
+                const active = stripLocked
                   ? chargedMode === method.id
                   : paymentMode === method.id;
 
@@ -499,12 +657,14 @@ export default function PosCart({
                     onClick={() => onPaymentModeChange(method.id)}
                     className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[9px] font-semibold transition ${
                       active
-                        ? alreadyPaid
-                          ? "border-emerald-400 bg-emerald-50 text-emerald-700"
-                          : "border-orange-300 bg-orange-50 text-orange-700"
+                        ? isCancelledDraft
+                          ? "border-violet-400 bg-violet-50 text-violet-700"
+                          : alreadyPaid
+                            ? "border-emerald-400 bg-emerald-50 text-emerald-700"
+                            : "border-orange-300 bg-orange-50 text-orange-700"
                         : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
                     } disabled:cursor-not-allowed ${
-                      alreadyPaid && active ? "" : "disabled:opacity-35"
+                      stripLocked && active ? "" : "disabled:opacity-35"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -514,13 +674,23 @@ export default function PosCart({
               })}
             </div>
 
-            {alreadyPaid && (
+            {cancelledTookMoney ? (
+              <p className="flex items-center justify-center gap-1 rounded-lg bg-violet-50 px-2 py-1.5 text-[9px] font-semibold text-violet-700">
+                <RotateCcw className="h-3 w-3" />
+                Payment refunded - money went back
+              </p>
+            ) : isCancelledDraft ? (
+              <p className="flex items-center justify-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-semibold text-slate-600">
+                <XCircle className="h-3 w-3" />
+                Nothing to pay - no payment was taken
+              </p>
+            ) : alreadyPaid ? (
               <p className="flex items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700">
                 <CheckCircle2 className="h-3 w-3" />
                 Bill collected
                 {chargedMode ? ` · ${paymentLabel(chargedMode)}` : ""}
               </p>
-            )}
+            ) : null}
 
             {paymentMode === "cash" && (
               <div className="space-y-1.5">
@@ -591,8 +761,7 @@ export default function PosCart({
         <button
           type="button"
           onClick={onOpenSplit}
-          disabled={alreadyPaid}
-          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={alreadyPaid || isCancelledDraft}          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Split className="h-3 w-3" />
           Split payment
@@ -601,9 +770,13 @@ export default function PosCart({
         <Button
           type="button"
           className={`h-11 w-full rounded-xl text-sm font-bold text-white shadow-sm ${
-            alreadyPaid
-              ? "bg-emerald-600"
-              : "bg-slate-900 hover:bg-slate-800 disabled:opacity-50"
+            cancelledTookMoney
+              ? "bg-violet-600"
+              : isCancelledDraft
+                ? "bg-slate-600"
+                : alreadyPaid
+                  ? "bg-emerald-600"
+                  : "bg-slate-900 hover:bg-slate-800 disabled:opacity-50"
           }`}
           disabled={!canCharge}
           onClick={onCharge}
@@ -612,6 +785,16 @@ export default function PosCart({
             <span className="flex items-center gap-2">
               <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
               Processing...
+            </span>
+          ) : cancelledTookMoney ? (
+            <span className="flex items-center gap-1.5">
+              <RotateCcw className="h-4 w-4" />
+              {"Payment refunded · Nothing to pay"}
+            </span>
+          ) : isCancelledDraft ? (
+            <span className="flex items-center gap-1.5">
+              <XCircle className="h-4 w-4" />
+              {"Nothing to pay · Cancelled"}
             </span>
           ) : alreadyPaid ? (
             <span className="flex items-center gap-1.5">
@@ -626,6 +809,17 @@ export default function PosCart({
         <p className="text-center text-[9px] text-slate-400">
           F9 Hold · F8 Bill · F7 KOT · Ctrl+Enter Charge
         </p>
+        {isCancelledDraft && (
+          <p
+            className={`text-center text-[9px] font-medium ${
+              cancelledTookMoney ? "text-violet-600" : "text-slate-500"
+            }`}
+          >
+            {cancelledTookMoney
+              ? "This order was cancelled after its payment was taken - the money went back (payment refunded). Reopen its status to charge again."
+              : "This order was cancelled before any payment was taken - there is nothing to refund. Reopen its status to charge again."}
+          </p>
+        )}
       </div>
     </aside>
   );

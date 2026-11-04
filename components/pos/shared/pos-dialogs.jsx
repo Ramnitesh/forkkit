@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
+  CalendarClock,
   Check,
   CircleAlert,
   ExternalLink,
   History,
   Loader2,
+  MapPin,
   Plus,
   Printer,
   ReceiptText,
@@ -43,7 +45,18 @@ export function CustomerPickerDialog({
   customersEnabled,
   onSelect,
   searchCustomers,
-}) {
+  /*
+   * The two optional order details this bill can carry - where it happens
+   * and when. They live on the WORKSPACE's order state (the same state the
+   * order card shows), so editing them here or there is one truth. A
+   * connected customer's directory address is never copied over it: the
+   * address is a fact about this ORDER, not about the person.
+   */
+   posAddress = "",
+   onPosAddressChange = null,
+   posSchedule = "",
+   onPosScheduleChange = null,
+ }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -189,6 +202,35 @@ export function CustomerPickerDialog({
               placeholder="Phone"
               className="h-9"
             />
+          </div>
+
+          {/*
+            The two optional BILL details, same as the New Order dialog on
+            the Orders page. They edit the order state directly (the fields
+            on the order card and these stay in sync), so neither closing
+            this dialog nor skipping "Use customer" can lose them.
+          */}
+          <div className="mt-2 grid gap-2">
+            <div className="relative">
+              <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={posAddress}
+                onChange={(event) => onPosAddressChange?.(event.target.value)}
+                maxLength={300}
+                placeholder="Booking address / location (optional)"
+                className="h-9 pl-8 text-xs"
+              />
+            </div>
+
+            <div className="relative">
+              <CalendarClock className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                type="datetime-local"
+                value={posSchedule}
+                onChange={(event) => onPosScheduleChange?.(event.target.value)}
+                className="h-9 pl-8 text-xs"
+              />
+            </div>
           </div>
         </div>
 
