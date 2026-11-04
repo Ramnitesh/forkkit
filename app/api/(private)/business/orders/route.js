@@ -24,6 +24,11 @@ import {
   ORDER_MODES,
   getRecordAccess,
 } from "@/lib/record-access";
+import {
+  createBooking,
+  normalizeBookingType,
+  normalizeResourceIds,
+} from "@/lib/bookings";
 import { PAYMENT_SOURCES, normalizePaymentSource } from "@/lib/payment-source";
 import { bindFulfillmentInstant } from "@/lib/order-window";
 import { computeOrderPricing } from "@/lib/order-pricing";
@@ -73,6 +78,7 @@ const ORDER_PROJECTION = `
     "paymentMethod",
     "assignedStaffId",
     "resourceId",
+    "bookingId",
     "membershipDiscount",
     "membershipPlanId",
     "membershipId",
@@ -91,7 +97,23 @@ const ORDER_PROJECTION = `
     "paymentSource",
     "checkOut",
     nights,
-    "createdAt"
+    "createdAt",
+    COALESCE(
+      (
+        SELECT json_agg(
+          br."resourceId"
+          ORDER BY br."createdAt" ASC, br."resourceId" ASC
+        )
+        FROM booking_resources br
+        WHERE br."bookingId" = orders."bookingId"
+          AND br."tenantId" = orders."tenantId"
+      ),
+      CASE
+        WHEN orders."resourceId" IS NOT NULL
+          THEN json_build_array(orders."resourceId")
+        ELSE NULL
+      END
+    ) AS "resourceIds"
   FROM orders
 `;
 
@@ -510,6 +532,7 @@ export async function GET(request) {
           "paymentMethod",
           "assignedStaffId",
           "resourceId",
+          "bookingId",
           "membershipDiscount",
           "membershipPlanId",
           "membershipId",
@@ -531,6 +554,22 @@ export async function GET(request) {
           nights,
           "createdAt",
           "paymentSource",
+          COALESCE(
+            (
+              SELECT json_agg(
+                br."resourceId"
+                ORDER BY br."createdAt" ASC, br."resourceId" ASC
+              )
+              FROM booking_resources br
+              WHERE br."bookingId" = orders."bookingId"
+                AND br."tenantId" = orders."tenantId"
+            ),
+            CASE
+              WHEN orders."resourceId" IS NOT NULL
+                THEN json_build_array(orders."resourceId")
+              ELSE NULL
+            END
+          ) AS "resourceIds",
           inv."invoiceId",
           inv."invoiceNumber",
           inv."invoiceStatus"
@@ -1055,23 +1094,39 @@ export async function POST(request) {
      * so a walk-in booking and a guest booking cannot disagree about what
      * is bookable.
      */
+    /*
+     * A booking may hold several resources (joined tables, a room plus
+     * parking, multiple chairs). The first selection remains the legacy
+     * `orders.resourceId` / `bookings.resourceId`; the complete list lives
+     * in `booking_resources`.
+     */
+    const requestedResourceIds = normalizeResourceIds([
+      body.resourceId,
+      ...(Array.isArray(body.resourceIds) ? body.resourceIds : []),
+    ]);
+
+    let resourceIds = [];
     let resourceId = null;
 
-    if (String(body.resourceId || "").trim()) {
+    if (requestedResourceIds.length > 0) {
       const { rows: resourceRows } = await db.query(
         `
           SELECT id FROM resources
-          WHERE id = $1 AND "tenantId" = $2 AND "isActive" = true
-          LIMIT 1
+          WHERE "tenantId" = $1
+            AND "isActive" = true
+            AND id = ANY($2::text[])
         `,
-        [String(body.resourceId).trim(), user.tenantId],
+        [user.tenantId, requestedResourceIds],
       );
 
-      if (!resourceRows.length) {
-        return err("Selected resource is not available", 400);
+      const found = new Set(resourceRows.map((row) => row.id));
+
+      if (requestedResourceIds.some((id) => !found.has(id))) {
+        return err("One or more selected resources are not available", 400);
       }
 
-      resourceId = resourceRows[0].id;
+      resourceIds = requestedResourceIds;
+      resourceId = resourceIds[0] || null;
     }
 
     /* -------------------------------------------------------
@@ -1097,6 +1152,51 @@ export async function POST(request) {
     ------------------------------------------------------- */
 
     const orderId = uuid();
+    const createdAt = new Date().toISOString();
+    const normalizedMode = String(mode || "").trim().toLowerCase();
+    const bookingMode = BOOKING_MODES.includes(normalizedMode);
+
+    /*
+     * Keep the reservation layer in step with the order. A booking-like
+     * record gets a `bookings` row before the order is written, so the
+     * complete resource list is persisted even if a later read happens
+     * before the startup backfill. The deterministic id keeps retries
+     * safe and mirrors the legacy backfill convention.
+     */
+    let bookingId = null;
+
+    if (bookingMode) {
+      bookingId = `booking_${orderId}`;
+
+      await createBooking(db, {
+        id: bookingId,
+        tenantId: tenant.id,
+        tenantSlug: tenant.slug,
+        outletId,
+        customerId,
+        customer,
+        resourceId,
+        resourceIds,
+        assignedStaffId,
+        scheduledAt,
+        checkOut: String(body.checkOut || "").trim() || null,
+        nights: body.nights,
+        guests: body.guests,
+        status,
+        source: "manual",
+        bookingType:
+          normalizeBookingType(body.bookingType) ||
+          (normalizedMode === "appointment"
+            ? "appointment"
+            : normalizedMode === "reservation"
+              ? "reservation"
+              : "booking"),
+        notes: body.notes,
+        occasion: body.occasion,
+        createdBy: user.userId,
+        createdAt,
+      });
+    }
 
     await db.query(
       `
@@ -1133,9 +1233,10 @@ export async function POST(request) {
           "tokenDate",
           "tokenNumber",
           "paymentSource",
-          "createdAt"
+          "createdAt",
+          "bookingId"
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34)
       `,
       [
         orderId,
@@ -1170,7 +1271,8 @@ export async function POST(request) {
         tokenInfo.tokenDate,
         tokenInfo.tokenNumber,
         normalizePaymentSource(body.paymentSource),
-        new Date().toISOString(),
+        createdAt,
+        bookingId,
       ],
     );
 

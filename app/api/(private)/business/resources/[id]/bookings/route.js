@@ -111,7 +111,23 @@ export async function GET(request, { params }) {
             o."orderCount",
             o.orders,
             o.items,
-            o.mode
+            o.mode,
+            (
+              SELECT json_agg(
+                json_build_object(
+                  'id', r.id,
+                  'name', r.name,
+                  'type', r.type,
+                  'zone', r.zone
+                )
+                ORDER BY br."createdAt" ASC, r.name ASC
+              )
+              FROM booking_resources br
+              JOIN resources r
+                ON r.id = br."resourceId"
+               AND r."tenantId" = b."tenantId"
+              WHERE br."bookingId" = b.id
+            ) AS resources
           FROM bookings b
           LEFT JOIN LATERAL (
             SELECT
@@ -144,7 +160,15 @@ export async function GET(request, { params }) {
               AND "bookingId" = b.id
           ) o ON TRUE
           WHERE b."tenantId" = $1
-            AND b."resourceId" = $2
+            AND (
+              b."resourceId" = $2
+              OR EXISTS (
+                SELECT 1
+                FROM booking_resources br
+                WHERE br."bookingId" = b.id
+                  AND br."resourceId" = $2
+              )
+            )
         ),
         unlinked AS (
           SELECT
@@ -183,8 +207,19 @@ export async function GET(request, { params }) {
               )
             ) AS orders,
             o.items,
-            o.mode
+            o.mode,
+            json_build_array(
+              json_build_object(
+                'id', o."resourceId",
+                'name', r.name,
+                'type', r.type,
+                'zone', r.zone
+              )
+            ) AS resources
           FROM orders o
+          LEFT JOIN resources r
+            ON r.id = o."resourceId"
+           AND r."tenantId" = o."tenantId"
           WHERE o."tenantId" = $1
             AND o."resourceId" = $2
             AND o."bookingId" IS NULL
@@ -221,6 +256,19 @@ export async function GET(request, { params }) {
         bookingPrice: Number(row.bookingPrice || 0),
         orderCount: Number(row.orderCount || 0),
         orders: Array.isArray(row.orders) ? row.orders : [],
+        resources:
+          Array.isArray(row.resources) && row.resources.length > 0
+            ? row.resources
+            : row.resourceId
+              ? [
+                  {
+                    id: resource.id,
+                    name: resource.name,
+                    type: resource.type,
+                    zone: resource.zone,
+                  },
+                ]
+              : [],
       })),
       staffScoped: Boolean(staffScopeId),
     });

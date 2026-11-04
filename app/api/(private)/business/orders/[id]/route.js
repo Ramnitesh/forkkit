@@ -30,6 +30,13 @@ import { logOrderEvent } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 import {
+  createBooking,
+  normalizeBookingType,
+  normalizeResourceIds,
+  setBookingResources,
+} from "@/lib/bookings";
+import { isBookingMode } from "@/lib/record-access";
+import {
   getStaffRecordScope,
   staffScopeAllowsRecord,
 } from "@/lib/staff-access";
@@ -41,6 +48,7 @@ import {
 import {
   ALLOWED_STATUSES,
   DEFAULT_ORDER_STATUS,
+  DELIVERY_ONLY_STATUSES,
   canEditRecord,
   getOrderStatusLabel,
   isTerminalStatus,
@@ -81,6 +89,7 @@ const SETTLED_RECORD_FIELDS = [
   "scheduledAt",
   "assignedStaffId",
   "resourceId",
+  "resourceIds",
   "outletId",
   "paymentType",
   "paymentAmount",
@@ -160,6 +169,7 @@ const ORDER_PROJECTION = `
     "discount",
     "assignedStaffId",
     "resourceId",
+    "bookingId",
     "membershipApplied",
     "membershipItems",
     "membershipEligibleAmount",
@@ -178,6 +188,22 @@ const ORDER_PROJECTION = `
     "checkOut",
     nights,
     "createdAt",
+    COALESCE(
+      (
+        SELECT json_agg(
+          br."resourceId"
+          ORDER BY br."createdAt" ASC, br."resourceId" ASC
+        )
+        FROM booking_resources br
+        WHERE br."bookingId" = orders."bookingId"
+          AND br."tenantId" = orders."tenantId"
+      ),
+      CASE
+        WHEN orders."resourceId" IS NOT NULL
+          THEN json_build_array(orders."resourceId")
+        ELSE NULL
+      END
+    ) AS "resourceIds",
     inv."invoiceId",
     inv."invoiceNumber",
     inv."invoiceStatus"
@@ -419,6 +445,8 @@ export async function PATCH(request, { params }) {
         "paymentSource",
         "scheduledAt",
         "assignedStaffId",
+        "resourceId",
+        "bookingId",
         notes,
         "outletId"
       FROM orders
@@ -433,6 +461,14 @@ export async function PATCH(request, { params }) {
   if (!beforeSnapshot) {
     return err("Order not found", 404);
   }
+
+  /*
+   * Booking fields the order owns while the two layers are mirrored.
+   * Collected as the order fields are validated, then written after the
+   * order update so resource occupancy cannot drift from the order.
+   */
+  let bookingRecordId = beforeSnapshot.bookingId || null;
+  const bookingSync = {};
 
   /*
    * Enforce record ownership before any write, including the membership
@@ -1235,6 +1271,8 @@ export async function PATCH(request, { params }) {
       return err("Invalid scheduled time", 400);
     }
 
+    bookingSync.scheduledAt = scheduledAt;
+
     setParts.push(`"scheduledAt"=$${index++}`);
     values.push(scheduledAt);
 
@@ -1292,6 +1330,8 @@ export async function PATCH(request, { params }) {
      * here - a status edit on a settled record is no longer a silent
      * money-mover, it is either an honest transition or a promoted reset.
      */
+
+    bookingSync.status = status;
 
     setParts.push(`"status"=$${index++}`);
     values.push(status);
@@ -1828,6 +1868,8 @@ export async function PATCH(request, { params }) {
       requestedId: requestedStaffId,
     });
 
+    bookingSync.assignedStaffId = staffId;
+
     setParts.push(`"assignedStaffId"=$${index++}`);
     values.push(staffId);
 
@@ -1883,45 +1925,107 @@ export async function PATCH(request, { params }) {
   }
 
   /* -------------------------------------------------------
-     RESOURCE (optional, bookings)
+     RESOURCES (optional, bookings; one booking may use many)
   ------------------------------------------------------- */
 
-  if (body.resourceId !== undefined) {
-    const requestedResourceId = body.resourceId
-      ? String(body.resourceId).trim()
-      : "";
+  if (body.resourceIds !== undefined || body.resourceId !== undefined) {
+    const requestedResourceIds = normalizeResourceIds([
+      body.resourceId,
+      ...(Array.isArray(body.resourceIds) ? body.resourceIds : []),
+    ]);
 
-    let nextResourceId = null;
+    let nextResourceIds = [];
 
-    if (requestedResourceId) {
+    if (requestedResourceIds.length > 0) {
       const { rows: resourceRows } = await db.query(
         `
           SELECT id FROM resources
-          WHERE id = $1 AND "tenantId" = $2 AND "isActive" = true
-          LIMIT 1
+          WHERE "tenantId" = $1
+            AND "isActive" = true
+            AND id = ANY($2::text[])
         `,
-        [requestedResourceId, user.tenantId],
+        [user.tenantId, requestedResourceIds],
       );
 
-      if (!resourceRows.length) {
-        return err("Selected resource is not available", 400);
+      const found = new Set(resourceRows.map((row) => row.id));
+
+      if (requestedResourceIds.some((id) => !found.has(id))) {
+        return err("One or more selected resources are not available", 400);
       }
 
-      nextResourceId = resourceRows[0].id;
+      nextResourceIds = requestedResourceIds;
     }
+
+    const nextResourceId = nextResourceIds[0] || null;
 
     setParts.push(`"resourceId"=$${index++}`);
     values.push(nextResourceId);
 
-    if (nextResourceId !== (beforeSnapshot.resourceId || null)) {
+    /*
+     * Keep the reservation layer in sync. Legacy booking-like orders may
+     * not have a booking row yet; create one now so extra resources are
+     * not lost on the next startup backfill.
+     */
+    let nextBookingId = bookingRecordId;
+
+    if (nextBookingId) {
+      await setBookingResources(db, {
+        tenantId: user.tenantId,
+        bookingId: nextBookingId,
+        resourceIds: nextResourceIds,
+      });
+
+      await db.query(
+        `
+          UPDATE bookings
+          SET "resourceId" = $1, "updatedAt" = $2
+          WHERE id = $3 AND "tenantId" = $4
+        `,
+        [nextResourceId, new Date().toISOString(), nextBookingId, user.tenantId],
+      );
+    } else if (isBookingMode(beforeSnapshot.mode)) {
+      nextBookingId = `booking_${orderId}`;
+
+      await createBooking(db, {
+        id: nextBookingId,
+        tenantId: user.tenantId,
+        customerId: beforeSnapshot.customerId,
+        customer: beforeSnapshot.customer,
+        resourceId: nextResourceId,
+        resourceIds: nextResourceIds,
+        assignedStaffId: beforeSnapshot.assignedStaffId,
+        scheduledAt: beforeSnapshot.scheduledAt,
+        status: beforeSnapshot.status,
+        source: "manual",
+        bookingType:
+          normalizeBookingType(beforeSnapshot.mode) || "booking",
+        notes: beforeSnapshot.notes,
+        createdBy: user.userId,
+      });
+
+      setParts.push(`"bookingId"=$${index++}`);
+      values.push(nextBookingId);
+    }
+
+    bookingRecordId = nextBookingId;
+
+    const beforeResourceIds = normalizeResourceIds([
+      beforeSnapshot.resourceId,
+    ]);
+
+    if (
+      nextResourceIds.join(",") !== beforeResourceIds.join(",")
+    ) {
       events.push({
         eventType: "resource_changed",
-        summary: nextResourceId
-          ? "Booking assigned to a table / spot"
-          : "Table / spot removed from booking",
+        summary: nextResourceIds.length
+          ? nextResourceIds.length > 1
+            ? `Booking assigned to ${nextResourceIds.length} resources`
+            : "Booking assigned to a table / spot"
+          : "Resources removed from booking",
         detail: {
-          before: beforeSnapshot.resourceId || null,
-          after: nextResourceId,
+          before: beforeResourceIds,
+          after: nextResourceIds,
         },
       });
     }
@@ -1959,6 +2063,35 @@ export async function PATCH(request, { params }) {
     if (!updated[0]) {
       return err("Order not found", 404);
     }
+  }
+
+  /*
+   * Mirror the order's schedule, assignment and status onto its booking.
+   * The resource cards and the resource booking panel read the booking
+   * layer, so a cancelled or rescheduled order must free/move the resource
+   * immediately - not on the next process restart.
+   */
+  if (bookingRecordId && Object.keys(bookingSync).length > 0) {
+    const bookingFields = [];
+    const bookingValues = [];
+
+    for (const [column, value] of Object.entries(bookingSync)) {
+      bookingFields.push(`"${column}"=$${bookingValues.length + 1}`);
+      bookingValues.push(value);
+    }
+
+    bookingFields.push(`"updatedAt"=$${bookingValues.length + 1}`);
+    bookingValues.push(new Date().toISOString());
+
+    await db.query(
+      `
+        UPDATE bookings
+        SET ${bookingFields.join(", ")}
+        WHERE id=$${bookingValues.length + 1}
+          AND "tenantId"=$${bookingValues.length + 2}
+      `,
+      [...bookingValues, bookingRecordId, user.tenantId],
+    );
   }
 
   /* =========================================================

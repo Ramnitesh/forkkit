@@ -54,14 +54,7 @@ export async function GET(request) {
      */
     const staffScopeId = await getStaffRecordScope(user);
 
-    const bookingParams = [user.tenantId, today];
-
-    let bookingStaffClause = "";
-
-    if (staffScopeId) {
-      bookingParams.push(staffScopeId);
-      bookingStaffClause = ` AND "assignedStaffId" = $${bookingParams.length}`;
-    }
+    const bookingParams = [user.tenantId, today, staffScopeId || null];
 
     const [resourceRows, bookingRows, liveBookingRows] = await Promise.all([
       db.query(
@@ -75,24 +68,62 @@ export async function GET(request) {
       ),
       db.query(
         `
+          WITH resource_links AS (
+            /*
+             * Bookings hold the authoritative many-to-many resource list.
+             * A booking that uses three tables must count once for each
+             * table, because each card describes its own occupancy.
+             */
+            SELECT
+              br."resourceId",
+              b."scheduledAt",
+              COALESCE(b."assignedStaffId", o."assignedStaffId") AS "assignedStaffId"
+            FROM bookings b
+            JOIN booking_resources br
+              ON br."bookingId" = b.id
+             AND br."tenantId" = b."tenantId"
+            LEFT JOIN LATERAL (
+              SELECT "assignedStaffId"
+              FROM orders
+              WHERE "tenantId" = b."tenantId"
+                AND "bookingId" = b.id
+              ORDER BY "createdAt" ASC
+              LIMIT 1
+            ) o ON TRUE
+            WHERE b."tenantId" = $1
+              AND LOWER(COALESCE(b.status, '')) <> 'cancelled'
+
+            UNION ALL
+
+            /*
+             * Records created before the write path switched still live
+             * only on orders. They remain visible until backfilled.
+             */
+            SELECT
+              o."resourceId",
+              o."scheduledAt",
+              o."assignedStaffId"
+            FROM orders o
+            WHERE o."tenantId" = $1
+              AND o."resourceId" IS NOT NULL
+              AND o."bookingId" IS NULL
+              AND LOWER(COALESCE(o.status, '')) <> 'cancelled'
+              AND (
+                LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
+                OR (
+                  LOWER(TRIM(COALESCE(o.mode, ''))) NOT IN ('pickup', 'delivery', 'dine-in')
+                  AND NULLIF(o."scheduledAt", '') IS NOT NULL
+                )
+              )
+          )
           SELECT
             "resourceId",
             COUNT(*) FILTER (
               WHERE DATE("scheduledAt") = $2::date
             )::int AS "bookingsToday",
             COUNT(*)::int AS "bookingsTotal"
-          FROM orders
-          WHERE "tenantId" = $1
-            AND "resourceId" IS NOT NULL
-            AND (
-              LOWER(TRIM(COALESCE(mode, ''))) IN ('booking', 'appointment', 'reservation')
-              OR (
-                LOWER(TRIM(COALESCE(mode, ''))) NOT IN ('pickup', 'delivery', 'dine-in')
-                AND NULLIF("scheduledAt", '') IS NOT NULL
-              )
-            )
-            AND LOWER(COALESCE(status, '')) <> 'cancelled'
-            ${bookingStaffClause}
+          FROM resource_links
+          WHERE ($3::text IS NULL OR "assignedStaffId" = $3::text)
           GROUP BY "resourceId"
         `,
         bookingParams,
@@ -104,42 +135,81 @@ export async function GET(request) {
        */
       db.query(
         `
-          SELECT
-            o.id,
-            o."bookingId",
-            o."resourceId",
-            o."scheduledAt",
-            o."checkOut",
-            o.nights,
-            o.status,
-            o.mode,
-            o.customer,
-            o.items,
-            o.total,
-            o."paymentStatus",
-            o."assignedStaffId",
-            o."createdAt"
-          FROM orders o
-          WHERE o."tenantId" = $1
-            AND o."resourceId" IS NOT NULL
-            AND LOWER(COALESCE(o.status, '')) <> 'cancelled'
+          WITH resource_links AS (
+            SELECT
+              br."resourceId",
+              b.id AS "bookingId",
+              b."scheduledAt",
+              b."checkOut",
+              b.nights,
+              b.status,
+              COALESCE(o.mode, b."bookingType", 'booking') AS mode,
+              COALESCE(b.customer, o.customer) AS customer,
+              o.items,
+              COALESCE(o."orderTotal", 0) AS total,
+              o."paymentStatus",
+              COALESCE(b."assignedStaffId", o."assignedStaffId") AS "assignedStaffId",
+              b."createdAt"
+            FROM bookings b
+            JOIN booking_resources br
+              ON br."bookingId" = b.id
+             AND br."tenantId" = b."tenantId"
+            LEFT JOIN LATERAL (
+              SELECT
+                COALESCE(SUM(total), 0) AS "orderTotal",
+                (array_agg(customer ORDER BY "createdAt" ASC))[1] AS customer,
+                (array_agg(items ORDER BY "createdAt" ASC))[1] AS items,
+                (array_agg("paymentStatus" ORDER BY "createdAt" ASC))[1] AS "paymentStatus",
+                (array_agg(mode ORDER BY "createdAt" ASC))[1] AS mode,
+                (array_agg("assignedStaffId" ORDER BY "createdAt" ASC))[1] AS "assignedStaffId"
+              FROM orders
+              WHERE "tenantId" = b."tenantId"
+                AND "bookingId" = b.id
+            ) o ON TRUE
+            WHERE b."tenantId" = $1
+              AND LOWER(COALESCE(b.status, '')) <> 'cancelled'
+
+            UNION ALL
+
+            SELECT
+              o."resourceId",
+              NULL::text AS "bookingId",
+              o."scheduledAt",
+              o."checkOut",
+              o.nights,
+              o.status,
+              o.mode,
+              o.customer,
+              o.items,
+              o.total,
+              o."paymentStatus",
+              o."assignedStaffId",
+              o."createdAt"
+            FROM orders o
+            WHERE o."tenantId" = $1
+              AND o."resourceId" IS NOT NULL
+              AND o."bookingId" IS NULL
+              AND LOWER(COALESCE(o.status, '')) <> 'cancelled'
+              AND (
+                LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
+                OR (
+                  LOWER(TRIM(COALESCE(o.mode, ''))) NOT IN ('pickup', 'delivery', 'dine-in')
+                  AND NULLIF(o."scheduledAt", '') IS NOT NULL
+                )
+              )
+          )
+          SELECT *
+          FROM resource_links
+          WHERE ($3::text IS NULL OR "assignedStaffId" = $3::text)
             AND (
-              LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
+              DATE("scheduledAt") BETWEEN ($2::date - 1) AND ($2::date + 1)
               OR (
-                LOWER(TRIM(COALESCE(o.mode, ''))) NOT IN ('pickup', 'delivery', 'dine-in')
-                AND NULLIF(o."scheduledAt", '') IS NOT NULL
+                NULLIF("checkOut", '') IS NOT NULL
+                AND DATE("checkOut") >= ($2::date - 1)
+                AND DATE("scheduledAt") <= ($2::date + 1)
               )
             )
-            AND (
-              DATE(o."scheduledAt") BETWEEN ($2::date - 1) AND ($2::date + 1)
-              OR (
-                NULLIF(o."checkOut", '') IS NOT NULL
-                AND DATE(o."checkOut") >= ($2::date - 1)
-                AND DATE(o."scheduledAt") <= ($2::date + 1)
-              )
-            )
-            ${bookingStaffClause}
-          ORDER BY o."scheduledAt" ASC
+          ORDER BY "scheduledAt" ASC
         `,
         bookingParams,
       ),

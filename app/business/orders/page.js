@@ -145,6 +145,74 @@ const RESOURCE_LIVE_TONES = {
 };
 
 /**
+ * Multi-resource picker used by the create form and the detail view.
+ * A booking can reserve more than one table/room/chair, so this is a
+ * checkbox list rather than the old single-value select.
+ */
+function ResourceMultiPicker({
+  resources,
+  selectedIds,
+  onChange,
+  disabled = false,
+}) {
+  const selected = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+  const ids = Array.isArray(selectedIds) ? selectedIds : [];
+
+  if (!Array.isArray(resources) || resources.length === 0) return null;
+
+  return (
+    <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-slate-200 bg-white p-1.5">
+      {resources.map((resource) => {
+        const checked = selected.has(resource.id);
+
+        return (
+          <label
+            key={resource.id}
+            className={`flex items-center gap-2 rounded px-1.5 py-1 text-xs ${
+              disabled
+                ? "cursor-not-allowed opacity-60"
+                : "cursor-pointer hover:bg-slate-50"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={disabled}
+              onChange={() => {
+                if (disabled) return;
+
+                onChange(
+                  checked
+                    ? ids.filter((id) => id !== resource.id)
+                    : [...ids, resource.id],
+                );
+              }}
+              className="h-3.5 w-3.5 rounded border-slate-300 accent-slate-900"
+            />
+
+            <span className="truncate font-medium text-slate-700">
+              {resource.name}
+            </span>
+
+            {resource.zone ? (
+              <span className="truncate text-[10px] text-slate-400">
+                {resource.zone}
+              </span>
+            ) : null}
+
+            {resource.isActive === false ? (
+              <span className="ml-auto text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                Inactive
+              </span>
+            ) : null}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
  * Parse the mixed timestamp shapes this app stores without forcing a
  * date-only value through UTC midnight (which is the previous day in IST).
  */
@@ -1874,9 +1942,10 @@ function OrdersWorkspace() {
   const [createStaffId, setCreateStaffId] = useState("");
   const [draftStaffId, setDraftStaffId] = useState("");
 
-  // Resource chosen on the create form / detail draft (bookings only).
-  const [createResourceId, setCreateResourceId] = useState("");
-  const [draftResourceId, setDraftResourceId] = useState("");
+  // Resources chosen on the create form / detail draft (bookings only).
+  // A booking may reserve several resources at once.
+  const [createResourceIds, setCreateResourceIds] = useState([]);
+  const [draftResourceIds, setDraftResourceIds] = useState([]);
 
   // Linked customer id (create form) + availability advisory.
   const [createCustomerId, setCreateCustomerId] = useState(null);
@@ -2044,7 +2113,14 @@ function OrdersWorkspace() {
     setDraftPaymentSource(normalizePaymentSource(selectedOrder.paymentSource));
     setDraftStaffId(selectedOrder.assignedStaffId || "");
     setDraftCustomerId(selectedOrder.customerId || null);
-    setDraftResourceId(selectedOrder.resourceId || "");
+    setDraftResourceIds(
+      Array.isArray(selectedOrder.resourceIds) &&
+        selectedOrder.resourceIds.length > 0
+        ? selectedOrder.resourceIds
+        : selectedOrder.resourceId
+          ? [selectedOrder.resourceId]
+          : [],
+    );
     setDraftCustomer({
       name: customerData.name || "",
       phone: customerData.phone || "",
@@ -2826,8 +2902,10 @@ function OrdersWorkspace() {
                   ? { customer: customerPayload }
                   : {}),
                 scheduledAt: fromLocalValue(draftScheduledAt),
-                // The chosen table/room/bed stays linked to the record.
-                resourceId: draftResourceId || null,
+                // Keep the first resource as the legacy primary id and
+                // send the complete list for multi-resource bookings.
+                resourceId: draftResourceIds[0] || null,
+                resourceIds: draftResourceIds,
                 // Delivery tracking link/note, shown on the customer's order.
                 trackingNote: draftTrackingNote.trim() || null,
                 paymentType: draftPaymentType,
@@ -3616,6 +3694,12 @@ function OrdersWorkspace() {
    */
   const orderModes = ["pickup", "delivery", "dine-in"];
 
+  const resourceNamesForIds = (ids) =>
+    (Array.isArray(ids) ? ids : [])
+      .map((id) => resourceList.find((resource) => resource.id === id)?.name)
+      .filter(Boolean)
+      .join(", ");
+
   const openCreateDialog = () => {
     setCreateForm({
       customer: { name: "", phone: "", address: "", tableNumber: "" },
@@ -3629,7 +3713,7 @@ function OrdersWorkspace() {
     setCreateCustomerMembership(null);
     setUseCreateMembership(false);
     setCreateStaffId("");
-    setCreateResourceId("");
+    setCreateResourceIds([]);
     setCreateAvailability(null);
     setCustomerQuery("");
     setCustomerResults([]);
@@ -3654,7 +3738,7 @@ function OrdersWorkspace() {
       },
     }));
 
-    setCreateResourceId(resource?.id || "");
+    setCreateResourceIds(resource?.id ? [resource.id] : []);
   };
 
   /**
@@ -3801,10 +3885,15 @@ function OrdersWorkspace() {
           ...(createCustomerId ? { customerId: createCustomerId } : {}),
           ...(createCustomerId ? { applyMembership: useCreateMembership } : {}),
           mode: createForm.mode || "pickup",
-          // A chosen resource is stored against the record so the booking
-          // stays linked to the table/room/bed it was made for.
-          ...(bookingModes.includes(createForm.mode) && createResourceId
-            ? { resourceId: createResourceId }
+          // A booking may reserve several resources at once. The server
+          // keeps the first as the legacy primary id and stores the full
+          // list in booking_resources.
+          ...(bookingModes.includes(createForm.mode) &&
+          createResourceIds.length > 0
+            ? {
+                resourceId: createResourceIds[0],
+                resourceIds: createResourceIds,
+              }
             : {}),
           scheduledAt: fromLocalValue(createForm.scheduledAt),
           notes: createForm.notes,
@@ -5616,52 +5705,35 @@ function OrdersWorkspace() {
                     </div>
 
                     {/*
-                      Once the tenant has added resources, the table is
-                      picked from them rather than typed: a booking that
-                      points at a real resource stays linked to it for the
-                      calendar and the storefront. Without resources the
-                      free-text input remains, so a plain "Table 4" typed
-                      before any resource was added is still editable.
+                      One booking may reserve several tables/rooms/chairs.
+                      The checkbox list writes the full selection to the
+                      booking; the free-text input remains for tenants that
+                      have not created any resources yet.
                     */}
                     {resourceList.length > 0 ? (
-                      <Select
-                        value={draftResourceId || "none"}
-                        onValueChange={(value) => {
-                          const resource =
-                            value === "none"
-                              ? null
-                              : resourceList.find((r) => r.id === value);
+                      <div className="space-y-1.5">
+                        <ResourceMultiPicker
+                          resources={resourceList}
+                          selectedIds={draftResourceIds}
+                          disabled={recordFixed}
+                          onChange={(nextIds) => {
+                            setDraftResourceIds(nextIds);
 
-                          setDraftResourceId(resource ? resource.id : "");
+                            setDraftCustomer((prev) => ({
+                              ...prev,
+                              tableNumber: resourceNamesForIds(nextIds),
+                            }));
+                          }}
+                        />
 
-                          setDraftCustomer((prev) => ({
-                            ...prev,
-                            tableNumber: resource ? resource.name : "",
-                          }));
-                        }}
-                        disabled={recordFixed}
-                      >
-                        <SelectTrigger className="h-8 w-full text-xs">
-                          <SelectValue
-                            placeholder={
-                              draftCustomer.tableNumber && !draftResourceId
-                                ? draftCustomer.tableNumber
-                                : "No table / spot selected"
-                            }
-                          />
-                        </SelectTrigger>
-
-                        <SelectContent>
-                          <SelectItem value="none">No table / spot</SelectItem>
-
-                          {resourceList.map((resource) => (
-                            <SelectItem key={resource.id} value={resource.id}>
-                              {resource.name}
-                              {resource.zone ? ` · ${resource.zone}` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        <p className="text-[10px] text-muted-foreground">
+                          {draftResourceIds.length === 0
+                            ? "No table / spot selected"
+                            : `${draftResourceIds.length} selected · ${resourceNamesForIds(
+                                draftResourceIds,
+                              )}`}
+                        </p>
+                      </div>
                     ) : (
                       <Input
                         value={draftCustomer.tableNumber || ""}
@@ -9381,6 +9453,11 @@ function OrdersWorkspace() {
                                       },
                                     ]
                                   : [];
+                            const bookingResources = Array.isArray(
+                              booking.resources,
+                            )
+                              ? booking.resources
+                              : [];
                             const assignedName = booking.assignedStaffId
                               ? staffNameById(booking.assignedStaffId)
                               : null;
@@ -9519,6 +9596,18 @@ function OrdersWorkspace() {
                                             : "s"}
                                         </span>
                                       )}
+                                      {bookingResources.map((linkedResource) => (
+                                        <span
+                                          key={linkedResource.id}
+                                          className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600"
+                                        >
+                                          <Armchair className="h-3 w-3" />
+                                          {linkedResource.name}
+                                          {linkedResource.zone
+                                            ? ` · ${linkedResource.zone}`
+                                            : ""}
+                                        </span>
+                                      ))}
                                       {reference && (
                                         <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-slate-500">
                                           #
@@ -9819,46 +9908,36 @@ function OrdersWorkspace() {
                   </div>
 
                   {/*
-                    Dropdown of the tenant's resources once any exist;
-                    a free-text input otherwise. Either way the value lands
-                    in `tableNumber`, and the resource id travels alongside
-                    so the booking stays linked to the table it was made for.
+                    One booking may reserve several resources. The checkbox
+                    list writes the full selection; the free-text input is
+                    kept for tenants without resources.
                   */}
                   {resourceList.length > 0 ? (
-                    <Select
-                      value={createResourceId || "none"}
-                      onValueChange={(value) => {
-                        const resource =
-                          value === "none"
-                            ? null
-                            : resourceList.find((r) => r.id === value);
+                    <div className="space-y-1.5">
+                      <ResourceMultiPicker
+                        resources={resourceList}
+                        selectedIds={createResourceIds}
+                        onChange={(nextIds) => {
+                          setCreateResourceIds(nextIds);
 
-                        setCreateResourceId(resource ? resource.id : "");
+                          setCreateForm((prev) => ({
+                            ...prev,
+                            customer: {
+                              ...prev.customer,
+                              tableNumber: resourceNamesForIds(nextIds),
+                            },
+                          }));
+                        }}
+                      />
 
-                        setCreateForm((prev) => ({
-                          ...prev,
-                          customer: {
-                            ...prev.customer,
-                            tableNumber: resource ? resource.name : "",
-                          },
-                        }));
-                      }}
-                    >
-                      <SelectTrigger className="h-8 w-full text-xs">
-                        <SelectValue placeholder="No table / spot selected" />
-                      </SelectTrigger>
-
-                      <SelectContent>
-                        <SelectItem value="none">No table / spot</SelectItem>
-
-                        {resourceList.map((resource) => (
-                          <SelectItem key={resource.id} value={resource.id}>
-                            {resource.name}
-                            {resource.zone ? ` · ${resource.zone}` : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      <p className="text-[10px] text-muted-foreground">
+                        {createResourceIds.length === 0
+                          ? "No table / spot selected"
+                          : `${createResourceIds.length} selected · ${resourceNamesForIds(
+                              createResourceIds,
+                            )}`}
+                      </p>
+                    </div>
                   ) : (
                     <Input
                       value={createForm.customer.tableNumber || ""}
