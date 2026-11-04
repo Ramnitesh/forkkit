@@ -610,11 +610,21 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   const markAllRead = async () => {
-    try {
-      const token = localStorage.getItem("indocia-token");
+    /*
+     * Clear the dropdown in place first, so the tap looks instant - the
+     * server round-trip then confirms or restores. A silent failure here
+     * used to make the button feel dead, so any failure is now announced.
+     */
+    setFeed((prev) => ({
+      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+      unread: 0,
+    }));
 
-      if (token) {
-        await fetch("/api/business/notifications", {
+    const token = localStorage.getItem("indocia-token");
+
+    if (token) {
+      try {
+        const res = await fetch("/api/business/notifications", {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -622,11 +632,17 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           },
           body: JSON.stringify({ all: true }),
         });
+
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          toast.error(body.error || "Could not mark all as read");
+        }
+      } catch {
+        toast.error("Network error - could not mark all as read");
       }
-    } catch {
-      /* ignore */
     }
 
+    /* Either way, re-sync: restores the badge on failure, confirms on success. */
     await load();
   };
 
@@ -939,20 +955,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                     <span className="min-w-0 flex-1">Settings</span>
                   </Link>
 
-                  {tenant?.slug && (
-                    <Link
-                      href={`/${tenant.slug}`}
-                      target="_blank"
-                      className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100"
-                      onClick={() => setProfileOpen(false)}
-                    >
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100">
-                        <Store className="h-3.5 w-3.5 text-neutral-500" />
-                      </span>
-                      <span className="min-w-0 flex-1">View storefront</span>
-                      <ExternalLink className="h-3 w-3 shrink-0 text-neutral-300" />
-                    </Link>
-                  )}
 
                   <button
                     type="button"

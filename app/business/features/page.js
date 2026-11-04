@@ -588,7 +588,7 @@ export default function FeaturesPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="mb-6">
         <p className="text-sm text-muted-foreground">
