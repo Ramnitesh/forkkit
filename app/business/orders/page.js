@@ -1054,27 +1054,10 @@ function RecordTypeTabs({
   const tabClass = "h-7 shrink-0 px-2.5 text-xs";
 
   const showsOrders = access.hasOrders;
-  const showsBookings = access.supportsBookings;
-  const showsCalendar = access.bookingAvailable;
   const showsResources = resourceCount > 0;
-
-  // "All" only means something when the page can actually show both.
-  const showsAll = showsOrders && showsBookings && access.bookingAvailable;
 
   return (
     <div className="flex gap-0.5 overflow-x-auto rounded-lg border bg-muted/30 p-0.5">
-      {showsAll && (
-        <Button
-          type="button"
-          size="sm"
-          className={tabClass}
-          variant={typeFilter === "all" ? "default" : "ghost"}
-          onClick={() => onChange("all")}
-        >
-          All
-        </Button>
-      )}
-
       {showsOrders && (
         <Button
           type="button"
@@ -1085,37 +1068,6 @@ function RecordTypeTabs({
         >
           <ShoppingBag className="mr-1 h-3.5 w-3.5" />
           {orderLabel}
-        </Button>
-      )}
-
-      {showsBookings && (
-        <Button
-          type="button"
-          size="sm"
-          className={tabClass}
-          variant={typeFilter === "booking" ? "default" : "ghost"}
-          onClick={() => onChange("booking")}
-        >
-          <CalendarDays className="mr-1 h-3.5 w-3.5" />
-          {bookingLabel}
-
-          {/* Marks the segment as an upgrade rather than an empty list. */}
-          {access.bookingLocked && (
-            <Crown className="ml-1 h-3 w-3 text-orange-500" />
-          )}
-        </Button>
-      )}
-
-      {showsCalendar && (
-        <Button
-          type="button"
-          size="sm"
-          className={tabClass}
-          variant={typeFilter === "calendar" ? "default" : "ghost"}
-          onClick={() => onChange("calendar")}
-        >
-          <CalendarDays className="mr-1 h-3.5 w-3.5" />
-          Calendar
         </Button>
       )}
 
@@ -1467,7 +1419,7 @@ function OrdersWorkspace() {
     100,
   );
 
-  const typeFilter = ["all", "order", "booking", "calendar", "resource"].includes(
+  const typeFilter = ["all", "order", "resource"].includes(
     searchParams.get("type"),
   )
     ? searchParams.get("type")
@@ -1910,9 +1862,14 @@ function OrdersWorkspace() {
    */
   const [teamsEnabled, setTeamsEnabled] = useState(false);
 
+  // Whether the Resources feature is enabled for this tenant.
+  const [resourcesEnabled, setResourcesEnabled] = useState(false);
+
+  // Whether the Resources feature is enabled for this tenant.
   // Active staff list ({ id, name }) for assignment dropdowns.
   const [staffList, setStaffList] = useState([]);
 
+  // Whether the Resources feature is enabled for this tenant.
   // Bookable resources (tables, rooms, beds…) for the booking dropdown.
   const [resourceList, setResourceList] = useState([]);
 
@@ -2321,6 +2278,7 @@ function OrdersWorkspace() {
               : [];
 
           setTeamsEnabled(modules.includes("teams"));
+        setResourcesEnabled(modules.includes("resources"));
         }
 
         const staffData = await staffRes.json();
@@ -3903,6 +3861,13 @@ function OrdersWorkspace() {
 
   const submitCreateOrder = async () => {
     if (creating) return;
+
+    // Bookings and appointments require the Resources feature.
+    if (bookingModes.includes(createForm.mode) && !resourcesEnabled) {
+      toast.error("The Resources feature must be enabled to create bookings or appointments");
+      setCreating(false);
+      return;
+    }
 
     const customerName = String(createForm.customer.name || "").trim();
 
