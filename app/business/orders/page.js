@@ -45,11 +45,7 @@ import {
   canonicalStatusKey,
   withCurrentStatusOption,
 } from "@/lib/order-status-config";
-import {
-  getRecordAccess,
-  describeBookingLock,
-  getRecordKind,
-} from "@/lib/record-access";
+import { getRecordAccess, getRecordKind } from "@/lib/record-access";
 import ServiceProductPicker from "@/components/business/ServiceProductPicker";
 import OrderStatusBadge from "@/components/business/OrderStatusBadge";
 import OrderStatusStepper from "@/components/business/OrderStatusStepper";
@@ -64,6 +60,7 @@ import {
 import {
   ArrowLeft,
   Armchair,
+  Briefcase,
   BedDouble,
   CalendarDays,
   Car,
@@ -95,6 +92,7 @@ import {
   UserCheck,
   UserRound,
   Wallet,
+  Appointment,
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -123,6 +121,7 @@ const RESOURCE_TYPE_META = {
   parking: { label: "Parking", icon: Car },
   workstation: { label: "Workstation", icon: Monitor },
   other: { label: "Other", icon: Armchair },
+  appointment: { label: "Appointment", icon: Appointment },
 };
 
 const RESOURCE_LIVE_TONES = {
@@ -415,18 +414,6 @@ const getDateKey = (date) => {
   }
 
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
-const getLocalDateKey = (date) => {
-  if (!date) return "";
-
-  const d = new Date(date);
-
-  if (Number.isNaN(d.getTime())) {
-    return "";
-  }
-
-  return getDateKey(d);
 };
 
 const getMonthKey = (date) => {
@@ -1027,117 +1014,6 @@ function PaymentStateChip({ order, className = "" }) {
 // ============================================================
 
 /**
- * The All / Orders / Bookings / Calendar switcher.
- *
- * A segmented control rather than a row of cards: it is the primary view
- * switcher, so it is shared verbatim by the list and calendar layouts
- * instead of each carrying its own way out.
- *
- * Which segments appear comes from two gates (see lib/record-access.js):
- * the business template decides whether bookings are possible at all,
- * and the tenant's subscription plan decides whether they are unlocked.
- *
- * The Bookings segment stays visible while locked - that is deliberate.
- * Hiding it would leave the tenant with no way to discover that bookings
- * exist as an upgrade, and the empty Orders list would look identical to
- * "this business takes no bookings". The segment routes to the upgrade
- * state instead of a list, so the tab is always an honest affordance.
- */
-function RecordTypeTabs({
-  typeFilter,
-  onChange,
-  access,
-  orderLabel,
-  bookingLabel,
-  resourceCount = 0,
-}) {
-  const tabClass = "h-7 shrink-0 px-2.5 text-xs";
-
-  const showsOrders = access.hasOrders;
-  const showsResources = resourceCount > 0;
-
-  return (
-    <div className="flex gap-0.5 overflow-x-auto rounded-lg border bg-muted/30 p-0.5">
-      {showsOrders && (
-        <Button
-          type="button"
-          size="sm"
-          className={tabClass}
-          variant={typeFilter === "order" ? "default" : "ghost"}
-          onClick={() => onChange("order")}
-        >
-          <ShoppingBag className="mr-1 h-3.5 w-3.5" />
-          {orderLabel}
-        </Button>
-      )}
-
-      {showsResources && (
-        <Button
-          type="button"
-          size="sm"
-          className={tabClass}
-          variant={typeFilter === "resource" ? "default" : "ghost"}
-          onClick={() => onChange("resource")}
-        >
-          <Armchair className="mr-1 h-3.5 w-3.5" />
-          Resources
-        </Button>
-      )}
-    </div>
-  );
-}
-
-/**
- * The upgrade state for the Bookings segment.
- *
- * Shown *instead of* the bookings list when the template supports
- * bookings but the tenant has not activated the feature and has no
- * existing bookings. It explains the upsell rather than rendering a
- * silently empty list, which would be indistinguishable from "no
- * bookings today".
- *
- * Orders are untouched by this - the tenant keeps full access to them,
- * which is the whole point of gating bookings separately.
- */
-function BookingsUpgradeCard({ access }) {
-  const copy = describeBookingLock(access);
-
-  if (!copy) return null;
-
-  return (
-    <Card className="border-orange-200 bg-orange-50/60 p-6 text-center dark:border-orange-900 dark:bg-orange-950/30">
-      <Crown className="mx-auto mb-2 h-6 w-6 text-orange-500" />
-
-      <p className="text-sm font-medium text-foreground">{copy.title}</p>
-
-      <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-        {copy.body}
-      </p>
-
-      {/*
-        Both CTAs go to the plan page, because bookings ship with the
-        Growth plan rather than as a marketplace add-on. Offering a
-        "manage features" route here would dead-end: the feature is not
-        in the catalog to activate.
-      */}
-      <Link href="/business/features">
-        <Button
-          size="sm"
-          className="mt-4 h-8 bg-gradient-to-r from-orange-500 to-rose-500"
-        >
-          <Crown className="mr-1.5 h-3.5 w-3.5" />
-          {copy.cta}
-        </Button>
-      </Link>
-
-      <p className="mt-3 text-[11px] text-muted-foreground">
-        Your orders and deliveries are unaffected.
-      </p>
-    </Card>
-  );
-}
-
-/**
  * Advisory staff-availability banner. Shows green when the slot is
  * clear, amber when there are reasons the staff member is busy or
  * unshifted (warn-and-allow - the caller chooses whether to save).
@@ -1352,14 +1228,6 @@ function OrdersWorkspace() {
     to: undefined,
   });
 
-  const [calendarMonth, setCalendarMonth] = useState(
-    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  );
-
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() =>
-    getDateKey(new Date()),
-  );
-
   // ============================================================
   // FILTERS (URL IS THE SOURCE OF TRUTH)
   // ============================================================
@@ -1444,22 +1312,13 @@ function OrdersWorkspace() {
     if (serverStages?.length) return serverStages;
 
     const defs = withOrphanStage(
-      buildStages(
-        resolvedStatusConfig,
-        typeFilter === "calendar"
-          ? "bookings"
-          : kindForRecordType(typeFilter),
-      ),
+      buildStages(resolvedStatusConfig, kindForRecordType(typeFilter)),
     );
     const counts = Object.fromEntries(defs.map((stage) => [stage.key, 0]));
     const statusToStage = buildStageStatusMap(defs);
 
     for (const order of orders) {
-      if (
-        typeFilter !== "all" &&
-        typeFilter !== "calendar" &&
-        getRecordKind(order) !== typeFilter
-      ) {
+      if (typeFilter !== "all" && getRecordKind(order) !== typeFilter) {
         continue;
       }
 
@@ -1512,13 +1371,6 @@ function OrdersWorkspace() {
         "pending,confirmed,preparing,ready,in_transit,delivered") ||
     Boolean(searchTerm);
 
-  /**
-   * The calendar renders a whole month grid and needs every booking that
-   * falls in it, so it opts out of the date/status/search narrowing and
-   * asks for a wide window instead.
-   */
-  const isCalendarView = typeFilter === "calendar";
-
   const listParams = useMemo(() => {
     const params = new URLSearchParams();
 
@@ -1538,46 +1390,25 @@ function OrdersWorkspace() {
 
     if (searchTerm) params.set("search", searchTerm);
 
-    if (isCalendarView) {
-      // Wide net: a month either side covers the navigable calendar.
-      const now = new Date();
-
-      params.set(
-        "from",
-        dayStartIso(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
-      );
-      params.set(
-        "to",
-        new Date(now.getFullYear(), now.getMonth() + 2, 1).toISOString(),
-      );
-      // The grid only plots bookings, so ask for both booking modes only
-      // (booking + appointment + reservation) instead of every order.
-      params.set("type", "booking");
-      params.set("limit", "100");
-    } else {
-      if (dateFrom) params.set("from", dateFrom);
-      if (dateTo) params.set("to", dateTo);
-      /*
-       * The stage is the status filter now. `status` is still sent for
-       * compatibility with direct API callers, but the server gives the
-       * stage precedence - paginating a stage must not be narrowed again by
-       * the attention-status default.
-       */
-      params.set("stage", activeStage);
-      if (statusFilter) params.set("status", statusFilter);
-      if (paymentFilter) params.set("pay", paymentFilter);
-      if (typeFilter === "order" || typeFilter === "booking") {
-        params.set("type", typeFilter);
-      }
-      params.set("page", String(page));
-      params.set("limit", String(pageSize));
-    }
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    /*
+     * The stage is the status filter now. `status` is still sent for
+     * compatibility with direct API callers, but the server gives the
+     * stage precedence - paginating a stage must not be narrowed again by
+     * the attention-status default.
+     */
+    params.set("stage", activeStage);
+    if (statusFilter) params.set("status", statusFilter);
+    if (paymentFilter) params.set("pay", paymentFilter);
+    if (typeFilter === "order") params.set("type", typeFilter);
+    params.set("page", String(page));
+    params.set("limit", String(pageSize));
 
     return params.toString();
   }, [
     outletId,
     searchTerm,
-    isCalendarView,
     dateFrom,
     dateTo,
     statusFilter,
@@ -1882,6 +1713,24 @@ function OrdersWorkspace() {
   const [resourceBookingsOpen, setResourceBookingsOpen] = useState(false);
   const [resourceBookingsLoading, setResourceBookingsLoading] = useState(false);
   const [resourceBookingView, setResourceBookingView] = useState("all");
+
+  /*
+   * Per-resource detail panel tabs. "bookings" renders the grouped list
+   * with the All / Upcoming / Past filter; "calendar" renders this
+   * resource's own month grid with a selected-day breakdown - the same
+   * two views the old site-wide tabs offered, now scoped to one resource
+   * because bookings are owned by resources.
+   */
+  const [resourceDetailTab, setResourceDetailTab] = useState("bookings");
+
+  const [resourceCalendarMonth, setResourceCalendarMonth] = useState(
+    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  );
+
+  const [resourceCalendarDate, setResourceCalendarDate] = useState(() =>
+    getDateKey(new Date()),
+  );
+
   const [resourceQuery, setResourceQuery] = useState("");
   const resourceDetailRef = useRef(null);
 
@@ -2278,7 +2127,7 @@ function OrdersWorkspace() {
               : [];
 
           setTeamsEnabled(modules.includes("teams"));
-        setResourcesEnabled(modules.includes("resources"));
+          setResourcesEnabled(modules.includes("resources"));
         }
 
         const staffData = await staffRes.json();
@@ -2355,8 +2204,7 @@ function OrdersWorkspace() {
    * roster to assign to and the server leaves record visibility unscoped.
    */
   const canAssignStaff =
-    teamsEnabled &&
-    ["owner", "manager", "super_admin"].includes(me?.role);
+    teamsEnabled && ["owner", "manager", "super_admin"].includes(me?.role);
 
   const canCreateOrders =
     ["owner", "manager", "super_admin"].includes(me?.role) ||
@@ -2420,8 +2268,7 @@ function OrdersWorkspace() {
       : "orders"
     : "orders";
   const recordStatusOptions = withCurrentStatusOption(
-    (selectedOrder &&
-      statusOptionsForKind(statusConfig, recordStatusKind)) ||
+    (selectedOrder && statusOptionsForKind(statusConfig, recordStatusKind)) ||
       [],
     statusConfig,
     recordStatusKind,
@@ -3483,12 +3330,10 @@ function OrdersWorkspace() {
   useEffect(() => {
     if (loading) return;
 
-    if (isCalendarView) return;
-
     if (page > totalPages) {
       applyFilters({ page: totalPages > 1 ? String(totalPages) : undefined });
     }
-  }, [loading, isCalendarView, page, totalPages, applyFilters]);
+  }, [loading, page, totalPages, applyFilters]);
 
   // ============================================================
   // CLOSE DETAILS
@@ -3604,7 +3449,6 @@ function OrdersWorkspace() {
   const access = serverAccess ?? getRecordAccess({ template: tenantTemplate });
 
   const orderLabel = isSalon ? "Service Orders" : "Orders";
-  const bookingLabel = isSalon ? "Appointments" : "Bookings";
 
   /*
    * The record count and its one-line description used to sit in a card
@@ -3629,23 +3473,12 @@ function OrdersWorkspace() {
     () => () => {
       window.__forkkitSubtitle = null;
 
-      window.dispatchEvent(new CustomEvent("forkkit:subtitle", { detail: null }));
+      window.dispatchEvent(
+        new CustomEvent("forkkit:subtitle", { detail: null }),
+      );
     },
     [],
   );
-
-  /*
-   * The booking segments route to the upgrade card while locked.
-   *
-   * Covers "calendar" as well as "booking" because `?type=calendar` is a
-   * shareable URL: a link to the calendar must not render an empty grid
-   * for a tenant who cannot take bookings. The Calendar segment itself is
-   * hidden while locked (see RecordTypeTabs), so this only fires for a
-   * hand-written or stale URL.
-   */
-  const isBookingsLocked =
-    access.bookingLocked &&
-    (typeFilter === "booking" || typeFilter === "calendar");
 
   /*
    * Land the owner on the segment that has content.
@@ -3668,7 +3501,7 @@ function OrdersWorkspace() {
     if (searchParams.get("type") === typeFilter) return;
 
     if (!access.hasOrders && access.supportsBookings) {
-      setTypeFilter("booking");
+      setTypeFilter("all");
     } else if (
       !access.supportsBookings ||
       !access.bookingAvailable ||
@@ -3864,7 +3697,9 @@ function OrdersWorkspace() {
 
     // Bookings and appointments require the Resources feature.
     if (bookingModes.includes(createForm.mode) && !resourcesEnabled) {
-      toast.error("The Resources feature must be enabled to create bookings or appointments");
+      toast.error(
+        "The Resources feature must be enabled to create bookings or appointments",
+      );
       setCreating(false);
       return;
     }
@@ -4001,7 +3836,7 @@ function OrdersWorkspace() {
   const filteredOrders = useMemo(() => {
     let result = orders;
 
-    if (typeFilter !== "all" && typeFilter !== "calendar") {
+    if (typeFilter !== "all") {
       result = result.filter((order) => getRecordType(order) === typeFilter);
     }
 
@@ -4025,10 +3860,7 @@ function OrdersWorkspace() {
     [stages, activeStage],
   );
 
-  const stageStatusMap = useMemo(
-    () => buildStageStatusMap(stages),
-    [stages],
-  );
+  const stageStatusMap = useMemo(() => buildStageStatusMap(stages), [stages]);
 
   /*
    * The active stage's rows. The server already filters to the stage, so
@@ -4483,85 +4315,6 @@ function OrdersWorkspace() {
       );
   }, [orders]);
 
-  const calendarRecords = useMemo(() => {
-    const grouped = {};
-
-    bookingRecords.forEach((record) => {
-      const key = getLocalDateKey(record.scheduledAt);
-
-      if (!key) return;
-
-      if (!grouped[key]) {
-        grouped[key] = [];
-      }
-
-      grouped[key].push(record);
-    });
-
-    return grouped;
-  }, [bookingRecords]);
-
-  // ============================================================
-  // CALENDAR DAYS
-  // ============================================================
-
-  const calendarDays = useMemo(() => {
-    const days = [];
-
-    const firstDay = getFirstDayOfMonth(calendarMonth);
-    const totalDays = getDaysInMonth(calendarMonth);
-
-    for (let i = 0; i < firstDay; i++) {
-      days.push(null);
-    }
-
-    for (let day = 1; day <= totalDays; day++) {
-      days.push(
-        new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day),
-      );
-    }
-
-    return days;
-  }, [calendarMonth]);
-
-  // ============================================================
-  // SELECTED DAY RECORDS
-  // ============================================================
-
-  const selectedDayRecords = useMemo(() => {
-    return calendarRecords[selectedCalendarDate] || [];
-  }, [calendarRecords, selectedCalendarDate]);
-
-  const selectedDayOverlapRecords = useMemo(() => {
-    return selectedDayRecords.filter(
-      (record) => getOverlapCount(record, selectedDayRecords) > 0,
-    );
-  }, [selectedDayRecords]);
-
-  // ============================================================
-  // NAVIGATE MONTH
-  // ============================================================
-
-  const goToPreviousMonth = () => {
-    setCalendarMonth(
-      (current) => new Date(current.getFullYear(), current.getMonth() - 1, 1),
-    );
-  };
-
-  const goToNextMonth = () => {
-    setCalendarMonth(
-      (current) => new Date(current.getFullYear(), current.getMonth() + 1, 1),
-    );
-  };
-
-  const goToToday = () => {
-    const today = new Date();
-
-    setCalendarMonth(new Date(today.getFullYear(), today.getMonth(), 1));
-
-    setSelectedCalendarDate(getDateKey(today));
-  };
-
   // ============================================================
   // OPEN RECORD
   // ============================================================
@@ -4612,6 +4365,7 @@ function OrdersWorkspace() {
     setResourceBookingsOpen(true);
     setResourceBookings([]);
     setResourceBookingView("all");
+    setResourceDetailTab("bookings");
     setResourceBookingsLoading(true);
 
     try {
@@ -4634,7 +4388,9 @@ function OrdersWorkspace() {
 
       setResourceBookings(Array.isArray(data.bookings) ? data.bookings : []);
       setSelectedResource((current) =>
-        current?.id === resource.id ? { ...current, ...data.resource } : current,
+        current?.id === resource.id
+          ? { ...current, ...data.resource }
+          : current,
       );
     } catch (error) {
       toast.error(error.message || "Unable to load resource bookings");
@@ -5861,10 +5617,10 @@ function OrdersWorkspace() {
                       <div className="text-[10px] leading-snug text-muted-foreground">
                         {viewOnlyRecord ? (
                           <>
-                            You have view-only access to this record. The
-                            items, price, schedule, customer, status and
-                            payment details are shown for reference; ask the
-                            owner or a manager to make changes.
+                            You have view-only access to this record. The items,
+                            price, schedule, customer, status and payment
+                            details are shown for reference; ask the owner or a
+                            manager to make changes.
                           </>
                         ) : recordLocked ? (
                           <>
@@ -6711,8 +6467,8 @@ function OrdersWorkspace() {
                       <span className="tabular-nums">{inr(0)}</span>
                     </div>
                     <p className="mt-0.5">
-                      This record was cancelled before any payment was taken,
-                      so there is nothing to refund - no money moved.
+                      This record was cancelled before any payment was taken, so
+                      there is nothing to refund - no money moved.
                     </p>
                   </div>
                 ) : (
@@ -7854,325 +7610,6 @@ function OrdersWorkspace() {
   }
 
   // ============================================================
-  // CALENDAR / LIST VIEW
-  // ============================================================
-
-  /*
-   * `&& !isBookingsLocked` is deliberate: when the tenant cannot take
-   * bookings, a `?type=calendar` link must fall through to the list
-   * layout, which renders the upgrade card. Returning the month grid here
-   * would show an empty calendar with no explanation of why.
-   */
-  if (typeFilter === "calendar" && !isBookingsLocked) {
-    const selectedDateObject = selectedCalendarDate
-      ? new Date(`${selectedCalendarDate}T12:00:00`)
-      : new Date();
-
-    return (
-      <div className="space-y-2">
-        {/* COMPACT CALENDAR HEADER */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-lg font-bold tracking-tight">
-              {isSalon ? "Appointments" : "Bookings"}
-            </h1>
-
-            <Badge variant="secondary" className="shrink-0 text-[10px]">
-              {loading ? "…" : total}
-            </Badge>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={goToToday}
-              className="h-8 px-2.5 text-xs"
-            >
-              Today
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={goToPreviousMonth}
-              aria-label="Previous month"
-              className="h-8 w-8"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <div className="min-w-[104px] text-center text-sm font-semibold">
-              {formatMonthYear(calendarMonth)}
-            </div>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={goToNextMonth}
-              aria-label="Next month"
-              className="h-8 w-8"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
-        {/* Same switcher the list uses, so the calendar can be left
-            without hunting for a back arrow. */}
-        <RecordTypeTabs
-          typeFilter={typeFilter}
-          onChange={setTypeFilter}
-          access={access}
-          orderLabel={orderLabel}
-          bookingLabel={bookingLabel}
-          resourceCount={resourceList.length}
-        />
-
-        {/* COMPACT MONTH GRID */}
-        <Card className="overflow-hidden">
-          <div className="grid grid-cols-7 border-b bg-muted/30">
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-              <div
-                key={day}
-                className="border-r px-1 py-1 text-center text-[9px] font-semibold uppercase tracking-wide text-muted-foreground last:border-r-0 sm:text-[10px]"
-              >
-                {day}
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-7">
-            {calendarDays.map((date, index) => {
-              if (!date) {
-                return (
-                  <div
-                    key={`empty-${index}`}
-                    className="min-h-[44px] border-b border-r bg-muted/5 sm:min-h-[62px]"
-                  />
-                );
-              }
-
-              const key = getDateKey(date);
-              const records = calendarRecords[key] || [];
-              const hasOverlap = records.some(
-                (record) => getOverlapCount(record, records) > 0,
-              );
-              const isSelected = selectedCalendarDate === key;
-              const isToday = sameDay(date, new Date());
-
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setSelectedCalendarDate(key)}
-                  className={[
-                    "min-h-[44px] border-b border-r p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
-                    "hover:bg-muted/50",
-                    isSelected
-                      ? "bg-primary/5 ring-2 ring-inset ring-primary"
-                      : "",
-                  ].join(" ")}
-                >
-                  <div className="flex items-center justify-between gap-0.5">
-                    <span
-                      className={[
-                        "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold",
-                        isToday ? "bg-primary text-primary-foreground" : "",
-                      ].join(" ")}
-                    >
-                      {date.getDate()}
-                    </span>
-
-                    {hasOverlap && (
-                      <AlertTriangle className="h-2.5 w-2.5 shrink-0 text-orange-500" />
-                    )}
-                  </div>
-
-                  {records.length > 0 && (
-                    <div className="mt-0.5 space-y-0.5">
-                      {records.slice(0, 2).map((record) => {
-                        const overlap = getOverlapCount(record, records) > 0;
-
-                        return (
-                          <div
-                            key={record.id}
-                            className={[
-                              "truncate rounded px-1 py-0.5 text-[9px] font-medium leading-tight",
-                              overlap
-                                ? "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300"
-                                : "bg-primary/10 text-primary",
-                            ].join(" ")}
-                          >
-                            {formatTime(record.scheduledAt)}
-                            {record.customer?.name
-                              ? ` · ${record.customer.name}`
-                              : ""}
-                          </div>
-                        );
-                      })}
-
-                      {records.length > 2 && (
-                        <div className="px-1 text-[9px] text-muted-foreground">
-                          +{records.length - 2} more
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-
-        {/* SELECTED DAY */}
-        <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold">
-                  {formatCalendarDate(selectedDateObject)}
-                </div>
-
-                <div className="text-[10px] text-muted-foreground">
-                  {formatDayName(selectedDateObject)}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                {selectedDayRecords.length}{" "}
-                {isSalon ? "appointment" : "booking"}
-                {selectedDayRecords.length === 1 ? "" : "s"}
-              </Badge>
-
-              {selectedDayOverlapRecords.length > 0 && (
-                <Badge className="bg-orange-100 px-1.5 py-0 text-[10px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
-                  <AlertTriangle className="mr-1 h-3 w-3" />
-                  {selectedDayOverlapRecords.length} overlap
-                </Badge>
-              )}
-            </div>
-          </div>
-
-          {selectedDayRecords.length === 0 ? (
-            <div className="px-4 py-6 text-center">
-              <CalendarDays className="mx-auto mb-1.5 h-6 w-6 text-muted-foreground/40" />
-
-              <p className="text-xs font-medium">
-                No {isSalon ? "appointments" : "bookings"}
-              </p>
-
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Nothing scheduled for this day.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y">
-              {selectedDayRecords.map((record) => {
-                const customer = record.customer || {};
-                const end = getScheduledEnd(record);
-                const overlaps = getOverlapRecords(record, selectedDayRecords);
-                const hasOverlap = overlaps.length > 0;
-
-                return (
-                  <button
-                    key={record.id}
-                    type="button"
-                    onClick={() => openOrder(record)}
-                    className="group w-full px-3 py-1.5 text-left transition hover:bg-muted/40"
-                  >
-                    <div
-                      className={[
-                        "grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[76px_minmax(0,1fr)_auto]",
-                        hasOverlap
-                          ? "border-l-2 border-l-orange-500 bg-orange-50/30 dark:bg-orange-950/10"
-                          : "border-l-2 border-l-transparent",
-                      ].join(" ")}
-                    >
-                      <div>
-                        <div className="text-xs font-bold tabular-nums">
-                          {formatTime(record.scheduledAt)}
-                        </div>
-
-                        <div className="text-[10px] text-muted-foreground">
-                          {record.checkOut
-                            ? `→ ${formatCalendarDate(record.checkOut)}`
-                            : `to ${formatTime(end)}`}
-                        </div>
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <span className="truncate text-xs font-semibold">
-                            {customer.name || "Unknown customer"}
-                          </span>
-
-                          <OrderStatusBadge
-                            status={record.status}
-                            mode={record.mode}
-                            config={statusConfig}
-                            className="px-1.5 py-0 text-[10px]"
-                          />
-
-                          {hasOverlap && (
-                            <Badge className="bg-orange-100 px-1.5 py-0 text-[9px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
-                              Overlap
-                            </Badge>
-                          )}
-                        </div>
-
-                        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-muted-foreground">
-                          <span className="truncate">
-                            {customer.phone || "No phone"}
-                          </span>
-
-                          {record.assignedStaffId &&
-                            staffNameById(record.assignedStaffId) && (
-                              <span className="inline-flex items-center gap-0.5">
-                                <UserCheck className="h-2.5 w-2.5" />
-                                {staffNameById(record.assignedStaffId)}
-                              </span>
-                            )}
-
-                          {Array.isArray(record.items) &&
-                            record.items.length && (
-                              <span>
-                                {record.items.length} item
-                                {record.items.length === 1 ? "" : "s"}
-                              </span>
-                            )}
-
-                          {Number(record.nights) > 0 ? (
-                            <span>
-                              {record.nights} night
-                              {Number(record.nights) === 1 ? "" : "s"}
-                            </span>
-                          ) : (
-                            <span>{getDurationMinutes(record)} min</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 text-right">
-                        <div className="text-sm font-bold tabular-nums">
-                          {inr(record.total)}
-                        </div>
-
-                        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-      </div>
-    );
-  }
-
-  // ============================================================
   // LIST VIEW
   // ============================================================
 
@@ -8215,40 +7652,6 @@ function OrdersWorkspace() {
               >
                 {loading ? "…" : typeCounts.order}
               </span>
-            </button>
-          )}
-          {(access.supportsBookings || access.bookingAvailable) && (
-            <button
-              onClick={() => setTypeFilter("booking")}
-              className={`px-4 py-2.5 text-sm flex items-center gap-2 transition-all ${
-                typeFilter === "booking"
-                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
-                  : "font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
-              }`}
-            >
-              <span>📅 {bookingLabel}</span>
-              <span
-                className={`px-2 py-0.5 text-xs rounded-full font-semibold ${
-                  typeFilter === "booking"
-                    ? "bg-blue-100 text-blue-700"
-                    : "bg-slate-100 text-slate-600 font-medium"
-                }`}
-              >
-                {loading ? "…" : typeCounts.booking}
-              </span>
-            </button>
-          )}
-          {access.bookingAvailable && (
-            <button
-              onClick={() => setTypeFilter("calendar")}
-              className={`px-4 py-2.5 text-sm flex items-center gap-1.5 transition-all ${
-                typeFilter === "calendar"
-                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
-                  : "font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent"
-              }`}
-            >
-              <CalendarDays className="w-4 h-4 text-slate-400" />
-              Calendar View
             </button>
           )}
           {resourceList.length > 0 && (
@@ -8302,257 +7705,261 @@ function OrdersWorkspace() {
         <>
           {/* WORKFLOW STEPPER TABS */}
           <section className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm">
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
-          {stages
-            .filter(
-              (stage) => !stage.orphan || (stageCounts[stage.key] || 0) > 0,
-            )
-            .map((stage, index) => {
-              const theme = STAGE_THEMES[stage.key] || DEFAULT_STAGE_THEME;
-              const isActive = activeStage === stage.key;
-              const count = stageCounts[stage.key] || 0;
-              const isOrphan = Boolean(stage.orphan);
-              const isCancelled = Boolean(stage.cancelled);
-              const kicker = isOrphan
-                ? "Other"
-                : isCancelled
-                  ? "Inactive"
-                  : stage.terminal
-                    ? "Final"
-                    : `Step ${index + 1}`;
-              const hint = STAGE_HINTS[stage.key] || "Workflow step";
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
+              {stages
+                .filter(
+                  (stage) => !stage.orphan || (stageCounts[stage.key] || 0) > 0,
+                )
+                .map((stage, index) => {
+                  const theme = STAGE_THEMES[stage.key] || DEFAULT_STAGE_THEME;
+                  const isActive = activeStage === stage.key;
+                  const count = stageCounts[stage.key] || 0;
+                  const isOrphan = Boolean(stage.orphan);
+                  const isCancelled = Boolean(stage.cancelled);
+                  const kicker = isOrphan
+                    ? "Other"
+                    : isCancelled
+                      ? "Inactive"
+                      : stage.terminal
+                        ? "Final"
+                        : `Step ${index + 1}`;
+                  const hint = STAGE_HINTS[stage.key] || "Workflow step";
 
-              return (
-                <button
-                  key={stage.key}
-                  onClick={() => setActiveStage(stage.key)}
-                  className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${
-                    isActive
-                      ? `${theme.activeBg} border-2 ${theme.activeBorder}`
-                      : `bg-white border border-slate-200 ${theme.hover}`
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full gap-2">
-                    <span
-                      className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${
-                        isActive ? theme.text : "text-slate-500"
+                  return (
+                    <button
+                      key={stage.key}
+                      onClick={() => setActiveStage(stage.key)}
+                      className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${
+                        isActive
+                          ? `${theme.activeBg} border-2 ${theme.activeBorder}`
+                          : `bg-white border border-slate-200 ${theme.hover}`
                       }`}
                     >
-                      <span className={`w-2 h-2 rounded-full ${theme.dot}`} />
-                      {kicker}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
-                        isActive ? theme.badgeActive : theme.badge
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900 mt-1 break-words">
-                    {stage.label}
-                  </span>
-                  <span
-                    className={`text-[11px] font-medium ${isActive ? theme.text : "text-slate-500"}`}
-                  >
-                    {hint}
-                  </span>
-                  {isActive && (
-                    <div
-                      className={`hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 ${theme.arrow}`}
-                    >
-                      <svg
-                        className="w-4 h-4"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
+                      <div className="flex items-center justify-between w-full gap-2">
+                        <span
+                          className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${
+                            isActive ? theme.text : "text-slate-500"
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full ${theme.dot}`}
+                          />
+                          {kicker}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
+                            isActive ? theme.badgeActive : theme.badge
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </div>
+                      <span className="text-sm font-bold text-slate-900 mt-1 break-words">
+                        {stage.label}
+                      </span>
+                      <span
+                        className={`text-[11px] font-medium ${isActive ? theme.text : "text-slate-500"}`}
                       >
-                        <path
-                          clipRule="evenodd"
-                          d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                          fillRule="evenodd"
-                        />
-                      </svg>
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-        </div>
-      </section>
-
-      {/* FILTER TOOLBAR - POS Style */}
-      <section className="flex flex-col md:flex-row items-stretch md:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input
-            value={searchTerm}
-            onChange={(e) =>
-              applyFilters({
-                search: e.target.value || undefined,
-                page: undefined,
-              })
-            }
-            placeholder="Search name, phone, order ID (#D32...), or service..."
-            aria-label="Search by customer name, phone or order ID"
-            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50/50"
-          />
-        </div>
-
-        <Select
-          value={activePreset}
-          onValueChange={(value) => {
-            if (value === "custom") {
-              setRangeOpen(true);
-              setRangeDraft({
-                from: dateFrom ? new Date(dateFrom) : undefined,
-                to: dateTo ? new Date(dateTo) : undefined,
-              });
-            } else {
-              setDatePreset(value);
-            }
-          }}
-        >
-          <SelectTrigger
-            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            aria-label="Date range"
-          >
-            <SelectValue />
-          </SelectTrigger>
-
-          <SelectContent>
-            {DATE_PRESETS.map((preset) => (
-              <SelectItem key={preset.key} value={preset.key}>
-                {preset.label}
-              </SelectItem>
-            ))}
-            <SelectItem value="custom">Custom range</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={paymentFilter || "all"}
-          onValueChange={(value) =>
-            setPaymentFilter(value === "all" ? null : value)
-          }
-        >
-          <SelectTrigger
-            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            aria-label="Payment Status"
-          >
-            <SelectValue placeholder="All Payments" />
-          </SelectTrigger>
-
-          <SelectContent>
-            <SelectItem value="all">All Payments</SelectItem>
-            <SelectItem value="paid">Paid</SelectItem>
-            <SelectItem value="unpaid">Unpaid</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Popover
-          open={rangeOpen}
-          onOpenChange={(open) => {
-            setRangeOpen(open);
-
-            if (open) {
-              setRangeDraft({
-                from: dateFrom ? new Date(dateFrom) : undefined,
-                to: dateTo ? new Date(dateTo) : undefined,
-              });
-            }
-          }}
-        >
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              size="sm"
-              variant={activePreset === "custom" ? "default" : "outline"}
-              className="inline-flex items-center px-3 py-2 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50"
-            >
-              <svg
-                className="w-4 h-4 mr-1 text-slate-500"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                ></path>
-              </svg>
-              More filters
-            </Button>
-          </PopoverTrigger>
-
-          <PopoverContent align="end" className="w-[290px] space-y-2 p-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Custom date range
+                        {hint}
+                      </span>
+                      {isActive && (
+                        <div
+                          className={`hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 ${theme.arrow}`}
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              clipRule="evenodd"
+                              d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                              fillRule="evenodd"
+                            />
+                          </svg>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
             </div>
+          </section>
 
-            <p className="text-[11px] text-muted-foreground">
-              {describeDateRange(dateFrom, dateTo)}
-            </p>
-
-            <div className="-mx-1">
-              <Calendar
-                mode="range"
-                numberOfMonths={1}
-                selected={rangeDraft}
-                onSelect={(range) => {
-                  setRangeDraft(range || {});
-
-                  if (range?.from && range?.to) {
-                    setDateRange(
-                      dayStartIso(range.from),
-                      dayAfterEndIso(range.to),
-                    );
-                  }
-                }}
-                initialFocus
+          {/* FILTER TOOLBAR - POS Style */}
+          <section className="flex flex-col md:flex-row items-stretch md:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={searchTerm}
+                onChange={(e) =>
+                  applyFilters({
+                    search: e.target.value || undefined,
+                    page: undefined,
+                  })
+                }
+                placeholder="Search name, phone, order ID (#D32...), or service..."
+                aria-label="Search by customer name, phone or order ID"
+                className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50/50"
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t pt-2">
-              <span className="text-[11px] text-muted-foreground">
-                Rows per page
-              </span>
+            <Select
+              value={activePreset}
+              onValueChange={(value) => {
+                if (value === "custom") {
+                  setRangeOpen(true);
+                  setRangeDraft({
+                    from: dateFrom ? new Date(dateFrom) : undefined,
+                    to: dateTo ? new Date(dateTo) : undefined,
+                  });
+                } else {
+                  setDatePreset(value);
+                }
+              }}
+            >
+              <SelectTrigger
+                className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                aria-label="Date range"
+              >
+                <SelectValue />
+              </SelectTrigger>
 
-              <Select value={String(pageSize)} onValueChange={setPageSize}>
-                <SelectTrigger className="h-7 w-[92px] text-[11px]">
-                  <SelectValue />
-                </SelectTrigger>
+              <SelectContent>
+                {DATE_PRESETS.map((preset) => (
+                  <SelectItem key={preset.key} value={preset.key}>
+                    {preset.label}
+                  </SelectItem>
+                ))}
+                <SelectItem value="custom">Custom range</SelectItem>
+              </SelectContent>
+            </Select>
 
-                <SelectContent>
-                  {[10, 25, 50, 100].map((size) => (
-                    <SelectItem key={size} value={String(size)}>
-                      {size} / page
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </PopoverContent>
-        </Popover>
+            <Select
+              value={paymentFilter || "all"}
+              onValueChange={(value) =>
+                setPaymentFilter(value === "all" ? null : value)
+              }
+            >
+              <SelectTrigger
+                className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                aria-label="Payment Status"
+              >
+                <SelectValue placeholder="All Payments" />
+              </SelectTrigger>
 
-        {hasActiveFilters && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={clearFilters}
-            className="h-9 shrink-0 rounded-xl px-3 text-sm text-slate-600"
-          >
-            Clear
-          </Button>
-        )}
-      </section>
+              <SelectContent>
+                <SelectItem value="all">All Payments</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+                <SelectItem value="unpaid">Unpaid</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Popover
+              open={rangeOpen}
+              onOpenChange={(open) => {
+                setRangeOpen(open);
+
+                if (open) {
+                  setRangeDraft({
+                    from: dateFrom ? new Date(dateFrom) : undefined,
+                    to: dateTo ? new Date(dateTo) : undefined,
+                  });
+                }
+              }}
+            >
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={activePreset === "custom" ? "default" : "outline"}
+                  className="inline-flex items-center px-3 py-2 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50"
+                >
+                  <svg
+                    className="w-4 h-4 mr-1 text-slate-500"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    ></path>
+                  </svg>
+                  More filters
+                </Button>
+              </PopoverTrigger>
+
+              <PopoverContent align="end" className="w-[290px] space-y-2 p-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Custom date range
+                </div>
+
+                <p className="text-[11px] text-muted-foreground">
+                  {describeDateRange(dateFrom, dateTo)}
+                </p>
+
+                <div className="-mx-1">
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={1}
+                    selected={rangeDraft}
+                    onSelect={(range) => {
+                      setRangeDraft(range || {});
+
+                      if (range?.from && range?.to) {
+                        setDateRange(
+                          dayStartIso(range.from),
+                          dayAfterEndIso(range.to),
+                        );
+                      }
+                    }}
+                    initialFocus
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t pt-2">
+                  <span className="text-[11px] text-muted-foreground">
+                    Rows per page
+                  </span>
+
+                  <Select value={String(pageSize)} onValueChange={setPageSize}>
+                    <SelectTrigger className="h-7 w-[92px] text-[11px]">
+                      <SelectValue />
+                    </SelectTrigger>
+
+                    <SelectContent>
+                      {[10, 25, 50, 100].map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size} / page
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={clearFilters}
+                className="h-9 shrink-0 rounded-xl px-3 text-sm text-slate-600"
+              >
+                Clear
+              </Button>
+            )}
+          </section>
         </>
       )}
 
-      {/* RESOURCE DIRECTORY */}
-      {typeFilter === "resource" && (
+      {/* RESOURCE DIRECTORY — all resources" list screen. Hidden while one
+          resource"s detail screen is open, so detail and list are separate
+          screens linked by the back button. */}
+      {typeFilter === "resource" && !resourceBookingsOpen && (
         <section className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -8636,8 +8043,8 @@ function OrdersWorkspace() {
 
                     return Boolean(
                       end &&
-                        start.getTime() <= resourceNow.getTime() &&
-                        end.getTime() >= resourceNow.getTime(),
+                      start.getTime() <= resourceNow.getTime() &&
+                      end.getTime() >= resourceNow.getTime(),
                     );
                   }).length;
 
@@ -8660,73 +8067,78 @@ function OrdersWorkspace() {
                         aria-expanded={isSelected}
                         className="flex flex-1 flex-col p-3 text-left"
                       >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                            resource.isActive === false
-                              ? "bg-slate-100 text-slate-400"
-                              : "bg-slate-900 text-white"
-                          }`}
-                        >
-                          <Icon className="h-5 w-5" />
+                        <div className="flex items-start gap-3">
+                          <div
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                              resource.isActive === false
+                                ? "bg-slate-100 text-slate-400"
+                                : "bg-slate-900 text-white"
+                            }`}
+                          >
+                            <Icon className="h-5 w-5" />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-sm font-bold text-slate-900">
+                                {resource.name}
+                              </span>
+                            </div>
+
+                            <div className="mt-0.5 truncate text-xs capitalize text-slate-500">
+                              {meta.label}
+                              {resource.zone ? ` · ${resource.zone}` : ""}
+                              {Number(resource.capacity) > 0
+                                ? ` · ${resource.capacity} seat${
+                                    Number(resource.capacity) === 1 ? "" : "s"
+                                  }`
+                                : ""}
+                              {Number(resource.stockQty) > 1
+                                ? ` · ${resource.stockQty} units`
+                                : ""}
+                            </div>
+                          </div>
+
+                          {Number(resource.price || 0) > 0 && (
+                              <div className="mt-1 text-xs text-slate-500">
+                                ₹{Number(resource.price).toLocaleString("en-IN")} / night
+                              </div>
+                            )}
+                            <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                         </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate text-sm font-bold text-slate-900">
-                              {resource.name}
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${live.badge}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 shrink-0 rounded-full ${live.dot}`}
+                              />
+                              {live.label}
+                            </span>
+
+                            <span className="truncate text-[10px] font-medium text-slate-500">
+                              {live.detail}
                             </span>
                           </div>
 
-                          <div className="mt-0.5 truncate text-xs capitalize text-slate-500">
-                            {meta.label}
-                            {resource.zone ? ` · ${resource.zone}` : ""}
-                            {Number(resource.capacity) > 0
-                              ? ` · ${resource.capacity} seat${
-                                  Number(resource.capacity) === 1 ? "" : "s"
-                                }`
-                              : ""}
-                            {Number(resource.stockQty) > 1
-                              ? ` · ${resource.stockQty} units`
-                              : ""}
-                          </div>
+                          ₹{Number((selectedResource?.discountPrice ?? selectedResource?.price) || 0).toLocaleString("en-IN")} / night
                         </div>
 
-                        {isSelected ? (
-                          <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-slate-500" />
-                        ) : (
-                          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
-                        )}
-                      </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarDays className="h-3 w-3" />
+                            {todayCount} today
+                          </span>
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                        <span
-                          className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${live.badge}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${live.dot}`}
-                          />
-                          {live.label}
-                        </span>
+                          <span className="text-slate-300">·</span>
 
-                        <span className="truncate text-[10px] font-medium text-slate-500">
-                          {live.detail}
-                        </span>
-                      </div>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarDays className="h-3 w-3" />
-                          {todayCount} today
-                        </span>
-
-                        <span className="text-slate-300">·</span>
-
-                        <span>
-                          {resource.bookingsTotal || 0} booking
-                          {Number(resource.bookingsTotal) === 1 ? "" : "s"}
-                        </span>
-                      </div>
+                          <span>
+                            {resource.bookingsTotal || 0} booking
+                            {Number(resource.bookingsTotal) === 1 ? "" : "s"}
+                          </span>
+                        </div>
                       </button>
 
                       <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
@@ -8736,7 +8148,9 @@ function OrdersWorkspace() {
                             size="sm"
                             variant="outline"
                             disabled={resource.isActive === false}
-                            onClick={() => openCreateBookingForResource(resource)}
+                            onClick={() =>
+                              openCreateBookingForResource(resource)
+                            }
                             className="h-7 px-2 text-[11px]"
                           >
                             <Plus className="mr-1 h-3 w-3" />
@@ -8771,92 +8185,93 @@ function OrdersWorkspace() {
 
       {/* LIST */}
       {typeFilter !== "resource" &&
-        (isBookingsLocked ? (
-        <BookingsUpgradeCard access={access} />
-      ) : stageOrders.length === 0 ? (
-        <Card className="p-8 text-center border-slate-200 shadow-sm">
-          <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-slate-50 text-slate-300 mb-3">
-            <ShoppingBag className="h-6 w-6" />
-          </div>
-          <p className="text-sm font-semibold text-slate-900">
-            No records in this stage
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {activeStageDef && (stageCounts[activeStageDef.key] || 0) > 0
-              ? `${stageCounts[activeStageDef.key]} in ${activeStageDef.label}, but none match the selected date/payment filters.`
-              : "Nothing matches the current filters."}
-          </p>
-        </Card>
-      ) : (
-        <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Current Stage:
-              </span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded">
-                {activeStageDef && (
-                  <span
-                    className={`px-2 py-0.5 rounded border ${
-                      (STAGE_THEMES[activeStageDef.key] ||
-                        DEFAULT_STAGE_THEME).badgeActive
-                    }`}
-                  >
-                    {activeStageDef.label} (
-                    {stageCounts[activeStageDef.key] || 0})
-                  </span>
-                )}
-              </span>
+        (stageOrders.length === 0 ? (
+          <Card className="p-8 text-center border-slate-200 shadow-sm">
+            <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-slate-50 text-slate-300 mb-3">
+              <ShoppingBag className="h-6 w-6" />
             </div>
-            <div className="text-xs text-slate-500">
-              Showing <span className="font-semibold text-slate-700">
-                {stageOrders.length}
-              </span>{" "}
-              of{" "}
-              <span className="font-semibold text-slate-700">{total}</span>{" "}
-              matching items
-              {activeStageDef &&
-                total !== (stageCounts[activeStageDef.key] || 0) && (
-                  <span className="text-slate-400">
-                    {" "}
-                    · {stageCounts[activeStageDef.key] || 0} total in this stage
-                  </span>
-                )}
+            <p className="text-sm font-semibold text-slate-900">
+              No records in this stage
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {activeStageDef && (stageCounts[activeStageDef.key] || 0) > 0
+                ? `${stageCounts[activeStageDef.key]} in ${activeStageDef.label}, but none match the selected date/payment filters.`
+                : "Nothing matches the current filters."}
+            </p>
+          </Card>
+        ) : (
+          <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Current Stage:
+                </span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded">
+                  {activeStageDef && (
+                    <span
+                      className={`px-2 py-0.5 rounded border ${
+                        (
+                          STAGE_THEMES[activeStageDef.key] ||
+                          DEFAULT_STAGE_THEME
+                        ).badgeActive
+                      }`}
+                    >
+                      {activeStageDef.label} (
+                      {stageCounts[activeStageDef.key] || 0})
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500">
+                Showing{" "}
+                <span className="font-semibold text-slate-700">
+                  {stageOrders.length}
+                </span>{" "}
+                of <span className="font-semibold text-slate-700">{total}</span>{" "}
+                matching items
+                {activeStageDef &&
+                  total !== (stageCounts[activeStageDef.key] || 0) && (
+                    <span className="text-slate-400">
+                      {" "}
+                      · {stageCounts[activeStageDef.key] || 0} total in this
+                      stage
+                    </span>
+                  )}
+              </div>
             </div>
-          </div>
-          {/* Desktop Table View */}
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="py-3 px-5 text-left w-72" scope="col">
-                    Order / Customer Details
-                  </th>
-                  <th className="py-3 px-4 text-left w-56" scope="col">
-                    Lifecycle Progression
-                  </th>
-                  <th className="py-3 px-4 text-left" scope="col">
-                    Schedule &amp; Duration
-                  </th>
-                  <th className="py-3 px-3 text-center" scope="col">
-                    Items
-                  </th>
-                  <th className="py-3 px-3 text-center" scope="col">
-                    Payment
-                  </th>
-                  <th className="py-3 px-4 text-left" scope="col">
-                    Status Badge
-                  </th>
-                  <th className="py-3 px-5 text-right" scope="col">
-                    Total Amount
-                  </th>
-                  <th className="py-3 px-3 text-right" scope="col">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {stageOrders.map((o) => {
+            {/* Desktop Table View */}
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200">
+                <thead className="bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="py-3 px-5 text-left w-72" scope="col">
+                      Order / Customer Details
+                    </th>
+                    <th className="py-3 px-4 text-left w-56" scope="col">
+                      Lifecycle Progression
+                    </th>
+                    <th className="py-3 px-4 text-left" scope="col">
+                      Schedule &amp; Duration
+                    </th>
+                    <th className="py-3 px-3 text-center" scope="col">
+                      Items
+                    </th>
+                    <th className="py-3 px-3 text-center" scope="col">
+                      Payment
+                    </th>
+                    <th className="py-3 px-4 text-left" scope="col">
+                      Status Badge
+                    </th>
+                    <th className="py-3 px-5 text-right" scope="col">
+                      Total Amount
+                    </th>
+                    <th className="py-3 px-3 text-right" scope="col">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {stageOrders.map((o) => {
                     const type = getRecordType(o);
                     const customer = o.customer || {};
 
@@ -9019,7 +8434,7 @@ function OrdersWorkspace() {
                           </span>
                         </td>
                         <td className="py-4 px-3 text-center">
-                            {(() => {
+                          {(() => {
                             const ps = getPaymentState(o);
                             if (ps.key === "paid")
                               return (
@@ -9107,40 +8522,42 @@ function OrdersWorkspace() {
                       </tr>
                     );
                   })}
-              </tbody>
-            </table>
-          </div>
-          <footer className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-            <div>
-              Showing page{" "}
-              <span className="font-semibold text-slate-800">{page}</span> of{" "}
-              <span className="font-semibold text-slate-800">{totalPages}</span>
+                </tbody>
+              </table>
             </div>
-            <div className="flex items-center space-x-1.5">
-              <button
-                onClick={() => setPage(page - 1)}
-                disabled={page <= 1 || loading}
-                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-400 bg-white disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <button className="px-3 py-1.5 border border-blue-600 rounded-md font-bold text-white bg-blue-600">
-                {page}
-              </button>
-              <button
-                onClick={() => setPage(page + 1)}
-                disabled={page >= totalPages || loading}
-                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-700 bg-white hover:bg-slate-50"
-              >
-                Next
-              </button>
-            </div>
-          </footer>
-        </main>
+            <footer className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+              <div>
+                Showing page{" "}
+                <span className="font-semibold text-slate-800">{page}</span> of{" "}
+                <span className="font-semibold text-slate-800">
+                  {totalPages}
+                </span>
+              </div>
+              <div className="flex items-center space-x-1.5">
+                <button
+                  onClick={() => setPage(page - 1)}
+                  disabled={page <= 1 || loading}
+                  className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-400 bg-white disabled:cursor-not-allowed"
+                >
+                  Previous
+                </button>
+                <button className="px-3 py-1.5 border border-blue-600 rounded-md font-bold text-white bg-blue-600">
+                  {page}
+                </button>
+                <button
+                  onClick={() => setPage(page + 1)}
+                  disabled={page >= totalPages || loading}
+                  className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-700 bg-white hover:bg-slate-50"
+                >
+                  Next
+                </button>
+              </div>
+            </footer>
+          </main>
         ))}
 
       {/* PAGINATION */}
-      {typeFilter !== "resource" && !isCalendarView && totalPages > 1 && (
+      {typeFilter !== "resource" && totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
           <div className="flex items-center gap-2 text-sm text-slate-600">
             <span>
@@ -9265,11 +8682,88 @@ function OrdersWorkspace() {
               });
             };
 
+            /*
+             * Per-resource calendar data - the same month grid the old
+             * site-wide "Calendar View" tab rendered, but built from this
+             * resource's booking history only. Plain objects (no memo) keep
+             * the derivation local to the panel render.
+             */
+            const resourceCalendarBookings = {};
+
+            for (const item of withMoment) {
+              const dayKey = item.start ? getDateKey(item.start) : null;
+
+              if (!dayKey) continue;
+
+              if (!resourceCalendarBookings[dayKey]) {
+                resourceCalendarBookings[dayKey] = [];
+              }
+
+              resourceCalendarBookings[dayKey].push(item.booking);
+            }
+
+            const resourceGridDays = [];
+            const resourceMonthOffset = getFirstDayOfMonth(
+              resourceCalendarMonth,
+            );
+            const resourceMonthLength = getDaysInMonth(resourceCalendarMonth);
+
+            for (let i = 0; i < resourceMonthOffset; i++) {
+              resourceGridDays.push(null);
+            }
+
+            for (let day = 1; day <= resourceMonthLength; day++) {
+              resourceGridDays.push(
+                new Date(
+                  resourceCalendarMonth.getFullYear(),
+                  resourceCalendarMonth.getMonth(),
+                  day,
+                ),
+              );
+            }
+
+            const goResourceMonth = (delta) =>
+              setResourceCalendarMonth(
+                (current) =>
+                  new Date(
+                    current.getFullYear(),
+                    current.getMonth() + delta,
+                    1,
+                  ),
+              );
+
+            const goResourceToday = () => {
+              const today = new Date();
+
+              setResourceCalendarMonth(
+                new Date(today.getFullYear(), today.getMonth(), 1),
+              );
+              setResourceCalendarDate(getDateKey(today));
+            };
+
+            const resourceDayBookings =
+              resourceCalendarBookings[resourceCalendarDate] || [];
+
+            const resourceSelectedDate = resourceCalendarDate
+              ? new Date(`${resourceCalendarDate}T12:00:00`)
+              : new Date();
+
             return (
               <>
                 <div className="border-b border-slate-200 bg-slate-50/70 px-5 pb-3 pt-5">
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center gap-2.5">
+                      {/* BACK - back to the all-resources list screen */}
+                      <button
+                        type="button"
+                        onClick={closeResourceBookings}
+                        title="Back to all resources"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        All resources
+                      </button>
+
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
                         <ResourceIcon className="h-4 w-4" />
                       </span>
@@ -9339,351 +8833,785 @@ function OrdersWorkspace() {
                     </div>
                   </div>
 
+                  {/* DETAIL TABS - bookings list vs. calendar grid,
+                      the two views the resource owns */}
                   <div className="mt-3 flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-                    {views.map((view) => (
-                      <button
-                        key={view.value}
-                        type="button"
-                        onClick={() => setResourceBookingView(view.value)}
-                        className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                          resourceBookingView === view.value
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-500 hover:text-slate-800"
-                        }`}
-                      >
-                        {view.label}
-                        <span className="ml-1 text-[10px] font-normal text-slate-400">
-                          {view.count}
-                        </span>
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setResourceDetailTab("bookings")}
+                      className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                        resourceDetailTab === "bookings"
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      Bookings
+                      <span className="ml-1 text-[10px] font-normal text-slate-400">
+                        {resourceBookings.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setResourceDetailTab("calendar")}
+                      className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                        resourceDetailTab === "calendar"
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      Calendar View
+                      <span className="ml-1 text-[10px] font-normal text-slate-400">
+                        {resourceBookings.length}
+                      </span>
+                    </button>
                   </div>
+
+                  {resourceDetailTab === "bookings" && (
+                    <div className="mt-2 flex items-center gap-1 rounded-lg bg-slate-100/70 p-1">
+                      {views.map((view) => (
+                        <button
+                          key={view.value}
+                          type="button"
+                          onClick={() => setResourceBookingView(view.value)}
+                          className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                            resourceBookingView === view.value
+                              ? "bg-white text-slate-900 shadow-sm"
+                              : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          {view.label}
+                          <span className="ml-1 text-[10px] font-normal text-slate-400">
+                            {view.count}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-5">
-                  {resourceBookingsLoading ? (
-                    <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Loading bookings…
-                    </div>
-                  ) : resourceBookings.length === 0 ? (
-                    <div className="py-10 text-center">
-                      <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
-                      <p className="mt-2 text-sm font-semibold">
-                        No bookings yet
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        This resource has not been booked yet.
-                      </p>
-                    </div>
-                  ) : visible.length === 0 ? (
-                    <div className="py-10 text-center text-sm text-slate-500">
-                      No {resourceBookingView} bookings for this resource.
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {groups.map((group) => (
-                        <div key={group.key} className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                              {dateHeading(group.date)}
-                            </h3>
-                            <div className="h-px flex-1 bg-slate-200" />
-                            <span className="text-[10px] text-slate-400">
-                              {group.bookings.length}
+                  {resourceDetailTab === "bookings" ? (
+                    <>
+                      {resourceBookingsLoading ? (
+                        <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Loading bookings…
+                        </div>
+                      ) : resourceBookings.length === 0 ? (
+                        <div className="py-10 text-center">
+                          <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
+                          <p className="mt-2 text-sm font-semibold">
+                            No bookings yet
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            This resource has not been booked yet.
+                          </p>
+                        </div>
+                      ) : visible.length === 0 ? (
+                        <div className="py-10 text-center text-sm text-slate-500">
+                          No {resourceBookingView} bookings for this resource.
+                        </div>
+                      ) : (
+                        <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                          <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                              Bookings for{" "}
+                              {selectedResource?.name || "Resource"}
+                            </span>
+                            <span className="text-xs text-slate-500 flex items-center gap-1">
+                              <Briefcase className="h-3.5 w-3.5" />
+                              {visible.length}{" "}
+                              {isSalon ? "appointments" : "bookings"}
                             </span>
                           </div>
+                          <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-slate-200">
+                              <thead className="bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <tr>
+                                  <th
+                                    className="py-3 px-5 text-left w-72"
+                                    scope="col"
+                                  >
+                                    Booking / Customer Details
+                                  </th>
+                                  <th
+                                    className="py-3 px-4 text-left w-56"
+                                    scope="col"
+                                  >
+                                    Lifecycle Progression
+                                  </th>
+                                  <th
+                                    className="py-3 px-4 text-left"
+                                    scope="col"
+                                  >
+                                    Schedule &amp; Duration
+                                  </th>
+                                  <th
+                                    className="py-3 px-3 text-center"
+                                    scope="col"
+                                  >
+                                    Items
+                                  </th>
+                                  <th
+                                    className="py-3 px-3 text-center"
+                                    scope="col"
+                                  >
+                                    Payment
+                                  </th>
+                                  <th
+                                    className="py-3 px-4 text-left"
+                                    scope="col"
+                                  >
+                                    Status Badge
+                                  </th>
+                                  <th
+                                    className="py-3 px-5 text-right"
+                                    scope="col"
+                                  >
+                                    Total Amount
+                                  </th>
+                                  <th
+                                    className="py-3 px-3 text-right"
+                                    scope="col"
+                                  >
+                                    Actions
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 text-sm">
+                                {visible.map(
+                                  ({ booking, start, end }, index) => {
+                                    const o = booking;
+                                    const customer = o.customer || {};
 
-                          {group.bookings.map((booking, index) => {
-                            const customer = booking.customer || {};
-                            const scheduled = parseBookingMoment(
-                              booking.scheduledAt || booking.createdAt,
+                                    // Same columns/placeholders as the main
+                                    // Orders / Bookings roster, populated from
+                                    // this resource's booking rows.
+                                    const recordId =
+                                      o.bookingId || o.orderId || o.id || "";
+                                    const itemCount = Array.isArray(o.items)
+                                      ? o.items.reduce(
+                                          (sum, item) =>
+                                            sum + Number(item?.qty || 1),
+                                          0,
+                                        )
+                                      : 0;
+                                    const staffName =
+                                      o.assignedStaffId &&
+                                      staffNameById(o.assignedStaffId)
+                                        ? staffNameById(o.assignedStaffId)
+                                        : null;
+                                    const hasOverlap =
+                                      Boolean(o.scheduledAt) &&
+                                      getOverlapCount(
+                                        o,
+                                        resourceBookings.filter((record) =>
+                                          sameDay(
+                                            record.scheduledAt,
+                                            o.scheduledAt,
+                                          ),
+                                        ),
+                                      ) > 0;
+
+                                    const rowTime =
+                                      o.scheduledAt || o.createdAt;
+                                    const rowStageKey = stageKeyForStatus(
+                                      stages,
+                                      o.bookingStatus ||
+                                        o.orderStatus ||
+                                        o.status,
+                                    );
+                                    const rowTheme =
+                                      STAGE_THEMES[rowStageKey] ||
+                                      DEFAULT_STAGE_THEME;
+                                    const rowStageIndex =
+                                      workflowStages.findIndex(
+                                        (step) => step.key === rowStageKey,
+                                      );
+                                    const rowIsCompleted =
+                                      rowStageKey === "completed";
+                                    const rowIsCancelled =
+                                      rowStageKey === "cancelled";
+                                    const rowIsOrphan =
+                                      rowStageKey === "orphan";
+                                    const actionHint = getStageActionHint(
+                                      o.bookingStatus ||
+                                        o.orderStatus ||
+                                        o.status,
+                                    );
+                                    const statusValue =
+                                      o.bookingStatus ||
+                                      o.orderStatus ||
+                                      o.status ||
+                                      "";
+                                    const statusLabel =
+                                      getStatusLabel(
+                                        resolvedStatusConfig,
+                                        "bookings",
+                                        statusValue,
+                                      ) || getOrderStatusLabel(statusValue);
+                                    const rowTotal = Number(
+                                      o.total ||
+                                        o.orderTotal ||
+                                        o.bookingPrice ||
+                                        0,
+                                    );
+
+                                    return (
+                                      <tr
+                                        key={recordId || index}
+                                        onClick={() =>
+                                          o.orderId || o.id
+                                            ? openResourceBookingOrder({
+                                                orderId: o.orderId || o.id,
+                                              })
+                                            : undefined
+                                        }
+                                        className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                                      >
+                                        <td className="py-4 px-5">
+                                          <div className="flex items-center space-x-3">
+                                            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                              <CalendarDays className="w-5 h-5" />
+                                            </div>
+                                            <div>
+                                              <div className="flex items-center gap-1.5">
+                                                <span className="font-bold text-slate-900">
+                                                  {customer.name ||
+                                                    "Unknown customer"}
+                                                </span>
+                                                <span
+                                                  className={`px-1.5 py-0.2 rounded text-[10px] font-medium border bg-purple-50 text-purple-700 border-purple-200`}
+                                                >
+                                                  {isSalon
+                                                    ? "Appointment"
+                                                    : "Booking"}
+                                                </span>
+                                              </div>
+                                              <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                                                <span className="font-mono text-slate-600 font-semibold">
+                                                  #
+                                                  {String(recordId)
+                                                    .slice(0, 8)
+                                                    .toUpperCase()}
+                                                </span>
+                                                <span>•</span>
+                                                <span>
+                                                  {customer.phone || "No phone"}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </td>
+
+                                        <td className="py-4 px-4">
+                                          <div className="w-48">
+                                            {workflowStages.length > 0 ? (
+                                              <div
+                                                className="grid gap-1 mb-1"
+                                                style={{
+                                                  gridTemplateColumns: `repeat(${workflowStages.length}, minmax(0, 1fr))`,
+                                                }}
+                                              >
+                                                {workflowStages.map(
+                                                  (step, stepIndex) => {
+                                                    const stepTheme =
+                                                      STAGE_THEMES[step.key] ||
+                                                      DEFAULT_STAGE_THEME;
+                                                    const filled =
+                                                      rowIsCompleted ||
+                                                      (!rowIsCancelled &&
+                                                        !rowIsOrphan &&
+                                                        rowStageIndex >= 0 &&
+                                                        stepIndex <=
+                                                          rowStageIndex);
+
+                                                    return (
+                                                      <div
+                                                        key={step.key}
+                                                        className={`h-1.5 rounded-full ${
+                                                          filled
+                                                            ? stepTheme.dot
+                                                            : rowIsCancelled
+                                                              ? "bg-rose-100"
+                                                              : "bg-slate-200"
+                                                        }`}
+                                                        title={step.label}
+                                                      />
+                                                    );
+                                                  },
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <div
+                                                className={`h-1.5 rounded-full mb-1 ${
+                                                  rowIsCompleted
+                                                    ? "bg-emerald-500"
+                                                    : rowIsCancelled
+                                                      ? "bg-rose-200"
+                                                      : "bg-slate-300"
+                                                }`}
+                                              />
+                                            )}
+                                            <span
+                                              className={`text-[11px] font-medium flex items-center gap-1 ${rowTheme.text}`}
+                                            >
+                                              <span
+                                                className={`w-1.5 h-1.5 rounded-full ${rowTheme.dot}`}
+                                              ></span>
+                                              {actionHint}
+                                            </span>
+                                          </div>
+                                        </td>
+
+                                        <td className="py-4 px-4">
+                                          <div className="text-slate-900 font-semibold text-xs md:text-sm">
+                                            {rowTime
+                                              ? formatRowTime(rowTime)
+                                              : "-"}
+                                          </div>
+                                          <div className="text-xs text-slate-500">
+                                            {rowTime
+                                              ? formatRowDate(rowTime)
+                                              : "No date"}
+                                            {o.scheduledAt
+                                              ? ` · ${getDurationMinutes(o)}m`
+                                              : ""}
+                                            {o.checkOut
+                                              ? ` → ${formatCalendarDate(o.checkOut)}`
+                                              : ""}
+                                            {Number(o.nights) > 0
+                                              ? ` · ${o.nights} night${
+                                                  Number(o.nights) === 1
+                                                    ? ""
+                                                    : "s"
+                                                }`
+                                              : ""}
+                                          </div>
+                                        </td>
+                                        <td className="py-4 px-3 text-center">
+                                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">
+                                            {itemCount > 0 ? itemCount : 0}
+                                          </span>
+                                        </td>
+                                        <td className="py-4 px-3 text-center">
+                                          {(() => {
+                                            const ps = getPaymentState(o);
+                                            if (ps.key === "paid")
+                                              return (
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                  Paid
+                                                </span>
+                                              );
+                                            if (ps.key === "refunded")
+                                              return (
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
+                                                  {ps.label}
+                                                </span>
+                                              );
+                                            if (ps.key === "nothing")
+                                              return (
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                                                  Nothing to pay
+                                                </span>
+                                              );
+                                            if (ps.key === "partial")
+                                              return (
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                  Partial
+                                                </span>
+                                              );
+                                            if (ps.key === "cod")
+                                              return (
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">
+                                                  COD
+                                                </span>
+                                              );
+                                            if (
+                                              ps.key === "wallet" ||
+                                              ps.key === "membership"
+                                            )
+                                              return (
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                                  {ps.label}
+                                                </span>
+                                              );
+                                            return (
+                                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                                Unpaid
+                                              </span>
+                                            );
+                                          })()}
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <div className="inline-flex flex-col items-start">
+                                            <span
+                                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rowTheme.badge}`}
+                                            >
+                                              {statusLabel}
+                                            </span>
+                                            <span className="text-[11px] text-slate-400 mt-0.5 ml-1">
+                                              {isSalon
+                                                ? "Appointments"
+                                                : "Bookings"}
+                                            </span>
+                                          </div>
+                                        </td>
+                                        <td className="py-4 px-5 text-right">
+                                          <span className="text-base font-bold text-slate-900">
+                                            {inr(rowTotal)}
+                                          </span>
+                                        </td>
+                                        <td className="py-4 px-3 text-right">
+                                          <button
+                                            type="button"
+                                            tabIndex={-1}
+                                            className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition"
+                                          >
+                                            <ChevronRight className="w-5 h-5" />
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    );
+                                  },
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </main>
+                      )}
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      {/* COMPACT MONTH NAV */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={goResourceToday}
+                          className="h-7 px-2.5 text-xs"
+                        >
+                          Today
+                        </Button>
+
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            aria-label="Previous month"
+                            onClick={() => goResourceMonth(-1)}
+                            className="h-7 w-7"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                          </Button>
+
+                          <div className="min-w-[104px] text-center text-sm font-semibold">
+                            {formatMonthYear(resourceCalendarMonth)}
+                          </div>
+
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            aria-label="Next month"
+                            onClick={() => goResourceMonth(1)}
+                            className="h-7 w-7"
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* MONTH GRID */}
+                      <Card className="overflow-hidden">
+                        <div className="grid grid-cols-7 border-b bg-muted/30">
+                          {[
+                            "Mon",
+                            "Tue",
+                            "Wed",
+                            "Thu",
+                            "Fri",
+                            "Sat",
+                            "Sun",
+                          ].map((day) => (
+                            <div
+                              key={day}
+                              className="border-r px-1 py-1 text-center text-[9px] font-semibold uppercase tracking-wide text-muted-foreground last:border-r-0 sm:text-[10px]"
+                            >
+                              {day}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-7">
+                          {resourceGridDays.map((date, index) => {
+                            if (!date) {
+                              return (
+                                <div
+                                  key={`empty-${index}`}
+                                  className="min-h-[44px] border-b border-r bg-muted/5 sm:min-h-[62px]"
+                                />
+                              );
+                            }
+
+                            const dayKey = getDateKey(date);
+                            const dayList =
+                              resourceCalendarBookings[dayKey] || [];
+                            const dayHasOverlap = dayList.some(
+                              (record) => getOverlapCount(record, dayList) > 0,
                             );
-                            const end = getBookingEndMoment(booking);
-                            const bookingStatus =
-                              booking.bookingStatus ||
-                              booking.orderStatus ||
-                              "pending";
-                            const statusLabel =
-                              getStatusLabel(
-                                resolvedStatusConfig,
-                                "bookings",
-                                bookingStatus,
-                              ) || getOrderStatusLabel(bookingStatus);
-                            const orderCount = Number(booking.orderCount || 0);
-                            const orderTotal = Number(booking.orderTotal || 0);
-                            const bookingPrice =
-                              Number(booking.bookingPrice || 0) ||
-                              (orderCount === 0
-                                ? Number(selectedResource?.price || 0)
-                                : 0);
-                            const orders =
-                              Array.isArray(booking.orders) &&
-                              booking.orders.length > 0
-                                ? booking.orders
-                                : booking.orderId
-                                  ? [
-                                      {
-                                        id: booking.orderId,
-                                        no: null,
-                                        status: booking.orderStatus,
-                                        paymentStatus: booking.paymentStatus,
-                                        total: booking.orderTotal,
-                                      },
-                                    ]
-                                  : [];
-                            const bookingResources = Array.isArray(
-                              booking.resources,
-                            )
-                              ? booking.resources
-                              : [];
-                            const assignedName = booking.assignedStaffId
-                              ? staffNameById(booking.assignedStaffId)
-                              : null;
-                            const item = booking.items?.[0];
-                            const isStay = Boolean(booking.checkOut);
-                            const reference =
-                              booking.bookingId || booking.orderId;
-                            const timeRange = isStay
-                              ? `${formatCalendarDate(
-                                  booking.scheduledAt,
-                                )} → ${formatCalendarDate(booking.checkOut)}`
-                              : scheduled
-                                ? `${formatTime(scheduled)}${
-                                    end ? ` – ${formatTime(end)}` : ""
-                                  }`
-                                : "No schedule";
+                            const dayIsSelected =
+                              resourceCalendarDate === dayKey;
+                            const dayIsToday = sameDay(date, new Date());
 
                             return (
-                              <div
-                                key={
-                                  booking.bookingId ||
-                                  booking.orderId ||
-                                  `${group.key}-${index}`
-                                }
-                                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                              <button
+                                key={dayKey}
+                                type="button"
+                                onClick={() => setResourceCalendarDate(dayKey)}
+                                className={[
+                                  "min-h-[44px] border-b border-r p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
+                                  "hover:bg-muted/50",
+                                  dayIsSelected
+                                    ? "bg-primary/5 ring-2 ring-inset ring-primary"
+                                    : "",
+                                ].join(" ")}
                               >
-                                <div className="flex items-start gap-3 p-3">
-                                  <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-lg bg-slate-50 px-2 py-2 text-center">
-                                    <div className="text-sm font-bold text-slate-900">
-                                      {scheduled ? formatTime(scheduled) : "--"}
-                                    </div>
-                                    {isStay ? (
-                                      <div className="text-[9px] font-medium uppercase tracking-wide text-slate-500">
-                                        Stay
-                                      </div>
-                                    ) : end ? (
-                                      <div className="text-[10px] text-slate-500">
-                                        {formatTime(end)}
-                                      </div>
-                                    ) : null}
-                                  </div>
+                                <div className="flex items-center justify-between gap-0.5">
+                                  <span
+                                    className={[
+                                      "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold",
+                                      dayIsToday
+                                        ? "bg-primary text-primary-foreground"
+                                        : "",
+                                    ].join(" ")}
+                                  >
+                                    {date.getDate()}
+                                  </span>
 
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-start justify-between gap-2">
-                                      <div className="min-w-0">
-                                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                          <span className="truncate text-sm font-bold text-slate-900">
-                                            {customer.name || "Unknown customer"}
-                                          </span>
-                                          <Badge
-                                            variant="outline"
-                                            className="shrink-0 px-1.5 py-0 text-[10px]"
-                                          >
-                                            {statusLabel}
-                                          </Badge>
-                                        </div>
+                                  {dayHasOverlap && (
+                                    <AlertTriangle className="h-2.5 w-2.5 shrink-0 text-orange-500" />
+                                  )}
+                                </div>
 
-                                        <div className="mt-0.5 truncate text-xs text-slate-500">
-                                          {item?.name ||
-                                            (isStay
-                                              ? "Room stay"
-                                              : "Reservation")}
-                                          {item?.variantLabel
-                                            ? ` · ${item.variantLabel}`
+                                {dayList.length > 0 && (
+                                  <div className="mt-0.5 space-y-0.5">
+                                    {dayList.slice(0, 2).map((record, row) => {
+                                      const overlap =
+                                        getOverlapCount(record, dayList) > 0;
+
+                                      return (
+                                        <div
+                                          key={
+                                            record.bookingId ||
+                                            record.orderId ||
+                                            row
+                                          }
+                                          className={[
+                                            "truncate rounded px-1 py-0.5 text-[9px] font-medium leading-tight",
+                                            overlap
+                                              ? "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300"
+                                              : "bg-primary/10 text-primary",
+                                          ].join(" ")}
+                                        >
+                                          {formatTime(record.scheduledAt)}
+                                          {record.customer?.name
+                                            ? ` · ${record.customer.name}`
                                             : ""}
                                         </div>
+                                      );
+                                    })}
 
-                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
-                                          <span>
-                                            {customer.phone || "No phone"}
-                                          </span>
-                                          <span className="text-slate-300">
-                                            ·
-                                          </span>
-                                          <span className="capitalize">
-                                            {booking.bookingType || "booking"}
-                                          </span>
-                                          <span className="text-slate-300">
-                                            ·
-                                          </span>
-                                          <span className="inline-flex items-center gap-1">
-                                            <UserCheck className="h-3 w-3" />
-                                            {assignedName || "Unassigned"}
-                                          </span>
-                                        </div>
+                                    {dayList.length > 2 && (
+                                      <div className="px-1 text-[9px] text-muted-foreground">
+                                        +{dayList.length - 2} more
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </Card>
+
+                      {/* SELECTED DAY DETAIL - additional details for the
+                          bookings that fall on the clicked day */}
+                      <Card className="overflow-hidden">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold">
+                                {formatCalendarDate(resourceSelectedDate)}
+                              </div>
+
+                              <div className="text-[10px] text-muted-foreground">
+                                {formatDayName(resourceSelectedDate)}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className="px-1.5 py-0 text-[10px]"
+                            >
+                              {resourceDayBookings.length} booking
+                              {resourceDayBookings.length === 1 ? "" : "s"}
+                            </Badge>
+
+                            {(() => {
+                              const overlapCount = resourceDayBookings.filter(
+                                (record) =>
+                                  getOverlapCount(record, resourceDayBookings) >
+                                  0,
+                              ).length;
+
+                              if (overlapCount === 0) return null;
+
+                              return (
+                                <Badge className="bg-orange-100 px-1.5 py-0 text-[10px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
+                                  <AlertTriangle className="mr-1 h-3 w-3" />
+                                  {overlapCount} overlap
+                                </Badge>
+                              );
+                            })()}
+                          </div>
+                        </div>
+
+                        {resourceDayBookings.length === 0 ? (
+                          <div className="px-4 py-6 text-center">
+                            <CalendarDays className="mx-auto mb-1.5 h-6 w-6 text-muted-foreground/40" />
+
+                            <p className="text-xs font-medium">No bookings</p>
+
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              Nothing scheduled for this day.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="divide-y">
+                            {resourceDayBookings.map((record, rowIndex) => {
+                              const customer = record.customer || {};
+                              const end = getScheduledEnd(record);
+                              const hasOverlap =
+                                getOverlapCount(record, resourceDayBookings) >
+                                0;
+                              const recordStatus =
+                                record.bookingStatus ||
+                                record.orderStatus ||
+                                "";
+
+                              return (
+                                <button
+                                  key={
+                                    record.bookingId ||
+                                    record.orderId ||
+                                    `${resourceCalendarDate}-${rowIndex}`
+                                  }
+                                  type="button"
+                                  onClick={() =>
+                                    record.orderId
+                                      ? openResourceBookingOrder(record)
+                                      : undefined
+                                  }
+                                  className="group w-full px-3 py-1.5 text-left transition hover:bg-muted/40"
+                                >
+                                  <div
+                                    className={[
+                                      "grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[76px_minmax(0,1fr)_auto]",
+                                      hasOverlap
+                                        ? "border-l-2 border-l-orange-500 bg-orange-50/30 dark:bg-orange-950/10"
+                                        : "border-l-2 border-l-transparent",
+                                    ].join(" ")}
+                                  >
+                                    <div>
+                                      <div className="text-xs font-bold tabular-nums">
+                                        {formatTime(record.scheduledAt)}
                                       </div>
 
-                                      <div className="flex flex-col items-end gap-1">
-                                        <div className="text-right">
-                                          <div className="text-base font-bold tabular-nums text-slate-900">
-                                            {bookingPrice > 0
-                                              ? inr(bookingPrice)
-                                              : "No charge"}
-                                          </div>
-                                          <div className="text-[9px] uppercase tracking-wide text-slate-400">
-                                            Booking price
-                                          </div>
-                                        </div>
+                                      <div className="text-[10px] text-muted-foreground">
+                                        {record.checkOut
+                                          ? `→ ${formatCalendarDate(record.checkOut)}`
+                                          : end
+                                            ? `to ${formatTime(end)}`
+                                            : "—"}
+                                      </div>
+                                    </div>
 
-                                        {booking.orderId && (
-                                          <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() =>
-                                              openResourceBookingOrder(booking)
-                                            }
-                                            className="h-7 px-2 text-[11px]"
-                                          >
-                                            <Pencil className="mr-1 h-3 w-3" />
-                                            {canEditOrders
-                                              ? "Edit booking"
-                                              : "View booking"}
-                                          </Button>
+                                    <div className="min-w-0">
+                                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                        <span className="truncate text-xs font-semibold">
+                                          {customer.name || "Unknown customer"}
+                                        </span>
+
+                                        <OrderStatusBadge
+                                          status={recordStatus}
+                                          mode={record.mode}
+                                          config={statusConfig}
+                                          className="px-1.5 py-0 text-[10px]"
+                                        />
+
+                                        {hasOverlap && (
+                                          <Badge className="bg-orange-100 px-1.5 py-0 text-[9px] text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-300">
+                                            Overlap
+                                          </Badge>
+                                        )}
+                                      </div>
+
+                                      <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-muted-foreground">
+                                        <span className="truncate">
+                                          {customer.phone || "No phone"}
+                                        </span>
+
+                                        {record.assignedStaffId &&
+                                          staffNameById(
+                                            record.assignedStaffId,
+                                          ) && (
+                                            <span className="inline-flex items-center gap-0.5">
+                                              <UserCheck className="h-2.5 w-2.5" />
+                                              {staffNameById(
+                                                record.assignedStaffId,
+                                              )}
+                                            </span>
+                                          )}
+
+                                        {Number(record.orderCount) > 0 && (
+                                          <span>
+                                            {record.orderCount} linked order
+                                            {record.orderCount === 1 ? "" : "s"}
+                                          </span>
+                                        )}
+
+                                        {Number(record.nights) > 0 ? (
+                                          <span>
+                                            {record.nights} night
+                                            {record.nights === 1 ? "" : "s"}
+                                          </span>
+                                        ) : (
+                                          <span>
+                                            {getDurationMinutes(record)} min
+                                          </span>
                                         )}
                                       </div>
                                     </div>
 
-                                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
-                                        {timeRange}
-                                      </span>
-                                      {Number(booking.guests) > 0 && (
-                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
-                                          {booking.guests} guest
-                                          {Number(booking.guests) === 1
-                                            ? ""
-                                            : "s"}
-                                        </span>
-                                      )}
-                                      {Number(booking.nights) > 0 && (
-                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
-                                          {booking.nights} night
-                                          {Number(booking.nights) === 1
-                                            ? ""
-                                            : "s"}
-                                        </span>
-                                      )}
-                                      {bookingResources.map((linkedResource) => (
-                                        <span
-                                          key={linkedResource.id}
-                                          className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600"
-                                        >
-                                          <Armchair className="h-3 w-3" />
-                                          {linkedResource.name}
-                                          {linkedResource.zone
-                                            ? ` · ${linkedResource.zone}`
-                                            : ""}
-                                        </span>
-                                      ))}
-                                      {reference && (
-                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-slate-500">
-                                          #
-                                          {String(reference)
-                                            .slice(0, 8)
-                                            .toUpperCase()}
-                                        </span>
-                                      )}
+                                    <div className="flex items-center gap-1 text-right">
+                                      <div className="text-sm font-bold tabular-nums">
+                                        {inr(record.total ?? record.orderTotal)}
+                                      </div>
+
+                                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                                     </div>
-
-                                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                                      <div className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-2">
-                                        <div className="text-[9px] font-semibold uppercase tracking-wide text-emerald-700">
-                                          Booking / appointment
-                                        </div>
-                                        <div className="text-sm font-bold text-emerald-900">
-                                          {bookingPrice > 0
-                                            ? inr(bookingPrice)
-                                            : "Reservation only"}
-                                        </div>
-                                        <div className="truncate text-[10px] text-emerald-700">
-                                          {item?.name ||
-                                            (isStay
-                                              ? "Room stay"
-                                              : "Reservation")}
-                                        </div>
-                                      </div>
-
-                                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                                        <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-                                          Linked orders
-                                        </div>
-                                        <div className="text-sm font-bold text-slate-900">
-                                          {orderCount > 0
-                                            ? inr(orderTotal)
-                                            : "None"}
-                                        </div>
-                                        <div className="text-[10px] text-slate-500">
-                                          {orderCount > 0
-                                            ? `${orderCount} order${
-                                                orderCount === 1 ? "" : "s"
-                                              }`
-                                            : "No order raised"}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {orders.length > 0 ? (
-                                      <div className="mt-2 rounded-lg border border-slate-200 bg-white">
-                                        <div className="border-b bg-slate-50/70 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-                                          Orders
-                                        </div>
-                                        <div className="divide-y divide-slate-100">
-                                          {orders.map((order) => (
-                                            <button
-                                              key={order.id}
-                                              type="button"
-                                              onClick={() =>
-                                                openResourceBookingOrder({
-                                                  orderId: order.id,
-                                                })
-                                              }
-                                              className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-[11px] transition hover:bg-slate-50"
-                                            >
-                                              <span className="font-mono text-[10px] text-slate-500">
-                                                #
-                                                {String(
-                                                  order.no || order.id || "",
-                                                )
-                                                  .slice(0, 8)
-                                                  .toUpperCase()}
-                                              </span>
-                                              <span className="truncate capitalize text-slate-500">
-                                                {order.status || "pending"} ·{" "}
-                                                {order.paymentStatus ||
-                                                  "unpaid"}
-                                              </span>
-                                              <span className="ml-auto font-semibold text-slate-900">
-                                                {inr(order.total)}
-                                              </span>
-                                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                                            </button>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="mt-2 rounded-lg border border-dashed border-slate-200 px-2 py-1.5 text-[11px] text-slate-500">
-                                        Reservation only · no linked orders.
-                                      </div>
-                                    )}
                                   </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ))}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </Card>
                     </div>
                   )}
                 </div>
@@ -10021,48 +9949,48 @@ function OrdersWorkspace() {
 
             {canAssignStaff && (
               <div className="rounded-lg border bg-muted/10 p-3">
-                  <div className="mb-2 text-xs font-medium text-muted-foreground">
-                    Assigned staff
-                  </div>
-
-                  {staffList.length > 0 ? (
-                    <>
-                      <select
-                        value={createStaffId}
-                        onChange={(e) => setCreateStaffId(e.target.value)}
-                        className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                      >
-                        <option value="">Unassigned</option>
-
-                        {staffList.map((member) => (
-                          <option key={member.id} value={member.id}>
-                            {member.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <div className="mt-2">
-                        <AvailabilityWarning
-                          availability={createAvailability}
-                          checking={availabilityChecking}
-                          compact
-                        />
-                      </div>
-                    </>
-                  ) : (
-                    /*
-                     * Said rather than left out. The record is assigned to
-                     * the owner on save (see lib/assign-staff.js), so an
-                     * empty panel would read as "nobody gets this booking"
-                     * - and the tenant has no staff to put there anyway.
-                     */
-                    <p className="text-xs text-muted-foreground">
-                      No active staff members on this team yet - the record is
-                      assigned to the business owner.
-                    </p>
-                  )}
+                <div className="mb-2 text-xs font-medium text-muted-foreground">
+                  Assigned staff
                 </div>
-              )}
+
+                {staffList.length > 0 ? (
+                  <>
+                    <select
+                      value={createStaffId}
+                      onChange={(e) => setCreateStaffId(e.target.value)}
+                      className="w-full rounded-md border bg-background px-2 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      <option value="">Unassigned</option>
+
+                      {staffList.map((member) => (
+                        <option key={member.id} value={member.id}>
+                          {member.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="mt-2">
+                      <AvailabilityWarning
+                        availability={createAvailability}
+                        checking={availabilityChecking}
+                        compact
+                      />
+                    </div>
+                  </>
+                ) : (
+                  /*
+                   * Said rather than left out. The record is assigned to
+                   * the owner on save (see lib/assign-staff.js), so an
+                   * empty panel would read as "nobody gets this booking"
+                   * - and the tenant has no staff to put there anyway.
+                   */
+                  <p className="text-xs text-muted-foreground">
+                    No active staff members on this team yet - the record is
+                    assigned to the business owner.
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* ITEMS */}
 
@@ -10255,7 +10183,15 @@ function OrdersWorkspace() {
         onSelect={addCreateItemFromCatalog}
       />
 
-      {/* CUSTOMER DIRECTORY PICKER (shared create/edit) */}
+      {/* RESOURCE PRICE DISPLAY */}
+      {selectedResource && (
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-medium text-slate-500">
+            ₹{Number((selectedResource?.discountPrice ?? selectedResource?.price) || 0).toLocaleString("en-IN")}
+          </span>
+          <span className="text-[10px] text-slate-400">/ night</span>
+        </div>
+      )}
 
       <CustomerPickerDialog
         open={customerPickerOpen && customerPickerFor === "create"}
