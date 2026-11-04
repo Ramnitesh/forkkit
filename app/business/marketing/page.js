@@ -872,10 +872,6 @@ ${storefrontUrl}
               </div>
 
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                  Marketing
-                </h1>
-
                 <p className="text-sm text-slate-500">
                   Create beautiful ads and share them individually or broadcast
                   them to all your customers on WhatsApp.

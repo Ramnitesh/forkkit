@@ -6,11 +6,8 @@ import {
   LayoutDashboard,
   Package,
   ClipboardList,
-  Settings,
-  LogOut,
   Store,
   FolderTree,
-  Menu,
   X,
   ReceiptText,
   Users,
@@ -40,6 +37,7 @@ import { isServiceTemplate } from "@/lib/product-types";
 import { canAccess } from "@/lib/permissions";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
+import AppHeader from "@/components/business/app-header";
 
 export default function BusinessLayout({ children }) {
   const router = useRouter();
@@ -262,27 +260,6 @@ export default function BusinessLayout({ children }) {
       {/* Reports dashboard page views for tenant activity analytics. */}
       <ActivityTracker />
 
-      {/* Mobile top bar */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white border-b flex items-center justify-between px-4 h-14">
-        <button
-          onClick={() => setSidebarOpen(true)}
-          className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-neutral-100"
-          aria-label="Open menu"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-        <div className="flex items-center gap-2 font-bold">
-          <span className="inline-flex h-10 w-32 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-sm">
-            <img
-              src="/indocia.webp"
-              alt="Indocia"
-              className="h-12 w-28 rounded-xl object-cover"
-            />
-          </span>
-        </div>
-        <div className="w-9" />
-      </header>
-
       {/* Backdrop (mobile only) */}
       {sidebarOpen && (
         <div
@@ -454,24 +431,34 @@ export default function BusinessLayout({ children }) {
                 {user?.role === "staff" ? "Attendance" : "Team & Staff"}
               </NavItem>
             )}
-          {/* No "settings" grant in the catalog - owner/manager area. */}
-          {["owner", "manager", "super_admin"].includes(user?.role) && (
-            <NavItem href="/business/settings" icon={Settings}>
-              Settings
-            </NavItem>
-          )}
           {/*
-            * One entry for all billing: the Storefront Pro base plan is
-            * shown as the first card on the Features page, alongside the
-            * paid add-on modules - no separate Subscription menu anymore.
+            * Settings moved into the header's profile dropdown; the sidebar
+            * keeps the working surfaces only. Features left the nav list
+            * too - billing is a destination, not a workflow step, so it
+            * lives in the footer as its own banner right above Help.
             */}
-          {["owner", "manager", "super_admin"].includes(user?.role) && (
-            <NavItem href="/business/features" icon={Sparkles}>
-              Features
-            </NavItem>
-          )}
         </nav>
         <div className="border-t p-4 shrink-0">
+          {["owner", "manager", "super_admin"].includes(user?.role) && (
+            <Link
+              href="/business/features"
+              className={`mb-3 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105 ${
+                pathname === "/business/features"
+                  ? "bg-gradient-to-r from-orange-600 via-rose-600 to-fuchsia-600 ring-2 ring-rose-200"
+                  : "bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500"
+              }`}
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white/20">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block">Features</span>
+                <span className="block text-[10px] font-medium text-white/80">
+                  Plan &amp; add-on modules
+                </span>
+              </span>
+            </Link>
+          )}
           <Link
             href="/business/customer-support"
             className={`mb-3 flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${
@@ -490,13 +477,6 @@ export default function BusinessLayout({ children }) {
               </span>
             </span>
           </Link>
-          <div className="px-1 py-2">
-            <div className="text-xs text-muted-foreground">Signed in as</div>
-            <div className="text-sm font-semibold truncate">{user?.name}</div>
-            <div className="text-xs text-muted-foreground capitalize truncate">
-              {user?.role} · {tenant?.name}
-            </div>
-          </div>
           {tenant?.slug && (
             <Link href={getTenantUrl(tenant.slug)} target="_blank">
               <Button variant="outline" size="sm" className="w-full mb-2">
@@ -505,17 +485,23 @@ export default function BusinessLayout({ children }) {
               </Button>
             </Link>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={logout}
-            className="w-full justify-start"
-          >
-            <LogOut className="h-3.5 w-3.5 mr-2" />
-            Log out
-          </Button>
         </div>
       </aside>
+
+      {/* MAIN HEADER - one merged bar for every page: hamburger (mobile),
+          the page's icon + name on the left, the live notification bell and
+          profile on the right. The old mobile logo bar folded into this.
+          The POS register keeps its own full-screen chrome. */}
+      {pathname !== "/business/pos" && (
+        <div className="z-30 lg:ml-64 lg:sticky lg:top-0">
+          <AppHeader
+            user={user}
+            tenant={tenant}
+            onLogout={logout}
+            onMenuClick={() => setSidebarOpen(true)}
+          />
+        </div>
+      )}
 
       {/* Main content */}
       <main className="lg:ml-64 min-h-screen p-4 sm:p-6 overflow-x-hidden">

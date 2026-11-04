@@ -907,8 +907,6 @@ export default function BusinessCategories() {
           )}
 
           <div>
-            <h1 className="text-3xl font-bold">{labels.pageTitle}</h1>
-
             <p className="text-sm text-muted-foreground">
               {labels.pageDescription}
             </p>

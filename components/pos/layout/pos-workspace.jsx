@@ -1307,6 +1307,32 @@ export default function PosWorkspace() {
     }
   }, [clearCart, loadOrderId, router, searchParams]);
 
+  /*
+   * Arriving via "POS New Order / Appointment": the whole point of that
+   * button is to start a bill, so the Add customer dialog opens on
+   * landing. The param is stripped immediately, so a refresh does not
+   * keep popping the dialog back open. A recalled order (?orderId=)
+   * wins instead - its customer is already known.
+   */
+  const freshEntry = searchParams.get("newOrder") === "1";
+
+  useEffect(() => {
+    if (!freshEntry || loadOrderId) return;
+
+    setCustomerOpen(true);
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("newOrder");
+
+    const query = params.toString();
+
+    router.replace(
+      query ? `/business/orders?${query}` : "/business/orders",
+      { scroll: false },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freshEntry, loadOrderId]);
+
   const handleNewOrder = useCallback(() => {
     if (charging) return;
 

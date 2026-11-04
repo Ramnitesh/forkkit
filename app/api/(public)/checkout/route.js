@@ -25,6 +25,7 @@ import {
   requiresScheduling,
 } from "@/lib/business-capabilities";
 import { isCodEnabled } from "@/lib/payment-settings";
+import { createNotification } from "@/lib/notifications";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -686,6 +687,36 @@ export async function POST(request) {
    * completed (see business/orders/[id] PATCH), then shown in the
    * payment details ("Paid via membership amount").
    */
+
+  /*
+   * The owner's bell: someone just ordered from the storefront. Same
+   * fire-and-forget contract as every notification write.
+   */
+  await createNotification(tenant.id, {
+    type: "order",
+    title: `${customer?.name || "Walk-in"} · New online order · ₹${Number(
+      total,
+    ).toFixed(0)}`,
+    body:
+      mode === "delivery"
+        ? "Delivery"
+        : mode === "dine-in"
+          ? "Dine-in"
+          : mode === "appointment"
+            ? "Appointment"
+            : "Pickup",
+    link: `/business/orders?view=pos&orderId=${orderId}`,
+    meta: {
+      customer: customer?.name || "Walk-in",
+      mode,
+      total,
+      items: (items || []).slice(0, 8).map((item) => ({
+        qty: Number(item.qty) || 1,
+        name: String(item.name || "Item"),
+      })),
+      itemsCount: (items || []).length,
+    },
+  });
 
   const lines = [];
   const isSalon = isServiceTemplate(tenant.template);

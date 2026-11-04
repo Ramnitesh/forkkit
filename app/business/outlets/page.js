@@ -231,7 +231,6 @@ export default function BusinessOutletsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Outlets</h1>
           <p className="text-sm text-muted-foreground">
             {outlets.filter((o) => o.isActive).length} active
             {limit !== null ? ` · your plan allows ${limit}` : " · unlimited"}

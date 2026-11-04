@@ -22,6 +22,7 @@ import {
 } from "@/lib/wallet";
 import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
 import { logOrderEvent } from "@/lib/order-events";
+import { createNotification } from "@/lib/notifications";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
@@ -893,6 +894,29 @@ export async function POST(request) {
       assignedStaffId: validatedStaffId || null,
       total,
       payable,
+    },
+  });
+
+  /*
+   * Grab a coffee, the bell is at it again: a storefront booking landed.
+   */
+  await createNotification(tenant.id, {
+    type: "booking",
+    title: `${normalizedCustomer?.name || "Walk-in"} · New online booking · ₹${Number(
+      payable,
+    ).toFixed(0)}`,
+    body: scheduledAt ? formatDateTime(scheduledAt) : bookingType,
+    link: `/business/orders?view=pos&orderId=${bookingId}`,
+    meta: {
+      customer: normalizedCustomer?.name || "Walk-in",
+      mode: "booking",
+      total: payable,
+      when: scheduledAt ? formatDateTime(scheduledAt) : bookingType,
+      items: (bookingItems || []).slice(0, 8).map((item) => ({
+        qty: Number(item.qty) || 1,
+        name: String(item.name || "Service"),
+      })),
+      itemsCount: (bookingItems || []).length,
     },
   });
 

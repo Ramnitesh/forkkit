@@ -622,13 +622,7 @@ export default function BusinessCustomersPage() {
       {/* Header */}
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
-              <Contact className="h-5 w-5" />
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-950">Customers</h1>
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="text-sm text-slate-500">
             Everyone who orders or books is captured here automatically.
           </p>
         </div>

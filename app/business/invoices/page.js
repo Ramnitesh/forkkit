@@ -142,7 +142,6 @@ export default function BusinessInvoicesPage() {
       {/* HEADER */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Invoices</h1>
           <p className="text-sm text-muted-foreground">
             {data?.summary?.count || 0} issued · {inr(data?.summary?.amount)}{" "}
             total billed

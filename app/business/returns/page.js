@@ -158,12 +158,7 @@ export default function BusinessReturnsPage() {
   return (
     <div className="mx-auto max-w-4xl pb-10">
       <div className="mb-6">
-        <h1 className="flex items-center gap-2 text-3xl font-bold">
-          <RotateCcw className="h-7 w-7" />
-          Returns
-        </h1>
-
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Requests from customers to send an order back. Approve, reject or mark
           them completed.
         </p>

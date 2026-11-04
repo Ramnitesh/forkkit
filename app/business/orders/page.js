@@ -2472,6 +2472,9 @@ function OrdersWorkspace() {
 
   const posParams = new URLSearchParams(searchParams.toString());
   posParams.set("view", "pos");
+  // The button's whole point is starting a bill, so the register is told
+  // to land with the Add customer dialog already open.
+  posParams.set("newOrder", "1");
   const posHref = `/business/orders?${posParams.toString()}`;
 
   /* --------------------------------------------------------
@@ -3381,8 +3384,10 @@ function OrdersWorkspace() {
     }
 
     // Don't refetch while the first page is still in flight - the record
-    // may simply be about to arrive.
-    if (loading || refreshing || orders.length === 0) {
+    // may simply be about to arrive. An EMPTY loaded list is not a reason
+    // to skip: the record is then simply not on this page, which is
+    // exactly when the direct fetch matters.
+    if (loading || refreshing) {
       return;
     }
 
@@ -3492,6 +3497,25 @@ function OrdersWorkspace() {
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+
+  /*
+   * Live auto-refresh: the tab line promises it, so the list delivers it -
+   * a silent reload every 30 seconds. Silent means no full-screen loader,
+   * no churn while the owner is inside a record's drafts (the detail view
+   * reconciles on save), and no fetches while the tab is hidden. The
+   * request-id guard inside loadOrders already drops stale responses, so
+   * a slow poll can never race a filter change.
+   */
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (selectedOrder || loading || refreshing) return;
+
+      loadOrders(false);
+    }, 10000);
+
+    return () => window.clearInterval(timer);
+  }, [loadOrders, selectedOrder, loading, refreshing]);
 
   /*
    * A filter change can leave the user on a page number that no longer
@@ -3623,6 +3647,34 @@ function OrdersWorkspace() {
 
   const orderLabel = isSalon ? "Service Orders" : "Orders";
   const bookingLabel = isSalon ? "Appointments" : "Bookings";
+
+  /*
+   * The record count and its one-line description used to sit in a card
+   * on this page; now the shared header carries them as the subtitle
+   * under "Orders". Publish on every change, clear on the way out so
+   * other pages don't inherit a stale count.
+   */
+  const subtitleText = `Manage live ${isSalon ? "appointments" : "orders"}, client bookings, and fulfillment stages`;
+
+  useEffect(() => {
+    const detail = {
+      count: loading ? "…" : Number(scopeTotal || 0).toLocaleString("en-IN"),
+      text: subtitleText,
+    };
+
+    window.__forkkitSubtitle = detail;
+
+    window.dispatchEvent(new CustomEvent("forkkit:subtitle", { detail }));
+  }, [loading, scopeTotal, subtitleText]);
+
+  useEffect(
+    () => () => {
+      window.__forkkitSubtitle = null;
+
+      window.dispatchEvent(new CustomEvent("forkkit:subtitle", { detail: null }));
+    },
+    [],
+  );
 
   /*
    * The booking segments route to the upgrade card while locked.
@@ -4648,10 +4700,6 @@ function OrdersWorkspace() {
     return (
       <div className="space-y-2">
         <div className="flex h-8 items-center gap-2">
-          <h1 className="truncate text-lg font-bold tracking-tight">
-            {isSalon ? "Appointments" : "Orders"}
-          </h1>
-
           <Badge variant="secondary" className="shrink-0 text-[10px]">
             …
           </Badge>
@@ -8165,71 +8213,10 @@ function OrdersWorkspace() {
 
   return (
     <div className="space-y-3">
-      {/* HEADER - POS Style */}
-      <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="flex items-center space-x-3.5">
-          <div className="w-12 h-12 bg-slate-900 rounded-xl flex items-center justify-center text-white shadow-inner">
-            <ShoppingCart className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-                {access.hasOrders && access.supportsBookings
-                  ? "Orders & Appointments"
-                  : access.isService
-                    ? "Appointments"
-                    : "Orders"}
-              </h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                {loading ? "…" : scopeTotal} Records
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Manage live orders, client bookings, and fulfillment stages
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {canUsePos && (
-            <Button
-              asChild
-              variant="outline"
-              className="inline-flex items-center px-3.5 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-sm"
-            >
-              <Link href={posHref}>
-                <MonitorSmartphone className="w-4 h-4 mr-1.5 text-slate-500" />
-                POS Terminal
-              </Link>
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => loadOrders(false)}
-            disabled={refreshing}
-            title="Refresh records"
-            className="p-2 border border-slate-200 rounded-lg text-slate-600 bg-white hover:bg-slate-50 transition-colors shadow-sm"
-          >
-            <RefreshCw
-              className={`w-4 h-4 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
-            />
-          </Button>
-          {canCreateOrders && (
-            <Button
-              type="button"
-              onClick={openCreateDialog}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-sm focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
-            >
-              <Plus className="w-4 h-4 mr-1.5" />
-              New Order / Appointment
-            </Button>
-          )}
-        </div>
-      </header>
-
-      {/* TYPE FILTER TABS (Orders vs Appointments) */}
-      <nav className="flex items-center justify-between border-b border-slate-200/80 px-1">
+      {/* TYPE FILTER TABS (Orders vs Appointments) - the record count and
+          description live in the shared header's subtitle; the actions sit
+          on the right end of this tab line. */}
+      <nav className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-1">
         <div className="flex items-center space-x-1 sm:space-x-2">
           <button
             onClick={() => setTypeFilter("all")}
@@ -8313,9 +8300,36 @@ function OrdersWorkspace() {
             </button>
           )}
         </div>
-        <div className="hidden md:flex items-center text-xs text-slate-500 gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          Live auto-refresh enabled
+        <div className="flex items-center gap-2 py-1.5 flex-wrap">
+          <span className="hidden md:flex items-center text-xs text-slate-500 gap-1.5 mr-1">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Live auto-refresh enabled
+          </span>
+
+          {canUsePos && (
+            <Button
+              asChild
+              className="inline-flex items-center bg-gradient-to-r from-orange-500 to-rose-500 px-4 py-2 rounded-lg text-sm font-semibold text-white shadow-md shadow-orange-500/25 transition hover:shadow-lg hover:shadow-orange-500/30 hover:brightness-105"
+            >
+              <Link href={posHref}>
+                <MonitorSmartphone className="w-4 h-4 mr-1.5 text-white" />
+                POS New Order / Appointment
+              </Link>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => loadOrders(false)}
+            disabled={refreshing}
+            title="Refresh records"
+            className="p-2 border border-slate-200 rounded-lg text-slate-600 bg-white hover:bg-slate-50 transition-colors shadow-sm"
+          >
+            <RefreshCw
+              className={`w-4 h-4 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
+            />
+          </Button>
         </div>
       </nav>
 

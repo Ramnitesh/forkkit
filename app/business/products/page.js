@@ -2187,9 +2187,6 @@ function ProductsInner() {
       <div className="mb-5 flex flex-col gap-4 border-b pb-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
-              {salonMode ? labels.items : "Products & Stock Inventory"}
-            </h1>
             <span className="rounded-full border bg-neutral-50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
               {items.length}/{productLimit} {labels.items.toLowerCase()}
             </span>

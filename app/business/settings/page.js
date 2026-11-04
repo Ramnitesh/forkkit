@@ -937,9 +937,7 @@ export default function BusinessSettings() {
       {/* ================================================= */}
 
       <div className="mb-6">
-        <h1 className="text-3xl font-bold">Business settings</h1>
-
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Manage how your business appears and operates on Indocia.
         </p>
       </div>

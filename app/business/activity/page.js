@@ -168,8 +168,7 @@ export default function BusinessActivityPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Activity</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Who logged in, who tried, and how customers move through your
             storefront.
           </p>

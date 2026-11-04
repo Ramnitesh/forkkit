@@ -363,7 +363,6 @@ export default function BusinessInventoryPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Inventory</h1>
           <p className="text-sm text-muted-foreground">
             {items.length} item{items.length !== 1 ? "s" : ""} · stock is
             deducted automatically when orders complete

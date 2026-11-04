@@ -1,0 +1,978 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  Activity,
+  Armchair,
+  Bell,
+  Boxes,
+  Building2,
+  CheckCheck,
+  ClipboardList,
+  Contact,
+  Crown,
+  ExternalLink,
+  FolderTree,
+  Gift,
+  Headset,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Menu,
+  Package,
+  ReceiptText,
+  RotateCcw,
+  Settings,
+  Sparkles,
+  Store,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
+
+import { isServiceTemplate } from "@/lib/product-types";
+import { toast } from "sonner";
+
+/*
+ * The one header every business page shares.
+ *
+ * Left: the page's icon and name - the icon is the same one the sidebar
+ * shows for that route, so the page announces itself twice as loudly as
+ * before without saying anything new. On small screens the hamburger
+ * (which opens the sidebar) leads the row, because the old mobile logo
+ * bar merged into this one.
+ *
+ * Right: the notification bell - a live feed, polled every 30 seconds,
+ * of the things that happen to a business: orders taken, payments
+ * collected, bookings landing from the storefront. Each row carries who
+ * ordered, what they ordered and what it came to, and tapping it opens
+ * that record in full. Next to it, the profile chip.
+ *
+ * The POS register keeps its own chrome; the layout skips this header
+ * there.
+ */
+
+const PAGE_ITEMS = [
+  { match: /^\/business\/?$/, name: "Dashboard", icon: LayoutDashboard },
+  { match: /^\/business\/categories/, name: "Categories", icon: FolderTree },
+  {
+    match: /^\/business\/products/,
+    name: "Products",
+    service: "Services",
+    icon: Package,
+  },
+  {
+    match: /^\/business\/orders/,
+    name: "Orders",
+    service: "Appointments",
+    icon: ClipboardList,
+  },
+  { match: /^\/business\/returns/, name: "Returns", icon: RotateCcw },
+  { match: /^\/business\/resources/, name: "Resources", icon: Armchair },
+  { match: /^\/business\/inventory/, name: "Inventory", icon: Boxes },
+  { match: /^\/business\/outlets/, name: "Outlets", icon: Building2 },
+  { match: /^\/business\/customers\/[^/]+$/, name: "Customer", icon: Contact },
+  { match: /^\/business\/customers/, name: "Customers", icon: Contact },
+  { match: /^\/business\/activity/, name: "Activity", icon: Activity },
+  { match: /^\/business\/wallet/, name: "Wallet", icon: Wallet },
+  { match: /^\/business\/membership/, name: "Membership", icon: Crown },
+  { match: /^\/business\/coupons/, name: "Referral Rewards", icon: Gift },
+  { match: /^\/business\/invoices/, name: "Invoices", icon: ReceiptText },
+  { match: /^\/business\/marketing/, name: "Marketing", icon: Megaphone },
+  { match: /^\/business\/team/, name: "Team & Staff", icon: Users },
+  { match: /^\/business\/settings/, name: "Settings", icon: Settings },
+  { match: /^\/business\/features/, name: "Features", icon: Sparkles },
+  {
+    match: /^\/business\/customer-support/,
+    name: "Help & Support",
+    icon: Headset,
+  },
+  { match: /^\/business\/subscription/, name: "Subscription", icon: Sparkles },
+];
+
+function pageMeta(pathname) {
+  return PAGE_ITEMS.find(({ match }) => match.test(pathname)) || PAGE_ITEMS[0];
+}
+
+function timeAgo(iso) {
+  const then = new Date(iso).getTime();
+
+  if (Number.isNaN(then)) return "";
+
+  const secs = Math.max(0, Math.floor((Date.now() - then) / 1000));
+
+  if (secs < 60) return "just now";
+
+  const mins = Math.floor(secs / 60);
+
+  if (mins < 60) return `${mins}m ago`;
+
+  const hours = Math.floor(mins / 60);
+
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 7) return `${days}d ago`;
+
+  return new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+function initialsOf(name) {
+  return String(name || "U")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+const inr = (value) =>
+  `₹${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
+
+export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const [feed, setFeed] = useState({ notifications: [], unread: 0 });
+  const [bellOpen, setBellOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const bellRef = useRef(null);
+  const profileRef = useRef(null);
+
+  /*
+   * New-arrival alerts. The feed is polled, so "new" means: unread rows
+   * whose ids were not in the previous poll. The very first load only
+   * seeds the baseline - a page that just opened must not greet its
+   * owner with dings for notifications that arrived while they were
+   * away; the badge already tells that story.
+   */
+  const seenIdsRef = useRef(null);
+  const baseTitleRef = useRef(null);
+  const audioCtxRef = useRef(null);
+
+  const serviceTemplate = isServiceTemplate(tenant?.template);
+  const page = pageMeta(pathname || "");
+  const PageIcon = page.icon;
+  const title = serviceTemplate && page.service ? page.service : page.name;
+
+  /*
+   * A page can publish a one-line subtitle (the orders screen shows its
+   * live record count there). The page sets `window.__forkkitSubtitle`
+   * and fires a `forkkit:subtitle` event; the header mirrors it under
+   * the title and forgets it the moment the page navigates away.
+   */
+  const [subtitle, setSubtitle] = useState(null);
+
+  useEffect(() => {
+    setSubtitle(window.__forkkitSubtitle || null);
+
+    const onSubtitle = (event) => setSubtitle(event.detail || null);
+
+    window.addEventListener("forkkit:subtitle", onSubtitle);
+
+    return () => window.removeEventListener("forkkit:subtitle", onSubtitle);
+  }, []);
+
+  /*
+   * One shared AudioContext, woken up by the first tap anywhere on the
+   * page. A context created inside a poll callback starts "suspended" -
+   * the browser silences anything made without a user gesture - so the
+   * chime borrows the gesture instead: the context is created (and
+   * resumed) the moment the owner first clicks, and every later ding
+   * rides on that already-running context.
+   */
+  const ensureAudio = () => {
+    try {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+
+      if (!AudioCtor) return null;
+
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtor();
+      }
+
+      if (audioCtxRef.current.state === "suspended") {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    const wake = () => ensureAudio();
+
+    window.addEventListener("pointerdown", wake, { once: true });
+
+    return () => window.removeEventListener("pointerdown", wake);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* A three-note chime on the shared context. */
+  const ding = () => {
+    try {
+      const ctx = ensureAudio();
+
+      if (!ctx) return;
+
+      const note = (freq, start, dur) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+        gain.gain.exponentialRampToValueAtTime(
+          0.16,
+          ctx.currentTime + start + 0.02,
+        );
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          ctx.currentTime + start + dur,
+        );
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + start);
+        osc.stop(ctx.currentTime + start + dur + 0.05);
+      };
+
+      note(784, 0, 0.16);
+      note(1046.5, 0.14, 0.2);
+      note(1318.5, 0.28, 0.35);
+    } catch {
+      /* silence is an acceptable fallback for a chime */
+    }
+  };
+
+  /* The OS-level popup, for when the tab is in the background. */
+  const systemAlert = (notification) => {
+    try {
+      if (
+        typeof window === "undefined" ||
+        !("Notification" in window) ||
+        Notification.permission !== "granted"
+      ) {
+        return;
+      }
+
+      const popup = new Notification(notification.title, {
+        body: notification.body || "",
+        tag: notification.id,
+      });
+
+      popup.onclick = () => {
+        window.focus();
+
+        if (notification.link) router.push(notification.link);
+
+        popup.close();
+      };
+    } catch {
+      /* the in-app toast still carries the news */
+    }
+  };
+
+  /*
+   * Follow a notification's deep link. A push lands on the record via the
+   * orders screen's `?id=` handling - but if THIS link is already the
+   * current URL (the owner tapped the same notification twice, or came
+   * back to the toast twice), a push is a no-op as far as React can tell
+   * and the record would seem dead. Reloading remounts the screen and
+   * re-runs its deep-link effect.
+   */
+  const goToLink = (target) => {
+    if (!target) return;
+
+    const [targetPath, targetQuery] = target.split("?");
+
+    if (
+      window.location.pathname === targetPath &&
+      window.location.search === (targetQuery ? `?${targetQuery}` : "")
+    ) {
+      window.location.reload();
+
+      return;
+    }
+
+    router.push(target);
+  };
+
+  const toastStyles = (type) =>
+    type === "payment"
+      ? {
+          chip: "bg-emerald-100 text-emerald-600",
+          bar: "from-emerald-500 to-teal-500",
+          icon: ReceiptText,
+          kicker: "Payment received",
+          kickerText: "text-emerald-600",
+        }
+      : type === "booking"
+        ? {
+            chip: "bg-violet-100 text-violet-600",
+            bar: "from-violet-500 to-fuchsia-500",
+            icon: Sparkles,
+            kicker: "New booking",
+            kickerText: "text-violet-600",
+          }
+        : {
+            chip: "bg-orange-100 text-orange-600",
+            bar: "from-orange-500 to-rose-500",
+            icon: ClipboardList,
+            kicker: "New order",
+            kickerText: "text-orange-600",
+          };
+
+  const announce = (fresh) => {
+    /*
+     * Only fresh sales wake the owner: a new order, a new booking or
+     * money collected. Nothing else notifies - the bell badge still
+     * counts what arrives, but only a sale gets a toast, a ding and an
+     * OS popup.
+     */
+    const loud = fresh.filter((notification) =>
+      ["order", "payment", "booking"].includes(notification.type),
+    );
+
+    if (!loud.length) return;
+
+    ding();
+
+    loud.slice(0, 3).forEach((notification) => {
+      const styles = toastStyles(notification.type);
+      const TypeIcon = styles.icon;
+      const meta = notification.meta || {};
+      const items = Array.isArray(meta.items) ? meta.items.slice(0, 2) : [];
+      const extraItems = Math.max(
+        0,
+        Number(meta.itemsCount ?? meta.items?.length ?? 0) - items.length,
+      );
+
+      /*
+       * A hand-built card rather than the default toast chrome - the
+       * news gets the same face the bell dropdown shows: coloured bar,
+       * type icon, who ordered, what they ordered and a nudge that
+       * tapping opens the record itself.
+       */
+      toast.custom(
+        (id) => (
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(id);
+              goToLink(notification.link);
+            }}
+            className="pointer-events-auto relative flex w-[360px] max-w-[calc(100vw-2rem)] items-start gap-3 overflow-hidden rounded-2xl bg-white px-4 py-3.5 pr-10 text-left shadow-[0_12px_40px_-8px_rgba(0,0,0,0.25)] ring-1 ring-black/5 transition hover:scale-[1.01]"
+          >
+            <span
+              className={`absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b ${styles.bar}`}
+            />
+
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${styles.chip}`}
+            >
+              <TypeIcon className="h-5 w-5" />
+            </span>
+
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2">
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider ${styles.kickerText}`}
+                >
+                  {styles.kicker}
+                </span>
+
+                <span className="ml-auto text-[10px] text-neutral-400">
+                  {timeAgo(notification.createdAt)}
+                </span>
+              </span>
+
+              <span className="mt-0.5 block truncate text-[13px] font-bold text-neutral-900">
+                {notification.title}
+              </span>
+
+              {items.length > 0 && (
+                <span className="mt-1 block space-y-0.5">
+                  {items.map((item, index) => (
+                    <span
+                      key={index}
+                      className="flex items-center gap-1.5 text-[11px] leading-snug text-neutral-600"
+                    >
+                      <span className="font-semibold text-neutral-800">
+                        {Number(item.qty) || 1}×
+                      </span>
+                      <span className="truncate">{item.name}</span>
+                    </span>
+                  ))}
+
+                  {extraItems > 0 && (
+                    <span className="text-[10px] font-medium text-neutral-400">
+                      +{extraItems} more item{extraItems > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </span>
+              )}
+
+              <span className="mt-2 flex items-center gap-2">
+                {meta.total !== undefined && (
+                  <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {inr(meta.total)}
+                  </span>
+                )}
+
+                {meta.amount !== undefined && (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    {inr(meta.amount)} received
+                  </span>
+                )}
+
+                <span className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-neutral-400">
+                  Tap to open
+                  <ExternalLink className="h-3 w-3" />
+                </span>
+              </span>
+            </span>
+
+            <span
+              className="absolute right-2.5 top-2.5 rounded-full p-0.5 text-neutral-300 transition hover:bg-neutral-100 hover:text-neutral-600"
+              onClick={(event) => {
+                event.stopPropagation();
+                toast.dismiss(id);
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        ),
+        { duration: 7000 },
+      );
+
+      systemAlert(notification);
+    });
+  };
+
+  const load = useCallback(async () => {
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      if (!token) return;
+
+      const res = await fetch("/api/business/notifications", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      const list = Array.isArray(data.notifications)
+        ? data.notifications
+        : [];
+
+      setFeed({
+        notifications: list,
+        unread: Number(data.unread || 0),
+      });
+
+      /* Which of these rows the previous poll had not seen yet. */
+      const unreadIds = list
+        .filter((notification) => !notification.read)
+        .map((notification) => notification.id);
+
+      if (Array.isArray(seenIdsRef.current)) {
+        announce(
+          list.filter(
+            (notification) =>
+              !notification.read &&
+              !seenIdsRef.current.includes(notification.id),
+          ),
+        );
+      }
+
+      seenIdsRef.current = unreadIds;
+    } catch {
+      /* the bell never shouts about its own failures */
+    }
+  }, [router, title]);
+
+  useEffect(() => {
+    seenIdsRef.current = null;
+
+    load();
+
+    const timer = window.setInterval(load, 20000);
+
+    /* Coming back to the tab is the moment the owner wants fresh news. */
+    window.addEventListener("focus", load);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
+  }, [load, pathname]);
+
+  /* The unread count rides along in the tab title, so it stays visible
+     even when the header itself is scrolled away or the tab is parked. */
+  useEffect(() => {
+    if (baseTitleRef.current === null) {
+      baseTitleRef.current = document.title || "ForkKit";
+    }
+
+    document.title =
+      feed.unread > 0
+        ? `(${feed.unread}) ${baseTitleRef.current}`
+        : baseTitleRef.current;
+  }, [feed.unread]);
+
+  /* Close either dropdown on any outside click. */
+  useEffect(() => {
+    const onDocClick = (event) => {
+      if (bellRef.current && !bellRef.current.contains(event.target)) {
+        setBellOpen(false);
+      }
+
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
+        setProfileOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", onDocClick);
+
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const openBell = () => {
+    /* The OS-level alerts need a one-time permission grant, which the
+       browsers only accept inside a user gesture - the bell click is
+       the natural moment to ask. */
+    try {
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+    } catch {
+      /* no Notification API - the toast still works */
+    }
+
+    setBellOpen((open) => !open);
+    setProfileOpen(false);
+  };
+
+  const openProfile = () => {
+    setProfileOpen((open) => !open);
+    setBellOpen(false);
+  };
+
+  /*
+   * Tapping a row reads it (and only it) and follows its link - the link
+   * is the record's own deep link, so the full order opens, not a list.
+   * Navigation leads; the badge refresh trails it.
+   */
+  const openNotification = async (notification) => {
+    const target = notification.link;
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      if (token && !notification.read) {
+        await fetch("/api/business/notifications", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ ids: [notification.id] }),
+        });
+      }
+    } catch {
+      /* reading must never block navigation */
+    }
+
+    setBellOpen(false);
+
+    if (!target) {
+      await load();
+      return;
+    }
+
+    goToLink(target);
+
+    await load();
+  };
+
+  const markAllRead = async () => {
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      if (token) {
+        await fetch("/api/business/notifications", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ all: true }),
+        });
+      }
+    } catch {
+      /* ignore */
+    }
+
+    await load();
+  };
+
+  const metaItems = (meta) => {
+    const list = Array.isArray(meta?.items) ? meta.items : [];
+
+    if (!list.length) return null;
+
+    const shown = list.slice(0, 3);
+
+    const extra = Math.max(0, Number(meta?.itemsCount ?? list.length) - 3);
+
+    return (
+      <div className="mt-1.5 space-y-0.5 rounded-lg bg-white/70 px-2 py-1.5 ring-1 ring-neutral-100">
+        {shown.map((item, index) => (
+          <p
+            key={index}
+            className="truncate text-[11px] text-neutral-600"
+          >
+            <span className="mr-1 font-semibold text-neutral-800">
+              {Number(item.qty) || 1}×
+            </span>
+            {item.name}
+          </p>
+        ))}
+
+        {extra > 0 && (
+          <p className="text-[10px] font-medium text-neutral-400">
+            +{extra} more item{extra > 1 ? "s" : ""}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <header className="z-20 flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:px-5">
+      {/* LEFT - menu (mobile), page icon + page name */}
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 lg:hidden"
+          aria-label="Open menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white shadow-sm">
+          <PageIcon className="h-4 w-4" />
+        </span>
+
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-neutral-900 sm:text-[15px]">
+              {title}
+            </h1>
+
+            {subtitle?.count !== undefined && (
+              <span className="shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm">
+                {subtitle.count} Records
+              </span>
+            )}
+          </span>
+
+          {subtitle?.text && (
+            <p className="truncate text-[10px] font-medium leading-tight text-neutral-500">
+              {subtitle.text}
+            </p>
+          )}
+        </span>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+        {/* NOTIFICATIONS */}
+        <div className="relative" ref={bellRef}>
+          <button
+            type="button"
+            onClick={openBell}
+            className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-neutral-100 ${
+              bellOpen ? "bg-neutral-100 text-neutral-900" : "text-neutral-500 hover:text-neutral-800"
+            }`}
+            aria-label={`Notifications${
+              feed.unread ? ` (${feed.unread} unread)` : ""
+            }`}
+          >
+            <Bell className="h-[18px] w-[18px]" />
+
+            {feed.unread > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] animate-pulse items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                {feed.unread > 99 ? "99+" : feed.unread}
+              </span>
+            )}
+          </button>
+
+          {bellOpen && (
+            <div className="fixed left-2 right-2 top-16 z-50 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[400px]">
+              <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl shadow-neutral-900/10">
+                <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-bold text-neutral-900">
+                      Notifications
+                    </p>
+
+                    {feed.unread > 0 && (
+                      <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                        {feed.unread} new
+                      </span>
+                    )}
+                  </div>
+
+                  {feed.notifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold text-orange-600 transition hover:bg-orange-50"
+                    >
+                      <CheckCheck className="h-3 w-3" />
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-[62vh] overflow-y-auto sm:max-h-[420px]">
+                  {feed.notifications.length === 0 ? (
+                    <div className="flex flex-col items-center py-10 text-center">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100">
+                        <Bell className="h-5 w-5 text-neutral-300" />
+                      </span>
+
+                      <p className="mt-2 text-xs font-semibold text-neutral-700">
+                        No notifications yet
+                      </p>
+
+                      <p className="mt-1 max-w-[220px] text-[10px] leading-relaxed text-neutral-400">
+                        New orders, payments collected and online bookings
+                        land here the moment they happen
+                      </p>
+                    </div>
+                  ) : (
+                    feed.notifications.map((notification) => {
+                      const meta = notification.meta || null;
+
+                      return (
+                        <button
+                          key={notification.id}
+                          type="button"
+                          onClick={() => openNotification(notification)}
+                          className={`group relative flex w-full items-start gap-2.5 border-b border-neutral-50 px-3.5 py-3 text-left transition last:border-0 ${
+                            notification.read
+                              ? "bg-white hover:bg-neutral-50"
+                              : "bg-gradient-to-r from-orange-50 via-orange-50/70 to-white hover:from-orange-100/80 hover:to-white"
+                          }`}
+                        >
+                          {/* unread accent bar on the left edge */}
+                          {!notification.read && (
+                            <span className="absolute inset-y-0 left-0 w-1 rounded-r bg-gradient-to-b from-orange-500 to-rose-500" />
+                          )}
+
+                          <span
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                              notification.read
+                                ? "bg-neutral-100 text-neutral-400"
+                                : notification.type === "payment"
+                                  ? "bg-emerald-100 text-emerald-600"
+                                  : notification.type === "booking"
+                                    ? "bg-violet-100 text-violet-600"
+                                    : "bg-orange-100 text-orange-600"
+                            }`}
+                          >
+                            {notification.type === "payment" ? (
+                              <ReceiptText className="h-4 w-4" />
+                            ) : notification.type === "booking" ? (
+                              <Sparkles className="h-4 w-4" />
+                            ) : (
+                              <ClipboardList className="h-4 w-4" />
+                            )}
+                          </span>
+
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2">
+                              <span
+                                className={`min-w-0 flex-1 truncate ${
+                                  notification.read
+                                    ? "text-xs font-semibold text-neutral-600"
+                                    : "text-xs font-bold text-neutral-900"
+                                }`}
+                              >
+                                {meta?.customer || notification.title}
+                              </span>
+
+                              {!notification.read && (
+                                <span className="shrink-0 rounded-full bg-orange-500 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-white">
+                                  New
+                                </span>
+                              )}
+
+                              <span className="shrink-0 text-[10px] text-neutral-400">
+                                {timeAgo(notification.createdAt)}
+                              </span>
+                            </span>
+
+                            <span className="mt-0.5 block truncate text-[11px] text-neutral-500">
+                              {meta
+                                ? notification.title.replace(
+                                    `${meta.customer} · `,
+                                    "",
+                                  )
+                                : notification.body}
+                            </span>
+
+                            {metaItems(meta)}
+
+                            {meta && (
+                              <span className="mt-1.5 flex items-center gap-2">
+                                {meta.total !== undefined && (
+                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700">
+                                    {inr(meta.total)}
+                                  </span>
+                                )}
+
+                                {meta.mode && (
+                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
+                                    {String(meta.mode).replace("-", " ")}
+                                  </span>
+                                )}
+
+                                {meta.status && (
+                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium capitalize text-neutral-500">
+                                    {String(meta.status)}
+                                  </span>
+                                )}
+
+                                {meta.amount !== undefined && (
+                                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                    {inr(meta.amount)} received
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </span>
+
+                          {!notification.read && (
+                            <span className="mt-2.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-orange-500" />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* PROFILE */}
+        <div className="relative" ref={profileRef}>
+          <button
+            type="button"
+            onClick={openProfile}
+            className={`flex items-center rounded-lg p-1 transition hover:bg-neutral-100 ${
+              profileOpen ? "bg-neutral-100" : ""
+            }`}
+            aria-label="Account"
+          >
+            <span className="relative rounded-full bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 p-[2px]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-[10px] font-bold text-white">
+                {initialsOf(user?.name)}
+              </span>
+            </span>
+          </button>
+
+          {profileOpen && (
+            <div className="fixed right-2 top-16 z-50 sm:absolute sm:right-0 sm:top-auto sm:mt-2 sm:w-64">
+              <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl shadow-neutral-900/10">
+                {/* identity card */}
+                <div className="border-b border-neutral-100 bg-gradient-to-br from-orange-50 via-rose-50 to-fuchsia-50 px-4 py-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-xs font-bold text-white ring-2 ring-white">
+                      {initialsOf(user?.name)}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-neutral-900">
+                        {user?.name}
+                      </p>
+
+                      <span className="mt-0.5 inline-flex rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold capitalize text-neutral-600 ring-1 ring-neutral-200">
+                        {user?.role}
+                      </span>
+                    </div>
+                  </div>
+
+                  {tenant?.name && (
+                    <p className="mt-2 truncate text-[11px] text-neutral-500">
+                      {tenant.name}
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-1.5">
+                  <Link
+                    href="/business/settings"
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100"
+                    onClick={() => setProfileOpen(false)}
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100">
+                      <Settings className="h-3.5 w-3.5 text-neutral-500" />
+                    </span>
+                    <span className="min-w-0 flex-1">Settings</span>
+                  </Link>
+
+                  {tenant?.slug && (
+                    <Link
+                      href={`/${tenant.slug}`}
+                      target="_blank"
+                      className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100"
+                      onClick={() => setProfileOpen(false)}
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100">
+                        <Store className="h-3.5 w-3.5 text-neutral-500" />
+                      </span>
+                      <span className="min-w-0 flex-1">View storefront</span>
+                      <ExternalLink className="h-3 w-3 shrink-0 text-neutral-300" />
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      onLogout?.();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-100">
+                      <LogOut className="h-3.5 w-3.5" />
+                    </span>
+                    Log out
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

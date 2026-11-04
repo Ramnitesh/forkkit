@@ -28,6 +28,7 @@ import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { createNotification } from "@/lib/notifications";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 import {
   createBooking,
@@ -2752,6 +2753,35 @@ export async function PATCH(request, { params }) {
       summary: event.summary,
       detail: event.detail,
       user,
+    });
+  }
+
+  /*
+   * The bell, fed from the same writes the audit trail just recorded.
+   * Exactly two facts are worth waking a phone for: a sale landing and
+   * money that actually moved. Status moves (completed, cancelled…) are
+   * bell-less by design - the owner watched them happen.
+   */
+
+  const paidDelta =
+    Number(updatedOrder?.paymentAmount || 0) -
+    Number(before?.paymentAmount || 0);
+
+  if (paidDelta > 0.005 && updatedOrder) {
+    const ref = updatedOrder.token || orderId.slice(0, 8).toUpperCase();
+
+    await createNotification(user.tenantId, {
+      type: "payment",
+      title: `${
+        updatedOrder.customer?.name || "Walk-in"
+      } · ₹${paidDelta.toFixed(0)} collected on order #${ref}`,
+      body: `₹${Number(updatedOrder.total || 0).toFixed(0)} bill`,
+      link: `/business/orders?view=pos&orderId=${orderId}`,
+      meta: {
+        customer: updatedOrder.customer?.name || "Walk-in",
+        amount: paidDelta,
+        total: Number(updatedOrder.total || 0),
+      },
     });
   }
 

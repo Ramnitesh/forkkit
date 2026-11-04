@@ -305,8 +305,6 @@ ${storefrontUrl}
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Dashboard</h1>
-
           <p className="text-sm text-muted-foreground">
             {tenant?.name && `Welcome back, ${tenant.name}`}
           </p>
@@ -646,7 +644,7 @@ ${storefrontUrl}
               {recent.map((o) => (
                 <Link
                   key={o.id}
-                  href={`/business/orders?id=${encodeURIComponent(o.id)}`}
+                  href={`/business/orders?view=pos&orderId=${encodeURIComponent(o.id)}`}
                   className="block"
                 >
                   <div className="flex items-center justify-between rounded-lg border-b py-3 px-2 transition hover:bg-muted/50 last:border-0">
