@@ -4,6 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { RETURN_STATUSES } from "@/lib/return-settings";
+import { getStaffRecordScope } from "@/lib/staff-access";
 
 /*
  * Return requests, business side.
@@ -34,6 +35,29 @@ export async function GET(request) {
 
     const status = RETURN_STATUSES.includes(requested) ? requested : null;
 
+    /*
+     * Returns are order records. A scoped staff user sees only returns for
+     * orders assigned to them; a return whose order no longer joins is not
+     * theirs to view either.
+     */
+    const staffScopeId = await getStaffRecordScope(user);
+
+    const params = [user.tenantId];
+
+    let statusClause = "";
+
+    if (status) {
+      params.push(status);
+      statusClause = `AND r.status = $${params.length}`;
+    }
+
+    let staffClause = "";
+
+    if (staffScopeId) {
+      params.push(staffScopeId);
+      staffClause = `AND o."assignedStaffId" = $${params.length}`;
+    }
+
     const { rows } = await db.query(
       `
         SELECT
@@ -58,11 +82,12 @@ export async function GET(request) {
           ON o.id = r."orderId"
           AND o."tenantId" = r."tenantId"
         WHERE r."tenantId" = $1
-          ${status ? "AND r.status = $2" : ""}
+          ${statusClause}
+          ${staffClause}
         ORDER BY r."createdAt" DESC
         LIMIT 200
       `,
-      status ? [user.tenantId, status] : [user.tenantId],
+      params,
     );
 
     return json({

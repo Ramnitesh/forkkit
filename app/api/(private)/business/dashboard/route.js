@@ -5,6 +5,7 @@ import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
 import { tenantHasFeature } from "@/lib/features";
 import { tenantHasStorefrontPro } from "@/lib/subscription";
+import { getStaffRecordScope } from "@/lib/staff-access";
 
 /** Only "completed" orders/bookings count towards revenue figures. */
 const REVENUE_STATUSES = ["completed"];
@@ -95,6 +96,13 @@ export async function GET(request) {
   try {
     await ensureSchema();
 
+    /*
+     * A staff account's dashboard is a view of their own assigned work, not
+     * the whole business. Owners/managers (and every tenant with the teams
+     * feature off) get the unchanged all-record dashboard.
+     */
+    const staffScopeId = await getStaffRecordScope(user);
+
     const analyticsSince = new Date(
       Date.now() - 7 * 24 * 60 * 60 * 1000,
     ).toISOString();
@@ -138,8 +146,9 @@ export async function GET(request) {
             SELECT COUNT(*)::int AS orders
             FROM orders
             WHERE "tenantId" = $1
+              AND ($2::text IS NULL OR "assignedStaffId" = $2)
           `,
-        [user.tenantId],
+        [user.tenantId, staffScopeId],
       ),
       db.query(
         `
@@ -150,12 +159,14 @@ export async function GET(request) {
             FROM orders
             WHERE "tenantId" = $1
               AND status = ANY($4)
+              AND ($5::text IS NULL OR "assignedStaffId" = $5)
           `,
         [
           user.tenantId,
           todayStart.toISOString(),
           weekStart.toISOString(),
           REVENUE_STATUSES,
+          staffScopeId,
         ],
       ),
       db.query(
@@ -163,10 +174,11 @@ export async function GET(request) {
             SELECT id, customer, mode, total, status, "createdAt"
             FROM orders
             WHERE "tenantId" = $1
+              AND ($2::text IS NULL OR "assignedStaffId" = $2)
             ORDER BY "createdAt" DESC
             LIMIT 5
           `,
-        [user.tenantId],
+        [user.tenantId, staffScopeId],
       ),
       db.query(
         `
@@ -174,9 +186,10 @@ export async function GET(request) {
             FROM orders
             WHERE "tenantId" = $1
               AND "createdAt" >= $2
+              AND ($3::text IS NULL OR "assignedStaffId" = $3)
             ORDER BY "createdAt" DESC
           `,
-        [user.tenantId, analyticsSince],
+        [user.tenantId, analyticsSince, staffScopeId],
       ),
       db.query(
         `

@@ -29,6 +29,10 @@ import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
+import {
+  getStaffRecordScope,
+  staffScopeAllowsRecord,
+} from "@/lib/staff-access";
 import { moveOrderWallet } from "@/lib/order-wallet";
 import {
   processCouponRewardForOrder,
@@ -324,6 +328,19 @@ export async function GET(request, { params }) {
     return err("Order not found", 404);
   }
 
+  /*
+   * A staff-role user may only hydrate their own assigned records. The
+   * list already hides everything else, but this detail route is reachable
+   * directly by id (POS deep links and URL edits), so the same scope has
+   * to be enforced here. A 404 rather than a 403 avoids confirming that
+   * another staff member's record exists.
+   */
+  const staffScopeId = await getStaffRecordScope(user);
+
+  if (!staffScopeAllowsRecord(staffScopeId, order)) {
+    return err("Order not found", 404);
+  }
+
   return json({
     success: true,
     order: { ...order, items: normalizeOrderItems(order.items) },
@@ -413,6 +430,18 @@ export async function PATCH(request, { params }) {
   const beforeSnapshot = beforeSnapshotRows[0];
 
   if (!beforeSnapshot) {
+    return err("Order not found", 404);
+  }
+
+  /*
+   * Enforce record ownership before any write, including the membership
+   * preview's find-or-create. A staff user can update the operational
+   * status of their own assigned record, but cannot reach another staff
+   * member's or an unassigned record by swapping the id in the URL.
+   */
+  const staffScopeId = await getStaffRecordScope(user);
+
+  if (!staffScopeAllowsRecord(staffScopeId, beforeSnapshot)) {
     return err("Order not found", 404);
   }
 

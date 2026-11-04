@@ -4,6 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { normalizeReturnStatus } from "@/lib/return-settings";
+import { getStaffRecordScope } from "@/lib/staff-access";
 
 /*
  * PATCH /api/business/returns/:id
@@ -37,6 +38,13 @@ export async function PATCH(request, { params }) {
       .trim()
       .slice(0, 1000);
 
+    /*
+     * A scoped staff user may only decide returns attached to their own
+     * assigned orders. The EXISTS is part of the UPDATE predicate, so a
+     * direct API call cannot widen the scope by guessing a return id.
+     */
+    const staffScopeId = await getStaffRecordScope(user);
+
     const { rows } = await db.query(
       `
         UPDATE return_requests
@@ -46,6 +54,16 @@ export async function PATCH(request, { params }) {
           "updatedAt" = $3
         WHERE id = $4
           AND "tenantId" = $5
+          AND (
+            $6::text IS NULL
+            OR EXISTS (
+              SELECT 1
+              FROM orders o
+              WHERE o.id = return_requests."orderId"
+                AND o."tenantId" = return_requests."tenantId"
+                AND o."assignedStaffId" = $6
+            )
+          )
         RETURNING
           id,
           "orderId",
@@ -57,7 +75,14 @@ export async function PATCH(request, { params }) {
           "createdAt",
           "updatedAt"
       `,
-      [status, resolutionNote || null, new Date().toISOString(), id, user.tenantId],
+      [
+        status,
+        resolutionNote || null,
+        new Date().toISOString(),
+        id,
+        user.tenantId,
+        staffScopeId,
+      ],
     );
 
     const updated = rows[0];

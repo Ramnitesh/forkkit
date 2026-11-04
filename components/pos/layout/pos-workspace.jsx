@@ -15,6 +15,7 @@ import {
   CustomItemDialog,
   DiscountDialog,
   HeldOrdersDialog,
+  OrderActivityDialog,
   PaymentSuccessDialog,
   SplitPaymentDialog,
 } from "@/components/pos/shared/pos-dialogs";
@@ -27,6 +28,7 @@ import {
   productMatchesCode,
 } from "@/components/pos/shared/pos-utils";
 import {
+  apiJson,
   createOrder,
   loadPosBootstrap,
   localBusinessDate,
@@ -49,6 +51,7 @@ import { hasSavedPrinter } from "@/lib/printer-transport";
 import { useOutletStore } from "@/lib/outlet-context";
 import { Button } from "@/components/ui/button";
 import { getPosConfig } from "@/lib/pos/industry-config";
+import { canEditRecord } from "@/lib/order-status";
 import OrderStatusStepper from "@/components/business/OrderStatusStepper";
 import {
   Dialog,
@@ -91,6 +94,7 @@ export default function PosWorkspace() {
   const [categories, setCategories] = useState([]);
   const [heldOrders, setHeldOrders] = useState([]);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
 
   const posConfig = useMemo(() => getPosConfig(tenant), [tenant]);
 
@@ -104,6 +108,15 @@ export default function PosWorkspace() {
     () => resolveOrderStatusSettings(tenant),
     [tenant],
   );
+
+  const teamsEnabled = modules.includes("teams");
+  const isStaffUser =
+    String(user?.role || "").toLowerCase() === "staff";
+  const canAssignStaff =
+    teamsEnabled &&
+    ["owner", "manager", "super_admin"].includes(
+      String(user?.role || "").toLowerCase(),
+    );
 
   const [mode, setMode] = useState(() => posConfig?.modes?.[0] || "dine-in");
   const [search, setSearch] = useState("");
@@ -120,6 +133,17 @@ export default function PosWorkspace() {
   const [draft, setDraft] = useState(null);
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
+
+  /*
+   * Staff assignment follows the same rule as the Orders screen: it is
+   * exposed only while Teams & Staff is active, and only owners/managers
+   * may change it. A staff user's new records are assigned to them by the
+   * API, so the register shows the assignment read-only for that role.
+   */
+  const [staffList, setStaffList] = useState([]);
+  const [assignedStaffId, setAssignedStaffId] = useState("");
+  const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const assignmentLocked = Boolean(draft) && !canEditRecord(draft);
 
   const [busy, setBusy] = useState(false);
   const [charging, setCharging] = useState(false);
@@ -213,6 +237,7 @@ export default function PosWorkspace() {
                   })),
                 );
                 setDraft(order);
+                setAssignedStaffId(order.assignedStaffId || "");
                 setMode(order.mode || "dine-in");
                 setManualDiscount(Number(order.manualDiscount || 0));
                 setTaxRate(Number(order.taxRate ?? DEFAULT_TAX_RATE));
@@ -252,6 +277,36 @@ export default function PosWorkspace() {
       active = false;
     };
   }, [outletId, loadOrderId]);
+
+  useEffect(() => {
+    if (!canAssignStaff) {
+      setStaffList([]);
+      return;
+    }
+
+    let active = true;
+
+    apiJson("/api/business/staff")
+      .then((data) => {
+        if (!active) return;
+
+        setStaffList(
+          Array.isArray(data.staff)
+            ? data.staff.map((member) => ({
+                id: member.id,
+                name: member.name,
+              }))
+            : [],
+        );
+      })
+      .catch(() => {
+        if (active) setStaffList([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [canAssignStaff]);
 
   useEffect(() => {
     setPrinterReady(hasSavedPrinter());
@@ -451,6 +506,7 @@ export default function PosWorkspace() {
     setSplitPayments([]);
     setPaymentMode("cash");
     setDraft(null);
+    setAssignedStaffId("");
     setQuote(null);
   }, []);
 
@@ -523,6 +579,9 @@ export default function PosWorkspace() {
       businessDate: localBusinessDate(),
       outletId: outletId && outletId !== "all" ? outletId : null,
       paymentSource: membershipTender ? "membership" : "external",
+      ...(canAssignStaff
+        ? { assignedStaffId: assignedStaffId || null }
+        : {}),
     }),
     [
       cart,
@@ -532,6 +591,8 @@ export default function PosWorkspace() {
       taxRate,
       membershipTender,
       outletId,
+      canAssignStaff,
+      assignedStaffId,
     ],
   );
 
@@ -546,6 +607,7 @@ export default function PosWorkspace() {
         const order = result.order || result;
 
         setDraft(order);
+        setAssignedStaffId(order.assignedStaffId || "");
         scheduleHeldReload();
 
         return order;
@@ -560,6 +622,7 @@ export default function PosWorkspace() {
       const order = result.order;
 
       setDraft(order);
+      setAssignedStaffId(order.assignedStaffId || "");
       scheduleHeldReload();
 
       return order;
@@ -1066,6 +1129,68 @@ export default function PosWorkspace() {
     }
   }, [draft?.id, statusUpdating, statusNote]);
 
+  /*
+   * Assignment can be chosen before the first save (it rides along with the
+   * create payload) or changed on an existing live record. Settled records
+   * are read-only for the same reason the API refuses the write.
+   */
+  const handleAssignStaff = useCallback(
+    async (value) => {
+      if (!canAssignStaff || assignmentSaving || assignmentLocked) return;
+
+      const nextStaffId = value === "__unassigned" ? "" : value;
+      const previousStaffId = assignedStaffId;
+
+      setAssignedStaffId(nextStaffId);
+
+      if (!draft?.id) return;
+
+      setAssignmentSaving(true);
+
+      try {
+        const result = await updateOrder(draft.id, {
+          assignedStaffId: nextStaffId || null,
+        });
+        const order = result.order || result;
+
+        setDraft(order);
+        setAssignedStaffId(order.assignedStaffId || "");
+        toast.success("Staff assignment updated");
+      } catch (error) {
+        setAssignedStaffId(previousStaffId);
+        toast.error(error.message);
+      } finally {
+        setAssignmentSaving(false);
+      }
+    },
+    [
+      canAssignStaff,
+      assignmentSaving,
+      assignmentLocked,
+      assignedStaffId,
+      draft?.id,
+    ],
+  );
+
+  const staffNameById = (staffId) => {
+    if (!staffId) return null;
+
+    const member = staffList.find((candidate) => candidate.id === staffId);
+
+    if (member) return member.name;
+
+    /*
+     * The owner is a legitimate default assignee but is not part of the
+     * staff roster the endpoint returns. Keep the label instead of showing
+     * "Unassigned" over a record that holds an assignee.
+     */
+    if (user?.id === staffId) return user?.name || "Owner";
+
+    return null;
+  };
+
+  const assignedStaffName = staffNameById(assignedStaffId);
+
   const scanBarcode = useCallback(
     (code) => {
       const product = products.find((item) =>
@@ -1311,9 +1436,11 @@ export default function PosWorkspace() {
         userName={user?.name}
         heldCount={heldOrders.length}
         fullscreen={fullscreen}
+        activityEnabled={Boolean(draft?.id)}
         onExit={exit}
         onNewOrder={handleNewOrder}
         onHeldOrders={() => setHeldOpen(true)}
+        onActivity={() => setActivityOpen(true)}
         onToggleFullscreen={toggleFullscreen}
       />
       {(draft?.status) && (
@@ -1328,6 +1455,77 @@ export default function PosWorkspace() {
               title={draft.trackingNote}
             >
               Note: {draft.trackingNote}
+            </p>
+          )}
+        </div>
+      )}
+
+      {(teamsEnabled || assignedStaffId) && (
+        <div className="border-b border-slate-200 bg-white px-4 py-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+              Assigned staff
+              {assignmentSaving && (
+                <Loader2 className="h-3 w-3 animate-spin text-orange-500" />
+              )}
+            </div>
+
+            {canAssignStaff ? (
+              <div className="flex items-center gap-2">
+                <Select
+                  value={assignedStaffId || "__unassigned"}
+                  onValueChange={handleAssignStaff}
+                  disabled={assignmentSaving || assignmentLocked}
+                >
+                  <SelectTrigger className="h-8 w-[190px] text-xs">
+                    <SelectValue placeholder="Unassigned" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__unassigned">Unassigned</SelectItem>
+
+                    {staffList.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.name}
+                      </SelectItem>
+                    ))}
+
+                    {/*
+                      An owner / departed staff assignment must still render
+                      as itself instead of falling back to Unassigned.
+                    */}
+                    {assignedStaffId &&
+                      !staffList.some(
+                        (member) => member.id === assignedStaffId,
+                      ) && (
+                        <SelectItem value={assignedStaffId}>
+                          {assignedStaffName || "Owner"}
+                        </SelectItem>
+                      )}
+                  </SelectContent>
+                </Select>
+
+                {staffList.length === 0 && (
+                  <span className="hidden text-[10px] text-slate-400 sm:inline">
+                    Owner by default
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="text-xs font-medium text-slate-700">
+                {assignedStaffId
+                  ? assignedStaffId === user?.id
+                    ? "Assigned to you"
+                    : assignedStaffName || "Assigned"
+                  : isStaffUser && !draft
+                    ? "Assigned to you when saved"
+                    : "Unassigned"}
+              </div>
+            )}
+          </div>
+
+          {assignmentLocked && (
+            <p className="mt-0.5 text-[10px] text-slate-400">
+              Assignment is locked on a completed or cancelled record.
             </p>
           )}
         </div>
@@ -1495,6 +1693,12 @@ export default function PosWorkspace() {
         orders={heldOrders}
         onRecall={recallOrder}
         onDiscard={discardHeld}
+      />
+
+      <OrderActivityDialog
+        open={activityOpen}
+        onOpenChange={setActivityOpen}
+        orderId={draft?.id || null}
       />
 
       <PaymentSuccessDialog

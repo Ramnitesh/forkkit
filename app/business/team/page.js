@@ -869,9 +869,13 @@ export default function BusinessTeamPage() {
     <div className="space-y-3 sm:space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight sm:text-2xl">Team &amp; Staff</h1>
+          <h1 className="text-lg font-bold tracking-tight sm:text-2xl">
+            {isStaffOnly ? "Attendance" : "Team & Staff"}
+          </h1>
           <p className="text-[11px] text-muted-foreground sm:text-sm">
-            Accounts, roles, permissions &amp; shifts
+            {isStaffOnly
+              ? "Clock in, clock out and review your attendance"
+              : "Accounts, roles, permissions & shifts"}
           </p>
         </div>
         {isOwner && (

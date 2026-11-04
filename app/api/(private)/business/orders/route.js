@@ -109,6 +109,10 @@ import {
 } from "@/lib/order-status-config";
 import { normalizeOrderItems } from "@/lib/order-items";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
+import {
+  getStaffRecordScope,
+  isStaffRole,
+} from "@/lib/staff-access";
 
 /** GET /api/business/orders - tenant's orders & bookings. */
 export async function GET(request) {
@@ -124,6 +128,22 @@ export async function GET(request) {
 
     const outletFilter = searchParams.get("outletId") || null;
 
+    /*
+     * Staff visibility is part of the tenant scope, not a client-side
+     * filter. When the paid `teams` feature is active, a staff-role user
+     * only ever sees records assigned to their own id. Owners, managers and
+     * every tenant without the teams feature keep the existing all-record
+     * view. Adding this to the base WHERE is deliberate: the list rows,
+     * the pager count and every stage/type/header badge are all built from
+     * the same scope, so they cannot disagree.
+     */
+    const enabledModules = await getTenantEnabledModules(user.tenantId);
+
+    const teamsEnabled = enabledModules.includes("teams");
+
+    const staffScopeId =
+      teamsEnabled && isStaffRole(user) ? user.userId : null;
+
     /* --- Filters ---------------------------------------------------
        Every filter value from the query string is bound as a parameter;
        none of it is concatenated into the SQL text. Mirrors the pattern
@@ -132,7 +152,15 @@ export async function GET(request) {
 
     const params = [user.tenantId, outletFilter];
 
-    const baseWhere = `"tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)`;
+    let baseWhere = `"tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)`;
+
+    let staffClause = "";
+
+    if (staffScopeId) {
+      params.push(staffScopeId);
+      staffClause = ` AND "assignedStaffId" = $${params.length}`;
+      baseWhere += staffClause;
+    }
 
     /*
      * TYPE - order vs booking.
@@ -428,7 +456,7 @@ export async function GET(request) {
     // Prioritize future appointments/bookings that need attention.
     if (isAttentionMode) {
       where = `(${where} OR (
-        "tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)
+        "tenantId" = $1 AND ($2::text IS NULL OR "outletId" = $2::text)${staffClause}
         AND (LOWER(COALESCE(mode,'')) IN ('booking','appointment','reservation') OR "scheduledAt" IS NOT NULL)
         AND LOWER(COALESCE(status,'')) NOT IN ('completed','cancelled')
         AND "scheduledAt" IS NOT NULL
@@ -708,6 +736,10 @@ export async function GET(request) {
       // on. Orders are always visible; bookings are gated on the
       // `bookings` feature, grandfathered by the count above.
       access,
+      // Whether the Team & Staff feature is active. The client uses this
+      // to show assignment controls only when a roster actually exists;
+      // the server has already used it to decide staff record scoping.
+      teamsEnabled,
       bookingCount: Number(bookingCountRows[0]?.count || 0),
       subscription: {
         planName: effectiveSubscription?.planName || "Free",
@@ -815,10 +847,23 @@ export async function POST(request) {
      * fallbacks are not a staff choice - they are the record defaulting
      * to the owner - and a staff-role user's own record must not 403 on
      * its way in.
+     *
+     * When staff record scoping is active (teams feature + staff role), a
+     * new record is assigned to its creator. Otherwise a staff-created
+     * record would default to unassigned, immediately disappear from their
+     * own list, and look like the save failed.
      */
-    const requestedStaffId = String(body.assignedStaffId || "").trim();
+    const staffScopeId = await getStaffRecordScope(user);
 
-    if (requestedStaffId) {
+    let requestedStaffId = String(body.assignedStaffId || "").trim();
+
+    if (staffScopeId) {
+      if (requestedStaffId && requestedStaffId !== staffScopeId) {
+        return err("Staff can only assign records to themselves", 403);
+      }
+
+      requestedStaffId = staffScopeId;
+    } else if (requestedStaffId) {
       if (!["owner", "manager", "super_admin"].includes(user.role)) {
         return err("Only the owner or a manager can assign staff", 403);
       }

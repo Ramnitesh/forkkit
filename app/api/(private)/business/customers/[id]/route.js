@@ -2,6 +2,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule, requireAuth } from "@/api/_lib/auth";
+import { getStaffRecordScope } from "@/lib/staff-access";
 import {
   getCouponForRedeemerCustomer,
   listCouponsBySharer,
@@ -68,16 +69,26 @@ export async function GET(request, { params }) {
 
     if (!customer) return err("Customer not found", 404);
 
+    /*
+     * A staff user may open a customer that belongs to their assigned
+     * record, but the profile's order history must not become a back door
+     * into every other staff member's records. Owners/managers still see
+     * the full history.
+     */
+    const staffScopeId = await getStaffRecordScope(user);
+
     const [orders, wallet, memberships] = await Promise.all([
       db.query(
         `
           SELECT id, mode, total, status, "createdAt"
           FROM orders
           WHERE "customerId" = $1
+            AND "tenantId" = $2
+            AND ($3::text IS NULL OR "assignedStaffId" = $3)
           ORDER BY "createdAt" DESC
           LIMIT 25
         `,
-        [id],
+        [id, user.tenantId, staffScopeId],
       ),
       db.query(
         `

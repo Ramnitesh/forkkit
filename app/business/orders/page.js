@@ -12,7 +12,7 @@ import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useOutletStore } from "@/lib/outlet-context";
-import { canAccess } from "@/lib/permissions";
+import { canAccess, hasPermission } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/utils";
 import PosWorkspace from "@/components/pos/layout/pos-workspace";
 import { isServiceTemplate } from "@/lib/product-types";
@@ -1674,6 +1674,14 @@ function OrdersWorkspace() {
   // Current logged-in user (role gates staff assignment).
   const [me, setMe] = useState(null);
 
+  /*
+   * The Teams & Staff feature. Assignment controls only make sense while it
+   * is active; the server also only scopes a staff user's records while it
+   * is on. Populated from /business/me, with the orders list payload as a
+   * fallback so the controls are not gated on a second request.
+   */
+  const [teamsEnabled, setTeamsEnabled] = useState(false);
+
   // Active staff list ({ id, name }) for assignment dropdowns.
   const [staffList, setStaffList] = useState([]);
 
@@ -1986,6 +1994,23 @@ function OrdersWorkspace() {
 
   // Load the tenant's catalog once for the searchable item picker.
   useEffect(() => {
+    /*
+     * Staff who only have orders access still need this page - they are
+     * assigned records and must be able to read them. The item picker is a
+     * products feature, though, and fetching it without `products:read`
+     * only produces a 403 in the console. Wait for the effective user, and
+     * skip the catalog entirely when the permission is not granted.
+     */
+    if (!me) return;
+
+    if (!hasPermission(me, "products", "read")) {
+      setCatalogProducts([]);
+      setCatalogCategories([]);
+      return;
+    }
+
+    let cancelled = false;
+
     const loadCatalog = async () => {
       try {
         const token = localStorage.getItem("indocia-token");
@@ -2002,15 +2027,21 @@ function OrdersWorkspace() {
           throw new Error(data.error || "Unable to load catalog");
         }
 
+        if (cancelled) return;
+
         setCatalogProducts(data.products || []);
         setCatalogCategories(data.categories || []);
       } catch (error) {
-        console.error("Catalog loading error:", error);
+        if (!cancelled) console.error("Catalog loading error:", error);
       }
     };
 
     loadCatalog();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [me]);
 
   // Load current user (role gate) + active staff list for assignment.
   useEffect(() => {
@@ -2031,6 +2062,14 @@ function OrdersWorkspace() {
 
         if (meRes.ok && meData.user) {
           setMe(meData.user);
+
+          const modules = Array.isArray(meData.tenant?.enabledModules)
+            ? meData.tenant.enabledModules
+            : Array.isArray(meData.business?.enabledModules)
+              ? meData.business.enabledModules
+              : [];
+
+          setTeamsEnabled(modules.includes("teams"));
         }
 
         const staffData = await staffRes.json();
@@ -2084,8 +2123,14 @@ function OrdersWorkspace() {
     };
   }, []);
 
-  // Only owners / managers / super admins can assign staff.
-  const canAssignStaff = ["owner", "manager", "super_admin"].includes(me?.role);
+  /*
+   * Only owners / managers / super admins can assign staff, and only while
+   * the Teams & Staff feature is active. With the feature off there is no
+   * roster to assign to and the server leaves record visibility unscoped.
+   */
+  const canAssignStaff =
+    teamsEnabled &&
+    ["owner", "manager", "super_admin"].includes(me?.role);
 
   const canCreateOrders =
     ["owner", "manager", "super_admin"].includes(me?.role) ||
@@ -2174,6 +2219,18 @@ function OrdersWorkspace() {
   -------------------------------------------------------- */
 
   const recordLocked = Boolean(selectedOrder) && !canEditRecord(selectedOrder);
+
+  /*
+   * Read-only access is not the same thing as a settled record. A staff
+   * member can be assigned a record with `orders:read` only; they must be
+   * able to open it, but every mutation - items, status, payment, staff
+   * assignment - has to be inert. Keep the two reasons separate so the
+   * copy can say "view-only" instead of pretending a live order is paid
+   * or completed.
+   */
+  const viewOnlyRecord = Boolean(selectedOrder) && !canEditOrders;
+
+  const recordReadOnly = recordLocked || viewOnlyRecord;
 
   const staffNameById = (staffId) => {
     if (!staffId) return null;
@@ -2545,7 +2602,7 @@ function OrdersWorkspace() {
            * disabled, so this is a belt-and-braces guard for the paths that
            * can still reach a save - the keyboard, a stale click.
            */
-          ...(recordLocked
+          ...(recordReadOnly
             ? {}
             : {
                 items: draftItems.map((item) => ({
@@ -3140,6 +3197,10 @@ function OrdersWorkspace() {
         setTenantInfo(data.tenant || null);
         setTenantSlug(data.tenant?.slug || null);
         setServerAccess(data.access || null);
+
+        if (typeof data.teamsEnabled === "boolean") {
+          setTeamsEnabled(data.teamsEnabled);
+        }
       } catch (error) {
         if (requestId === loadSequence.current) {
           console.error("Orders loading error:", error);
@@ -3866,19 +3927,21 @@ function OrdersWorkspace() {
      NOTHING OWING MEANS THE RECORD IS FIXED
      ============================================================
 
-     Two independent ways for a record to stop being editable, and they
+     Three independent reasons a record can stop being editable, and they
      have to agree, because between them they cover the whole of req 4/5:
 
        recordLocked   the stored status is completed or cancelled. The
                       record has already been through every irreversible
                       effect.
 
+       viewOnlyRecord the signed-in user has orders:read but not orders:edit.
+
        billSettled    nothing is owed on it. This is the EARLIER of the
-                      two, and it is the one that matters: a wallet draw
-                      commits the moment it is pressed, so for the round
-                      trip between that draw and the completion landing
-                      the record is holding the customer's money while its
-                      status is still `pending`.
+                      money-related states, and it is the one that matters:
+                      a wallet draw commits the moment it is pressed, so for
+                      the round trip between that draw and the completion
+                      landing the record is holding the customer's money
+                      while its status is still `pending`.
 
      Locking only on `recordLocked` left a window in which the money had
      gone but the items were still editable - adding a line would re-price
@@ -3894,18 +3957,20 @@ function OrdersWorkspace() {
      delivery tracking note. Money decides the bill is done; it does not
      decide the order is. A prepaid delivery still has to be marked in
      transit and delivered, and the courier link is written while it travels -
-     neither can be frozen the moment the money lands. Only `recordLocked`
-     (completed / cancelled) takes those away.
+     neither can be frozen the moment the money lands. Only `recordReadOnly`
+     (completed / cancelled / no edit permission) takes those away.
   */
 
-  const recordFixed = recordLocked || billSettled;
+  const recordFixed = recordReadOnly || billSettled;
 
   /*
    * A record the current user may put back to pending.
    *
-   * Every route into `recordFixed` has something to reverse - a completed or
-   * cancelled status, money out of a wallet, or a discount that covered the
-   * bill - so this no longer insists that money actually moved.
+   * Every editable route into `recordFixed` has something to reverse - a
+   * completed or cancelled status, money out of a wallet, or a discount that
+   * covered the bill - so this no longer insists that money actually moved.
+   * View-only access is excluded: there is nothing to reopen, the user simply
+   * cannot write.
    *
    * It used to. That was correct while the only route out of a settled bill
    * was dragging the status dropdown back by hand. The reset is the escape
@@ -3921,7 +3986,9 @@ function OrdersWorkspace() {
    * same list, asked the same way.
    */
   const canResetRecord =
-    recordFixed && ["owner", "manager", "super_admin"].includes(me?.role);
+    recordFixed &&
+    !viewOnlyRecord &&
+    ["owner", "manager", "super_admin"].includes(me?.role);
 
   /*
    * Whether a reset has anything real to undo, which is not the same question
@@ -4170,10 +4237,33 @@ function OrdersWorkspace() {
 
   const openOrder = (order) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("view", "pos");
-    if (order?.id) {
-      params.set("orderId", order.id);
+
+    /*
+     * The register is the fast path for anyone who can actually run it,
+     * but it is a till: it needs orders create/edit and the product
+     * catalog. A staff member on view-only orders access has none of
+     * those, and opening the register just shows them "POS access
+     * required" instead of the record they were assigned.
+     *
+     * Fall back to the existing detail view (`?id=`), which is what the
+     * assignment controls and the activity timeline are built for. The
+     * server still enforces what that user may PATCH; the view itself is
+     * put into read-only mode below when `canEditOrders` is false.
+     */
+    params.delete("view");
+    params.delete("orderId");
+    params.delete("id");
+
+    if (canUsePos) {
+      params.set("view", "pos");
+
+      if (order?.id) {
+        params.set("orderId", order.id);
+      }
+    } else if (order?.id) {
+      params.set("id", order.id);
     }
+
     router.push(`/business/orders?${params.toString()}`, { scroll: false });
   };
 
@@ -4859,7 +4949,7 @@ function OrdersWorkspace() {
               and the payment is recorded, the owner gets this one action;
               nothing on the page flips the status for them.
             */}
-            {completionSuggested && !recordLocked && (
+            {completionSuggested && !recordReadOnly && (
               <Button
                 type="button"
                 size="sm"
@@ -4892,7 +4982,7 @@ function OrdersWorkspace() {
                * writing the same transition, and a Save pressed alongside it
                * would race a request that is already correct.
                */
-              hidden={recordLocked || autoCompleting}
+              hidden={recordReadOnly || autoCompleting}
               disabled={orderSaving}
               className="h-8 shrink-0 bg-gradient-to-r from-orange-500 to-rose-500 px-2.5 text-xs"
             >
@@ -5362,13 +5452,13 @@ function OrdersWorkspace() {
                      * record is finished.
                      *
                      * So the dropdown stays live through `billSettled`, and
-                     * only `recordLocked` (completed / cancelled - already
-                     * invoiced, already settled) takes it away. On a settled
-                     * bill the owner moves the status by hand and Saves; the
-                     * header's "Mark completed" is the one-press shortcut for
-                     * when the order really is done.
+                     * only `recordReadOnly` (completed / cancelled / no edit
+                     * permission - already invoiced, already settled) takes it
+                     * away. On a settled bill the owner moves the status by
+                     * hand and Saves; the header's "Mark completed" is the
+                     * one-press shortcut for when the order really is done.
                      */
-                    disabled={recordLocked}
+                    disabled={recordReadOnly}
                     className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {recordStatusOptions.map((option) => (
@@ -5389,7 +5479,7 @@ function OrdersWorkspace() {
                     by hand, or press "Mark completed" for the one-press
                     shortcut. Payment and completion are independent.
                   */}
-                  {billSettled && !recordLocked && (
+                  {billSettled && !recordReadOnly && (
                     <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
                       {draftPaymentStatusKey === "paid"
                         ? 'Paid in full. Move the status as the order progresses, or press "Mark completed" when it is done - completion does not follow the payment on its own.'
@@ -5400,7 +5490,14 @@ function OrdersWorkspace() {
                   {recordFixed && (
                     <div className="mt-1 rounded-md border border-dashed px-2 py-1.5">
                       <div className="text-[10px] leading-snug text-muted-foreground">
-                        {recordLocked ? (
+                        {viewOnlyRecord ? (
+                          <>
+                            You have view-only access to this record. The
+                            items, price, schedule, customer, status and
+                            payment details are shown for reference; ask the
+                            owner or a manager to make changes.
+                          </>
+                        ) : recordLocked ? (
                           <>
                             This record is {o.status}, so it is fixed - the
                             items, the price, the schedule and the customer are
@@ -5413,9 +5510,10 @@ function OrdersWorkspace() {
                             are locked the moment the money is taken.
                           </>
                         )}{" "}
-                        {canResetRecord
-                          ? "If that was wrong, reset it below - that is the only way to reopen a fixed record, and it undoes the money as well."
-                          : "Ask the owner or a manager to reset it if it was recorded wrong."}
+                        {!viewOnlyRecord &&
+                          (canResetRecord
+                            ? "If that was wrong, reset it below - that is the only way to reopen a fixed record, and it undoes the money as well."
+                            : "Ask the owner or a manager to reset it if it was recorded wrong.")}
                       </div>
 
                       {canResetRecord && (
@@ -5453,7 +5551,7 @@ function OrdersWorkspace() {
                     <Input
                       value={draftTrackingNote}
                       onChange={(e) => setDraftTrackingNote(e.target.value)}
-                      disabled={recordLocked}
+                      disabled={recordReadOnly}
                       maxLength={500}
                       placeholder="Courier tracking link or note (e.g. Speedpost: https://…)"
                       className="mt-0.5 h-8 text-xs"
@@ -5598,9 +5696,9 @@ function OrdersWorkspace() {
                   </div>
                 )}
 
-                {/* ASSIGNED STAFF (bookings / appointments) */}
+                {/* ASSIGNED STAFF (all record types) */}
 
-                {type === "booking" && (
+                {(teamsEnabled || draftStaffId) && (
                   <div className="sm:col-span-2 lg:col-span-3">
                     <div className="text-[11px] text-muted-foreground">
                       Assigned staff
@@ -5673,8 +5771,11 @@ function OrdersWorkspace() {
 
                         {draftStaffId && (
                           <div className="text-muted-foreground">
-                            Only the owner or a manager can change staff
-                            assignment.
+                            {!teamsEnabled
+                              ? "Staff assignment is turned off."
+                              : me?.id === draftStaffId
+                                ? "Assigned to you."
+                                : "Only an owner or a manager can change staff assignment."}
                           </div>
                         )}
                       </div>
@@ -5926,7 +6027,13 @@ function OrdersWorkspace() {
                    * have made a mistake and most likely not to know it yet.
                    */
                   <div className="text-[11px] leading-snug text-muted-foreground">
-                    {recordLocked ? (
+                    {viewOnlyRecord ? (
+                      <>
+                        You have view-only access to this record, so the items
+                        cannot be changed. Ask the owner or a manager if
+                        something needs correcting.
+                      </>
+                    ) : recordLocked ? (
                       <>
                         This {o.status} record is settled - the items are fixed,
                         because changing them would re-price a bill that has
@@ -5940,7 +6047,7 @@ function OrdersWorkspace() {
                         set as the order progresses.
                       </>
                     )}{" "}
-                    {canResetRecord
+                    {!viewOnlyRecord && canResetRecord
                       ? "If that payment was wrong, reset it from the status above - the money goes back and the record reopens."
                       : ""}
                   </div>
@@ -6563,7 +6670,9 @@ function OrdersWorkspace() {
                             {!method.canPay && (
                               <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                                 {recordFixed
-                                  ? "This record is settled. Reset it to change how it was paid."
+                                  ? viewOnlyRecord
+                                    ? "You have view-only access to this record."
+                                    : "This record is settled. Reset it to change how it was paid."
                                   : amountDue <= 0
                                     ? "Nothing is left to pay on this record."
                                     : "No membership credit is left to draw against it."}
@@ -6797,7 +6906,9 @@ function OrdersWorkspace() {
                                */
                               <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                                 {recordFixed
-                                  ? "This record is settled. Reset it to change how it was paid."
+                                  ? viewOnlyRecord
+                                    ? "You have view-only access to this record."
+                                    : "This record is settled. Reset it to change how it was paid."
                                   : amountDue <= 0
                                     ? "Nothing is left to pay on this record."
                                     : method.value === "wallet" &&
@@ -7041,8 +7152,10 @@ function OrdersWorkspace() {
                     <div className="text-[10px] leading-snug text-muted-foreground">
                       {!walletEnabled
                         ? "Reactivating the wallet feature is needed to return it."
-                        : recordLocked
-                          ? "This record is settled. Reset it instead - a plain return would hand the money back while leaving the invoice live, the stock deducted and the points awarded."
+                        : recordReadOnly
+                          ? viewOnlyRecord
+                            ? "You have view-only access to this record."
+                            : "This record is settled. Reset it instead - a plain return would hand the money back while leaving the invoice live, the stock deducted and the points awarded."
                           : !linkSaved
                             ? "It came from the previously linked customer - return it before settling from anyone else."
                             : "Returned money goes back to the wallet, not to the membership."}
@@ -7068,7 +7181,7 @@ function OrdersWorkspace() {
                    * leave the record claiming to be unpaid while four other
                    * systems still described a completed sale.
                    */}
-                  {walletEnabled && !recordLocked && (
+                  {walletEnabled && !recordReadOnly && (
                     <Button
                       type="button"
                       variant="outline"
@@ -7130,7 +7243,7 @@ function OrdersWorkspace() {
             Back
           </Button>
 
-          {completionSuggested && !recordLocked && (
+          {completionSuggested && !recordReadOnly && (
             <Button
               type="button"
               size="sm"
@@ -7151,7 +7264,7 @@ function OrdersWorkspace() {
             type="button"
             size="sm"
             onClick={saveOrderChanges}
-            hidden={recordLocked || autoCompleting}
+            hidden={recordReadOnly || autoCompleting}
             disabled={orderSaving}
             className="h-8 flex-1 bg-gradient-to-r from-orange-500 to-rose-500 text-xs"
           >
@@ -7687,14 +7800,16 @@ function OrdersWorkspace() {
               className={`w-4 h-4 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
             />
           </Button>
-          <Button
-            type="button"
-            onClick={openCreateDialog}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-sm focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            New Order / Appointment
-          </Button>
+          {canCreateOrders && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors shadow-sm focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              New Order / Appointment
+            </Button>
+          )}
         </div>
       </header>
 
@@ -8763,13 +8878,10 @@ function OrdersWorkspace() {
               </div>
             )}
 
-            {/* STAFF ASSIGNMENT (bookings / appointments only) */}
+            {/* STAFF ASSIGNMENT (all record types) */}
 
-            {canAssignStaff &&
-              ["booking", "appointment", "reservation"].includes(
-                createForm.mode,
-              ) && (
-                <div className="rounded-lg border bg-muted/10 p-3">
+            {canAssignStaff && (
+              <div className="rounded-lg border bg-muted/10 p-3">
                   <div className="mb-2 text-xs font-medium text-muted-foreground">
                     Assigned staff
                   </div>
@@ -8806,8 +8918,8 @@ function OrdersWorkspace() {
                      * - and the tenant has no staff to put there anyway.
                      */
                     <p className="text-xs text-muted-foreground">
-                      No active staff members on this team yet - the booking is
-                      assigned to you, the owner.
+                      No active staff members on this team yet - the record is
+                      assigned to the business owner.
                     </p>
                   )}
                 </div>

@@ -7,6 +7,7 @@ import {
   Clock3,
   Expand,
   History,
+  PauseCircle,
   Plus,
   Shrink,
   Store,
@@ -20,9 +21,11 @@ export default function PosHeader({
   userName,
   heldCount = 0,
   fullscreen = false,
+  activityEnabled = false,
   onExit,
   onNewOrder,
   onHeldOrders,
+  onActivity,
   onToggleFullscreen,
 }) {
   const [now, setNow] = useState(() => new Date());
@@ -71,6 +74,21 @@ export default function PosHeader({
           Online
         </div>
 
+        {activityEnabled && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5 rounded-xl"
+            onClick={onActivity}
+            aria-label="Order activity history"
+            title="Order activity history"
+          >
+            <History className="h-4 w-4" />
+            <span className="hidden sm:inline">Activity</span>
+          </Button>
+        )}
+
         <Button
           type="button"
           variant="outline"
@@ -78,7 +96,7 @@ export default function PosHeader({
           className="h-9 gap-1.5 rounded-xl"
           onClick={onHeldOrders}
         >
-          <History className="h-4 w-4" />
+          <PauseCircle className="h-4 w-4" />
           <span className="hidden sm:inline">Held</span>
           {heldCount > 0 && (
             <span className="rounded-full bg-orange-500 px-1.5 text-[10px] font-bold text-white">

@@ -444,11 +444,14 @@ export default function BusinessLayout({ children }) {
             * this page for the Attendance tab, so hiding it from them
             * would silently break their clock-in. The feature gate is
             * what hides the item from a tenant that hasn't paid.
-            */}
+            *
+            * Staff cannot manage the team, so the label follows what they
+            * can actually do here. Owners and managers keep the full name.
+          */}
           {["owner", "manager", "staff", "super_admin"].includes(user?.role) &&
             hasModule("teams") && (
               <NavItem href="/business/team" icon={Users}>
-                Team &amp; Staff
+                {user?.role === "staff" ? "Attendance" : "Team & Staff"}
               </NavItem>
             )}
           {/* No "settings" grant in the catalog - owner/manager area. */}

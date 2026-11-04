@@ -78,13 +78,18 @@ export async function requireAuth(request, roles = null) {
  * Staff tokens snapshot permissions at login, so a grant made after
  * login isn't in the token until they sign in again. Re-check against
  * the live DB row before rejecting.
+ *
+ * `role` is part of the read even though the query filters by user id:
+ * `hasPermission` resolves staff grants from the role first, so a row
+ * with only `permissions` selected looks like an unknown role and every
+ * live grant was rejected - the exact case this fallback exists for.
  */
 async function staffHasLivePermission(payload, keys, action) {
   try {
     const db = getDb();
 
     const { rows } = await db.query(
-      `SELECT permissions FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT role, permissions FROM users WHERE id = $1 LIMIT 1`,
       [payload.userId],
     );
 

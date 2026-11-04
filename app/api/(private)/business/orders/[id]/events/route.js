@@ -3,6 +3,10 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { json } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getOrderEvents } from "@/lib/order-events";
+import {
+  getStaffRecordScope,
+  staffScopeAllowsRecord,
+} from "@/lib/staff-access";
 
 /**
  * GET /api/business/orders/:id/events
@@ -27,17 +31,24 @@ export async function GET(request, { params }) {
       return json({ events: [] });
     }
 
-    // Scope the order to this tenant first.
+    /*
+     * Scope the order to this tenant, and - for a scoped staff user - to
+     * the records assigned to them. Returning an empty timeline rather
+     * than a different status keeps the drawer's existing empty state and
+     * avoids confirming that someone else's record exists.
+     */
+    const staffScopeId = await getStaffRecordScope(user);
+
     const { rows } = await db.query(
       `
-        SELECT id FROM orders
+        SELECT id, "assignedStaffId" FROM orders
         WHERE id = $1 AND "tenantId" = $2
         LIMIT 1
       `,
       [orderId, user.tenantId],
     );
 
-    if (!rows[0]) {
+    if (!rows[0] || !staffScopeAllowsRecord(staffScopeId, rows[0])) {
       return json({ events: [] });
     }
 
