@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useOutletStore } from "@/lib/outlet-context";
 import {
   Armchair,
@@ -50,6 +51,20 @@ const EMPTY_RESOURCE_FORM = {
   outletId: "",
 };
 
+/** Copy a stored resource into the dialog's form shape. */
+const resourceToForm = (resource) => ({
+  name: resource.name || "",
+  type: resource.type || "table",
+  zone: resource.zone || "",
+  capacity: String(resource.capacity ?? 2),
+  stockQty: String(resource.stockQty ?? 1),
+  price: resource.price ? String(resource.price) : "",
+  description: resource.description || "",
+  amenities: Array.isArray(resource.amenities) ? [...resource.amenities] : [],
+  images: Array.isArray(resource.images) ? [...resource.images] : [],
+  outletId: resource.outletId || "",
+});
+
 export default function BusinessResourcesPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -72,6 +87,9 @@ export default function BusinessResourcesPage() {
   const [outlets, setOutlets] = useState([]);
 
   const outletId = useOutletStore((s) => s.outletId);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const openedEditRef = useRef(null);
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -118,6 +136,35 @@ export default function BusinessResourcesPage() {
       .then((result) => setOutlets(result.outlets || []))
       .catch(() => setOutlets([]));
   }, []);
+
+  /*
+   * Deep link from the Orders → Resources tab: `?edit=<resourceId>`
+   * opens the existing edit dialog once the resource directory finishes
+   * loading, then removes the param so a refresh does not reopen it.
+   */
+  useEffect(() => {
+    const editId = searchParams.get("edit");
+
+    if (
+      !editId ||
+      openedEditRef.current === editId ||
+      !data?.resources?.length
+    ) {
+      return;
+    }
+
+    const resource = data.resources.find((item) => item.id === editId);
+
+    if (!resource) return;
+
+    openedEditRef.current = editId;
+    setEditing(resource);
+    setForm(resourceToForm(resource));
+    setAmenityDraft("");
+    setShowAdd(true);
+
+    router.replace("/business/resources", { scroll: false });
+  }, [data, searchParams, router]);
 
   async function uploadImages(files) {
     if (!files?.length) return;
@@ -216,20 +263,7 @@ export default function BusinessResourcesPage() {
    */
   const openEdit = (resource) => {
     setEditing(resource);
-
-    setForm({
-      name: resource.name || "",
-      type: resource.type || "table",
-      zone: resource.zone || "",
-      capacity: String(resource.capacity ?? 2),
-      stockQty: String(resource.stockQty ?? 1),
-      price: resource.price ? String(resource.price) : "",
-      description: resource.description || "",
-      amenities: Array.isArray(resource.amenities) ? [...resource.amenities] : [],
-      images: Array.isArray(resource.images) ? [...resource.images] : [],
-      outletId: resource.outletId || "",
-    });
-
+    setForm(resourceToForm(resource));
     setAmenityDraft("");
     setShowAdd(true);
   };

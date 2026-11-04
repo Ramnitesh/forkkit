@@ -5,6 +5,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
+import { getStaffRecordScope } from "@/lib/staff-access";
 import {
   normalizeResourceAmenities,
   normalizeResourceDescription,
@@ -45,7 +46,24 @@ export async function GET(request) {
 
     const today = new Date().toISOString().slice(0, 10);
 
-    const [resourceRows, bookingRows] = await Promise.all([
+    /*
+     * Staff see the resource list, but the booking counters must follow
+     * the same assignment scope as the records themselves. Owners and
+     * managers (and every tenant without the teams feature) get the
+     * unscoped totals.
+     */
+    const staffScopeId = await getStaffRecordScope(user);
+
+    const bookingParams = [user.tenantId, today];
+
+    let bookingStaffClause = "";
+
+    if (staffScopeId) {
+      bookingParams.push(staffScopeId);
+      bookingStaffClause = ` AND "assignedStaffId" = $${bookingParams.length}`;
+    }
+
+    const [resourceRows, bookingRows, liveBookingRows] = await Promise.all([
       db.query(
         `
           SELECT id, name, type, zone, capacity, "stockQty", price, images, description, amenities, "isActive", "orderIndex"
@@ -57,28 +75,100 @@ export async function GET(request) {
       ),
       db.query(
         `
-          SELECT "resourceId", COUNT(*)::int AS bookings
+          SELECT
+            "resourceId",
+            COUNT(*) FILTER (
+              WHERE DATE("scheduledAt") = $2::date
+            )::int AS "bookingsToday",
+            COUNT(*)::int AS "bookingsTotal"
           FROM orders
           WHERE "tenantId" = $1
-            AND mode = 'booking'
             AND "resourceId" IS NOT NULL
-            AND DATE("scheduledAt") = $2::date
-            AND status NOT IN ('cancelled')
+            AND (
+              LOWER(TRIM(COALESCE(mode, ''))) IN ('booking', 'appointment', 'reservation')
+              OR (
+                LOWER(TRIM(COALESCE(mode, ''))) NOT IN ('pickup', 'delivery', 'dine-in')
+                AND NULLIF("scheduledAt", '') IS NOT NULL
+              )
+            )
+            AND LOWER(COALESCE(status, '')) <> 'cancelled'
+            ${bookingStaffClause}
           GROUP BY "resourceId"
         `,
-        [user.tenantId, today],
+        bookingParams,
+      ),
+      /*
+       * The cards show live occupancy, not just a count. The ±1 day window
+       * covers timezone edges and overnight stays; the browser decides which
+       * booking is active right now from the actual start/end instants.
+       */
+      db.query(
+        `
+          SELECT
+            o.id,
+            o."bookingId",
+            o."resourceId",
+            o."scheduledAt",
+            o."checkOut",
+            o.nights,
+            o.status,
+            o.mode,
+            o.customer,
+            o.items,
+            o.total,
+            o."paymentStatus",
+            o."assignedStaffId",
+            o."createdAt"
+          FROM orders o
+          WHERE o."tenantId" = $1
+            AND o."resourceId" IS NOT NULL
+            AND LOWER(COALESCE(o.status, '')) <> 'cancelled'
+            AND (
+              LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
+              OR (
+                LOWER(TRIM(COALESCE(o.mode, ''))) NOT IN ('pickup', 'delivery', 'dine-in')
+                AND NULLIF(o."scheduledAt", '') IS NOT NULL
+              )
+            )
+            AND (
+              DATE(o."scheduledAt") BETWEEN ($2::date - 1) AND ($2::date + 1)
+              OR (
+                NULLIF(o."checkOut", '') IS NOT NULL
+                AND DATE(o."checkOut") >= ($2::date - 1)
+                AND DATE(o."scheduledAt") <= ($2::date + 1)
+              )
+            )
+            ${bookingStaffClause}
+          ORDER BY o."scheduledAt" ASC
+        `,
+        bookingParams,
       ),
     ]);
 
     const bookingMap = Object.fromEntries(
-      bookingRows.rows.map((row) => [row.resourceId, Number(row.bookings)]),
+      bookingRows.rows.map((row) => [
+        row.resourceId,
+        {
+          bookingsToday: Number(row.bookingsToday || 0),
+          bookingsTotal: Number(row.bookingsTotal || 0),
+        },
+      ]),
     );
+
+    const liveBookingMap = {};
+
+    for (const row of liveBookingRows.rows) {
+      if (!liveBookingMap[row.resourceId]) liveBookingMap[row.resourceId] = [];
+      liveBookingMap[row.resourceId].push(row);
+    }
 
     return json({
       hasResources: true,
       resources: resourceRows.rows.map((resource) => ({
         ...resource,
-        bookingsToday: bookingMap[resource.id] || 0,
+        bookingsToday: bookingMap[resource.id]?.bookingsToday || 0,
+        bookingsTotal: bookingMap[resource.id]?.bookingsTotal || 0,
+        todayBookings: liveBookingMap[resource.id] || [],
       })),
     });
   } catch (e) {

@@ -23,7 +23,6 @@ import {
   getOrderStatusLabel,
   canEditMembership,
   canEditRecord,
-  isTerminalStatus,
 } from "@/lib/order-status";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
 import { browserUtcOffsetMinutes, formatUtcOffset } from "@/lib/order-window";
@@ -64,15 +63,20 @@ import {
 } from "@/components/ui/dialog";
 import {
   ArrowLeft,
+  Armchair,
+  BedDouble,
   CalendarDays,
+  Car,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
   Clock,
   MapPin,
+  Monitor,
   ShoppingBag,
   ShoppingCart,
   User,
+  Utensils,
   X,
   Plus,
   AlertTriangle,
@@ -83,6 +87,7 @@ import {
   History,
   Loader2,
   MonitorSmartphone,
+  Pencil,
   Receipt,
   RefreshCw,
   Search,
@@ -108,6 +113,201 @@ import {
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const DEFAULT_DURATION_MINUTES = 30;
+
+const RESOURCE_TYPE_META = {
+  table: { label: "Table", icon: Utensils },
+  room: { label: "Room", icon: BedDouble },
+  bed: { label: "Bed", icon: BedDouble },
+  seat: { label: "Seat", icon: Armchair },
+  chair: { label: "Chair", icon: Armchair },
+  parking: { label: "Parking", icon: Car },
+  workstation: { label: "Workstation", icon: Monitor },
+  other: { label: "Other", icon: Armchair },
+};
+
+const RESOURCE_LIVE_TONES = {
+  reserved: {
+    badge: "border-rose-200 bg-rose-50 text-rose-700",
+    dot: "bg-rose-500",
+  },
+  partial: {
+    badge: "border-amber-200 bg-amber-50 text-amber-700",
+    dot: "bg-amber-500",
+  },
+  open: {
+    badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    dot: "bg-emerald-500",
+  },
+  inactive: {
+    badge: "border-slate-200 bg-slate-100 text-slate-500",
+    dot: "bg-slate-400",
+  },
+};
+
+/**
+ * Parse the mixed timestamp shapes this app stores without forcing a
+ * date-only value through UTC midnight (which is the previous day in IST).
+ */
+const parseBookingMoment = (value) => {
+  if (!value) return null;
+
+  const raw = String(value);
+
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? new Date(`${raw}T12:00:00`)
+    : new Date(raw);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const getBookingEndMoment = (booking) => {
+  const start = parseBookingMoment(booking?.scheduledAt);
+
+  if (!start) return null;
+
+  /*
+   * A stay is blocked until the end of its check-out day. The exact
+   * check-out hour belongs to the property, but keeping the room marked
+   * occupied through the checkout date is safer than showing it free at
+   * midnight while the guest may still be in it.
+   */
+  if (booking?.checkOut) {
+    const raw = String(booking.checkOut);
+
+    return /^\d{4}-\d{2}-\d{2}$/.test(raw)
+      ? new Date(`${raw}T23:59:59`)
+      : parseBookingMoment(raw);
+  }
+
+  const itemDuration =
+    booking?.items?.[0]?.duration ?? booking?.items?.[0]?.durationMinutes;
+
+  return getScheduledEnd({
+    ...booking,
+    duration: itemDuration ?? booking?.duration,
+  });
+};
+
+/**
+ * The live state shown on a resource card:
+ *
+ *   reserved  - every unit is occupied right now
+ *   partial   - some units are occupied (room types with stockQty > 1)
+ *   open      - nothing is occupying it; show the next arrival or the
+ *               time the previous booking vacated
+ *   inactive  - the resource is switched off
+ */
+const getResourceLiveState = (resource, now) => {
+  if (resource?.isActive === false) {
+    return {
+      key: "inactive",
+      label: "Inactive",
+      detail: "Not taking bookings",
+      ...RESOURCE_LIVE_TONES.inactive,
+    };
+  }
+
+  const capacity = Math.max(1, Number(resource?.stockQty) || 1);
+
+  const bookings = Array.isArray(resource?.todayBookings)
+    ? resource.todayBookings
+    : [];
+
+  const active = [];
+  let lastEnded = null;
+  let next = null;
+  const nowMs = now.getTime();
+
+  for (const booking of bookings) {
+    const start = parseBookingMoment(booking.scheduledAt);
+
+    if (!start) continue;
+
+    const end = getBookingEndMoment(booking);
+
+    if (!end) continue;
+
+    const status = String(booking.status || "")
+      .trim()
+      .toLowerCase();
+
+    if (status === "cancelled") continue;
+
+    const completed = status === "completed";
+
+    if (!completed && start.getTime() <= nowMs && end.getTime() > nowMs) {
+      active.push({ booking, start, end });
+      continue;
+    }
+
+    if (end.getTime() <= nowMs) {
+      if (!lastEnded || end.getTime() > lastEnded.end.getTime()) {
+        lastEnded = { booking, start, end };
+      }
+
+      continue;
+    }
+
+    if (completed) continue;
+
+    if (!next || start.getTime() < next.start.getTime()) {
+      next = { booking, start, end };
+    }
+  }
+
+  if (active.length > 0) {
+    const primary = active.reduce((soonest, current) =>
+      current.end.getTime() < soonest.end.getTime() ? current : soonest,
+    );
+
+    const detail = primary.booking.checkOut
+      ? `Check-out ${formatCalendarDate(primary.booking.checkOut)}`
+      : `Vacates ${formatTime(primary.end)}`;
+
+    if (active.length >= capacity) {
+      return {
+        key: "reserved",
+        label: "Reserved now",
+        detail,
+        ...RESOURCE_LIVE_TONES.reserved,
+      };
+    }
+
+    return {
+      key: "partial",
+      label: `${active.length}/${capacity} reserved`,
+      detail,
+      ...RESOURCE_LIVE_TONES.partial,
+    };
+  }
+
+  if (next) {
+    return {
+      key: "open",
+      label: "Open now",
+      detail: sameDay(next.start, now)
+        ? `Next ${formatTime(next.start)}`
+        : `Next ${formatCalendarDate(next.start)}`,
+      ...RESOURCE_LIVE_TONES.open,
+    };
+  }
+
+  if (lastEnded) {
+    return {
+      key: "open",
+      label: "Open now",
+      detail: `Vacated ${formatTime(lastEnded.end)}`,
+      ...RESOURCE_LIVE_TONES.open,
+    };
+  }
+
+  return {
+    key: "open",
+    label: "Open now",
+    detail: "No bookings today",
+    ...RESOURCE_LIVE_TONES.open,
+  };
+};
 
 // ============================================================
 // DATE HELPERS
@@ -781,12 +981,14 @@ function RecordTypeTabs({
   access,
   orderLabel,
   bookingLabel,
+  resourceCount = 0,
 }) {
   const tabClass = "h-7 shrink-0 px-2.5 text-xs";
 
   const showsOrders = access.hasOrders;
   const showsBookings = access.supportsBookings;
   const showsCalendar = access.bookingAvailable;
+  const showsResources = resourceCount > 0;
 
   // "All" only means something when the page can actually show both.
   const showsAll = showsOrders && showsBookings && access.bookingAvailable;
@@ -846,6 +1048,19 @@ function RecordTypeTabs({
         >
           <CalendarDays className="mr-1 h-3.5 w-3.5" />
           Calendar
+        </Button>
+      )}
+
+      {showsResources && (
+        <Button
+          type="button"
+          size="sm"
+          className={tabClass}
+          variant={typeFilter === "resource" ? "default" : "ghost"}
+          onClick={() => onChange("resource")}
+        >
+          <Armchair className="mr-1 h-3.5 w-3.5" />
+          Resources
         </Button>
       )}
     </div>
@@ -1184,7 +1399,7 @@ function OrdersWorkspace() {
     100,
   );
 
-  const typeFilter = ["all", "order", "booking", "calendar"].includes(
+  const typeFilter = ["all", "order", "booking", "calendar", "resource"].includes(
     searchParams.get("type"),
   )
     ? searchParams.get("type")
@@ -1633,6 +1848,21 @@ function OrdersWorkspace() {
   // Bookable resources (tables, rooms, beds…) for the booking dropdown.
   const [resourceList, setResourceList] = useState([]);
 
+  // Resource-first view: the resource whose bookings are open, and the
+  // bookings fetched for it. Kept separate from `resourceList` because the
+  // inline detail panel loads the full history on demand while the cards
+  // only carry today's/total counts.
+  const [selectedResource, setSelectedResource] = useState(null);
+  const [resourceBookings, setResourceBookings] = useState([]);
+  const [resourceBookingsOpen, setResourceBookingsOpen] = useState(false);
+  const [resourceBookingsLoading, setResourceBookingsLoading] = useState(false);
+  const [resourceBookingView, setResourceBookingView] = useState("all");
+  const [resourceQuery, setResourceQuery] = useState("");
+  const resourceDetailRef = useRef(null);
+
+  // Live occupancy clock for the resource cards ("Reserved now", "Open").
+  const [resourceNow, setResourceNow] = useState(() => new Date());
+
   // Customer directory search (create + edit customer picker).
   const [customerQuery, setCustomerQuery] = useState("");
   const [customerResults, setCustomerResults] = useState([]);
@@ -2037,36 +2267,53 @@ function OrdersWorkspace() {
     loadStaffContext();
   }, []);
 
-  // Bookable resources for the Table / spot dropdown (bookings).
-  useEffect(() => {
+  // Bookable resources for the Table / spot dropdown (bookings) and the
+  // Resources tab. Re-read when the tab changes so occupancy and counts
+  // include bookings saved from POS during this session.
+  const loadResources = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
 
-    let cancelled = false;
+    try {
+      const res = await fetch("/api/business/resources", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-    const loadResources = async () => {
-      try {
-        const res = await fetch("/api/business/resources", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+      const data = await res.json();
 
-        const data = await res.json();
+      setResourceList(
+        res.ok && Array.isArray(data.resources) ? data.resources : [],
+      );
+    } catch {
+      setResourceList([]);
+    }
+  }, []);
 
-        if (!cancelled) {
-          setResourceList(
-            res.ok && Array.isArray(data.resources) ? data.resources : [],
-          );
-        }
-      } catch {
-        if (!cancelled) setResourceList([]);
-      }
-    };
+  useEffect(() => {
+    if (typeFilter === "resource") {
+      setResourceNow(new Date());
+    }
 
     loadResources();
+  }, [typeFilter, loadResources]);
 
-    return () => {
-      cancelled = true;
-    };
+  useEffect(() => {
+    const timer = setInterval(() => setResourceNow(new Date()), 30_000);
+
+    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!resourceBookingsOpen) return;
+
+    const timer = setTimeout(() => {
+      resourceDetailRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+
+    return () => clearTimeout(timer);
+  }, [resourceBookingsOpen, selectedResource?.id]);
 
   /*
    * Only owners / managers / super admins can assign staff, and only while
@@ -2092,6 +2339,10 @@ function OrdersWorkspace() {
   const canReadProducts =
     ["owner", "manager", "super_admin"].includes(me?.role) ||
     canAccess(me?.permissions, "products", "read");
+
+  const canEditResources =
+    ["owner", "manager", "super_admin"].includes(me?.role) ||
+    canAccess(me?.permissions, "resources", "edit");
 
   const canUsePos =
     canReadOrders && canCreateOrders && canEditOrders && canReadProducts;
@@ -3276,6 +3527,14 @@ function OrdersWorkspace() {
   const recordCaps = getRecordCapabilities(tenantTemplate);
 
   /*
+   * A resource booking only makes sense where the tenant supports
+   * bookings at all. Services always book; other templates opt in via
+   * `hasBookings`, which is the same gate the create dialog uses.
+   */
+  const canCreateResourceBookings =
+    canCreateOrders && (recordCaps.isService || recordCaps.hasBookings);
+
+  /*
    * What the page is allowed to show. The server already resolved this
    * (template capability + `bookings` activation + grandfather count), so
    * consume its verdict rather than re-deriving it from the loaded page,
@@ -3376,6 +3635,26 @@ function OrdersWorkspace() {
     setCustomerResults([]);
 
     setCreateOpen(true);
+  };
+
+  /**
+   * Open the create form already pointed at a resource. The form still
+   * lets the owner pick the customer, time and optional service/items;
+   * the booking is linked to the resource before it opens.
+   */
+  const openCreateBookingForResource = (resource) => {
+    openCreateDialog();
+
+    setCreateForm((prev) => ({
+      ...prev,
+      mode: recordCaps.isService ? "appointment" : "booking",
+      customer: {
+        ...prev.customer,
+        tableNumber: resource?.name || "",
+      },
+    }));
+
+    setCreateResourceId(resource?.id || "");
   };
 
   /**
@@ -3548,6 +3827,7 @@ function OrdersWorkspace() {
       }
 
       setCreateOpen(false);
+      loadResources();
       toast.success(
         createForm.mode === "booking"
           ? "Booking created"
@@ -4210,6 +4490,65 @@ function OrdersWorkspace() {
     }
 
     router.push(`/business/orders?${params.toString()}`, { scroll: false });
+  };
+
+  // ============================================================
+  // RESOURCE BOOKINGS
+  // ============================================================
+
+  /**
+   * Open one resource's complete booking history inline. The endpoint
+   * already applies staff assignment scoping, so the panel shows exactly
+   * the records the signed-in user is allowed to read.
+   */
+  const openResourceBookings = async (resource) => {
+    setSelectedResource(resource);
+    setResourceBookingsOpen(true);
+    setResourceBookings([]);
+    setResourceBookingView("all");
+    setResourceBookingsLoading(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch(
+        `/api/business/resources/${encodeURIComponent(resource.id)}/bookings`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Unable to load resource bookings");
+      }
+
+      setResourceBookings(Array.isArray(data.bookings) ? data.bookings : []);
+      setSelectedResource((current) =>
+        current?.id === resource.id ? { ...current, ...data.resource } : current,
+      );
+    } catch (error) {
+      toast.error(error.message || "Unable to load resource bookings");
+    } finally {
+      setResourceBookingsLoading(false);
+    }
+  };
+
+  const closeResourceBookings = () => {
+    setResourceBookingsOpen(false);
+    setSelectedResource(null);
+    setResourceBookings([]);
+    setResourceBookingsLoading(false);
+  };
+
+  const openResourceBookingOrder = (booking) => {
+    if (!booking?.orderId) return;
+
+    closeResourceBookings();
+    openOrder({ id: booking.orderId });
   };
 
   // ============================================================
@@ -7499,6 +7838,7 @@ function OrdersWorkspace() {
           access={access}
           orderLabel={orderLabel}
           bookingLabel={bookingLabel}
+          resourceCount={resourceList.length}
         />
 
         {/* COMPACT MONTH GRID */}
@@ -7887,6 +8227,19 @@ function OrdersWorkspace() {
               Calendar View
             </button>
           )}
+          {resourceList.length > 0 && (
+            <button
+              onClick={() => setTypeFilter("resource")}
+              className={`px-4 py-2.5 text-sm flex items-center gap-1.5 transition-all ${
+                typeFilter === "resource"
+                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
+                  : "font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent"
+              }`}
+            >
+              <Armchair className="w-4 h-4 text-slate-400" />
+              Resources
+            </button>
+          )}
         </div>
         <div className="hidden md:flex items-center text-xs text-slate-500 gap-1.5">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -7894,8 +8247,10 @@ function OrdersWorkspace() {
         </div>
       </nav>
 
-      {/* WORKFLOW STEPPER TABS */}
-      <section className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm">
+      {typeFilter !== "resource" && (
+        <>
+          {/* WORKFLOW STEPPER TABS */}
+          <section className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
           {stages
             .filter(
@@ -8142,9 +8497,230 @@ function OrdersWorkspace() {
           </Button>
         )}
       </section>
+        </>
+      )}
+
+      {/* RESOURCE DIRECTORY */}
+      {typeFilter === "resource" && (
+        <section className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Armchair className="h-4 w-4 text-slate-500" />
+                Resources
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Live availability. Click a resource to see every booking,
+                appointment price and linked order.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={resourceQuery}
+                  onChange={(event) => setResourceQuery(event.target.value)}
+                  placeholder="Search resources…"
+                  aria-label="Search resources"
+                  className="h-8 w-52 pl-8 text-xs"
+                />
+              </div>
+
+              <Badge variant="secondary" className="shrink-0 text-[10px]">
+                {resourceList.length}
+              </Badge>
+            </div>
+          </div>
+
+          {(() => {
+            const query = resourceQuery.trim().toLowerCase();
+            const visibleResources = query
+              ? resourceList.filter((resource) =>
+                  [resource.name, resource.type, resource.zone]
+                    .filter(Boolean)
+                    .some((value) =>
+                      String(value).toLowerCase().includes(query),
+                    ),
+                )
+              : resourceList;
+
+            if (visibleResources.length === 0) {
+              return (
+                <div className="px-6 py-12 text-center">
+                  <Armchair className="mx-auto h-8 w-8 text-slate-300" />
+                  <p className="mt-2 text-sm font-semibold text-slate-900">
+                    No resources found
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {resourceList.length === 0
+                      ? "Add tables, rooms, beds or seats in Resources first."
+                      : "Nothing matches this search."}
+                  </p>
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleResources.map((resource) => {
+                  const meta =
+                    RESOURCE_TYPE_META[resource.type] ||
+                    RESOURCE_TYPE_META.other;
+                  const Icon = meta.icon;
+                  const live = getResourceLiveState(resource, resourceNow);
+                  const todayCount = (
+                    Array.isArray(resource.todayBookings)
+                      ? resource.todayBookings
+                      : []
+                  ).filter((booking) => {
+                    const start = parseBookingMoment(booking.scheduledAt);
+
+                    if (!start) return false;
+                    if (sameDay(start, resourceNow)) return true;
+
+                    if (!booking.checkOut) return false;
+
+                    const end = getBookingEndMoment(booking);
+
+                    return Boolean(
+                      end &&
+                        start.getTime() <= resourceNow.getTime() &&
+                        end.getTime() >= resourceNow.getTime(),
+                    );
+                  }).length;
+
+                  const isSelected =
+                    resourceBookingsOpen &&
+                    selectedResource?.id === resource.id;
+
+                  return (
+                    <div
+                      key={resource.id}
+                      className={`group flex flex-col rounded-xl border bg-white shadow-sm transition hover:border-slate-300 hover:bg-slate-50/70 ${
+                        isSelected
+                          ? "border-slate-900 ring-2 ring-slate-900/10"
+                          : "border-slate-200"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openResourceBookings(resource)}
+                        aria-expanded={isSelected}
+                        className="flex flex-1 flex-col p-3 text-left"
+                      >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            resource.isActive === false
+                              ? "bg-slate-100 text-slate-400"
+                              : "bg-slate-900 text-white"
+                          }`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-sm font-bold text-slate-900">
+                              {resource.name}
+                            </span>
+                          </div>
+
+                          <div className="mt-0.5 truncate text-xs capitalize text-slate-500">
+                            {meta.label}
+                            {resource.zone ? ` · ${resource.zone}` : ""}
+                            {Number(resource.capacity) > 0
+                              ? ` · ${resource.capacity} seat${
+                                  Number(resource.capacity) === 1 ? "" : "s"
+                                }`
+                              : ""}
+                            {Number(resource.stockQty) > 1
+                              ? ` · ${resource.stockQty} units`
+                              : ""}
+                          </div>
+                        </div>
+
+                        {isSelected ? (
+                          <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-slate-500" />
+                        ) : (
+                          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                        <span
+                          className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${live.badge}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${live.dot}`}
+                          />
+                          {live.label}
+                        </span>
+
+                        <span className="truncate text-[10px] font-medium text-slate-500">
+                          {live.detail}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
+                        <span className="inline-flex items-center gap-1">
+                          <CalendarDays className="h-3 w-3" />
+                          {todayCount} today
+                        </span>
+
+                        <span className="text-slate-300">·</span>
+
+                        <span>
+                          {resource.bookingsTotal || 0} booking
+                          {Number(resource.bookingsTotal) === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      </button>
+
+                      <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
+                        {canCreateResourceBookings ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={resource.isActive === false}
+                            onClick={() => openCreateBookingForResource(resource)}
+                            className="h-7 px-2 text-[11px]"
+                          >
+                            <Plus className="mr-1 h-3 w-3" />
+                            New booking
+                          </Button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">
+                            View bookings
+                          </span>
+                        )}
+
+                        {canEditResources && (
+                          <Link
+                            href={`/business/resources?edit=${encodeURIComponent(
+                              resource.id,
+                            )}`}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit resource
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </section>
+      )}
 
       {/* LIST */}
-      {isBookingsLocked ? (
+      {typeFilter !== "resource" &&
+        (isBookingsLocked ? (
         <BookingsUpgradeCard access={access} />
       ) : stageOrders.length === 0 ? (
         <Card className="p-8 text-center border-slate-200 shadow-sm">
@@ -8510,10 +9086,10 @@ function OrdersWorkspace() {
             </div>
           </footer>
         </main>
-      )}
+        ))}
 
       {/* PAGINATION */}
-      {!isCalendarView && totalPages > 1 && (
+      {typeFilter !== "resource" && !isCalendarView && totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
           <div className="flex items-center gap-2 text-sm text-slate-600">
             <span>
@@ -8557,6 +9133,496 @@ function OrdersWorkspace() {
             </Button>
           </div>
         </div>
+      )}
+
+      {/* RESOURCE BOOKINGS — inline panel */}
+      {typeFilter === "resource" && resourceBookingsOpen && (
+        <section
+          ref={resourceDetailRef}
+          className="scroll-mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+        >
+          {(() => {
+            const meta =
+              RESOURCE_TYPE_META[selectedResource?.type] ||
+              RESOURCE_TYPE_META.other;
+            const ResourceIcon = meta.icon;
+            const live = selectedResource
+              ? getResourceLiveState(selectedResource, resourceNow)
+              : null;
+            const nowMs = resourceNow.getTime();
+            const withMoment = resourceBookings.map((booking) => ({
+              booking,
+              start: parseBookingMoment(
+                booking.scheduledAt || booking.createdAt,
+              ),
+              end: getBookingEndMoment(booking),
+            }));
+            const isPast = ({ booking, start, end }) => {
+              const status = String(
+                booking.bookingStatus || booking.orderStatus || "",
+              )
+                .trim()
+                .toLowerCase();
+
+              if (status === "completed" || status === "cancelled") {
+                return true;
+              }
+
+              const moment = end || start;
+
+              return moment ? moment.getTime() < nowMs : false;
+            };
+            const upcoming = withMoment.filter((item) => !isPast(item)).length;
+            const past = withMoment.filter(isPast).length;
+            const views = [
+              { value: "all", label: "All", count: resourceBookings.length },
+              { value: "upcoming", label: "Upcoming", count: upcoming },
+              { value: "past", label: "Past", count: past },
+            ];
+            const visible = withMoment.filter((item) => {
+              if (resourceBookingView === "all") return true;
+
+              return resourceBookingView === "upcoming"
+                ? !isPast(item)
+                : isPast(item);
+            });
+            const groups = [];
+
+            for (const item of visible) {
+              const key = item.start ? getDateKey(item.start) : "unscheduled";
+              let group = groups.find((candidate) => candidate.key === key);
+
+              if (!group) {
+                group = { key, date: item.start, bookings: [] };
+                groups.push(group);
+              }
+
+              group.bookings.push(item.booking);
+            }
+
+            const dateHeading = (date) => {
+              if (!date) return "Unscheduled";
+              if (sameDay(date, resourceNow)) return "Today";
+              if (sameDay(date, addDays(resourceNow, 1))) return "Tomorrow";
+              if (sameDay(date, addDays(resourceNow, -1))) return "Yesterday";
+
+              return date.toLocaleDateString("en-IN", {
+                weekday: "long",
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              });
+            };
+
+            return (
+              <>
+                <div className="border-b border-slate-200 bg-slate-50/70 px-5 pb-3 pt-5">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+                        <ResourceIcon className="h-4 w-4" />
+                      </span>
+                      <h2 className="min-w-0 flex-1 truncate text-lg font-bold text-slate-900">
+                        {selectedResource?.name || "Resource"}
+                      </h2>
+                      {live && (
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${live.badge}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${live.dot}`}
+                          />
+                          {live.label}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={closeResourceBookings}
+                        aria-label="Close resource bookings"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[46px] text-sm text-slate-500">
+                      <span className="capitalize">{meta.label}</span>
+                      {selectedResource?.zone && (
+                        <span>· {selectedResource.zone}</span>
+                      )}
+                      <span>
+                        · {resourceBookings.length} booking
+                        {resourceBookings.length === 1 ? "" : "s"}
+                      </span>
+                      {live?.detail && <span>· {live.detail}</span>}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2 pl-[46px]">
+                      {canCreateResourceBookings && selectedResource && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={selectedResource.isActive === false}
+                          onClick={() =>
+                            openCreateBookingForResource(selectedResource)
+                          }
+                          className="h-7 px-2 text-[11px]"
+                        >
+                          <Plus className="mr-1 h-3 w-3" />
+                          New booking
+                        </Button>
+                      )}
+
+                      {canEditResources && selectedResource && (
+                        <Link
+                          href={`/business/resources?edit=${encodeURIComponent(
+                            selectedResource.id,
+                          )}`}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit resource
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+                    {views.map((view) => (
+                      <button
+                        key={view.value}
+                        type="button"
+                        onClick={() => setResourceBookingView(view.value)}
+                        className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                          resourceBookingView === view.value
+                            ? "bg-white text-slate-900 shadow-sm"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        {view.label}
+                        <span className="ml-1 text-[10px] font-normal text-slate-400">
+                          {view.count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-5">
+                  {resourceBookingsLoading ? (
+                    <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading bookings…
+                    </div>
+                  ) : resourceBookings.length === 0 ? (
+                    <div className="py-10 text-center">
+                      <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
+                      <p className="mt-2 text-sm font-semibold">
+                        No bookings yet
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        This resource has not been booked yet.
+                      </p>
+                    </div>
+                  ) : visible.length === 0 ? (
+                    <div className="py-10 text-center text-sm text-slate-500">
+                      No {resourceBookingView} bookings for this resource.
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {groups.map((group) => (
+                        <div key={group.key} className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              {dateHeading(group.date)}
+                            </h3>
+                            <div className="h-px flex-1 bg-slate-200" />
+                            <span className="text-[10px] text-slate-400">
+                              {group.bookings.length}
+                            </span>
+                          </div>
+
+                          {group.bookings.map((booking, index) => {
+                            const customer = booking.customer || {};
+                            const scheduled = parseBookingMoment(
+                              booking.scheduledAt || booking.createdAt,
+                            );
+                            const end = getBookingEndMoment(booking);
+                            const bookingStatus =
+                              booking.bookingStatus ||
+                              booking.orderStatus ||
+                              "pending";
+                            const statusLabel =
+                              getStatusLabel(
+                                resolvedStatusConfig,
+                                "bookings",
+                                bookingStatus,
+                              ) || getOrderStatusLabel(bookingStatus);
+                            const orderCount = Number(booking.orderCount || 0);
+                            const orderTotal = Number(booking.orderTotal || 0);
+                            const bookingPrice =
+                              Number(booking.bookingPrice || 0) ||
+                              (orderCount === 0
+                                ? Number(selectedResource?.price || 0)
+                                : 0);
+                            const orders =
+                              Array.isArray(booking.orders) &&
+                              booking.orders.length > 0
+                                ? booking.orders
+                                : booking.orderId
+                                  ? [
+                                      {
+                                        id: booking.orderId,
+                                        no: null,
+                                        status: booking.orderStatus,
+                                        paymentStatus: booking.paymentStatus,
+                                        total: booking.orderTotal,
+                                      },
+                                    ]
+                                  : [];
+                            const assignedName = booking.assignedStaffId
+                              ? staffNameById(booking.assignedStaffId)
+                              : null;
+                            const item = booking.items?.[0];
+                            const isStay = Boolean(booking.checkOut);
+                            const reference =
+                              booking.bookingId || booking.orderId;
+                            const timeRange = isStay
+                              ? `${formatCalendarDate(
+                                  booking.scheduledAt,
+                                )} → ${formatCalendarDate(booking.checkOut)}`
+                              : scheduled
+                                ? `${formatTime(scheduled)}${
+                                    end ? ` – ${formatTime(end)}` : ""
+                                  }`
+                                : "No schedule";
+
+                            return (
+                              <div
+                                key={
+                                  booking.bookingId ||
+                                  booking.orderId ||
+                                  `${group.key}-${index}`
+                                }
+                                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                              >
+                                <div className="flex items-start gap-3 p-3">
+                                  <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-lg bg-slate-50 px-2 py-2 text-center">
+                                    <div className="text-sm font-bold text-slate-900">
+                                      {scheduled ? formatTime(scheduled) : "--"}
+                                    </div>
+                                    {isStay ? (
+                                      <div className="text-[9px] font-medium uppercase tracking-wide text-slate-500">
+                                        Stay
+                                      </div>
+                                    ) : end ? (
+                                      <div className="text-[10px] text-slate-500">
+                                        {formatTime(end)}
+                                      </div>
+                                    ) : null}
+                                  </div>
+
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                          <span className="truncate text-sm font-bold text-slate-900">
+                                            {customer.name || "Unknown customer"}
+                                          </span>
+                                          <Badge
+                                            variant="outline"
+                                            className="shrink-0 px-1.5 py-0 text-[10px]"
+                                          >
+                                            {statusLabel}
+                                          </Badge>
+                                        </div>
+
+                                        <div className="mt-0.5 truncate text-xs text-slate-500">
+                                          {item?.name ||
+                                            (isStay
+                                              ? "Room stay"
+                                              : "Reservation")}
+                                          {item?.variantLabel
+                                            ? ` · ${item.variantLabel}`
+                                            : ""}
+                                        </div>
+
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+                                          <span>
+                                            {customer.phone || "No phone"}
+                                          </span>
+                                          <span className="text-slate-300">
+                                            ·
+                                          </span>
+                                          <span className="capitalize">
+                                            {booking.bookingType || "booking"}
+                                          </span>
+                                          <span className="text-slate-300">
+                                            ·
+                                          </span>
+                                          <span className="inline-flex items-center gap-1">
+                                            <UserCheck className="h-3 w-3" />
+                                            {assignedName || "Unassigned"}
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      <div className="flex flex-col items-end gap-1">
+                                        <div className="text-right">
+                                          <div className="text-base font-bold tabular-nums text-slate-900">
+                                            {bookingPrice > 0
+                                              ? inr(bookingPrice)
+                                              : "No charge"}
+                                          </div>
+                                          <div className="text-[9px] uppercase tracking-wide text-slate-400">
+                                            Booking price
+                                          </div>
+                                        </div>
+
+                                        {booking.orderId && (
+                                          <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() =>
+                                              openResourceBookingOrder(booking)
+                                            }
+                                            className="h-7 px-2 text-[11px]"
+                                          >
+                                            <Pencil className="mr-1 h-3 w-3" />
+                                            {canEditOrders
+                                              ? "Edit booking"
+                                              : "View booking"}
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
+                                        {timeRange}
+                                      </span>
+                                      {Number(booking.guests) > 0 && (
+                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                                          {booking.guests} guest
+                                          {Number(booking.guests) === 1
+                                            ? ""
+                                            : "s"}
+                                        </span>
+                                      )}
+                                      {Number(booking.nights) > 0 && (
+                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                                          {booking.nights} night
+                                          {Number(booking.nights) === 1
+                                            ? ""
+                                            : "s"}
+                                        </span>
+                                      )}
+                                      {reference && (
+                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-slate-500">
+                                          #
+                                          {String(reference)
+                                            .slice(0, 8)
+                                            .toUpperCase()}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                      <div className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-2">
+                                        <div className="text-[9px] font-semibold uppercase tracking-wide text-emerald-700">
+                                          Booking / appointment
+                                        </div>
+                                        <div className="text-sm font-bold text-emerald-900">
+                                          {bookingPrice > 0
+                                            ? inr(bookingPrice)
+                                            : "Reservation only"}
+                                        </div>
+                                        <div className="truncate text-[10px] text-emerald-700">
+                                          {item?.name ||
+                                            (isStay
+                                              ? "Room stay"
+                                              : "Reservation")}
+                                        </div>
+                                      </div>
+
+                                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                                        <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                                          Linked orders
+                                        </div>
+                                        <div className="text-sm font-bold text-slate-900">
+                                          {orderCount > 0
+                                            ? inr(orderTotal)
+                                            : "None"}
+                                        </div>
+                                        <div className="text-[10px] text-slate-500">
+                                          {orderCount > 0
+                                            ? `${orderCount} order${
+                                                orderCount === 1 ? "" : "s"
+                                              }`
+                                            : "No order raised"}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {orders.length > 0 ? (
+                                      <div className="mt-2 rounded-lg border border-slate-200 bg-white">
+                                        <div className="border-b bg-slate-50/70 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                                          Orders
+                                        </div>
+                                        <div className="divide-y divide-slate-100">
+                                          {orders.map((order) => (
+                                            <button
+                                              key={order.id}
+                                              type="button"
+                                              onClick={() =>
+                                                openResourceBookingOrder({
+                                                  orderId: order.id,
+                                                })
+                                              }
+                                              className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-[11px] transition hover:bg-slate-50"
+                                            >
+                                              <span className="font-mono text-[10px] text-slate-500">
+                                                #
+                                                {String(
+                                                  order.no || order.id || "",
+                                                )
+                                                  .slice(0, 8)
+                                                  .toUpperCase()}
+                                              </span>
+                                              <span className="truncate capitalize text-slate-500">
+                                                {order.status || "pending"} ·{" "}
+                                                {order.paymentStatus ||
+                                                  "unpaid"}
+                                              </span>
+                                              <span className="ml-auto font-semibold text-slate-900">
+                                                {inr(order.total)}
+                                              </span>
+                                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div className="mt-2 rounded-lg border border-dashed border-slate-200 px-2 py-1.5 text-[11px] text-slate-500">
+                                        Reservation only · no linked orders.
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
+        </section>
       )}
 
       {/* CREATE ORDER / APPOINTMENT DIALOG */}
