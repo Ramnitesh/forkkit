@@ -1287,7 +1287,7 @@ function OrdersWorkspace() {
     100,
   );
 
-  const typeFilter = ["all", "order", "resource"].includes(
+  const typeFilter = ["all", "order", "booking", "resource"].includes(
     searchParams.get("type"),
   )
     ? searchParams.get("type")
@@ -1401,7 +1401,9 @@ function OrdersWorkspace() {
     params.set("stage", activeStage);
     if (statusFilter) params.set("status", statusFilter);
     if (paymentFilter) params.set("pay", paymentFilter);
-    if (typeFilter === "order") params.set("type", typeFilter);
+    if (typeFilter === "order" || typeFilter === "booking") {
+      params.set("type", typeFilter);
+    }
     params.set("page", String(page));
     params.set("limit", String(pageSize));
 
@@ -1713,6 +1715,31 @@ function OrdersWorkspace() {
   const [resourceBookingsOpen, setResourceBookingsOpen] = useState(false);
   const [resourceBookingsLoading, setResourceBookingsLoading] = useState(false);
   const [resourceBookingView, setResourceBookingView] = useState("all");
+
+  /*
+   * Workflow-step filter inside the resource detail panel. Null shows
+   * every booking; a stage key (pending, confirmed, …) narrows the
+   * panel's list exactly the way the top tabs' step cards do.
+   */
+  const [resourceStageFilter, setResourceStageFilter] = useState(null);
+
+  /*
+   * The resource panel reuses the main listing's filter vocabulary, applied
+   * client-side to the bookings already loaded for the open resource:
+   * date-window preset + custom range, paid/unpaid, and the same search
+   * (record id / customer name / phone). Each filter resets the panel's
+   * own pager, which is client-side because the dataset is small.
+   */
+  const [resourceSearch, setResourceSearch] = useState("");
+  const [resourcePay, setResourcePay] = useState("all");
+  const [resourceDateRange, setResourceDateRange] = useState(null);
+  const [resourceRangeOpen, setResourceRangeOpen] = useState(false);
+  const [resourceRangeDraft, setResourceRangeDraft] = useState({
+    from: undefined,
+    to: undefined,
+  });
+  const [resourcePage, setResourcePage] = useState(1);
+  const [resourcePageSize, setResourcePageSize] = useState(25);
 
   /*
    * Per-resource detail panel tabs. "bookings" renders the grouped list
@@ -2242,14 +2269,21 @@ function OrdersWorkspace() {
   );
 
   /*
-   * The filter dropdown lists the workflow this business actually runs,
-   * labeled the way Settings named it. Service templates (salon / spa /
-   * gym) run no order workflow, so their filter speaks bookings instead.
+   * The filter dropdown lists the workflow the ACTIVE TAB runs, labeled the
+   * way Settings named it. The Bookings tab speaks the "bookings" workflow
+   * (Requested → Confirmed → …), service templates (salon / spa / gym) run
+   * no order workflow so their filter speaks bookings too, and everything
+   * else speaks the orders workflow. The stage `status` request param stays
+   * in sync with the same kind the stepper cards resolve.
    */
   const filterStatusOptions =
     statusOptionsForKind(
       statusConfig,
-      supportsOrders(tenantTemplate) ? "orders" : "bookings",
+      typeFilter === "booking"
+        ? "bookings"
+        : supportsOrders(tenantTemplate)
+          ? "orders"
+          : "bookings",
     ) || [];
 
   /*
@@ -4365,6 +4399,11 @@ function OrdersWorkspace() {
     setResourceBookingsOpen(true);
     setResourceBookings([]);
     setResourceBookingView("all");
+    setResourceStageFilter(null);
+    setResourceSearch("");
+    setResourcePay("all");
+    setResourceDateRange(null);
+    setResourcePage(1);
     setResourceDetailTab("bookings");
     setResourceBookingsLoading(true);
 
@@ -4392,6 +4431,11 @@ function OrdersWorkspace() {
           ? { ...current, ...data.resource }
           : current,
       );
+      /*
+       * Per-stage counts are derived at render time inside the detail
+       * panel from the tenant's bookings workflow - no fetch-time state
+       * needed, so a stale response can never dress old counts up as new.
+       */
     } catch (error) {
       toast.error(error.message || "Unable to load resource bookings");
     } finally {
@@ -4404,6 +4448,7 @@ function OrdersWorkspace() {
     setSelectedResource(null);
     setResourceBookings([]);
     setResourceBookingsLoading(false);
+    setResourceStageFilter(null);
   };
 
   const openResourceBookingOrder = (booking) => {
@@ -4412,6 +4457,47 @@ function OrdersWorkspace() {
     closeResourceBookings();
     openOrder({ id: booking.orderId });
   };
+
+  /*
+   * Resource-panel filter handlers. The shape mirrors the main listing's
+   * setters (same presets, same ISO instant pairs from lib order-window
+   * helpers) so the two toolbars behave identically; only the target
+   * state differs — these write component state, not the URL, because
+   * the panel's dataset is fetched per resource, not by the list API.
+   */
+  const setResourceDatePreset = useCallback(
+    (key) => {
+      const range = resolveDatePreset(key);
+
+      if (!range) return;
+
+      setResourceDateRange({
+        from: range.from,
+        to: range.to,
+        key: !range.from && !range.to ? "all" : key,
+      });
+      setResourcePage(1);
+    },
+    [],
+  );
+
+  const setResourceCustomRange = useCallback((from, to) => {
+    setResourceDateRange({ from, to, key: "custom" });
+    setResourcePage(1);
+  }, []);
+
+  const setResourcePayFilter = useCallback((value) => {
+    setResourcePay(value === "all" ? "all" : value);
+    setResourcePage(1);
+  }, []);
+
+  const clearResourceFilters = useCallback(() => {
+    setResourceSearch("");
+    setResourcePay("all");
+    setResourceDateRange(null);
+    setResourceStageFilter(null);
+    setResourcePage(1);
+  }, []);
 
   // ============================================================
   // LOADING
@@ -5032,7 +5118,7 @@ function OrdersWorkspace() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-bold sm:text-base">
+                <span className="truncate text-sm font-medium sm:text-base">
                   {type === "booking" ? "Appointment / Booking" : "Order"}
                 </span>
                 <span className="hidden rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 sm:inline-flex">
@@ -6449,7 +6535,7 @@ function OrdersWorkspace() {
                 */}
                 {getPaymentState(o).key === "refunded" ? (
                   <div className="mt-2 rounded-md border border-violet-200 bg-violet-50 px-2 py-1.5 text-[11px] leading-snug text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300">
-                    <div className="flex items-center justify-between text-sm font-bold">
+                    <div className="flex items-center justify-between text-sm font-medium">
                       <span>Payment refunded</span>
                       <span className="tabular-nums">{inr(0)} to pay</span>
                     </div>
@@ -6462,7 +6548,7 @@ function OrdersWorkspace() {
                   </div>
                 ) : getPaymentState(o).key === "nothing" ? (
                   <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] leading-snug text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                    <div className="flex items-center justify-between text-sm font-bold">
+                    <div className="flex items-center justify-between text-sm font-medium">
                       <span>Nothing to pay</span>
                       <span className="tabular-nums">{inr(0)}</span>
                     </div>
@@ -6478,7 +6564,7 @@ function OrdersWorkspace() {
                       <span className="tabular-nums">{inr(finalBill)}</span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 rounded-md bg-muted/70 px-2 py-1 text-sm font-bold">
+                    <div className="flex items-center justify-between gap-2 rounded-md bg-muted/70 px-2 py-1 text-sm font-medium">
                       <span>Amount to be paid</span>
                       <span className="tabular-nums">{inr(amountDue)}</span>
                     </div>
@@ -7654,6 +7740,35 @@ function OrdersWorkspace() {
               </span>
             </button>
           )}
+
+          {/*
+            BOOKINGS TOP TAB. Drives the same bookings listing experience
+            the resource detail panel reuses below; kept in the top
+            navigation so the tab row stays All | Orders | Bookings |
+            Resources.
+          */}
+          {(access.supportsBookings || access.bookingAvailable) && (
+            <button
+              onClick={() => setTypeFilter("booking")}
+              className={`px-4 py-2.5 text-sm flex items-center gap-2 transition-all ${
+                typeFilter === "booking"
+                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
+                  : "font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
+              }`}
+            >
+              <CalendarDays className="w-4 h-4 text-slate-400" />
+              <span>{isSalon ? "Appointments" : "Bookings"}</span>
+              <span
+                className={`px-2 py-0.5 text-xs rounded-full font-semibold ${
+                  typeFilter === "booking"
+                    ? "bg-blue-100 text-blue-700"
+                    : "bg-slate-100 text-slate-600 font-medium"
+                }`}
+              >
+                {loading ? "…" : typeCounts.booking}
+              </span>
+            </button>
+          )}
           {resourceList.length > 0 && (
             <button
               onClick={() => setTypeFilter("resource")}
@@ -7754,7 +7869,7 @@ function OrdersWorkspace() {
                           {count}
                         </span>
                       </div>
-                      <span className="text-sm font-bold text-slate-900 mt-1 break-words">
+                      <span className="text-sm font-medium text-slate-900 mt-1 break-words">
                         {stage.label}
                       </span>
                       <span
@@ -7956,14 +8071,15 @@ function OrdersWorkspace() {
         </>
       )}
 
-      {/* RESOURCE DIRECTORY — all resources" list screen. Hidden while one
-          resource"s detail screen is open, so detail and list are separate
-          screens linked by the back button. */}
-      {typeFilter === "resource" && !resourceBookingsOpen && (
+      {/* RESOURCE DIRECTORY — the All Resources list screen. It stays
+          rendered while a resource's detail screen is open; the
+          Bookings / Calendar View section that the open resource renders
+          appears directly below these resource cards. */}
+      {typeFilter === "resource" && (
         <section className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <h2 className="flex items-center gap-2 text-sm font-medium text-slate-900">
                 <Armchair className="h-4 w-4 text-slate-500" />
                 Resources
               </h2>
@@ -8067,25 +8183,25 @@ function OrdersWorkspace() {
                         aria-expanded={isSelected}
                         className="flex flex-1 flex-col p-3 text-left"
                       >
-                        <div className="flex items-start gap-3">
+                        <div className="flex items-start gap-2.5">
                           <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                               resource.isActive === false
-                                ? "bg-slate-100 text-slate-400"
-                                : "bg-slate-900 text-white"
+                                ? "bg-slate-100/50 text-slate-400"
+                                : "bg-slate-900/80 text-white"
                             }`}
                           >
-                            <Icon className="h-5 w-5" />
+                            <Icon className="h-4 w-4" />
                           </div>
 
                           <div className="min-w-0 flex-1">
                             <div className="flex min-w-0 items-center gap-1.5">
-                              <span className="truncate text-sm font-bold text-slate-900">
+                              <span className="truncate text-sm font-medium text-slate-900">
                                 {resource.name}
                               </span>
                             </div>
 
-                            <div className="mt-0.5 truncate text-xs capitalize text-slate-500">
+                            <div className="mt-0.5 truncate text-xs text-slate-500">
                               {meta.label}
                               {resource.zone ? ` · ${resource.zone}` : ""}
                               {Number(resource.capacity) > 0
@@ -8100,14 +8216,14 @@ function OrdersWorkspace() {
                           </div>
 
                           {Number(resource.price || 0) > 0 && (
-                              <div className="mt-1 text-xs text-slate-500">
-                                ₹{Number(resource.price).toLocaleString("en-IN")} / night
-                              </div>
-                            )}
-                            <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+                            <div className="mt-0.5 text-xs text-slate-500">
+                              ₹{Number(resource.price).toLocaleString("en-IN")} / night
+                            </div>
+                          )}
+                          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                         </div>
 
-                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
                           <div className="flex items-center gap-2">
                             <span
                               className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${live.badge}`}
@@ -8122,9 +8238,39 @@ function OrdersWorkspace() {
                               {live.detail}
                             </span>
                           </div>
-
-                          ₹{Number((selectedResource?.discountPrice ?? selectedResource?.price) || 0).toLocaleString("en-IN")} / night
                         </div>
+
+                        {/* Resource lifecycle progression */}
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{backgroundColor: resource.isActive === false ? "rose-400" : "emerald-500"}}
+                            title={resource.isActive === false ? "Inactive" : "Active"}
+                          />
+                          <div className="text-xs font-medium text-slate-500">
+                            {resource.isActive ? "Active" : "Inactive"}
+                          </div>
+                        </div>
+
+                        {/* Resource details compact summary */}
+                        {resource.amenities && resource.amenities.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {resource.amenities.map((amenity, index) => (
+                              <span
+                                key={index}
+                                className="text-[8px] font-medium text-slate-600 rounded bg-slate-100/50 px-1.5 py-0.5"
+                              >
+                                {amenity}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {resource.description && (
+                          <p className="mt-1.5 text-[10px] text-slate-500 line-clamp-2">
+                            {resource.description}
+                          </p>
+                        )}
 
                         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
                           <span className="inline-flex items-center gap-1">
@@ -8640,20 +8786,171 @@ function OrdersWorkspace() {
 
               return moment ? moment.getTime() < nowMs : false;
             };
-            const upcoming = withMoment.filter((item) => !isPast(item)).length;
-            const past = withMoment.filter(isPast).length;
+            /*
+             * Workflow steps for THIS panel, built from the tenant's
+             * "bookings" workflow (Settings → Status workflow) rather than
+             * the tab-scoped stages the top list uses - the Resources tab
+             * runs the "all" union. Plain local derivation (no memo), the
+             * same approach the calendar data below takes, keeps the panel
+             * render self-contained: labels, step order and the completed/
+             * cancelled/orphan buckets therefore always speak bookings.
+             */
+            const bookingStages = withOrphanStage(
+              buildStages(resolvedStatusConfig, "bookings"),
+            );
+            const bookingSteps = bookingStages.filter(
+              (stage) => !stage.terminal && !stage.orphan,
+            );
+            const stageKeyFor = (booking) =>
+              stageKeyForStatus(
+                bookingStages,
+                booking.bookingStatus || booking.orderStatus || booking.status,
+              );
+            /*
+             * The main listing applies date/pay/status filters server-side;
+             * this panel runs the same gates over the bookings already
+             * loaded FOR THE OPEN RESOURCE ONLY, so a tenant can never see
+             * another resource's bookings here.
+             */
+            const search = resourceSearch.trim().toLowerCase();
+            const resourceFromMs = resourceDateRange?.from
+              ? new Date(resourceDateRange.from).getTime()
+              : null;
+            const resourceToMs = resourceDateRange?.to
+              ? new Date(resourceDateRange.to).getTime()
+              : null;
+
+            const recordSearchText = (booking) => {
+              const recordId =
+                booking.bookingId || booking.orderId || booking.id || "";
+              const name = booking.customer?.name || "";
+              const phone = booking.customer?.phone || "";
+
+              return {
+                id: String(recordId).toLowerCase(),
+                text: `${name}\n${phone}`.toLowerCase(),
+              };
+            };
+
+            const scopeFiltered = withMoment.filter((item) => {
+              const booking = item.booking;
+              const startMs = item.start?.getTime();
+
+              /*
+               * Half-open window against the booking's fulfillment moment,
+               * the same From >= start / < end shape the main list uses.
+               */
+              if (
+                resourceFromMs !== null &&
+                (!startMs || startMs < resourceFromMs)
+              ) {
+                return false;
+              }
+
+              if (
+                resourceToMs !== null &&
+                startMs &&
+                startMs >= resourceToMs
+              ) {
+                return false;
+              }
+
+              const payStatus = String(booking.paymentStatus || "unpaid")
+                .trim()
+                .toLowerCase();
+
+              if (resourcePay === "paid" && payStatus !== "paid") {
+                return false;
+              }
+
+              if (resourcePay === "unpaid" && payStatus === "paid") {
+                return false;
+              }
+
+              if (search) {
+                const needle = recordSearchText(booking);
+
+                if (
+                  !needle.id.includes(search) &&
+                  !needle.text.includes(search)
+                ) {
+                  return false;
+                }
+              }
+
+              return true;
+            });
+
+            /*
+             * The step cards count the filtered dataset (date + payment +
+             * search applied, stage not yet picked), matching the way the
+             * main listing's cards describe what the list below can show.
+             */
+            const stageCountsLocal = {};
+            for (const item of scopeFiltered) {
+              const key = stageKeyFor(item.booking);
+
+              stageCountsLocal[key] = (stageCountsLocal[key] || 0) + 1;
+            }
+
+            /*
+             * The step card filter narrows before the All/Upcoming/Past
+             * pick, so the view pills count exactly what the list can
+             * show instead of driftting behind the active step.
+             */
+            const stageFiltered = resourceStageFilter
+              ? scopeFiltered.filter(
+                  (item) => stageKeyFor(item.booking) === resourceStageFilter,
+                )
+              : scopeFiltered;
+
+            const upcoming = stageFiltered.filter(
+              (item) => !isPast(item),
+            ).length;
+            const past = stageFiltered.filter(isPast).length;
             const views = [
-              { value: "all", label: "All", count: resourceBookings.length },
+              { value: "all", label: "All", count: stageFiltered.length },
               { value: "upcoming", label: "Upcoming", count: upcoming },
               { value: "past", label: "Past", count: past },
             ];
-            const visible = withMoment.filter((item) => {
+            const visible = stageFiltered.filter((item) => {
               if (resourceBookingView === "all") return true;
 
               return resourceBookingView === "upcoming"
                 ? !isPast(item)
                 : isPast(item);
             });
+
+            /*
+             * Client-side pagination over the filtered set, with the same
+             * page sizes as the main listing's pager.
+             */
+            const resourceTotalPages = Math.max(
+              Math.ceil(visible.length / resourcePageSize),
+              1,
+            );
+            const resourceSafePage = Math.min(
+              Math.max(resourcePage, 1),
+              resourceTotalPages,
+            );
+            const paged = visible.slice(
+              (resourceSafePage - 1) * resourcePageSize,
+              resourceSafePage * resourcePageSize,
+            );
+
+            const resourceActiveStage = resourceStageFilter
+              ? bookingStages.find(
+                  (stage) => stage.key === resourceStageFilter,
+                )
+              : null;
+            const resourceHasActiveFilters =
+              Boolean(
+                resourceSearch.trim() ||
+                  resourceDateRange?.from ||
+                  resourceDateRange?.to,
+              ) ||
+              resourcePay !== "all" ||
+              Boolean(resourceStageFilter);
             const groups = [];
 
             for (const item of visible) {
@@ -8867,30 +9164,282 @@ function OrdersWorkspace() {
                     </button>
                   </div>
 
-                  {resourceDetailTab === "bookings" && (
-                    <div className="mt-2 flex items-center gap-1 rounded-lg bg-slate-100/70 p-1">
-                      {views.map((view) => (
-                        <button
-                          key={view.value}
-                          type="button"
-                          onClick={() => setResourceBookingView(view.value)}
-                          className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                            resourceBookingView === view.value
-                              ? "bg-white text-slate-900 shadow-sm"
-                              : "text-slate-500 hover:text-slate-800"
-                          }`}
-                        >
-                          {view.label}
-                          <span className="ml-1 text-[10px] font-normal text-slate-400">
-                            {view.count}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                  {/*
+                    Workflow step cards for THIS resource's bookings - the
+                    same step-wise stepper the top All / Orders tabs render,
+                    scoped to one resource. The tenant's "bookings"
+                    workflow defines the steps; clicking a card narrows the
+                    list, clicking it again clears it.
+                  */}
+                  {selectedResource &&
+                    resourceDetailTab === "bookings" &&
+                    !resourceBookingsLoading &&
+                    resourceBookings.length > 0 && (
+                      <section className="m-3 mb-0 rounded-xl border border-slate-200 bg-slate-50/60 p-2">
+                        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
+                          {bookingStages
+                            .filter(
+                              (stage) =>
+                                !stage.orphan ||
+                                (stageCountsLocal[stage.key] || 0) > 0,
+                            )
+                            .map((stage, index) => {
+                              const theme =
+                                STAGE_THEMES[stage.key] ||
+                                DEFAULT_STAGE_THEME;
+                              const isActive =
+                                resourceStageFilter === stage.key;
+                              const count = stageCountsLocal[stage.key] || 0;
+                              const isOrphan = Boolean(stage.orphan);
+                              const isCancelled = Boolean(stage.cancelled);
+                              const kicker = isOrphan
+                                ? "Other"
+                                : isCancelled
+                                  ? "Inactive"
+                                  : stage.terminal
+                                    ? "Final"
+                                    : `Step ${index + 1}`;
+                              const hint =
+                                STAGE_HINTS[stage.key] || "Workflow step";
 
-                <div className="p-5">
+                              return (
+                                <button
+                                  key={stage.key}
+                                  type="button"
+                                  onClick={() =>
+                                    setResourceStageFilter(
+                                      isActive ? null : stage.key,
+                                    )
+                                  }
+                                  aria-pressed={isActive}
+                                  className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${
+                                    isActive
+                                      ? `${theme.activeBg} border-2 ${theme.activeBorder}`
+                                      : `bg-white border border-slate-200 ${theme.hover}`
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between w-full gap-2">
+                                    <span
+                                      className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${
+                                        isActive ? theme.text : "text-slate-500"
+                                      }`}
+                                    >
+                                      <span
+                                        className={`w-2 h-2 rounded-full ${theme.dot}`}
+                                      />
+                                      {kicker}
+                                    </span>
+                                    <span
+                                      className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
+                                        isActive
+                                          ? theme.badgeActive
+                                          : theme.badge
+                                      }`}
+                                    >
+                                      {count}
+                                    </span>
+                                  </div>
+                                  <span className="text-sm font-medium text-slate-900 mt-1 break-words">
+                                    {stage.label}
+                                  </span>
+                                  <span
+                                    className={`text-[11px] font-medium ${isActive ? theme.text : "text-slate-500"}`}
+                                  >
+                                    {hint}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </section>
+                    )}
+
+                  {/*
+                    FILTER TOOLBAR - the same toolbar the main Bookings
+                    listing renders (search, date presets, All Payments,
+                    More filters with a custom-range calendar and rows per
+                    page, Clear). Applied client-side to the bookings
+                    loaded for this resource only.
+                  */}
+                  {resourceDetailTab === "bookings" &&
+                    !resourceBookingsLoading &&
+                    resourceBookings.length > 0 && (
+                      <section className="flex flex-col md:flex-row items-stretch md:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm m-3 mb-0">
+                        <div className="relative flex-1">
+                          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Input
+                            value={resourceSearch}
+                            onChange={(e) => {
+                              setResourceSearch(e.target.value);
+                              setResourcePage(1);
+                            }}
+                            placeholder="Search name, phone, or booking ID (#...)"
+                            aria-label="Search bookings for this resource"
+                            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50/50"
+                          />
+                        </div>
+
+                        <Select
+                          value={resourceDateRange?.key || "all"}
+                          onValueChange={(value) => {
+                            if (value === "custom") {
+                              setResourceRangeOpen(true);
+                              setResourceRangeDraft({
+                                from: resourceDateRange?.from
+                                  ? new Date(resourceDateRange.from)
+                                  : undefined,
+                                to: resourceDateRange?.to
+                                  ? new Date(resourceDateRange.to)
+                                  : undefined,
+                              });
+                            } else {
+                              setResourceDatePreset(value);
+                            }
+                          }}
+                        >
+                          <SelectTrigger
+                            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            aria-label="Date range"
+                          >
+                            <SelectValue placeholder="All time" />
+                          </SelectTrigger>
+
+                          <SelectContent>
+                            {DATE_PRESETS.map((preset) => (
+                              <SelectItem key={preset.key} value={preset.key}>
+                                {preset.label}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value="custom">Custom range</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        <Select
+                          value={resourcePay}
+                          onValueChange={setResourcePayFilter}
+                        >
+                          <SelectTrigger
+                            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            aria-label="Payment filter"
+                          >
+                            <SelectValue placeholder="All Payments" />
+                          </SelectTrigger>
+
+                          <SelectContent>
+                            <SelectItem value="all">All Payments</SelectItem>
+                            <SelectItem value="paid">Paid</SelectItem>
+                            <SelectItem value="unpaid">Unpaid</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        <Popover
+                          open={resourceRangeOpen}
+                          onOpenChange={setResourceRangeOpen}
+                        >
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={
+                                resourceDateRange?.key === "custom"
+                                  ? "default"
+                                  : "outline"
+                              }
+                              className="inline-flex items-center px-3 py-2 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50"
+                            >
+                              <svg
+                                className="w-4 h-4 mr-1 text-slate-500"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth="2"
+                                ></path>
+                              </svg>
+                              More filters
+                            </Button>
+                          </PopoverTrigger>
+
+                          <PopoverContent
+                            align="end"
+                            className="w-[290px] space-y-2 p-2"
+                          >
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              Custom date range
+                            </div>
+
+                            <p className="text-[11px] text-muted-foreground">
+                              {describeDateRange(
+                                resourceDateRange?.from || null,
+                                resourceDateRange?.to || null,
+                              )}
+                            </p>
+
+                            <div className="-mx-1">
+                              <Calendar
+                                mode="range"
+                                numberOfMonths={1}
+                                selected={resourceRangeDraft}
+                                onSelect={(range) => {
+                                  setResourceRangeDraft(range || {});
+
+                                  if (range?.from && range?.to) {
+                                    setResourceCustomRange(
+                                      dayStartIso(range.from),
+                                      dayAfterEndIso(range.to),
+                                    );
+                                  }
+                                }}
+                                initialFocus
+                              />
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 border-t pt-2">
+                              <span className="text-[11px] text-muted-foreground">
+                                Rows per page
+                              </span>
+
+                              <Select
+                                value={String(resourcePageSize)}
+                                onValueChange={(value) => {
+                                  setResourcePageSize(Number(value));
+                                  setResourcePage(1);
+                                }}
+                              >
+                                <SelectTrigger className="h-7 w-[92px] text-[11px]">
+                                  <SelectValue />
+                                </SelectTrigger>
+
+                                <SelectContent>
+                                  {[10, 25, 50, 100].map((size) => (
+                                    <SelectItem key={size} value={String(size)}>
+                                      {size} / page
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+
+                        {resourceHasActiveFilters && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={clearResourceFilters}
+                            className="h-9 shrink-0 rounded-xl px-3 text-sm text-slate-600"
+                          >
+                            Clear
+                          </Button>
+                        )}
+                      </section>
+                    )}
+
                   {resourceDetailTab === "bookings" ? (
                     <>
                       {resourceBookingsLoading ? (
@@ -8910,30 +9459,64 @@ function OrdersWorkspace() {
                         </div>
                       ) : visible.length === 0 ? (
                         <div className="py-10 text-center text-sm text-slate-500">
-                          No {resourceBookingView} bookings for this resource.
+                          {resourceHasActiveFilters
+                            ? "No bookings match the selected stage, date or payment filters."
+                            : `No ${resourceBookingView} bookings for this resource.`}
                         </div>
                       ) : (
-                        <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                          <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                              Bookings for{" "}
-                              {selectedResource?.name || "Resource"}
-                            </span>
-                            <span className="text-xs text-slate-500 flex items-center gap-1">
+                        <>
+                          <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                          <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
+                                Current Stage:
+                              </span>
+                              <span className="text-xs font-semibold px-2 py-0.5 rounded">
+                                <span
+                                  className={`px-2 py-0.5 rounded border ${
+                                    (
+                                      STAGE_THEMES[
+                                        resourceActiveStage?.key
+                                      ] || DEFAULT_STAGE_THEME
+                                    ).badgeActive
+                                  }`}
+                                >
+                                  {resourceActiveStage
+                                    ? `${resourceActiveStage.label} (${
+                                        stageCountsLocal[
+                                          resourceActiveStage.key
+                                        ] || 0
+                                      })`
+                                    : `All stages (${stageFiltered.length})`}
+                                </span>
+                              </span>
+                              <span className="text-[11px] text-slate-400 truncate">
+                                Bookings for{" "}
+                                {selectedResource?.name || "Resource"}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-500 shrink-0 flex items-center gap-1">
                               <Briefcase className="h-3.5 w-3.5" />
-                              {visible.length}{" "}
-                              {isSalon ? "appointments" : "bookings"}
-                            </span>
+                              Showing{" "}
+                              <span className="font-semibold text-slate-700">
+                                {visible.length}
+                              </span>{" "}
+                              of{" "}
+                              <span className="font-semibold text-slate-700">
+                                {stageFiltered.length}
+                              </span>{" "}
+                              matching items
+                            </div>
                           </div>
                           <div className="overflow-x-auto">
                             <table className="min-w-full divide-y divide-slate-200">
-                              <thead className="bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                              <thead className="bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                                 <tr>
                                   <th
                                     className="py-3 px-5 text-left w-72"
                                     scope="col"
                                   >
-                                    Booking / Customer Details
+                                    Order / Customer Details
                                   </th>
                                   <th
                                     className="py-3 px-4 text-left w-56"
@@ -8980,7 +9563,7 @@ function OrdersWorkspace() {
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 text-sm">
-                                {visible.map(
+                                {paged.map(
                                   ({ booking, start, end }, index) => {
                                     const o = booking;
                                     const customer = o.customer || {};
@@ -9026,7 +9609,7 @@ function OrdersWorkspace() {
                                       STAGE_THEMES[rowStageKey] ||
                                       DEFAULT_STAGE_THEME;
                                     const rowStageIndex =
-                                      workflowStages.findIndex(
+                                      bookingSteps.findIndex(
                                         (step) => step.key === rowStageKey,
                                       );
                                     const rowIsCompleted =
@@ -9107,14 +9690,14 @@ function OrdersWorkspace() {
 
                                         <td className="py-4 px-4">
                                           <div className="w-48">
-                                            {workflowStages.length > 0 ? (
+                                            {bookingSteps.length > 0 ? (
                                               <div
                                                 className="grid gap-1 mb-1"
                                                 style={{
-                                                  gridTemplateColumns: `repeat(${workflowStages.length}, minmax(0, 1fr))`,
+                                                  gridTemplateColumns: `repeat(${bookingSteps.length}, minmax(0, 1fr))`,
                                                 }}
                                               >
-                                                {workflowStages.map(
+                                                {bookingSteps.map(
                                                   (step, stepIndex) => {
                                                     const stepTheme =
                                                       STAGE_THEMES[step.key] ||
@@ -9279,7 +9862,103 @@ function OrdersWorkspace() {
                               </tbody>
                             </table>
                           </div>
-                        </main>
+                          <footer className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+                            <div>
+                              Showing page{" "}
+                              <span className="font-semibold text-slate-800">
+                                {resourceSafePage}
+                              </span>{" "}
+                              of{" "}
+                              <span className="font-semibold text-slate-800">
+                                {resourceTotalPages}
+                              </span>
+                            </div>
+                            <div className="flex items-center space-x-1.5">
+                              <button
+                                onClick={() =>
+                                  setResourcePage(resourceSafePage - 1)
+                                }
+                                disabled={resourceSafePage <= 1}
+                                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-400 bg-white disabled:cursor-not-allowed"
+                              >
+                                Previous
+                              </button>
+                              <button className="px-3 py-1.5 border border-blue-600 rounded-md font-bold text-white bg-blue-600">
+                                {resourceSafePage}
+                              </button>
+                              <button
+                                onClick={() =>
+                                  setResourcePage(resourceSafePage + 1)
+                                }
+                                disabled={
+                                  resourceSafePage >= resourceTotalPages
+                                }
+                                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-700 bg-white hover:bg-slate-50"
+                              >
+                                Next
+                              </button>
+                            </div>
+                          </footer>
+                          </main>
+
+                          {resourceTotalPages > 1 && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm m-3 mt-0">
+                            <div className="flex items-center gap-2 text-sm text-slate-600">
+                              <span>
+                                Page {resourceSafePage} of {resourceTotalPages}
+                              </span>
+                              <Select
+                                value={String(resourcePageSize)}
+                                onValueChange={(value) => {
+                                  setResourcePageSize(Number(value));
+                                  setResourcePage(1);
+                                }}
+                              >
+                                <SelectTrigger className="h-8 w-[100px] rounded-lg text-sm">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {[10, 25, 50, 100].map((size) => (
+                                    <SelectItem key={size} value={String(size)}>
+                                      {size} / page
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 rounded-lg px-3 text-sm"
+                                disabled={resourceSafePage <= 1}
+                                onClick={() =>
+                                  setResourcePage(resourceSafePage - 1)
+                                }
+                              >
+                                <ChevronLeft className="mr-1 h-4 w-4" />
+                                Prev
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 rounded-lg px-3 text-sm"
+                                disabled={
+                                  resourceSafePage >= resourceTotalPages
+                                }
+                                onClick={() =>
+                                  setResourcePage(resourceSafePage + 1)
+                                }
+                              >
+                                Next
+                                <ChevronRight className="ml-1 h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </>
                       )}
                     </>
                   ) : (
@@ -9599,7 +10278,7 @@ function OrdersWorkspace() {
                                     </div>
 
                                     <div className="flex items-center gap-1 text-right">
-                                      <div className="text-sm font-bold tabular-nums">
+                                      <div className="text-sm font-medium tabular-nums">
                                         {inr(record.total ?? record.orderTotal)}
                                       </div>
 
@@ -10187,7 +10866,10 @@ function OrdersWorkspace() {
       {selectedResource && (
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-medium text-slate-500">
-            ₹{Number((selectedResource?.discountPrice ?? selectedResource?.price) || 0).toLocaleString("en-IN")}
+            ₹
+            {Number(
+              (selectedResource?.discountPrice ?? selectedResource?.price) || 0,
+            ).toLocaleString("en-IN")}
           </span>
           <span className="text-[10px] text-slate-400">/ night</span>
         </div>
