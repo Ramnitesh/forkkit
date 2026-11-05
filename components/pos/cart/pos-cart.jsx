@@ -28,10 +28,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  inr,
-  paymentLabel,
-} from "@/components/pos/shared/pos-utils";
+import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Cash", icon: Wallet },
@@ -62,10 +59,12 @@ const formatSchedule = (value) => {
     hour12: true,
   });
 
-  return sameDay ? `Today ${time}` : `${d.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-  })} ${time}`;
+  return sameDay
+    ? `Today ${time}`
+    : `${d.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      })} ${time}`;
 };
 
 export default function PosCart({
@@ -81,6 +80,7 @@ export default function PosCart({
   onQtyChange,
   onRemove,
   onNotes,
+  onSaveNotes,
   onClear,
   onPickCustomer,
   onClearCustomer,
@@ -145,7 +145,9 @@ export default function PosCart({
   const membershipCredit = Number(membership?.remaining || 0);
 
   const isCancelledDraft =
-    String(draftStatus || "").trim().toLowerCase() === "cancelled";
+    String(draftStatus || "")
+      .trim()
+      .toLowerCase() === "cancelled";
 
   /*
    * The resolver's word is the only judge for what happened to a cancelled
@@ -154,15 +156,13 @@ export default function PosCart({
    * due figure instead is how "Payment refunded" ended up on a record the
    * list called "Nothing to pay".
    */
-  const cancelledTookMoney =
-    isCancelledDraft && paymentStateKey === "refunded";
+  const cancelledTookMoney = isCancelledDraft && paymentStateKey === "refunded";
   const hasSplit = splitPayments?.length > 0;
   const splitTotal = (splitPayments || []).reduce(
     (sum, payment) => sum + Number(payment.amount || 0),
     0,
   );
-  const splitMismatch =
-    hasSplit && Math.abs(splitTotal - pricing.total) > 0.01;
+  const splitMismatch = hasSplit && Math.abs(splitTotal - pricing.total) > 0.01;
   const membershipShort =
     !hasSplit &&
     paymentMode === "membership" &&
@@ -181,9 +181,7 @@ export default function PosCart({
     !splitMismatch &&
     !membershipShort &&
     !cashShort &&
-    (hasSplit ||
-      paymentMode !== "membership" ||
-      membershipAvailable);
+    (hasSplit || paymentMode !== "membership" || membershipAvailable);
 
   const change = Math.max(0, Number(tender || 0) - pricing.total);
 
@@ -297,7 +295,8 @@ export default function PosCart({
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[10px] font-semibold text-slate-700">
-                {membership.planName || "Membership"} · {inr(membership.remaining)} left
+                {membership.planName || "Membership"} ·{" "}
+                {inr(membership.remaining)} left
               </p>
               <p className="text-[9px] text-slate-500">
                 {Number(membership.discountPercent || 0)}% off
@@ -321,7 +320,8 @@ export default function PosCart({
               Wallet
             </span>
             <span className="font-semibold text-blue-700">
-              {inr(walletInfo.balance || 0)} · {Number(walletInfo.points || 0)} pts
+              {inr(walletInfo.balance || 0)} · {Number(walletInfo.points || 0)}{" "}
+              pts
             </span>
           </div>
         )}
@@ -434,6 +434,7 @@ export default function PosCart({
                 onQtyChange={onQtyChange}
                 onRemove={onRemove}
                 onNotes={onNotes}
+                onSaveNotes={onSaveNotes}
               />
             ))}
             <button
@@ -520,19 +521,21 @@ export default function PosCart({
         </div>
       </div>
 
-      <div className={`grid ${posConfig?.showKot !== false ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 border-t border-slate-100 px-3 py-2`}>
+      <div
+        className={`grid ${posConfig?.showKot !== false ? "grid-cols-3" : "grid-cols-2"} gap-1.5 border-t border-slate-100 px-3 py-2`}
+      >
         {posConfig?.showKot !== false && (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
-          onClick={onKot}
-          disabled={!cart.length || busy || charging}
-          title="Send to kitchen (F7)"
-        >
-          <ReceiptText className="mr-1 h-3.5 w-3.5" />
-          KOT
-        </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+            onClick={onKot}
+            disabled={!cart.length || busy || charging}
+            title="Send to kitchen (F7)"
+          >
+            <ReceiptText className="mr-1 h-3.5 w-3.5" />
+            KOT
+          </Button>
         )}
         <Button
           type="button"
@@ -591,32 +594,33 @@ export default function PosCart({
                 </div>
               ))}
             </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
-          onClick={onOpenInvoice}
-          disabled={!cart.length || busy || charging}
-          title="Open invoice preview (same as invoice page)"
-        >
-          <ReceiptText className="mr-1 h-3.5 w-3.5" />
-          Invoice
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
-          onClick={onHold}
-          disabled={!cart.length || busy || charging}
-          title="Hold order (F9)"
-        >
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+              onClick={onOpenInvoice}
+              disabled={!cart.length || busy || charging}
+              title="Open invoice preview (same as invoice page)"
+            >
+              <ReceiptText className="mr-1 h-3.5 w-3.5" />
+              Invoice
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+              onClick={onHold}
+              disabled={!cart.length || busy || charging}
+              title="Hold order (F9)"
+            >
               Edit split
             </Button>
             {splitMismatch && (
               <p className="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[9px] font-medium text-rose-600">
-                Split totals {inr(splitTotal)}. Update it to {inr(pricing.total)}.
+                Split totals {inr(splitTotal)}. Update it to{" "}
+                {inr(pricing.total)}.
               </p>
             )}
           </div>
@@ -742,7 +746,9 @@ export default function PosCart({
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[9px] text-emerald-700">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">Membership</span>
-                  <span className="font-bold">{inr(membershipCredit)} credit</span>
+                  <span className="font-bold">
+                    {inr(membershipCredit)} credit
+                  </span>
                 </div>
               </div>
             )}
@@ -750,9 +756,13 @@ export default function PosCart({
               <div className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[9px] text-blue-700">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">Wallet</span>
-                  <span className="font-bold">{inr(walletInfo.balance || 0)} balance</span>
+                  <span className="font-bold">
+                    {inr(walletInfo.balance || 0)} balance
+                  </span>
                 </div>
-                <div className="mt-0.5 text-[8px]">Points: {Number(walletInfo.points || 0)}</div>
+                <div className="mt-0.5 text-[8px]">
+                  Points: {Number(walletInfo.points || 0)}
+                </div>
               </div>
             )}
           </>
@@ -761,7 +771,8 @@ export default function PosCart({
         <button
           type="button"
           onClick={onOpenSplit}
-          disabled={alreadyPaid || isCancelledDraft}          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={alreadyPaid || isCancelledDraft}
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Split className="h-3 w-3" />
           Split payment
@@ -842,8 +853,26 @@ function SummaryRow({ label, value, accent }) {
   );
 }
 
-function CartLine({ item, onQtyChange, onRemove, onNotes }) {
+function CartLine({ item, onQtyChange, onRemove, onNotes, onSaveNotes }) {
   const editingNotes = item._editingNotes || false;
+  const [savingNotes, setSavingNotes] = useState(false);
+
+  const saveNotes = async () => {
+    if (savingNotes) return;
+
+    setSavingNotes(true);
+
+    try {
+      const saved = await onSaveNotes?.(item.lineId);
+
+      // Keep the editor open when the parent reports a failed save.
+      if (saved !== false) {
+        onNotes(item.lineId, { _editingNotes: false });
+      }
+    } finally {
+      setSavingNotes(false);
+    }
+  };
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white px-2 py-1.5">
@@ -860,6 +889,7 @@ function CartLine({ item, onQtyChange, onRemove, onNotes }) {
               type="button"
               onClick={() => onNotes(item.lineId, { _editingNotes: true })}
               className="mt-0.5 block max-w-full truncate text-left text-[9px] italic text-orange-600"
+              title="Edit item note"
             >
               {item.notes}
             </button>
@@ -900,21 +930,38 @@ function CartLine({ item, onQtyChange, onRemove, onNotes }) {
               onNotes(item.lineId, { notes: event.target.value })
             }
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === "Escape") {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                saveNotes();
+              }
+
+              if (event.key === "Escape" && !savingNotes) {
                 onNotes(item.lineId, { _editingNotes: false });
               }
             }}
             placeholder="Item note (e.g. no onion)"
             className="h-7 rounded-lg text-[10px]"
+            disabled={savingNotes}
           />
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-[9px]"
-            onClick={() => onNotes(item.lineId, { _editingNotes: false })}
+            className="h-7 min-w-[48px] px-2 text-[9px]"
+            onClick={saveNotes}
+            disabled={savingNotes}
           >
-            Done
+            {savingNotes ? (
+              <span className="flex items-center gap-1">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
+                Saving
+              </span>
+            ) : (
+              <>
+                <CheckCircle2 className="mr-1 h-3 w-3" />
+                Done
+              </>
+            )}
           </Button>
         </div>
       )}
@@ -922,13 +969,12 @@ function CartLine({ item, onQtyChange, onRemove, onNotes }) {
       <div className="mt-1 flex items-center justify-between border-t border-dashed border-slate-100 pt-1">
         <button
           type="button"
-          onClick={() =>
-            onNotes(item.lineId, { _editingNotes: !editingNotes })
-          }
-          className="flex items-center gap-1 text-[9px] font-medium text-slate-400 hover:text-orange-600"
+          onClick={() => onNotes(item.lineId, { _editingNotes: !editingNotes })}
+          disabled={savingNotes}
+          className="flex items-center gap-1 text-[9px] font-medium text-slate-400 hover:text-orange-600 disabled:opacity-50"
         >
           <StickyNote className="h-2.5 w-2.5" />
-          Note
+          {item.notes ? "Edit note" : "Add note"}
         </button>
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-bold text-slate-800">
@@ -937,7 +983,8 @@ function CartLine({ item, onQtyChange, onRemove, onNotes }) {
           <button
             type="button"
             onClick={() => onRemove(item.lineId)}
-            className="text-slate-300 hover:text-rose-500"
+            disabled={savingNotes}
+            className="text-slate-300 hover:text-rose-500 disabled:opacity-40"
             aria-label="Remove item"
           >
             <Trash2 className="h-3 w-3" />

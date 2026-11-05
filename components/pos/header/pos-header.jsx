@@ -14,11 +14,15 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatClock, greeting } from "@/components/pos/shared/pos-utils";
+import { formatClock } from "@/components/pos/shared/pos-utils";
 
 export default function PosHeader({
-  businessName,
-  userName,
+  orderId,
+  status,
+  statusMode,
+  statusConfig,
+  onStatusClick,
+  staffControl,
   heldCount = 0,
   fullscreen = false,
   activityEnabled = false,
@@ -32,9 +36,17 @@ export default function PosHeader({
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30000);
-
     return () => window.clearInterval(timer);
   }, []);
+
+  const shortOrderId = orderId
+    ? String(orderId).slice(0, 8).toUpperCase()
+    : null;
+
+  const currentStatus =
+    status && typeof statusConfig?.[status] === "object"
+      ? statusConfig[status]?.label || status
+      : status;
 
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 sm:px-4">
@@ -53,22 +65,39 @@ export default function PosHeader({
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
           <Store className="h-5 w-5" />
         </div>
+
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
-              {businessName || "Point of Sale"}
+              {shortOrderId ? `#${shortOrderId}` : "New Order"}
             </h1>
+
             <span className="hidden rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 sm:inline-flex">
               POS
             </span>
           </div>
-          <p className="truncate text-[11px] text-slate-500">
-            {greeting(now)}, {userName || "there"}
-          </p>
+
+          {status ? (
+            <button
+              type="button"
+              onClick={onStatusClick}
+              className="mt-1 inline-flex items-center rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700 transition-colors hover:border-orange-300 hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1"
+              aria-label={`Current order status: ${currentStatus}. Click to change status`}
+              title="Click to change order status"
+            >
+              {currentStatus}
+            </button>
+          ) : (
+            <p className="mt-1 text-[11px] text-slate-500">New Order</p>
+          )}
         </div>
       </div>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+        {staffControl && (
+          <div className="flex items-center">{staffControl}</div>
+        )}
+
         <div className="mr-1 hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           Online

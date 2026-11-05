@@ -130,8 +130,7 @@ export default function PosWorkspace() {
   );
 
   const teamsEnabled = modules.includes("teams");
-  const isStaffUser =
-    String(user?.role || "").toLowerCase() === "staff";
+  const isStaffUser = String(user?.role || "").toLowerCase() === "staff";
   const canAssignStaff =
     teamsEnabled &&
     ["owner", "manager", "super_admin"].includes(
@@ -203,6 +202,21 @@ export default function PosWorkspace() {
   const currentOutlet = useRef(outletId);
   currentOutlet.current = outletId;
 
+  // Keep the latest cart/order available to queued autosaves without waiting
+  // for a React render, and serialize writes so rapid clicks cannot race.
+  const cartRef = useRef(cart);
+  const draftRef = useRef(draft);
+  const orderSaveQueue = useRef(Promise.resolve());
+  const saveGeneration = useRef(0);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
   /*
    * `modules` lives in state for rendering, but `selectCustomer` is called
    * from the bootstrap effect before that state has flushed (the effect runs
@@ -226,8 +240,8 @@ export default function PosWorkspace() {
         setUser(payload.me?.user || null);
         const enabledModules =
           payload.me?.business?.enabledModules ||
-            payload.me?.tenant?.enabledModules ||
-            [];
+          payload.me?.tenant?.enabledModules ||
+          [];
 
         setModules(enabledModules);
         modulesRef.current = enabledModules;
@@ -238,7 +252,10 @@ export default function PosWorkspace() {
 
         if (loadOrderId) {
           try {
-            const token = typeof window !== "undefined" ? localStorage.getItem("indocia-token") : null;
+            const token =
+              typeof window !== "undefined"
+                ? localStorage.getItem("indocia-token")
+                : null;
             const res = await fetch(`/api/business/orders/${loadOrderId}`, {
               headers: token ? { Authorization: `Bearer ${token}` } : {},
             });
@@ -374,14 +391,7 @@ export default function PosWorkspace() {
         taxRate,
         mode,
       }),
-    [
-      quoteItems,
-      customer?.id,
-      membershipTender,
-      manualDiscount,
-      taxRate,
-      mode,
-    ],
+    [quoteItems, customer?.id, membershipTender, manualDiscount, taxRate, mode],
   );
 
   useEffect(() => {
@@ -475,22 +485,6 @@ export default function PosWorkspace() {
     [],
   );
 
-  const addProduct = useCallback((product) => {
-    const next = cartLineFromProduct(product);
-
-    setCart((current) => {
-      const index = current.findIndex((item) => item.lineId === next.lineId);
-
-      if (index === -1) return [...current, next];
-
-      return current.map((item, itemIndex) =>
-        itemIndex === index
-          ? { ...item, qty: Number(item.qty || 1) + 1 }
-          : item,
-      );
-    });
-  }, []);
-
   const addCustomItem = useCallback((item) => {
     const next = {
       lineId: lineId(item.productId),
@@ -519,12 +513,91 @@ export default function PosWorkspace() {
   }, []);
 
   const changeNotes = useCallback((id, patch) => {
-    setCart((current) =>
-      current.map((item) =>
-        item.lineId === id ? { ...item, ...patch } : item,
-      ),
+    const nextCart = (cartRef.current || []).map((item) =>
+      item.lineId === id ? { ...item, ...patch } : item,
     );
+
+    // Update the ref immediately so the save handler always reads
+    // the latest note, even before the next render.
+    cartRef.current = nextCart;
+    setCart(nextCart);
   }, []);
+
+  const saveItemNote = useCallback(
+    async (id) => {
+      if (busy || charging) return false;
+
+      const generation = saveGeneration.current;
+
+      const saveTask = orderSaveQueue.current
+        .catch(() => {})
+        .then(async () => {
+          if (generation !== saveGeneration.current) {
+            throw new Error("Cart has changed. Please try again.");
+          }
+
+          const latestCart = cartRef.current || [];
+          const item = latestCart.find((entry) => entry.lineId === id);
+
+          if (!item) {
+            throw new Error("Item no longer exists in the cart");
+          }
+
+          const latestOrder = draftRef.current;
+
+          if (latestOrder && !canEditRecord(latestOrder)) {
+            throw new Error("This order can no longer be edited");
+          }
+
+          const payload = buildPayload(latestCart);
+          let result;
+
+          if (latestOrder?.id) {
+            result = await updateOrder(latestOrder.id, payload);
+          } else {
+            result = await createOrder({
+              ...payload,
+              status: "pending",
+              tokenize: true,
+            });
+          }
+
+          const order = result.order || result;
+
+          if (!order?.id) {
+            throw new Error("Item note could not be saved");
+          }
+
+          if (generation !== saveGeneration.current) {
+            return false;
+          }
+
+          draftRef.current = order;
+          setDraft(order);
+          setAssignedStaffId(order.assignedStaffId || "");
+          scheduleHeldReload();
+
+          return true;
+        });
+
+      orderSaveQueue.current = saveTask;
+
+      try {
+        const saved = await saveTask;
+
+        if (saved) {
+          toast.success("Item note saved");
+        }
+
+        return saved;
+      } catch (error) {
+        console.error("POS item note save failed:", error);
+        toast.error(error?.message || "Could not save item note");
+        return false;
+      }
+    },
+    [busy, charging],
+  );
 
   const clearCart = useCallback(() => {
     customerRequest.current += 1;
@@ -537,6 +610,9 @@ export default function PosWorkspace() {
     setTender("");
     setSplitPayments([]);
     setPaymentMode("cash");
+    saveGeneration.current += 1;
+    cartRef.current = [];
+    draftRef.current = null;
     setDraft(null);
     setAssignedStaffId("");
     setPosAddress("");
@@ -554,41 +630,43 @@ export default function PosWorkspace() {
     clearCart();
   }, [outletId, clearCart]);
 
-  const selectCustomer = useCallback(
-    async (nextCustomer) => {
-      const requestId = customerRequest.current + 1;
-      customerRequest.current = requestId;
+  const selectCustomer = useCallback(async (nextCustomer) => {
+    const requestId = customerRequest.current + 1;
+    customerRequest.current = requestId;
 
-      setCustomer(nextCustomer);
-      setMembership(null);
-      setWalletInfo(null);
+    setCustomer(nextCustomer);
+    setMembership(null);
+    setWalletInfo(null);
 
-      if (nextCustomer?.id) {
-        try {
-          const token = typeof window !== "undefined" ? localStorage.getItem("indocia-token") : null;
-          const res = await fetch(`/api/business/customers/${nextCustomer.id}/wallet`, {
+    if (nextCustomer?.id) {
+      try {
+        const token =
+          typeof window !== "undefined"
+            ? localStorage.getItem("indocia-token")
+            : null;
+        const res = await fetch(
+          `/api/business/customers/${nextCustomer.id}/wallet`,
+          {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (requestId === customerRequest.current) {
-              setWalletInfo(data.wallet || data);
-            }
+          },
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (requestId === customerRequest.current) {
+            setWalletInfo(data.wallet || data);
           }
-        } catch {}
-      }
+        }
+      } catch {}
+    }
 
-      if (!nextCustomer?.id || !modulesRef.current.includes("membership"))
-        return;
+    if (!nextCustomer?.id || !modulesRef.current.includes("membership")) return;
 
-      const result = await lookupMembership(nextCustomer.id);
+    const result = await lookupMembership(nextCustomer.id);
 
-      if (requestId === customerRequest.current && result?.membership) {
-        setMembership(result.membership);
-      }
-    },
-    [],
-  );
+    if (requestId === customerRequest.current && result?.membership) {
+      setMembership(result.membership);
+    }
+  }, []);
 
   const clearCustomer = useCallback(() => {
     customerRequest.current += 1;
@@ -599,8 +677,8 @@ export default function PosWorkspace() {
   }, []);
 
   const buildPayload = useCallback(
-    () => ({
-      items: orderItemsFromCart(cart),
+    (cartOverride = cart) => ({
+      items: orderItemsFromCart(cartOverride),
       mode,
       customer: {
         name: customer?.name || customer?.phone || "Walk-in",
@@ -617,9 +695,7 @@ export default function PosWorkspace() {
        * the server validates bookings separately, and it stores whatever
        * parses (ISO), else nothing.
        */
-      scheduledAt: posSchedule
-        ? new Date(posSchedule).toISOString()
-        : null,
+      scheduledAt: posSchedule ? new Date(posSchedule).toISOString() : null,
       customerId: customer?.id || null,
       manualDiscount,
       taxRate,
@@ -627,9 +703,7 @@ export default function PosWorkspace() {
       businessDate: localBusinessDate(),
       outletId: outletId && outletId !== "all" ? outletId : null,
       paymentSource: membershipTender ? "membership" : "external",
-      ...(canAssignStaff
-        ? { assignedStaffId: assignedStaffId || null }
-        : {}),
+      ...(canAssignStaff ? { assignedStaffId: assignedStaffId || null } : {}),
     }),
     [
       cart,
@@ -647,37 +721,142 @@ export default function PosWorkspace() {
   );
 
   const ensureDraft = useCallback(
-    async ({ tokenize = true } = {}) => {
-      if (!cart.length) throw new Error("Add at least one item");
+    ({ tokenize = true } = {}) => {
+      // Join the same queue as product autosaves. This prevents KOT, bill,
+      // hold, or charge from creating/updating an order while an add is
+      // still being persisted.
+      const saveTask = orderSaveQueue.current
+        .catch(() => {})
+        .then(async () => {
+          const latestCart = cartRef.current;
 
-      const payload = buildPayload();
+          if (!latestCart.length) {
+            throw new Error("Add at least one item");
+          }
 
-      if (draft?.id) {
-        const result = await updateOrder(draft.id, payload);
-        const order = result.order || result;
+          const payload = buildPayload(latestCart);
+          const existingOrder = draftRef.current;
+          let result;
 
-        setDraft(order);
-        setAssignedStaffId(order.assignedStaffId || "");
-        scheduleHeldReload();
+          if (existingOrder?.id) {
+            result = await updateOrder(existingOrder.id, payload);
+          } else {
+            result = await createOrder({
+              ...payload,
+              status: "pending",
+              tokenize,
+            });
+          }
 
-        return order;
+          const order = result.order || result;
+
+          if (!order?.id) {
+            throw new Error("Order could not be saved");
+          }
+
+          draftRef.current = order;
+          setDraft(order);
+          setAssignedStaffId(order.assignedStaffId || "");
+          scheduleHeldReload();
+
+          return order;
+        });
+
+      orderSaveQueue.current = saveTask;
+      return saveTask;
+    },
+    [buildPayload, scheduleHeldReload],
+  );
+
+  // Product-card + clicks and barcode scans both enter this path. The cart
+  // updates immediately in the UI; the matching order snapshot is then
+  // persisted in sequence, creating the pending order on the first click.
+  const addProduct = useCallback(
+    (product) => {
+      const existingOrder = draftRef.current;
+
+      if (existingOrder && !canEditRecord(existingOrder)) {
+        toast.error("This order can no longer be edited");
+        return;
       }
 
-      const result = await createOrder({
-        ...payload,
-        status: "pending",
-        tokenize,
+      const next = cartLineFromProduct(product);
+      const current = cartRef.current || [];
+
+      // A product already in the cart must remain a single line. Match by
+      // productId as well as lineId so the same product increments even if
+      // its cart-line key was generated differently when it was first added.
+      const nextProductId = String(next.productId ?? product.id ?? "");
+      const index = current.findIndex((item) => {
+        const sameLine = item.lineId === next.lineId;
+        const sameProduct =
+          nextProductId && String(item.productId ?? "") === nextProductId;
+
+        return sameLine || sameProduct;
       });
 
-      const order = result.order;
+      const nextCart =
+        index === -1
+          ? [...current, next]
+          : current.map((item, itemIndex) =>
+              itemIndex === index
+                ? {
+                    ...item,
+                    qty: Number(item.qty || 1) + Number(next.qty || 1),
+                  }
+                : item,
+            );
 
-      setDraft(order);
-      setAssignedStaffId(order.assignedStaffId || "");
-      scheduleHeldReload();
+      const generation = saveGeneration.current;
+      cartRef.current = nextCart;
+      setCart(nextCart);
 
-      return order;
+      const saveTask = orderSaveQueue.current
+        .catch(() => {})
+        .then(async () => {
+          // Ignore queued clicks belonging to a cart that has since been
+          // cleared or replaced.
+          if (generation !== saveGeneration.current) return;
+
+          const latestOrder = draftRef.current;
+          if (latestOrder && !canEditRecord(latestOrder)) {
+            throw new Error("This order can no longer be edited");
+          }
+
+          const payload = buildPayload(nextCart);
+          let result;
+
+          if (latestOrder?.id) {
+            result = await updateOrder(latestOrder.id, payload);
+          } else {
+            result = await createOrder({
+              ...payload,
+              status: "pending",
+              tokenize: true,
+            });
+          }
+
+          const order = result.order || result;
+
+          if (!order?.id) {
+            throw new Error("Order could not be saved");
+          }
+
+          if (generation !== saveGeneration.current) return;
+
+          draftRef.current = order;
+          setDraft(order);
+          setAssignedStaffId(order.assignedStaffId || "");
+          scheduleHeldReload();
+        });
+
+      orderSaveQueue.current = saveTask;
+      saveTask.catch((error) => {
+        console.error("POS product autosave failed:", error);
+        toast.error(error?.message || "Could not save product to order");
+      });
     },
-    [cart.length, buildPayload, draft?.id, scheduleHeldReload],
+    [buildPayload, scheduleHeldReload],
   );
 
   const handleKot = useCallback(async () => {
@@ -779,7 +958,9 @@ export default function PosWorkspace() {
      * it beats any paymentType echo from an older write.
      */
     if (payments.length === 1) {
-      const method = String(payments[0]?.method || "").trim().toLowerCase();
+      const method = String(payments[0]?.method || "")
+        .trim()
+        .toLowerCase();
 
       if (rails.includes(method)) return method;
     }
@@ -787,7 +968,9 @@ export default function PosWorkspace() {
     // Split bills crossed multiple rails; there is no single one to mark.
     if (payments.length > 1) return null;
 
-    const type = String(draft?.paymentType || "").trim().toLowerCase();
+    const type = String(draft?.paymentType || "")
+      .trim()
+      .toLowerCase();
 
     if (type.includes("upi")) return "upi";
     if (type.includes("card")) return "card";
@@ -818,7 +1001,9 @@ export default function PosWorkspace() {
      * refunded" and this keeps Ctrl+Enter from bypassing it.
      */
     if (
-      String(draft?.status || "").trim().toLowerCase() === "cancelled" &&
+      String(draft?.status || "")
+        .trim()
+        .toLowerCase() === "cancelled" &&
       draft?.id
     ) {
       toast.error("Payment refunded - this order was cancelled");
@@ -1016,8 +1201,7 @@ export default function PosWorkspace() {
       const completed = await updateOrder(order.id, {
         status: "completed",
         payments,
-        paymentType:
-          splitPayments.length > 0 ? "split" : paymentMode,
+        paymentType: splitPayments.length > 0 ? "split" : paymentMode,
         paymentAmount: Math.round(externalPaid * 100) / 100,
         paymentStatus: "paid",
         paymentSource:
@@ -1271,9 +1455,7 @@ export default function PosWorkspace() {
 
   const scanBarcode = useCallback(
     (code) => {
-      const product = products.find((item) =>
-        productMatchesCode(item, code),
-      );
+      const product = products.find((item) => productMatchesCode(item, code));
 
       if (!product) {
         toast.error("No product matches that code");
@@ -1300,10 +1482,9 @@ export default function PosWorkspace() {
 
       const query = params.toString();
 
-      router.replace(
-        query ? `/business/orders?${query}` : "/business/orders",
-        { scroll: false },
-      );
+      router.replace(query ? `/business/orders?${query}` : "/business/orders", {
+        scroll: false,
+      });
     }
   }, [clearCart, loadOrderId, router, searchParams]);
 
@@ -1326,10 +1507,9 @@ export default function PosWorkspace() {
 
     const query = params.toString();
 
-    router.replace(
-      query ? `/business/orders?${query}` : "/business/orders",
-      { scroll: false },
-    );
+    router.replace(query ? `/business/orders?${query}` : "/business/orders", {
+      scroll: false,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [freshEntry, loadOrderId]);
 
@@ -1390,9 +1570,7 @@ export default function PosWorkspace() {
 
       if (event.key === "F1") {
         event.preventDefault();
-        document
-          .querySelector('input[placeholder^="Search dishes"]')
-          ?.focus();
+        document.querySelector('input[placeholder^="Search dishes"]')?.focus();
         return;
       }
 
@@ -1488,7 +1666,12 @@ export default function PosWorkspace() {
           <p className="mt-2 text-xs text-slate-500">
             Ask an owner or manager for permission to use orders and products.
           </p>
-          <Button className="mt-4" type="button" variant="outline" onClick={exit}>
+          <Button
+            className="mt-4"
+            type="button"
+            variant="outline"
+            onClick={exit}
+          >
             Back to orders
           </Button>
         </div>
@@ -1536,54 +1719,35 @@ export default function PosWorkspace() {
       )}
 
       <PosHeader
-        businessName={tenant?.name}
-        userName={user?.name}
-        heldCount={heldOrders.length}
-        fullscreen={fullscreen}
-        activityEnabled={Boolean(draft?.id)}
-        onExit={exit}
-        onNewOrder={handleNewOrder}
-        onHeldOrders={() => setHeldOpen(true)}
-        onActivity={() => setActivityOpen(true)}
-        onToggleFullscreen={toggleFullscreen}
-      />
-      {(draft?.status) && (
-        <div className="border-b border-slate-200 bg-white px-4 py-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-xs font-medium text-slate-600">Order Status</div>
-            <OrderStatusStepper status={draft.status} mode={draft.mode || mode} kind="orders" config={statusConfig} clickable onClick={() => setStatusOpen(true)} className="flex-1 justify-end" />
-          </div>
-          {draft?.trackingNote && (
-            <p
-              className="mt-0.5 truncate text-[11px] italic text-slate-500"
-              title={draft.trackingNote}
-            >
-              Note: {draft.trackingNote}
-            </p>
-          )}
-        </div>
-      )}
-
-      {(teamsEnabled || assignedStaffId) && (
-        <div className="border-b border-slate-200 bg-white px-4 py-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
-              Assigned staff
+        orderId={draft?.id || loadOrderId}
+        status={draft?.status}
+        statusMode={draft?.mode || mode}
+        statusConfig={statusConfig}
+        onStatusClick={() => setStatusOpen(true)}
+        staffControl={
+          teamsEnabled || assignedStaffId ? (
+            <div className="flex items-center gap-1.5">
               {assignmentSaving && (
-                <Loader2 className="h-3 w-3 animate-spin text-orange-500" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-500" />
               )}
-            </div>
 
-            {canAssignStaff ? (
-              <div className="flex items-center gap-2">
+              {canAssignStaff ? (
                 <Select
                   value={assignedStaffId || "__unassigned"}
                   onValueChange={handleAssignStaff}
                   disabled={assignmentSaving || assignmentLocked}
                 >
-                  <SelectTrigger className="h-8 w-[190px] text-xs">
-                    <SelectValue placeholder="Unassigned" />
+                  <SelectTrigger
+                    className="h-9 w-[130px] rounded-xl text-xs sm:w-[160px]"
+                    title={
+                      assignmentLocked
+                        ? "Assignment is locked on a completed or cancelled order"
+                        : "Assign staff"
+                    }
+                  >
+                    <SelectValue placeholder="Assign staff" />
                   </SelectTrigger>
+
                   <SelectContent>
                     <SelectItem value="__unassigned">Unassigned</SelectItem>
 
@@ -1593,10 +1757,6 @@ export default function PosWorkspace() {
                       </SelectItem>
                     ))}
 
-                    {/*
-                      An owner / departed staff assignment must still render
-                      as itself instead of falling back to Unassigned.
-                    */}
                     {assignedStaffId &&
                       !staffList.some(
                         (member) => member.id === assignedStaffId,
@@ -1607,33 +1767,32 @@ export default function PosWorkspace() {
                       )}
                   </SelectContent>
                 </Select>
-
-                {staffList.length === 0 && (
-                  <span className="hidden text-[10px] text-slate-400 sm:inline">
-                    Owner by default
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="text-xs font-medium text-slate-700">
-                {assignedStaffId
-                  ? assignedStaffId === user?.id
-                    ? "Assigned to you"
-                    : assignedStaffName || "Assigned"
-                  : isStaffUser && !draft
-                    ? "Assigned to you when saved"
-                    : "Unassigned"}
-              </div>
-            )}
-          </div>
-
-          {assignmentLocked && (
-            <p className="mt-0.5 text-[10px] text-slate-400">
-              Assignment is locked on a completed or cancelled record.
-            </p>
-          )}
-        </div>
-      )}
+              ) : (
+                <div
+                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600"
+                  title="Assigned staff"
+                >
+                  {assignedStaffId
+                    ? assignedStaffId === user?.id
+                      ? "You"
+                      : assignedStaffName || "Assigned"
+                    : isStaffUser && !draft
+                      ? "You (default)"
+                      : "Unassigned"}
+                </div>
+              )}
+            </div>
+          ) : null
+        }
+        heldCount={heldOrders.length}
+        fullscreen={fullscreen}
+        activityEnabled={Boolean(draft?.id)}
+        onExit={exit}
+        onNewOrder={handleNewOrder}
+        onHeldOrders={() => setHeldOpen(true)}
+        onActivity={() => setActivityOpen(true)}
+        onToggleFullscreen={toggleFullscreen}
+      />
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <PosCatalog
@@ -1645,7 +1804,9 @@ export default function PosWorkspace() {
           onCategoryChange={setCategoryId}
           mode={mode}
           onModeChange={setMode}
-          supportsDelivery={posConfig?.modes?.includes('delivery') || deliveryAvailable}
+          supportsDelivery={
+            posConfig?.modes?.includes("delivery") || deliveryAvailable
+          }
           cartQuantities={cartQuantities}
           onAddProduct={addProduct}
           onCustomItem={() => setCustomOpen(true)}
@@ -1667,6 +1828,7 @@ export default function PosWorkspace() {
           onQtyChange={changeQty}
           onRemove={(id) => changeQty(id, 0)}
           onNotes={changeNotes}
+          onSaveNotes={saveItemNote}
           onClear={clearCart}
           onPickCustomer={() => setCustomerOpen(true)}
           onClearCustomer={clearCustomer}
@@ -1704,7 +1866,9 @@ export default function PosWorkspace() {
                 data.order?.invoiceId || data.invoiceId || order.invoiceId;
 
               if (!invoiceId) {
-                toast.error("Invoice not created yet. Complete payment to generate invoice.");
+                toast.error(
+                  "Invoice not created yet. Complete payment to generate invoice.",
+                );
                 return;
               }
 
@@ -1842,15 +2006,18 @@ export default function PosWorkspace() {
         onConfirm={confirmAction?.onConfirm}
       />
 
-      <Dialog open={statusOpen} onOpenChange={(open) => {
-        setStatusOpen(open);
-        /*
-         * The saved note lives on the record, so opening the editor seeds
-         * the textarea with it - the current note is visible (and editable)
-         * right where it was written, instead of hanging in mid-air.
-         */
-        setStatusNote(open ? draft?.trackingNote || "" : "");
-      }}>
+      <Dialog
+        open={statusOpen}
+        onOpenChange={(open) => {
+          setStatusOpen(open);
+          /*
+           * The saved note lives on the record, so opening the editor seeds
+           * the textarea with it - the current note is visible (and editable)
+           * right where it was written, instead of hanging in mid-air.
+           */
+          setStatusNote(open ? draft?.trackingNote || "" : "");
+        }}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Update Order Status</DialogTitle>
@@ -1858,13 +2025,20 @@ export default function PosWorkspace() {
           <div className="space-y-4">
             {draft?.status && (
               <div className="flex justify-center py-2">
-                <OrderStatusStepper status={draft.status} mode={draft.mode || mode} kind="orders" config={statusConfig} />
+                <OrderStatusStepper
+                  status={draft.status}
+                  mode={draft.mode || mode}
+                  kind="orders"
+                  config={statusConfig}
+                />
               </div>
             )}
             {draft && (
               <>
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-slate-700">Change Status</label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Change Status
+                  </label>
                   <Select
                     value={currentStatusValue || draft.status}
                     onValueChange={async (newStatus) => {
@@ -1880,8 +2054,11 @@ export default function PosWorkspace() {
                         setDraft(result.order || result);
                         toast.success(
                           `Status updated to ${
-                            getStatusLabel(statusConfig, statusKind, newStatus) ||
-                            newStatus
+                            getStatusLabel(
+                              statusConfig,
+                              statusKind,
+                              newStatus,
+                            ) || newStatus
                           }`,
                         );
                         setStatusNote("");
@@ -1911,7 +2088,9 @@ export default function PosWorkspace() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-slate-700">Notes (optional)</label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Notes (optional)
+                  </label>
                   <Textarea
                     value={statusNote}
                     onChange={(e) => setStatusNote(e.target.value)}
