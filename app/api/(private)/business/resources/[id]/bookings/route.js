@@ -3,6 +3,10 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
 import { getStaffRecordScope } from "@/lib/staff-access";
+import {
+  makeUnmappedResource,
+  UNMAPPED_RESOURCE_ID,
+} from "@/lib/resource-details";
 
 /**
  * GET /api/business/resources/:id/bookings
@@ -45,32 +49,77 @@ export async function GET(request, { params }) {
 
     if (!resourceId) return err("Resource not found", 404);
 
-    const { rows: resourceRows } = await db.query(
-      `
-        SELECT
-          id,
-          name,
-          type,
-          zone,
-          capacity,
-          "stockQty",
-          price,
-          images,
-          description,
-          amenities,
-          "isActive"
-        FROM resources
-        WHERE id = $1 AND "tenantId" = $2
-        LIMIT 1
-      `,
-      [resourceId, user.tenantId],
-    );
+    /*
+     * The directory's "Other / Unmapped" card is a virtual resource. It
+     * opens the same panel as a real table/room, but its rows are the
+     * bookings that have no resource link at all.
+     */
+    const isUnmapped = resourceId === UNMAPPED_RESOURCE_ID;
 
-    const resource = resourceRows[0];
+    let resource;
 
-    if (!resource) return err("Resource not found", 404);
+    if (isUnmapped) {
+      resource = makeUnmappedResource();
+    } else {
+      const { rows: resourceRows } = await db.query(
+        `
+          SELECT
+            id,
+            name,
+            type,
+            zone,
+            capacity,
+            "stockQty",
+            price,
+            images,
+            description,
+            amenities,
+            "isActive"
+          FROM resources
+          WHERE id = $1 AND "tenantId" = $2
+          LIMIT 1
+        `,
+        [resourceId, user.tenantId],
+      );
+
+      resource = resourceRows[0];
+
+      if (!resource) return err("Resource not found", 404);
+    }
 
     const staffScopeId = await getStaffRecordScope(user);
+
+    const linkedResourcePredicate = isUnmapped
+      ? `b."resourceId" IS NULL
+          AND NOT EXISTS (
+            SELECT 1
+            FROM booking_resources br
+            WHERE br."bookingId" = b.id
+              AND br."tenantId" = b."tenantId"
+          )`
+      : `(
+          b."resourceId" = $2
+          OR EXISTS (
+            SELECT 1
+            FROM booking_resources br
+            WHERE br."bookingId" = b.id
+              AND br."resourceId" = $2
+          )
+        )`;
+
+    const unlinkedOrderPredicate = isUnmapped
+      ? `o."resourceId" IS NULL`
+      : `o."resourceId" = $2`;
+
+    /*
+     * The virtual resource has no resource id to bind. Keep the staff-scope
+     * filter on $3 for real resources, but shift it to $2 for unmapped so
+     * Postgres never sees a declared-but-unused parameter.
+     */
+    const staffParam = isUnmapped ? "$2" : "$3";
+    const queryParams = isUnmapped
+      ? [user.tenantId, staffScopeId]
+      : [user.tenantId, resourceId, staffScopeId];
 
     /*
      * `COALESCE(b.customer, o.customer)` keeps the booking snapshot when
@@ -160,15 +209,7 @@ export async function GET(request, { params }) {
               AND "bookingId" = b.id
           ) o ON TRUE
           WHERE b."tenantId" = $1
-            AND (
-              b."resourceId" = $2
-              OR EXISTS (
-                SELECT 1
-                FROM booking_resources br
-                WHERE br."bookingId" = b.id
-                  AND br."resourceId" = $2
-              )
-            )
+            AND (${linkedResourcePredicate})
         ),
         unlinked AS (
           SELECT
@@ -208,20 +249,24 @@ export async function GET(request, { params }) {
             ) AS orders,
             o.items,
             o.mode,
-            json_build_array(
-              json_build_object(
-                'id', o."resourceId",
-                'name', r.name,
-                'type', r.type,
-                'zone', r.zone
-              )
-            ) AS resources
+            CASE
+              WHEN o."resourceId" IS NOT NULL
+                THEN json_build_array(
+                  json_build_object(
+                    'id', o."resourceId",
+                    'name', r.name,
+                    'type', r.type,
+                    'zone', r.zone
+                  )
+                )
+              ELSE '[]'::json
+            END AS resources
           FROM orders o
           LEFT JOIN resources r
             ON r.id = o."resourceId"
            AND r."tenantId" = o."tenantId"
           WHERE o."tenantId" = $1
-            AND o."resourceId" = $2
+            AND (${unlinkedOrderPredicate})
             AND o."bookingId" IS NULL
             AND (
               LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
@@ -238,10 +283,10 @@ export async function GET(request, { params }) {
         )
         SELECT *
         FROM combined
-        WHERE ($3::text IS NULL OR "assignedStaffId" = $3::text)
+        WHERE (${staffParam}::text IS NULL OR "assignedStaffId" = ${staffParam}::text)
         ORDER BY COALESCE("scheduledAt", "createdAt") DESC
       `,
-      [user.tenantId, resourceId, staffScopeId],
+      queryParams,
     );
 
     return json({

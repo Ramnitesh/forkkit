@@ -7,6 +7,7 @@ import { requireModule } from "@/api/_lib/auth";
 import { getTenantEnabledModules } from "@/lib/wallet";
 import { getStaffRecordScope } from "@/lib/staff-access";
 import {
+  makeUnmappedResource,
   normalizeResourceAmenities,
   normalizeResourceDescription,
 } from "@/lib/resource-details";
@@ -56,7 +57,12 @@ export async function GET(request) {
 
     const bookingParams = [user.tenantId, today, staffScopeId || null];
 
-    const [resourceRows, bookingRows, liveBookingRows] = await Promise.all([
+    const [
+      resourceRows,
+      bookingRows,
+      liveBookingRows,
+      unmappedRows,
+    ] = await Promise.all([
       db.query(
         `
           SELECT id, name, type, zone, capacity, "stockQty", price, images, description, amenities, "isActive", "orderIndex"
@@ -213,6 +219,65 @@ export async function GET(request) {
         `,
         bookingParams,
       ),
+      /*
+       * The "Other / Unmapped" card. It covers both booking rows with no
+       * resource link and legacy booking-like orders that never got one.
+       * Counts follow the same staff scope and cancelled-record rule as the
+       * real resource cards above.
+       */
+      db.query(
+        `
+          WITH unlinked AS (
+            SELECT
+              COALESCE(b."assignedStaffId", o."assignedStaffId") AS "assignedStaffId",
+              b."scheduledAt"
+            FROM bookings b
+            LEFT JOIN LATERAL (
+              SELECT "assignedStaffId"
+              FROM orders
+              WHERE "tenantId" = b."tenantId"
+                AND "bookingId" = b.id
+              ORDER BY "createdAt" ASC
+              LIMIT 1
+            ) o ON TRUE
+            WHERE b."tenantId" = $1
+              AND b."resourceId" IS NULL
+              AND NOT EXISTS (
+                SELECT 1
+                FROM booking_resources br
+                WHERE br."bookingId" = b.id
+                  AND br."tenantId" = b."tenantId"
+              )
+              AND LOWER(COALESCE(b.status, '')) <> 'cancelled'
+
+            UNION ALL
+
+            SELECT
+              o."assignedStaffId",
+              o."scheduledAt"
+            FROM orders o
+            WHERE o."tenantId" = $1
+              AND o."resourceId" IS NULL
+              AND o."bookingId" IS NULL
+              AND LOWER(COALESCE(o.status, '')) <> 'cancelled'
+              AND (
+                LOWER(TRIM(COALESCE(o.mode, ''))) IN ('booking', 'appointment', 'reservation')
+                OR (
+                  LOWER(TRIM(COALESCE(o.mode, ''))) NOT IN ('pickup', 'delivery', 'dine-in')
+                  AND NULLIF(o."scheduledAt", '') IS NOT NULL
+                )
+              )
+          )
+          SELECT
+            COUNT(*) FILTER (
+              WHERE DATE("scheduledAt") = $2::date
+            )::int AS "bookingsToday",
+            COUNT(*)::int AS "bookingsTotal"
+          FROM unlinked
+          WHERE ($3::text IS NULL OR "assignedStaffId" = $3::text)
+        `,
+        bookingParams,
+      ),
     ]);
 
     const bookingMap = Object.fromEntries(
@@ -232,6 +297,8 @@ export async function GET(request) {
       liveBookingMap[row.resourceId].push(row);
     }
 
+    const unmappedCounts = unmappedRows.rows[0] || {};
+
     return json({
       hasResources: true,
       resources: resourceRows.rows.map((resource) => ({
@@ -240,6 +307,10 @@ export async function GET(request) {
         bookingsTotal: bookingMap[resource.id]?.bookingsTotal || 0,
         todayBookings: liveBookingMap[resource.id] || [],
       })),
+      unmapped: makeUnmappedResource({
+        bookingsToday: Number(unmappedCounts.bookingsToday || 0),
+        bookingsTotal: Number(unmappedCounts.bookingsTotal || 0),
+      }),
     });
   } catch (e) {
     console.error("Resources list error:", e);

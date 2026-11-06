@@ -1706,6 +1706,9 @@ function OrdersWorkspace() {
   // Bookable resources (tables, rooms, beds…) for the booking dropdown.
   const [resourceList, setResourceList] = useState([]);
 
+  // Virtual directory entry for bookings that have no resource link.
+  const [unmappedResource, setUnmappedResource] = useState(null);
+
   // Resource-first view: the resource whose bookings are open, and the
   // bookings fetched for it. Kept separate from `resourceList` because the
   // inline detail panel loads the full history on demand while the cards
@@ -2193,8 +2196,10 @@ function OrdersWorkspace() {
       setResourceList(
         res.ok && Array.isArray(data.resources) ? data.resources : [],
       );
+      setUnmappedResource(res.ok && data.unmapped ? data.unmapped : null);
     } catch {
       setResourceList([]);
+      setUnmappedResource(null);
     }
   }, []);
 
@@ -8085,7 +8090,8 @@ function OrdersWorkspace() {
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 Live availability. Click a resource to see every booking,
-                appointment price and linked order.
+                appointment price and linked order. Bookings without a
+                resource sit under Other / Unmapped.
               </p>
             </div>
 
@@ -8102,22 +8108,35 @@ function OrdersWorkspace() {
               </div>
 
               <Badge variant="secondary" className="shrink-0 text-[10px]">
-                {resourceList.length}
+                {resourceList.length +
+                  (unmappedResource &&
+                  (resourceList.length > 0 ||
+                    Number(unmappedResource.bookingsTotal || 0) > 0)
+                    ? 1
+                    : 0)}
               </Badge>
             </div>
           </div>
 
           {(() => {
             const query = resourceQuery.trim().toLowerCase();
+            const directoryResources =
+              resourceList.length > 0 ||
+              Number(unmappedResource?.bookingsTotal || 0) > 0
+                ? [
+                    ...resourceList,
+                    ...(unmappedResource ? [unmappedResource] : []),
+                  ]
+                : [];
             const visibleResources = query
-              ? resourceList.filter((resource) =>
+              ? directoryResources.filter((resource) =>
                   [resource.name, resource.type, resource.zone]
                     .filter(Boolean)
                     .some((value) =>
                       String(value).toLowerCase().includes(query),
                     ),
                 )
-              : resourceList;
+              : directoryResources;
 
             if (visibleResources.length === 0) {
               return (
@@ -8127,7 +8146,7 @@ function OrdersWorkspace() {
                     No resources found
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {resourceList.length === 0
+                    {directoryResources.length === 0
                       ? "Add tables, rooms, beds or seats in Resources first."
                       : "Nothing matches this search."}
                   </p>
@@ -8138,31 +8157,45 @@ function OrdersWorkspace() {
             return (
               <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
                 {visibleResources.map((resource) => {
-                  const meta =
-                    RESOURCE_TYPE_META[resource.type] ||
-                    RESOURCE_TYPE_META.other;
+                  const isUnmapped = Boolean(resource.isUnmapped);
+                  const meta = isUnmapped
+                    ? { label: "Unmapped", icon: AlertTriangle }
+                    : RESOURCE_TYPE_META[resource.type] ||
+                      RESOURCE_TYPE_META.other;
                   const Icon = meta.icon;
-                  const live = getResourceLiveState(resource, resourceNow);
-                  const todayCount = (
-                    Array.isArray(resource.todayBookings)
-                      ? resource.todayBookings
-                      : []
-                  ).filter((booking) => {
-                    const start = parseBookingMoment(booking.scheduledAt);
+                  const live = isUnmapped
+                    ? {
+                        badge:
+                          "border-amber-200 bg-amber-50 text-amber-700",
+                        dot: "bg-amber-500",
+                        label: "Needs assignment",
+                        detail: "No resource linked",
+                      }
+                    : getResourceLiveState(resource, resourceNow);
+                  const todayCount = isUnmapped
+                    ? Number(resource.bookingsToday || 0)
+                    : (
+                        Array.isArray(resource.todayBookings)
+                          ? resource.todayBookings
+                          : []
+                      ).filter((booking) => {
+                        const start = parseBookingMoment(
+                          booking.scheduledAt,
+                        );
 
-                    if (!start) return false;
-                    if (sameDay(start, resourceNow)) return true;
+                        if (!start) return false;
+                        if (sameDay(start, resourceNow)) return true;
 
-                    if (!booking.checkOut) return false;
+                        if (!booking.checkOut) return false;
 
-                    const end = getBookingEndMoment(booking);
+                        const end = getBookingEndMoment(booking);
 
-                    return Boolean(
-                      end &&
-                      start.getTime() <= resourceNow.getTime() &&
-                      end.getTime() >= resourceNow.getTime(),
-                    );
-                  }).length;
+                        return Boolean(
+                          end &&
+                          start.getTime() <= resourceNow.getTime() &&
+                          end.getTime() >= resourceNow.getTime(),
+                        );
+                      }).length;
 
                   const isSelected =
                     resourceBookingsOpen &&
@@ -8188,7 +8221,9 @@ function OrdersWorkspace() {
                             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                               resource.isActive === false
                                 ? "bg-slate-100/50 text-slate-400"
-                                : "bg-slate-900/80 text-white"
+                                : isUnmapped
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-slate-900/80 text-white"
                             }`}
                           >
                             <Icon className="h-4 w-4" />
@@ -8202,16 +8237,24 @@ function OrdersWorkspace() {
                             </div>
 
                             <div className="mt-0.5 truncate text-xs text-slate-500">
-                              {meta.label}
-                              {resource.zone ? ` · ${resource.zone}` : ""}
-                              {Number(resource.capacity) > 0
-                                ? ` · ${resource.capacity} seat${
-                                    Number(resource.capacity) === 1 ? "" : "s"
-                                  }`
-                                : ""}
-                              {Number(resource.stockQty) > 1
-                                ? ` · ${resource.stockQty} units`
-                                : ""}
+                              {isUnmapped ? (
+                                "Bookings with no resource link"
+                              ) : (
+                                <>
+                                  {meta.label}
+                                  {resource.zone ? ` · ${resource.zone}` : ""}
+                                  {Number(resource.capacity) > 0
+                                    ? ` · ${resource.capacity} seat${
+                                        Number(resource.capacity) === 1
+                                          ? ""
+                                          : "s"
+                                      }`
+                                    : ""}
+                                  {Number(resource.stockQty) > 1
+                                    ? ` · ${resource.stockQty} units`
+                                    : ""}
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -8241,16 +8284,18 @@ function OrdersWorkspace() {
                         </div>
 
                         {/* Resource lifecycle progression */}
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{backgroundColor: resource.isActive === false ? "rose-400" : "emerald-500"}}
-                            title={resource.isActive === false ? "Inactive" : "Active"}
-                          />
-                          <div className="text-xs font-medium text-slate-500">
-                            {resource.isActive ? "Active" : "Inactive"}
+                        {!isUnmapped && (
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{backgroundColor: resource.isActive === false ? "rose-400" : "emerald-500"}}
+                              title={resource.isActive === false ? "Inactive" : "Active"}
+                            />
+                            <div className="text-xs font-medium text-slate-500">
+                              {resource.isActive ? "Active" : "Inactive"}
+                            </div>
                           </div>
-                        </div>
+                        )}
 
                         {/* Resource details compact summary */}
                         {resource.amenities && resource.amenities.length > 0 && (
@@ -8288,7 +8333,11 @@ function OrdersWorkspace() {
                       </button>
 
                       <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
-                        {canCreateResourceBookings ? (
+                        {isUnmapped ? (
+                          <span className="text-[10px] font-medium text-amber-700">
+                            Review unlinked bookings
+                          </span>
+                        ) : canCreateResourceBookings ? (
                           <Button
                             type="button"
                             size="sm"
@@ -8308,7 +8357,7 @@ function OrdersWorkspace() {
                           </span>
                         )}
 
-                        {canEditResources && (
+                        {canEditResources && !isUnmapped && (
                           <Link
                             href={`/business/resources?edit=${encodeURIComponent(
                               resource.id,
@@ -8756,12 +8805,21 @@ function OrdersWorkspace() {
           className="scroll-mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
         >
           {(() => {
-            const meta =
-              RESOURCE_TYPE_META[selectedResource?.type] ||
-              RESOURCE_TYPE_META.other;
+            const isUnmapped = Boolean(selectedResource?.isUnmapped);
+            const meta = isUnmapped
+              ? { label: "Unmapped", icon: AlertTriangle }
+              : RESOURCE_TYPE_META[selectedResource?.type] ||
+                RESOURCE_TYPE_META.other;
             const ResourceIcon = meta.icon;
             const live = selectedResource
-              ? getResourceLiveState(selectedResource, resourceNow)
+              ? isUnmapped
+                ? {
+                    badge: "border-amber-200 bg-amber-50 text-amber-700",
+                    dot: "bg-amber-500",
+                    label: "Needs assignment",
+                    detail: "No resource linked",
+                  }
+                : getResourceLiveState(selectedResource, resourceNow)
               : null;
             const nowMs = resourceNow.getTime();
             const withMoment = resourceBookings.map((booking) => ({
@@ -9100,33 +9158,37 @@ function OrdersWorkspace() {
                     </p>
 
                     <div className="flex flex-wrap items-center gap-2 pl-[46px]">
-                      {canCreateResourceBookings && selectedResource && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={selectedResource.isActive === false}
-                          onClick={() =>
-                            openCreateBookingForResource(selectedResource)
-                          }
-                          className="h-7 px-2 text-[11px]"
-                        >
-                          <Plus className="mr-1 h-3 w-3" />
-                          New booking
-                        </Button>
-                      )}
+                      {canCreateResourceBookings &&
+                        selectedResource &&
+                        !selectedResource.isUnmapped && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={selectedResource.isActive === false}
+                            onClick={() =>
+                              openCreateBookingForResource(selectedResource)
+                            }
+                            className="h-7 px-2 text-[11px]"
+                          >
+                            <Plus className="mr-1 h-3 w-3" />
+                            New booking
+                          </Button>
+                        )}
 
-                      {canEditResources && selectedResource && (
-                        <Link
-                          href={`/business/resources?edit=${encodeURIComponent(
-                            selectedResource.id,
-                          )}`}
-                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Edit resource
-                        </Link>
-                      )}
+                      {canEditResources &&
+                        selectedResource &&
+                        !selectedResource.isUnmapped && (
+                          <Link
+                            href={`/business/resources?edit=${encodeURIComponent(
+                              selectedResource.id,
+                            )}`}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit resource
+                          </Link>
+                        )}
                     </div>
                   </div>
 
@@ -9451,10 +9513,14 @@ function OrdersWorkspace() {
                         <div className="py-10 text-center">
                           <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
                           <p className="mt-2 text-sm font-semibold">
-                            No bookings yet
+                            {isUnmapped
+                              ? "No unlinked bookings"
+                              : "No bookings yet"}
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            This resource has not been booked yet.
+                            {isUnmapped
+                              ? "Every booking has a resource linked to it."
+                              : "This resource has not been booked yet."}
                           </p>
                         </div>
                       ) : visible.length === 0 ? (
@@ -10863,7 +10929,7 @@ function OrdersWorkspace() {
       />
 
       {/* RESOURCE PRICE DISPLAY */}
-      {selectedResource && (
+      {selectedResource && !selectedResource.isUnmapped && (
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-medium text-slate-500">
             ₹
