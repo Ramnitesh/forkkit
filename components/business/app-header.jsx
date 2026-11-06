@@ -7,6 +7,7 @@ import {
   Activity,
   Armchair,
   Bell,
+  BellRing,
   Boxes,
   Building2,
   CheckCheck,
@@ -34,6 +35,23 @@ import {
 
 import { isServiceTemplate } from "@/lib/product-types";
 import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+function applicationServerKeyBytes(value) {
+  const padded = value + "=".repeat((4 - (value.length % 4)) % 4);
+  const base64 = padded.replace(/-/g, "+").replace(/_/g, "/");
+
+  return Uint8Array.from(window.atob(base64), (character) =>
+    character.charCodeAt(0),
+  );
+}
 
 /*
  * The one header every business page shares.
@@ -143,6 +161,10 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const [feed, setFeed] = useState({ notifications: [], unread: 0 });
   const [bellOpen, setBellOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [pushPublicKey, setPushPublicKey] = useState(null);
+  const [pushState, setPushState] = useState("checking");
+  const [pushPromptOpen, setPushPromptOpen] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
 
   const bellRef = useRef(null);
   const profileRef = useRef(null);
@@ -162,6 +184,140 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const page = pageMeta(pathname || "");
   const PageIcon = page.icon;
   const title = serviceTemplate && page.service ? page.service : page.name;
+
+  const persistPushSubscription = useCallback(async (publicKey) => {
+    const token = localStorage.getItem("indocia-token");
+
+    if (!token) throw new Error("Please sign in again to enable notifications");
+
+    const registration = await navigator.serviceWorker.register("/sw.js", {
+      scope: "/",
+    });
+    const readyRegistration = await navigator.serviceWorker.ready;
+    const activeRegistration = readyRegistration || registration;
+    const subscription =
+      (await activeRegistration.pushManager.getSubscription()) ||
+      (await activeRegistration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: applicationServerKeyBytes(publicKey),
+      }));
+
+    const response = await fetch("/api/business/notifications/push", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ subscription: subscription.toJSON() }),
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to enable push notifications");
+    }
+
+    setPushState("enabled");
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let cancelled = false;
+
+    const initializePushNotifications = async () => {
+      if (
+        !window.isSecureContext ||
+        !("Notification" in window) ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window)
+      ) {
+        setPushState("unsupported");
+        return;
+      }
+
+      try {
+        const token = localStorage.getItem("indocia-token");
+        const response = await fetch("/api/business/notifications/push", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to check push notifications");
+        }
+
+        if (cancelled) return;
+
+        if (!data.enabled || !data.publicKey) {
+          setPushState("unconfigured");
+          return;
+        }
+
+        setPushPublicKey(data.publicKey);
+
+        if (Notification.permission === "granted") {
+          await persistPushSubscription(data.publicKey);
+          return;
+        }
+
+        if (Notification.permission === "denied") {
+          setPushState("denied");
+          return;
+        }
+
+        setPushState("default");
+
+        if (
+          localStorage.getItem("indocia-push-prompt-dismissed") !== "true"
+        ) {
+          setPushPromptOpen(true);
+        }
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error("Push notification initialization failed:", error);
+        setPushState("error");
+      }
+    };
+
+    initializePushNotifications();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [persistPushSubscription, user]);
+
+  const enablePushNotifications = async () => {
+    if (!pushPublicKey || pushBusy) return;
+
+    setPushBusy(true);
+
+    try {
+      const permission = await Notification.requestPermission();
+
+      if (permission !== "granted") {
+        setPushState(permission === "denied" ? "denied" : "default");
+        setPushPromptOpen(false);
+        localStorage.setItem("indocia-push-prompt-dismissed", "true");
+        return;
+      }
+
+      await persistPushSubscription(pushPublicKey);
+      setPushPromptOpen(false);
+      localStorage.setItem("indocia-push-prompt-dismissed", "true");
+      toast.success("Push notifications enabled on this device");
+    } catch (error) {
+      console.error("Push notification setup failed:", error);
+      toast.error(error.message || "Unable to enable push notifications");
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const dismissPushPrompt = () => {
+    localStorage.setItem("indocia-push-prompt-dismissed", "true");
+    setPushPromptOpen(false);
+  };
 
   /*
    * A page can publish a one-line subtitle (the orders screen shows its
@@ -261,7 +417,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       if (
         typeof window === "undefined" ||
         !("Notification" in window) ||
-        Notification.permission !== "granted"
+        Notification.permission !== "granted" ||
+        document.visibilityState !== "visible"
       ) {
         return;
       }
@@ -552,17 +709,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   }, []);
 
   const openBell = () => {
-    /* The OS-level alerts need a one-time permission grant, which the
-       browsers only accept inside a user gesture - the bell click is
-       the natural moment to ask. */
-    try {
-      if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission().catch(() => {});
-      }
-    } catch {
-      /* no Notification API - the toast still works */
-    }
-
     setBellOpen((open) => !open);
     setProfileOpen(false);
   };
@@ -570,6 +716,50 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const openProfile = () => {
     setProfileOpen((open) => !open);
     setBellOpen(false);
+  };
+
+  const logout = async () => {
+    let cleanupError = null;
+
+    try {
+      const registration = "serviceWorker" in navigator
+        ? await navigator.serviceWorker.getRegistration("/")
+        : null;
+      const subscription = await registration?.pushManager.getSubscription();
+
+      if (subscription) {
+        const token = localStorage.getItem("indocia-token");
+
+        if (token) {
+          const response = await fetch("/api/business/notifications/push", {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ endpoint: subscription.endpoint }),
+          });
+
+          if (!response.ok) {
+            const data = await response.json();
+            throw new Error(
+              data.error || "Could not remove this device's notification subscription",
+            );
+          }
+        }
+
+        await subscription.unsubscribe();
+      }
+    } catch (error) {
+      cleanupError = error;
+    }
+
+    if (cleanupError) {
+      console.error("Push subscription cleanup failed:", cleanupError);
+      toast.error("This device's push subscription could not be removed");
+    }
+
+    onLogout?.();
   };
 
   /*
@@ -766,6 +956,29 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                   )}
                 </div>
 
+                {pushState !== "enabled" && (
+                  <div className="flex items-center justify-between gap-3 border-b border-neutral-100 bg-violet-50/70 px-4 py-2.5">
+                    <p className="text-[11px] leading-snug text-violet-900">
+                      {pushState === "unconfigured"
+                        ? "Background notifications need server push setup."
+                        : pushState === "denied"
+                          ? "Notifications are blocked. Allow them in browser or device settings."
+                          : pushState === "unsupported"
+                              ? "Background alerts are unsupported here. On iPhone, use the Home Screen app on iOS 16.4+."
+                            : "Get new order and booking alerts when this page is closed."}
+                    </p>
+                    {pushState === "default" && pushPublicKey && (
+                      <button
+                        type="button"
+                        onClick={() => setPushPromptOpen(true)}
+                        className="shrink-0 rounded-md bg-violet-600 px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-violet-700"
+                      >
+                        Enable
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <div className="max-h-[62vh] overflow-y-auto sm:max-h-[420px]">
                   {feed.notifications.length === 0 ? (
                     <div className="flex flex-col items-center py-10 text-center">
@@ -960,7 +1173,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      onLogout?.();
+                      logout();
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
                   >
@@ -975,6 +1188,55 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           )}
         </div>
       </div>
+
+      <Dialog
+        open={pushPromptOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            dismissPushPrompt();
+          } else {
+            setPushPromptOpen(true);
+          }
+        }}
+      >
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 sm:mx-0">
+              <BellRing className="h-6 w-6" />
+            </span>
+            <DialogTitle className="text-center sm:text-left">
+              Get business alerts
+            </DialogTitle>
+            <DialogDescription className="text-center sm:text-left">
+              Receive new order, booking and payment notifications even when
+              this page is in the background. Your browser will ask you to
+              allow notifications.
+              <span className="mt-2 block text-xs">
+                On iPhone, add this website to your Home Screen first to
+                receive background alerts.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={dismissPushPrompt}
+              disabled={pushBusy}
+              className="h-9 rounded-md border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+            >
+              Not now
+            </button>
+            <button
+              type="button"
+              onClick={enablePushNotifications}
+              disabled={pushBusy}
+              className="h-9 rounded-md bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+            >
+              {pushBusy ? "Enabling..." : "Enable notifications"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

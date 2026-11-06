@@ -1,0 +1,136 @@
+import { json } from "@/api/_lib/helpers";
+import { requirePermission } from "@/api/_lib/auth";
+import {
+  removePushSubscription,
+  savePushSubscription,
+} from "@/lib/notifications";
+
+const PUSH_SERVICE_HOSTS = new Set([
+  "android.googleapis.com",
+  "fcm.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  "web.push.apple.com",
+]);
+
+function isValidSubscription(subscription) {
+  if (
+    !subscription ||
+    typeof subscription !== "object" ||
+    typeof subscription.endpoint !== "string" ||
+    subscription.endpoint.length > 2048 ||
+    typeof subscription.keys?.p256dh !== "string" ||
+    subscription.keys.p256dh.length > 200 ||
+    typeof subscription.keys?.auth !== "string" ||
+    subscription.keys.auth.length > 100
+  ) {
+    return false;
+  }
+
+  try {
+    const endpoint = new URL(subscription.endpoint);
+    const supportedHost =
+      PUSH_SERVICE_HOSTS.has(endpoint.hostname) ||
+      endpoint.hostname.endsWith(".notify.windows.com");
+
+    return endpoint.protocol === "https:" && supportedHost;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns the public VAPID key used by this browser to create a push
+ * subscription. The private key is never sent to the client.
+ */
+export async function GET(request) {
+  const { error } = await requirePermission(request, [
+    "orders",
+    "customers",
+  ]);
+
+  if (error) return error;
+
+  const publicKey = process.env.WEB_PUSH_PUBLIC_KEY || null;
+  const enabled = Boolean(
+    publicKey &&
+      process.env.WEB_PUSH_PRIVATE_KEY &&
+      process.env.WEB_PUSH_SUBJECT,
+  );
+
+  return json({ enabled, publicKey: enabled ? publicKey : null });
+}
+
+export async function POST(request) {
+  const { user, error } = await requirePermission(request, [
+    "orders",
+    "customers",
+  ]);
+
+  if (error) return error;
+
+  if (
+    !process.env.WEB_PUSH_PUBLIC_KEY ||
+    !process.env.WEB_PUSH_PRIVATE_KEY ||
+    !process.env.WEB_PUSH_SUBJECT
+  ) {
+    return json({ error: "Push notifications are not configured" }, 503);
+  }
+
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid request body" }, 400);
+  }
+
+  if (!isValidSubscription(body?.subscription)) {
+    return json({ error: "Invalid push subscription" }, 400);
+  }
+
+  try {
+    await savePushSubscription(user.tenantId, user.userId, body.subscription);
+
+    return json({ success: true });
+  } catch (caught) {
+    console.error("Push subscription save failed:", caught);
+    return json({ error: "Failed to enable push notifications" }, 500);
+  }
+}
+
+export async function DELETE(request) {
+  const { user, error } = await requirePermission(request, [
+    "orders",
+    "customers",
+  ]);
+
+  if (error) return error;
+
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid request body" }, 400);
+  }
+
+  const endpoint = body?.endpoint;
+
+  if (
+    typeof endpoint !== "string" ||
+    endpoint.length > 2048 ||
+    !endpoint.startsWith("https://")
+  ) {
+    return json({ error: "Invalid push subscription endpoint" }, 400);
+  }
+
+  try {
+    await removePushSubscription(user.tenantId, user.userId, endpoint);
+
+    return json({ success: true });
+  } catch (caught) {
+    console.error("Push subscription removal failed:", caught);
+    return json({ error: "Failed to disable push notifications" }, 500);
+  }
+}

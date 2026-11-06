@@ -8,6 +8,76 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    (async () => {
+      let payload = {};
+
+      try {
+        payload = event.data ? event.data.json() : {};
+      } catch {
+        payload = { body: event.data?.text() || "" };
+      }
+
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const pageIsVisible = windows.some(
+        (client) => client.visibilityState === "visible",
+      );
+
+      if (pageIsVisible) return;
+
+      const link =
+        typeof payload.link === "string" && payload.link.startsWith("/")
+          ? payload.link
+          : "/business";
+
+      await self.registration.showNotification(
+        String(payload.title || "New business notification").slice(0, 160),
+        {
+          body: String(payload.body || "").slice(0, 300),
+          icon: "/indocia_logo.webp",
+          badge: "/favicon.webp",
+          tag: String(payload.tag || "indocia-notification"),
+          data: { link },
+        },
+      );
+    })(),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  event.waitUntil(
+    (async () => {
+      const target = new URL(
+        event.notification.data?.link || "/business",
+        self.location.origin,
+      );
+      if (target.origin !== self.location.origin) return;
+
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const existing = windows.find(
+        (client) => new URL(client.url).origin === self.location.origin,
+      );
+
+      if (existing) {
+        await existing.navigate(target.href);
+        await existing.focus();
+        return;
+      }
+
+      await self.clients.openWindow(target.href);
+    })(),
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
 
