@@ -32,8 +32,6 @@ const FULFILLMENT = [
   { id: "delivery", label: "Delivery", icon: Bike },
 ];
 
-const RESOURCE_MODES = ["booking", "appointment", "reservation"];
-
 const RESOURCE_ICONS = {
   table: UtensilsCrossed,
   room: BedDouble,
@@ -45,13 +43,6 @@ const RESOURCE_ICONS = {
   other: Armchair,
 };
 
-const isResourceMode = (mode) =>
-  RESOURCE_MODES.includes(
-    String(mode || "")
-      .trim()
-      .toLowerCase(),
-  );
-
 export default function PosCatalog({
   products,
   categories,
@@ -61,6 +52,7 @@ export default function PosCatalog({
   categoryId,
   onCategoryChange,
   mode,
+  bookingRecord = false,
   onModeChange,
   supportsDelivery,
   cartQuantities = {},
@@ -95,9 +87,9 @@ export default function PosCatalog({
 
   /*
    * Resources are a separate catalog: product categories do not apply to
-   * them, and they only appear while a booking/appointment mode is active.
-   * Every active resource is listed - a zero price still needs to be
-   * attachable to the record.
+   * them, and they only appear while the register is working on a booking
+   * or appointment. Every active resource is listed - a zero price still
+   * needs to be attachable to the record.
    */
   const filteredResources = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -119,7 +111,7 @@ export default function PosCatalog({
     });
   }, [resources, search]);
 
-  const showResources = isResourceMode(mode) && filteredResources.length > 0;
+  const showResources = bookingRecord && filteredResources.length > 0;
 
   const counts = useMemo(() => {
     const available = products.filter((product) => product.available !== false);
