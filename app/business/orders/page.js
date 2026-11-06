@@ -92,7 +92,7 @@ import {
   UserCheck,
   UserRound,
   Wallet,
-  Appointment,
+  CalendarClock,
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -121,17 +121,21 @@ const RESOURCE_TYPE_META = {
   parking: { label: "Parking", icon: Car },
   workstation: { label: "Workstation", icon: Monitor },
   other: { label: "Other", icon: Armchair },
-  appointment: { label: "Appointment", icon: Appointment },
+  appointment: { label: "Appointment", icon: CalendarClock },
 };
 
 const RESOURCE_LIVE_TONES = {
   reserved: {
-    badge: "border-rose-200 bg-rose-50 text-rose-700",
-    dot: "bg-rose-500",
+    badge: "border-violet-200 bg-violet-50 text-violet-700",
+    dot: "bg-violet-500",
   },
   partial: {
-    badge: "border-amber-200 bg-amber-50 text-amber-700",
-    dot: "bg-amber-500",
+    badge: "border-purple-200 bg-purple-50 text-purple-700",
+    dot: "bg-purple-500",
+  },
+  vacated: {
+    badge: "border-orange-200 bg-orange-50 text-orange-700",
+    dot: "bg-orange-500",
   },
   open: {
     badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -258,14 +262,21 @@ const getBookingEndMoment = (booking) => {
 /**
  * The live state shown on a resource card:
  *
- *   reserved  - every unit is occupied right now
- *   partial   - some units are occupied (room types with stockQty > 1)
- *   open      - nothing is occupying it; show the next arrival or the
- *               time the previous booking vacated
- *   inactive  - the resource is switched off
+ *   reserved / partial - one or more units are occupied right now
+ *   vacated             - the last booking ended and no booking is active
+ *   open                - bookable with no recently ended booking
+ *   inactive            - the resource is switched off
  */
 const getResourceLiveState = (resource, now) => {
-  if (resource?.isActive === false) {
+  const activeFlag = String(resource?.isActive ?? "").trim().toLowerCase();
+
+  if (
+    resource?.isActive === false ||
+    resource?.isActive === 0 ||
+    activeFlag === "false" ||
+    activeFlag === "0" ||
+    activeFlag === "inactive"
+  ) {
     return {
       key: "inactive",
       label: "Inactive",
@@ -302,7 +313,23 @@ const getResourceLiveState = (resource, now) => {
 
     const completed = status === "completed";
 
-    if (!completed && start.getTime() <= nowMs && end.getTime() > nowMs) {
+    if (completed) {
+      const completedAt = parseBookingMoment(booking.updatedAt);
+      const endedAt =
+        completedAt && completedAt.getTime() <= nowMs
+          ? completedAt
+          : end.getTime() <= nowMs
+            ? end
+            : new Date(nowMs);
+
+      if (!lastEnded || endedAt.getTime() > lastEnded.end.getTime()) {
+        lastEnded = { booking, start, end: endedAt };
+      }
+
+      continue;
+    }
+
+    if (start.getTime() <= nowMs && end.getTime() > nowMs) {
       active.push({ booking, start, end });
       continue;
     }
@@ -314,8 +341,6 @@ const getResourceLiveState = (resource, now) => {
 
       continue;
     }
-
-    if (completed) continue;
 
     if (!next || start.getTime() < next.start.getTime()) {
       next = { booking, start, end };
@@ -334,7 +359,7 @@ const getResourceLiveState = (resource, now) => {
     if (active.length >= capacity) {
       return {
         key: "reserved",
-        label: "Reserved now",
+        label: "In use",
         detail,
         ...RESOURCE_LIVE_TONES.reserved,
       };
@@ -342,16 +367,31 @@ const getResourceLiveState = (resource, now) => {
 
     return {
       key: "partial",
-      label: `${active.length}/${capacity} reserved`,
+      label: `${active.length}/${capacity} in use`,
       detail,
       ...RESOURCE_LIVE_TONES.partial,
+    };
+  }
+
+  if (lastEnded) {
+    return {
+      key: "vacated",
+      label: "Vacated",
+      detail: `Vacated ${formatTime(lastEnded.end)}`,
+      detailKind: "vacated",
+      upcoming: next
+        ? sameDay(next.start, now)
+          ? `Next ${formatTime(next.start)}`
+          : `Next ${formatCalendarDate(next.start)}`
+        : null,
+      ...RESOURCE_LIVE_TONES.vacated,
     };
   }
 
   if (next) {
     return {
       key: "open",
-      label: "Open now",
+      label: "Available",
       detail: sameDay(next.start, now)
         ? `Next ${formatTime(next.start)}`
         : `Next ${formatCalendarDate(next.start)}`,
@@ -359,18 +399,9 @@ const getResourceLiveState = (resource, now) => {
     };
   }
 
-  if (lastEnded) {
-    return {
-      key: "open",
-      label: "Open now",
-      detail: `Vacated ${formatTime(lastEnded.end)}`,
-      ...RESOURCE_LIVE_TONES.open,
-    };
-  }
-
   return {
     key: "open",
-    label: "Open now",
+    label: "Available",
     detail: "No bookings today",
     ...RESOURCE_LIVE_TONES.open,
   };
@@ -1762,6 +1793,10 @@ function OrdersWorkspace() {
   );
 
   const [resourceQuery, setResourceQuery] = useState("");
+  const [resourceFloorFilter, setResourceFloorFilter] = useState("all");
+  const [resourceTypeFilter, setResourceTypeFilter] = useState("all");
+  const [resourceStatusFilter, setResourceStatusFilter] = useState("all");
+  const [resourceSort, setResourceSort] = useState("name");
   const resourceDetailRef = useRef(null);
 
   // Live occupancy clock for the resource cards ("Reserved now", "Open").
@@ -8076,11 +8111,9 @@ function OrdersWorkspace() {
         </>
       )}
 
-      {/* RESOURCE DIRECTORY — the All Resources list screen. It stays
-          rendered while a resource's detail screen is open; the
-          Bookings / Calendar View section that the open resource renders
-          appears directly below these resource cards. */}
-      {typeFilter === "resource" && (
+      {/* RESOURCE DIRECTORY — clicking a card swaps this directory for that
+          resource's bookings in the same spot. */}
+      {typeFilter === "resource" && !resourceBookingsOpen && (
         <section className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -8094,108 +8127,413 @@ function OrdersWorkspace() {
                 resource sit under Other / Unmapped.
               </p>
             </div>
-
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={resourceQuery}
-                  onChange={(event) => setResourceQuery(event.target.value)}
-                  placeholder="Search resources…"
-                  aria-label="Search resources"
-                  className="h-8 w-52 pl-8 text-xs"
-                />
-              </div>
-
-              <Badge variant="secondary" className="shrink-0 text-[10px]">
-                {resourceList.length +
-                  (unmappedResource &&
-                  (resourceList.length > 0 ||
-                    Number(unmappedResource.bookingsTotal || 0) > 0)
-                    ? 1
-                    : 0)}
-              </Badge>
-            </div>
           </div>
 
           {(() => {
-            const query = resourceQuery.trim().toLowerCase();
             const directoryResources =
-              resourceList.length > 0 ||
               Number(unmappedResource?.bookingsTotal || 0) > 0
-                ? [
-                    ...resourceList,
-                    ...(unmappedResource ? [unmappedResource] : []),
-                  ]
-                : [];
-            const visibleResources = query
-              ? directoryResources.filter((resource) =>
+                ? [...resourceList, unmappedResource]
+                : resourceList;
+            const resourcesWithLiveState = directoryResources.map(
+              (resource) => ({
+                resource,
+                live: resource.isUnmapped
+                  ? {
+                      key: "unmapped",
+                      label: "Unmapped",
+                      detail: "Bookings not linked to a resource",
+                      badge: "border-amber-200 bg-amber-50 text-amber-700",
+                      dot: "bg-amber-500",
+                    }
+                  : getResourceLiveState(resource, resourceNow),
+              }),
+            );
+            const activeResources = resourcesWithLiveState.filter(
+              ({ resource, live }) =>
+                !resource.isUnmapped && live.key !== "inactive",
+            );
+            const availableCount = activeResources.filter(
+              ({ live }) => live.key === "open",
+            ).length;
+            const inUseResources = activeResources.filter(
+              ({ live }) => live.key === "reserved" || live.key === "partial",
+            );
+            const vacatedResources = activeResources.filter(
+              ({ live }) => live.key === "vacated",
+            );
+            const inactiveResources = resourcesWithLiveState.filter(
+              ({ resource, live }) =>
+                !resource.isUnmapped && live.key === "inactive",
+            );
+            const occupiedPercent = activeResources.length
+              ? Math.round((inUseResources.length / activeResources.length) * 100)
+              : 0;
+            const dailyPotential = activeResources.reduce(
+              (total, { resource }) =>
+                total +
+                Math.max(0, Number(resource.price) || 0) *
+                  Math.max(1, Number(resource.stockQty) || 1),
+              0,
+            );
+            const floors = [
+              ...new Set(
+                resourceList
+                  .map((resource) => String(resource.zone || "").trim())
+                  .filter(Boolean),
+              ),
+            ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            const resourceTypes = [
+              ...new Set(resourceList.map((resource) => resource.type).filter(Boolean)),
+            ].sort();
+            const query = resourceQuery.trim().toLowerCase();
+            const visibleResources = resourcesWithLiveState
+              .filter(({ resource, live }) => {
+                const matchesQuery =
+                  !query ||
                   [resource.name, resource.type, resource.zone]
                     .filter(Boolean)
                     .some((value) =>
                       String(value).toLowerCase().includes(query),
-                    ),
-                )
-              : directoryResources;
+                    );
+                const matchesFloor =
+                  resourceFloorFilter === "all" ||
+                  String(resource.zone || "").trim() === resourceFloorFilter;
+                const matchesType =
+                  resourceTypeFilter === "all" ||
+                  resource.type === resourceTypeFilter;
+                const matchesStatus =
+                  resourceStatusFilter === "all" ||
+                  (resourceStatusFilter === "available" && live.key === "open") ||
+                  (resourceStatusFilter === "in-use" &&
+                    (live.key === "reserved" || live.key === "partial")) ||
+                  (resourceStatusFilter === "vacated" &&
+                    live.key === "vacated") ||
+                  (resourceStatusFilter === "inactive" && live.key === "inactive");
 
-            if (visibleResources.length === 0) {
-              return (
-                <div className="px-6 py-12 text-center">
-                  <Armchair className="mx-auto h-8 w-8 text-slate-300" />
-                  <p className="mt-2 text-sm font-semibold text-slate-900">
-                    No resources found
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {directoryResources.length === 0
-                      ? "Add tables, rooms, beds or seats in Resources first."
-                      : "Nothing matches this search."}
-                  </p>
-                </div>
+                return matchesQuery && matchesFloor && matchesType && matchesStatus;
+              })
+              .sort((a, b) =>
+                resourceSort === "price"
+                  ? Number(b.resource.price || 0) -
+                    Number(a.resource.price || 0)
+                  : String(a.resource.name || "").localeCompare(
+                      String(b.resource.name || ""),
+                      undefined,
+                      { numeric: true, sensitivity: "base" },
+                    ),
               );
-            }
+
+            const vacatedSummary = vacatedResources[0];
+            const vacatedTime = vacatedSummary?.live.detail?.replace(
+              /^Vacated\s+/,
+              "",
+            );
+            const statusCounts = {
+              available: availableCount,
+              "in-use": inUseResources.length,
+              vacated: vacatedResources.length,
+              inactive: inactiveResources.length,
+            };
 
             return (
-              <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-                {visibleResources.map((resource) => {
+              <>
+                <div className="grid gap-2.5 border-b border-slate-100 bg-slate-50/50 p-3 sm:grid-cols-2 xl:grid-cols-5">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Total resources
+                        </p>
+                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                          {resourceList.length}
+                        </p>
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          {floors.length
+                            ? floors.length === 1
+                              ? `Across ${floors[0]}`
+                              : `Across ${floors.length} floors`
+                            : "All locations"}
+                        </p>
+                      </div>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                        <Armchair className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                          Available now
+                        </p>
+                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                          {availableCount}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Ready to book
+                        </p>
+                      </div>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-700">
+                          In use
+                        </p>
+                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                          {inUseResources.length}
+                        </p>
+                        <p className="mt-1 text-[10px] text-violet-700">
+                          Currently occupied
+                        </p>
+                      </div>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+                        <Clock className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-700">
+                          Vacated
+                        </p>
+                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                          {vacatedResources.length}
+                        </p>
+                        <p className="mt-1 truncate text-[10px] text-orange-800">
+                          {vacatedSummary
+                            ? `${vacatedSummary.resource.name} · ${vacatedTime}`
+                            : "No recently vacated resources"}
+                        </p>
+                      </div>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
+                        <Clock className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                          Inactive
+                        </p>
+                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                          {inactiveResources.length}
+                        </p>
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          Not taking bookings
+                        </p>
+                      </div>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-200 text-slate-600">
+                        <Armchair className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-2.5 border-b border-slate-100 bg-slate-50/30 p-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="w-full">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                          Today&apos;s occupancy
+                        </p>
+                        <div className="mt-1 flex items-baseline gap-2">
+                          <span className="text-lg font-bold leading-none text-slate-900">
+                            {occupiedPercent}%
+                          </span>
+                          <span className="text-[10px] font-medium text-slate-500">
+                            {inUseResources.length}/{activeResources.length} resources in use
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-indigo-100">
+                          <div
+                            className="h-full rounded-full bg-indigo-500 transition-all"
+                            style={{ width: `${occupiedPercent}%` }}
+                          />
+                        </div>
+                      </div>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700">
+                        <CalendarDays className="h-4 w-4" />
+                      </span>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">
+                          Est. revenue
+                        </p>
+                        <p className="mt-1 text-lg font-bold leading-none text-slate-900">
+                          {inr(dailyPotential)}
+                        </p>
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          Daily potential
+                        </p>
+                      </div>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+                        <span className="text-lg font-semibold">₹</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2 border-b border-slate-100 p-3 lg:flex-row lg:items-center">
+                  <div className="relative min-w-0 flex-1 lg:max-w-64">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={resourceQuery}
+                      onChange={(event) => setResourceQuery(event.target.value)}
+                      placeholder="Search resources"
+                      aria-label="Search resources"
+                      className="h-9 rounded-lg border-slate-200 bg-slate-50 pl-8 text-xs"
+                    />
+                  </div>
+
+                  <Select
+                    value={resourceFloorFilter}
+                    onValueChange={setResourceFloorFilter}
+                  >
+                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
+                      <SelectValue placeholder="All floors" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Floor: All floors</SelectItem>
+                      {floors.map((floor) => (
+                        <SelectItem key={floor} value={floor}>
+                          {floor}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={resourceTypeFilter}
+                    onValueChange={setResourceTypeFilter}
+                  >
+                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
+                      <SelectValue placeholder="All types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Type: All resources</SelectItem>
+                      {resourceTypes.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {RESOURCE_TYPE_META[type]?.label || type}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={resourceStatusFilter}
+                    onValueChange={setResourceStatusFilter}
+                  >
+                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
+                      <SelectValue placeholder="All statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        Status: All ({resourceList.length})
+                      </SelectItem>
+                      <SelectItem value="available">
+                        Available ({statusCounts.available})
+                      </SelectItem>
+                      <SelectItem value="in-use">
+                        In use ({statusCounts["in-use"]})
+                      </SelectItem>
+                      <SelectItem value="vacated">
+                        Vacated ({statusCounts.vacated})
+                      </SelectItem>
+                      <SelectItem value="inactive">
+                        Inactive ({statusCounts.inactive})
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={resourceSort} onValueChange={setResourceSort}>
+                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
+                      <SelectValue placeholder="Sort resources" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="name">Sort: Resource name</SelectItem>
+                      <SelectItem value="price">Sort: Price (high to low)</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  {canEditResources && (
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="h-9 shrink-0 rounded-lg border-slate-200 text-xs"
+                    >
+                      <Link href="/business/resources">
+                        <Plus className="mr-1.5 h-3.5 w-3.5" />
+                        Add resource
+                      </Link>
+                    </Button>
+                  )}
+
+                  <Badge
+                    variant="secondary"
+                    className="hidden shrink-0 text-[10px] lg:inline-flex"
+                  >
+                    {visibleResources.length} shown
+                  </Badge>
+                </div>
+
+                {visibleResources.length === 0 && (
+                  <div className="px-6 py-12 text-center">
+                    <Armchair className="mx-auto h-8 w-8 text-slate-300" />
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      No resources found
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {directoryResources.length === 0
+                        ? "Add tables, rooms, beds or seats in Resources first."
+                        : "Nothing matches these filters."}
+                    </p>
+                  </div>
+                )}
+                {visibleResources.length > 0 && (
+                  <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {visibleResources.map(({ resource, live }) => {
                   const isUnmapped = Boolean(resource.isUnmapped);
                   const meta = isUnmapped
-                    ? { label: "Unmapped", icon: AlertTriangle }
+                    ? { label: "Unmapped bookings", icon: AlertTriangle }
                     : RESOURCE_TYPE_META[resource.type] ||
                       RESOURCE_TYPE_META.other;
                   const Icon = meta.icon;
-                  const live = isUnmapped
-                    ? {
-                        badge:
-                          "border-amber-200 bg-amber-50 text-amber-700",
-                        dot: "bg-amber-500",
-                        label: "Needs assignment",
-                        detail: "No resource linked",
-                      }
-                    : getResourceLiveState(resource, resourceNow);
-                  const todayCount = isUnmapped
-                    ? Number(resource.bookingsToday || 0)
-                    : (
-                        Array.isArray(resource.todayBookings)
-                          ? resource.todayBookings
-                          : []
-                      ).filter((booking) => {
-                        const start = parseBookingMoment(
-                          booking.scheduledAt,
-                        );
-
-                        if (!start) return false;
-                        if (sameDay(start, resourceNow)) return true;
-
-                        if (!booking.checkOut) return false;
-
-                        const end = getBookingEndMoment(booking);
-
-                        return Boolean(
-                          end &&
-                          start.getTime() <= resourceNow.getTime() &&
-                          end.getTime() >= resourceNow.getTime(),
-                        );
-                      }).length;
+                  const isVacated = live.key === "vacated";
+                  const isInUse =
+                    live.key === "reserved" || live.key === "partial";
+                  const hasVacateTime =
+                    isVacated || live.detail?.startsWith("Vacates ");
+                  const vacateTimeLabel =
+                    live.key === "vacated" ? "Vacated at" : "Vacates at";
+                  const vacateTime = live.detail?.replace(/^Vacates?\s+/, "");
+                  const todayCount = Number(resource.bookingsToday || 0);
+                  const cardUserName = me?.email
+                    ?.split("@")[0]
+                    .trim();
+                  const resourceAmenities = Array.isArray(resource.amenities)
+                    ? resource.amenities.filter(
+                        (amenity) =>
+                          typeof amenity === "string" && amenity.trim(),
+                      )
+                    : typeof resource.amenities === "string" &&
+                        resource.amenities.trim()
+                      ? [resource.amenities.trim()]
+                      : [];
 
                   const isSelected =
                     resourceBookingsOpen &&
@@ -8204,149 +8542,256 @@ function OrdersWorkspace() {
                   return (
                     <div
                       key={resource.id}
-                      className={`group flex flex-col rounded-xl border bg-white shadow-sm transition hover:border-slate-300 hover:bg-slate-50/70 ${
+                      className={`group flex min-h-[164px] flex-col overflow-hidden rounded-xl border border-t-2 shadow-[0_2px_8px_rgba(15,23,42,0.07)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                        isUnmapped
+                          ? "border-l-4 border-amber-500 border-t-amber-600 bg-amber-50"
+                          : isVacated
+                          ? "border-l-4 border-orange-500 border-t-orange-600 bg-orange-100"
+                          : isInUse
+                            ? "border-l-4 border-violet-500 border-t-violet-600 bg-violet-50"
+                            : "border-t-[#c7e9e7] bg-white"
+                      } ${
                         isSelected
                           ? "border-slate-900 ring-2 ring-slate-900/10"
-                          : "border-slate-200"
+                          : isUnmapped
+                            ? "hover:border-amber-600"
+                            : isVacated
+                            ? "hover:border-orange-600"
+                            : isInUse
+                              ? "hover:border-violet-600"
+                              : "border-[#dce7f8] hover:border-[#c8d8ef] hover:border-t-[#c7e9e7]"
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => openResourceBookings(resource)}
                         aria-expanded={isSelected}
-                        className="flex flex-1 flex-col p-3 text-left"
+                        className="flex flex-1 flex-col px-3 pt-2 text-left"
                       >
-                        <div className="flex items-start gap-2.5">
+                        <div
+                          className={`-mx-3 -mt-2 flex items-center gap-2 border-b px-3 py-2 ${
+                            isUnmapped
+                              ? "border-amber-200 bg-amber-100"
+                              : isVacated
+                              ? "border-orange-200 bg-orange-200"
+                              : isInUse
+                                ? "border-violet-200 bg-violet-100"
+                                : "border-slate-100 bg-slate-50/70"
+                          }`}
+                        >
                           <div
                             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                              resource.isActive === false
-                                ? "bg-slate-100/50 text-slate-400"
-                                : isUnmapped
-                                  ? "bg-amber-100 text-amber-700"
-                                  : "bg-slate-900/80 text-white"
+                              isUnmapped
+                                ? "bg-amber-600 text-white"
+                                : isVacated
+                                ? "bg-orange-600 text-white"
+                                : isInUse
+                                  ? "bg-violet-600 text-white"
+                                  : resource.isActive === false
+                                    ? "bg-slate-100 text-slate-400"
+                                    : "bg-slate-900 text-white"
                             }`}
                           >
                             <Icon className="h-4 w-4" />
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <span className="truncate text-sm font-medium text-slate-900">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className={`truncate text-[13px] font-semibold ${
+                                  isUnmapped
+                                    ? "text-amber-950"
+                                    : isVacated
+                                    ? "text-orange-950"
+                                    : isInUse
+                                      ? "text-violet-950"
+                                      : "text-slate-950"
+                                }`}
+                              >
                                 {resource.name}
                               </span>
-                            </div>
 
-                            <div className="mt-0.5 truncate text-xs text-slate-500">
-                              {isUnmapped ? (
-                                "Bookings with no resource link"
-                              ) : (
-                                <>
-                                  {meta.label}
-                                  {resource.zone ? ` · ${resource.zone}` : ""}
-                                  {Number(resource.capacity) > 0
-                                    ? ` · ${resource.capacity} seat${
-                                        Number(resource.capacity) === 1
-                                          ? ""
-                                          : "s"
-                                      }`
-                                    : ""}
-                                  {Number(resource.stockQty) > 1
-                                    ? ` · ${resource.stockQty} units`
-                                    : ""}
-                                </>
+                              {resource.isActive === false && (
+                                <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                                  Inactive
+                                </span>
                               )}
                             </div>
-                          </div>
 
-                          {Number(resource.price || 0) > 0 && (
-                            <div className="mt-0.5 text-xs text-slate-500">
-                              ₹{Number(resource.price).toLocaleString("en-IN")} / night
-                            </div>
-                          )}
-                          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
-                        </div>
-
-                        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${live.badge}`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 shrink-0 rounded-full ${live.dot}`}
-                              />
-                              {live.label}
-                            </span>
-
-                            <span className="truncate text-[10px] font-medium text-slate-500">
-                              {live.detail}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Resource lifecycle progression */}
-                        {!isUnmapped && (
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{backgroundColor: resource.isActive === false ? "rose-400" : "emerald-500"}}
-                              title={resource.isActive === false ? "Inactive" : "Active"}
-                            />
-                            <div className="text-xs font-medium text-slate-500">
-                              {resource.isActive ? "Active" : "Inactive"}
+                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-slate-500">
+                              <span className="truncate">
+                                {meta.label}
+                                {resource.zone ? ` · ${resource.zone}` : ""}
+                                {Number(resource.capacity) > 0
+                                  ? ` · ${resource.capacity} seat${
+                                      Number(resource.capacity) === 1
+                                        ? ""
+                                        : "s"
+                                    }`
+                                  : ""}
+                                {Number(resource.stockQty) > 1
+                                  ? ` · ${resource.stockQty} units`
+                                  : ""}
+                              </span>
                             </div>
                           </div>
-                        )}
 
-                        {/* Resource details compact summary */}
-                        {resource.amenities && resource.amenities.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {resource.amenities.map((amenity, index) => (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+                        </div>
+
+                        {resourceAmenities.length > 0 && (
+                          <div className="mt-1.5 flex min-w-0 items-center gap-1 overflow-hidden">
+                            {resourceAmenities.slice(0, 2).map((amenity) => (
                               <span
-                                key={index}
-                                className="text-[8px] font-medium text-slate-600 rounded bg-slate-100/50 px-1.5 py-0.5"
+                                key={amenity}
+                                className="max-w-[42%] truncate rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-700"
                               >
                                 {amenity}
                               </span>
                             ))}
+                            {resourceAmenities.length > 2 && (
+                              <span className="shrink-0 text-[9px] font-medium text-slate-500">
+                                +{resourceAmenities.length - 2}
+                              </span>
+                            )}
                           </div>
                         )}
 
-                        {resource.description && (
-                          <p className="mt-1.5 text-[10px] text-slate-500 line-clamp-2">
-                            {resource.description}
-                          </p>
-                        )}
+                        <div className="mt-1.5 flex min-w-0 items-center gap-2 border-b border-[#e6eefb] pb-1.5">
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              isUnmapped
+                                ? "border-amber-300 bg-amber-100 text-amber-900"
+                                : isVacated
+                                ? "border-orange-300 bg-orange-100 text-orange-900"
+                                : live.badge
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                isUnmapped
+                                  ? "bg-amber-500"
+                                  : isVacated
+                                    ? "bg-orange-500"
+                                    : live.dot
+                              }`}
+                            />
+                            {live.label}
+                          </span>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
-                          <span className="inline-flex items-center gap-1">
+                          {live.detail && (
+                            hasVacateTime ? (
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-white shadow-sm ${
+                                  isUnmapped
+                                    ? "bg-amber-100 text-amber-900"
+                                    : isVacated
+                                    ? "border-orange-300 bg-orange-600"
+                                    : "border-violet-300 bg-violet-600"
+                                }`}
+                              >
+                                <Clock className="h-3.5 w-3.5" />
+                                <span className="text-[9px] font-bold uppercase tracking-wide">
+                                  {vacateTimeLabel}
+                                </span>
+                                <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+                                  {vacateTime}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="truncate text-[10px] font-medium text-slate-500">
+                                {live.detail}
+                              </span>
+                            )
+                          )}
+                          {live.upcoming && (
+                            <span className="truncate text-[10px] font-medium text-slate-500">
+                              {live.upcoming}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-1.5 flex min-h-5 items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-baseline gap-1">
+                            {Number(resource.price || 0) > 0 ? (
+                              <>
+                                <span className="text-sm font-bold text-slate-950">
+                                  ₹
+                                  {Number(resource.price).toLocaleString(
+                                    "en-IN",
+                                  )}
+                                </span>
+                                <span className="text-[10px] text-slate-500">
+                                  / night
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-xs font-semibold text-slate-500">
+                                No rate set
+                              </span>
+                            )}
+                          </div>
+
+                          {cardUserName && (
+                            <span className="inline-flex max-w-[45%] shrink-0 items-center gap-1 rounded bg-[#e8efff] px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                              <UserRound className="h-3 w-3 shrink-0" />
+                              <span className="truncate">
+                                {cardUserName}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mb-2 mt-1 flex flex-wrap items-center gap-1">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isUnmapped
+                                ? "bg-amber-100 text-amber-900"
+                                : isVacated
+                                ? "bg-orange-100 text-orange-900"
+                                : isInUse
+                                  ? "bg-violet-100 text-violet-900"
+                                  : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
                             <CalendarDays className="h-3 w-3" />
                             {todayCount} today
                           </span>
-
-                          <span className="text-slate-300">·</span>
-
-                          <span>
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isUnmapped
+                                ? "border-amber-200 bg-amber-50/70"
+                                : isVacated
+                                ? "bg-orange-100 text-orange-900"
+                                : isInUse
+                                  ? "bg-violet-100 text-violet-900"
+                                  : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
                             {resource.bookingsTotal || 0} booking
                             {Number(resource.bookingsTotal) === 1 ? "" : "s"}
                           </span>
                         </div>
                       </button>
 
-                      <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
-                        {isUnmapped ? (
-                          <span className="text-[10px] font-medium text-amber-700">
-                            Review unlinked bookings
-                          </span>
-                        ) : canCreateResourceBookings ? (
+                      <div
+                        className={`flex items-center gap-2 border-t px-3 py-1.5 ${
+                          isVacated
+                            ? "border-orange-200 bg-orange-50"
+                            : isInUse
+                              ? "border-violet-200 bg-violet-50/70"
+                              : "border-[#e6eefb]"
+                        }`}
+                      >
+                        {canCreateResourceBookings && !isUnmapped ? (
                           <Button
                             type="button"
                             size="sm"
-                            variant="outline"
                             disabled={resource.isActive === false}
                             onClick={() =>
                               openCreateBookingForResource(resource)
                             }
-                            className="h-7 px-2 text-[11px]"
+                            className="h-7 flex-1 rounded-full border-0 bg-[#f8e9e6] px-2 text-[10px] font-semibold text-[#b93824] shadow-none hover:bg-[#f4ddd9] hover:text-[#a32e1d]"
                           >
                             <Plus className="mr-1 h-3 w-3" />
                             New booking
@@ -8362,17 +8807,19 @@ function OrdersWorkspace() {
                             href={`/business/resources?edit=${encodeURIComponent(
                               resource.id,
                             )}`}
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
                           >
-                            <Pencil className="h-3 w-3" />
-                            Edit resource
+                            <Pencil className="h-3 w-3 text-slate-900" />
+                            Edit
                           </Link>
                         )}
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                  })}
+                </div>
+              )}
+              </>
             );
           })()}
         </section>
@@ -8798,11 +9245,12 @@ function OrdersWorkspace() {
         </div>
       )}
 
-      {/* RESOURCE BOOKINGS — inline panel */}
+      {/* RESOURCE BOOKINGS — replaces the resource directory in place, so
+          the detail opens exactly where the cards were instead of below them. */}
       {typeFilter === "resource" && resourceBookingsOpen && (
         <section
           ref={resourceDetailRef}
-          className="scroll-mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+          className="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
         >
           {(() => {
             const isUnmapped = Boolean(selectedResource?.isUnmapped);
@@ -8844,6 +9292,10 @@ function OrdersWorkspace() {
 
               return moment ? moment.getTime() < nowMs : false;
             };
+            const overallUpcoming = withMoment.filter(
+              (item) => !isPast(item),
+            ).length;
+            const overallPast = withMoment.length - overallUpcoming;
             /*
              * Workflow steps for THIS panel, built from the tenant's
              * "bookings" workflow (Settings → Status workflow) rather than
@@ -9105,127 +9557,207 @@ function OrdersWorkspace() {
 
             return (
               <>
-                <div className="border-b border-slate-200 bg-slate-50/70 px-5 pb-3 pt-5">
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center gap-2.5">
-                      {/* BACK - back to the all-resources list screen */}
+                <div className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-slate-50 via-white to-orange-50/60 px-5 pb-5 pt-4 sm:px-6">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-rose-500 to-orange-400" />
+
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      {/* BACK - return to the all-resources directory */}
                       <button
                         type="button"
                         onClick={closeResourceBookings}
                         title="Back to all resources"
-                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                        aria-label="Back to all resources"
+                        className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-100 hover:text-slate-900"
                       >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        All resources
+                        <ArrowLeft className="h-4 w-4" />
                       </button>
 
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                        <ResourceIcon className="h-4 w-4" />
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/20">
+                        <ResourceIcon className="h-5 w-5" />
                       </span>
-                      <h2 className="min-w-0 flex-1 truncate text-lg font-bold text-slate-900">
-                        {selectedResource?.name || "Resource"}
-                      </h2>
-                      {live && (
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${live.badge}`}
+
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                            {selectedResource?.name || "Resource"}
+                          </h2>
+
+                          {live && (
+                            <span
+                              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${live.badge}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${live.dot}`}
+                              />
+                              {live.label}
+                            </span>
+                          )}
+
+                        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px] font-medium text-slate-600 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          <span className="capitalize">{meta.label}</span>
+
+                          {selectedResource?.zone && (
+                            <>
+                              <span className="text-slate-300">·</span>
+                              <span>{selectedResource.zone}</span>
+                            </>
+                          )}
+
+                          {Number(selectedResource?.capacity) > 0 && (
+                            <>
+                              <span className="text-slate-300">·</span>
+                              <span>
+                                {selectedResource.capacity} seat
+                                {Number(selectedResource.capacity) === 1
+                                  ? ""
+                                  : "s"}
+                              </span>
+                            </>
+                          )}
+
+                          {Number(selectedResource?.stockQty) > 1 && (
+                            <>
+                              <span className="text-slate-300">·</span>
+                              <span>{selectedResource.stockQty} units</span>
+                            </>
+                          )}
+
+                          {Number(selectedResource?.price || 0) > 0 && (
+                            <>
+                              <span className="text-slate-300">·</span>
+                              <span className="font-semibold text-orange-600">
+                                ₹
+                                {Number(selectedResource.price).toLocaleString(
+                                  "en-IN",
+                                )}{" "}
+                                / night
+                              </span>
+                            </>
+                          )}
+
+                          {live?.detail && (
+                            <>
+                              <span className="text-slate-300">·</span>
+                              <span className="text-slate-400">
+                                {live.detail}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canCreateResourceBookings && selectedResource && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={selectedResource.isActive === false}
+                          onClick={() =>
+                            openCreateBookingForResource(selectedResource)
+                          }
+                          className="h-9 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-3 text-xs text-white shadow-sm hover:from-orange-600 hover:to-rose-600"
                         >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${live.dot}`}
-                          />
-                          {live.label}
-                        </span>
+                          <Plus className="mr-1.5 h-3.5 w-3.5" />
+                          New booking
+                        </Button>
                       )}
+
+                      {canEditResources && selectedResource && (
+                        <Link
+                          href={`/business/resources?edit=${encodeURIComponent(
+                            selectedResource.id,
+                          )}`}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit resource
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur">
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          Total bookings
+                        </div>
+                        <div className="text-lg font-bold text-slate-900">
+                          {resourceBookings.length}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur">
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          Upcoming
+                        </div>
+                        <div className="text-lg font-bold text-emerald-600">
+                          {overallUpcoming}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur">
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          Past
+                        </div>
+                        <div className="text-lg font-bold text-slate-500">
+                          {overallPast}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* DETAIL TABS - bookings list vs. calendar grid,
+                        the two views the resource owns */}
+                    <div className="inline-flex w-full items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:w-auto">
                       <button
                         type="button"
-                        onClick={closeResourceBookings}
-                        aria-label="Close resource bookings"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                        onClick={() => setResourceDetailTab("bookings")}
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                          resourceDetailTab === "bookings"
+                            ? "bg-slate-900 text-white shadow-sm"
+                            : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                        }`}
                       >
-                        <X className="h-4 w-4" />
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        Bookings
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                            resourceDetailTab === "bookings"
+                              ? "bg-white/15 text-white"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {resourceBookings.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setResourceDetailTab("calendar")}
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                          resourceDetailTab === "calendar"
+                            ? "bg-slate-900 text-white shadow-sm"
+                            : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                        }`}
+                      >
+                        <CalendarClock className="h-3.5 w-3.5" />
+                        Calendar View
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                            resourceDetailTab === "calendar"
+                              ? "bg-white/15 text-white"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {resourceBookings.length}
+                        </span>
                       </button>
                     </div>
-
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[46px] text-sm text-slate-500">
-                      <span className="capitalize">{meta.label}</span>
-                      {selectedResource?.zone && (
-                        <span>· {selectedResource.zone}</span>
-                      )}
-                      <span>
-                        · {resourceBookings.length} booking
-                        {resourceBookings.length === 1 ? "" : "s"}
-                      </span>
-                      {live?.detail && <span>· {live.detail}</span>}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-2 pl-[46px]">
-                      {canCreateResourceBookings &&
-                        selectedResource &&
-                        !selectedResource.isUnmapped && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={selectedResource.isActive === false}
-                            onClick={() =>
-                              openCreateBookingForResource(selectedResource)
-                            }
-                            className="h-7 px-2 text-[11px]"
-                          >
-                            <Plus className="mr-1 h-3 w-3" />
-                            New booking
-                          </Button>
-                        )}
-
-                      {canEditResources &&
-                        selectedResource &&
-                        !selectedResource.isUnmapped && (
-                          <Link
-                            href={`/business/resources?edit=${encodeURIComponent(
-                              selectedResource.id,
-                            )}`}
-                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            Edit resource
-                          </Link>
-                        )}
-                    </div>
                   </div>
+                </div>
 
-                  {/* DETAIL TABS - bookings list vs. calendar grid,
-                      the two views the resource owns */}
-                  <div className="mt-3 flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setResourceDetailTab("bookings")}
-                      className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                        resourceDetailTab === "bookings"
-                          ? "bg-white text-slate-900 shadow-sm"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      Bookings
-                      <span className="ml-1 text-[10px] font-normal text-slate-400">
-                        {resourceBookings.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setResourceDetailTab("calendar")}
-                      className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                        resourceDetailTab === "calendar"
-                          ? "bg-white text-slate-900 shadow-sm"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      Calendar View
-                      <span className="ml-1 text-[10px] font-normal text-slate-400">
-                        {resourceBookings.length}
-                      </span>
-                    </button>
-                  </div>
-
+                <div className="space-y-3 p-3 sm:p-5">
                   {/*
                     Workflow step cards for THIS resource's bookings - the
                     same step-wise stepper the top All / Orders tabs render,
@@ -9237,8 +9769,16 @@ function OrdersWorkspace() {
                     resourceDetailTab === "bookings" &&
                     !resourceBookingsLoading &&
                     resourceBookings.length > 0 && (
-                      <section className="m-3 mb-0 rounded-xl border border-slate-200 bg-slate-50/60 p-2">
-                        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
+                      <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1 px-0.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            Booking pipeline
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            Click a stage to filter
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
                           {bookingStages
                             .filter(
                               (stage) =>
@@ -9274,25 +9814,25 @@ function OrdersWorkspace() {
                                     )
                                   }
                                   aria-pressed={isActive}
-                                  className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${
+                                  className={`relative flex flex-col overflow-hidden rounded-xl p-3 text-left transition duration-200 group hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
                                     isActive
-                                      ? `${theme.activeBg} border-2 ${theme.activeBorder}`
-                                      : `bg-white border border-slate-200 ${theme.hover}`
+                                      ? `${theme.activeBg} border-2 ${theme.activeBorder} shadow-sm`
+                                      : `bg-white border border-slate-200 ${theme.hover} shadow-sm`
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between w-full gap-2">
+                                  <div className="flex w-full items-center justify-between gap-2">
                                     <span
-                                      className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${
-                                        isActive ? theme.text : "text-slate-500"
+                                      className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${
+                                        isActive ? theme.text : "text-slate-400"
                                       }`}
                                     >
                                       <span
-                                        className={`w-2 h-2 rounded-full ${theme.dot}`}
+                                        className={`h-1.5 w-1.5 rounded-full ${theme.dot}`}
                                       />
                                       {kicker}
                                     </span>
                                     <span
-                                      className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
+                                      className={`rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                                         isActive
                                           ? theme.badgeActive
                                           : theme.badge
@@ -9301,11 +9841,13 @@ function OrdersWorkspace() {
                                       {count}
                                     </span>
                                   </div>
-                                  <span className="text-sm font-medium text-slate-900 mt-1 break-words">
+                                  <span className="mt-1.5 break-words text-sm font-semibold text-slate-900">
                                     {stage.label}
                                   </span>
                                   <span
-                                    className={`text-[11px] font-medium ${isActive ? theme.text : "text-slate-500"}`}
+                                    className={`mt-0.5 line-clamp-1 text-[11px] font-medium ${
+                                      isActive ? theme.text : "text-slate-500"
+                                    }`}
                                   >
                                     {hint}
                                   </span>
@@ -9326,7 +9868,7 @@ function OrdersWorkspace() {
                   {resourceDetailTab === "bookings" &&
                     !resourceBookingsLoading &&
                     resourceBookings.length > 0 && (
-                      <section className="flex flex-col md:flex-row items-stretch md:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm m-3 mb-0">
+                      <section className="flex flex-col items-stretch gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:flex-row md:items-center">
                         <div className="relative flex-1">
                           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                           <Input
@@ -9337,7 +9879,7 @@ function OrdersWorkspace() {
                             }}
                             placeholder="Search name, phone, or booking ID (#...)"
                             aria-label="Search bookings for this resource"
-                            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50/50"
+                            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm placeholder-slate-400 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
                           />
                         </div>
 
@@ -9360,7 +9902,7 @@ function OrdersWorkspace() {
                           }}
                         >
                           <SelectTrigger
-                            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-medium text-slate-700 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-400/40 md:text-sm"
                             aria-label="Date range"
                           >
                             <SelectValue placeholder="All time" />
@@ -9381,7 +9923,7 @@ function OrdersWorkspace() {
                           onValueChange={setResourcePayFilter}
                         >
                           <SelectTrigger
-                            className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-medium text-slate-700 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-400/40 md:text-sm"
                             aria-label="Payment filter"
                           >
                             <SelectValue placeholder="All Payments" />
@@ -9532,7 +10074,7 @@ function OrdersWorkspace() {
                       ) : (
                         <>
                           <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                          <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex flex-col justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
                               <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
                                 Current Stage:
@@ -9576,7 +10118,7 @@ function OrdersWorkspace() {
                           </div>
                           <div className="overflow-x-auto">
                             <table className="min-w-full divide-y divide-slate-200">
-                              <thead className="bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                              <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                                 <tr>
                                   <th
                                     className="py-3 px-5 text-left w-72"
@@ -9717,11 +10259,11 @@ function OrdersWorkspace() {
                                               })
                                             : undefined
                                         }
-                                        className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                                        className="group cursor-pointer transition-colors even:bg-slate-50/40 hover:bg-orange-50/40"
                                       >
                                         <td className="py-4 px-5">
                                           <div className="flex items-center space-x-3">
-                                            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-sm">
                                               <CalendarDays className="w-5 h-5" />
                                             </div>
                                             <div>
@@ -9928,28 +10470,37 @@ function OrdersWorkspace() {
                               </tbody>
                             </table>
                           </div>
-                          <footer className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+                          <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-5 py-3.5 text-xs text-slate-500 sm:flex-row">
                             <div>
-                              Showing page{" "}
+                              Showing{" "}
                               <span className="font-semibold text-slate-800">
-                                {resourceSafePage}
+                                {visible.length > 0
+                                  ? (resourceSafePage - 1) * resourcePageSize +
+                                    1
+                                  : 0}
+                                –
+                                {Math.min(
+                                  resourceSafePage * resourcePageSize,
+                                  visible.length,
+                                )}
                               </span>{" "}
                               of{" "}
                               <span className="font-semibold text-slate-800">
-                                {resourceTotalPages}
-                              </span>
+                                {visible.length}
+                              </span>{" "}
+                              bookings
                             </div>
-                            <div className="flex items-center space-x-1.5">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 onClick={() =>
                                   setResourcePage(resourceSafePage - 1)
                                 }
                                 disabled={resourceSafePage <= 1}
-                                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-400 bg-white disabled:cursor-not-allowed"
+                                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
                               >
                                 Previous
                               </button>
-                              <button className="px-3 py-1.5 border border-blue-600 rounded-md font-bold text-white bg-blue-600">
+                              <button className="rounded-md border border-slate-900 bg-slate-900 px-3 py-1.5 font-bold text-white">
                                 {resourceSafePage}
                               </button>
                               <button
@@ -9959,83 +10510,25 @@ function OrdersWorkspace() {
                                 disabled={
                                   resourceSafePage >= resourceTotalPages
                                 }
-                                className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-700 bg-white hover:bg-slate-50"
+                                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
                               >
                                 Next
                               </button>
                             </div>
                           </footer>
                           </main>
-
-                          {resourceTotalPages > 1 && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm m-3 mt-0">
-                            <div className="flex items-center gap-2 text-sm text-slate-600">
-                              <span>
-                                Page {resourceSafePage} of {resourceTotalPages}
-                              </span>
-                              <Select
-                                value={String(resourcePageSize)}
-                                onValueChange={(value) => {
-                                  setResourcePageSize(Number(value));
-                                  setResourcePage(1);
-                                }}
-                              >
-                                <SelectTrigger className="h-8 w-[100px] rounded-lg text-sm">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {[10, 25, 50, 100].map((size) => (
-                                    <SelectItem key={size} value={String(size)}>
-                                      {size} / page
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-8 rounded-lg px-3 text-sm"
-                                disabled={resourceSafePage <= 1}
-                                onClick={() =>
-                                  setResourcePage(resourceSafePage - 1)
-                                }
-                              >
-                                <ChevronLeft className="mr-1 h-4 w-4" />
-                                Prev
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-8 rounded-lg px-3 text-sm"
-                                disabled={
-                                  resourceSafePage >= resourceTotalPages
-                                }
-                                onClick={() =>
-                                  setResourcePage(resourceSafePage + 1)
-                                }
-                              >
-                                Next
-                                <ChevronRight className="ml-1 h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        )}
                       </>
                       )}
                     </>
                   ) : (
                     <div className="space-y-2">
                       {/* COMPACT MONTH NAV */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={goResourceToday}
-                          className="h-7 px-2.5 text-xs"
+                          className="h-8 rounded-lg px-3 text-xs font-semibold"
                         >
                           Today
                         </Button>
@@ -10046,12 +10539,12 @@ function OrdersWorkspace() {
                             size="icon"
                             aria-label="Previous month"
                             onClick={() => goResourceMonth(-1)}
-                            className="h-7 w-7"
+                            className="h-8 w-8 rounded-lg"
                           >
                             <ChevronLeft className="h-3.5 w-3.5" />
                           </Button>
 
-                          <div className="min-w-[104px] text-center text-sm font-semibold">
+                          <div className="min-w-[112px] text-center text-sm font-bold text-slate-900">
                             {formatMonthYear(resourceCalendarMonth)}
                           </div>
 
@@ -10060,7 +10553,7 @@ function OrdersWorkspace() {
                             size="icon"
                             aria-label="Next month"
                             onClick={() => goResourceMonth(1)}
-                            className="h-7 w-7"
+                            className="h-8 w-8 rounded-lg"
                           >
                             <ChevronRight className="h-3.5 w-3.5" />
                           </Button>
@@ -10068,8 +10561,8 @@ function OrdersWorkspace() {
                       </div>
 
                       {/* MONTH GRID */}
-                      <Card className="overflow-hidden">
-                        <div className="grid grid-cols-7 border-b bg-muted/30">
+                      <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
                           {[
                             "Mon",
                             "Tue",
@@ -10081,7 +10574,7 @@ function OrdersWorkspace() {
                           ].map((day) => (
                             <div
                               key={day}
-                              className="border-r px-1 py-1 text-center text-[9px] font-semibold uppercase tracking-wide text-muted-foreground last:border-r-0 sm:text-[10px]"
+                              className="border-r border-slate-200 px-1 py-1.5 text-center text-[9px] font-semibold uppercase tracking-wide text-slate-400 last:border-r-0 sm:text-[10px]"
                             >
                               {day}
                             </div>
@@ -10094,7 +10587,7 @@ function OrdersWorkspace() {
                               return (
                                 <div
                                   key={`empty-${index}`}
-                                  className="min-h-[44px] border-b border-r bg-muted/5 sm:min-h-[62px]"
+                                  className="min-h-[44px] border-b border-r border-slate-100 bg-slate-50/40 sm:min-h-[62px]"
                                 />
                               );
                             }
@@ -10115,10 +10608,10 @@ function OrdersWorkspace() {
                                 type="button"
                                 onClick={() => setResourceCalendarDate(dayKey)}
                                 className={[
-                                  "min-h-[44px] border-b border-r p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
-                                  "hover:bg-muted/50",
+                                  "min-h-[44px] border-b border-r border-slate-100 p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
+                                  "hover:bg-orange-50/60",
                                   dayIsSelected
-                                    ? "bg-primary/5 ring-2 ring-inset ring-primary"
+                                    ? "bg-orange-50 ring-2 ring-inset ring-orange-400"
                                     : "",
                                 ].join(" ")}
                               >
@@ -10127,8 +10620,8 @@ function OrdersWorkspace() {
                                     className={[
                                       "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold",
                                       dayIsToday
-                                        ? "bg-primary text-primary-foreground"
-                                        : "",
+                                        ? "bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-sm"
+                                        : "text-slate-700",
                                     ].join(" ")}
                                   >
                                     {date.getDate()}
@@ -10156,7 +10649,7 @@ function OrdersWorkspace() {
                                             "truncate rounded px-1 py-0.5 text-[9px] font-medium leading-tight",
                                             overlap
                                               ? "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300"
-                                              : "bg-primary/10 text-primary",
+                                              : "border border-orange-100 bg-orange-50 text-orange-700",
                                           ].join(" ")}
                                         >
                                           {formatTime(record.scheduledAt)}
@@ -10168,7 +10661,7 @@ function OrdersWorkspace() {
                                     })}
 
                                     {dayList.length > 2 && (
-                                      <div className="px-1 text-[9px] text-muted-foreground">
+                                      <div className="px-1 text-[9px] text-slate-500">
                                         +{dayList.length - 2} more
                                       </div>
                                     )}
@@ -10182,17 +10675,19 @@ function OrdersWorkspace() {
 
                       {/* SELECTED DAY DETAIL - additional details for the
                           bookings that fall on the clicked day */}
-                      <Card className="overflow-hidden">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/50 px-3 py-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                              <CalendarDays className="h-3.5 w-3.5" />
+                            </span>
 
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold">
+                              <div className="truncate text-xs font-semibold text-slate-900">
                                 {formatCalendarDate(resourceSelectedDate)}
                               </div>
 
-                              <div className="text-[10px] text-muted-foreground">
+                              <div className="text-[10px] text-slate-500">
                                 {formatDayName(resourceSelectedDate)}
                               </div>
                             </div>
@@ -10228,11 +10723,13 @@ function OrdersWorkspace() {
 
                         {resourceDayBookings.length === 0 ? (
                           <div className="px-4 py-6 text-center">
-                            <CalendarDays className="mx-auto mb-1.5 h-6 w-6 text-muted-foreground/40" />
+                            <CalendarDays className="mx-auto mb-1.5 h-6 w-6 text-slate-300" />
 
-                            <p className="text-xs font-medium">No bookings</p>
+                            <p className="text-xs font-semibold text-slate-700">
+                              No bookings
+                            </p>
 
-                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            <p className="mt-0.5 text-[11px] text-slate-500">
                               Nothing scheduled for this day.
                             </p>
                           </div>
@@ -10262,7 +10759,7 @@ function OrdersWorkspace() {
                                       ? openResourceBookingOrder(record)
                                       : undefined
                                   }
-                                  className="group w-full px-3 py-1.5 text-left transition hover:bg-muted/40"
+                                  className="group w-full px-3 py-2 text-left transition hover:bg-orange-50/50"
                                 >
                                   <div
                                     className={[
@@ -10277,7 +10774,7 @@ function OrdersWorkspace() {
                                         {formatTime(record.scheduledAt)}
                                       </div>
 
-                                      <div className="text-[10px] text-muted-foreground">
+                                      <div className="text-[10px] text-slate-500">
                                         {record.checkOut
                                           ? `→ ${formatCalendarDate(record.checkOut)}`
                                           : end
@@ -10306,7 +10803,7 @@ function OrdersWorkspace() {
                                         )}
                                       </div>
 
-                                      <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-muted-foreground">
+                                      <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-slate-500">
                                         <span className="truncate">
                                           {customer.phone || "No phone"}
                                         </span>
@@ -10348,7 +10845,7 @@ function OrdersWorkspace() {
                                         {inr(record.total ?? record.orderTotal)}
                                       </div>
 
-                                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                                      <ChevronRight className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-500" />
                                     </div>
                                   </div>
                                 </button>
@@ -10927,19 +11424,6 @@ function OrdersWorkspace() {
         title={`Add ${recordCaps.isService ? "service" : "product"}`}
         onSelect={addCreateItemFromCatalog}
       />
-
-      {/* RESOURCE PRICE DISPLAY */}
-      {selectedResource && !selectedResource.isUnmapped && (
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-medium text-slate-500">
-            ₹
-            {Number(
-              (selectedResource?.discountPrice ?? selectedResource?.price) || 0,
-            ).toLocaleString("en-IN")}
-          </span>
-          <span className="text-[10px] text-slate-400">/ night</span>
-        </div>
-      )}
 
       <CustomerPickerDialog
         open={customerPickerOpen && customerPickerFor === "create"}

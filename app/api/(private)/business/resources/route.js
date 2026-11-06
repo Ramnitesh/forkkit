@@ -155,7 +155,8 @@ export async function GET(request) {
               COALESCE(o."orderTotal", 0) AS total,
               o."paymentStatus",
               COALESCE(b."assignedStaffId", o."assignedStaffId") AS "assignedStaffId",
-              b."createdAt"
+              b."createdAt",
+              b."updatedAt"
             FROM bookings b
             JOIN booking_resources br
               ON br."bookingId" = b.id
@@ -190,7 +191,8 @@ export async function GET(request) {
               o.total,
               o."paymentStatus",
               o."assignedStaffId",
-              o."createdAt"
+              o."createdAt",
+              NULL::text AS "updatedAt"
             FROM orders o
             WHERE o."tenantId" = $1
               AND o."resourceId" IS NOT NULL
