@@ -2,8 +2,12 @@
 
 import { useMemo } from "react";
 import {
+  Armchair,
+  BedDouble,
   Bike,
+  Car,
   ImageIcon,
+  Monitor,
   PackageOpen,
   Plus,
   ScanLine,
@@ -28,9 +32,30 @@ const FULFILLMENT = [
   { id: "delivery", label: "Delivery", icon: Bike },
 ];
 
+const RESOURCE_MODES = ["booking", "appointment", "reservation"];
+
+const RESOURCE_ICONS = {
+  table: UtensilsCrossed,
+  room: BedDouble,
+  bed: BedDouble,
+  seat: Armchair,
+  chair: Armchair,
+  parking: Car,
+  workstation: Monitor,
+  other: Armchair,
+};
+
+const isResourceMode = (mode) =>
+  RESOURCE_MODES.includes(
+    String(mode || "")
+      .trim()
+      .toLowerCase(),
+  );
+
 export default function PosCatalog({
   products,
   categories,
+  resources = [],
   search,
   onSearchChange,
   categoryId,
@@ -40,6 +65,7 @@ export default function PosCatalog({
   supportsDelivery,
   cartQuantities = {},
   onAddProduct,
+  onAddResource,
   onCustomItem,
   onOpenBarcode,
   onOpenScanner,
@@ -67,10 +93,36 @@ export default function PosCatalog({
     });
   }, [products, categoryId, search]);
 
+  /*
+   * Resources are a separate catalog: product categories do not apply to
+   * them, and they only appear while a booking/appointment mode is active.
+   * Every active resource is listed - a zero price still needs to be
+   * attachable to the record.
+   */
+  const filteredResources = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return (Array.isArray(resources) ? resources : []).filter((resource) => {
+      if (resource.isActive === false) return false;
+      if (!query) return true;
+
+      return [
+        resource.name,
+        resource.type,
+        resource.zone,
+        resource.description,
+      ].some((field) =>
+        String(field || "")
+          .toLowerCase()
+          .includes(query),
+      );
+    });
+  }, [resources, search]);
+
+  const showResources = isResourceMode(mode) && filteredResources.length > 0;
+
   const counts = useMemo(() => {
-    const available = products.filter(
-      (product) => product.available !== false,
-    );
+    const available = products.filter((product) => product.available !== false);
     const result = { all: available.length };
 
     for (const product of available) {
@@ -103,7 +155,7 @@ export default function PosCatalog({
                 onAddProduct(match);
                 onSearchChange("");
               }}
-              placeholder="Search dishes, drinks, products..."
+              placeholder="Search products, services, resources..."
               className="h-10 rounded-xl border-slate-200 bg-white pl-9 pr-20 shadow-sm"
             />
             <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
@@ -135,29 +187,32 @@ export default function PosCatalog({
 
         <div className="flex flex-wrap items-center gap-2">
           {posConfig?.showModes !== false && (
-          <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-            {(posConfig?.modes ? FULFILLMENT.filter(f => posConfig.modes.includes(f.id)) : FULFILLMENT).map((item) => {
-              const Icon = item.icon;
-              const disabled = item.id === "delivery" && !supportsDelivery;
+            <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+              {(posConfig?.modes
+                ? FULFILLMENT.filter((f) => posConfig.modes.includes(f.id))
+                : FULFILLMENT
+              ).map((item) => {
+                const Icon = item.icon;
+                const disabled = item.id === "delivery" && !supportsDelivery;
 
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onModeChange(item.id)}
-                  className={`flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold transition ${
-                    mode === item.id
-                      ? "bg-slate-900 text-white shadow-sm"
-                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                  } disabled:cursor-not-allowed disabled:opacity-35`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onModeChange(item.id)}
+                    className={`flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                      mode === item.id
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                    } disabled:cursor-not-allowed disabled:opacity-35`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           <span className="hidden h-5 w-px bg-slate-200 sm:block" />
@@ -201,7 +256,11 @@ export default function PosCatalog({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="flex h-[45vh] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center">
+          <div
+            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center ${
+              showResources ? "h-28" : "h-[45vh]"
+            }`}
+          >
             <PackageOpen className="h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
               No products found
@@ -220,6 +279,33 @@ export default function PosCatalog({
                 onAdd={() => onAddProduct(product)}
               />
             ))}
+          </div>
+        )}
+
+        {showResources && (
+          <div className="mt-5 border-t border-slate-200 pt-4">
+            <div className="mb-2 flex items-center justify-between text-[11px] text-slate-500">
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                Resources
+              </span>
+              <span>
+                <strong className="font-semibold text-slate-700">
+                  {filteredResources.length}
+                </strong>{" "}
+                available
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+              {filteredResources.map((resource) => (
+                <ResourceCard
+                  key={resource.id}
+                  resource={resource}
+                  quantity={cartQuantities[resource.id] || 0}
+                  onAdd={() => onAddResource(resource)}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -241,11 +327,73 @@ function CategoryChip({ active, label, count, onClick }) {
       {label}
       <span
         className={`rounded-md px-1 text-[9px] ${
-          active ? "bg-orange-100 text-orange-600" : "bg-slate-100 text-slate-400"
+          active
+            ? "bg-orange-100 text-orange-600"
+            : "bg-slate-100 text-slate-400"
         }`}
       >
         {count}
       </span>
+    </button>
+  );
+}
+
+function ResourceCard({ resource, quantity, onAdd }) {
+  const price = Number(resource.price || 0);
+  const image = parseArray(resource.images)[0];
+  const Icon = RESOURCE_ICONS[resource.type] || Armchair;
+  const typeLabel = String(resource.type || "resource")
+    .replace(/_/g, " ")
+    .trim();
+  const meta = [typeLabel, resource.zone].filter(Boolean).join(" · ");
+
+  return (
+    <button
+      type="button"
+      onClick={onAdd}
+      className="group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-md"
+    >
+      <div className="relative h-[62px] overflow-hidden bg-gradient-to-br from-sky-50 via-indigo-50 to-slate-100">
+        {image ? (
+          <img
+            src={image}
+            alt=""
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-sky-300">
+            <Icon className="h-7 w-7" />
+          </div>
+        )}
+
+        {quantity > 0 && (
+          <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-white shadow">
+            {quantity}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col px-2.5 pb-2 pt-2">
+        <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-800">
+          {resource.name}
+        </p>
+        <p className="mt-0.5 line-clamp-1 text-[9px] capitalize text-slate-400">
+          {meta}
+        </p>
+        <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
+          <div className="leading-none">
+            <span className="text-[13px] font-bold text-slate-900">
+              {inr(price)}
+            </span>
+            {price <= 0 && (
+              <span className="ml-1 text-[9px] text-slate-400">no charge</span>
+            )}
+          </div>
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-900 text-white transition group-hover:bg-sky-500">
+            <Plus className="h-3.5 w-3.5" />
+          </span>
+        </div>
+      </div>
     </button>
   );
 }

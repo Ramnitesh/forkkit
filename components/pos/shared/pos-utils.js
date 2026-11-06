@@ -98,6 +98,61 @@ export function cartLineFromProduct(product, options = {}) {
   };
 }
 
+/*
+ * A resource is bookable rather than a catalog product, but on the
+ * register it is also a billable line when the owner has given it a
+ * price. Zero-priced resources are still added - a booking/appointment
+ * always needs its table/room/chair attached, even when that resource
+ * itself does not add to the bill.
+ */
+export function cartLineFromResource(resource) {
+  return {
+    lineId: lineId(resource.id),
+    productId: resource.id,
+    resourceId: resource.id,
+    name: resource.name || "Resource",
+    baseName: resource.name || "Resource",
+    unitPrice: Number(resource.price || 0),
+    qty: 1,
+    notes: "",
+    image: parseArray(resource.images)[0] || null,
+    _resource: true,
+  };
+}
+
+/* The distinct resources currently carried by the cart's resource lines. */
+export function resourceIdsFromCart(cart) {
+  const ids = [];
+
+  for (const item of Array.isArray(cart) ? cart : []) {
+    const resourceId = item?._resource
+      ? item.resourceId || item.productId
+      : null;
+
+    if (resourceId && !ids.includes(resourceId)) ids.push(resourceId);
+  }
+
+  return ids;
+}
+
+/* Rebuild a cart line from an order item, preserving its resource marker. */
+export function cartLineFromOrderItem(item, index = 0) {
+  const source = item || {};
+  const productId = source.productId || source.id || `line-${index}`;
+  const resourceId = source.resourceId || (source._resource ? productId : null);
+
+  return {
+    lineId: `${productId}-${index}`,
+    productId,
+    ...(resourceId ? { resourceId, _resource: true } : {}),
+    name: source.name || "Item",
+    unitPrice: Number(source.unitPrice || source.price || 0),
+    qty: Number(source.qty || 1),
+    notes: source.notes || "",
+    image: null,
+  };
+}
+
 export function cartSubtotal(cart) {
   return cart.reduce(
     (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0),
@@ -131,6 +186,12 @@ export function orderItemsFromCart(cart) {
     ...(item.notes ? { notes: item.notes } : {}),
     ...(item.variantId ? { variantId: item.variantId } : {}),
     ...(item.addons?.length ? { addons: item.addons } : {}),
+    ...(item._resource
+      ? {
+          resourceId: item.resourceId || item.productId,
+          _resource: true,
+        }
+      : {}),
   }));
 }
 

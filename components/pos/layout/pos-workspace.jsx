@@ -20,12 +20,15 @@ import {
   SplitPaymentDialog,
 } from "@/components/pos/shared/pos-dialogs";
 import {
+  cartLineFromOrderItem,
   cartLineFromProduct,
+  cartLineFromResource,
   computeCartPricing,
   inr,
   lineId,
   orderItemsFromCart,
   productMatchesCode,
+  resourceIdsFromCart,
 } from "@/components/pos/shared/pos-utils";
 import {
   apiJson,
@@ -79,6 +82,16 @@ import {
 
 const DEFAULT_TAX_RATE = 5;
 
+/*
+ * The modes whose records are reservations/appointments rather than an
+ * order behind a counter. Resources only belong on those records.
+ * "reservation" is the booking-like spelling older records use.
+ */
+const RESOURCE_MODES = ["booking", "appointment", "reservation"];
+
+const isResourceMode = (value) =>
+  RESOURCE_MODES.includes(String(value || "").trim().toLowerCase());
+
 const pad2 = (n) => String(n).padStart(2, "0");
 
 /*
@@ -112,6 +125,7 @@ export default function PosWorkspace() {
   const [access, setAccess] = useState(null);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [resources, setResources] = useState([]);
   const [heldOrders, setHeldOrders] = useState([]);
   const [statusOpen, setStatusOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
@@ -248,6 +262,7 @@ export default function PosWorkspace() {
         setAccess(payload.access);
         setProducts(payload.products);
         setCategories(payload.categories);
+        setResources(payload.resources || []);
         setHeldOrders(payload.heldOrders);
 
         if (loadOrderId) {
@@ -270,17 +285,41 @@ export default function PosWorkspace() {
               const order = data.order;
               if (order) {
                 const items = Array.isArray(order.items) ? order.items : [];
-                setCart(
-                  items.map((item, index) => ({
-                    lineId: `${item.productId || item.id || "line"}-${index}`,
-                    productId: item.productId || item.id || `line-${index}`,
-                    name: item.name || "Item",
-                    unitPrice: Number(item.unitPrice || item.price || 0),
-                    qty: Number(item.qty || 1),
-                    notes: item.notes || "",
-                    image: null,
-                  })),
+                const nextCart = items.map(cartLineFromOrderItem);
+                const linkedResourceIds = isResourceMode(order.mode)
+                  ? [
+                      ...(Array.isArray(order.resourceIds)
+                        ? order.resourceIds
+                        : []),
+                      order.resourceId,
+                    ].filter(Boolean)
+                  : [];
+                const represented = new Set(
+                  nextCart
+                    .filter((item) => item._resource)
+                    .map((item) => item.resourceId),
                 );
+
+                /*
+                 * Records created before resource lines were stored as
+                 * order items still carry their resource on the booking.
+                 * Rebuild those lines so opening the record in the
+                 * register preserves the link instead of clearing it.
+                 */
+                for (const resourceId of linkedResourceIds) {
+                  if (represented.has(resourceId)) continue;
+
+                  const resource = (payload.resources || []).find(
+                    (item) => item.id === resourceId,
+                  );
+
+                  if (resource) {
+                    nextCart.push(cartLineFromResource(resource));
+                    represented.add(resourceId);
+                  }
+                }
+
+                setCart(nextCart);
                 setDraft(order);
                 setAssignedStaffId(order.assignedStaffId || "");
                 setMode(order.mode || "dine-in");
@@ -462,6 +501,16 @@ export default function PosWorkspace() {
 
     return result;
   }, [cart]);
+
+  /*
+   * Resource lines are the single source of truth for which resources a
+   * booking is attached to. Removing the line unlinks the resource on the
+   * next order write; adding a zero-priced one still links it.
+   */
+  const hasActiveResources = resources.some(
+    (resource) => resource.isActive !== false,
+  );
+  const resourceRequired = isResourceMode(mode) && hasActiveResources;
 
   const reloadHeld = useCallback(() => {
     const targetOutlet = outletId;
@@ -677,34 +726,46 @@ export default function PosWorkspace() {
   }, []);
 
   const buildPayload = useCallback(
-    (cartOverride = cart) => ({
-      items: orderItemsFromCart(cartOverride),
-      mode,
-      customer: {
-        name: customer?.name || customer?.phone || "Walk-in",
-        phone: customer?.phone || null,
-        /*
-         * Order-scoped location: typed against THIS order in the register,
-         * never copied from the directory. Empty is allowed - it is the
-         * same "(optional)" field the New Order dialog ships.
-         */
-        address: posAddress.trim() || null,
-      },
+    (cartOverride = cart, modeOverride = mode) => {
       /*
-       * Schedule slot. Optional for every mode the register can start -
-       * the server validates bookings separately, and it stores whatever
-       * parses (ISO), else nothing.
+       * Order modes (dine-in / pickup / delivery) never carry resource
+       * links; only booking-like records do.
        */
-      scheduledAt: posSchedule ? new Date(posSchedule).toISOString() : null,
-      customerId: customer?.id || null,
-      manualDiscount,
-      taxRate,
-      applyMembership: membershipTender,
-      businessDate: localBusinessDate(),
-      outletId: outletId && outletId !== "all" ? outletId : null,
-      paymentSource: membershipTender ? "membership" : "external",
-      ...(canAssignStaff ? { assignedStaffId: assignedStaffId || null } : {}),
-    }),
+      const resourceIds = isResourceMode(modeOverride)
+        ? resourceIdsFromCart(cartOverride)
+        : [];
+
+      return {
+        items: orderItemsFromCart(cartOverride),
+        mode: modeOverride,
+        customer: {
+          name: customer?.name || customer?.phone || "Walk-in",
+          phone: customer?.phone || null,
+          /*
+           * Order-scoped location: typed against THIS order in the register,
+           * never copied from the directory. Empty is allowed - it is the
+           * same "(optional)" field the New Order dialog ships.
+           */
+          address: posAddress.trim() || null,
+        },
+        /*
+         * Schedule slot. Optional for every mode the register can start -
+         * the server validates bookings separately, and it stores whatever
+         * parses (ISO), else nothing.
+         */
+        scheduledAt: posSchedule ? new Date(posSchedule).toISOString() : null,
+        customerId: customer?.id || null,
+        manualDiscount,
+        taxRate,
+        applyMembership: membershipTender,
+        businessDate: localBusinessDate(),
+        outletId: outletId && outletId !== "all" ? outletId : null,
+        paymentSource: membershipTender ? "membership" : "external",
+        resourceId: resourceIds[0] || null,
+        resourceIds,
+        ...(canAssignStaff ? { assignedStaffId: assignedStaffId || null } : {}),
+      };
+    },
     [
       cart,
       mode,
@@ -732,6 +793,17 @@ export default function PosWorkspace() {
 
           if (!latestCart.length) {
             throw new Error("Add at least one item");
+          }
+
+          /*
+           * A booking/appointment has to name the table, room, chair or
+           * other resource it holds. Zero-priced resources count - the
+           * link is the requirement, not the charge.
+           */
+          if (resourceRequired && resourceIdsFromCart(latestCart).length === 0) {
+            throw new Error(
+              "Select at least one resource for this booking or appointment",
+            );
           }
 
           const payload = buildPayload(latestCart);
@@ -765,14 +837,14 @@ export default function PosWorkspace() {
       orderSaveQueue.current = saveTask;
       return saveTask;
     },
-    [buildPayload, scheduleHeldReload],
+    [buildPayload, scheduleHeldReload, resourceRequired],
   );
 
-  // Product-card + clicks and barcode scans both enter this path. The cart
-  // updates immediately in the UI; the matching order snapshot is then
-  // persisted in sequence, creating the pending order on the first click.
-  const addProduct = useCallback(
-    (product) => {
+  // Product cards, resource cards and barcode scans all enter this path.
+  // The cart updates immediately in the UI; the matching order snapshot is
+  // then persisted in sequence, creating the pending order on first click.
+  const addCartLine = useCallback(
+    (next) => {
       const existingOrder = draftRef.current;
 
       if (existingOrder && !canEditRecord(existingOrder)) {
@@ -780,13 +852,12 @@ export default function PosWorkspace() {
         return;
       }
 
-      const next = cartLineFromProduct(product);
       const current = cartRef.current || [];
 
-      // A product already in the cart must remain a single line. Match by
-      // productId as well as lineId so the same product increments even if
-      // its cart-line key was generated differently when it was first added.
-      const nextProductId = String(next.productId ?? product.id ?? "");
+      // A catalog item already in the cart must remain a single line. Match
+      // by productId as well as lineId so the same product/resource
+      // increments even if its cart-line key was generated differently.
+      const nextProductId = String(next.productId ?? next.resourceId ?? "");
       const index = current.findIndex((item) => {
         const sameLine = item.lineId === next.lineId;
         const sameProduct =
@@ -852,11 +923,45 @@ export default function PosWorkspace() {
 
       orderSaveQueue.current = saveTask;
       saveTask.catch((error) => {
-        console.error("POS product autosave failed:", error);
-        toast.error(error?.message || "Could not save product to order");
+        const label = next._resource ? "resource" : "product";
+        console.error(`POS ${label} autosave failed:`, error);
+        toast.error(error?.message || `Could not save ${label} to order`);
       });
     },
     [buildPayload, scheduleHeldReload],
+  );
+
+  const addProduct = useCallback(
+    (product) => addCartLine(cartLineFromProduct(product)),
+    [addCartLine],
+  );
+
+  const addResource = useCallback(
+    (resource) => addCartLine(cartLineFromResource(resource)),
+    [addCartLine],
+  );
+
+  /*
+   * Resources belong only to booking/appointment records. Leaving those
+   * modes removes their cart lines so an invisible resource cannot stay
+   * charged on an order; the next save also clears resourceIds.
+   */
+  const handleModeChange = useCallback(
+    (nextMode) => {
+      setMode(nextMode);
+
+      if (isResourceMode(nextMode)) return;
+
+      const current = cartRef.current || [];
+      const nextCart = current.filter((item) => !item._resource);
+
+      if (nextCart.length === current.length) return;
+
+      saveGeneration.current += 1;
+      cartRef.current = nextCart;
+      setCart(nextCart);
+    },
+    [],
   );
 
   const handleKot = useCallback(async () => {
@@ -1255,18 +1360,31 @@ export default function PosWorkspace() {
   const applyRecall = useCallback(
     (order) => {
       const items = Array.isArray(order.items) ? order.items : [];
-
-      setCart(
-        items.map((item, index) => ({
-          lineId: `${item.productId || item.id || "line"}-${index}`,
-          productId: item.productId || item.id || `line-${index}`,
-          name: item.name || "Item",
-          unitPrice: Number(item.unitPrice || item.price || 0),
-          qty: Number(item.qty || 1),
-          notes: item.notes || "",
-          image: null,
-        })),
+      const nextCart = items.map(cartLineFromOrderItem);
+      const linkedResourceIds = isResourceMode(order.mode)
+        ? [
+            ...(Array.isArray(order.resourceIds) ? order.resourceIds : []),
+            order.resourceId,
+          ].filter(Boolean)
+        : [];
+      const represented = new Set(
+        nextCart
+          .filter((item) => item._resource)
+          .map((item) => item.resourceId),
       );
+
+      for (const resourceId of linkedResourceIds) {
+        if (represented.has(resourceId)) continue;
+
+        const resource = resources.find((item) => item.id === resourceId);
+
+        if (resource) {
+          nextCart.push(cartLineFromResource(resource));
+          represented.add(resourceId);
+        }
+      }
+
+      setCart(nextCart);
       setDraft(order);
       setMode(order.mode || "dine-in");
       setManualDiscount(Number(order.manualDiscount || 0));
@@ -1295,7 +1413,7 @@ export default function PosWorkspace() {
 
       return true;
     },
-    [selectCustomer],
+    [resources, selectCustomer],
   );
 
   /*
@@ -1798,17 +1916,19 @@ export default function PosWorkspace() {
         <PosCatalog
           products={products}
           categories={categories}
+          resources={resources}
           search={search}
           onSearchChange={setSearch}
           categoryId={categoryId}
           onCategoryChange={setCategoryId}
           mode={mode}
-          onModeChange={setMode}
+          onModeChange={handleModeChange}
           supportsDelivery={
             posConfig?.modes?.includes("delivery") || deliveryAvailable
           }
           cartQuantities={cartQuantities}
           onAddProduct={addProduct}
+          onAddResource={addResource}
           onCustomItem={() => setCustomOpen(true)}
           onOpenBarcode={() => setBarcodeOpen(true)}
           onOpenScanner={() => setBarcodeOpen(true)}
