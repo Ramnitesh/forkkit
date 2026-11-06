@@ -140,6 +140,14 @@ export function cartLineFromOrderItem(item, index = 0) {
   const source = item || {};
   const productId = source.productId || source.id || `line-${index}`;
   const resourceId = source.resourceId || (source._resource ? productId : null);
+  const addons = Array.isArray(source.addons)
+    ? source.addons
+        .map((addon) => ({
+          name: addon?.name || "",
+          price: Number(addon?.price || 0),
+        }))
+        .filter((addon) => addon.name)
+    : [];
 
   return {
     lineId: `${productId}-${index}`,
@@ -149,6 +157,8 @@ export function cartLineFromOrderItem(item, index = 0) {
     unitPrice: Number(source.unitPrice || source.price || 0),
     qty: Number(source.qty || 1),
     notes: source.notes || "",
+    ...(source.variantId ? { variantId: source.variantId } : {}),
+    ...(addons.length ? { addons } : {}),
     image: null,
   };
 }

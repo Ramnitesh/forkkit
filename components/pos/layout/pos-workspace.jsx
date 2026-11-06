@@ -173,6 +173,7 @@ export default function PosWorkspace() {
    */
   const [posAddress, setPosAddress] = useState("");
   const [posSchedule, setPosSchedule] = useState("");
+  const [posNotes, setPosNotes] = useState("");
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
 
@@ -355,10 +356,11 @@ export default function PosWorkspace() {
                 setSplitPayments([]);
                 setTender("");
                 setPaymentMode("cash");
-                // Same as applyRecall: the order's own location and slot
-                // read back for editing.
+                // Same as applyRecall: the order's own location, slot and
+                // notes read back for editing.
                 setPosAddress(order.customer?.address || "");
                 setPosSchedule(toLocalInput(order.scheduledAt));
+                setPosNotes(order.notes || "");
                 const nextCustomer = order.customer
                   ? {
                       id: order.customerId || null,
@@ -695,6 +697,7 @@ export default function PosWorkspace() {
     setAssignedStaffId("");
     setPosAddress("");
     setPosSchedule("");
+    setPosNotes("");
     setQuote(null);
   }, []);
 
@@ -791,6 +794,7 @@ export default function PosWorkspace() {
          * parses (ISO), else nothing.
          */
         scheduledAt: posSchedule ? new Date(posSchedule).toISOString() : null,
+        notes: posNotes.trim() || null,
         customerId: customer?.id || null,
         manualDiscount,
         taxRate,
@@ -809,6 +813,7 @@ export default function PosWorkspace() {
       customer,
       posAddress,
       posSchedule,
+      posNotes,
       manualDiscount,
       taxRate,
       membershipTender,
@@ -957,11 +962,24 @@ export default function PosWorkspace() {
       // A catalog item already in the cart must remain a single line. Match
       // by productId as well as lineId so the same product/resource
       // increments even if its cart-line key was generated differently.
+      // Different add-ons are a different line, not extra quantity of the
+      // plain item.
+      const optionSignature = (line) =>
+        [
+          line.variantId || "",
+          ...(line.addons || [])
+            .map((addon) => `${addon.name}:${Number(addon.price || 0)}`)
+            .sort(),
+        ].join("|");
       const nextProductId = String(next.productId ?? next.resourceId ?? "");
+      const nextSignature = optionSignature(next);
       const index = current.findIndex((item) => {
-        const sameLine = item.lineId === next.lineId;
+        const sameOptions = optionSignature(item) === nextSignature;
+        const sameLine = item.lineId === next.lineId && sameOptions;
         const sameProduct =
-          nextProductId && String(item.productId ?? "") === nextProductId;
+          nextProductId &&
+          String(item.productId ?? "") === nextProductId &&
+          sameOptions;
 
         return sameLine || sameProduct;
       });
@@ -1011,7 +1029,7 @@ export default function PosWorkspace() {
   );
 
   const addProduct = useCallback(
-    (product) => addCartLine(cartLineFromProduct(product)),
+    (product, options) => addCartLine(cartLineFromProduct(product, options)),
     [addCartLine],
   );
 
@@ -1086,6 +1104,47 @@ export default function PosWorkspace() {
       setBusy(false);
     }
   }, [busy, charging, ensureDraft, tenant]);
+
+  const handleOpenInvoice = useCallback(async () => {
+    try {
+      if (draft?.invoiceId) {
+        window.open(
+          `/t/${tenant?.slug || ""}/invoice/${draft.invoiceId}?print=1`,
+          "_blank",
+          "noopener,noreferrer",
+        );
+        return;
+      }
+
+      const order = await ensureDraft({ tokenize: true });
+      const orderId = order.id || draft?.id;
+      if (!orderId) throw new Error("No order to open");
+
+      const res = await fetch(`/api/business/orders/${orderId}`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("indocia-token") || ""}`,
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      const invoiceId =
+        data.order?.invoiceId || data.invoiceId || order.invoiceId;
+
+      if (!invoiceId) {
+        toast.error(
+          "Invoice not created yet. Complete payment to generate invoice.",
+        );
+        return;
+      }
+
+      window.open(
+        `/t/${tenant?.slug || ""}/invoice/${invoiceId}?print=1`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    } catch (error) {
+      toast.error(error.message || "Could not open invoice");
+    }
+  }, [ensureDraft, draft, tenant]);
 
   const handleHold = useCallback(async () => {
     if (busy || charging) return;
@@ -1475,10 +1534,11 @@ export default function PosWorkspace() {
       setSplitPayments([]);
       setTender("");
       setPaymentMode("cash");
-      // The recalled order's own two optional details read back into the
+      // The recalled order's own optional details read back into the
       // register, so they can be edited and saved again unchanged.
       setPosAddress(order.customer?.address || "");
       setPosSchedule(toLocalInput(order.scheduledAt));
+      setPosNotes(order.notes || "");
 
       const nextCustomer = order.customer
         ? {
@@ -1988,6 +2048,8 @@ export default function PosWorkspace() {
         heldCount={heldOrders.length}
         fullscreen={fullscreen}
         activityEnabled={Boolean(draft?.id)}
+        scheduledAt={posSchedule}
+        onOpenInvoice={handleOpenInvoice}
         onExit={exit}
         onNewOrder={handleNewOrder}
         onHeldOrders={() => setHeldOpen(true)}
@@ -2054,37 +2116,7 @@ export default function PosWorkspace() {
           onOpenSplit={handleOpenSplit}
           onClearSplit={() => setSplitPayments([])}
           onCharge={handleCharge}
-          onOpenInvoice={async () => {
-            try {
-              const order = await ensureDraft({ tokenize: true });
-              const orderId = order.id || draft?.id;
-              if (!orderId) throw new Error("No order to open");
-
-              const res = await fetch(`/api/business/orders/${orderId}`, {
-                headers: {
-                  Authorization: `Bearer ${localStorage.getItem("indocia-token") || ""}`,
-                },
-              });
-              const data = await res.json().catch(() => ({}));
-              const invoiceId =
-                data.order?.invoiceId || data.invoiceId || order.invoiceId;
-
-              if (!invoiceId) {
-                toast.error(
-                  "Invoice not created yet. Complete payment to generate invoice.",
-                );
-                return;
-              }
-
-              window.open(
-                `/t/${tenant?.slug || ""}/invoice/${invoiceId}?print=1`,
-                "_blank",
-                "noopener,noreferrer",
-              );
-            } catch (error) {
-              toast.error(error.message || "Could not open invoice");
-            }
-          }}
+          onOpenInvoice={handleOpenInvoice}
           busy={busy}
           charging={charging}
           alreadyPaid={alreadyPaid}
@@ -2095,6 +2127,8 @@ export default function PosWorkspace() {
           onPosAddressChange={setPosAddress}
           posSchedule={posSchedule}
           onPosScheduleChange={setPosSchedule}
+          posNotes={posNotes}
+          onPosNotesChange={setPosNotes}
         />
       </div>
 

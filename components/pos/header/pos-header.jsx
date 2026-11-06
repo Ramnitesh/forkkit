@@ -1,20 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import {
   ArrowLeft,
-  Clock3,
+  CalendarClock,
   Expand,
   History,
   PauseCircle,
   Plus,
+  ReceiptText,
   Shrink,
   Store,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatClock } from "@/components/pos/shared/pos-utils";
+
+const formatScheduledAt = (value) => {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  const time = date.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  return sameDay
+    ? `Today ${time}`
+    : `${date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      })} ${time}`;
+};
 
 export default function PosHeader({
   orderId,
@@ -26,19 +49,14 @@ export default function PosHeader({
   heldCount = 0,
   fullscreen = false,
   activityEnabled = false,
+  scheduledAt = "",
+  onOpenInvoice = null,
   onExit,
   onNewOrder,
   onHeldOrders,
   onActivity,
   onToggleFullscreen,
 }) {
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   const shortOrderId = orderId
     ? String(orderId).slice(0, 8).toUpperCase()
     : null;
@@ -47,6 +65,12 @@ export default function PosHeader({
     status && typeof statusConfig?.[status] === "object"
       ? statusConfig[status]?.label || status
       : status;
+
+  const isCompleted =
+    String(status || "")
+      .trim()
+      .toLowerCase() === "completed";
+  const scheduleLabel = scheduledAt ? formatScheduledAt(scheduledAt) : "";
 
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 sm:px-4">
@@ -160,10 +184,26 @@ export default function PosHeader({
           )}
         </Button>
 
-        <div className="hidden items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-500 lg:flex">
-          <Clock3 className="h-3.5 w-3.5" />
-          {formatClock(now)}
-        </div>
+        {scheduleLabel && (
+          <div className="hidden items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 lg:flex">
+            <CalendarClock className="h-3.5 w-3.5 text-orange-500" />
+            {scheduleLabel}
+          </div>
+        )}
+
+        {isCompleted && onOpenInvoice && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5 rounded-xl border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+            onClick={onOpenInvoice}
+            title="Open invoice"
+          >
+            <ReceiptText className="h-4 w-4" />
+            <span className="hidden sm:inline">Invoice</span>
+          </Button>
+        )}
       </div>
     </header>
   );

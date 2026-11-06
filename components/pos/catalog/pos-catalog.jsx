@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Armchair,
   BedDouble,
   Bike,
   Car,
+  Check,
   ImageIcon,
   Monitor,
   PackageOpen,
@@ -18,6 +19,13 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   inr,
@@ -112,6 +120,29 @@ export default function PosCatalog({
   }, [resources, search]);
 
   const showResources = bookingRecord && filteredResources.length > 0;
+
+  /*
+   * A product that carries add-ons is not added on the first tap: the
+   * register has to know which extras the guest picked, so the card opens
+   * a short options sheet and the confirmed add-ons ride on the cart line.
+   */
+  const [optionProduct, setOptionProduct] = useState(null);
+
+  const handleAddProduct = (product) => {
+    if (Array.isArray(product?.addons) && product.addons.length > 0) {
+      setOptionProduct(product);
+      return;
+    }
+
+    onAddProduct(product);
+  };
+
+  const confirmProductOptions = (addons) => {
+    if (!optionProduct) return;
+
+    onAddProduct(optionProduct, { addons });
+    setOptionProduct(null);
+  };
 
   const counts = useMemo(() => {
     const available = products.filter((product) => product.available !== false);
@@ -268,7 +299,7 @@ export default function PosCatalog({
                 key={product.id}
                 product={product}
                 quantity={cartQuantities[product.id] || 0}
-                onAdd={() => onAddProduct(product)}
+                onAdd={() => handleAddProduct(product)}
               />
             ))}
           </div>
@@ -301,7 +332,108 @@ export default function PosCatalog({
           </div>
         )}
       </div>
+
+      <PosAddonDialog
+        product={optionProduct}
+        onOpenChange={(open) => {
+          if (!open) setOptionProduct(null);
+        }}
+        onAdd={confirmProductOptions}
+      />
     </section>
+  );
+}
+
+function PosAddonDialog({ product, onOpenChange, onAdd }) {
+  const [picked, setPicked] = useState({});
+
+  useEffect(() => {
+    if (product) setPicked({});
+  }, [product]);
+
+  const addons = Array.isArray(product?.addons) ? product.addons : [];
+  const selectedAddons = addons.filter(
+    (addon, index) => picked[addon.id || `addon-${index}`],
+  );
+  const total =
+    productPrice(product) +
+    selectedAddons.reduce((sum, addon) => sum + Number(addon.price || 0), 0);
+
+  return (
+    <Dialog open={Boolean(product)} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Add {product?.name || "item"}</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-1.5">
+          {addons.map((addon, index) => {
+            const key = addon.id || `addon-${index}`;
+            const active = Boolean(picked[key]);
+
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() =>
+                  setPicked((current) => ({
+                    ...current,
+                    [key]: !current[key],
+                  }))
+                }
+                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
+                  active
+                    ? "border-orange-300 bg-orange-50"
+                    : "border-slate-200 bg-white hover:border-slate-300"
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                    active
+                      ? "border-orange-500 bg-orange-500 text-white"
+                      : "border-slate-300 bg-white text-transparent"
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-700">
+                  {addon.name}
+                </span>
+                <span className="shrink-0 text-xs font-bold text-slate-900">
+                  {Number(addon.price || 0) > 0
+                    ? `+${inr(addon.price)}`
+                    : "Free"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            className="bg-slate-900 text-white hover:bg-slate-800"
+            onClick={() =>
+              onAdd(
+                selectedAddons.map((addon) => ({
+                  name: addon.name,
+                  price: Number(addon.price || 0),
+                })),
+              )
+            }
+          >
+            Add {inr(total)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

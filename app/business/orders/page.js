@@ -377,7 +377,7 @@ const getResourceLiveState = (resource, now) => {
     return {
       key: "vacated",
       label: "Vacated",
-      detail: `Vacated ${formatTime(lastEnded.end)}`,
+      detail: formatTime(lastEnded.end),
       detailKind: "vacated",
       upcoming: next
         ? sameDay(next.start, now)
@@ -8522,9 +8522,6 @@ function OrdersWorkspace() {
                     live.key === "vacated" ? "Vacated at" : "Vacates at";
                   const vacateTime = live.detail?.replace(/^Vacates?\s+/, "");
                   const todayCount = Number(resource.bookingsToday || 0);
-                  const cardUserName = me?.email
-                    ?.split("@")[0]
-                    .trim();
                   const resourceAmenities = Array.isArray(resource.amenities)
                     ? resource.amenities.filter(
                         (amenity) =>
@@ -8636,6 +8633,24 @@ function OrdersWorkspace() {
                             </div>
                           </div>
 
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isUnmapped
+                                ? "bg-amber-200 text-amber-900"
+                                : isVacated
+                                  ? "bg-orange-200 text-orange-900"
+                                  : isInUse
+                                    ? "bg-violet-200 text-violet-900"
+                                    : "bg-white text-slate-700"
+                            }`}
+                            title={`${todayCount} booking${
+                              todayCount === 1 ? "" : "s"
+                            } today`}
+                          >
+                            <CalendarDays className="h-3 w-3" />
+                            {todayCount}
+                          </span>
+
                           <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                         </div>
 
@@ -8732,31 +8747,9 @@ function OrdersWorkspace() {
                             )}
                           </div>
 
-                          {cardUserName && (
-                            <span className="inline-flex max-w-[45%] shrink-0 items-center gap-1 rounded bg-[#e8efff] px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                              <UserRound className="h-3 w-3 shrink-0" />
-                              <span className="truncate">
-                                {cardUserName}
-                              </span>
-                            </span>
-                          )}
                         </div>
 
                         <div className="mb-2 mt-1 flex flex-wrap items-center gap-1">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              isUnmapped
-                                ? "bg-amber-100 text-amber-900"
-                                : isVacated
-                                ? "bg-orange-100 text-orange-900"
-                                : isInUse
-                                  ? "bg-violet-100 text-violet-900"
-                                  : "bg-slate-100 text-slate-700"
-                            }`}
-                          >
-                            <CalendarDays className="h-3 w-3" />
-                            {todayCount} today
-                          </span>
                           <span
                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                               isUnmapped

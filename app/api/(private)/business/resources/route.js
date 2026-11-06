@@ -28,7 +28,18 @@ const RESOURCE_TYPES = [
  * counts. Gated by the resources module (Business plan+).
  */
 export async function GET(request) {
-  const { user, error } = await requireModule(request, "resources", "resources", "read");
+  /*
+   * Resource reads back both the Resources screen and the register's
+   * booking flow. A staff member may hold orders access without the
+   * separate resources grant; that must still let them attach a table,
+   * room or chair to the booking they are creating.
+   */
+  const { user, error } = await requireModule(
+    request,
+    "resources",
+    ["resources", "orders"],
+    "read",
+  );
 
   if (error) return error;
 

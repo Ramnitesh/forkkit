@@ -127,6 +127,8 @@ export default function PosCart({
   onPosAddressChange = null,
   posSchedule = "",
   onPosScheduleChange = null,
+  posNotes = "",
+  onPosNotesChange = null,
   /*
    * The open record's status, so the charge area can speak honestly about
    * closed bills: a cancelled order must not offer a charge button quoting
@@ -235,6 +237,31 @@ export default function PosCart({
                   ? ` · ${Number(customer.points || 0)} pts`
                   : ""}
               </p>
+
+              {(posAddress || posSchedule || posNotes) && (
+                <div className="mt-1 space-y-0.5 border-t border-orange-200/70 pt-1">
+                  {posAddress && (
+                    <p className="flex items-start gap-1 text-[9px] text-slate-600">
+                      <MapPin className="mt-0.5 h-2.5 w-2.5 shrink-0 text-orange-500" />
+                      <span className="line-clamp-2">{posAddress}</span>
+                    </p>
+                  )}
+
+                  {posSchedule && (
+                    <p className="flex items-center gap-1 text-[9px] text-slate-600">
+                      <CalendarClock className="h-2.5 w-2.5 shrink-0 text-orange-500" />
+                      <span>{formatSchedule(posSchedule)}</span>
+                    </p>
+                  )}
+
+                  {posNotes && (
+                    <p className="flex items-start gap-1 text-[9px] text-slate-600">
+                      <StickyNote className="mt-0.5 h-2.5 w-2.5 shrink-0 text-orange-500" />
+                      <span className="line-clamp-2">{posNotes}</span>
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -373,6 +400,20 @@ export default function PosCart({
                   onChange={(e) => onPosScheduleChange?.(e.target.value)}
                   disabled={busy || charging}
                   className="h-7 min-w-0 flex-1 bg-transparent text-[11px] text-slate-700 outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                />
+              </div>
+
+              <div className="mt-1 flex items-center gap-1">
+                <StickyNote className="h-3 w-3 shrink-0 text-slate-400" />
+
+                <input
+                  type="text"
+                  value={posNotes}
+                  onChange={(e) => onPosNotesChange?.(e.target.value)}
+                  disabled={busy || charging}
+                  maxLength={300}
+                  placeholder="Booking notes (optional)"
+                  className="h-7 min-w-0 flex-1 bg-transparent text-[11px] text-slate-700 outline-none placeholder:text-slate-300 disabled:cursor-not-allowed disabled:opacity-60"
                 />
               </div>
             </div>
@@ -884,6 +925,11 @@ function CartLine({ item, onQtyChange, onRemove, onNotes, onSaveNotes }) {
           <p className="mt-0.5 text-[10px] text-slate-400">
             {inr(item.unitPrice)} each
           </p>
+          {item.addons?.length > 0 && (
+            <p className="mt-0.5 line-clamp-2 text-[9px] font-medium text-slate-500">
+              + {item.addons.map((addon) => addon.name).join(", ")}
+            </p>
+          )}
           {item.notes && !editingNotes && (
             <button
               type="button"
