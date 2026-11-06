@@ -1325,6 +1325,13 @@ function OrdersWorkspace() {
     : "all";
 
   /*
+   * The open resource panel is URL-backed so a refresh lands on the same
+   * resource's booking history instead of the full directory. The POS also
+   * carries it through so its back button can return to this panel.
+   */
+  const returnResourceId = searchParams.get("resource") || "";
+
+  /*
    * The stage tab is a real filter, not just a highlight - it is sent to the
    * API with the page number. Keeping it in the URL means pagination and
    * deep links describe the same view, and switching tabs resets to page 1
@@ -4393,7 +4400,7 @@ function OrdersWorkspace() {
   // OPEN RECORD
   // ============================================================
 
-  const openOrder = (order) => {
+  const openOrder = (order, options = {}) => {
     const params = new URLSearchParams(searchParams.toString());
 
     /*
@@ -4415,10 +4422,21 @@ function OrdersWorkspace() {
     if (canUsePos) {
       params.set("view", "pos");
 
+      /*
+       * Carried through the register URL so its back button can return to
+       * this exact resource's booking history instead of the full directory.
+       */
+      if (options?.resourceId) {
+        params.set("resource", String(options.resourceId));
+      } else {
+        params.delete("resource");
+      }
+
       if (order?.id) {
         params.set("orderId", order.id);
       }
     } else if (order?.id) {
+      params.delete("resource");
       params.set("id", order.id);
     }
 
@@ -4434,7 +4452,7 @@ function OrdersWorkspace() {
    * already applies staff assignment scoping, so the panel shows exactly
    * the records the signed-in user is allowed to read.
    */
-  const openResourceBookings = async (resource) => {
+  const openResourceBookings = async (resource, { syncUrl = true } = {}) => {
     setSelectedResource(resource);
     setResourceBookingsOpen(true);
     setResourceBookings([]);
@@ -4446,6 +4464,20 @@ function OrdersWorkspace() {
     setResourcePage(1);
     setResourceDetailTab("bookings");
     setResourceBookingsLoading(true);
+
+    if (syncUrl && resource?.id) {
+      const params = new URLSearchParams(searchParams.toString());
+
+      params.delete("view");
+      params.delete("orderId");
+      params.delete("id");
+      params.set("type", "resource");
+      params.set("resource", String(resource.id));
+
+      router.replace(`/business/orders?${params.toString()}`, {
+        scroll: false,
+      });
+    }
 
     try {
       const token = localStorage.getItem("indocia-token");
@@ -4483,20 +4515,64 @@ function OrdersWorkspace() {
     }
   };
 
-  const closeResourceBookings = () => {
+  const closeResourceBookings = ({ clearUrl = true } = {}) => {
     setResourceBookingsOpen(false);
     setSelectedResource(null);
     setResourceBookings([]);
     setResourceBookingsLoading(false);
     setResourceStageFilter(null);
+
+    if (clearUrl && returnResourceId) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("resource");
+
+      const query = params.toString();
+
+      router.replace(query ? `/business/orders?${query}` : "/business/orders", {
+        scroll: false,
+      });
+    }
   };
 
   const openResourceBookingOrder = (booking) => {
     if (!booking?.orderId) return;
 
-    closeResourceBookings();
-    openOrder({ id: booking.orderId });
+    const resourceId = selectedResource?.id;
+
+    closeResourceBookings({ clearUrl: false });
+    openOrder({ id: booking.orderId }, { resourceId });
   };
+
+  /*
+   * Reopen the URL-backed resource panel after a refresh or when the POS
+   * sends the user back here. The resources list loads asynchronously, so
+   * this waits until the matching resource is available.
+   */
+  useEffect(() => {
+    if (!returnResourceId || typeFilter !== "resource") return;
+
+    if (
+      resourceBookingsOpen &&
+      String(selectedResource?.id) === String(returnResourceId)
+    ) {
+      return;
+    }
+
+    const resource = resourceList.find(
+      (item) => String(item.id) === String(returnResourceId),
+    );
+
+    if (resource) {
+      openResourceBookings(resource, { syncUrl: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    returnResourceId,
+    typeFilter,
+    resourceList,
+    resourceBookingsOpen,
+    selectedResource?.id,
+  ]);
 
   /*
    * Resource-panel filter handlers. The shape mirrors the main listing's

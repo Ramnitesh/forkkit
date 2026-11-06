@@ -1808,9 +1808,24 @@ export default function PosWorkspace() {
   }, []);
 
   const exit = useCallback(() => {
+    const returnResourceId = searchParams.get("resource");
+
+    if (returnResourceId) {
+      const params = new URLSearchParams(searchParams.toString());
+
+      params.delete("view");
+      params.delete("orderId");
+      params.delete("newOrder");
+      params.set("type", "resource");
+      params.set("resource", returnResourceId);
+
+      router.push(`/business/orders?${params.toString()}`, { scroll: false });
+      return;
+    }
+
     if (window.history.length > 1) router.back();
     else router.push("/business/orders");
-  }, [router]);
+  }, [router, searchParams]);
 
   const handlePrintSuccess = useCallback(async () => {
     if (!success?.invoiceId || printing) return;
