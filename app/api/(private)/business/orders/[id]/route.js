@@ -2757,10 +2757,9 @@ export async function PATCH(request, { params }) {
   }
 
   /*
-   * The bell, fed from the same writes the audit trail just recorded.
-   * Exactly two facts are worth waking a phone for: a sale landing and
-   * money that actually moved. Status moves (completed, cancelled…) are
-   * bell-less by design - the owner watched them happen.
+   * Record a payment only when the collected amount actually increases.
+   * Customer cancellations are announced by the customer-owned endpoint;
+   * routine staff status changes do not generate alerts.
    */
 
   const paidDelta =

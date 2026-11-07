@@ -336,6 +336,7 @@ export async function POST(request) {
 
   let membershipEligibleAmount = 0;
 
+  // Only storefront orders linked to a customer produce an owner alert.
   if (orderCustomerId) {
     const modules = await getTenantEnabledModules(tenant.id);
 
@@ -688,35 +689,33 @@ export async function POST(request) {
    * payment details ("Paid via membership amount").
    */
 
-  /*
-   * The owner's bell: someone just ordered from the storefront. Same
-   * fire-and-forget contract as every notification write.
-   */
-  await createNotification(tenant.id, {
-    type: "order",
-    title: `${customer?.name || "Walk-in"} · New online order · ₹${Number(
-      total,
-    ).toFixed(0)}`,
-    body:
-      mode === "delivery"
-        ? "Delivery"
-        : mode === "dine-in"
-          ? "Dine-in"
-          : mode === "appointment"
-            ? "Appointment"
-            : "Pickup",
-    link: `/business/orders?view=pos&orderId=${orderId}`,
-    meta: {
-      customer: customer?.name || "Walk-in",
-      mode,
-      total,
-      items: (items || []).slice(0, 8).map((item) => ({
-        qty: Number(item.qty) || 1,
-        name: String(item.name || "Item"),
-      })),
-      itemsCount: (items || []).length,
-    },
-  });
+  if (orderCustomerId) {
+    await createNotification(tenant.id, {
+      type: "order",
+      title: `${customerDetails.name} · New online order · ₹${Number(
+        total,
+      ).toFixed(0)}`,
+      body:
+        mode === "delivery"
+          ? "Delivery"
+          : mode === "dine-in"
+            ? "Dine-in"
+            : mode === "appointment"
+              ? "Appointment"
+              : "Pickup",
+      link: `/business/orders?view=pos&orderId=${orderId}`,
+      meta: {
+        customer: customerDetails.name,
+        mode,
+        total,
+        items: (items || []).slice(0, 8).map((item) => ({
+          qty: Number(item.qty) || 1,
+          name: String(item.name || "Item"),
+        })),
+        itemsCount: (items || []).length,
+      },
+    });
+  }
 
   const lines = [];
   const isSalon = isServiceTemplate(tenant.template);

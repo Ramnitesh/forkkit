@@ -37,7 +37,6 @@ import {
   paymentsTotal,
 } from "@/lib/order-payments";
 import { nextOrderToken } from "@/lib/order-token";
-import { createNotification } from "@/lib/notifications";
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -1366,33 +1365,6 @@ export async function POST(request) {
         membershipPlanId: membershipPlanId || null,
       },
       user,
-    });
-
-    /*
-     * The bell: a record was just taken at the counter or the register.
-     * Fire-and-forget - a failed notification never fails the sale.
-     * The meta carries the display-ready card (who, what, how much) and
-     * the link opens the record itself via the list page's ?id= deep link.
-     */
-    await createNotification(user.tenantId, {
-      type: "order",
-      title: `${
-        customer.name || "Walk-in"
-      } · ${mode === "booking" ? "new booking" : "new order"}${
-        tokenInfo?.tokenNumber ? ` #${tokenInfo.tokenNumber}` : ""
-      } · ₹${Number(total).toFixed(0)}`,
-      body: `${customer.name || "Walk-in"} · ${mode}`,
-      link: `/business/orders?view=pos&orderId=${orderId}`,
-      meta: {
-        customer: customer.name || "Walk-in",
-        mode,
-        total,
-        items: items.slice(0, 8).map((item) => ({
-          qty: Number(item.qty) || 1,
-          name: String(item.name || "Item"),
-        })),
-        itemsCount: items.length,
-      },
     });
 
     /*

@@ -31,6 +31,7 @@ import {
   Users,
   Wallet,
   X,
+  XCircle,
 } from "lucide-react";
 
 import { isServiceTemplate } from "@/lib/product-types";
@@ -139,6 +140,15 @@ function timeAgo(iso) {
     day: "numeric",
     month: "short",
   });
+}
+
+function notificationBody(notification) {
+  if (notification.type !== "booking") return notification.body || "";
+
+  return (notification.body || "")
+    .split(" · ")
+    .filter((detail) => !detail.trim().toLowerCase().startsWith("phone:"))
+    .join(" · ");
 }
 
 function initialsOf(name) {
@@ -424,7 +434,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       }
 
       const popup = new Notification(notification.title, {
-        body: notification.body || "",
+        body: notificationBody(notification),
         tag: notification.id,
       });
 
@@ -466,39 +476,47 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   const toastStyles = (type) =>
-    type === "payment"
+    type === "cancellation"
       ? {
+          chip: "bg-rose-100 text-rose-700",
+          bar: "from-rose-500 to-red-600",
+          icon: XCircle,
+          kicker: "Order cancelled",
+          kickerText: "text-rose-700",
+        }
+      : type === "payment"
+        ? {
           chip: "bg-emerald-100 text-emerald-600",
           bar: "from-emerald-500 to-teal-500",
           icon: ReceiptText,
           kicker: "Payment received",
           kickerText: "text-emerald-600",
         }
-      : type === "booking"
-        ? {
+        : type === "booking"
+          ? {
             chip: "bg-violet-100 text-violet-600",
             bar: "from-violet-500 to-fuchsia-500",
             icon: Sparkles,
             kicker: "New booking",
             kickerText: "text-violet-600",
           }
-        : {
-            chip: "bg-orange-100 text-orange-600",
-            bar: "from-orange-500 to-rose-500",
-            icon: ClipboardList,
-            kicker: "New order",
-            kickerText: "text-orange-600",
-          };
+          : {
+              chip: "bg-orange-100 text-orange-600",
+              bar: "from-orange-500 to-rose-500",
+              icon: ClipboardList,
+              kicker: "New order",
+              kickerText: "text-orange-600",
+            };
 
   const announce = (fresh) => {
     /*
-     * Only fresh sales wake the owner: a new order, a new booking or
-     * money collected. Nothing else notifies - the bell badge still
-     * counts what arrives, but only a sale gets a toast, a ding and an
-     * OS popup.
+     * Only meaningful customer activity wakes the owner: new orders,
+     * bookings, cancellations and payments.
      */
     const loud = fresh.filter((notification) =>
-      ["order", "payment", "booking"].includes(notification.type),
+      ["order", "payment", "booking", "cancellation"].includes(
+        notification.type,
+      ),
     );
 
     if (!loud.length) return;
@@ -509,63 +527,94 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       const styles = toastStyles(notification.type);
       const TypeIcon = styles.icon;
       const meta = notification.meta || {};
+      const customerName = meta.customer || "Customer";
+      const detail =
+        notification.type === "cancellation"
+          ? notification.title.replace(`${customerName} `, "")
+          : notification.type === "payment"
+            ? notification.title.replace(`${customerName} · `, "")
+            : notificationBody(notification);
       const items = Array.isArray(meta.items) ? meta.items.slice(0, 2) : [];
       const extraItems = Math.max(
         0,
         Number(meta.itemsCount ?? meta.items?.length ?? 0) - items.length,
       );
 
-      /*
-       * A hand-built card rather than the default toast chrome - the
-       * news gets the same face the bell dropdown shows: coloured bar,
-       * type icon, who ordered, what they ordered and a nudge that
-       * tapping opens the record itself.
-       */
       toast.custom(
         (id) => (
-          <button
-            type="button"
-            onClick={() => {
-              toast.dismiss(id);
-              goToLink(notification.link);
-            }}
-            className="pointer-events-auto relative flex w-[360px] max-w-[calc(100vw-2rem)] items-start gap-3 overflow-hidden rounded-2xl bg-white px-4 py-3.5 pr-10 text-left shadow-[0_12px_40px_-8px_rgba(0,0,0,0.25)] ring-1 ring-black/5 transition hover:scale-[1.01]"
+          <div
+            role="status"
+            className="pointer-events-auto relative flex w-[390px] max-w-[calc(100vw-1.5rem)] items-start gap-3 overflow-hidden rounded-2xl border border-neutral-200/80 bg-white p-3.5 pl-4 text-left shadow-[0_16px_48px_-12px_rgba(15,23,42,0.32)] ring-1 ring-black/[0.03] transition"
           >
             <span
-              className={`absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b ${styles.bar}`}
+              className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${styles.bar}`}
             />
 
             <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${styles.chip}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-black/[0.03] ${styles.chip}`}
             >
               <TypeIcon className="h-5 w-5" />
             </span>
 
-            <span className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => {
+                toast.dismiss(id);
+                goToLink(notification.link);
+              }}
+              className="min-w-0 flex-1 rounded-md pr-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              aria-label={`Open notification: ${notification.title}`}
+            >
               <span className="flex items-center gap-2">
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider ${styles.kickerText}`}
-                >
+                <span className={`text-[9px] font-bold uppercase tracking-[0.12em] ${styles.kickerText}`}>
                   {styles.kicker}
                 </span>
-
-                <span className="ml-auto text-[10px] text-neutral-400">
+                <span className="ml-auto shrink-0 text-[10px] font-medium text-neutral-400">
                   {timeAgo(notification.createdAt)}
                 </span>
               </span>
 
-              <span className="mt-0.5 block truncate text-[13px] font-bold text-neutral-900">
-                {notification.title}
+              <span className="mt-0.5 block truncate text-[13px] font-bold leading-snug text-neutral-900">
+                {customerName}
               </span>
 
+              {detail && (
+                <span className="mt-0.5 block truncate text-[11px] font-medium text-neutral-500">
+                  {detail}
+                </span>
+              )}
+
+              {notification.type === "booking" && (
+                <span className="mt-2 grid gap-1 rounded-lg bg-violet-50/70 px-2.5 py-2 text-[10px] leading-snug text-neutral-600">
+                  <span>
+                    <span className="font-semibold text-neutral-800">
+                      Your details:
+                    </span>{" "}
+                    {customerName}
+                  </span>
+                  <span>
+                    <span className="font-semibold text-neutral-800">
+                      Choose your space:
+                    </span>{" "}
+                    {meta.space || "Any"}
+                  </span>
+                  <span>
+                    <span className="font-semibold text-neutral-800">
+                      Prefer a team member?
+                    </span>{" "}
+                    {meta.teamMember || "Any"}
+                  </span>
+                </span>
+              )}
+
               {items.length > 0 && (
-                <span className="mt-1 block space-y-0.5">
+                <span className="mt-2 block space-y-0.5 rounded-lg bg-neutral-50 px-2 py-1.5">
                   {items.map((item, index) => (
                     <span
                       key={index}
                       className="flex items-center gap-1.5 text-[11px] leading-snug text-neutral-600"
                     >
-                      <span className="font-semibold text-neutral-800">
+                      <span className="font-bold text-neutral-800">
                         {Number(item.qty) || 1}×
                       </span>
                       <span className="truncate">{item.name}</span>
@@ -580,36 +629,35 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                 </span>
               )}
 
-              <span className="mt-2 flex items-center gap-2">
-                {meta.total !== undefined && (
-                  <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-bold text-white">
-                    {inr(meta.total)}
+              {(meta.total !== undefined || meta.amount !== undefined) && (
+                <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {meta.amount !== undefined && (
+                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-100">
+                      {inr(meta.amount)} received
+                    </span>
+                  )}
+                  {meta.total !== undefined && (
+                    <span className="rounded-full bg-neutral-100 px-2 py-1 text-[10px] font-bold text-neutral-700">
+                      Order {inr(meta.total)}
+                    </span>
+                  )}
+                  <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-400">
+                    View
+                    <ExternalLink className="h-3 w-3" />
                   </span>
-                )}
-
-                {meta.amount !== undefined && (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                    {inr(meta.amount)} received
-                  </span>
-                )}
-
-                <span className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-neutral-400">
-                  Tap to open
-                  <ExternalLink className="h-3 w-3" />
                 </span>
-              </span>
-            </span>
+              )}
+            </button>
 
-            <span
-              className="absolute right-2.5 top-2.5 rounded-full p-0.5 text-neutral-300 transition hover:bg-neutral-100 hover:text-neutral-600"
-              onClick={(event) => {
-                event.stopPropagation();
-                toast.dismiss(id);
-              }}
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => toast.dismiss(id)}
+              className="absolute right-2 top-2 rounded-full p-1 text-neutral-300 transition hover:bg-neutral-100 hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
             >
               <X className="h-3.5 w-3.5" />
-            </span>
-          </button>
+            </button>
+          </div>
         ),
         { duration: 7000 },
       );
@@ -1007,12 +1055,20 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                           className={`group relative flex w-full items-start gap-2.5 border-b border-neutral-50 px-3.5 py-3 text-left transition last:border-0 ${
                             notification.read
                               ? "bg-white hover:bg-neutral-50"
-                              : "bg-gradient-to-r from-orange-50 via-orange-50/70 to-white hover:from-orange-100/80 hover:to-white"
+                              : notification.type === "cancellation"
+                                ? "bg-gradient-to-r from-rose-50 via-rose-50/70 to-white hover:from-rose-100/80 hover:to-white"
+                                : "bg-gradient-to-r from-orange-50 via-orange-50/70 to-white hover:from-orange-100/80 hover:to-white"
                           }`}
                         >
                           {/* unread accent bar on the left edge */}
                           {!notification.read && (
-                            <span className="absolute inset-y-0 left-0 w-1 rounded-r bg-gradient-to-b from-orange-500 to-rose-500" />
+                            <span
+                              className={`absolute inset-y-0 left-0 w-1 rounded-r ${
+                                notification.type === "cancellation"
+                                  ? "bg-gradient-to-b from-rose-500 to-red-600"
+                                  : "bg-gradient-to-b from-orange-500 to-rose-500"
+                              }`}
+                            />
                           )}
 
                           <span
@@ -1023,13 +1079,17 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                                   ? "bg-emerald-100 text-emerald-600"
                                   : notification.type === "booking"
                                     ? "bg-violet-100 text-violet-600"
-                                    : "bg-orange-100 text-orange-600"
+                                    : notification.type === "cancellation"
+                                      ? "bg-rose-100 text-rose-600"
+                                      : "bg-orange-100 text-orange-600"
                             }`}
                           >
                             {notification.type === "payment" ? (
                               <ReceiptText className="h-4 w-4" />
                             ) : notification.type === "booking" ? (
                               <Sparkles className="h-4 w-4" />
+                            ) : notification.type === "cancellation" ? (
+                              <XCircle className="h-4 w-4" />
                             ) : (
                               <ClipboardList className="h-4 w-4" />
                             )}
@@ -1064,8 +1124,31 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                                     `${meta.customer} · `,
                                     "",
                                   )
-                                : notification.body}
+                                : notificationBody(notification)}
                             </span>
+
+                            {notification.type === "booking" && (
+                              <span className="mt-1.5 grid gap-0.5 rounded-lg bg-violet-50/70 px-2 py-1.5 text-[10px] leading-snug text-neutral-600">
+                                <span>
+                                  <span className="font-semibold text-neutral-800">
+                                    Your details:
+                                  </span>{" "}
+                                  {meta?.customer || "Customer"}
+                                </span>
+                                <span>
+                                  <span className="font-semibold text-neutral-800">
+                                    Choose your space:
+                                  </span>{" "}
+                                  {meta?.space || "Any"}
+                                </span>
+                                <span>
+                                  <span className="font-semibold text-neutral-800">
+                                    Prefer a team member?
+                                  </span>{" "}
+                                  {meta?.teamMember || "Any"}
+                                </span>
+                              </span>
+                            )}
 
                             {metaItems(meta)}
 

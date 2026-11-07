@@ -5,6 +5,10 @@ Background notifications use the browser Push API and the service worker, so
 new orders, bookings and payments can reach a subscribed device when the site
 is not open.
 
+Alerts are created for customer-linked storefront orders/bookings, customer
+cancellations, and payments recorded on an order. Orders entered by the
+business in its POS do not generate a redundant new-order alert.
+
 ## Server configuration
 
 Generate one VAPID key pair:

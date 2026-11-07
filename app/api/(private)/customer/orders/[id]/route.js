@@ -5,6 +5,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { logOrderEvent, ORDER_EVENT_TYPES } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { createNotification } from "@/lib/notifications";
 
 /*
  * The single-order twin of the list join in
@@ -148,7 +149,10 @@ export async function PATCH(request, { params }) {
       `
         SELECT
           id,
+          mode,
           status,
+          customer->>'name' AS "customerName",
+          total,
           "paymentStatus",
           "walletApplied",
           "membershipWalletPaid"
@@ -214,6 +218,25 @@ export async function PATCH(request, { params }) {
       eventType: ORDER_EVENT_TYPES.status_changed,
       summary: "Cancelled by the customer from their account",
       detail: { before: order.status || null, after: "cancelled", by: "customer" },
+    });
+
+    const customerName = order.customerName || "Customer";
+    const orderRef = id.slice(0, 8).toUpperCase();
+    const recordType =
+      String(order.mode || "").toLowerCase() === "booking"
+        ? "booking"
+        : "order";
+
+    await createNotification(customer.tenantId, {
+      type: "cancellation",
+      title: `${customerName} cancelled ${recordType} #${orderRef}`,
+      body: `A customer cancelled their pending ${recordType}.`,
+      link: `/business/orders?view=pos&orderId=${id}`,
+      meta: {
+        customer: customerName,
+        total: Number(order.total || 0),
+        status: "cancelled",
+      },
     });
 
     return json({ success: true });

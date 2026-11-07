@@ -897,28 +897,67 @@ export async function POST(request) {
     },
   });
 
-  /*
-   * Grab a coffee, the bell is at it again: a storefront booking landed.
-   */
-  await createNotification(tenant.id, {
-    type: "booking",
-    title: `${normalizedCustomer?.name || "Walk-in"} · New online booking · ₹${Number(
-      payable,
-    ).toFixed(0)}`,
-    body: scheduledAt ? formatDateTime(scheduledAt) : bookingType,
-    link: `/business/orders?view=pos&orderId=${bookingId}`,
-    meta: {
-      customer: normalizedCustomer?.name || "Walk-in",
-      mode: "booking",
-      total: payable,
-      when: scheduledAt ? formatDateTime(scheduledAt) : bookingType,
-      items: (bookingItems || []).slice(0, 8).map((item) => ({
-        qty: Number(item.qty) || 1,
-        name: String(item.name || "Service"),
-      })),
-      itemsCount: (bookingItems || []).length,
-    },
-  });
+  const [resourceNameRows, staffNameRows] = await Promise.all([
+    validatedResourceId
+      ? db.query(
+          `
+            SELECT name
+              FROM resources
+             WHERE id = $1 AND "tenantId" = $2
+             LIMIT 1
+          `,
+          [validatedResourceId, tenant.id],
+        )
+      : Promise.resolve({ rows: [] }),
+    validatedStaffId
+      ? db.query(
+          `
+            SELECT name
+              FROM users
+             WHERE id = $1 AND "tenantId" = $2 AND "isActive" = true
+             LIMIT 1
+          `,
+          [validatedStaffId, tenant.id],
+        )
+      : Promise.resolve({ rows: [] }),
+  ]);
+  const selectedResourceName = resourceNameRows.rows[0]?.name || null;
+  const selectedStaffName = staffNameRows.rows[0]?.name || null;
+  const customerName = normalizedCustomer?.name || "Walk-in";
+  const bookingDetails = [
+    `Space: ${selectedResourceName || "Any"}`,
+    `Team member: ${selectedStaffName || "Any"}`,
+  ].join(" · ");
+
+  // Only storefront bookings linked to a customer produce an owner alert.
+  if (bookingCustomerId) {
+    await createNotification(tenant.id, {
+      type: "booking",
+      title: `${customerName} · New online booking · ₹${Number(
+        payable,
+      ).toFixed(0)}`,
+      body: [
+        scheduledAt ? formatDateTime(scheduledAt) : bookingType,
+        bookingDetails,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      link: `/business/orders?view=pos&orderId=${bookingId}`,
+      meta: {
+        customer: customerName,
+        space: selectedResourceName || "Any",
+        teamMember: selectedStaffName || "Any",
+        mode: "booking",
+        total: payable,
+        when: scheduledAt ? formatDateTime(scheduledAt) : bookingType,
+        items: (bookingItems || []).slice(0, 8).map((item) => ({
+          qty: Number(item.qty) || 1,
+          name: String(item.name || "Service"),
+        })),
+        itemsCount: (bookingItems || []).length,
+      },
+    });
+  }
 
   /* -------------------------------------------------------
     WHATSAPP MESSAGE
@@ -1004,15 +1043,8 @@ export async function POST(request) {
   ------------------------------------------------------- */
 
   if (validatedResourceId) {
-    const { rows: resourceNameRows } = await db.query(
-      `
-        SELECT name FROM resources WHERE id = $1 LIMIT 1
-      `,
-      [validatedResourceId],
-    );
-
-    if (resourceNameRows[0]?.name) {
-      lines.push(`🚪 *Room:* ${resourceNameRows[0].name}`);
+    if (selectedResourceName) {
+      lines.push(`🚪 *Room:* ${selectedResourceName}`);
     }
   }
 
@@ -1099,15 +1131,8 @@ export async function POST(request) {
   ------------------------------------------------------- */
 
   if (validatedStaffId) {
-    const { rows: staffNameRows } = await db.query(
-      `
-        SELECT name FROM users WHERE id = $1 LIMIT 1
-      `,
-      [validatedStaffId],
-    );
-
-    if (staffNameRows[0]?.name) {
-      lines.push(`👤 *Requested Staff:* ${staffNameRows[0].name}`);
+    if (selectedStaffName) {
+      lines.push(`👤 *Requested Staff:* ${selectedStaffName}`);
     }
   }
 
