@@ -34,6 +34,11 @@ allow the browser's permission prompt. Each browser/device needs its own
 subscription. If permission was blocked, change it in the browser or device
 notification settings.
 
+To verify a business device, open the notification bell and choose **Send test
+notification**. A test-only push is sent to that signed-in business device after
+about 12 seconds. It does not create an order, a customer alert, or a regular
+business notification-feed entry.
+
 ## Customer storefront alerts
 
 After signing in to a storefront, choose **Allow notifications** when prompted.

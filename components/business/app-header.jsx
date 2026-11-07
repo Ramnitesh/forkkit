@@ -205,6 +205,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const [pushState, setPushState] = useState("checking");
   const [pushPromptOpen, setPushPromptOpen] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [pushTestMessage, setPushTestMessage] = useState("");
 
   const bellRef = useRef(null);
   const profileRef = useRef(null);
@@ -357,6 +358,35 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const dismissPushPrompt = () => {
     localStorage.setItem("indocia-push-prompt-dismissed", "true");
     setPushPromptOpen(false);
+  };
+
+  const sendPushTest = async () => {
+    if (pushBusy) return;
+
+    setPushBusy(true);
+    setPushTestMessage("");
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const response = await fetch("/api/business/notifications/push/test", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not send test notification");
+      }
+
+      setPushTestMessage(
+        `Test notification sent to ${data.delivered} device${data.delivered === 1 ? "" : "s"}.`,
+      );
+    } catch (error) {
+      toast.error(error.message || "Could not send test notification");
+      setPushTestMessage("");
+    } finally {
+      setPushBusy(false);
+    }
   };
 
   /*
@@ -1105,6 +1135,28 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                         Enable
                       </button>
                     )}
+                  </div>
+                )}
+
+                {pushState === "enabled" && (
+                  <div className="border-b border-neutral-100 px-4 py-2.5">
+                    <button
+                      type="button"
+                      onClick={sendPushTest}
+                      disabled={pushBusy}
+                      className="text-xs font-semibold text-violet-700 hover:text-violet-900 disabled:opacity-60"
+                    >
+                      {pushBusy
+                        ? "Sending test…"
+                        : "Send test notification"}
+                    </button>
+                    <p
+                      role="status"
+                      className="mt-1 text-[11px] text-neutral-500"
+                    >
+                      {pushTestMessage ||
+                        "A test-only alert will arrive in about 12 seconds. No order or regular notification is created."}
+                    </p>
                   </div>
                 )}
 

@@ -27,7 +27,13 @@ self.addEventListener("push", (event) => {
         (client) => client.visibilityState === "visible",
       );
 
-      if (pageIsVisible && !payload.customerNotification) return;
+      if (
+        pageIsVisible &&
+        !payload.customerNotification &&
+        !payload.testNotification
+      ) {
+        return;
+      }
 
       const link =
         typeof payload.link === "string" && payload.link.startsWith("/")
@@ -48,7 +54,7 @@ self.addEventListener("push", (event) => {
           icon: "/indocia_logo.webp",
           badge: "/favicon.webp",
           tag: String(payload.tag || "indocia-notification"),
-          silent: pageIsVisible,
+          silent: pageIsVisible && !payload.testNotification,
           renotify: true,
           data: { link },
         },
