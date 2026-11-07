@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
@@ -16,8 +16,6 @@ import {
   Plus,
   Facebook,
   Minus,
-  ChevronDown,
-  Check,
   MessageCircleMore,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
@@ -136,26 +134,6 @@ export default function ClassicTemplate({
       }
     : null;
 
-  /*
-   * Which of the three segments (All, first, second) is active. The
-   * moving highlight is positioned from this index rather than a
-   * hand-tuned `left` class per option, so it stays centred as soon as
-   * the chip width or the option labels change.
-   */
-  const filterIndex =
-    !filterConfig || dietFilter === "all"
-      ? 0
-      : dietFilter === filterConfig.first.value
-        ? 1
-        : dietFilter === filterConfig.second.value
-          ? 2
-          : 0;
-
-  const filterTextColor = (active) =>
-    active ? getReadableTextColor(t.primaryColor) : "#737373";
-
-  const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
-
   const catRefs = useRef({});
 
   const filtered = {};
@@ -220,22 +198,8 @@ export default function ClassicTemplate({
     0,
   );
 
-  const activeCategory =
-    activeCat === "all"
-      ? {
-          id: "all",
-          name: "All categories",
-          icon: isSalon ? "✂️" : "🍽️",
-        }
-      : data.categories.find((c) => c.id === activeCat) || {
-          id: "all",
-          name: "All categories",
-          icon: isSalon ? "✂️" : "🍽️",
-        };
-
   const scrollToCat = (cid) => {
     setActiveCat(cid);
-    setMobileCategoryOpen(false);
 
     if (cid === "all") {
       window.scrollTo({
@@ -307,398 +271,149 @@ export default function ClassicTemplate({
                 </span>
               </span>
             )}
+          </div>
+        </div>
+      </div>
 
-            {filterConfig && (
-              <div className="ml-auto shrink-0">
-                <div
-                  className="
-                  relative flex h-8 w-[200px]
-                  items-center
-                  overflow-hidden
-                  rounded-full
-                  border border-neutral-200
-                  bg-neutral-100
-                  p-1
-                  shadow-inner
-                "
-                >
-                  <div
-                    className="
-                    absolute bottom-1 top-1
-                    rounded-full
-                    bg-white
-                    shadow-[0_2px_8px_rgba(0,0,0,0.15)]
-                    transition-all duration-300
-                  "
-                    style={{
-                      left: `calc(4px + (100% - 8px) / 3 * ${filterIndex})`,
-                      width: "calc((100% - 8px) / 3)",
-                    }}
-                  />
+      {/* Unified catalogue controls: search, dietary/service filter and categories */}
+      <div className="container relative z-20 mx-auto -mt-6 px-4">
+        <Card className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:p-4">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
+            <Search className="h-5 w-5 shrink-0 text-neutral-400" />
+            <Input
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setActiveCat("all");
+              }}
+              placeholder="Search products..."
+              className="h-11 border-0 bg-transparent text-slate-900 caret-slate-900 shadow-none placeholder:text-neutral-400 focus-visible:ring-0"
+            />
+          </div>
 
+          {filterConfig && (
+            <>
+              <div className="my-3 border-t border-slate-100" />
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {typeMode === "diet" ? "Dietary preference" : "Service for"}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setDietFilter("all")}
-                    className="
-                    relative z-10
-                    flex h-full flex-1
-                    items-center justify-center
-                    text-[11px] font-semibold
-                    active:scale-90
-                  "
-                    style={{
-                      color: filterTextColor(dietFilter === "all"),
-                    }}
                     aria-pressed={dietFilter === "all"}
+                    className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                      dietFilter === "all"
+                        ? "border-transparent shadow-sm"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                    style={
+                      dietFilter === "all"
+                        ? {
+                            backgroundColor: t.primaryColor,
+                            color: getReadableColor(t.primaryColor),
+                          }
+                        : undefined
+                    }
                   >
                     All
                   </button>
-
-                  {typeMode === "gender" ? (
-                    <>
+                  {[filterConfig.first, filterConfig.second].map((option) => {
+                    const selected = dietFilter === option.value;
+                    return (
                       <button
+                        key={option.value}
                         type="button"
-                        onClick={() => setDietFilter(filterConfig.first.value)}
-                        className="
-                        relative z-10
-                        flex h-full flex-1
-                        items-center justify-center
-                        text-[10px] font-semibold
-                        active:scale-90
-                      "
-                        style={{
-                          color: filterTextColor(
-                            dietFilter === filterConfig.first.value,
-                          ),
-                        }}
-                        aria-pressed={
-                          dietFilter === filterConfig.first.value
+                        onClick={() => setDietFilter(option.value)}
+                        aria-pressed={selected}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                          selected
+                            ? "border-transparent shadow-sm"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: t.primaryColor,
+                                color: getReadableColor(t.primaryColor),
+                              }
+                            : undefined
                         }
                       >
-                        {filterConfig.first.label}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDietFilter(filterConfig.second.value)}
-                        className="
-                        relative z-10
-                        flex h-full flex-1
-                        items-center justify-center
-                        text-[10px] font-semibold
-                        active:scale-90
-                      "
-                        style={{
-                          color: filterTextColor(
-                            dietFilter === filterConfig.second.value,
-                          ),
-                        }}
-                        aria-pressed={
-                          dietFilter === filterConfig.second.value
-                        }
-                      >
-                        {filterConfig.second.label}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setDietFilter(filterConfig.first.value)}
-                        className="
-                        relative z-10
-                        flex h-full flex-1
-                        items-center justify-center
-                        active:scale-90
-                      "
-                        style={{
-                          color: filterTextColor(
-                            dietFilter === filterConfig.first.value,
-                          ),
-                        }}
-                        aria-label={filterConfig.first.label}
-                        aria-pressed={
-                          dietFilter === filterConfig.first.value
-                        }
-                      >
-                        <span className="flex min-w-0 items-center justify-center gap-1">
+                        {typeMode === "diet" && (
                           <DietSymbol
-                            diet={filterConfig.first.value}
-                            title={filterConfig.first.label}
+                            diet={option.value}
+                            title={option.label}
                           />
-                          <span className="truncate text-[10px] font-semibold">
-                            {filterConfig.first.label}
-                          </span>
-                        </span>
+                        )}
+                        {option.label}
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDietFilter(filterConfig.second.value)}
-                        className="
-                        relative z-10
-                        flex h-full flex-1
-                        items-center justify-center
-                        active:scale-90
-                      "
-                        style={{
-                          color: filterTextColor(
-                            dietFilter === filterConfig.second.value,
-                          ),
-                        }}
-                        aria-label={filterConfig.second.label}
-                        aria-pressed={
-                          dietFilter === filterConfig.second.value
-                        }
-                      >
-                        <span className="flex min-w-0 items-center justify-center gap-1">
-                          <DietSymbol
-                            diet={filterConfig.second.value}
-                            title={filterConfig.second.label}
-                          />
-                          <span className="truncate text-[10px] font-semibold">
-                            {filterConfig.second.label}
-                          </span>
-                        </span>
-                      </button>
-                    </>
-                  )}
+                    );
+                  })}
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      </div>
+            </>
+          )}
 
-      <div className="container relative z-10 mx-auto -mt-6 px-4">
-        <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-xl">
-          <Search className="ml-2 h-5 w-5 text-neutral-400" />
-
-          <Input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              /* A search should look across the whole catalogue, not only
-                 whichever category the shopper viewed previously. */
-              setActiveCat("all");
-            }}
-            placeholder="Search products..."
-            className="border-0 bg-transparent text-slate-900 caret-slate-900 shadow-none placeholder:text-neutral-400 focus-visible:ring-0"
-          />
-        </div>
-      </div>
-
-      <div className="sticky top-14 z-20 mt-6 border-b bg-white/90 backdrop-blur">
-        <div className="container mx-auto px-4 py-2">
-          <div className="relative md:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileCategoryOpen((prev) => !prev)}
-              className="
-                flex w-full
-                items-center justify-between
-                rounded-xl
-                border
-                px-4 py-3
-                text-sm
-                font-semibold
-                shadow-sm
-              "
-              style={{
-                backgroundColor: t.primaryColor,
-                borderColor: t.primaryColor,
-                color: getReadableColor(t.primaryColor),
-              }}
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="text-lg">{activeCategory.icon}</span>
-
-                <span
-                  className="truncate"
-                  style={{
-                    color: getReadableColor(t.primaryColor),
-                  }}
-                >
-                  {activeCategory.name}
-                </span>
-              </div>
-
-              <ChevronDown
-                className={`h-5 w-5 shrink-0 transition-transform ${
-                  mobileCategoryOpen ? "rotate-180" : ""
-                }`}
-                style={{
-                  color: getReadableColor(t.primaryColor),
-                }}
-              />
-            </button>
-
-            <AnimatePresence>
-              {mobileCategoryOpen && (
-                <motion.div
-                  initial={{
-                    opacity: 0,
-                    y: -5,
-                    scale: 0.98,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                  }}
-                  exit={{
-                    opacity: 0,
-                    y: -5,
-                    scale: 0.98,
-                  }}
-                  className="
-                    absolute
-                    left-0 right-0 top-full
-                    z-50 mt-2
-                    max-h-[60vh]
-                    overflow-y-auto
-                    rounded-2xl
-                    border
-                    p-2
-                    shadow-2xl
-                  "
-                  style={{ backgroundColor: t.primaryColor }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => scrollToCat("all")}
-                    className={`
-                      flex w-full
-                      items-center justify-between
-                      rounded-xl
-                      px-3 py-3
-                      text-left text-sm
-                      ${
-                        activeCat === "all"
-                          ? "font-semibold"
-                          : "hover:bg-slate-500/20"
-                      }
-                    `}
-                    style={
-                      activeCat === "all"
-                        ? {
-                            backgroundColor: `${t.primaryColor}12`,
-                            color: getReadableColor(t.primaryColor),
-                          }
-                        : {
-                            color: getReadableColor(t.primaryColor),
-                          }
-                    }
-                  >
-                    <span className="flex items-center gap-3">
-                      <span className="text-lg">{isSalon ? "✂️" : "🍽️"}</span>
-                      <span>All categories</span>
-                    </span>
-
-                    {activeCat === "all" && (
-                      <Check
-                        className="h-4 w-4"
-                        style={{
-                          color: getReadableColor(t.primaryColor),
-                        }}
-                      />
-                    )}
-                  </button>
-
-                  {data.categories.map((c) => (
-                    <button
-                      type="button"
-                      key={c.id}
-                      onClick={() => scrollToCat(c.id)}
-                      className={`
-                        flex w-full
-                        items-center justify-between
-                        rounded-xl
-                        px-3 py-3
-                        text-left text-sm
-                        ${
-                          activeCat === c.id
-                            ? "font-semibold"
-                            : "hover:bg-slate-500/20"
-                        }
-                      `}
-                      style={
-                        activeCat === c.id
-                          ? {
-                              backgroundColor: `${t.primaryColor}12`,
-                              color: getReadableColor(t.primaryColor),
-                            }
-                          : {
-                              color: getReadableColor(t.primaryColor),
-                            }
-                      }
-                    >
-                      <span className="flex items-center gap-3">
-                        <span className="text-lg">{c.icon}</span>
-                        <span>{c.name}</span>
-                      </span>
-
-                      {activeCat === c.id && (
-                        <Check
-                          className="h-4 w-4"
-                          style={{
-                            color: getReadableColor(t.primaryColor),
-                          }}
-                        />
-                      )}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <div className="hidden items-center gap-2 overflow-x-auto py-1 no-scrollbar md:flex">
-            <button
-              type="button"
-              onClick={() => scrollToCat("all")}
-              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
-                activeCat === "all"
-                  ? "text-white shadow"
-                  : "bg-neutral-300 text-neutral-700 hover:bg-neutral-200"
-              }`}
-              style={
-                activeCat === "all"
-                  ? {
-                      background: t.primaryColor,
-                      color: getReadableColor(t.primaryColor),
-                    }
-                  : {}
-              }
-            >
-              🍽️ All
-            </button>
-
-            {data.categories.map((c) => (
+          <div className="my-3 border-t border-slate-100" />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Categories
+              </span>
+              <span className="text-xs text-slate-400">
+                {data.categories.length + 1} categories
+              </span>
+            </div>
+            <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">
               <button
                 type="button"
-                key={c.id}
-                onClick={() => scrollToCat(c.id)}
-                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
-                  activeCat === c.id
-                    ? "shadow"
-                    : "bg-neutral-300 text-neutral-700 hover:bg-neutral-200"
+                onClick={() => scrollToCat("all")}
+                aria-pressed={activeCat === "all"}
+                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${
+                  activeCat === "all"
+                    ? "shadow-sm"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                 }`}
                 style={
-                  activeCat === c.id
+                  activeCat === "all"
                     ? {
-                        background: t.primaryColor,
+                        backgroundColor: t.primaryColor,
                         color: getReadableColor(t.primaryColor),
                       }
-                    : {}
+                    : undefined
                 }
               >
-                <span className="mr-1">{c.icon}</span>
-                {c.name}
+                {isSalon ? "✂️" : "🍽️"} All categories
               </button>
-            ))}
+              {data.categories.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => scrollToCat(c.id)}
+                  aria-pressed={activeCat === c.id}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${
+                    activeCat === c.id
+                      ? "shadow-sm"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`}
+                  style={
+                    activeCat === c.id
+                      ? {
+                          backgroundColor: t.primaryColor,
+                          color: getReadableColor(t.primaryColor),
+                        }
+                      : undefined
+                  }
+                >
+                  <span className="mr-1">{c.icon}</span>
+                  {c.name}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        </Card>
       </div>
 
       <div className="container mx-auto px-4 py-8 pb-32">
