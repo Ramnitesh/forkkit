@@ -25,7 +25,10 @@ import {
   requiresScheduling,
 } from "@/lib/business-capabilities";
 import { isCodEnabled } from "@/lib/payment-settings";
-import { createNotification } from "@/lib/notifications";
+import {
+  createCustomerNotification,
+  createNotification,
+} from "@/lib/notifications";
 
 /** POST /api/checkout - customer order that notifies the business via WhatsApp. */
 export async function POST(request) {
@@ -715,6 +718,28 @@ export async function POST(request) {
         itemsCount: (items || []).length,
       },
     });
+  }
+
+  const storefrontCustomerId = jwtCustomerId || orderCustomerId;
+
+  if (storefrontCustomerId) {
+    await createCustomerNotification(tenant.id, storefrontCustomerId, {
+      orderId,
+      type: "order",
+      title: mode === "appointment" ? "Appointment requested" : "Order placed",
+      body: `${items.length} item${items.length === 1 ? "" : "s"} · ₹${Number(total).toFixed(0)}`,
+      link: `/account/order/${orderId}`,
+    });
+
+    if (walletApplied > 0) {
+      await createCustomerNotification(tenant.id, storefrontCustomerId, {
+        orderId,
+        type: "payment",
+        title: "Wallet payment applied",
+        body: `₹${walletApplied.toFixed(0)} applied to your order.`,
+        link: `/account/order/${orderId}`,
+      });
+    }
   }
 
   const lines = [];

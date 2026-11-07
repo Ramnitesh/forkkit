@@ -164,6 +164,36 @@ function initialsOf(name) {
 const inr = (value) =>
   `₹${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
 
+function BookingNotificationDetails({ meta, customerName }) {
+  const details = [
+    ["Booking", meta?.bookingType],
+    ["Date & time", meta?.when],
+    ["Choose your space", meta?.space || "Any"],
+    ["Prefer a team member?", meta?.teamMember || "Any"],
+    ["Check-out", meta?.checkOut],
+    ["Nights", meta?.nights],
+    ["Guests", meta?.guests],
+    ["Table", meta?.tableNumber],
+    ["Occasion", meta?.occasion],
+    ["Note", meta?.notes],
+  ].filter(([, value]) => value !== null && value !== undefined && value !== "");
+
+  return (
+    <span className="mt-2 grid gap-1 rounded-lg bg-violet-50/70 px-2.5 py-2 text-[10px] leading-snug text-neutral-600">
+      <span>
+        <span className="font-semibold text-neutral-800">Your details:</span>{" "}
+        {customerName || "Customer"}
+      </span>
+      {details.map(([label, value]) => (
+        <span key={label}>
+          <span className="font-semibold text-neutral-800">{label}:</span>{" "}
+          {String(value)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -533,8 +563,12 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           ? notification.title.replace(`${customerName} `, "")
           : notification.type === "payment"
             ? notification.title.replace(`${customerName} · `, "")
+            : notification.type === "booking"
+              ? `${meta.bookingType || "Booking"}${meta.bookingRef ? ` · #${meta.bookingRef}` : ""}`
             : notificationBody(notification);
-      const items = Array.isArray(meta.items) ? meta.items.slice(0, 2) : [];
+      const items = Array.isArray(meta.items)
+        ? meta.items.slice(0, notification.type === "booking" ? 4 : 2)
+        : [];
       const extraItems = Math.max(
         0,
         Number(meta.itemsCount ?? meta.items?.length ?? 0) - items.length,
@@ -585,39 +619,55 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               )}
 
               {notification.type === "booking" && (
-                <span className="mt-2 grid gap-1 rounded-lg bg-violet-50/70 px-2.5 py-2 text-[10px] leading-snug text-neutral-600">
-                  <span>
-                    <span className="font-semibold text-neutral-800">
-                      Your details:
-                    </span>{" "}
-                    {customerName}
-                  </span>
-                  <span>
-                    <span className="font-semibold text-neutral-800">
-                      Choose your space:
-                    </span>{" "}
-                    {meta.space || "Any"}
-                  </span>
-                  <span>
-                    <span className="font-semibold text-neutral-800">
-                      Prefer a team member?
-                    </span>{" "}
-                    {meta.teamMember || "Any"}
-                  </span>
-                </span>
+                <BookingNotificationDetails
+                  meta={meta}
+                  customerName={customerName}
+                />
               )}
 
               {items.length > 0 && (
-                <span className="mt-2 block space-y-0.5 rounded-lg bg-neutral-50 px-2 py-1.5">
+                <span className="mt-2 grid gap-1 rounded-lg bg-neutral-50 px-2 py-1.5">
                   {items.map((item, index) => (
                     <span
                       key={index}
-                      className="flex items-center gap-1.5 text-[11px] leading-snug text-neutral-600"
+                      className="grid gap-0.5 text-[11px] leading-snug text-neutral-600"
                     >
-                      <span className="font-bold text-neutral-800">
-                        {Number(item.qty) || 1}×
+                      <span>
+                        <span className="font-bold text-neutral-800">
+                          {Number(item.qty) || 1}×
+                        </span>{" "}
+                        <span className="font-medium text-neutral-800">
+                          {item.name}
+                        </span>
                       </span>
-                      <span className="truncate">{item.name}</span>
+                      {item.variantLabel && (
+                        <span className="pl-4">{item.variantLabel}</span>
+                      )}
+                      {item.duration && (
+                        <span className="pl-4">
+                          Duration: {item.duration}
+                          {Number.isFinite(Number(item.duration))
+                            ? " min"
+                            : ""}
+                        </span>
+                      )}
+                      {item.addons?.length > 0 && (
+                        <span className="pl-4">
+                          Add-ons:{" "}
+                          {item.addons
+                            .map((addon) =>
+                              addon.price
+                                ? `${addon.name} (+${inr(addon.price)})`
+                                : addon.name,
+                            )
+                            .join(", ")}
+                        </span>
+                      )}
+                      {notification.type === "booking" && item.price > 0 && (
+                        <span className="pl-4 font-semibold">
+                          Service price: {inr(item.price)}
+                        </span>
+                      )}
                     </span>
                   ))}
 
@@ -884,27 +934,58 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     await load();
   };
 
-  const metaItems = (meta) => {
+  const metaItems = (meta, notificationType) => {
     const list = Array.isArray(meta?.items) ? meta.items : [];
 
     if (!list.length) return null;
 
-    const shown = list.slice(0, 3);
+    const shown = list.slice(0, notificationType === "booking" ? 8 : 3);
 
-    const extra = Math.max(0, Number(meta?.itemsCount ?? list.length) - 3);
+    const extra = Math.max(
+      0,
+      Number(meta?.itemsCount ?? list.length) - shown.length,
+    );
 
     return (
       <div className="mt-1.5 space-y-0.5 rounded-lg bg-white/70 px-2 py-1.5 ring-1 ring-neutral-100">
         {shown.map((item, index) => (
-          <p
+          <div
             key={index}
-            className="truncate text-[11px] text-neutral-600"
+            className="grid gap-0.5 text-[11px] leading-snug text-neutral-600"
           >
-            <span className="mr-1 font-semibold text-neutral-800">
-              {Number(item.qty) || 1}×
-            </span>
-            {item.name}
-          </p>
+            <p>
+              <span className="mr-1 font-semibold text-neutral-800">
+                {Number(item.qty) || 1}×
+              </span>
+              <span className="font-medium text-neutral-800">{item.name}</span>
+            </p>
+            {item.variantLabel && (
+              <p className="pl-4">{item.variantLabel}</p>
+            )}
+            {item.duration && (
+              <p className="pl-4">
+                Duration: {item.duration}
+                {Number.isFinite(Number(item.duration)) ? " min" : ""}
+              </p>
+            )}
+            {item.addons?.length > 0 && (
+              <p className="pl-4">
+                Add-ons:{" "}
+                {item.addons
+                  .map((addon) =>
+                    addon.price
+                      ? `${addon.name} (+${inr(addon.price)})`
+                      : addon.name,
+                  )
+                  .join(", ")}
+              </p>
+            )}
+            {notificationType === "booking" && item.price > 0 && (
+              <p className="pl-4 font-semibold">
+                Service price: {inr(item.price)}
+              </p>
+            )}
+          </div>
         ))}
 
         {extra > 0 && (
@@ -1128,29 +1209,13 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                             </span>
 
                             {notification.type === "booking" && (
-                              <span className="mt-1.5 grid gap-0.5 rounded-lg bg-violet-50/70 px-2 py-1.5 text-[10px] leading-snug text-neutral-600">
-                                <span>
-                                  <span className="font-semibold text-neutral-800">
-                                    Your details:
-                                  </span>{" "}
-                                  {meta?.customer || "Customer"}
-                                </span>
-                                <span>
-                                  <span className="font-semibold text-neutral-800">
-                                    Choose your space:
-                                  </span>{" "}
-                                  {meta?.space || "Any"}
-                                </span>
-                                <span>
-                                  <span className="font-semibold text-neutral-800">
-                                    Prefer a team member?
-                                  </span>{" "}
-                                  {meta?.teamMember || "Any"}
-                                </span>
-                              </span>
+                              <BookingNotificationDetails
+                                meta={meta}
+                                customerName={meta?.customer}
+                              />
                             )}
 
-                            {metaItems(meta)}
+                            {metaItems(meta, notification.type)}
 
                             {meta && (
                               <span className="mt-1.5 flex items-center gap-2">

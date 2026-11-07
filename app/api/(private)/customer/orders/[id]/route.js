@@ -5,7 +5,10 @@ import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { logOrderEvent, ORDER_EVENT_TYPES } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
-import { createNotification } from "@/lib/notifications";
+import {
+  createCustomerNotification,
+  createNotification,
+} from "@/lib/notifications";
 
 /*
  * The single-order twin of the list join in
@@ -237,6 +240,14 @@ export async function PATCH(request, { params }) {
         total: Number(order.total || 0),
         status: "cancelled",
       },
+    });
+
+    await createCustomerNotification(customer.tenantId, customer.customerId, {
+      orderId: id,
+      type: "cancellation",
+      title: `${recordType === "booking" ? "Booking" : "Order"} cancelled`,
+      body: `Your ${recordType} #${orderRef} has been cancelled.`,
+      link: `/account/order/${id}`,
     });
 
     return json({ success: true });

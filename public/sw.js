@@ -27,20 +27,29 @@ self.addEventListener("push", (event) => {
         (client) => client.visibilityState === "visible",
       );
 
-      if (pageIsVisible) return;
+      if (pageIsVisible && !payload.customerNotification) return;
 
       const link =
         typeof payload.link === "string" && payload.link.startsWith("/")
           ? payload.link
-          : "/business";
+          : payload.customerNotification
+            ? "/"
+            : "/business";
 
       await self.registration.showNotification(
-        String(payload.title || "New business notification").slice(0, 160),
+        String(
+          payload.title ||
+            (payload.customerNotification
+              ? "Order update"
+              : "New business notification"),
+        ).slice(0, 160),
         {
           body: String(payload.body || "").slice(0, 300),
           icon: "/indocia_logo.webp",
           badge: "/favicon.webp",
           tag: String(payload.tag || "indocia-notification"),
+          silent: pageIsVisible,
+          renotify: true,
           data: { link },
         },
       );

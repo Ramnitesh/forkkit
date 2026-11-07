@@ -22,7 +22,10 @@ import {
 } from "@/lib/wallet";
 import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
 import { logOrderEvent } from "@/lib/order-events";
-import { createNotification } from "@/lib/notifications";
+import {
+  createCustomerNotification,
+  createNotification,
+} from "@/lib/notifications";
 
 /** POST /api/booking - reservations / appointments with WhatsApp notification. */
 export async function POST(request) {
@@ -924,21 +927,80 @@ export async function POST(request) {
   const selectedResourceName = resourceNameRows.rows[0]?.name || null;
   const selectedStaffName = staffNameRows.rows[0]?.name || null;
   const customerName = normalizedCustomer?.name || "Walk-in";
-  const bookingDetails = [
-    `Space: ${selectedResourceName || "Any"}`,
-    `Team member: ${selectedStaffName || "Any"}`,
-  ].join(" · ");
-
+  const bookingTypeLabels = {
+    table: "Table reservation",
+    spot: "Spot reservation",
+    appointment: "Appointment",
+    delivery: "Scheduled delivery",
+    room: "Room booking",
+    reservation: "Reservation",
+  };
+  const bookingTypeLabel =
+    bookingTypeLabels[bookingType] || "Booking";
+  const bookingRef = bookingId.slice(0, 8).toUpperCase();
+  const notificationItems = (bookingItems || []).map((item) => ({
+    qty: Number(item.qty) || 1,
+    name: String(item.name || "Service"),
+    variantLabel: item.variantLabel || null,
+    duration: item.duration || null,
+    addons: Array.isArray(item.addons)
+      ? item.addons.map((addon) => ({
+          name: String(addon.name || ""),
+          price: Number(addon.price) || 0,
+        }))
+      : [],
+    price: Number(item.unitPrice ?? item.price) || 0,
+  }));
+  const bookingSummary = [
+    `#${bookingRef}`,
+    bookingTypeLabel,
+    notificationItems.map((item) => item.name).filter(Boolean).join(", "),
+    scheduledAt ? formatDateTime(scheduledAt) : null,
+    isStay && checkOutDate ? `Check-out ${checkOutDate}` : null,
+    isStay && stayNights ? `${stayNights} night${stayNights === 1 ? "" : "s"}` : null,
+    selectedResourceName ? `Space ${selectedResourceName}` : null,
+    selectedStaffName ? `Team member ${selectedStaffName}` : null,
+    normalizedCustomer.guests ? `${normalizedCustomer.guests} guests` : null,
+    normalizedCustomer.tableNumber
+      ? `Table ${normalizedCustomer.tableNumber}`
+      : null,
+    `₹${Number(payable).toFixed(0)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   // Only storefront bookings linked to a customer produce an owner alert.
   if (bookingCustomerId) {
     await createNotification(tenant.id, {
       type: "booking",
-      title: `${customerName} · New online booking · ₹${Number(
-        payable,
-      ).toFixed(0)}`,
+      title: `${customerName} · ${notificationItems[0]?.name || bookingTypeLabel} · New booking #${bookingRef}`,
       body: [
-        scheduledAt ? formatDateTime(scheduledAt) : bookingType,
-        bookingDetails,
+        bookingTypeLabel,
+        notificationItems
+          .map((item) => {
+            const choices = [
+              item.name,
+              item.variantLabel,
+              item.addons.map((addon) => addon.name).filter(Boolean).join(", "),
+            ].filter(Boolean);
+            return choices.join(" · ");
+          })
+          .filter(Boolean)
+          .join("; "),
+        scheduledAt ? formatDateTime(scheduledAt) : null,
+        isStay && checkOutDate ? `Check-out ${checkOutDate}` : null,
+        isStay && stayNights
+          ? `${stayNights} night${stayNights === 1 ? "" : "s"}`
+          : null,
+        `Space: ${selectedResourceName || "Any"}`,
+        `Team member: ${selectedStaffName || "Any"}`,
+        normalizedCustomer.guests
+          ? `Guests: ${normalizedCustomer.guests}`
+          : null,
+        normalizedCustomer.tableNumber
+          ? `Table: ${normalizedCustomer.tableNumber}`
+          : null,
+        notes ? `Note: ${String(notes).trim()}` : null,
+        `Total ₹${Number(payable).toFixed(0)}`,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -948,15 +1010,40 @@ export async function POST(request) {
         space: selectedResourceName || "Any",
         teamMember: selectedStaffName || "Any",
         mode: "booking",
+        bookingType: bookingTypeLabel,
+        bookingRef,
+        checkOut: isStay ? checkOutDate : null,
+        nights: isStay ? stayNights : null,
+        guests: normalizedCustomer.guests,
+        tableNumber: normalizedCustomer.tableNumber || null,
+        occasion: occasion || null,
+        notes: notes ? String(notes).trim() : null,
         total: payable,
         when: scheduledAt ? formatDateTime(scheduledAt) : bookingType,
-        items: (bookingItems || []).slice(0, 8).map((item) => ({
-          qty: Number(item.qty) || 1,
-          name: String(item.name || "Service"),
-        })),
-        itemsCount: (bookingItems || []).length,
+        items: notificationItems.slice(0, 8),
+        itemsCount: notificationItems.length,
       },
     });
+  }
+
+  if (bookingCustomerId) {
+    await createCustomerNotification(tenant.id, bookingCustomerId, {
+      orderId: bookingId,
+      type: "booking",
+      title: "Booking requested",
+      body: bookingSummary,
+      link: `/account/order/${bookingId}`,
+    });
+
+    if (walletApplied > 0) {
+      await createCustomerNotification(tenant.id, bookingCustomerId, {
+        orderId: bookingId,
+        type: "payment",
+        title: "Wallet payment applied",
+        body: `₹${walletApplied.toFixed(0)} applied to your booking.`,
+        link: `/account/order/${bookingId}`,
+      });
+    }
   }
 
   /* -------------------------------------------------------

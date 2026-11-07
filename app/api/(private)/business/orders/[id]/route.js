@@ -28,7 +28,10 @@ import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { logOrderEvent } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
-import { createNotification } from "@/lib/notifications";
+import {
+  createCustomerNotification,
+  createNotification,
+} from "@/lib/notifications";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 import {
   createBooking,
@@ -2782,6 +2785,75 @@ export async function PATCH(request, { params }) {
         total: Number(updatedOrder.total || 0),
       },
     });
+  }
+
+  if (updatedOrder?.customerId) {
+    const customerLink = `/account/order/${orderId}`;
+    const recordName = isBookingMode(updatedOrder.mode) ? "Booking" : "Order";
+    const orderRef =
+      updatedOrder.token || orderId.slice(0, 8).toUpperCase();
+
+    if (statusChanged) {
+      const nextLabel = getOrderStatusLabel(updatedOrder.status);
+
+      await createCustomerNotification(
+        user.tenantId,
+        updatedOrder.customerId,
+        {
+          orderId,
+          type: updatedOrder.status === "cancelled" ? "cancellation" : "order",
+          title: `${recordName} ${nextLabel.toLowerCase()}`,
+          body: `${recordName} #${orderRef} is now ${nextLabel}.`,
+          link: customerLink,
+        },
+      );
+    }
+
+    if (
+      updatedOrder.trackingNote &&
+      updatedOrder.trackingNote !== (before?.trackingNote || null)
+    ) {
+      await createCustomerNotification(
+        user.tenantId,
+        updatedOrder.customerId,
+        {
+          orderId,
+          type: "order",
+          title: "Delivery tracking updated",
+          body: updatedOrder.trackingNote,
+          link: customerLink,
+        },
+      );
+    }
+
+    if (paidDelta > 0.005) {
+      await createCustomerNotification(
+        user.tenantId,
+        updatedOrder.customerId,
+        {
+          orderId,
+          type: "payment",
+          title: "Payment received",
+          body: `₹${paidDelta.toFixed(0)} received for ${recordName.toLowerCase()} #${orderRef}.`,
+          link: customerLink,
+        },
+      );
+    } else if (
+      paidDelta < -0.005 &&
+      String(updatedOrder.paymentStatus || "").toLowerCase() === "refunded"
+    ) {
+      await createCustomerNotification(
+        user.tenantId,
+        updatedOrder.customerId,
+        {
+          orderId,
+          type: "payment",
+          title: "Payment refunded",
+          body: `₹${Math.abs(paidDelta).toFixed(0)} refunded for ${recordName.toLowerCase()} #${orderRef}.`,
+          link: customerLink,
+        },
+      );
+    }
   }
 
   return json({

@@ -1,9 +1,9 @@
-# Business web push notifications
+# Business and customer web push notifications
 
-The business notification bell and in-page toasts continue to work as before.
-Background notifications use the browser Push API and the service worker, so
-new orders, bookings and payments can reach a subscribed device when the site
-is not open.
+Business alerts and customer order updates use the browser Push API and the
+service worker. Customers are asked to allow notifications after signing in;
+they can also enable them from the storefront notification bell. Each browser
+or device needs its own subscription.
 
 Alerts are created for customer-linked storefront orders/bookings, customer
 cancellations, and payments recorded on an order. Orders entered by the
@@ -27,15 +27,28 @@ production host:
 Restart the application after setting the variables. The private key is used
 only by the server; authenticated browsers receive only the public key.
 
-## Enable on a device
+## Enable on a business device
 
 On the first signed-in business page, choose **Enable notifications**, then
 allow the browser's permission prompt. Each browser/device needs its own
 subscription. If permission was blocked, change it in the browser or device
 notification settings.
 
+## Customer storefront alerts
+
+After signing in to a storefront, choose **Allow notifications** when prompted.
+The permission request must follow that button tap; browsers do not allow a
+website to request notification permission silently in the background.
+Customers can dismiss the prompt and enable alerts later from the bell menu.
+
 The site must be served from HTTPS (localhost is allowed for development).
-On iPhone/iPad, background web push requires iOS/iPadOS 16.4 or newer and the
-site added to the Home Screen; open that installed app before enabling
-notifications. Delivery while a device is offline depends on the browser and
-operating system's push service and notification settings.
+On iPhone/iPad, background web push requires iOS/iPadOS 16.4 or newer, the site
+added to the Home Screen, and notifications enabled for the installed web app.
+Open that installed app before enabling notifications. Android users should
+allow site notifications in the browser and device settings.
+
+The browser/operating system controls lock-screen display, sound, vibration,
+and Focus/Do Not Disturb behavior. Web Push can request a visible notification
+but cannot override silent mode or force a sound when the device has disabled
+notification sounds. While the storefront is open, new updates also play an
+in-page chime after the user has interacted with the page.

@@ -5,6 +5,7 @@ import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { canRequestReturn, OPEN_RETURN_STATUSES } from "@/lib/return-settings";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { createCustomerNotification } from "@/lib/notifications";
 
 /*
  * Return requests, customer side.
@@ -213,6 +214,14 @@ export async function POST(request) {
         now,
       ],
     );
+
+    await createCustomerNotification(customer.tenantId, customer.customerId, {
+      orderId: order.id,
+      type: "order",
+      title: "Return request submitted",
+      body: `Your return request for order #${order.id.slice(0, 8).toUpperCase()} has been sent to the store.`,
+      link: `/account/order/${order.id}`,
+    });
 
     return json({ success: true, request: insert.rows[0] }, 201);
   } catch (e) {
