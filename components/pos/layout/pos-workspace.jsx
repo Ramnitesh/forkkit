@@ -682,6 +682,7 @@ export default function PosWorkspace() {
   const clearCart = useCallback(() => {
     customerRequest.current += 1;
     setCart([]);
+    setSuccess(null);
     setCustomer(null);
     setMembership(null);
     setWalletInfo(null);
@@ -1107,9 +1108,16 @@ export default function PosWorkspace() {
 
   const handleOpenInvoice = useCallback(async () => {
     try {
-      if (draft?.invoiceId) {
+      /*
+       * The cart is cleared the moment the charge succeeds, so the paid
+       * order lives in `success` by the time the header's invoice button is
+       * pressed. Prefer its invoice over creating a brand-new draft.
+       */
+      const existingInvoiceId = draft?.invoiceId || success?.invoiceId;
+
+      if (existingInvoiceId) {
         window.open(
-          `/t/${tenant?.slug || ""}/invoice/${draft.invoiceId}?print=1`,
+          `/t/${tenant?.slug || ""}/invoice/${existingInvoiceId}?print=1`,
           "_blank",
           "noopener,noreferrer",
         );
@@ -1144,7 +1152,7 @@ export default function PosWorkspace() {
     } catch (error) {
       toast.error(error.message || "Could not open invoice");
     }
-  }, [ensureDraft, draft, tenant]);
+  }, [ensureDraft, draft, success?.invoiceId, tenant]);
 
   const handleHold = useCallback(async () => {
     if (busy || charging) return;
@@ -1455,9 +1463,14 @@ export default function PosWorkspace() {
 
       const completedOrder = completed.order || order;
 
+      /*
+       * Clear first (which also drops any previous success) so the freshly
+       * paid order is the one the header's invoice button points at, without
+       * needing a page refresh.
+       */
+      clearCart();
       setSuccess(completedOrder);
       setSuccessOpen(true);
-      clearCart();
 
       if (payments.some((payment) => payment.method === "cash")) {
         kickCashDrawer().catch(() => {});
@@ -2063,6 +2076,9 @@ export default function PosWorkspace() {
         heldCount={heldOrders.length}
         fullscreen={fullscreen}
         activityEnabled={Boolean(draft?.id)}
+        invoiceAvailable={
+          !draft && cart.length === 0 && Boolean(success?.invoiceId)
+        }
         onOpenInvoice={handleOpenInvoice}
         onExit={exit}
         onNewOrder={handleNewOrder}

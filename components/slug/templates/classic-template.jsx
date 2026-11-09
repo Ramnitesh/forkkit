@@ -363,7 +363,7 @@ export default function ClassicTemplate({
                 Categories
               </span>
               <span className="text-xs text-slate-400">
-                {data.categories.length + 1} categories
+                {data.categories.length} categories
               </span>
             </div>
             <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible">

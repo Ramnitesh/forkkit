@@ -2,18 +2,14 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
-import { verifyToken } from "@/lib/auth";
 import { normalizeOrderItems } from "@/lib/order-items";
 
 /**
  * GET /api/tenant/:slug/invoice/:id
  *
- * Public invoice payload for the customer-facing invoice page. Access is
- * granted by either:
- *
- *   - ?key= - the first 8 chars of the invoice id (unguessable link
- *     shared by the business over WhatsApp/email), or
- *   - a customer Bearer token owning the invoice.
+ * Public invoice payload for the customer-facing invoice page. The invoice
+ * page only needs the id that is already in its URL, so anybody holding a
+ * shared link can view (and print) the invoice - no login or `key` needed.
  */
 export async function GET(request, { params }) {
   try {
@@ -22,10 +18,6 @@ export async function GET(request, { params }) {
     const db = getDb();
 
     const { slug, id } = await params;
-
-    const url = new URL(request.url);
-
-    const key = String(url.searchParams.get("key") || "");
 
     const { rows } = await db.query(
       `
@@ -47,27 +39,6 @@ export async function GET(request, { params }) {
     const suspended = await tenantSuspendedGuard(invoice.tenantId);
 
     if (suspended) return suspended;
-
-    /*
-     * Auth: link key OR owning customer.
-     */
-    let authorized = key && key === invoice.id.slice(0, 8);
-
-    if (!authorized) {
-      const authHeader = request.headers.get("authorization") || "";
-
-      if (authHeader.startsWith("Bearer ")) {
-        const payload = verifyToken(authHeader.slice(7));
-
-        authorized =
-          payload?.role === "customer" &&
-          payload.customerId === invoice.customerId;
-      }
-    }
-
-    if (!authorized) {
-      return err("unauthorized", 401);
-    }
 
     const { rows: tenantRows } = await db.query(
       `

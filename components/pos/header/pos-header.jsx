@@ -23,6 +23,7 @@ export default function PosHeader({
   heldCount = 0,
   fullscreen = false,
   activityEnabled = false,
+  invoiceAvailable = false,
   onOpenInvoice = null,
   onExit,
   onNewOrder,
@@ -156,7 +157,7 @@ export default function PosHeader({
           )}
         </Button>
 
-        {isCompleted && onOpenInvoice && (
+        {(isCompleted || invoiceAvailable) && onOpenInvoice && (
           <Button
             type="button"
             variant="outline"
