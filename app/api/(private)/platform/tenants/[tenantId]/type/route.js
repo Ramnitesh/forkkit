@@ -232,7 +232,14 @@ export async function PUT(request, { params }) {
 
       let taglineClause = "";
       if (industryChanged) {
-        taglineClause = ', tagline = COALESCE(NULLIF(trim(tagline), \'\'), $10)';
+        /*
+         * The tagline value is appended after the other updates, so its
+         * placeholder must come from the current length. Hard-coding $10
+         * left parameter $9 declared but unused whenever a tagline was set,
+         * and Postgres could not infer its type.
+         */
+        const taglineParam = updates.length + 1;
+        taglineClause = `, tagline = COALESCE(NULLIF(trim(tagline), ''), $${taglineParam})`;
         updates.push(getDefaultTagline(industry, template, tenant.name));
       }
 

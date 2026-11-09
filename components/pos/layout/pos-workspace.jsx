@@ -2063,7 +2063,6 @@ export default function PosWorkspace() {
         heldCount={heldOrders.length}
         fullscreen={fullscreen}
         activityEnabled={Boolean(draft?.id)}
-        scheduledAt={posSchedule}
         onOpenInvoice={handleOpenInvoice}
         onExit={exit}
         onNewOrder={handleNewOrder}

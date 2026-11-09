@@ -290,7 +290,7 @@ export async function POST(request) {
           "expiryDate",
           "labelConfig"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb, $16, $17, $18, $19::date, $20::date, $21::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb, $16, $17, $18::date, $19::date, $20::jsonb)
         RETURNING
           id,
           "tenantId",

@@ -2,7 +2,6 @@
 
 import {
   ArrowLeft,
-  CalendarClock,
   Expand,
   History,
   PauseCircle,
@@ -14,31 +13,6 @@ import {
 
 import { Button } from "@/components/ui/button";
 
-const formatScheduledAt = (value) => {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "";
-
-  const now = new Date();
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-
-  const time = date.toLocaleTimeString("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-
-  return sameDay
-    ? `Today ${time}`
-    : `${date.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-      })} ${time}`;
-};
-
 export default function PosHeader({
   orderId,
   status,
@@ -49,7 +23,6 @@ export default function PosHeader({
   heldCount = 0,
   fullscreen = false,
   activityEnabled = false,
-  scheduledAt = "",
   onOpenInvoice = null,
   onExit,
   onNewOrder,
@@ -70,7 +43,6 @@ export default function PosHeader({
     String(status || "")
       .trim()
       .toLowerCase() === "completed";
-  const scheduleLabel = scheduledAt ? formatScheduledAt(scheduledAt) : "";
 
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 sm:px-4">
@@ -183,13 +155,6 @@ export default function PosHeader({
             <Expand className="h-4 w-4" />
           )}
         </Button>
-
-        {scheduleLabel && (
-          <div className="hidden items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 lg:flex">
-            <CalendarClock className="h-3.5 w-3.5 text-orange-500" />
-            {scheduleLabel}
-          </div>
-        )}
 
         {isCompleted && onOpenInvoice && (
           <Button
