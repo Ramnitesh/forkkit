@@ -38,7 +38,20 @@ import { toast } from "sonner";
    CONSTANTS
 ========================================================= */
 
-const FREE_CATEGORY_LIMIT = 3;
+/* =========================================================
+   CATEGORY LIMIT
+========================================================= */
+
+function categoryLimitForTenant(tenant) {
+  if (!tenant) return FREE_CATEGORY_LIMIT;
+
+  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.categoryLimit === "number") {
+    const limit = tenant.catalogEntitlement.categoryLimit;
+    return limit === null ? Infinity : limit;
+  }
+
+  return FREE_CATEGORY_LIMIT;
+}
 
 /*
  * Common icons for both food businesses and salons.
@@ -425,6 +438,7 @@ export default function BusinessCategories() {
       setSubscription({
         ...(subscriptionData?.subscription || subscriptionData || null),
         storefrontPro: subscriptionData?.storefrontPro,
+        catalogEntitlement: subscriptionData?.catalogEntitlement,
       });
     } catch (error) {
       console.error("Failed to load categories:", error);
@@ -444,21 +458,24 @@ export default function BusinessCategories() {
   ========================================================= */
 
   /*
-   * Paid-vs-free comes from the server-derived Storefront Pro flag
-   * (the overview's top-level entitlement); the legacy price sniffing
-   * is gone.
+   * Paid-vs-free comes from the server-derived catalog entitlement.
+   * Falls back to the legacy storefrontPro flag for backward compat.
    */
-  const isFreePlan = !(subscription?.storefrontPro === true);
+  const catalogEntitlement = subscription?.catalogEntitlement;
+  const isFreePlan =
+    catalogEntitlement && catalogEntitlement.tier === "free"
+      ? true
+      : !(subscription?.storefrontPro === true);
 
   const hasReachedCategoryLimit =
-    isFreePlan && cats.length >= FREE_CATEGORY_LIMIT;
+    isFreePlan && cats.length >= categoryLimitForTenant(tenant);
 
   /* =========================================================
      OPEN NEW CATEGORY
   ========================================================= */
 
   const openNew = () => {
-    if (isFreePlan && cats.length >= FREE_CATEGORY_LIMIT) {
+    if (isFreePlan && cats.length >= categoryLimitForTenant(tenant)) {
       toast.error(labels.limitTitle, {
         description: `${labels.limitDescription} ` + labels.limitUpgrade,
       });
@@ -529,10 +546,10 @@ export default function BusinessCategories() {
     }
 
     /*
-     * Only block NEW category creation.
-     * Editing existing categories is always allowed.
-     */
-    if (!editing && isFreePlan && cats.length >= FREE_CATEGORY_LIMIT) {
+   * Only block NEW category creation.
+   * Editing existing categories is always allowed.
+   */
+   if (!editing && isFreePlan && cats.length >= categoryLimitForTenant(tenant)) {
       toast.error(labels.limitTitle, {
         description: `${labels.limitDescription} ` + labels.limitUpgrade,
       });

@@ -64,6 +64,14 @@ const ICONS = {
  * unlocks them - the Manage panel on the feature card opens the matching panel
  * below the grid. Keys must match the catalog in lib/modules.js.
  */
+function isCatalogActive(key, planData) {
+  if (!planData?.enabledModules) return false;
+  const modules = Array.isArray(planData.enabledModules)
+    ? planData.enabledModules
+    : [];
+  return modules.includes(key);
+}
+
 const CONFIGURABLE = {
   customerWallet: {
     label: "Wallet & Loyalty",
@@ -589,22 +597,83 @@ export default function FeaturesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="mb-6">
-        <p className="text-sm text-muted-foreground">
-          Everything billing lives here on one page - your Storefront Pro
-          base plan is the first card below, and the add-on modules you pay
-          for on top of it (Customer Login, Wallet, Membership, Inventory,
-          Multi-Outlet and more) follow it. Modules activate as soon as we
-          confirm the payment; turn anything off anytime and your data is
-          always kept.
+      {/* ---------------------------------------------------------
+       YOUR PLAN SECTION
+       ---------------------------------------------------------
+       Shows the tenant's current business plan and provides a chooser
+       to switch plans. Plan features (premiumStorefront +
+       unlimitedCatalog) are auto-included; add-on features appear
+       below as standard cards.
+    */}
+    <Card className="mb-4 border-blue-200 bg-blue-50 p-4">
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">
+          Your plan
         </p>
-        {activeCount > 0 && (
-          <p className="mt-2 text-xs font-medium text-muted-foreground">
-            {activeCount} feature{activeCount === 1 ? "" : "s"} active
+        <p className="text-xs text-muted-foreground">
+          {planData?.planName || "Starter"} {planData?.planSlug ? `(${planData.planSlug})` : ""}
+        </p>
+        {planData?.planSlug !== "free" && planData?.amount > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            ₹{Number(planData.amount).toLocaleString("en-IN")} / year
           </p>
         )}
+        {planData?.planSlug === "free" && (
+          <p className="text-[11px] text-muted-foreground">
+            Free plan - no renewal required
+          </p>
+        )}
+        {planData?.planSlug === "free" && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => trackBusinessEvent("plan_chooser_open", "/business/features")}
+          >
+            Change plan
+          </Button>
+        )}
+        {planData?.planSlug !== "free" && planData?.amount > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busyKey === "premiumStorefront"}
+            onClick={() =>
+              deactivate({
+                key: "premiumStorefront",
+                label: "Premium Template & Storefront Layout",
+              })
+            }
+          >
+            <X className="mr-1 h-3.5 w-3.5" />
+            Remove premium
+          </Button>
+        )}
+        {planData?.planSlug === "free" && !isCatalogActive("unlimitedCatalog", planData) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => trackBusinessEvent("plan_chooser_open", "/business/features")}
+          >
+            Add Unlimited Catalog
+          </Button>
+        )}
+        {planData?.planSlug !== "free" && isCatalogActive("unlimitedCatalog", planData) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              deactivate({
+                key: "unlimitedCatalog",
+                label: "Unlimited Category/Product Management",
+              })
+            }
+          >
+            <X className="mr-1 h-3.5 w-3.5" />
+            Remove unlimited
+          </Button>
+        )}
       </div>
+    </Card>
 
       {/* Awaiting approval banner */}
       {pendingRequest && (
@@ -929,10 +998,12 @@ export default function FeaturesPage() {
             </Card>
 
             {features.map((feature) => {
-              const Icon = ICONS[feature.icon] || Sparkles;
+  /* Skip the legacy Storefront Pro key - it has been migrated to premiumStorefront + unlimitedCatalog and is no longer a purchasable card. */
+  if (feature.key === "storefrontPro") return null;
+  const Icon = ICONS[feature.icon] || Sparkles;
 
-              const isActive = feature.state === "active";
-              const isPending = feature.state === "pending";
+  const isActive = feature.state === "active";
+  const isPending = feature.state === "pending";
               const isSelected = selected.includes(feature.key);
 
               /*

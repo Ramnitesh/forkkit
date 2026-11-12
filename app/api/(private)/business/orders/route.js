@@ -9,6 +9,7 @@ import {
   getEffectiveTenantSubscription,
   tenantHasStorefrontPro,
 } from "@/lib/subscription";
+import { getCatalogEntitlement } from "@/lib/plan-limits";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
 import { normalizePhone } from "@/lib/phone";
@@ -679,11 +680,12 @@ export async function GET(request) {
     ).toLowerCase();
 
     /*
-     * "Free" means "not Storefront Pro" - the same single predicate
-     * every paid-vs-free gate uses. Informational only on this page;
-     * the booking entitlement comes from getRecordAccess below.
+     * "Free" means the tenant has no paid catalog tier (free plan or
+     * no plan at all). Uses the new feature-level catalog entitlement
+     * rather than the legacy storefrontPro predicate.
      */
-    const isFreePlan = !(await tenantHasStorefrontPro(user.tenantId));
+    const catalogEntitlement = await getCatalogEntitlement(user.tenantId);
+    const isFreePlan = catalogEntitlement.tier === "free";
 
     /*
      * Booking entitlement for the Orders & Appointments page.

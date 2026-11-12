@@ -5,6 +5,7 @@ import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
 import { tenantHasFeature } from "@/lib/features";
 import { tenantHasStorefrontPro } from "@/lib/subscription";
+import { getCatalogEntitlement } from "@/lib/plan-limits";
 import { getStaffRecordScope } from "@/lib/staff-access";
 
 /** Only "completed" orders/bookings count towards revenue figures. */
@@ -255,8 +256,11 @@ export async function GET(request) {
      * Storefront Pro is derived from the EFFECTIVE subscription (a
      * lapsed paid plan downgrades to free), not the raw joined row, so
      * it cannot disagree with the limits/template gates.
+     * `catalogEntitlement` exposes tier/limits from the new feature-level
+     * catalog management.
      */
     const storefrontPro = await tenantHasStorefrontPro(user.tenantId);
+    const catalogEntitlement = await getCatalogEntitlement(user.tenantId);
 
     let subscription = {
       planName: "Starter",
@@ -266,9 +270,10 @@ export async function GET(request) {
       startedAt: null,
       expiresAt: null,
       autoRenew: false,
-      isFree: true,
+      isFree: catalogEntitlement.tier === "free",
       isExpired: false,
       storefrontPro,
+      catalogEntitlement,
     };
 
     if (subscriptionRow) {
@@ -287,10 +292,11 @@ export async function GET(request) {
         startedAt: subscriptionRow.startedAt || null,
         expiresAt,
         autoRenew: Boolean(subscriptionRow.autoRenew),
-        /* isFree is kept for compat; read storefrontPro for gating. */
-        isFree: !storefrontPro,
+        /* isFree is derived from catalog tier, not raw storefrontPro. */
+        isFree: catalogEntitlement.tier === "free",
         isExpired: Boolean(expired),
         storefrontPro,
+        catalogEntitlement,
       };
     }
 

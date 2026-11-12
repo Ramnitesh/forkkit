@@ -144,13 +144,16 @@ function getPlanSlug(tenant) {
 ========================================================= */
 
 function isFreePlan(tenant) {
-  /*
-   * Paid-vs-free is decided server-side and delivered as the derived
-   * `storefrontPro` entitlement (the subscription overview's top-level
-   * flag). A real boolean in the payload wins over slug sniffing; the
-   * old slug/price sniffing stays only as a fallback for stale cached
-   * tenants that don't carry the flag yet.
+  if (!tenant) return false;
+
+  /* Use the catalog entitlement delivered from the server; fall back
+   * to the legacy storefrontPro check for tenants that have not yet
+   * received the new payload shape.
    */
+  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.tier === "string") {
+    return tenant.catalogEntitlement.tier === "free";
+  }
+
   if (tenant && typeof tenant.storefrontPro === "boolean") {
     return !tenant.storefrontPro;
   }
@@ -169,6 +172,14 @@ function isFreePlan(tenant) {
 ========================================================= */
 
 function getProductLimit(tenant) {
+  if (!tenant) return FREE_PRODUCT_LIMIT;
+
+  /* Use catalog entitlement delivered from the server. */
+  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.productLimit === "number") {
+    const limit = tenant.catalogEntitlement.productLimit;
+    return limit === null || Number.isNaN(limit) ? FREE_PRODUCT_LIMIT : limit;
+  }
+
   return isFreePlan(tenant) ? FREE_PRODUCT_LIMIT : PAID_PRODUCT_LIMIT;
 }
 
@@ -177,6 +188,14 @@ function getProductLimit(tenant) {
 ========================================================= */
 
 function getImageLimit(tenant) {
+  if (!tenant) return FREE_IMAGE_LIMIT;
+
+  /* Use catalog entitlement delivered from the server. */
+  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.imageLimit === "number") {
+    const limit = tenant.catalogEntitlement.imageLimit;
+    return limit === null || Number.isNaN(limit) ? FREE_IMAGE_LIMIT : limit;
+  }
+
   return isFreePlan(tenant) ? FREE_IMAGE_LIMIT : PAID_IMAGE_LIMIT;
 }
 
@@ -648,7 +667,7 @@ function ProductsInner() {
 
   const imageLimit = getImageLimit(t);
 
-  const productLimitReached = freePlan && items.length >= FREE_PRODUCT_LIMIT;
+  const productLimitReached = freePlan && items.length >= getProductLimit(tenant);
 
   /* =========================================================
      LOAD BUSINESS + SUBSCRIPTION
@@ -871,9 +890,9 @@ function ProductsInner() {
 
   const canAddNewProduct = () => {
     if (!freePlan) {
-      if (items.length >= PAID_PRODUCT_LIMIT) {
+      if (items.length >= getProductLimit(tenant)) {
         toast.error(
-          `Your plan allows up to ${PAID_PRODUCT_LIMIT} ${labels.items.toLowerCase()}.`,
+          `Your plan allows up to ${getProductLimit(tenant)} ${labels.items.toLowerCase()}.`,
         );
 
         return false;
@@ -882,9 +901,9 @@ function ProductsInner() {
       return true;
     }
 
-    if (items.length >= FREE_PRODUCT_LIMIT) {
+    if (items.length >= getProductLimit(tenant)) {
       toast.error(
-        `The free plan allows up to ${FREE_PRODUCT_LIMIT} ${labels.items.toLowerCase()}.`,
+        `The free plan allows up to ${getProductLimit(tenant)} ${labels.items.toLowerCase()}.`,
       );
 
       toast.info("Enable the Storefront Pro feature to add more.");
@@ -2469,7 +2488,7 @@ function ProductsInner() {
                 <p className="mt-1 text-sm text-orange-800">
                   The free plan allows up to{" "}
                   <strong>
-                    {items.length}/{FREE_PRODUCT_LIMIT}
+                    {items.length}/{getProductLimit(tenant)}
                   </strong>{" "}
                   {labels.items.toLowerCase()} across all categories and 1 image
                   per {labels.item.toLowerCase()}.
@@ -3691,7 +3710,7 @@ function ProductsInner() {
 
               {!freePlan && (
                 <div className="mt-1 text-xs text-muted-foreground">
-                  Your plan allows up to {PAID_IMAGE_LIMIT} images per{" "}
+                  Your plan allows up to {getImageLimit(tenant)} images per{" "}
                   {labels.item.toLowerCase()}.
                 </div>
               )}

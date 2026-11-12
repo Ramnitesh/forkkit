@@ -106,13 +106,14 @@ const LAYOUT_COMPONENTS = {
  * `businessType` stays the value existing templates use for capability
  * gating and schema-driven layout (e.g. `restaurant`, `salon`).
  */
-export function getStorefrontTemplate({ template, industry, storefrontPro } = {}) {
+export function getStorefrontTemplate({ template, industry, premiumStorefront } = {}) {
   const normalizedTemplate = String(template || "restaurant").toLowerCase();
   const normalizedIndustry = industry ? String(industry).toLowerCase() : "";
 
   /* Keep existing UI for Food & Beverage and Beauty & Personal Care:
    * - Free/lapsed: Classic (unchanged)
-   * - Paid (storefrontPro): use existing BusinessTemplate (unchanged), not new industry layouts
+   * - Paid (premiumStorefront): use existing BusinessTemplate (unchanged), not new industry layouts
+   * - No premium: ClassicTemplate
    */
   const foodTemplates = [
     "restaurant",
@@ -126,7 +127,7 @@ export function getStorefrontTemplate({ template, industry, storefrontPro } = {}
   ];
   const beautyTemplates = ["salon", "spa", "gym", "pet_grooming"];
 
-  if (storefrontPro !== true) {
+  if (premiumStorefront !== true) {
     return {
       Component: ClassicTemplate,
       businessType: normalizedTemplate,
@@ -175,6 +176,6 @@ export function resolveStorefrontTemplate(template, businessType, tenant) {
   return getStorefrontTemplate({
     template,
     industry: tenant?.industry,
-    storefrontPro: tenant?.storefrontPro,
+    premiumStorefront: tenant?.enabledModules?.includes("premiumStorefront") ? true : undefined,
   });
 }

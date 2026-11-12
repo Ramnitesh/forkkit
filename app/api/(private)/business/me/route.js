@@ -6,6 +6,7 @@ import { getTenantById } from "@/api/_lib/tenant";
 import { getEffectivePermissions } from "@/lib/permissions";
 import { getTenantPlanSlug } from "@/lib/wallet";
 import { tenantHasStorefrontPro } from "@/lib/subscription";
+import { getCatalogEntitlement } from "@/lib/plan-limits";
 import { getActiveFeatures } from "@/lib/features";
 
 /** GET /api/business/me - authenticated user + business profile. */
@@ -52,6 +53,8 @@ export async function GET(request) {
      * kept only for legacy billing display. `storefrontPro` is the
      * derived paid-base-plan entitlement (lib/subscription.js) - the
      * single value every paid-vs-free client check reads.
+     * `catalogEntitlement` exposes tier/limits from the new feature-level
+     * catalog management.
      */
     const planSlug = await getTenantPlanSlug(loggedInUser.tenantId);
 
@@ -61,13 +64,29 @@ export async function GET(request) {
       loggedInUser.tenantId,
     );
 
+    const catalogEntitlement = await getCatalogEntitlement(
+      loggedInUser.tenantId,
+    );
+
     return json({
       user: {
         ...loggedInUser,
         permissions: effectivePermissions,
       },
-      business: { ...tenant, planSlug, storefrontPro, enabledModules },
-      tenant: { ...tenant, planSlug, storefrontPro, enabledModules },
+      business: {
+        ...tenant,
+        planSlug,
+        storefrontPro,
+        catalogEntitlement,
+        enabledModules,
+      },
+      tenant: {
+        ...tenant,
+        planSlug,
+        storefrontPro,
+        catalogEntitlement,
+        enabledModules,
+      },
     });
   } catch (error) {
     console.error("Business profile error:", error);
