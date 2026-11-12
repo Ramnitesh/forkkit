@@ -58,6 +58,7 @@ import { productLabelValueText } from "@/components/slug/common/product-label";
 import { supportsScheduling } from "@/lib/business-capabilities";
 import { isServiceTemplate } from "@/lib/product-types";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
+import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -831,10 +832,30 @@ export default function CartPage() {
    */
   const cod = resolvePaymentSettings(tenant || {}).cod;
 
+  /*
+   * Storefront checkout follows the same order types the tenant selected in
+   * Settings -> Store. Businesses that have never opened that setting keep
+   * the long-standing pickup/delivery checkout; once a subset is saved the
+   * cart only offers those modes.
+   */
+  const storefrontModes = useMemo(
+    () => getStorefrontOrderModes(tenant || {}),
+    [tenant],
+  );
+
+  /*
+   * Pickup stays the default whenever the store offers it, so enabling
+   * additional modes does not silently move every existing cart onto a new
+   * default. Stores that only offer delivery/dine-in use their first mode.
+   */
+  const defaultStorefrontMode = storefrontModes.includes("pickup")
+    ? "pickup"
+    : storefrontModes[0] || "pickup";
+
   const orderConfig = isSalon
     ? {
-        modes: ["appointment"],
-        defaultMode: "appointment",
+        modes: storefrontModes,
+        defaultMode: defaultStorefrontMode,
         labels: {
           appointment: "Appointment",
         },
@@ -848,22 +869,35 @@ export default function CartPage() {
         submitLabel: "Book via WhatsApp",
       }
     : {
-        modes: ["pickup", "delivery"],
-        defaultMode: "pickup",
+        modes: storefrontModes,
+        defaultMode: defaultStorefrontMode,
         labels: {
+          "dine-in": "Dine-in",
           pickup: "Pickup",
           delivery: "Delivery",
         },
         icons: {
+          "dine-in": "🍽️",
           pickup: "🏪",
           delivery: "🚚",
         },
-        showDelivery: true,
-        showTable: false,
-        showDeliveryFee: true,
-        showAddress: true,
+        showDelivery: storefrontModes.includes("delivery"),
+        showTable: storefrontModes.includes("dine-in"),
+        showDeliveryFee: storefrontModes.includes("delivery"),
+        showAddress: storefrontModes.includes("delivery"),
         submitLabel: "Place order via WhatsApp",
       };
+
+  /*
+   * Keep the selected mode valid when the tenant's configured order types
+   * arrive (or differ from the previous store). Without this a cart saved on
+   * "pickup" would submit pickup even when the store no longer offers it.
+   */
+  useEffect(() => {
+    if (!storefrontModes.includes(mode)) {
+      setMode(defaultStorefrontMode);
+    }
+  }, [defaultStorefrontMode, mode, storefrontModes]);
 
   useEffect(() => {
     if (!slug) return;
@@ -1314,6 +1348,10 @@ export default function CartPage() {
       return toast.error("Delivery address is required");
     }
 
+    if (!isSalon && mode === "dine-in" && !form.tableNumber.trim()) {
+      return toast.error("Table number is required");
+    }
+
     /*
      * A time is only required where the appointment is the product -
      * salons and spas. Everything else either has no picker or treats the
@@ -1368,7 +1406,10 @@ export default function CartPage() {
             name: identity.name,
             phone: identity.phone,
             address: isSalon ? "" : identity.address,
-            tableNumber: "",
+            tableNumber:
+              !isSalon && mode === "dine-in"
+                ? identity.tableNumber.trim()
+                : "",
             googleMapsUrl: isSalon ? "" : identity.googleMapsUrl || "",
           },
 
@@ -1793,6 +1834,12 @@ export default function CartPage() {
                             Contact store
                           </span>
                         )}
+
+                        {!isSalon && m === "dine-in" && (
+                          <span className="mt-0.5 block text-[10px] opacity-80">
+                            At the restaurant
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -1895,6 +1942,24 @@ export default function CartPage() {
                           }))
                         }
                       />
+                    )}
+
+                    {!isSalon && mode === "dine-in" && (
+                      <div className="sm:col-span-2">
+                        <Label>Table number*</Label>
+
+                        <Input
+                          value={form.tableNumber}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              tableNumber: e.target.value.slice(0, 40),
+                            }))
+                          }
+                          placeholder="Enter the table number shown at your table"
+                          className="mt-1.5"
+                        />
+                      </div>
                     )}
 
                     {!isSalon && mode === "delivery" && (
@@ -2091,7 +2156,7 @@ export default function CartPage() {
 
                   {!isSalon && (
                     <div className="flex justify-between text-muted-foreground">
-                      <span>{mode === "delivery" ? "Delivery" : "Pickup"}</span>
+                      <span>{orderConfig.labels[mode] || "Pickup"}</span>
 
                       <span>{inr(deliveryFee)}</span>
                     </div>

@@ -20,12 +20,32 @@ import {
 } from "@/lib/storefront-settings";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
+import { getPosConfig } from "@/lib/pos/industry-config";
+import { POS_FULFILLMENT_MODES, resolvePosModes } from "@/lib/pos-settings";
 import {
   resolveOrderStatusSettings,
   hasBookingWorkflow,
 } from "@/lib/order-status-config";
 
 const Required = () => <span className="ml-1 text-red-500">*</span>;
+
+const POS_MODE_OPTIONS = [
+  {
+    id: "dine-in",
+    label: "Dine-in",
+    description: "Serve the order at a table or in the store.",
+  },
+  {
+    id: "pickup",
+    label: "Pickup",
+    description: "The customer collects the order themselves.",
+  },
+  {
+    id: "delivery",
+    label: "Delivery",
+    description: "Send the order to the customer's address.",
+  },
+];
 
 const toMinutesOfDay = (time) => {
   const [hours, minutes] = String(time || "")
@@ -68,6 +88,43 @@ export default function BusinessSettings() {
    * unset value reads with the business type's signup defaults.
    */
   const productLabel = resolveProductLabel(t || {});
+
+  /*
+   * Order types (POS register + storefront cart). Resolve the business type's
+   * defaults first (with no stored override) so the editor only offers modes
+   * this business can actually support, then expose the tenant's saved subset.
+   */
+  const posModeDefaults = useMemo(
+    () => getPosConfig({ ...(t || {}), posSettings: null }),
+    [t?.template, t?.industry],
+  );
+
+  const posModeOptions = useMemo(() => {
+    if (!posModeDefaults?.showModes) return [];
+
+    const supported = new Set(posModeDefaults.modes || []);
+
+    return POS_MODE_OPTIONS.filter(
+      (option) =>
+        POS_FULFILLMENT_MODES.includes(option.id) && supported.has(option.id),
+    );
+  }, [posModeDefaults]);
+
+  const selectedPosModes = resolvePosModes(
+    t || {},
+    posModeOptions.map((option) => option.id),
+  );
+
+  const togglePosMode = (mode, enabled) => {
+    const allowed = posModeOptions.map((option) => option.id);
+    const next = allowed.filter((candidate) =>
+      candidate === mode ? enabled : selectedPosModes.includes(candidate),
+    );
+
+    if (!next.length) return;
+
+    setBusinessField("posSettings", { modes: next });
+  };
 
   const setProductLabel = (patch) =>
     setBusinessField("storefrontSettings", {
@@ -744,6 +801,14 @@ export default function BusinessSettings() {
         storefrontSettings: {
           ...(t.storefrontSettings || {}),
         },
+
+        /*
+         * Order types for the POS register and storefront cart (Dine-in /
+         * Pickup / Delivery). Sanitized to a non-empty subset server-side.
+         * Absent when untouched, so the business type's defaults stay in
+         * charge.
+         */
+        ...(t.posSettings ? { posSettings: t.posSettings } : {}),
 
         /*
          * Return policy (enabled / window / text). Sanitized to the canonical
@@ -1533,6 +1598,52 @@ export default function BusinessSettings() {
                   </div>
                 </>
               )}
+
+              {/* ORDER TYPES */}
+              {posModeOptions.length > 0 && (
+                <div className="md:col-span-2 mt-2 border-t border-border pt-4">
+                  <h3 className="text-sm font-semibold">Order types</h3>
+
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Choose which order types appear in the Point of Sale and
+                    the customer cart. At least one stays enabled.
+                  </p>
+
+                  <div className="mt-3 rounded-lg border">
+                    {posModeOptions.map((option) => {
+                      const checked = selectedPosModes.includes(option.id);
+                      const isLastEnabled =
+                        checked && selectedPosModes.length === 1;
+
+                      return (
+                        <label
+                          key={option.id}
+                          className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 last:border-b-0 hover:bg-neutral-50"
+                        >
+                          <div>
+                            <div className="text-sm font-medium">
+                              {option.label}
+                            </div>
+
+                            <div className="text-xs text-muted-foreground">
+                              {option.description}
+                            </div>
+                          </div>
+
+                          <Switch
+                            checked={checked}
+                            disabled={isBusy || isLastEnabled}
+                            onCheckedChange={(value) =>
+                              togglePosMode(option.id, value)
+                            }
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* WEEKDAY HOURS */}
               <div className="md:col-span-2 mt-2 border-t border-border pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,5 +1,5 @@
 import { json } from "@/api/_lib/helpers";
-import { requirePermission } from "@/api/_lib/auth";
+import { requireAuth, requirePermission } from "@/api/_lib/auth";
 import {
   removePushSubscription,
   savePushSubscription,
@@ -100,10 +100,13 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
-  const { user, error } = await requirePermission(request, [
-    "orders",
-    "customers",
-  ]);
+  /*
+   * Removing this device's subscription only touches rows scoped to the
+   * signed-in user, so any authenticated business user may do it - including
+   * a staff member whose order/customer grant was revoked after they had
+   * enabled notifications. Logging out must not be blocked by a stale grant.
+   */
+  const { user, error } = await requireAuth(request);
 
   if (error) return error;
 

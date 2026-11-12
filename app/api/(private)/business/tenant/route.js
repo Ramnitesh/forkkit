@@ -7,6 +7,7 @@ import { getTenantById } from "@/api/_lib/tenant";
 import { ALLOWED_TEMPLATES } from "@/lib/templates";
 import { isKnownIndustry } from "@/lib/industry-setup";
 import { normalizeStorefrontSettings } from "@/lib/storefront-settings";
+import { normalizePosSettings } from "@/lib/pos-settings";
 import { normalizePaymentSettings } from "@/lib/payment-settings";
 import { normalizeReturnSettings } from "@/lib/return-settings";
 import { normalizeOrderStatusSettings } from "@/lib/order-status-config";
@@ -105,6 +106,15 @@ export async function PUT(request) {
   }
 
   /*
+   * Order types are a non-empty subset of the three fulfillment modes, used
+   * by both the POS register and the storefront cart. An unusable payload
+   * clears the override so the business type's defaults take over again.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "posSettings")) {
+    body.posSettings = normalizePosSettings(body.posSettings);
+  }
+
+  /*
    * Checkout payment preferences are clamped the same way - a bad client
    * cannot switch on a payment rail the resolver would then refuse.
    */
@@ -176,6 +186,7 @@ export async function PUT(request) {
     "template",
     "industry",
     "storefrontSettings",
+    "posSettings",
     "paymentSettings",
     "returnSettings",
     "orderStatusSettings",

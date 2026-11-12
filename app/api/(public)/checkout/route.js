@@ -25,6 +25,7 @@ import {
   requiresScheduling,
 } from "@/lib/business-capabilities";
 import { isCodEnabled } from "@/lib/payment-settings";
+import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
 import {
   createCustomerNotification,
   createNotification,
@@ -41,7 +42,7 @@ export async function POST(request) {
   const {
     tenantSlug,
     customer,
-    mode,
+    mode: requestedMode,
     scheduledAt,
     occasion,
     cakeMessage,
@@ -87,10 +88,6 @@ export async function POST(request) {
     return err("missing required fields", 400);
   }
 
-  if (mode === "dine-in" && !customer?.tableNumber) {
-    return err("table number is required", 400);
-  }
-
   /*
    * One canonical phone for the whole order.
    *
@@ -122,6 +119,7 @@ export async function POST(request) {
         "minOrder",
         "whatsappNumber",
         template,
+        "posSettings",
         "paymentSettings"
       FROM tenants
       WHERE slug=$1
@@ -133,6 +131,29 @@ export async function POST(request) {
 
   if (!tenant) {
     return err("tenant not found", 404);
+  }
+
+  /*
+   * The storefront cart follows the order types selected in Settings ->
+   * Store. Bookings/appointments keep their fixed mode. For stores that have
+   * never saved the setting, keep the historic pickup/delivery checkout.
+   *
+   * A stale cart that asks for a mode the store no longer offers falls back
+   * to the first available mode rather than refusing the order outright; the
+   * checks below (table number, address, minimum) then validate that mode.
+   */
+  const availableModes = getStorefrontOrderModes(tenant);
+
+  const requestedOrderMode = String(requestedMode || "").trim().toLowerCase();
+
+  const mode = availableModes.includes(requestedOrderMode)
+    ? requestedOrderMode
+    : availableModes.includes("pickup")
+      ? "pickup"
+      : availableModes[0] || "pickup";
+
+  if (mode === "dine-in" && !customer?.tableNumber) {
+    return err("table number is required", 400);
   }
 
   /* Platform access control: no new orders for a suspended store. */

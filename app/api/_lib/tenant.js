@@ -32,6 +32,7 @@ export async function getTenantById(db, tenantId) {
         industry,
         "industrySetup",
         "storefrontSettings",
+        "posSettings",
         "paymentSettings",
         "returnSettings",
         "orderStatusSettings"
@@ -89,6 +90,7 @@ export async function getPublicTenantBySlug(db, slug) {
       t.industry,
       t."industrySetup",
       t."storefrontSettings",
+      t."posSettings",
       t."paymentSettings",
       t."returnSettings",
       t.status,

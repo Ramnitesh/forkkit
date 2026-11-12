@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 
 import { isServiceTemplate } from "@/lib/product-types";
+import { canAccess } from "@/lib/permissions";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -226,6 +227,16 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const PageIcon = page.icon;
   const title = serviceTemplate && page.service ? page.service : page.name;
 
+  /*
+   * The bell and background push both expose order/customer activity, so
+   * they follow the same grant as the API. A staff member whose role does
+   * not include either module must not see the bell (or trigger its setup
+   * requests), otherwise the header produces a 403 on every login.
+   */
+  const canViewNotifications =
+    canAccess(user?.permissions, "orders", "read") ||
+    canAccess(user?.permissions, "customers", "read");
+
   const persistPushSubscription = useCallback(async (publicKey) => {
     const token = localStorage.getItem("indocia-token");
 
@@ -261,7 +272,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !canViewNotifications) return;
 
     let cancelled = false;
 
@@ -281,7 +292,17 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         const response = await fetch("/api/business/notifications/push", {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+
+        /*
+         * A grant revoked after the profile was loaded is an expected auth
+         * outcome, not an application failure. Leave the bell quiet instead
+         * of logging the API's 403 into the console.
+         */
+        if (response.status === 403) {
+          if (!cancelled) setPushState("unavailable");
+          return;
+        }
 
         if (!response.ok) {
           throw new Error(data.error || "Unable to check push notifications");
@@ -326,7 +347,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     return () => {
       cancelled = true;
     };
-  }, [persistPushSubscription, user]);
+  }, [canViewNotifications, persistPushSubscription, user]);
 
   const enablePushNotifications = async () => {
     if (!pushPublicKey || pushBusy) return;
@@ -747,6 +768,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   const load = useCallback(async () => {
+    if (!canViewNotifications) return;
+
     try {
       const token = localStorage.getItem("indocia-token");
 
@@ -788,9 +811,11 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     } catch {
       /* the bell never shouts about its own failures */
     }
-  }, [router, title]);
+  }, [canViewNotifications, router, title]);
 
   useEffect(() => {
+    if (!canViewNotifications) return;
+
     seenIdsRef.current = null;
 
     load();
@@ -804,7 +829,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       window.clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [load, pathname]);
+  }, [canViewNotifications, load, pathname]);
 
   /* The unread count rides along in the tab title, so it stays visible
      even when the header itself is scrolled away or the tab is parked. */
@@ -1067,6 +1092,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
 
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
         {/* NOTIFICATIONS */}
+        {canViewNotifications && (
         <div className="relative" ref={bellRef}>
           <button
             type="button"
@@ -1310,6 +1336,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             </div>
           )}
         </div>
+        )}
 
         {/* PROFILE */}
         <div className="relative" ref={profileRef}>
