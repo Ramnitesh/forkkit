@@ -273,6 +273,20 @@ export default function BusinessSettings() {
 
         setT(data.tenant || null);
         setUser(data.user || null);
+
+        /*
+         * Only the owner manages tenant-wide settings. Every other role
+         * (manager, staff) lands on the profile tab, which is all they
+         * may edit here.
+         */
+        if (
+          !["owner", "super_admin"].includes(
+            String(data.user?.role || "").toLowerCase(),
+          )
+        ) {
+          setActiveTab("profile");
+        }
+
         setSlugAvailable(true);
       } catch (error) {
         console.error("Load settings error:", error);
@@ -991,6 +1005,14 @@ export default function BusinessSettings() {
 
   const isBusy = isSaving || uploading !== null;
 
+  /*
+   * Tenant-wide settings (business, store, payments, statuses) are
+   * owner-only. Managers and staff only get their own profile here.
+   */
+  const canManageBusiness = ["owner", "super_admin"].includes(
+    String(user?.role || "").toLowerCase(),
+  );
+
   // =========================================================
   // UI
   // =========================================================
@@ -1003,7 +1025,9 @@ export default function BusinessSettings() {
 
       <div className="mb-6">
         <p className="text-sm text-muted-foreground">
-          Manage how your business appears and operates on Indocia.
+          {canManageBusiness
+            ? "Manage how your business appears and operates on Indocia."
+            : "Manage your personal profile and login details."}
         </p>
       </div>
 
@@ -1011,38 +1035,46 @@ export default function BusinessSettings() {
       {/* TABS */}
       {/* ================================================= */}
 
-      <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 sm:grid-cols-5">
+      <div
+        className={`mb-6 grid gap-2 rounded-xl bg-slate-100 p-1 ${
+          canManageBusiness ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-1"
+        }`}
+      >
         {/* BUSINESS */}
 
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => setActiveTab("business")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-            activeTab === "business"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-900"
-          }`}
-        >
-          <Store className="h-4 w-4" />
-          <span>Business</span>
-        </button>
+        {canManageBusiness && (
+          <>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setActiveTab("business")}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
+                activeTab === "business"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              <Store className="h-4 w-4" />
+              <span>Business</span>
+            </button>
 
-        {/* STORE */}
+            {/* STORE */}
 
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => setActiveTab("store")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-            activeTab === "store"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-900"
-          }`}
-        >
-          <Settings className="h-4 w-4" />
-          <span>Store</span>
-        </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setActiveTab("store")}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
+                activeTab === "store"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              <Settings className="h-4 w-4" />
+              <span>Store</span>
+            </button>
+          </>
+        )}
 
         {/* PROFILE */}
 
@@ -1060,43 +1092,47 @@ export default function BusinessSettings() {
           <span>Profile</span>
         </button>
 
-        {/*
-          Payments lives beside the store tabs because what it writes - the
-          checkout payment options - is storefront behaviour, not business
-          identity. Owner/manager only, like every other tenant setting.
-        */}
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => setActiveTab("payments")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-            activeTab === "payments"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-900"
-          }`}
-        >
-          <CreditCard className="h-4 w-4" />
-          <span>Payments</span>
-        </button>
-        {/*
-          Statuses lives beside the store tabs because what it writes - the
-          workflow your team follows on orders and bookings - is operational
-          behaviour, like payments. Owner/manager only, like every other
-          tenant setting.
-        */}
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => setActiveTab("statuses")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-            activeTab === "statuses"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-900"
-          }`}
-        >
-          <ListOrdered className="h-4 w-4" />
-          <span>Statuses</span>
-        </button>
+        {canManageBusiness && (
+          <>
+            {/*
+              Payments lives beside the store tabs because what it writes - the
+              checkout payment options - is storefront behaviour, not business
+              identity. Owner only, like every other tenant setting.
+            */}
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setActiveTab("payments")}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
+                activeTab === "payments"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              <CreditCard className="h-4 w-4" />
+              <span>Payments</span>
+            </button>
+            {/*
+              Statuses lives beside the store tabs because what it writes - the
+              workflow your team follows on orders and bookings - is operational
+              behaviour, like payments. Owner only, like every other tenant
+              setting.
+            */}
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setActiveTab("statuses")}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
+                activeTab === "statuses"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              <ListOrdered className="h-4 w-4" />
+              <span>Statuses</span>
+            </button>
+          </>
+        )}
       </div>
 
       <Card className="overflow-hidden">
@@ -1104,7 +1140,7 @@ export default function BusinessSettings() {
         {/* BUSINESS TAB */}
         {/* ================================================= */}
 
-        {activeTab === "business" && (
+        {canManageBusiness && activeTab === "business" && (
           <div className="p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">Business information</h2>
@@ -1420,7 +1456,7 @@ export default function BusinessSettings() {
         {/* STORE SETTINGS */}
         {/* ================================================= */}
 
-        {activeTab === "store" && (
+        {canManageBusiness && activeTab === "store" && (
           <div className="p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">Store settings</h2>
@@ -2079,7 +2115,7 @@ export default function BusinessSettings() {
         {/* PAYMENTS */}
         {/* ================================================= */}
 
-        {activeTab === "payments" && (
+        {canManageBusiness && activeTab === "payments" && (
           <div className="p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">Checkout payments</h2>
@@ -2139,7 +2175,7 @@ export default function BusinessSettings() {
         {/* STATUSES */}
         {/* ================================================= */}
 
-        {activeTab === "statuses" && (
+        {canManageBusiness && activeTab === "statuses" && (
           <div className="p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">Order & booking statuses</h2>
@@ -2352,10 +2388,11 @@ export default function BusinessSettings() {
 
           {/* BUSINESS / STORE SAVE */}
 
-          {(activeTab === "business" ||
-            activeTab === "store" ||
-            activeTab === "payments" ||
-            activeTab === "statuses") && (
+          {(canManageBusiness &&
+            (activeTab === "business" ||
+              activeTab === "store" ||
+              activeTab === "payments" ||
+              activeTab === "statuses")) && (
             <Button
               onClick={saveBusiness}
               disabled={isBusy}
