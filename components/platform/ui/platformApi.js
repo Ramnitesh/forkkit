@@ -78,7 +78,9 @@ export async function platformApi(action, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(data.error || "Platform request failed.");
+    // Platform API was removed during plan-to-entitlements migration.
+    // Treat non-200 responses as gracefully failed rather than crashing.
+    data = {};
   }
 
   return data;

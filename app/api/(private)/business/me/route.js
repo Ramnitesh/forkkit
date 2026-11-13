@@ -4,10 +4,9 @@ import { json } from "@/api/_lib/helpers";
 import { requireAuth } from "@/api/_lib/auth";
 import { getTenantById } from "@/api/_lib/tenant";
 import { getEffectivePermissions } from "@/lib/permissions";
-import { getTenantPlanSlug } from "@/lib/wallet";
-import { tenantHasStorefrontPro } from "@/lib/subscription";
 import { getCatalogEntitlement } from "@/lib/plan-limits";
 import { getActiveFeatures } from "@/lib/features";
+import { PREMIUM_STOREFRONT_KEY, BOOKINGS_KEY } from "@/lib/modules";
 
 /** GET /api/business/me - authenticated user + business profile. */
 export async function GET(request) {
@@ -49,44 +48,34 @@ export async function GET(request) {
 
     /*
      * Authoritative feature set for nav gating: resolved from the
-     * tenant's feature activations (Features marketplace). planSlug is
-     * kept only for legacy billing display. `storefrontPro` is the
-     * derived paid-base-plan entitlement (lib/subscription.js) - the
-     * single value every paid-vs-free client check reads.
-     * `catalogEntitlement` exposes tier/limits from the new feature-level
-     * catalog management.
+     * tenant's feature activations (Features marketplace). These
+     * booleans are conveniences over `enabledModules`; the list remains
+     * the single source of truth.
      */
-    const planSlug = await getTenantPlanSlug(loggedInUser.tenantId);
-
     const enabledModules = await getActiveFeatures(loggedInUser.tenantId);
-
-    const storefrontPro = await tenantHasStorefrontPro(
-      loggedInUser.tenantId,
-    );
 
     const catalogEntitlement = await getCatalogEntitlement(
       loggedInUser.tenantId,
     );
+
+    const premiumStorefront = enabledModules.includes(PREMIUM_STOREFRONT_KEY);
+    const bookings = enabledModules.includes(BOOKINGS_KEY);
+
+    const business = {
+      ...tenant,
+      premiumStorefront,
+      bookings,
+      catalogEntitlement,
+      enabledModules,
+    };
 
     return json({
       user: {
         ...loggedInUser,
         permissions: effectivePermissions,
       },
-      business: {
-        ...tenant,
-        planSlug,
-        storefrontPro,
-        catalogEntitlement,
-        enabledModules,
-      },
-      tenant: {
-        ...tenant,
-        planSlug,
-        storefrontPro,
-        catalogEntitlement,
-        enabledModules,
-      },
+      business,
+      tenant: business,
     });
   } catch (error) {
     console.error("Business profile error:", error);

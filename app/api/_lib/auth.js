@@ -5,7 +5,7 @@ import { getDb } from "@/lib/mongodb";
 import { toE164 } from "@/lib/supabase";
 import { tokenHasPermission, hasPermission } from "@/lib/permissions";
 import { MODULES } from "@/lib/modules";
-import { getTenantEnabledModules, getTenantPlanSlug } from "@/lib/wallet";
+import { getTenantEnabledModules } from "@/lib/wallet";
 import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
 import { err } from "./helpers";
 
@@ -156,9 +156,9 @@ export async function requirePermission(request, permissionKey, action = "read")
 /**
  * Verifies the request token, an optional permission, AND a module gate.
  *
- * Returns `{ user }` when everything passes. When the tenant's plan does
- * not include the module, returns `{ error, upgradeRequired }` so callers
- * can return the error directly (or deep-link to /business/subscription).
+ * Returns `{ user }` when everything passes. When the tenant does not
+ * have the feature active, returns `{ error, upgradeRequired }` so callers
+ * can return the error directly (or deep-link to /business/features).
  *
  * Usage:
  *   const { user, error, upgradeRequired } = await requireModule(
@@ -195,7 +195,7 @@ export async function requireModule(
     return {
       user: auth.user,
       upgradeRequired: moduleKey,
-      error: err(`Upgrade your plan to use ${label}`, 403),
+      error: err(`Enable the ${label} feature to continue`, 403),
     };
   }
 

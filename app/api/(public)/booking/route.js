@@ -3,8 +3,7 @@ import { v4 as uuid } from "uuid";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
 import { supportsBookings } from "@/lib/business-capabilities";
-import { planIncludesBookings } from "@/lib/record-access";
-import { getEffectiveTenantSubscription } from "@/lib/subscription";
+import { BOOKINGS_KEY } from "@/lib/modules";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
@@ -94,22 +93,21 @@ export async function POST(request) {
   }
 
   /* -------------------------------------------------------
-     PLAN GATE - bookings ship with the Growth plan
+     FEATURE GATE - bookings are a feature entitlement
 
      The orders page already locks booking-capable tenants out of
-     processing when their plan doesn't include bookings (with a
+     processing when the `bookings` feature is not active (with a
      grandfathered exception for tenants holding booking records). This
-     is the matching storefront-side enforcement so a Free/Business
-     tenant's customers cannot place bookings nobody can process.
+     is the matching storefront-side enforcement so customers cannot
+     place bookings nobody can process.
      Grandfathering mirrors lib/record-access: a tenant that already
-     has booking records keeps taking new ones even after a downgrade.
+     has booking records keeps taking new ones even after the feature is
+     turned off.
   ------------------------------------------------------- */
 
-  const effective = await getEffectiveTenantSubscription(tenant.id);
+  const enabledModules = await getTenantEnabledModules(tenant.id);
 
-  const planSlug = String(effective?.planSlug || "free").toLowerCase();
-
-  if (!planIncludesBookings(planSlug)) {
+  if (!enabledModules.includes(BOOKINGS_KEY)) {
     const { rows: bookingCountRows } = await db.query(
       `
         SELECT COUNT(*)::int AS count
@@ -125,9 +123,9 @@ export async function POST(request) {
 
     if (!hasExistingBookings) {
       return err(
-        "Bookings are included in the Growth plan. Upgrade to start taking reservations.",
+        "Bookings are not enabled for this business yet.",
         403,
-        "plan_required",
+        "feature_required",
       );
     }
   }

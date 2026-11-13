@@ -5,10 +5,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { supportsDelivery } from "@/lib/business-capabilities";
-import {
-  getEffectiveTenantSubscription,
-  tenantHasStorefrontPro,
-} from "@/lib/subscription";
+import { BOOKINGS_KEY } from "@/lib/modules";
 import { getCatalogEntitlement } from "@/lib/plan-limits";
 import { validateOutletForWrite } from "@/lib/outlets";
 import { ensureCustomerRecord } from "@/lib/customers";
@@ -671,21 +668,14 @@ export async function GET(request) {
       count: stageCounts[stage.key] || 0,
     }));
 
-    const effectiveSubscription = await getEffectiveTenantSubscription(
-      user.tenantId,
-    );
-
-    const planSlug = String(
-      effectiveSubscription?.planSlug || "free",
-    ).toLowerCase();
-
     /*
-     * "Free" means the tenant has no paid catalog tier (free plan or
-     * no plan at all). Uses the new feature-level catalog entitlement
-     * rather than the legacy storefrontPro predicate.
+     * "Free" means the tenant has no paid catalog tier. Uses the
+     * feature-level catalog entitlement rather than a plan.
      */
     const catalogEntitlement = await getCatalogEntitlement(user.tenantId);
     const isFreePlan = catalogEntitlement.tier === "free";
+
+    const bookingsEntitled = enabledModules.includes(BOOKINGS_KEY);
 
     /*
      * Booking entitlement for the Orders & Appointments page.
@@ -718,7 +708,7 @@ export async function GET(request) {
 
     const access = getRecordAccess({
       template: tenant?.template,
-      planSlug,
+      bookingsEntitled,
       bookingCount: Number(bookingCountRows[0]?.count || 0),
     });
 
@@ -782,9 +772,9 @@ export async function GET(request) {
       // the server has already used it to decide staff record scoping.
       teamsEnabled,
       bookingCount: Number(bookingCountRows[0]?.count || 0),
-      subscription: {
-        planName: effectiveSubscription?.planName || "Free",
-        planSlug,
+      entitlements: {
+        bookings: bookingsEntitled,
+        catalogTier: catalogEntitlement.tier,
         isFreePlan,
       },
     });

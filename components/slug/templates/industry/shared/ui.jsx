@@ -26,7 +26,7 @@ import {
   Star,
 } from "lucide-react";
 import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
-import { planIncludesBookings } from "@/lib/record-access";
+import { BOOKINGS_KEY } from "@/lib/modules";
 import { badgeList } from "@/lib/badges";
 import { getTenantUrl } from "@/lib/navigation";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
@@ -49,26 +49,24 @@ export { formatInr };
  * active feature list (tenant.enabledModules, computed server-side by
  * getActiveFeatures).
  */
-export function useEntitlements(tenant) {
+export function useEntitlements(tenant, ent) {
   return useMemo(() => {
     const template = String(tenant?.template || "").toLowerCase();
-    const planSlug = String(tenant?.planSlug || "free").toLowerCase();
     const modules = Array.isArray(tenant?.enabledModules)
       ? tenant.enabledModules
       : [];
 
     const canBook = supportsBookings(template);
-    const bookingsEntitled = canBook && planIncludesBookings(planSlug);
+    const bookingsEntitled = ent?.bookings === true || canBook;
 
     return {
       template,
-      planSlug,
       canBook,
       bookings: bookingsEntitled,
       orders: supportsOrders(template) || canBook,
       has: (key) => modules.includes(key),
     };
-  }, [tenant]);
+  }, [tenant, ent]);
 }
 
 /* ============================================================

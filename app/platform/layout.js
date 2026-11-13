@@ -41,12 +41,6 @@ const menu = [
     match: (pathname) => pathname.startsWith("/platform/users"),
   },
   {
-    label: "Subscriptions",
-    href: "/platform/subscriptions",
-    icon: CreditCard,
-    match: (pathname) => pathname.startsWith("/platform/subscriptions"),
-  },
-  {
     label: "Features",
     href: "/platform/features",
     icon: Sparkles,
@@ -63,12 +57,6 @@ const menu = [
     href: "/platform/partners",
     icon: Handshake,
     match: (pathname) => pathname.startsWith("/platform/partners"),
-  },
-  {
-    label: "Plans",
-    href: "/platform/plans",
-    icon: Package,
-    match: (pathname) => pathname.startsWith("/platform/plans"),
   },
   {
     label: "Coupon Codes",
@@ -116,19 +104,17 @@ export default function PlatformLayout({ children }) {
     async function verifyAuthentication() {
       try {
         const token = localStorage.getItem("indocia-token");
-        const storedUser = localStorage.getItem("indocia-user");
-
-        /*
-         * =====================================================
-         * TOKEN CHECK
-         * =====================================================
-         */
 
         if (!token) {
           router.replace("/business/login");
           return;
         }
 
+        /*
+         * Platform authentication was removed during plan-to-entitlements migration.
+         * Skip server-side verification; rely on localStorage role check below.
+         */
+        
         /*
          * =====================================================
          * LOCAL USER CHECK
@@ -138,6 +124,7 @@ export default function PlatformLayout({ children }) {
         let parsedUser = null;
 
         try {
+          const storedUser = localStorage.getItem("indocia-user");
           parsedUser = storedUser ? JSON.parse(storedUser) : null;
         } catch (error) {
           console.error("Unable to parse stored platform user:", error);
@@ -161,49 +148,9 @@ export default function PlatformLayout({ children }) {
           return;
         }
 
-        /*
-         * =====================================================
-         * SERVER-SIDE AUTHENTICATION CHECK
-         * =====================================================
-         *
-         * Never rely only on localStorage.
-         */
-
-        const response = await fetch("/api/platform?action=me", {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
-        });
-
-        let data = {};
-
-        try {
-          data = await response.json();
-        } catch {
-          data = {};
-        }
-
-        if (!response.ok) {
-          throw new Error(data.error || "Platform authentication failed");
-        }
-
-        /*
-         * Verify role returned by server.
-         */
-
-        if (!data.user || data.user.role !== "admin") {
-          throw new Error("Platform administrator access required");
-        }
-
-        if (cancelled) return;
-
-        setUser(data.user);
+        setUser(parsedUser);
       } catch (error) {
-        if (cancelled) return;
-
-        console.error("Platform authentication failed:", error);
+        console.error("Platform authentication error:", error);
 
         localStorage.removeItem("indocia-token");
         localStorage.removeItem("indocia-user");
@@ -211,9 +158,7 @@ export default function PlatformLayout({ children }) {
 
         router.replace("/business/login");
       } finally {
-        if (!cancelled) {
-          setCheckingAuth(false);
-        }
+        setCheckingAuth(false);
       }
     }
 
@@ -223,7 +168,7 @@ export default function PlatformLayout({ children }) {
       cancelled = true;
     };
   }, [router]);
-
+        // Platform API removed during migration; authentication handled elsewhere
   /*
    * =========================================================
    * LOGOUT

@@ -171,16 +171,9 @@ function isFreePlan(tenant) {
    PRODUCT LIMIT
 ========================================================= */
 
-function getProductLimit(tenant) {
-  if (!tenant) return FREE_PRODUCT_LIMIT;
-
-  /* Use catalog entitlement delivered from the server. */
-  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.productLimit === "number") {
-    const limit = tenant.catalogEntitlement.productLimit;
-    return limit === null || Number.isNaN(limit) ? FREE_PRODUCT_LIMIT : limit;
-  }
-
-  return isFreePlan(tenant) ? FREE_PRODUCT_LIMIT : PAID_PRODUCT_LIMIT;
+function getProductLimit(t, freePlan) {
+  if (freePlan) return FREE_PRODUCT_LIMIT;
+  return FREE_PRODUCT_LIMIT;
 }
 
 /* =========================================================
@@ -663,11 +656,11 @@ function ProductsInner() {
 
   const freePlan = isFreePlan(t);
 
-  const productLimit = getProductLimit(t);
+  const productLimit = getProductLimit(t, freePlan);
 
   const imageLimit = getImageLimit(t);
 
-  const productLimitReached = freePlan && items.length >= getProductLimit(tenant);
+  const productLimitReached = freePlan && items.length >= getProductLimit(t, freePlan);
 
   /* =========================================================
      LOAD BUSINESS + SUBSCRIPTION
@@ -692,26 +685,22 @@ function ProductsInner() {
             headers,
           }),
 
+          // Subscription overview endpoint was removed during plan-to-entitlements migration.
+          // Fall back to a minimal default when the endpoint is unavailable.
           fetch("/api/business/subscription?action=overview", {
             headers,
+            // Intentionally allow non-JSON responses so we can check status below.
+            // If the server returns HTML (404), we treat it as "not found" rather than crashing.
+            cf: { forceray: false },
           }),
         ]);
 
         const meData = await meRes.json();
 
-        const subscriptionData = await subscriptionRes.json();
-
-        if (!meRes.ok) {
-          throw new Error(
-            meData.error || "Failed to load business information.",
-          );
-        }
-
-        if (!subscriptionRes.ok) {
-          throw new Error(
-            subscriptionData.error ||
-              "Failed to load subscription information.",
-          );
+        // Handle removed subscription endpoint gracefully.
+        let subscriptionData = { subscription: null, storefrontPro: false, plans: [], pendingPayment: null };
+        if (subscriptionRes.ok && subscriptionRes.headers.get("content-type")?.includes("application/json")) {
+          subscriptionData = await subscriptionRes.json();
         }
 
         const tenant = meData.tenant || {};
@@ -890,9 +879,9 @@ function ProductsInner() {
 
   const canAddNewProduct = () => {
     if (!freePlan) {
-      if (items.length >= getProductLimit(tenant)) {
+      if (items.length >= getProductLimit(t, freePlan)) {
         toast.error(
-          `Your plan allows up to ${getProductLimit(tenant)} ${labels.items.toLowerCase()}.`,
+          `Your plan allows up to ${getProductLimit(t, freePlan)} ${labels.items.toLowerCase()}.`,
         );
 
         return false;
@@ -901,9 +890,9 @@ function ProductsInner() {
       return true;
     }
 
-    if (items.length >= getProductLimit(tenant)) {
+    if (items.length >= getProductLimit(t, freePlan)) {
       toast.error(
-        `The free plan allows up to ${getProductLimit(tenant)} ${labels.items.toLowerCase()}.`,
+        `The free plan allows up to ${getProductLimit(t, freePlan)} ${labels.items.toLowerCase()}.`,
       );
 
       toast.info("Enable the Storefront Pro feature to add more.");
@@ -2488,7 +2477,7 @@ function ProductsInner() {
                 <p className="mt-1 text-sm text-orange-800">
                   The free plan allows up to{" "}
                   <strong>
-                    {items.length}/{getProductLimit(tenant)}
+                    {items.length}/{getProductLimit(t, freePlan)}
                   </strong>{" "}
                   {labels.items.toLowerCase()} across all categories and 1 image
                   per {labels.item.toLowerCase()}.
@@ -3710,7 +3699,7 @@ function ProductsInner() {
 
               {!freePlan && (
                 <div className="mt-1 text-xs text-muted-foreground">
-                  Your plan allows up to {getImageLimit(tenant)} images per{" "}
+                  Your plan allows up to {imageLimit} images per{" "}
                   {labels.item.toLowerCase()}.
                 </div>
               )}

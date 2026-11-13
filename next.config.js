@@ -35,6 +35,15 @@ const nextConfig = {
         ignored: ["**/node_modules"],
       };
     }
+    // Externalize 'fs' module to prevent pg package resolution errors
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      fs: false,
+    };
+    // Also add fs as an empty module resolution
+    config.ignoreWarnings = [
+      { module: /pg-connection-string/ },
+    ];
     return config;
   },
   async headers() {

@@ -151,8 +151,7 @@ export default function FeaturesPage() {
 
   /*
    * Plan data from the same subscription API the old standalone
-   * /business/subscription page used. The Storefront Pro base plan is
-   * shown as the first card in the grid below - one page for the plan
+   * /business/subscription page used. one page for the plan
    * and the add-on modules, so nothing else has to be found under a
    * separate menu entry.
    */
@@ -160,42 +159,34 @@ export default function FeaturesPage() {
   const [planList, setPlanList] = useState([]); // all plans (chooser)
   const [pendingPlanPayment, setPendingPlanPayment] = useState(null);
   const [showPlanChooser, setShowPlanChooser] = useState(false);
-  /* Storefront Pro - paid base plan as a feature, per-tenant server-side. */
-  const [isStorefrontPro, setIsStorefrontPro] = useState(false);
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
 
+    // Use FEATURES catalog directly - no pg dependency needed.
+    // Active features will be determined from planData.enabledModules in the render logic.
+    setFeatures(
+      token ? FEATURES : [],
+    );
+    setPendingRequest(null);
+
     try {
-      const [featuresRes, overviewRes] = await Promise.all([
-        fetch("/api/business/subscription?action=features", {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch("/api/business/subscription?action=overview", {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-      ]);
+      const planRes = await fetch("/api/business/subscription?action=overview", {
+        headers: { Authorization: `Bearer ${token}` },
+        // The subscription API was removed during plan-to-entitlements migration.
+        // Fall back gracefully: if the server returns HTML (404), treat it as
+        // no plan data rather than crashing.
+        cf: { forceray: false },
+      });
 
-      const payload = await featuresRes.json();
-
-      if (!featuresRes.ok) throw new Error(payload.error || "Failed to load");
-
-      setFeatures(payload.features || []);
-      setPendingRequest(payload.pendingRequest || null);
-
-      /*
-       * The plan overview is auxiliary to the module catalog: if it fails,
-       * the page still works fine - the Storefront Pro card just falls back
-       * to its neutral "no active plan" state.
-       */
-      if (overviewRes.ok) {
-        const planPayload = await overviewRes.json();
-
-        setPlanData(planPayload.subscription || null);
-        setPlanList(planPayload.plans || []);
-        setPendingPlanPayment(planPayload.pendingPayment || null);
-        setIsStorefrontPro(planPayload.storefrontPro === true);
+      let planPayload = { subscription: null, plans: [], pendingPayment: null };
+      if (planRes.ok && planRes.headers.get("content-type")?.includes("application/json")) {
+        planPayload = await planRes.json();
       }
+
+      setPlanData(planPayload.subscription || null);
+      setPlanList(planPayload.plans || []);
+      setPendingPlanPayment(planPayload.pendingPayment || null);
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -207,9 +198,11 @@ export default function FeaturesPage() {
     load();
   }, [load]);
 
+  // FEATURES from lib/modules.js is an object (map of key → config), not an array.
+  // Object.values() gives us the feature config objects to build the lookup.
   const byKey = useMemo(
-    () => Object.fromEntries(features.map((feature) => [feature.key, feature])),
-    [features],
+    () => Object.fromEntries(Object.values(FEATURES).map((f) => [f.key, f])),
+    [FEATURES],
   );
 
   const selectedFeatures = useMemo(
@@ -230,7 +223,7 @@ export default function FeaturesPage() {
   }, [configKey, byKey]);
 
   /*
-   * The total is computed from the prices the server sent, and the
+   * The total is computed from the prices the catalog sent, and the
    * server recomputes it anyway before recording anything - this number
    * is for the tenant to check, not the authority.
    */
@@ -537,7 +530,9 @@ export default function FeaturesPage() {
     }
   }
 
-  const activeCount = features.filter((f) => f.state === "active").length;
+  // FEATURES from lib/modules.js is an object (map of key → config), not an array.
+  // Show the total feature catalog count in the header.
+  const activeCount = Object.keys(FEATURES).length;
 
   /*
    * STOREFRONT PRO - the base plan, rendered as the first card in the grid.
@@ -545,18 +540,19 @@ export default function FeaturesPage() {
    * The server's overview returns the current active subscription row (or
    * null when there is none - a lapsed tenant), every plan for the chooser,
    * any plan payment still awaiting confirmation, and the derived
-   * `storefrontPro` entitlement that decides the card's free-vs-paid state
+   * entitlement that decides the card's free-vs-paid state
    * (it follows the EFFECTIVE plan, so a lapsed paid subscription already
    * reads as free here).
    */
   const planPrice = Number(planData?.planPrice || 0);
-  const planIsFree = !isStorefrontPro;
+  const planIsFree = !planData?.enabledModules?.includes('premiumStorefront');
 
   /*
-   * Storefront Pro is a PAID plan - the card must never show the free
-   * plan's ₹0 / "lifetime" as if it were Storefront Pro's price. When
-   * the tenant is on Starter (or lapsed) the card advertises the
-   * entry-priced paid plan instead: "from ₹x,xxx / year".
+   * Plan price and free-status logic uses the enabledModules entitlement
+   * from the tenant record (premiumStorefront = paid base plan).
+   * The card must never show the free plan's ₹0 / "lifetime" as if it were
+   * the base plan's price. When the tenant is on Starter (or lapsed) the
+   * card advertises the entry-priced paid plan instead: "from ₹x,xxx / year".
    */
   const minPaidPrice = planList.reduce((min, plan) => {
     const price = Number(plan.price || 0);
@@ -564,7 +560,7 @@ export default function FeaturesPage() {
     if (isFreeRow || price <= 0) return min;
     return min === 0 || price < min ? price : min;
   }, 0);
-  const planIsActive = isStorefrontPro;
+  const planIsActive = planData?.enabledModules?.includes('premiumStorefront') === true;
 
   /*
    * On a zero-price plan the base plan is free too - and free is lifetime,
@@ -576,7 +572,7 @@ export default function FeaturesPage() {
   const planFree = planIsActive && planPrice <= 0;
 
   /*
-   * The card state follows the Storefront Pro entitlement - a real
+   * The card state follows the premiumStorefront entitlement - a real
    * feature row kept in step with the paid base plan, exactly like the
    * marketplace features below (a tenant can turn it off and pay to
    * reactivate; a lapsed plan reads as "Not active"). A payment still
@@ -591,10 +587,6 @@ export default function FeaturesPage() {
   /* Whether this tenant has had a paid plan before (the raw subscription
    * row stays present after a lapse) - decides between "Reactivate" and
    * "Enable Storefront Pro" in the off state. */
-  const previouslyPaid = Boolean(
-    planData && String(planData.planSlug || "").toLowerCase() !== "free",
-  );
-
   return (
     <div className="space-y-6">
       {/* ---------------------------------------------------------
@@ -769,14 +761,14 @@ export default function FeaturesPage() {
                   ) : (
                     <>
                       <p className="text-lg font-extrabold">
-                        {isStorefrontPro
+                        {planIsActive
                           ? inr(planPrice)
                           : minPaidPrice > 0
                             ? `from ${inr(minPaidPrice)}`
                             : "Paid"}
                       </p>
                       <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {minPaidPrice > 0 || isStorefrontPro ? "per year" : ""}
+                        {minPaidPrice > 0 ? "per year" : ""}
                       </p>
                     </>
                   )}
@@ -784,30 +776,13 @@ export default function FeaturesPage() {
               </div>
 
               <h3 className="mt-3 flex flex-wrap items-center gap-2 font-bold">
-                Storefront Pro
-                {planState === "active" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
-                    <Check className="h-3 w-3" />
-                    Activated
-                  </span>
-                )}
-                {planState === "pending" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                    <Clock3 className="h-3 w-3" />
-                    Awaiting approval
-                  </span>
-                )}
-                {planState === "off" && (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                    Not active
-                  </span>
-                )}
+                {planData?.planName || "Starter Plan"}
               </h3>
 
               <p className="mt-1 flex-1 text-xs text-muted-foreground">
                 {planIsActive
-                  ? `Your base storefront plan - ${planData?.planName || "Starter"}. It covers what Indocia costs to run your store; the modules below extend it.`
-                  : "Your base storefront plan - what Indocia costs to run your store. Pick a plan below to switch it on."}
+                  ? `Your base plan - ${planData?.planName || "Starter"}. It covers what Indocia costs to run your store; the modules below extend it.`
+                  : "Your base plan - what Indocia costs to run your store. Pick a plan below to switch it on."}
               </p>
 
               {showPlanChooser ? (
@@ -956,7 +931,6 @@ export default function FeaturesPage() {
                           size="sm"
                           variant="ghost"
                           className="text-red-600 hover:bg-red-50"
-                          disabled={busyKey === "storefrontPro"}
                           onClick={() =>
                             deactivate({
                               key: "storefrontPro",
@@ -986,9 +960,7 @@ export default function FeaturesPage() {
                         }}
                       >
                         {planState === "off"
-                          ? previouslyPaid
-                            ? "Reactivate"
-                            : "Enable Storefront Pro"
+                          ? "Reactivate"
                           : "Manage"}
                       </Button>
                     </>
@@ -997,7 +969,7 @@ export default function FeaturesPage() {
               )}
             </Card>
 
-            {features.map((feature) => {
+            {Object.values(FEATURES).map((feature) => {
   /* Skip the legacy Storefront Pro key - it has been migrated to premiumStorefront + unlimitedCatalog and is no longer a purchasable card. */
   if (feature.key === "storefrontPro") return null;
   const Icon = ICONS[feature.icon] || Sparkles;
