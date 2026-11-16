@@ -32,6 +32,7 @@ import {
   getTenantActivitySearch,
   getTenantActivityTimeline,
   getRecentActivity,
+  getTenantActivityExport,
 } from "@/lib/platform-analytics";
 import {
   getFeatureRequests,
@@ -626,6 +627,8 @@ export async function GET(request) {
     if (action === "analytics-traffic") {
       const result = await getTrafficSummary({
         days: url.searchParams.get("days") || 14,
+        from: url.searchParams.get("from") || undefined,
+        to: url.searchParams.get("to") || undefined,
       });
 
       return json(result);
@@ -643,6 +646,8 @@ export async function GET(request) {
     if (action === "analytics-visitors") {
       const result = await getTrafficVisitors({
         days: url.searchParams.get("days") || 14,
+        from: url.searchParams.get("from") || undefined,
+        to: url.searchParams.get("to") || undefined,
         query: url.searchParams.get("query") || "",
         limit: url.searchParams.get("limit") || 50,
         offset: url.searchParams.get("offset") || 0,
@@ -666,6 +671,8 @@ export async function GET(request) {
 
       const result = await getTrafficVisitorViews({
         visitorId,
+        from: url.searchParams.get("from") || undefined,
+        to: url.searchParams.get("to") || undefined,
         limit: url.searchParams.get("limit") || 50,
         offset: url.searchParams.get("offset") || 0,
       });
@@ -684,6 +691,8 @@ export async function GET(request) {
     if (action === "analytics-tenants") {
       const result = await getTenantActivitySearch({
         query: url.searchParams.get("query") || "",
+        from: url.searchParams.get("from") || undefined,
+        to: url.searchParams.get("to") || undefined,
         limit: url.searchParams.get("limit") || 50,
       });
 
@@ -706,8 +715,20 @@ export async function GET(request) {
 
       const result = await getTenantActivityTimeline({
         tenantId,
+        from: url.searchParams.get("from") || undefined,
+        to: url.searchParams.get("to") || undefined,
         limit: url.searchParams.get("limit") || 50,
         offset: url.searchParams.get("offset") || 0,
+      });
+
+      return json(result);
+    }
+
+    if (action === "analytics-tenant-activity-export") {
+      const result = await getTenantActivityExport({
+        query: url.searchParams.get("query") || "",
+        from: url.searchParams.get("from") || undefined,
+        to: url.searchParams.get("to") || undefined,
       });
 
       return json(result);
@@ -723,6 +744,8 @@ export async function GET(request) {
     if (action === "analytics-recent") {
       const result = await getRecentActivity({
         limit: url.searchParams.get("limit") || 20,
+        from: url.searchParams.get("from") || undefined,
+        to: url.searchParams.get("to") || undefined,
       });
 
       return json(result);

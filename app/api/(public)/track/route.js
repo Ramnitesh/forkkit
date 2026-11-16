@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 
-import {
-  TRAFFIC_EVENT_TYPES,
-  logTrafficEvent,
-} from "@/lib/platform-analytics";
-import { clientIpFromRequest } from "@/lib/geo";
+import { TRAFFIC_EVENT_TYPES, logTrafficEvent } from "@/lib/platform-analytics";
+import { clientIpFromRequest, locationFromRequest } from "@/lib/geo";
 
 /* =========================================================
    POST /api/track
@@ -32,8 +29,12 @@ export async function POST(request) {
     }
 
     const headers = request.headers;
+    const timezone = String(body.timezone || "").slice(0, 80);
+    const location = locationFromRequest(request, timezone);
 
-    const referrer = String(headers.get("referer") || headers.get("referrer") || "");
+    const referrer = String(
+      body.referrer || headers.get("referer") || headers.get("referrer") || "",
+    );
 
     const userAgent = String(headers.get("user-agent") || "");
 
@@ -45,7 +46,9 @@ export async function POST(request) {
       deviceType = "mobile";
     } else if (/tablet|ipad/i.test(ua)) {
       deviceType = "tablet";
-    } else if (/bot|crawler|spider|slurp|bingpreview|facebookexternalhit/i.test(ua)) {
+    } else if (
+      /bot|crawler|spider|slurp|bingpreview|facebookexternalhit/i.test(ua)
+    ) {
       deviceType = "bot";
     }
 
@@ -57,10 +60,18 @@ export async function POST(request) {
       pagePath: String(body.pagePath || "").slice(0, MAX_PAGE_PATH),
       pageTitle: String(body.pageTitle || "").slice(0, MAX_PAGE_TITLE),
       referrer,
+      siteHost: headers.get("host") || "",
+      utmSource: String(body.utmSource || "").slice(0, 100),
+      utmMedium: String(body.utmMedium || "").slice(0, 100),
+      utmCampaign: String(body.utmCampaign || "").slice(0, 150),
+      searchQuery: String(body.searchQuery || "").slice(0, 120),
       userAgent,
       deviceType,
       ip: clientIpFromRequest(request),
-      timezone: String(body.timezone || "").slice(0, 80),
+      timezone,
+      country: location.country,
+      city: location.city,
+      region: location.region,
     });
 
     return NextResponse.json({ ok: true });

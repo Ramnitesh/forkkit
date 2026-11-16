@@ -2,8 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-
-const STORAGE_KEY = "indocia-visitor-id";
+import {
+  getFirstTouchAttribution,
+  getVisitorId,
+  sendVisitorEvent,
+} from "@/lib/visitor-tracking";
 
 /* =========================================================
    VisitorTracker
@@ -18,29 +21,6 @@ const STORAGE_KEY = "indocia-visitor-id";
    - "unique visitors" is an honest approximation per browser,
    which is all the platform admin needs to see traffic trends.
 ========================================================= */
-
-function getVisitorId() {
-  try {
-    let id = window.localStorage.getItem(STORAGE_KEY);
-
-    if (!id) {
-      id = crypto.randomUUID();
-
-      window.localStorage.setItem(STORAGE_KEY, id);
-    }
-
-    return id;
-  } catch {
-    /* localStorage can be unavailable (private mode, sandboxed
-       iframes). A fresh id per page view still keeps the beacon
-       working, just with less merging across pages. */
-    try {
-      return crypto.randomUUID();
-    } catch {
-      return `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    }
-  }
-}
 
 export default function VisitorTracker({ scope = "site", slug = null }) {
   const pathname = usePathname();
@@ -70,11 +50,12 @@ export default function VisitorTracker({ scope = "site", slug = null }) {
       lastBeat.current = { path: pathname, at: Date.now() };
 
       try {
+        const attribution = getFirstTouchAttribution();
         const payload = {
-          eventType: "page_view",
           visitorId: getVisitorId(),
           pagePath: pathname,
           pageTitle: typeof document !== "undefined" ? document.title : "",
+          ...attribution,
           timezone:
             typeof Intl !== "undefined" &&
             typeof Intl.DateTimeFormat === "function"
@@ -86,12 +67,7 @@ export default function VisitorTracker({ scope = "site", slug = null }) {
           payload.tenantSlug = slug;
         }
 
-        fetch("/api/track", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          keepalive: true,
-        }).catch(() => {});
+        sendVisitorEvent("page_view", payload);
       } catch {
         /* Tracking is additive - never let it disturb the page. */
       }

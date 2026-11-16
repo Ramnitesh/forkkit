@@ -19,6 +19,7 @@ import {
   LogIn,
   UserPlus,
   ArrowLeft,
+  ArrowUpToLine,
   Search,
   Globe,
 } from "lucide-react";
@@ -72,6 +73,30 @@ function shortDate(value) {
   }
 }
 
+function dateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultDateRange() {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - 13);
+  return { from: dateInputValue(start), to: dateInputValue(end) };
+}
+
+function dayCount(from, to) {
+  if (!from || !to || from > to) return 0;
+  return (
+    Math.floor(
+      (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+        86400000,
+    ) + 1
+  );
+}
+
 function formatLastActivity(value) {
   if (!value) return "Never";
 
@@ -111,6 +136,110 @@ function referrerHost(referrer) {
   }
 }
 
+function downloadTrafficCsv(traffic, from, to) {
+  if (!traffic) return;
+
+  const rows = [
+    ["Indocia Market Intelligence"],
+    ["Date range", `${from} to ${to}`],
+    [],
+    ["Daily activity"],
+    [
+      "Date",
+      "Page views",
+      "Unique visitors",
+      "Signup attempts",
+      "Active tenants",
+      "Tenant events",
+      "Tenant logins",
+    ],
+    ...(traffic.daily || []).map((day) => [
+      day.date,
+      day.views,
+      day.visitors,
+      day.signupAttempts,
+      day.activeTenants,
+      day.tenantEvents,
+      day.tenantLogins,
+    ]),
+    [],
+    ["Traffic sources"],
+    ["Source", "Medium", "Campaign", "Views", "Visitors"],
+    ...(traffic.sources || []).map((item) => [
+      item.source,
+      item.medium,
+      item.campaign,
+      item.views,
+      item.visitors,
+    ]),
+    [],
+    ["Catalog searches"],
+    ["Search query", "Searches", "Visitors"],
+    ...(traffic.searches || []).map((item) => [
+      item.query,
+      item.searches,
+      item.visitors,
+    ]),
+    [],
+    ["Top pages"],
+    ["Page", "Views"],
+    ...(traffic.topPages || []).map((item) => [item.path, item.views]),
+    [],
+    ["Top stores"],
+    ["Store", "Slug", "Views", "Visitors"],
+    ...(traffic.topStores || []).map((item) => [
+      item.name,
+      item.slug,
+      item.views,
+      item.visitors,
+    ]),
+    [],
+    ["Countries"],
+    ["Country", "Views", "Visitors"],
+    ...(traffic.topCountries || []).map((item) => [
+      item.country,
+      item.views,
+      item.visitors,
+    ]),
+  ];
+
+  const csv = rows
+    .map((row) =>
+      row
+        .map((value) => {
+          const text = String(value ?? "");
+          const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+          return `"${safeText.replaceAll('"', '""')}"`;
+        })
+        .join(","),
+    )
+    .join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `indocia-market-intelligence-${from}-to-${to}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(value) {
+  const text = String(value ?? "");
+  const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replaceAll('"', '""')}"`;
+}
+
+function saveCsv(filename, rows) {
+  const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function Kpi({ icon: Icon, label, value, accent }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -130,7 +259,12 @@ function Kpi({ icon: Icon, label, value, accent }) {
 export default function PlatformAnalyticsPage() {
   const [tab, setTab] = useState("traffic");
 
-  const [days, setDays] = useState(14);
+  const [initialRange] = useState(defaultDateRange);
+  const [dateFrom, setDateFrom] = useState(initialRange.from);
+  const [dateTo, setDateTo] = useState(initialRange.to);
+  const [draftFrom, setDraftFrom] = useState(initialRange.from);
+  const [draftTo, setDraftTo] = useState(initialRange.to);
+  const days = dayCount(dateFrom, dateTo);
 
   const [traffic, setTraffic] = useState(null);
 
@@ -159,6 +293,7 @@ export default function PlatformAnalyticsPage() {
   const [visitorViewsLoading, setVisitorViewsLoading] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [appliedSearchTerm, setAppliedSearchTerm] = useState("");
 
   const [tenants, setTenants] = useState([]);
 
@@ -171,6 +306,8 @@ export default function PlatformAnalyticsPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [error, setError] = useState("");
+  const [exportingActivity, setExportingActivity] = useState(false);
+  const [exportNotice, setExportNotice] = useState("");
 
   const loadTraffic = useCallback(
     async (showLoader = true) => {
@@ -181,7 +318,7 @@ export default function PlatformAnalyticsPage() {
 
       try {
         const result = await platformApi("analytics-traffic", {
-          query: { days },
+          query: { from: dateFrom, to: dateTo },
         });
 
         setTraffic(result);
@@ -194,34 +331,42 @@ export default function PlatformAnalyticsPage() {
         setRefreshing(false);
       }
     },
-    [days],
+    [dateFrom, dateTo],
   );
 
-  const loadTenants = useCallback(async (term) => {
-    try {
-      const result = await platformApi("analytics-tenants", {
-        query: { query: term || undefined, limit: 100 },
-      });
+  const loadTenants = useCallback(
+    async (term) => {
+      try {
+        const result = await platformApi("analytics-tenants", {
+          query: {
+            query: term || undefined,
+            from: dateFrom,
+            to: dateTo,
+            limit: 100,
+          },
+        });
 
-      setTenants(result.tenants || []);
-    } catch (err) {
-      console.error("Tenant activity load error:", err);
+        setTenants(result.tenants || []);
+      } catch (err) {
+        console.error("Tenant activity load error:", err);
 
-      setError(err?.message || "Unable to load tenant activity.");
-    }
-  }, []);
+        setError(err?.message || "Unable to load tenant activity.");
+      }
+    },
+    [dateFrom, dateTo],
+  );
 
   const loadRecent = useCallback(async () => {
     try {
       const result = await platformApi("analytics-recent", {
-        query: { limit: 12 },
+        query: { limit: 12, from: dateFrom, to: dateTo },
       });
 
       setRecent(result.entries || []);
     } catch (err) {
       console.error("Recent activity load error:", err);
     }
-  }, []);
+  }, [dateFrom, dateTo]);
 
   const loadVisitors = useCallback(
     async (term, useOffset) => {
@@ -230,7 +375,8 @@ export default function PlatformAnalyticsPage() {
       try {
         const result = await platformApi("analytics-visitors", {
           query: {
-            days,
+            from: dateFrom,
+            to: dateTo,
             query: term || undefined,
             limit: 50,
             offset: useOffset || 0,
@@ -254,74 +400,151 @@ export default function PlatformAnalyticsPage() {
         setVisitorLoading(false);
       }
     },
-    [days],
+    [dateFrom, dateTo],
   );
 
-  const loadVisitorViews = useCallback(async (visitorId, useOffset) => {
-    setVisitorViewsLoading(true);
+  const loadVisitorViews = useCallback(
+    async (visitorId, useOffset) => {
+      setVisitorViewsLoading(true);
 
-    try {
-      const result = await platformApi("analytics-visitor-views", {
-        query: {
-          visitorId,
-          limit: 50,
-          offset: useOffset || 0,
-        },
-      });
+      try {
+        const result = await platformApi("analytics-visitor-views", {
+          query: {
+            visitorId,
+            from: dateFrom,
+            to: dateTo,
+            limit: 50,
+            offset: useOffset || 0,
+          },
+        });
 
-      setVisitorViews((prev) =>
-        useOffset
-          ? [...prev, ...(result.entries || [])]
-          : result.entries || [],
-      );
+        setVisitorViews((prev) =>
+          useOffset
+            ? [...prev, ...(result.entries || [])]
+            : result.entries || [],
+        );
 
-      setVisitorViewsTotal(Number(result.total || 0));
+        setVisitorViewsTotal(Number(result.total || 0));
 
-      setVisitorViewsOffset(Number(useOffset || 0));
-    } catch (err) {
-      console.error("Visitor views load error:", err);
-    } finally {
-      setVisitorViewsLoading(false);
-    }
-  }, []);
-
-  const didMount = useRef(false);
+        setVisitorViewsOffset(Number(useOffset || 0));
+      } catch (err) {
+        console.error("Visitor views load error:", err);
+      } finally {
+        setVisitorViewsLoading(false);
+      }
+    },
+    [dateFrom, dateTo],
+  );
 
   useEffect(() => {
     if (tab === "traffic") {
-      loadTraffic();
+      if (trafficView === "visitors") loadVisitors(visitorTerm, 0);
+      else loadTraffic();
     } else {
-      loadTenants(searchTerm);
-
+      loadTenants(appliedSearchTerm);
       loadRecent();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [
+    tab,
+    trafficView,
+    dateFrom,
+    dateTo,
+    loadTraffic,
+    loadVisitors,
+    visitorTerm,
+    loadTenants,
+    appliedSearchTerm,
+    loadRecent,
+  ]);
 
-  useEffect(() => {
-    if (didMount.current && tab === "traffic") {
-      if (trafficView === "visitors") {
-        loadVisitors(visitorTerm, 0);
+  const applyDateRange = () => {
+    const count = dayCount(draftFrom, draftTo);
+    if (!count) {
+      setError(
+        "Choose a valid date range with the start date on or before the end date.",
+      );
+      return;
+    }
+    if (count > 366) {
+      setError("Date ranges are limited to 366 days.");
+      return;
+    }
+    setError("");
+    setSelectedVisitor(null);
+    setVisitorViews([]);
+    setDateFrom(draftFrom);
+    setDateTo(draftTo);
+  };
+
+  const selectQuickRange = (rangeDays) => {
+    const end = new Date();
+    const start = new Date(end);
+    start.setDate(start.getDate() - rangeDays + 1);
+    const from = dateInputValue(start);
+    const to = dateInputValue(end);
+    setDraftFrom(from);
+    setDraftTo(to);
+    setDateFrom(from);
+    setDateTo(to);
+    setSelectedVisitor(null);
+    setVisitorViews([]);
+  };
+
+  const exportTenantActivity = async () => {
+    setExportingActivity(true);
+    setExportNotice("");
+    try {
+      const result = await platformApi("analytics-tenant-activity-export", {
+        query: {
+          from: dateFrom,
+          to: dateTo,
+          query: appliedSearchTerm || undefined,
+        },
+      });
+      const rows = [
+        [
+          "Date",
+          "Store",
+          "Slug",
+          "Actor",
+          "Event",
+          "Page",
+          "Details",
+          "Tenant ID",
+          "Event ID",
+        ],
+        ...(result.entries || []).map((entry) => [
+          entry.createdAt,
+          entry.tenantName,
+          entry.tenantSlug,
+          entry.actorName,
+          RECENT_LABELS[entry.eventType] || entry.eventType,
+          entry.pagePath,
+          entry.detail ? JSON.stringify(entry.detail) : "",
+          entry.tenantId,
+          entry.id,
+        ]),
+      ];
+      saveCsv(`indocia-tenant-activity-${dateFrom}-to-${dateTo}.csv`, rows);
+      if (result.truncated) {
+        setExportNotice(
+          "Export reached the 25,000 event limit. Narrow the date range to include all events.",
+        );
       } else {
-        loadTraffic();
+        setExportNotice(
+          `${result.entries?.length || 0} activity events exported.`,
+        );
       }
-    } else {
-      didMount.current = true;
+    } catch (err) {
+      setError(err?.message || "Unable to export tenant activity.");
+    } finally {
+      setExportingActivity(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days]);
-
-  useEffect(() => {
-    if (tab === "traffic" && trafficView === "visitors") {
-      loadVisitors(visitorTerm, 0);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trafficView]);
+  };
 
   const handleSearch = () => {
     setSelectedTenant(null);
-
-    loadTenants(searchTerm);
+    setAppliedSearchTerm(searchTerm.trim());
   };
 
   const handleTrafficViewChange = (view) => {
@@ -388,7 +611,16 @@ export default function PlatformAnalyticsPage() {
   const topCountries = traffic?.topCountries || [];
 
   const maxViews = useMemo(() => {
-    return Math.max(1, ...chartData.map((day) => day.views || 0));
+    return Math.max(
+      1,
+      ...chartData.map((day) =>
+        Math.max(
+          day.views || 0,
+          day.tenantEvents || 0,
+          day.signupAttempts || 0,
+        ),
+      ),
+    );
   }, [chartData]);
 
   return (
@@ -398,7 +630,7 @@ export default function PlatformAnalyticsPage() {
         description="Platform traffic and what each tenant is exploring"
         onRefresh={() => {
           if (tab === "tenants") {
-            loadTenants(searchTerm);
+            loadTenants(appliedSearchTerm);
 
             loadRecent();
           } else if (trafficView === "visitors") {
@@ -416,7 +648,7 @@ export default function PlatformAnalyticsPage() {
         </div>
       )}
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setTab("traffic")}
@@ -443,11 +675,20 @@ export default function PlatformAnalyticsPage() {
 
         {tab === "traffic" && (
           <span className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => downloadTrafficCsv(traffic, dateFrom, dateTo)}
+              disabled={!traffic}
+              className="mr-2 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <ArrowUpToLine className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
             {RANGES.map((range) => (
               <button
                 key={range.days}
                 type="button"
-                onClick={() => setDays(range.days)}
+                onClick={() => selectQuickRange(range.days)}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                   days === range.days
                     ? "border-slate-900 bg-slate-900 text-white"
@@ -459,6 +700,43 @@ export default function PlatformAnalyticsPage() {
             ))}
           </span>
         )}
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3">
+        <label className="grid gap-1 text-xs font-medium text-slate-500">
+          From
+          <input
+            type="date"
+            value={draftFrom}
+            max={draftTo || undefined}
+            onChange={(event) => setDraftFrom(event.target.value)}
+            className="h-9 rounded-lg border border-slate-200 px-2 text-sm text-slate-800"
+          />
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-slate-500">
+          Through
+          <input
+            type="date"
+            value={draftTo}
+            min={draftFrom || undefined}
+            max={dateInputValue(new Date())}
+            onChange={(event) => setDraftTo(event.target.value)}
+            className="h-9 rounded-lg border border-slate-200 px-2 text-sm text-slate-800"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={applyDateRange}
+          disabled={
+            !dayCount(draftFrom, draftTo) || dayCount(draftFrom, draftTo) > 366
+          }
+          className="h-9 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Apply dates
+        </button>
+        <span className="text-xs text-slate-400">
+          Showing {dateFrom} through {dateTo}
+        </span>
       </div>
 
       {tab === "traffic" ? (
@@ -486,248 +764,442 @@ export default function PlatformAnalyticsPage() {
 
           {trafficView === "overview" ? (
             <>
-          {/* KPI cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Kpi icon={Eye} label="Views today" value={kpis.todayViews} />
-            <Kpi
-              icon={Users}
-              label="Unique visitors"
-              value={kpis.visitors}
-              accent="text-indigo-500"
-            />
-            <Kpi
-              icon={Store}
-              label={`Active stores · ${days}d`}
-              value={kpis.activeStores}
-              accent="text-orange-500"
-            />
-            <Kpi
-              icon={LogIn}
-              label="Login attempts"
-              value={kpis.loginAttempts}
-              accent="text-emerald-500"
-            />
-            <Kpi
-              icon={UserPlus}
-              label="Signups"
-              value={kpis.signupAttempts}
-              accent="text-fuchsia-500"
-            />
-            <Kpi
-              icon={Eye}
-              label={`Views · ${days}d`}
-              value={kpis.views}
-              accent="text-rose-500"
-            />
-          </div>
-
-          {/* Chart */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h3 className="font-bold text-slate-900">Daily page views</h3>
-
-            <p className="mb-4 text-xs text-slate-400">
-              Page views vs unique visitors across storefronts and the platform site
-            </p>
-
-            {chartData.length === 0 || loading ? (
-              <div className="flex h-56 items-center justify-center text-sm text-slate-400">
-                {loading ? "Loading…" : "No traffic recorded in this window yet."}
+              {/* KPI cards */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <Kpi icon={Eye} label="Views in period" value={kpis.views} />
+                <Kpi
+                  icon={Users}
+                  label="Unique visitors"
+                  value={kpis.visitors}
+                  accent="text-indigo-500"
+                />
+                <Kpi
+                  icon={Store}
+                  label={`Active stores · ${days}d`}
+                  value={kpis.activeStores}
+                  accent="text-orange-500"
+                />
+                <Kpi
+                  icon={LogIn}
+                  label="Login attempts"
+                  value={kpis.loginAttempts}
+                  accent="text-emerald-500"
+                />
+                <Kpi
+                  icon={UserPlus}
+                  label="Signups"
+                  value={kpis.signupAttempts}
+                  accent="text-fuchsia-500"
+                />
+                <Kpi
+                  icon={Eye}
+                  label={`Views · ${days}d`}
+                  value={kpis.views}
+                  accent="text-rose-500"
+                />
               </div>
-            ) : (
-              <ResponsiveContainer width="100%" height={240}>
-                <LineChart
-                  data={chartData}
-                  margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
 
-                  <XAxis
-                    dataKey="label"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    interval="preserveStartEnd"
-                  />
-
-                  <YAxis
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    domain={[0, maxViews]}
-                    allowDecimals={false}
-                  />
-
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-
-                  <Line
-                    type="monotone"
-                    dataKey="views"
-                    name="Views"
-                    stroke="#f97316"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-
-                  <Line
-                    type="monotone"
-                    dataKey="visitors"
-                    name="Unique visitors"
-                    stroke="#6366f1"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-
-          {/* Top stores + pages */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h3 className="font-bold text-slate-900 mb-1">Top stores</h3>
-
-              <p className="mb-4 text-xs text-slate-400">
-                Where the storefront traffic is going
-              </p>
-
-              {topStores.length === 0 ? (
-                <p className="text-sm text-slate-400">No storefront views yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {topStores.map((store, index) => (
-                    <div
-                      key={store.slug}
-                      className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50"
-                    >
-                      <span className="w-5 text-xs font-semibold text-slate-400">
-                        {index + 1}
-                      </span>
-
-                      <Store className="h-4 w-4 shrink-0 text-slate-400" />
-
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium text-slate-800 truncate">
-                          {store.name}
-                        </div>
-
-                        <div className="text-[11px] text-slate-400">
-                          <StoreSlugLink slug={store.slug} /> · {templateLabel(store.template)}
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-semibold text-slate-800">
-                          {store.views.toLocaleString("en-IN")}
-                        </div>
-
-                        <div className="text-[11px] text-slate-400">
-                          {store.visitors} unique
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-6">
+              {/* Chart */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold text-slate-900 mb-1">Top pages</h3>
+                <h3 className="font-bold text-slate-900">Daily page views</h3>
 
                 <p className="mb-4 text-xs text-slate-400">
-                  Which pages visitors are opening
+                  Page views vs unique visitors across storefronts and the
+                  platform site
                 </p>
 
-                {topPages.length === 0 ? (
-                  <p className="text-sm text-slate-400">No page views yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {topPages.slice(0, 8).map((page) => (
-                      <div
-                        key={`${page.path}-${page.views}`}
-                        className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50"
-                      >
-                        <Eye className="h-4 w-4 shrink-0 text-slate-400" />
-
-                        <span className="min-w-0 flex-1 truncate font-mono text-xs text-slate-600">
-                          {page.path}
-                        </span>
-
-                        <span className="shrink-0 text-sm font-semibold text-slate-800">
-                          {page.views.toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                    ))}
+                {chartData.length === 0 || loading ? (
+                  <div className="flex h-56 items-center justify-center text-sm text-slate-400">
+                    {loading
+                      ? "Loading…"
+                      : "No traffic recorded in this window yet."}
                   </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height={240}>
+                    <LineChart
+                      data={chartData}
+                      margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+
+                      <XAxis
+                        dataKey="label"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        interval="preserveStartEnd"
+                      />
+
+                      <YAxis
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        domain={[0, maxViews]}
+                        allowDecimals={false}
+                      />
+
+                      <Tooltip
+                        contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                      />
+
+                      <Line
+                        type="monotone"
+                        dataKey="views"
+                        name="Views"
+                        stroke="#f97316"
+                        strokeWidth={2}
+                        dot={false}
+                      />
+
+                      <Line
+                        type="monotone"
+                        dataKey="visitors"
+                        name="Unique visitors"
+                        stroke="#6366f1"
+                        strokeWidth={2}
+                        dot={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="signupAttempts"
+                        name="Signup attempts"
+                        stroke="#0f766e"
+                        strokeWidth={2}
+                        dot={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="tenantEvents"
+                        name="Tenant events"
+                        stroke="#e11d48"
+                        strokeWidth={2}
+                        dot={false}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="font-bold text-slate-900 mb-1">Storefront types</h3>
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <div className="border-b border-slate-200 px-5 py-4">
+                  <h3 className="font-bold text-slate-900">Daily activity</h3>
+                  <p className="text-xs text-slate-400">
+                    Traffic and tenant activity by day
+                  </p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-slate-50 text-xs text-slate-500">
+                      <tr>
+                        <th className="px-4 py-3 font-medium">Date</th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Views
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Visitors
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Signups
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Active tenants
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Tenant events
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          Logins
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(traffic?.daily || [])
+                        .slice()
+                        .reverse()
+                        .map((day) => (
+                          <tr key={day.date}>
+                            <td className="px-4 py-3 font-medium text-slate-800">
+                              {shortDate(day.date)}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {day.views}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {day.visitors}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {day.signupAttempts}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {day.activeTenants}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {day.tenantEvents}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {day.tenantLogins}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
 
-                <p className="mb-4 text-xs text-slate-400">
-                  Which templates attract the traffic
-                </p>
+              {/* Top stores + pages */}
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900 mb-1">Top stores</h3>
 
-                <div className="flex flex-wrap gap-2">
-                  {templates.length === 0 ? (
-                    <p className="text-sm text-slate-400">No data yet.</p>
+                  <p className="mb-4 text-xs text-slate-400">
+                    Where the storefront traffic is going
+                  </p>
+
+                  {topStores.length === 0 ? (
+                    <p className="text-sm text-slate-400">
+                      No storefront views yet.
+                    </p>
                   ) : (
-                    templates.map((item) => (
-                      <span
-                        key={item.template}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
-                      >
-                        {templateLabel(item.template)}
+                    <div className="space-y-2">
+                      {topStores.map((store, index) => (
+                        <div
+                          key={store.slug}
+                          className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50"
+                        >
+                          <span className="w-5 text-xs font-semibold text-slate-400">
+                            {index + 1}
+                          </span>
 
-                        <span className="font-bold">
-                          {item.views.toLocaleString("en-IN")}
-                        </span>
-                      </span>
-                    ))
+                          <Store className="h-4 w-4 shrink-0 text-slate-400" />
+
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium text-slate-800 truncate">
+                              {store.name}
+                            </div>
+
+                            <div className="text-[11px] text-slate-400">
+                              <StoreSlugLink slug={store.slug} /> ·{" "}
+                              {templateLabel(store.template)}
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <div className="text-sm font-semibold text-slate-800">
+                              {store.views.toLocaleString("en-IN")}
+                            </div>
+
+                            <div className="text-[11px] text-slate-400">
+                              {store.visitors} unique
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-6">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                    <h3 className="font-bold text-slate-900 mb-1">Top pages</h3>
+
+                    <p className="mb-4 text-xs text-slate-400">
+                      Which pages visitors are opening
+                    </p>
+
+                    {topPages.length === 0 ? (
+                      <p className="text-sm text-slate-400">
+                        No page views yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {topPages.slice(0, 8).map((page) => (
+                          <div
+                            key={`${page.path}-${page.views}`}
+                            className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50"
+                          >
+                            <Eye className="h-4 w-4 shrink-0 text-slate-400" />
+
+                            <span className="min-w-0 flex-1 truncate font-mono text-xs text-slate-600">
+                              {page.path}
+                            </span>
+
+                            <span className="shrink-0 text-sm font-semibold text-slate-800">
+                              {page.views.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                    <h3 className="font-bold text-slate-900 mb-1">
+                      Storefront types
+                    </h3>
+
+                    <p className="mb-4 text-xs text-slate-400">
+                      Which templates attract the traffic
+                    </p>
+
+                    <div className="flex flex-wrap gap-2">
+                      {templates.length === 0 ? (
+                        <p className="text-sm text-slate-400">No data yet.</p>
+                      ) : (
+                        templates.map((item) => (
+                          <span
+                            key={item.template}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                          >
+                            {templateLabel(item.template)}
+
+                            <span className="font-bold">
+                              {item.views.toLocaleString("en-IN")}
+                            </span>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Top countries - where the traffic comes from */}
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900 mb-1">
+                    Top countries
+                  </h3>
+
+                  <p className="mb-4 text-xs text-slate-400">
+                    Best-effort from each visitor's browser timezone
+                  </p>
+
+                  {topCountries.length === 0 ? (
+                    <p className="text-sm text-slate-400">No geo data yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {topCountries.slice(0, 8).map((item) => (
+                        <div
+                          key={item.country}
+                          className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50"
+                        >
+                          <Globe className="h-4 w-4 shrink-0 text-slate-400" />
+
+                          <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
+                            {item.country}
+                          </span>
+
+                          <span className="shrink-0 text-sm font-semibold text-slate-800">
+                            {item.views.toLocaleString("en-IN")}
+                          </span>
+
+                          <span className="shrink-0 text-[11px] text-slate-400">
+                            {item.visitors} visitors
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Top countries - where the traffic comes from */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h3 className="font-bold text-slate-900 mb-1">Top countries</h3>
-
-              <p className="mb-4 text-xs text-slate-400">
-                Best-effort from each visitor's browser timezone
-              </p>
-
-              {topCountries.length === 0 ? (
-                <p className="text-sm text-slate-400">No geo data yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {topCountries.slice(0, 8).map((item) => (
-                    <div
-                      key={item.country}
-                      className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50"
-                    >
-                      <Globe className="h-4 w-4 shrink-0 text-slate-400" />
-
-                      <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
-                        {item.country}
-                      </span>
-
-                      <span className="shrink-0 text-sm font-semibold text-slate-800">
-                        {item.views.toLocaleString("en-IN")}
-                      </span>
-
-                      <span className="shrink-0 text-[11px] text-slate-400">
-                        {item.visitors} visitors
-                      </span>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900">Visitor sources</h3>
+                  <p className="mb-4 mt-1 text-xs text-slate-400">
+                    First-touch campaign or referring site. New attribution data
+                    starts collecting after this update.
+                  </p>
+                  {(traffic?.sources || []).length === 0 ? (
+                    <p className="text-sm text-slate-400">
+                      No source data in this period yet.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-100 text-xs text-slate-400">
+                          <tr>
+                            <th className="py-2 font-medium">Source</th>
+                            <th className="py-2 font-medium">Campaign</th>
+                            <th className="py-2 text-right font-medium">
+                              Visitors
+                            </th>
+                            <th className="py-2 text-right font-medium">
+                              Views
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {(traffic?.sources || []).map((item) => (
+                            <tr
+                              key={`${item.source}-${item.medium || ""}-${item.campaign || ""}`}
+                            >
+                              <td className="py-2.5 text-slate-700">
+                                {item.source}
+                              </td>
+                              <td className="py-2.5 text-xs text-slate-500">
+                                {item.campaign || item.medium || "-"}
+                              </td>
+                              <td className="py-2.5 text-right">
+                                {item.visitors}
+                              </td>
+                              <td className="py-2.5 text-right">
+                                {item.views}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+                  )}
+                </section>
+
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900">
+                    What visitors search
+                  </h3>
+                  <p className="mb-4 mt-1 text-xs text-slate-400">
+                    Catalog searches from storefront home and all-products
+                    pages.
+                  </p>
+                  {(traffic?.searches || []).length === 0 ? (
+                    <p className="text-sm text-slate-400">
+                      No catalog searches in this period yet.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-100 text-xs text-slate-400">
+                          <tr>
+                            <th className="py-2 font-medium">Search term</th>
+                            <th className="py-2 text-right font-medium">
+                              Searches
+                            </th>
+                            <th className="py-2 text-right font-medium">
+                              Visitors
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {(traffic?.searches || []).map((item) => (
+                            <tr key={item.query}>
+                              <td className="max-w-[18rem] truncate py-2.5 text-slate-700">
+                                {item.query}
+                              </td>
+                              <td className="py-2.5 text-right">
+                                {item.searches}
+                              </td>
+                              <td className="py-2.5 text-right">
+                                {item.visitors}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </div>
             </>
           ) : (
             /* ============ VISITORS: UNIQUE VIEWERS ============ */
@@ -758,7 +1230,13 @@ export default function PlatformAnalyticsPage() {
 
                       <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
                         <Globe className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />
-                        {selectedVisitor.country || "Unknown location"}
+                        {[
+                          selectedVisitor.city,
+                          selectedVisitor.region,
+                          selectedVisitor.country,
+                        ]
+                          .filter(Boolean)
+                          .join(", ") || "Unknown location"}
                       </span>
                     </div>
 
@@ -858,7 +1336,9 @@ export default function PlatformAnalyticsPage() {
                                 </div>
 
                                 <div className="text-[10px] text-slate-400">
-                                  {view.country || "-"}
+                                  {[view.city, view.region, view.country]
+                                    .filter(Boolean)
+                                    .join(", ") || "Unknown"}
                                   {view.clientIp
                                     ? ` · ${maskIp(view.clientIp)}`
                                     : ""}
@@ -916,7 +1396,7 @@ export default function PlatformAnalyticsPage() {
                     <span className="ml-auto text-xs text-slate-400">
                       {visitorTotal} unique{" "}
                       {visitorTotal === 1 ? "visitor" : "visitors"} · last{" "}
-                      {days} days
+                      {dateFrom} to {dateTo}
                     </span>
                   </div>
 
@@ -936,9 +1416,7 @@ export default function PlatformAnalyticsPage() {
                         <table className="w-full text-left text-sm">
                           <thead>
                             <tr className="border-b border-slate-200 text-xs text-slate-400">
-                              <th className="px-4 py-3 font-medium">
-                                Visitor
-                              </th>
+                              <th className="px-4 py-3 font-medium">Visitor</th>
 
                               <th className="px-4 py-3 font-medium">
                                 Location
@@ -980,7 +1458,13 @@ export default function PlatformAnalyticsPage() {
 
                                 <td className="px-4 py-3 text-xs text-slate-600">
                                   <Globe className="mr-1 inline h-3.5 w-3.5 -translate-y-px text-slate-400" />
-                                  {visitor.country || "Unknown"}
+                                  {[
+                                    visitor.city,
+                                    visitor.region,
+                                    visitor.country,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(", ") || "Unknown"}
                                 </td>
 
                                 <td className="px-4 py-3 text-xs text-slate-500">
@@ -1014,9 +1498,7 @@ export default function PlatformAnalyticsPage() {
                             disabled={visitorLoading}
                             className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                           >
-                            {visitorLoading
-                              ? "Loading…"
-                              : "Load more visitors"}
+                            {visitorLoading ? "Loading…" : "Load more visitors"}
                           </button>
                         </div>
                       )}
@@ -1045,7 +1527,10 @@ export default function PlatformAnalyticsPage() {
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {recent.map((entry) => (
                       <div
-                        key={entry.id || `${entry.tenantId}-${entry.createdAt}-${entry.eventType}`}
+                        key={
+                          entry.id ||
+                          `${entry.tenantId}-${entry.createdAt}-${entry.eventType}`
+                        }
                         className="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5"
                       >
                         <div className="min-w-0 flex-1">
@@ -1079,6 +1564,16 @@ export default function PlatformAnalyticsPage() {
               )}
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={exportTenantActivity}
+                  disabled={exportingActivity}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <ArrowUpToLine className="h-3.5 w-3.5" />
+                  {exportingActivity ? "Exporting…" : "Export activity CSV"}
+                </button>
+
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
@@ -1105,6 +1600,10 @@ export default function PlatformAnalyticsPage() {
                   {tenants.length} {tenants.length === 1 ? "store" : "stores"}
                 </span>
               </div>
+
+              {exportNotice && (
+                <p className="-mt-3 text-xs text-slate-500">{exportNotice}</p>
+              )}
 
               {tenants.length === 0 && !loading ? (
                 <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-400">
@@ -1205,7 +1704,11 @@ export default function PlatformAnalyticsPage() {
                   </span>
                 </div>
 
-                <TenantActivityFeed tenantId={selectedTenant.id} />
+                <TenantActivityFeed
+                  tenantId={selectedTenant.id}
+                  from={dateFrom}
+                  to={dateTo}
+                />
               </div>
             </>
           )}

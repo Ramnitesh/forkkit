@@ -13,6 +13,11 @@ import { useCart } from "@/lib/cart-store";
 import { getTenantOrigin } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { ALLOWED_TEMPLATES, getTemplateLabel } from "@/lib/templates";
+import {
+  getFirstTouchAttribution,
+  getVisitorId,
+  sendVisitorEvent,
+} from "@/lib/visitor-tracking";
 
 /* =========================================================
    PAGE
@@ -71,6 +76,23 @@ export default function StorefrontPage() {
   const [q, setQ] = useState("");
   const [activeCat, setActiveCat] = useState("all");
   const [dietFilter, setDietFilter] = useState("all");
+
+  useEffect(() => {
+    const query = q.trim();
+    if (query.length < 2 || !slug) return undefined;
+
+    const timer = setTimeout(() => {
+      sendVisitorEvent("search_query", {
+        visitorId: getVisitorId(),
+        tenantSlug: slug,
+        pagePath: window.location.pathname,
+        searchQuery: query,
+        ...getFirstTouchAttribution(),
+      });
+    }, 900);
+
+    return () => clearTimeout(timer);
+  }, [q, slug]);
 
   /* =======================================================
      STOREFRONT MODE
@@ -139,7 +161,9 @@ export default function StorefrontPage() {
 
   useEffect(() => {
     try {
-      const preview = new URLSearchParams(window.location.search).get("preview");
+      const preview = new URLSearchParams(window.location.search).get(
+        "preview",
+      );
 
       if (preview && ALLOWED_TEMPLATES.includes(preview)) {
         setPreviewTemplate(preview);

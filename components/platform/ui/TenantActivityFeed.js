@@ -88,7 +88,8 @@ function prettyDetail(eventType, detail) {
   if (detail.planName) {
     const parts = [detail.planName];
 
-    if (detail.amount) parts.push(`₹${Number(detail.amount).toLocaleString("en-IN")}`);
+    if (detail.amount)
+      parts.push(`₹${Number(detail.amount).toLocaleString("en-IN")}`);
 
     return parts.join(" · ");
   }
@@ -96,7 +97,12 @@ function prettyDetail(eventType, detail) {
   return null;
 }
 
-export default function TenantActivityFeed({ tenantId, compact = false }) {
+export default function TenantActivityFeed({
+  tenantId,
+  compact = false,
+  from,
+  to,
+}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -112,6 +118,8 @@ export default function TenantActivityFeed({ tenantId, compact = false }) {
         const result = await platformApi("analytics-tenant-activity", {
           query: {
             tenantId,
+            from,
+            to,
             limit: 50,
             offset: nextOffset,
           },
@@ -132,12 +140,13 @@ export default function TenantActivityFeed({ tenantId, compact = false }) {
 
         setOffset(nextOffset);
       } catch (loadError) {
-        if (mounted.current) setError(loadError?.message || "Unable to load activity.");
+        if (mounted.current)
+          setError(loadError?.message || "Unable to load activity.");
       } finally {
         if (mounted.current) setLoading(false);
       }
     },
-    [tenantId],
+    [tenantId, from, to],
   );
 
   useEffect(() => {
@@ -181,7 +190,8 @@ export default function TenantActivityFeed({ tenantId, compact = false }) {
   );
 
   const logins =
-    (data?.summary || []).find((item) => item.eventType === "login")?.count || 0;
+    (data?.summary || []).find((item) => item.eventType === "login")?.count ||
+    0;
 
   const interestTotal = summary.reduce((total, item) => total + item.count, 0);
 
@@ -234,8 +244,8 @@ export default function TenantActivityFeed({ tenantId, compact = false }) {
       {/* Timeline */}
       {entries.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-400">
-          Nothing recorded yet - once this tenant signs in and explores
-          the dashboard, their activity shows up here.
+          Nothing recorded yet - once this tenant signs in and explores the
+          dashboard, their activity shows up here.
         </div>
       ) : (
         <div className={compact ? "space-y-2" : "space-y-1"}>
@@ -251,7 +261,8 @@ export default function TenantActivityFeed({ tenantId, compact = false }) {
               >
                 <span
                   className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                    EVENT_COLORS[entry.eventType] || "bg-slate-100 text-slate-600"
+                    EVENT_COLORS[entry.eventType] ||
+                    "bg-slate-100 text-slate-600"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />

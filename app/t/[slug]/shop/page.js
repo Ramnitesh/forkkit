@@ -27,6 +27,11 @@ import {
 } from "@/components/slug/common/product-label";
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
 import { useStorefrontCart } from "@/components/slug/templates/industry/shared/cart-add";
+import {
+  getFirstTouchAttribution,
+  getVisitorId,
+  sendVisitorEvent,
+} from "@/lib/visitor-tracking";
 
 const PAGE_SIZE = 24;
 
@@ -78,6 +83,23 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    const query = q.trim();
+    if (query.length < 2 || !slug) return undefined;
+
+    const timer = setTimeout(() => {
+      sendVisitorEvent("search_query", {
+        visitorId: getVisitorId(),
+        tenantSlug: slug,
+        pagePath: window.location.pathname,
+        searchQuery: query,
+        ...getFirstTouchAttribution(),
+      });
+    }, 900);
+
+    return () => clearTimeout(timer);
+  }, [q, slug]);
 
   /*
    * Theme colour plus the label-relevant tenant fields the products API
@@ -537,7 +559,10 @@ function ShopFilters({
             Category
           </p>
           <div className="flex flex-wrap gap-2">
-            <FilterChip active={categoryId === "all"} onClick={() => onCategory("all")}>
+            <FilterChip
+              active={categoryId === "all"}
+              onClick={() => onCategory("all")}
+            >
               All
             </FilterChip>
             {categories.map((category) => (
