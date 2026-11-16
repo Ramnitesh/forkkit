@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -1255,8 +1256,10 @@ function OrdersWorkspace() {
   // visible workflow steps (and their counts) arrive together in `serverStages`.
   const [serverStages, setServerStages] = useState(null);
 
-  // Custom range picker, kept open while the user picks both endpoints.
-  const [rangeOpen, setRangeOpen] = useState(false);
+  // Filter sheet and custom range picker. Consuming the sheet's controls one
+  // at a time keeps mobile from stacking a box per filter.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [dateCustomMode, setDateCustomMode] = useState(false);
   const [rangeDraft, setRangeDraft] = useState({
     from: undefined,
     to: undefined,
@@ -1626,6 +1629,7 @@ function OrdersWorkspace() {
   const clearFilters = useCallback(() => {
     // Reset to the page's real defaults: all time, all payments, first stage.
     // Leaving any of these behind made "Clear" only partly clear the view.
+    setDateCustomMode(false);
     applyFilters(
       {
         range: undefined,
@@ -1777,13 +1781,73 @@ function OrdersWorkspace() {
   const [resourceSearch, setResourceSearch] = useState("");
   const [resourcePay, setResourcePay] = useState("all");
   const [resourceDateRange, setResourceDateRange] = useState(null);
-  const [resourceRangeOpen, setResourceRangeOpen] = useState(false);
+  const [resourceFiltersOpen, setResourceFiltersOpen] = useState(false);
+  const [resourceBookingFiltersOpen, setResourceBookingFiltersOpen] =
+    useState(false);
+  const [resourceDateCustomMode, setResourceDateCustomMode] =
+    useState(false);
   const [resourceRangeDraft, setResourceRangeDraft] = useState({
     from: undefined,
     to: undefined,
   });
   const [resourcePage, setResourcePage] = useState(1);
   const [resourcePageSize, setResourcePageSize] = useState(25);
+
+  useEffect(() => {
+    if (!filtersOpen && !resourceFiltersOpen && !resourceBookingFiltersOpen) {
+      return undefined;
+    }
+
+    /*
+     * Wheel, touchmove and scroll are all continuous events to React, so a
+     * plain setState can sit in the scheduler for a frame or two while the
+     * page is being scrolled - the sheet then floats over the list and only
+     * disappears once the gesture settles. flushSync unmounts it on the same
+     * event, which is what "close on scroll" has to look like.
+     */
+    const closeOpenFilters = () => {
+      flushSync(() => {
+        setFiltersOpen(false);
+        setResourceFiltersOpen(false);
+        setResourceBookingFiltersOpen(false);
+      });
+    };
+
+    // A gesture that starts inside one of the portalled panels is the panel's
+    // own scrolling (or a select list opened from it) - the page is not moving
+    // and closing here would make the filter unusable on small screens.
+    const isInsidePanel = (target) =>
+      target instanceof Element &&
+      Boolean(target.closest("[data-radix-popper-content-wrapper]"));
+
+    const closeUnlessInsidePanel = (event) => {
+      if (isInsidePanel(event.target)) {
+        return;
+      }
+
+      closeOpenFilters();
+    };
+
+    // Window capture sees every scroll in the document, whether the page or an
+    // inner container moved, without waiting for a scroll-end event.
+    window.addEventListener("scroll", closeUnlessInsidePanel, true);
+    window.addEventListener("wheel", closeUnlessInsidePanel, {
+      passive: true,
+      capture: true,
+    });
+    window.addEventListener("touchmove", closeUnlessInsidePanel, {
+      passive: true,
+      capture: true,
+    });
+    document.addEventListener("pointerdown", closeUnlessInsidePanel, true);
+
+    return () => {
+      window.removeEventListener("scroll", closeUnlessInsidePanel, true);
+      window.removeEventListener("wheel", closeUnlessInsidePanel, true);
+      window.removeEventListener("touchmove", closeUnlessInsidePanel, true);
+      document.removeEventListener("pointerdown", closeUnlessInsidePanel, true);
+    };
+  }, [filtersOpen, resourceFiltersOpen, resourceBookingFiltersOpen]);
 
   /*
    * Per-resource detail panel tabs. "bookings" renders the grouped list
@@ -3627,6 +3691,18 @@ function OrdersWorkspace() {
       .filter(Boolean)
       .join(", ");
 
+  const resourceLabelFor = (order) => {
+    const ids =
+      Array.isArray(order?.resourceIds) && order.resourceIds.length > 0
+        ? order.resourceIds
+        : order?.resourceId
+          ? [order.resourceId]
+          : [];
+    const names = resourceNamesForIds(ids);
+
+    return names || String(order?.customer?.tableNumber || "").trim();
+  };
+
   const openCreateDialog = () => {
     setCreateForm({
       customer: { name: "", phone: "", address: "", tableNumber: "" },
@@ -4611,6 +4687,7 @@ function OrdersWorkspace() {
     setResourceSearch("");
     setResourcePay("all");
     setResourceDateRange(null);
+    setResourceDateCustomMode(false);
     setResourceStageFilter(null);
     setResourcePage(1);
   }, []);
@@ -7820,102 +7897,84 @@ function OrdersWorkspace() {
       {/* TYPE FILTER TABS (Orders vs Appointments) - the record count and
           description live in the shared header's subtitle; the actions sit
           on the right end of this tab line. */}
-      <nav className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-1">
-        <div className="flex items-center space-x-1 sm:space-x-2">
-          <button
-            onClick={() => setTypeFilter("all")}
-            className={`px-4 py-2.5 text-sm font-semibold transition-all ${
-              typeFilter === "all"
-                ? "text-slate-900 border-b-2 border-slate-900"
-                : "text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
-            }`}
-          >
-            All{" "}
-            <span className="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-medium">
-              {loading ? "…" : scopeTotal}
-            </span>
-          </button>
-          {access.hasOrders && (
-            <button
-              onClick={() => setTypeFilter("order")}
-              className={`px-4 py-2.5 text-sm flex items-center gap-2 transition-all ${
-                typeFilter === "order"
-                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
-                  : "font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
-              }`}
-            >
-              <span>🛍️ {orderLabel}</span>
-              <span
-                className={`px-2 py-0.5 text-xs rounded-full font-semibold ${
-                  typeFilter === "order"
-                    ? "bg-blue-100 text-blue-700"
-                    : "bg-slate-100 text-slate-600 font-medium"
-                }`}
-              >
-                {loading ? "…" : typeCounts.order}
-              </span>
-            </button>
-          )}
+      <nav className="flex flex-col gap-2 border-b border-slate-200/80 pb-1 sm:flex-row sm:items-end sm:justify-between">
+        <div className="-mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:gap-2 sm:px-0">
+          {[
+            {
+              key: "all",
+              label: "All",
+              count: scopeTotal,
+              icon: null,
+            },
+            ...(access.hasOrders
+              ? [
+                  {
+                    key: "order",
+                    label: orderLabel,
+                    count: typeCounts.order,
+                    icon: null,
+                  },
+                ]
+              : []),
+            ...(access.supportsBookings || access.bookingAvailable
+              ? [
+                  {
+                    key: "booking",
+                    label: isSalon ? "Appointments" : "Bookings",
+                    count: typeCounts.booking,
+                    icon: CalendarDays,
+                  },
+                ]
+              : []),
+            ...(resourceList.length > 0
+              ? [
+                  {
+                    key: "resource",
+                    label: "Resources",
+                    count: null,
+                    icon: Armchair,
+                  },
+                ]
+              : []),
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = typeFilter === tab.key;
 
-          {/*
-            BOOKINGS TOP TAB. Drives the same bookings listing experience
-            the resource detail panel reuses below; kept in the top
-            navigation so the tab row stays All | Orders | Bookings |
-            Resources.
-          */}
-          {(access.supportsBookings || access.bookingAvailable) && (
-            <button
-              onClick={() => setTypeFilter("booking")}
-              className={`px-4 py-2.5 text-sm flex items-center gap-2 transition-all ${
-                typeFilter === "booking"
-                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
-                  : "font-semibold text-slate-600 hover:text-slate-900 hover:border-slate-300 border-b-2 border-transparent"
-              }`}
-            >
-              <CalendarDays className="w-4 h-4 text-slate-400" />
-              <span>{isSalon ? "Appointments" : "Bookings"}</span>
-              <span
-                className={`px-2 py-0.5 text-xs rounded-full font-semibold ${
-                  typeFilter === "booking"
-                    ? "bg-blue-100 text-blue-700"
-                    : "bg-slate-100 text-slate-600 font-medium"
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setTypeFilter(tab.key)}
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-[13px] transition-all sm:px-3.5 sm:text-sm ${
+                  isActive
+                    ? tab.key === "booking"
+                      ? "border-violet-600 font-bold text-violet-700"
+                      : tab.key === "order"
+                        ? "border-blue-600 font-bold text-blue-700"
+                        : "border-slate-900 font-bold text-slate-900"
+                    : "border-transparent font-semibold text-slate-600 hover:border-slate-300 hover:text-slate-900"
                 }`}
               >
-                {loading ? "…" : typeCounts.booking}
-              </span>
-            </button>
-          )}
-          {resourceList.length > 0 && (
-            <button
-              onClick={() => setTypeFilter("resource")}
-              className={`px-4 py-2.5 text-sm flex items-center gap-1.5 transition-all ${
-                typeFilter === "resource"
-                  ? "font-bold text-blue-600 border-b-2 border-blue-600"
-                  : "font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent"
-              }`}
-            >
-              <Armchair className="w-4 h-4 text-slate-400" />
-              Resources
-            </button>
-          )}
+                {Icon ? <Icon className="h-4 w-4 opacity-70" /> : null}
+                {tab.label}
+                {tab.count !== null && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                      isActive ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {loading ? "…" : tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-        <div className="flex items-center gap-2 py-1.5 flex-wrap">
-          <span className="hidden md:flex items-center text-xs text-slate-500 gap-1.5 mr-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <div className="flex items-center gap-2 pb-1.5 sm:pb-0">
+          <span className="hidden items-center gap-1.5 text-xs text-slate-500 md:flex">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
             Live auto-refresh enabled
           </span>
 
-          {canUsePos && (
-            <Button
-              asChild
-              className="inline-flex items-center bg-gradient-to-r from-orange-500 to-rose-500 px-4 py-2 rounded-lg text-sm font-semibold text-white shadow-md shadow-orange-500/25 transition hover:shadow-lg hover:shadow-orange-500/30 hover:brightness-105"
-            >
-              <Link href={posHref}>
-                <MonitorSmartphone className="w-4 h-4 mr-1.5 text-white" />
-                POS New Order / Appointment
-              </Link>
-            </Button>
-          )}
           <Button
             type="button"
             variant="outline"
@@ -7923,20 +7982,32 @@ function OrdersWorkspace() {
             onClick={() => loadOrders(false)}
             disabled={refreshing}
             title="Refresh records"
-            className="p-2 border border-slate-200 rounded-lg text-slate-600 bg-white hover:bg-slate-50 transition-colors shadow-sm"
+            className="h-10 w-10 shrink-0 rounded-lg border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
           >
             <RefreshCw
-              className={`w-4 h-4 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
+              className={`h-4 w-4 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
             />
           </Button>
+
+          {canUsePos && (
+            <Button
+              asChild
+              className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-gradient-to-r from-orange-500 to-rose-500 px-4 text-sm font-semibold text-white shadow-md shadow-orange-500/25 transition hover:shadow-lg hover:shadow-orange-500/30 hover:brightness-105 sm:w-auto sm:flex-none"
+            >
+              <Link href={posHref}>
+                <MonitorSmartphone className="mr-1.5 h-4 w-4 text-white" />
+                <span className="truncate">POS New Order / Appointment</span>
+              </Link>
+            </Button>
+          )}
         </div>
       </nav>
 
       {typeFilter !== "resource" && (
         <>
           {/* WORKFLOW STEPPER TABS */}
-          <section className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm">
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
+          <section className="bg-white rounded-xl border border-slate-200 p-2 sm:p-2.5 shadow-sm">
+            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:overflow-visible md:pb-0 xl:grid-cols-5">
               {stages
                 .filter(
                   (stage) => !stage.orphan || (stageCounts[stage.key] || 0) > 0,
@@ -7960,45 +8031,45 @@ function OrdersWorkspace() {
                     <button
                       key={stage.key}
                       onClick={() => setActiveStage(stage.key)}
-                      className={`relative flex flex-col p-3 rounded-lg text-left transition focus:outline-none group ${
+                      className={`relative flex min-w-[138px] shrink-0 flex-col rounded-lg p-2.5 text-left transition focus:outline-none group sm:min-w-[150px] md:min-w-0 md:p-3 ${
                         isActive
                           ? `${theme.activeBg} border-2 ${theme.activeBorder}`
                           : `bg-white border border-slate-200 ${theme.hover}`
                       }`}
                     >
-                      <div className="flex items-center justify-between w-full gap-2">
+                      <div className="flex w-full items-center justify-between gap-2">
                         <span
-                          className={`text-xs font-semibold tracking-wider uppercase flex items-center gap-1.5 ${
+                          className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider sm:text-xs ${
                             isActive ? theme.text : "text-slate-500"
                           }`}
                         >
                           <span
-                            className={`w-2 h-2 rounded-full ${theme.dot}`}
+                            className={`h-2 w-2 rounded-full ${theme.dot}`}
                           />
                           {kicker}
                         </span>
                         <span
-                          className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${
                             isActive ? theme.badgeActive : theme.badge
                           }`}
                         >
                           {count}
                         </span>
                       </div>
-                      <span className="text-sm font-medium text-slate-900 mt-1 break-words">
+                      <span className="mt-1 break-words text-[13px] font-medium leading-snug text-slate-900 sm:text-sm">
                         {stage.label}
                       </span>
                       <span
-                        className={`text-[11px] font-medium ${isActive ? theme.text : "text-slate-500"}`}
+                        className={`mt-0.5 text-[10px] font-medium sm:text-[11px] ${isActive ? theme.text : "text-slate-500"}`}
                       >
                         {hint}
                       </span>
                       {isActive && (
                         <div
-                          className={`hidden md:block absolute -right-3 top-1/2 -translate-y-1/2 z-10 ${theme.arrow}`}
+                          className={`absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 md:block ${theme.arrow}`}
                         >
                           <svg
-                            className="w-4 h-4"
+                            className="h-4 w-4"
                             fill="currentColor"
                             viewBox="0 0 20 20"
                           >
@@ -8016,172 +8087,232 @@ function OrdersWorkspace() {
             </div>
           </section>
 
-          {/* FILTER TOOLBAR - POS Style */}
-          <section className="flex flex-col md:flex-row items-stretch md:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={searchTerm}
-                onChange={(e) =>
-                  applyFilters({
-                    search: e.target.value || undefined,
-                    page: undefined,
-                  })
-                }
-                placeholder="Search name, phone, order ID (#D32...), or service..."
-                aria-label="Search by customer name, phone or order ID"
-                className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50/50"
-              />
+          {/* FILTER TOOLBAR - one search field and one filter sheet, so
+              mobile never stacks a separate box per filter. */}
+          <section className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3">
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={searchTerm}
+                  onChange={(e) =>
+                    applyFilters({
+                      search: e.target.value || undefined,
+                      page: undefined,
+                    })
+                  }
+                  placeholder="Search name, phone, order ID, or service..."
+                  aria-label="Search by customer name, phone or order ID"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
+              <Popover
+                open={filtersOpen}
+                onOpenChange={(open) => {
+                  setFiltersOpen(open);
+
+                  if (open) {
+                    setRangeDraft({
+                      from: dateFrom ? new Date(dateFrom) : undefined,
+                      to: dateTo ? new Date(dateTo) : undefined,
+                    });
+                  }
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={hasActiveFilters ? "default" : "outline"}
+                    className={`h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${
+                      hasActiveFilters
+                        ? "bg-slate-900 text-white hover:bg-slate-800"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <svg
+                      className="mr-1.5 h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      ></path>
+                    </svg>
+                    Filters
+                    {hasActiveFilters && (
+                      <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold">
+                        {[dateFrom || dateTo, paymentFilter, searchTerm].filter(
+                          Boolean,
+                        ).length}
+                      </span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+
+                <PopoverContent
+                  align="end"
+                  className="max-h-[80vh] w-[min(320px,calc(100vw-2rem))] space-y-3 overflow-y-auto p-3"
+                >
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Date range
+                    </div>
+
+                    <Select
+                      value={dateCustomMode ? "custom" : activePreset}
+                      onValueChange={(value) => {
+                        if (value === "custom") {
+                          setDateCustomMode(true);
+                          setRangeDraft({
+                            from: dateFrom ? new Date(dateFrom) : undefined,
+                            to: dateTo ? new Date(dateTo) : undefined,
+                          });
+                        } else {
+                          setDateCustomMode(false);
+                          setDatePreset(value);
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        className="h-10 w-full rounded-lg border-slate-200 bg-white text-sm"
+                        aria-label="Date range"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+
+                      <SelectContent>
+                        {DATE_PRESETS.map((preset) => (
+                          <SelectItem key={preset.key} value={preset.key}>
+                            {preset.label}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="custom">Custom range</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <p className="text-[11px] text-muted-foreground">
+                      {describeDateRange(dateFrom, dateTo)}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Payment
+                    </div>
+
+                    <Select
+                      value={paymentFilter || "all"}
+                      onValueChange={(value) =>
+                        setPaymentFilter(value === "all" ? null : value)
+                      }
+                    >
+                      <SelectTrigger
+                        className="h-10 w-full rounded-lg border-slate-200 bg-white text-sm"
+                        aria-label="Payment Status"
+                      >
+                        <SelectValue placeholder="All Payments" />
+                      </SelectTrigger>
+
+                      <SelectContent>
+                        <SelectItem value="all">All Payments</SelectItem>
+                        <SelectItem value="paid">Paid</SelectItem>
+                        <SelectItem value="unpaid">Unpaid</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {(dateCustomMode || activePreset === "custom") && (
+                    <div className="space-y-1.5 border-t pt-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Choose custom dates
+                      </div>
+
+                      <div className="overflow-auto">
+                        <Calendar
+                          mode="range"
+                          numberOfMonths={1}
+                          selected={rangeDraft}
+                          onSelect={(range) => {
+                            setRangeDraft(range || {});
+
+                            if (range?.from && range?.to) {
+                              setDateRange(
+                                dayStartIso(range.from),
+                                dayAfterEndIso(range.to),
+                              );
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 border-t pt-3">
+                    <span className="text-[11px] text-muted-foreground">
+                      Rows per page
+                    </span>
+
+                    <Select value={String(pageSize)} onValueChange={setPageSize}>
+                      <SelectTrigger className="h-8 w-[100px] text-[11px]">
+                        <SelectValue />
+                      </SelectTrigger>
+
+                      <SelectContent>
+                        {[10, 25, 50, 100].map((size) => (
+                          <SelectItem key={size} value={String(size)}>
+                            {size} / page
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {hasActiveFilters && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={clearFilters}
+                      className="h-9 w-full rounded-lg border-slate-200 text-sm text-slate-600"
+                    >
+                      Clear all filters
+                    </Button>
+                  )}
+                </PopoverContent>
+              </Popover>
             </div>
 
-            <Select
-              value={activePreset}
-              onValueChange={(value) => {
-                if (value === "custom") {
-                  setRangeOpen(true);
-                  setRangeDraft({
-                    from: dateFrom ? new Date(dateFrom) : undefined,
-                    to: dateTo ? new Date(dateTo) : undefined,
-                  });
-                } else {
-                  setDatePreset(value);
-                }
-              }}
-            >
-              <SelectTrigger
-                className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                aria-label="Date range"
-              >
-                <SelectValue />
-              </SelectTrigger>
-
-              <SelectContent>
-                {DATE_PRESETS.map((preset) => (
-                  <SelectItem key={preset.key} value={preset.key}>
-                    {preset.label}
-                  </SelectItem>
-                ))}
-                <SelectItem value="custom">Custom range</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={paymentFilter || "all"}
-              onValueChange={(value) =>
-                setPaymentFilter(value === "all" ? null : value)
-              }
-            >
-              <SelectTrigger
-                className="py-2 pl-3 pr-8 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                aria-label="Payment Status"
-              >
-                <SelectValue placeholder="All Payments" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="all">All Payments</SelectItem>
-                <SelectItem value="paid">Paid</SelectItem>
-                <SelectItem value="unpaid">Unpaid</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Popover
-              open={rangeOpen}
-              onOpenChange={(open) => {
-                setRangeOpen(open);
-
-                if (open) {
-                  setRangeDraft({
-                    from: dateFrom ? new Date(dateFrom) : undefined,
-                    to: dateTo ? new Date(dateTo) : undefined,
-                  });
-                }
-              }}
-            >
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={activePreset === "custom" ? "default" : "outline"}
-                  className="inline-flex items-center px-3 py-2 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50"
-                >
-                  <svg
-                    className="w-4 h-4 mr-1 text-slate-500"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                    ></path>
-                  </svg>
-                  More filters
-                </Button>
-              </PopoverTrigger>
-
-              <PopoverContent align="end" className="w-[290px] space-y-2 p-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Custom date range
-                </div>
-
-                <p className="text-[11px] text-muted-foreground">
-                  {describeDateRange(dateFrom, dateTo)}
-                </p>
-
-                <div className="-mx-1">
-                  <Calendar
-                    mode="range"
-                    numberOfMonths={1}
-                    selected={rangeDraft}
-                    onSelect={(range) => {
-                      setRangeDraft(range || {});
-
-                      if (range?.from && range?.to) {
-                        setDateRange(
-                          dayStartIso(range.from),
-                          dayAfterEndIso(range.to),
-                        );
-                      }
-                    }}
-                    initialFocus
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-2 border-t pt-2">
-                  <span className="text-[11px] text-muted-foreground">
-                    Rows per page
-                  </span>
-
-                  <Select value={String(pageSize)} onValueChange={setPageSize}>
-                    <SelectTrigger className="h-7 w-[92px] text-[11px]">
-                      <SelectValue />
-                    </SelectTrigger>
-
-                    <SelectContent>
-                      {[10, 25, 50, 100].map((size) => (
-                        <SelectItem key={size} value={String(size)}>
-                          {size} / page
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </PopoverContent>
-            </Popover>
-
             {hasActiveFilters && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={clearFilters}
-                className="h-9 shrink-0 rounded-xl px-3 text-sm text-slate-600"
-              >
-                Clear
-              </Button>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+                {searchTerm && (
+                  <span className="max-w-full truncate rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                    Search: {searchTerm}
+                  </span>
+                )}
+                {(dateFrom || dateTo) && (
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                    {DATE_PRESETS.find((p) => p.key === activePreset)?.label ||
+                      "Custom range"}
+                  </span>
+                )}
+                {paymentFilter && (
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium capitalize text-slate-600">
+                    {paymentFilter}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="ml-auto text-[11px] font-semibold text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
             )}
           </section>
         </>
@@ -8197,10 +8328,13 @@ function OrdersWorkspace() {
                 <Armchair className="h-4 w-4 text-slate-500" />
                 Resources
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Live availability. Click a resource to see every booking,
-                appointment price and linked order. Bookings without a resource
-                sit under Other / Unmapped.
+              <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
+                <span className="sm:hidden">Tap a resource to see bookings.</span>
+                <span className="hidden sm:inline">
+                  Live availability. Click a resource to see every booking,
+                  appointment price and linked order. Bookings without a
+                  resource sit under Other / Unmapped.
+                </span>
               </p>
             </div>
           </div>
@@ -8321,17 +8455,17 @@ function OrdersWorkspace() {
 
             return (
               <>
-                <div className="grid gap-2.5 border-b border-slate-100 bg-slate-50/50 p-3 sm:grid-cols-2 xl:grid-cols-5">
+                <div className="flex snap-x gap-2 overflow-x-auto border-b border-slate-100 bg-slate-50/50 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>div]:w-[136px] [&>div]:min-w-[136px] [&>div]:shrink-0 [&>div]:snap-start [&>div]:p-2.5 [&>div>div>span]:hidden md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:p-3 md:[&>div]:w-auto md:[&>div]:min-w-0 md:[&>div]:p-3 md:[&>div>div>span]:flex xl:grid-cols-5">
                   <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                           Total resources
                         </p>
-                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
                           {resourceList.length}
                         </p>
-                        <p className="mt-1 text-[10px] text-slate-500">
+                        <p className="mt-1 hidden text-[10px] text-slate-500 md:block">
                           {floors.length
                             ? floors.length === 1
                               ? `Across ${floors[0]}`
@@ -8351,10 +8485,10 @@ function OrdersWorkspace() {
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
                           Available now
                         </p>
-                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
                           {availableCount}
                         </p>
-                        <p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-700">
+                        <p className="mt-1 hidden items-center gap-1 text-[10px] text-emerald-700 md:flex">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                           Ready to book
                         </p>
@@ -8371,10 +8505,10 @@ function OrdersWorkspace() {
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-700">
                           In use
                         </p>
-                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
                           {inUseResources.length}
                         </p>
-                        <p className="mt-1 text-[10px] text-violet-700">
+                        <p className="mt-1 hidden text-[10px] text-violet-700 md:block">
                           Currently occupied
                         </p>
                       </div>
@@ -8390,13 +8524,13 @@ function OrdersWorkspace() {
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-700">
                           Vacated
                         </p>
-                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
                           {vacatedResources.length}
                         </p>
-                        <p className="mt-1 truncate text-[10px] text-orange-800">
+                        <p className="mt-1 hidden truncate text-[10px] text-orange-800 md:block">
                           {vacatedSummary
                             ? `${vacatedSummary.resource.name} · ${vacatedTime}`
-                            : "No recently vacated resources"}
+                            : "None recently"}
                         </p>
                       </div>
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
@@ -8411,10 +8545,10 @@ function OrdersWorkspace() {
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                           Inactive
                         </p>
-                        <p className="mt-1 text-xl font-bold leading-none text-slate-900">
+                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
                           {inactiveResources.length}
                         </p>
-                        <p className="mt-1 text-[10px] text-slate-500">
+                        <p className="mt-1 hidden text-[10px] text-slate-500 md:block">
                           Not taking bookings
                         </p>
                       </div>
@@ -8425,157 +8559,246 @@ function OrdersWorkspace() {
                   </div>
                 </div>
 
-                <div className="grid gap-2.5 border-b border-slate-100 bg-slate-50/30 p-3 sm:grid-cols-2">
-                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3">
+                <div className="grid grid-cols-2 gap-2 border-b border-slate-100 bg-slate-50/30 p-2.5 sm:gap-2.5 sm:p-3">
+                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 sm:p-3">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="w-full">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                      <div className="w-full min-w-0">
+                        <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-indigo-700 sm:text-[10px]">
                           Today&apos;s occupancy
                         </p>
-                        <div className="mt-1 flex items-baseline gap-2">
-                          <span className="text-lg font-bold leading-none text-slate-900">
+                        <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+                          <span className="text-base font-bold leading-none text-slate-900 sm:text-lg">
                             {occupiedPercent}%
                           </span>
-                          <span className="text-[10px] font-medium text-slate-500">
-                            {inUseResources.length}/{activeResources.length}{" "}
-                            resources in use
+                          <span className="text-[9px] font-medium text-slate-500 sm:text-[10px]">
+                            {inUseResources.length}/{activeResources.length} in use
                           </span>
                         </div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-indigo-100">
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-indigo-100">
                           <div
                             className="h-full rounded-full bg-indigo-500 transition-all"
                             style={{ width: `${occupiedPercent}%` }}
                           />
                         </div>
                       </div>
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700">
-                        <CalendarDays className="h-4 w-4" />
+                      <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 sm:flex">
+                        <CalendarDays className="h-3.5 w-3.5" />
                       </span>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-3">
+                  <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-2.5 sm:p-3">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-rose-700 sm:text-[10px]">
                           Est. revenue
                         </p>
-                        <p className="mt-1 text-lg font-bold leading-none text-slate-900">
+                        <p className="mt-1 truncate text-base font-bold leading-none text-slate-900 sm:text-lg">
                           {inr(dailyPotential)}
                         </p>
-                        <p className="mt-1 text-[10px] text-slate-500">
+                        <p className="mt-1 text-[9px] text-slate-500 sm:text-[10px]">
                           Daily potential
                         </p>
                       </div>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
-                        <span className="text-lg font-semibold">₹</span>
+                      <span className="hidden h-7 w-7 items-center justify-center rounded-lg bg-rose-100 text-rose-700 sm:flex">
+                        <span className="text-base font-semibold">₹</span>
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 border-b border-slate-100 p-3 lg:flex-row lg:items-center">
-                  <div className="relative min-w-0 flex-1 lg:max-w-64">
+                <div className="flex items-center gap-2 border-b border-slate-100 p-3">
+                  <div className="relative min-w-0 flex-1">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <Input
                       value={resourceQuery}
                       onChange={(event) => setResourceQuery(event.target.value)}
                       placeholder="Search resources"
                       aria-label="Search resources"
-                      className="h-9 rounded-lg border-slate-200 bg-slate-50 pl-8 text-xs"
+                      className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 pl-8 text-xs"
                     />
                   </div>
 
-                  <Select
-                    value={resourceFloorFilter}
-                    onValueChange={setResourceFloorFilter}
+                  <Popover
+                    open={resourceFiltersOpen}
+                    onOpenChange={setResourceFiltersOpen}
                   >
-                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
-                      <SelectValue placeholder="All floors" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Floor: All floors</SelectItem>
-                      {floors.map((floor) => (
-                        <SelectItem key={floor} value={floor}>
-                          {floor}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          resourceFloorFilter !== "all" ||
+                          resourceTypeFilter !== "all" ||
+                          resourceStatusFilter !== "all" ||
+                          resourceSort !== "name"
+                            ? "default"
+                            : "outline"
+                        }
+                        className={`h-9 shrink-0 rounded-lg px-3 text-xs font-semibold ${
+                          resourceFloorFilter !== "all" ||
+                          resourceTypeFilter !== "all" ||
+                          resourceStatusFilter !== "all" ||
+                          resourceSort !== "name"
+                            ? "bg-slate-900 text-white hover:bg-slate-800"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <svg
+                          className="mr-1.5 h-3.5 w-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                          ></path>
+                        </svg>
+                        Filters
+                        {[
+                          resourceFloorFilter !== "all",
+                          resourceTypeFilter !== "all",
+                          resourceStatusFilter !== "all",
+                          resourceSort !== "name",
+                        ].filter(Boolean).length > 0 && (
+                          <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold">
+                            {
+                              [
+                                resourceFloorFilter !== "all",
+                                resourceTypeFilter !== "all",
+                                resourceStatusFilter !== "all",
+                                resourceSort !== "name",
+                              ].filter(Boolean).length
+                            }
+                          </span>
+                        )}
+                      </Button>
+                    </PopoverTrigger>
 
-                  <Select
-                    value={resourceTypeFilter}
-                    onValueChange={setResourceTypeFilter}
-                  >
-                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
-                      <SelectValue placeholder="All types" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Type: All resources</SelectItem>
-                      {resourceTypes.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {RESOURCE_TYPE_META[type]?.label || type}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <PopoverContent
+                      align="end"
+                      className="w-[min(300px,calc(100vw-2rem))] space-y-3 p-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Floor
+                        </div>
+                        <Select
+                          value={resourceFloorFilter}
+                          onValueChange={setResourceFloorFilter}
+                        >
+                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                            <SelectValue placeholder="All floors" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All floors</SelectItem>
+                            {floors.map((floor) => (
+                              <SelectItem key={floor} value={floor}>
+                                {floor}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                  <Select
-                    value={resourceStatusFilter}
-                    onValueChange={setResourceStatusFilter}
-                  >
-                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
-                      <SelectValue placeholder="All statuses" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">
-                        Status: All ({resourceList.length})
-                      </SelectItem>
-                      <SelectItem value="available">
-                        Available ({statusCounts.available})
-                      </SelectItem>
-                      <SelectItem value="in-use">
-                        In use ({statusCounts["in-use"]})
-                      </SelectItem>
-                      <SelectItem value="vacated">
-                        Vacated ({statusCounts.vacated})
-                      </SelectItem>
-                      <SelectItem value="inactive">
-                        Inactive ({statusCounts.inactive})
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Type
+                        </div>
+                        <Select
+                          value={resourceTypeFilter}
+                          onValueChange={setResourceTypeFilter}
+                        >
+                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                            <SelectValue placeholder="All types" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All resources</SelectItem>
+                            {resourceTypes.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {RESOURCE_TYPE_META[type]?.label || type}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                  <Select value={resourceSort} onValueChange={setResourceSort}>
-                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 text-xs sm:w-40">
-                      <SelectValue placeholder="Sort resources" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="name">Sort: Resource name</SelectItem>
-                      <SelectItem value="price">
-                        Sort: Price (high to low)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Status
+                        </div>
+                        <Select
+                          value={resourceStatusFilter}
+                          onValueChange={setResourceStatusFilter}
+                        >
+                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                            <SelectValue placeholder="All statuses" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">
+                              All ({resourceList.length})
+                            </SelectItem>
+                            <SelectItem value="available">
+                              Available ({statusCounts.available})
+                            </SelectItem>
+                            <SelectItem value="in-use">
+                              In use ({statusCounts["in-use"]})
+                            </SelectItem>
+                            <SelectItem value="vacated">
+                              Vacated ({statusCounts.vacated})
+                            </SelectItem>
+                            <SelectItem value="inactive">
+                              Inactive ({statusCounts.inactive})
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Sort
+                        </div>
+                        <Select value={resourceSort} onValueChange={setResourceSort}>
+                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                            <SelectValue placeholder="Sort resources" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="name">Resource name</SelectItem>
+                            <SelectItem value="price">Price (high to low)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setResourceFloorFilter("all");
+                          setResourceTypeFilter("all");
+                          setResourceStatusFilter("all");
+                          setResourceSort("name");
+                        }}
+                        className="h-9 w-full rounded-lg border-slate-200 text-xs text-slate-600"
+                      >
+                        Reset filters
+                      </Button>
+                    </PopoverContent>
+                  </Popover>
 
                   {canEditResources && (
                     <Button
                       asChild
                       variant="outline"
-                      className="h-9 shrink-0 rounded-lg border-slate-200 text-xs"
+                      className="h-9 shrink-0 rounded-lg border-slate-200 px-2.5 text-xs sm:px-3"
                     >
                       <Link href="/business/resources">
-                        <Plus className="mr-1.5 h-3.5 w-3.5" />
-                        Add resource
+                        <Plus className="h-3.5 w-3.5 sm:mr-1.5" />
+                        <span className="hidden sm:inline">Add resource</span>
                       </Link>
                     </Button>
                   )}
-
-                  <Badge
-                    variant="secondary"
-                    className="hidden shrink-0 text-[10px] lg:inline-flex"
-                  >
-                    {visibleResources.length} shown
-                  </Badge>
                 </div>
 
                 {visibleResources.length === 0 && (
@@ -8930,8 +9153,8 @@ function OrdersWorkspace() {
           </Card>
         ) : (
           <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-1 px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Current Stage:
                 </span>
@@ -8968,8 +9191,176 @@ function OrdersWorkspace() {
                   )}
               </div>
             </div>
+            {/* Mobile Card View */}
+            <div className="divide-y divide-slate-100 lg:hidden">
+              {stageOrders.map((o) => {
+                const type = getRecordType(o);
+                const customer = o.customer || {};
+                const itemCount = Array.isArray(o.items)
+                  ? o.items.reduce(
+                      (sum, item) => sum + Number(item?.qty || 1),
+                      0,
+                    )
+                  : 0;
+                const rowTime = o.scheduledAt || o.createdAt;
+                const rowStageKey = stageKeyForStatus(stages, o.status);
+                const rowTheme =
+                  STAGE_THEMES[rowStageKey] || DEFAULT_STAGE_THEME;
+                const statusLabel =
+                  getStatusLabel(
+                    resolvedStatusConfig,
+                    getRecordKind(o) === "booking" ? "bookings" : "orders",
+                    o.status,
+                  ) || getOrderStatusLabel(o.status);
+                const resourceLabel = resourceLabelFor(o);
+                const payment = getPaymentState(o);
+                const paymentLabel =
+                  payment.key === "paid"
+                    ? "Paid"
+                    : payment.key === "refunded"
+                      ? payment.label
+                      : payment.key === "nothing"
+                        ? "Nothing to pay"
+                        : payment.key === "partial"
+                          ? "Partial"
+                          : payment.key === "cod"
+                            ? "COD"
+                            : payment.key === "wallet" ||
+                                payment.key === "membership"
+                              ? payment.label
+                              : "Unpaid";
+
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => openOrder(o)}
+                    className="w-full p-4 text-left transition hover:bg-slate-50"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
+                        {type === "booking" ? (
+                          <CalendarDays className="h-5 w-5" />
+                        ) : (
+                          <ShoppingCart className="h-5 w-5" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-bold text-slate-900">
+                            {customer.name || "Unknown customer"}
+                          </span>
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                              type === "booking"
+                                ? "border-purple-200 bg-purple-50 text-purple-700"
+                                : "border-blue-200 bg-blue-50 text-blue-700"
+                            }`}
+                          >
+                            {type === "booking"
+                              ? isSalon
+                                ? "Appointment"
+                                : "Booking"
+                              : isSalon
+                                ? "Service Order"
+                                : "Order"}
+                          </span>
+                        </div>
+
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+                          <span className="font-mono font-semibold text-slate-600">
+                            #{String(o.id).slice(0, 8).toUpperCase()}
+                          </span>
+                          <span>•</span>
+                          <span>{customer.phone || "No phone"}</span>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${rowTheme.badge}`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                          Schedule
+                        </p>
+                        <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                          {rowTime ? formatRowTime(rowTime) : "-"}
+                          {rowTime ? ` · ${formatRowDate(rowTime)}` : ""}
+                        </p>
+                        {o.scheduledAt && (
+                          <p className="text-[10px] text-slate-500">
+                            {getDurationMinutes(o)}m
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                          {type === "booking"
+                            ? isSalon
+                              ? "Resource / Table"
+                              : "Resource"
+                            : "Table / Resource"}
+                        </p>
+                        <p
+                          className={`mt-0.5 flex items-center gap-1 truncate text-xs font-semibold ${
+                            resourceLabel ? "text-slate-800" : "text-slate-400"
+                          }`}
+                        >
+                          <Armchair className="h-3 w-3 shrink-0" />
+                          {resourceLabel ||
+                            (type === "booking" ? "Not assigned" : "—")}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                          Items / Payment
+                        </p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-white px-1 text-[10px] text-slate-700 ring-1 ring-slate-200">
+                            {itemCount > 0 ? itemCount : 0}
+                          </span>
+                          <span className="truncate">{paymentLabel}</span>
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 text-right">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                          Total
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-900">
+                          {inr(o.total)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${rowTheme.text}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${rowTheme.dot}`}
+                        />
+                        {getStageActionHint(o.status)}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500">
+                        View details
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
             {/* Desktop Table View */}
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto lg:block">
               <table className="min-w-full divide-y divide-slate-200">
                 <thead className="bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
@@ -9029,6 +9420,7 @@ function OrdersWorkspace() {
                     // Bookings lead with their slot; orders fall back to when
                     // the record was raised.
                     const rowTime = o.scheduledAt || o.createdAt;
+                    const resourceLabel = resourceLabelFor(o);
 
                     const rowStageKey = stageKeyForStatus(stages, o.status);
                     const rowTheme =
@@ -9156,6 +9548,12 @@ function OrdersWorkspace() {
                               ? ` · ${getDurationMinutes(o)}m`
                               : ""}
                           </div>
+                          {resourceLabel && (
+                            <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              <Armchair className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{resourceLabel}</span>
+                            </div>
+                          )}
                         </td>
                         <td className="py-4 px-3 text-center">
                           <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">
@@ -9760,29 +10158,29 @@ function OrdersWorkspace() {
 
                   <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-2 py-2 shadow-sm backdrop-blur md:px-3">
+                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-400 md:text-[10px]">
                           Total bookings
                         </div>
-                        <div className="text-lg font-bold text-slate-900">
+                        <div className="text-base font-bold text-slate-900 md:text-lg">
                           {resourceBookings.length}
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-2 py-2 shadow-sm backdrop-blur md:px-3">
+                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-400 md:text-[10px]">
                           Upcoming
                         </div>
-                        <div className="text-lg font-bold text-emerald-600">
+                        <div className="text-base font-bold text-emerald-600 md:text-lg">
                           {overallUpcoming}
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-2 py-2 shadow-sm backdrop-blur md:px-3">
+                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-400 md:text-[10px]">
                           Past
                         </div>
-                        <div className="text-lg font-bold text-slate-500">
+                        <div className="text-base font-bold text-slate-500 md:text-lg">
                           {overallPast}
                         </div>
                       </div>
@@ -9859,7 +10257,7 @@ function OrdersWorkspace() {
                             Click a stage to filter
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+                        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:overflow-visible md:pb-0 xl:grid-cols-5">
                           {bookingStages
                             .filter(
                               (stage) =>
@@ -9894,7 +10292,7 @@ function OrdersWorkspace() {
                                     )
                                   }
                                   aria-pressed={isActive}
-                                  className={`relative flex flex-col overflow-hidden rounded-xl p-3 text-left transition duration-200 group hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
+                                  className={`relative flex min-w-[138px] shrink-0 flex-col overflow-hidden rounded-xl p-2.5 text-left transition duration-200 group hover:-translate-y-0.5 hover:shadow-md focus:outline-none sm:min-w-[150px] md:min-w-0 md:p-3 ${
                                     isActive
                                       ? `${theme.activeBg} border-2 ${theme.activeBorder} shadow-sm`
                                       : `bg-white border border-slate-200 ${theme.hover} shadow-sm`
@@ -9948,178 +10346,237 @@ function OrdersWorkspace() {
                   {resourceDetailTab === "bookings" &&
                     !resourceBookingsLoading &&
                     resourceBookings.length > 0 && (
-                      <section className="flex flex-col items-stretch gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:flex-row md:items-center">
-                        <div className="relative flex-1">
-                          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
-                            value={resourceSearch}
-                            onChange={(e) => {
-                              setResourceSearch(e.target.value);
-                              setResourcePage(1);
-                            }}
-                            placeholder="Search name, phone, or booking ID (#...)"
-                            aria-label="Search bookings for this resource"
-                            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm placeholder-slate-400 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
-                          />
+                      <section className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3">
+                        <div className="flex items-center gap-2">
+                          <div className="relative min-w-0 flex-1">
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <Input
+                              value={resourceSearch}
+                              onChange={(e) => {
+                                setResourceSearch(e.target.value);
+                                setResourcePage(1);
+                              }}
+                              placeholder="Search name, phone, or booking ID..."
+                              aria-label="Search bookings for this resource"
+                              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm placeholder-slate-400 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+                            />
+                          </div>
+
+                          <Popover
+                            open={resourceBookingFiltersOpen}
+                            onOpenChange={setResourceBookingFiltersOpen}
+                          >
+                            <PopoverTrigger asChild>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={
+                                  resourceHasActiveFilters
+                                    ? "default"
+                                    : "outline"
+                                }
+                                className={`h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${
+                                  resourceHasActiveFilters
+                                    ? "bg-slate-900 text-white hover:bg-slate-800"
+                                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                }`}
+                              >
+                                <svg
+                                  className="mr-1.5 h-4 w-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                  ></path>
+                                </svg>
+                                Filters
+                              </Button>
+                            </PopoverTrigger>
+
+                            <PopoverContent
+                              align="end"
+                              className="max-h-[80vh] w-[min(300px,calc(100vw-2rem))] space-y-3 overflow-y-auto p-3"
+                            >
+                              <div className="space-y-1.5">
+                                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                  Date range
+                                </div>
+
+                                <Select
+                                  value={
+                                    resourceDateCustomMode
+                                      ? "custom"
+                                      : resourceDateRange?.key || "all"
+                                  }
+                                  onValueChange={(value) => {
+                                    if (value === "custom") {
+                                      setResourceDateCustomMode(true);
+                                      setResourceRangeDraft({
+                                        from: resourceDateRange?.from
+                                          ? new Date(resourceDateRange.from)
+                                          : undefined,
+                                        to: resourceDateRange?.to
+                                          ? new Date(resourceDateRange.to)
+                                          : undefined,
+                                      });
+                                    } else {
+                                      setResourceDateCustomMode(false);
+                                      setResourceDatePreset(value);
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger
+                                    className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs"
+                                    aria-label="Date range"
+                                  >
+                                    <SelectValue placeholder="All time" />
+                                  </SelectTrigger>
+
+                                  <SelectContent>
+                                    {DATE_PRESETS.map((preset) => (
+                                      <SelectItem
+                                        key={preset.key}
+                                        value={preset.key}
+                                      >
+                                        {preset.label}
+                                      </SelectItem>
+                                    ))}
+                                    <SelectItem value="custom">
+                                      Custom range
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                  Payment
+                                </div>
+
+                                <Select
+                                  value={resourcePay}
+                                  onValueChange={setResourcePayFilter}
+                                >
+                                  <SelectTrigger
+                                    className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs"
+                                    aria-label="Payment filter"
+                                  >
+                                    <SelectValue placeholder="All Payments" />
+                                  </SelectTrigger>
+
+                                  <SelectContent>
+                                    <SelectItem value="all">
+                                      All Payments
+                                    </SelectItem>
+                                    <SelectItem value="paid">Paid</SelectItem>
+                                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              {(resourceDateCustomMode ||
+                                resourceDateRange?.key === "custom") && (
+                                <div className="space-y-1.5 border-t pt-3">
+                                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                    Choose custom dates
+                                  </div>
+
+                                  <div className="overflow-auto">
+                                    <Calendar
+                                      mode="range"
+                                      numberOfMonths={1}
+                                      selected={resourceRangeDraft}
+                                      onSelect={(range) => {
+                                        setResourceRangeDraft(range || {});
+
+                                        if (range?.from && range?.to) {
+                                          setResourceCustomRange(
+                                            dayStartIso(range.from),
+                                            dayAfterEndIso(range.to),
+                                          );
+                                        }
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className="flex items-center justify-between gap-2 border-t pt-3">
+                                <span className="text-[11px] text-muted-foreground">
+                                  Rows per page
+                                </span>
+
+                                <Select
+                                  value={String(resourcePageSize)}
+                                  onValueChange={(value) => {
+                                    setResourcePageSize(Number(value));
+                                    setResourcePage(1);
+                                  }}
+                                >
+                                  <SelectTrigger className="h-8 w-[100px] text-[11px]">
+                                    <SelectValue />
+                                  </SelectTrigger>
+
+                                  <SelectContent>
+                                    {[10, 25, 50, 100].map((size) => (
+                                      <SelectItem
+                                        key={size}
+                                        value={String(size)}
+                                      >
+                                        {size} / page
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              {resourceHasActiveFilters && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={clearResourceFilters}
+                                  className="h-9 w-full rounded-lg border-slate-200 text-sm text-slate-600"
+                                >
+                                  Clear all filters
+                                </Button>
+                              )}
+                            </PopoverContent>
+                          </Popover>
                         </div>
 
-                        <Select
-                          value={resourceDateRange?.key || "all"}
-                          onValueChange={(value) => {
-                            if (value === "custom") {
-                              setResourceRangeOpen(true);
-                              setResourceRangeDraft({
-                                from: resourceDateRange?.from
-                                  ? new Date(resourceDateRange.from)
-                                  : undefined,
-                                to: resourceDateRange?.to
-                                  ? new Date(resourceDateRange.to)
-                                  : undefined,
-                              });
-                            } else {
-                              setResourceDatePreset(value);
-                            }
-                          }}
-                        >
-                          <SelectTrigger
-                            className="rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-medium text-slate-700 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-400/40 md:text-sm"
-                            aria-label="Date range"
-                          >
-                            <SelectValue placeholder="All time" />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            {DATE_PRESETS.map((preset) => (
-                              <SelectItem key={preset.key} value={preset.key}>
-                                {preset.label}
-                              </SelectItem>
-                            ))}
-                            <SelectItem value="custom">Custom range</SelectItem>
-                          </SelectContent>
-                        </Select>
-
-                        <Select
-                          value={resourcePay}
-                          onValueChange={setResourcePayFilter}
-                        >
-                          <SelectTrigger
-                            className="rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-medium text-slate-700 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-400/40 md:text-sm"
-                            aria-label="Payment filter"
-                          >
-                            <SelectValue placeholder="All Payments" />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="all">All Payments</SelectItem>
-                            <SelectItem value="paid">Paid</SelectItem>
-                            <SelectItem value="unpaid">Unpaid</SelectItem>
-                          </SelectContent>
-                        </Select>
-
-                        <Popover
-                          open={resourceRangeOpen}
-                          onOpenChange={setResourceRangeOpen}
-                        >
-                          <PopoverTrigger asChild>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={
-                                resourceDateRange?.key === "custom"
-                                  ? "default"
-                                  : "outline"
-                              }
-                              className="inline-flex items-center px-3 py-2 border border-slate-200 rounded-lg text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50"
-                            >
-                              <svg
-                                className="w-4 h-4 mr-1 text-slate-500"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                ></path>
-                              </svg>
-                              More filters
-                            </Button>
-                          </PopoverTrigger>
-
-                          <PopoverContent
-                            align="end"
-                            className="w-[290px] space-y-2 p-2"
-                          >
-                            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                              Custom date range
-                            </div>
-
-                            <p className="text-[11px] text-muted-foreground">
-                              {describeDateRange(
-                                resourceDateRange?.from || null,
-                                resourceDateRange?.to || null,
-                              )}
-                            </p>
-
-                            <div className="-mx-1">
-                              <Calendar
-                                mode="range"
-                                numberOfMonths={1}
-                                selected={resourceRangeDraft}
-                                onSelect={(range) => {
-                                  setResourceRangeDraft(range || {});
-
-                                  if (range?.from && range?.to) {
-                                    setResourceCustomRange(
-                                      dayStartIso(range.from),
-                                      dayAfterEndIso(range.to),
-                                    );
-                                  }
-                                }}
-                                initialFocus
-                              />
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 border-t pt-2">
-                              <span className="text-[11px] text-muted-foreground">
-                                Rows per page
-                              </span>
-
-                              <Select
-                                value={String(resourcePageSize)}
-                                onValueChange={(value) => {
-                                  setResourcePageSize(Number(value));
-                                  setResourcePage(1);
-                                }}
-                              >
-                                <SelectTrigger className="h-7 w-[92px] text-[11px]">
-                                  <SelectValue />
-                                </SelectTrigger>
-
-                                <SelectContent>
-                                  {[10, 25, 50, 100].map((size) => (
-                                    <SelectItem key={size} value={String(size)}>
-                                      {size} / page
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-
                         {resourceHasActiveFilters && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={clearResourceFilters}
-                            className="h-9 shrink-0 rounded-xl px-3 text-sm text-slate-600"
-                          >
-                            Clear
-                          </Button>
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+                            {resourceSearch && (
+                              <span className="max-w-full truncate rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                                Search: {resourceSearch}
+                              </span>
+                            )}
+                            {resourceDateRange?.key &&
+                              resourceDateRange.key !== "all" && (
+                                <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                                  {DATE_PRESETS.find(
+                                    (p) => p.key === resourceDateRange.key,
+                                  )?.label || "Custom range"}
+                                </span>
+                              )}
+                            {resourcePay !== "all" && (
+                              <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium capitalize text-slate-600">
+                                {resourcePay}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={clearResourceFilters}
+                              className="ml-auto text-[11px] font-semibold text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline"
+                            >
+                              Clear
+                            </button>
+                          </div>
                         )}
                       </section>
                     )}
@@ -10154,107 +10611,285 @@ function OrdersWorkspace() {
                       ) : (
                         <>
                           <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                            <div className="flex flex-col justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
-                              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
-                                  Current Stage:
+                          <div className="flex flex-col justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
+                                Current Stage:
+                              </span>
+                              <span className="text-xs font-semibold px-2 py-0.5 rounded">
+                                <span
+                                  className={`px-2 py-0.5 rounded border ${
+                                    (
+                                      STAGE_THEMES[
+                                        resourceActiveStage?.key
+                                      ] || DEFAULT_STAGE_THEME
+                                    ).badgeActive
+                                  }`}
+                                >
+                                  {resourceActiveStage
+                                    ? `${resourceActiveStage.label} (${
+                                        stageCountsLocal[
+                                          resourceActiveStage.key
+                                        ] || 0
+                                      })`
+                                    : `All stages (${stageFiltered.length})`}
                                 </span>
-                                <span className="text-xs font-semibold px-2 py-0.5 rounded">
-                                  <span
-                                    className={`px-2 py-0.5 rounded border ${
-                                      (
-                                        STAGE_THEMES[
-                                          resourceActiveStage?.key
-                                        ] || DEFAULT_STAGE_THEME
-                                      ).badgeActive
-                                    }`}
-                                  >
-                                    {resourceActiveStage
-                                      ? `${resourceActiveStage.label} (${
-                                          stageCountsLocal[
-                                            resourceActiveStage.key
-                                          ] || 0
-                                        })`
-                                      : `All stages (${stageFiltered.length})`}
-                                  </span>
-                                </span>
-                                <span className="text-[11px] text-slate-400 truncate">
-                                  Bookings for{" "}
-                                  {selectedResource?.name || "Resource"}
-                                </span>
-                              </div>
-                              <div className="text-xs text-slate-500 shrink-0 flex items-center gap-1">
-                                <Briefcase className="h-3.5 w-3.5" />
-                                Showing{" "}
-                                <span className="font-semibold text-slate-700">
-                                  {visible.length}
-                                </span>{" "}
-                                of{" "}
-                                <span className="font-semibold text-slate-700">
-                                  {stageFiltered.length}
-                                </span>{" "}
-                                matching items
-                              </div>
+                              </span>
+                              <span className="text-[11px] text-slate-400 truncate">
+                                Bookings for{" "}
+                                {selectedResource?.name || "Resource"}
+                              </span>
                             </div>
-                            <div className="overflow-x-auto">
-                              <table className="min-w-full divide-y divide-slate-200">
-                                <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                                  <tr>
-                                    <th
-                                      className="py-3 px-5 text-left w-72"
-                                      scope="col"
+                            <div className="text-xs text-slate-500 shrink-0 flex items-center gap-1">
+                              <Briefcase className="h-3.5 w-3.5" />
+                              Showing{" "}
+                              <span className="font-semibold text-slate-700">
+                                {visible.length}
+                              </span>{" "}
+                              of{" "}
+                              <span className="font-semibold text-slate-700">
+                                {stageFiltered.length}
+                              </span>{" "}
+                              matching items
+                            </div>
+                          </div>
+                          <div className="divide-y divide-slate-100 lg:hidden">
+                            {paged.map(({ booking: o }, index) => {
+                              const customer = o.customer || {};
+                              const recordId =
+                                o.bookingId || o.orderId || o.id || "";
+                              const itemCount = Array.isArray(o.items)
+                                ? o.items.reduce(
+                                    (sum, item) =>
+                                      sum + Number(item?.qty || 1),
+                                    0,
+                                  )
+                                : 0;
+                              const rowTime =
+                                o.scheduledAt || o.createdAt;
+                              const statusValue =
+                                o.bookingStatus ||
+                                o.orderStatus ||
+                                o.status ||
+                                "";
+                              const rowStageKey = stageKeyForStatus(
+                                stages,
+                                statusValue,
+                              );
+                              const rowTheme =
+                                STAGE_THEMES[rowStageKey] ||
+                                DEFAULT_STAGE_THEME;
+                              const statusLabel =
+                                getStatusLabel(
+                                  resolvedStatusConfig,
+                                  "bookings",
+                                  statusValue,
+                                ) ||
+                                getOrderStatusLabel(statusValue);
+                              const rowTotal = Number(
+                                o.total ||
+                                  o.orderTotal ||
+                                  o.bookingPrice ||
+                                  0,
+                              );
+                              const payment = getPaymentState(o);
+                              const paymentLabel =
+                                payment.key === "paid"
+                                  ? "Paid"
+                                  : payment.key === "refunded"
+                                    ? payment.label
+                                    : payment.key === "nothing"
+                                      ? "Nothing to pay"
+                                      : payment.key === "partial"
+                                        ? "Partial"
+                                        : payment.key === "cod"
+                                          ? "COD"
+                                          : payment.key === "wallet" ||
+                                              payment.key === "membership"
+                                            ? payment.label
+                                            : "Unpaid";
+
+                              return (
+                                <button
+                                  key={recordId || index}
+                                  type="button"
+                                  onClick={() =>
+                                    o.orderId || o.id
+                                      ? openResourceBookingOrder({
+                                          orderId: o.orderId || o.id,
+                                        })
+                                      : undefined
+                                  }
+                                  className="w-full p-4 text-left transition hover:bg-orange-50/40"
+                                >
+                                  <div className="flex items-start gap-3">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-sm">
+                                      <CalendarDays className="h-5 w-5" />
+                                    </div>
+
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="truncate text-sm font-bold text-slate-900">
+                                          {customer.name ||
+                                            "Unknown customer"}
+                                        </span>
+                                        <span className="rounded border border-purple-200 bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700">
+                                          {isSalon
+                                            ? "Appointment"
+                                            : "Booking"}
+                                        </span>
+                                      </div>
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+                                        <span className="font-mono font-semibold text-slate-600">
+                                          #
+                                          {String(recordId)
+                                            .slice(0, 8)
+                                            .toUpperCase()}
+                                        </span>
+                                        <span>•</span>
+                                        <span>
+                                          {customer.phone || "No phone"}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <span
+                                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${rowTheme.badge}`}
                                     >
-                                      Order / Customer Details
-                                    </th>
-                                    <th
-                                      className="py-3 px-4 text-left w-56"
-                                      scope="col"
-                                    >
-                                      Lifecycle Progression
-                                    </th>
-                                    <th
-                                      className="py-3 px-4 text-left"
-                                      scope="col"
-                                    >
-                                      Schedule &amp; Duration
-                                    </th>
-                                    <th
-                                      className="py-3 px-3 text-center"
-                                      scope="col"
-                                    >
-                                      Items
-                                    </th>
-                                    <th
-                                      className="py-3 px-3 text-center"
-                                      scope="col"
-                                    >
-                                      Payment
-                                    </th>
-                                    <th
-                                      className="py-3 px-4 text-left"
-                                      scope="col"
-                                    >
-                                      Status Badge
-                                    </th>
-                                    <th
-                                      className="py-3 px-5 text-right"
-                                      scope="col"
-                                    >
-                                      Total Amount
-                                    </th>
-                                    <th
-                                      className="py-3 px-3 text-right"
-                                      scope="col"
-                                    >
-                                      Actions
-                                    </th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 text-sm">
-                                  {paged.map(
-                                    ({ booking, start, end }, index) => {
-                                      const o = booking;
-                                      const customer = o.customer || {};
+                                      {statusLabel}
+                                    </span>
+                                  </div>
+
+                                  <div className="mt-3 grid grid-cols-2 gap-2">
+                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                        Schedule
+                                      </p>
+                                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                                        {rowTime
+                                          ? formatRowTime(rowTime)
+                                          : "-"}
+                                        {rowTime
+                                          ? ` · ${formatRowDate(rowTime)}`
+                                          : ""}
+                                      </p>
+                                      <p className="text-[10px] text-slate-500">
+                                        {o.scheduledAt
+                                          ? `${getDurationMinutes(o)}m`
+                                          : ""}
+                                        {o.checkOut
+                                          ? ` → ${formatCalendarDate(o.checkOut)}`
+                                          : ""}
+                                        {Number(o.nights) > 0
+                                          ? ` · ${o.nights} night${
+                                              Number(o.nights) === 1
+                                                ? ""
+                                                : "s"
+                                            }`
+                                          : ""}
+                                      </p>
+                                    </div>
+
+                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                        Items / Payment
+                                      </p>
+                                      <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-white px-1 text-[10px] text-slate-700 ring-1 ring-slate-200">
+                                          {itemCount > 0 ? itemCount : 0}
+                                        </span>
+                                        <span className="truncate">
+                                          {paymentLabel}
+                                        </span>
+                                      </p>
+                                    </div>
+
+                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                        Stage
+                                      </p>
+                                      <p
+                                        className={`mt-0.5 flex items-center gap-1 text-xs font-semibold ${rowTheme.text}`}
+                                      >
+                                        <span
+                                          className={`h-1.5 w-1.5 rounded-full ${rowTheme.dot}`}
+                                        />
+                                        {getStageActionHint(statusValue)}
+                                      </p>
+                                    </div>
+
+                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 text-right">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                        Total
+                                      </p>
+                                      <p className="mt-0.5 text-sm font-bold text-slate-900">
+                                        {inr(rowTotal)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="hidden overflow-x-auto lg:block">
+                            <table className="min-w-full divide-y divide-slate-200">
+                              <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <tr>
+                                  <th
+                                    className="py-3 px-5 text-left w-72"
+                                    scope="col"
+                                  >
+                                    Order / Customer Details
+                                  </th>
+                                  <th
+                                    className="py-3 px-4 text-left w-56"
+                                    scope="col"
+                                  >
+                                    Lifecycle Progression
+                                  </th>
+                                  <th
+                                    className="py-3 px-4 text-left"
+                                    scope="col"
+                                  >
+                                    Schedule &amp; Duration
+                                  </th>
+                                  <th
+                                    className="py-3 px-3 text-center"
+                                    scope="col"
+                                  >
+                                    Items
+                                  </th>
+                                  <th
+                                    className="py-3 px-3 text-center"
+                                    scope="col"
+                                  >
+                                    Payment
+                                  </th>
+                                  <th
+                                    className="py-3 px-4 text-left"
+                                    scope="col"
+                                  >
+                                    Status Badge
+                                  </th>
+                                  <th
+                                    className="py-3 px-5 text-right"
+                                    scope="col"
+                                  >
+                                    Total Amount
+                                  </th>
+                                  <th
+                                    className="py-3 px-3 text-right"
+                                    scope="col"
+                                  >
+                                    Actions
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 text-sm">
+                                {paged.map(
+                                  ({ booking, start, end }, index) => {
+                                    const o = booking;
+                                    const customer = o.customer || {};
 
                                       // Same columns/placeholders as the main
                                       // Orders / Bookings roster, populated from

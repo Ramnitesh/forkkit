@@ -66,9 +66,9 @@ const EMPTY_PLAN_FORM = {
  * panel renders this so activation and configuration live in one place. The
  * old route is kept as a thin wrapper so existing bookmarks still resolve.
  *
- * `embedded` drops the page chrome (the max-width wrapper and the marketing
- * header) because the feature card already supplies the title and the action
- * buttons are the ones this panel is opened to reach.
+ * `embedded` drops the page chrome (the marketing header) because the feature
+ * card already supplies the title and the action buttons are the ones this
+ * panel is opened to reach.
  */
 export default function MembershipPanel({ embedded = false }) {
   const searchParams = useSearchParams();
@@ -522,15 +522,12 @@ export default function MembershipPanel({ embedded = false }) {
   }
 
   return (
-    <div
-      className={
-        selectedPlanId
-          ? "w-full min-w-0 py-3"
-          : embedded
-            ? "w-full"
-            : "mx-auto max-w-6xl px-4 py-6"
-      }
-    >
+    /*
+     * Full width, like the rest of the business pages. The old non-embedded
+     * branch pinned this panel to `max-w-6xl` inside the layout's already
+     * padded main, which left a wide empty gutter on both sides of the page.
+     */
+    <div className={selectedPlanId ? "w-full min-w-0 py-3" : "w-full"}>
       {/* Header */}
       {!selectedPlanId && (
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

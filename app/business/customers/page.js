@@ -625,7 +625,12 @@ export default function BusinessCustomersPage() {
   const visibleCustomers = data?.customers || [];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+    /*
+     * Full width - the layout's <main> already supplies the page padding, and
+     * a centred max-width here left an empty gutter on both sides on wide
+     * screens (the same issue the membership page had).
+     */
+    <div className="w-full min-w-0">
       {/* Header */}
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
