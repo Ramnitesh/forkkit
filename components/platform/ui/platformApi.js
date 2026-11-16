@@ -1,5 +1,7 @@
 "use client";
 
+import { trackTenantEvent } from "./eventTracking";
+
 export function getPlatformToken() {
   if (typeof window === "undefined") return null;
 
@@ -22,6 +24,31 @@ export function getStoredUser() {
     console.error("Unable to read logged-in user:", error);
     return null;
   }
+}
+
+export function trackPlatformEvent(eventType, data = {}) {
+  if (typeof window === "undefined") return;
+
+  const context = getTrackingContext();
+  
+  // Send to analytics endpoint
+  fetch("/api/platform/analytics", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${getPlatformToken()}`,
+    },
+    body: JSON.stringify({
+      eventType,
+      data,
+      tenantId: data.tenantId,
+      userId: context.userId,
+      timestamp: Date.now(),
+    }),
+    cache: "no-store",
+  }).catch((err) => {
+    console.error("Failed to track platform event:", err);
+  });
 }
 
 export async function platformApi(action, options = {}) {

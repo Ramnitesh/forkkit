@@ -115,6 +115,32 @@ function parseOptionalNumber(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * Check if a tenant has Storefront Pro.
+ *
+ * Legacy tenants who paid before Storefront Pro existed as a formal
+ * feature have no activation row in feature_activations yet, but the
+ * plan promises them Pro. This function checks whether they should
+ * receive a materialized activation row.
+ */
+async function tenantHasStorefrontPro(tenantId) {
+  await ensureSchema();
+
+  const db = getDb();
+
+  const { rows } = await db.query(
+    `
+      SELECT "featureKey", status
+      FROM feature_activations
+      WHERE "tenantId" = $1
+        AND "featureKey" = $2
+    `,
+    [tenantId, STOREFRONT_PRO_KEY],
+  );
+
+  return rows.length > 0;
+}
+
 function parseBooleanField(value) {
   if (typeof value === "boolean") {
     return value;
@@ -2114,6 +2140,45 @@ export async function POST(request) {
       500,
     );
   }
+/* =====================================================
+   ANALYTICS TRACKING
+=================================================== */
+
+if (action === "track-event") {
+  const { eventType, data, tenantId } = body || {};
+
+  if (!eventType) {
+    return json({ error: "eventType is required." }, 400);
+  }
+
+  // Log the event for platform audit
+  try {
+    // Store event in a simple tracking table or log
+    // This is a best-effort track - don't block the request
+    console.log("Tracked event:", { eventType, data, tenantId, timestamp: Date.now() });
+
+    // Could also log to platform audit for platform-visible events
+    if (tenantId) {
+      await logPlatformAction({
+        action: "analytics-track",
+        user: auth.user,
+        targetType: "tenant",
+        targetId: tenantId,
+        targetLabel: tenantId,
+        summary: `Analytics event: ${eventType}`,
+        detail: { eventType, hasData: !!data, timestamp: Date.now() },
+      });
+    }
+  } catch (logError) {
+    console.error("Failed to log analytics event:", logError);
+  }
+
+  return json({ success: true });
+}
+
+/* =========================================================
+   PUT
+=================================================== */
 }
 
 /* =========================================================

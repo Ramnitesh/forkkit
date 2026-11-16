@@ -5,6 +5,7 @@ import { Ban, CheckCircle2, Gift, Lock, Sparkles, XCircle } from "lucide-react";
 
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { platformApi } from "./platformApi";
+import { trackSignupEvent, trackStoreEvent, trackTenantEvent, initTracking, getTrackingContext } from "./eventTracking";
 
 /**
  * Per-tenant feature overrides - the admin-side twin of the tenant's
@@ -61,16 +62,27 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
       setLoading(true);
       setError("");
 
+      // Initialize tracking context if not already done
+      const context = getTrackingContext();
+      if (!context.tenantId) {
+        initTracking(tenantId);
+      }
+
       const data = await platformApi("tenant-features", {
         query: { tenantId },
       });
 
       setFeatures(data.features || []);
       setBaseFeatureKey(data.baseFeatureKey || "customerLogin");
+
+      // Track load event
+      trackTenantEvent("features:load", { tenantId, featureCount: data.features?.length || 0 });
     } catch (err) {
       console.error("Tenant features load error:", err);
 
       setError(err?.message || "Unable to load features for this store.");
+
+      trackTenantEvent("features:load:error", { tenantId, error: err?.message });
     } finally {
       setLoading(false);
     }
@@ -101,6 +113,13 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
     setFormError("");
 
     try {
+      // Track grant attempt before API call
+      trackTenantEvent("feature:grant:attempt", {
+        tenantId,
+        featureKey: feature.key,
+        isComp,
+      });
+
       await platformApi("set-tenant-feature", {
         method: "PUT",
         body: {
@@ -118,10 +137,23 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
 
       await load();
       await onChanged?.();
+
+      // Track successful grant
+      trackTenantEvent("feature:grant:success", {
+        tenantId,
+        featureKey: feature.key,
+        isComp,
+      });
     } catch (err) {
       console.error("Grant feature error:", err);
 
       setFormError(err?.message || "Unable to grant feature.");
+
+      trackTenantEvent("feature:grant:error", {
+        tenantId,
+        featureKey: feature.key,
+        error: err?.message,
+      });
     } finally {
       setWorking(false);
       setPending(null);
@@ -136,6 +168,12 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
     setWorking(true);
 
     try {
+      // Track revoke attempt before API call
+      trackTenantEvent("feature:revoke:attempt", {
+        tenantId,
+        featureKey: key,
+      });
+
       await platformApi("set-tenant-feature", {
         method: "PUT",
         body: {
@@ -147,10 +185,22 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
 
       await load();
       await onChanged?.();
+
+      // Track successful revoke
+      trackTenantEvent("feature:revoke:success", {
+        tenantId,
+        featureKey: key,
+      });
     } catch (err) {
       console.error("Revoke feature error:", err);
 
       setError(err?.message || "Unable to revoke feature.");
+
+      trackTenantEvent("feature:revoke:error", {
+        tenantId,
+        featureKey: key,
+        error: err?.message,
+      });
     } finally {
       setWorking(false);
       setPending(null);
