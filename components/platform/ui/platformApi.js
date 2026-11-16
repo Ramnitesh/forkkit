@@ -78,9 +78,17 @@ export async function platformApi(action, options = {}) {
   }
 
   if (!response.ok) {
-    // Platform API was removed during plan-to-entitlements migration.
-    // Treat non-200 responses as gracefully failed rather than crashing.
-    data = {};
+    /*
+     * Platform actions not yet restored 404 (either Next's default route
+     * 404, or an explicit "unknown action"). Degrade those gracefully so
+     * unrelated pages keep rendering. Anything else is a real error the
+     * caller should see.
+     */
+    if (response.status === 404) {
+      data = {};
+    } else {
+      throw new Error(data.error || "Platform request failed.");
+    }
   }
 
   return data;

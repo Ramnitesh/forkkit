@@ -43,21 +43,21 @@ const FREE_CATEGORY_LIMIT = 3;
 
 /* =========================================================
    CATEGORY LIMIT
-========================================================= */
 
-/* =========================================================
-   CATEGORY LIMIT
+   The server resolves the catalog tier from active features
+   (catalog250 → unlimited categories, unlimitedCatalog → unlimited)
+   and sends it as `catalogEntitlement`. A `null` categoryLimit means
+   unlimited; a missing entitlement means the free tier.
 ========================================================= */
 
 function categoryLimitForTenant(tenant) {
-  if (!tenant) return FREE_CATEGORY_LIMIT;
+  const entitlement = tenant?.catalogEntitlement;
 
-  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.categoryLimit === "number") {
-    const limit = tenant.catalogEntitlement.categoryLimit;
-    return limit === null ? Infinity : limit;
-  }
+  if (!entitlement) return FREE_CATEGORY_LIMIT;
 
-  return FREE_CATEGORY_LIMIT;
+  const limit = entitlement.categoryLimit;
+
+  return limit === null || limit === undefined ? Infinity : limit;
 }
 
 /*
@@ -276,13 +276,13 @@ export default function BusinessCategories() {
 
         productUpdateSuccess: "Service category updated",
 
-        limitTitle: "Free plan service category limit reached",
+        limitTitle: "Service category limit reached",
 
         limitDescription:
-          "You have used all 3 service categories included with your Free plan.",
+          "You have used all of the service categories included in your plan.",
 
         limitUpgrade:
-          "Enable the Storefront Pro feature to create more service categories.",
+          "Enable a catalog feature to create more service categories.",
       }
     : {
         pageTitle: "Categories",
@@ -356,13 +356,13 @@ export default function BusinessCategories() {
 
         productUpdateSuccess: "Category updated",
 
-        limitTitle: "Free plan category limit reached",
+        limitTitle: "Category limit reached",
 
         limitDescription:
-          "You have used all 3 categories included with your Free plan.",
+          "You have used all of the categories included in your plan.",
 
         limitUpgrade:
-          "Enable the Storefront Pro feature to create more categories.",
+          "Enable a catalog feature to create more categories.",
       };
 
   /* =========================================================
@@ -380,37 +380,36 @@ export default function BusinessCategories() {
         return;
       }
 
-      const [categoryResponse, productResponse, subscriptionResponse] =
-        await Promise.all([
-          fetch("/api/business/categories", {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }),
+      const [categoryResponse, productResponse, meResponse] = await Promise.all([
+        fetch("/api/business/categories", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }),
 
-          fetch("/api/business/products", {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }),
+        fetch("/api/business/products", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }),
 
-          fetch("/api/business/subscription", {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }),
-        ]);
+        fetch("/api/business/me", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }),
+      ]);
 
       const categoryData = await categoryResponse.json();
 
       const productData = await productResponse.json();
 
-      let subscriptionData = {};
+      let meData = {};
 
       try {
-        subscriptionData = await subscriptionResponse.json();
+        meData = await meResponse.json();
       } catch {
-        subscriptionData = {};
+        meData = {};
       }
 
       if (!categoryResponse.ok) {
@@ -426,26 +425,30 @@ export default function BusinessCategories() {
       setProducts(productData.products || []);
 
       /*
-       * Support tenant information from any of the
-       * existing responses.
+       * The catalog entitlement (free vs catalog250/unlimited) is resolved
+       * server-side from active features and delivered by /business/me. The
+       * plan/subscription layer that used to answer this was removed in the
+       * feature-entitlements migration.
        */
+      const meTenant = meData?.tenant || meData?.business || null;
+
+      const entitlement = meTenant?.catalogEntitlement || null;
+
       const detectedTenant =
         categoryData?.tenant ||
         productData?.tenant ||
-        subscriptionData?.tenant ||
+        meTenant ||
         null;
 
-      setTenant(detectedTenant);
+      setTenant(
+        detectedTenant && entitlement && !detectedTenant.catalogEntitlement
+          ? { ...detectedTenant, catalogEntitlement: entitlement }
+          : detectedTenant,
+      );
 
-      /*
-       * Storefront Pro is the overview's top-level derived flag - merge
-       * it onto the subscription object so the free-vs-paid limit checks
-       * below read one value (`subscription.storefrontPro`).
-       */
       setSubscription({
-        ...(subscriptionData?.subscription || subscriptionData || null),
-        storefrontPro: subscriptionData?.storefrontPro,
-        catalogEntitlement: subscriptionData?.catalogEntitlement,
+        catalogEntitlement: entitlement,
+        storefrontPro: entitlement ? entitlement.tier !== "free" : undefined,
       });
     } catch (error) {
       console.error("Failed to load categories:", error);
@@ -944,7 +947,7 @@ export default function BusinessCategories() {
       </div>
 
       {/* =====================================================
-          FREE PLAN LIMIT NOTICE
+          CATALOG LIMIT NOTICE
       ====================================================== */}
 
       {!loading && isFreePlan && hasReachedCategoryLimit && (
@@ -974,7 +977,7 @@ export default function BusinessCategories() {
               onClick={() => router.push("/business/features")}
               className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
             >
-              Enable Storefront Pro
+              Browse catalog features
               <ArrowUpRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

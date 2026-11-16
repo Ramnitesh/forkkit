@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import QRCode from "qrcode";
 import {
   Sparkles,
@@ -64,14 +63,6 @@ const ICONS = {
  * unlocks them - the Manage panel on the feature card opens the matching panel
  * below the grid. Keys must match the catalog in lib/modules.js.
  */
-function isCatalogActive(key, planData) {
-  if (!planData?.enabledModules) return false;
-  const modules = Array.isArray(planData.enabledModules)
-    ? planData.enabledModules
-    : [];
-  return modules.includes(key);
-}
-
 const CONFIGURABLE = {
   customerWallet: {
     label: "Wallet & Loyalty",
@@ -150,44 +141,30 @@ export default function FeaturesPage() {
   const [couponLoading, setCouponLoading] = useState(false);
 
   /*
-   * Plan data from the same subscription API the old standalone
-   * /business/subscription page used. one page for the plan
-   * and the add-on modules, so nothing else has to be found under a
-   * separate menu entry.
+   * Load the catalog joined with this tenant's activation rows. The
+   * server returns each feature's `state` (active / pending / expired /
+   * deactivated / available) and its `activation` row (startedAt,
+   * expiresAt, amount, paymentRef) - which is what the cards and the
+   * "purchased / expires" badge render from.
    */
-  const [planData, setPlanData] = useState(null); // current subscription
-  const [planList, setPlanList] = useState([]); // all plans (chooser)
-  const [pendingPlanPayment, setPendingPlanPayment] = useState(null);
-  const [showPlanChooser, setShowPlanChooser] = useState(false);
-
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
 
-    // Use FEATURES catalog directly - no pg dependency needed.
-    // Active features will be determined from planData.enabledModules in the render logic.
-    setFeatures(
-      token ? FEATURES : [],
-    );
-    setPendingRequest(null);
-
     try {
-      const planRes = await fetch("/api/business/subscription?action=overview", {
+      const res = await fetch("/api/business/features", {
         headers: { Authorization: `Bearer ${token}` },
-        // The subscription API was removed during plan-to-entitlements migration.
-        // Fall back gracefully: if the server returns HTML (404), treat it as
-        // no plan data rather than crashing.
-        cf: { forceray: false },
+        cache: "no-store",
       });
 
-      let planPayload = { subscription: null, plans: [], pendingPayment: null };
-      if (planRes.ok && planRes.headers.get("content-type")?.includes("application/json")) {
-        planPayload = await planRes.json();
-      }
+      const payload = await res.json();
 
-      setPlanData(planPayload.subscription || null);
-      setPlanList(planPayload.plans || []);
-      setPendingPlanPayment(planPayload.pendingPayment || null);
+      if (!res.ok) throw new Error(payload.error || "Failed to load features");
+
+      setFeatures(Array.isArray(payload.features) ? payload.features : []);
+      setPendingRequest(payload.pendingRequest || null);
     } catch (error) {
+      setFeatures([]);
+      setPendingRequest(null);
       toast.error(error.message);
     } finally {
       setLoading(false);
@@ -198,11 +175,13 @@ export default function FeaturesPage() {
     load();
   }, [load]);
 
-  // FEATURES from lib/modules.js is an object (map of key → config), not an array.
-  // Object.values() gives us the feature config objects to build the lookup.
+  /*
+   * Lookup by key over the catalog the server returned - it carries the
+   * per-tenant `state` and `activation` the cards render from.
+   */
   const byKey = useMemo(
-    () => Object.fromEntries(Object.values(FEATURES).map((f) => [f.key, f])),
-    [FEATURES],
+    () => Object.fromEntries(features.map((f) => [f.key, f])),
+    [features],
   );
 
   const selectedFeatures = useMemo(
@@ -307,7 +286,7 @@ export default function FeaturesPage() {
       const token = localStorage.getItem("indocia-token");
 
       const res = await fetch(
-        `/api/business/subscription?action=validate-coupon&code=${encodeURIComponent(code)}&featureKeys=${encodeURIComponent(selected.join(","))}`,
+        `/api/business/features?action=validate-coupon&code=${encodeURIComponent(code)}&featureKeys=${encodeURIComponent(selected.join(","))}`,
         {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
@@ -449,7 +428,7 @@ export default function FeaturesPage() {
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch("/api/business/subscription", {
+      const res = await fetch("/api/business/features", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -502,7 +481,7 @@ export default function FeaturesPage() {
     try {
       const token = localStorage.getItem("indocia-token");
 
-      const res = await fetch("/api/business/subscription", {
+      const res = await fetch("/api/business/features", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -530,143 +509,8 @@ export default function FeaturesPage() {
     }
   }
 
-  // FEATURES from lib/modules.js is an object (map of key → config), not an array.
-  // Show the total feature catalog count in the header.
-  const activeCount = Object.keys(FEATURES).length;
-
-  /*
-   * STOREFRONT PRO - the base plan, rendered as the first card in the grid.
-   *
-   * The server's overview returns the current active subscription row (or
-   * null when there is none - a lapsed tenant), every plan for the chooser,
-   * any plan payment still awaiting confirmation, and the derived
-   * entitlement that decides the card's free-vs-paid state
-   * (it follows the EFFECTIVE plan, so a lapsed paid subscription already
-   * reads as free here).
-   */
-  const planPrice = Number(planData?.planPrice || 0);
-  const planIsFree = !planData?.enabledModules?.includes('premiumStorefront');
-
-  /*
-   * Plan price and free-status logic uses the enabledModules entitlement
-   * from the tenant record (premiumStorefront = paid base plan).
-   * The card must never show the free plan's ₹0 / "lifetime" as if it were
-   * the base plan's price. When the tenant is on Starter (or lapsed) the
-   * card advertises the entry-priced paid plan instead: "from ₹x,xxx / year".
-   */
-  const minPaidPrice = planList.reduce((min, plan) => {
-    const price = Number(plan.price || 0);
-    const isFreeRow = String(plan.slug || "").toLowerCase() === "free";
-    if (isFreeRow || price <= 0) return min;
-    return min === 0 || price < min ? price : min;
-  }, 0);
-  const planIsActive = planData?.enabledModules?.includes('premiumStorefront') === true;
-
-  /*
-   * On a zero-price plan the base plan is free too - and free is lifetime,
-   * not a year: the card says "Lifetime free" instead of a ₹0 price with a
-   * "per year" caption and a "renews -" footer, exactly like the free
-   * module cards below. A lapsed or never-subscribed tenant stays on the
-   * paid pitch (`planIsActive` false), which is the upgrade path.
-   */
-  const planFree = planIsActive && planPrice <= 0;
-
-  /*
-   * The card state follows the premiumStorefront entitlement - a real
-   * feature row kept in step with the paid base plan, exactly like the
-   * marketplace features below (a tenant can turn it off and pay to
-   * reactivate; a lapsed plan reads as "Not active"). A payment still
-   * awaiting approval wins while it is in flight.
-   */
-  const planState = pendingPlanPayment
-    ? "pending"
-    : planIsActive
-      ? "active"
-      : "off";
-
-  /* Whether this tenant has had a paid plan before (the raw subscription
-   * row stays present after a lapse) - decides between "Reactivate" and
-   * "Enable Storefront Pro" in the off state. */
   return (
     <div className="space-y-6">
-      {/* ---------------------------------------------------------
-       YOUR PLAN SECTION
-       ---------------------------------------------------------
-       Shows the tenant's current business plan and provides a chooser
-       to switch plans. Plan features (premiumStorefront +
-       unlimitedCatalog) are auto-included; add-on features appear
-       below as standard cards.
-    */}
-    <Card className="mb-4 border-blue-200 bg-blue-50 p-4">
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium">
-          Your plan
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {planData?.planName || "Starter"} {planData?.planSlug ? `(${planData.planSlug})` : ""}
-        </p>
-        {planData?.planSlug !== "free" && planData?.amount > 0 && (
-          <p className="text-[11px] text-muted-foreground">
-            ₹{Number(planData.amount).toLocaleString("en-IN")} / year
-          </p>
-        )}
-        {planData?.planSlug === "free" && (
-          <p className="text-[11px] text-muted-foreground">
-            Free plan - no renewal required
-          </p>
-        )}
-        {planData?.planSlug === "free" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => trackBusinessEvent("plan_chooser_open", "/business/features")}
-          >
-            Change plan
-          </Button>
-        )}
-        {planData?.planSlug !== "free" && planData?.amount > 0 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busyKey === "premiumStorefront"}
-            onClick={() =>
-              deactivate({
-                key: "premiumStorefront",
-                label: "Premium Template & Storefront Layout",
-              })
-            }
-          >
-            <X className="mr-1 h-3.5 w-3.5" />
-            Remove premium
-          </Button>
-        )}
-        {planData?.planSlug === "free" && !isCatalogActive("unlimitedCatalog", planData) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => trackBusinessEvent("plan_chooser_open", "/business/features")}
-          >
-            Add Unlimited Catalog
-          </Button>
-        )}
-        {planData?.planSlug !== "free" && isCatalogActive("unlimitedCatalog", planData) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              deactivate({
-                key: "unlimitedCatalog",
-                label: "Unlimited Category/Product Management",
-              })
-            }
-          >
-            <X className="mr-1 h-3.5 w-3.5" />
-            Remove unlimited
-          </Button>
-        )}
-      </div>
-    </Card>
-
       {/* Awaiting approval banner */}
       {pendingRequest && (
         <Card className="mb-4 border-amber-300 bg-amber-50/60 p-4">
@@ -722,275 +566,82 @@ export default function FeaturesPage() {
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {/* =====================================================
-                STOREFRONT PRO - the base plan.
+            {features.map((feature) => {
+              const Icon = ICONS[feature.icon] || Sparkles;
 
-                The business's storefront plan, presented as the first
-                "feature" so the whole bill - base plan + add-on modules -
-                reads on one page. It matches the module cards in shape,
-                but its actions lead to the plan chooser (and from there
-                to the checkout page), never into the module cart below.
-            ===================================================== */}
-            <Card
-              className={`flex flex-col p-5 transition ${
-                planState === "active"
-                  ? "border-green-300 bg-green-50/40"
-                  : planState === "pending"
-                    ? "border-amber-300 bg-amber-50/30"
-                    : "border-slate-200"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                    planState === "active"
-                      ? "bg-green-100 text-green-700"
-                      : planState === "pending"
-                        ? "bg-amber-100 text-amber-700"
-                        : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  <Crown className="h-5 w-5" />
-                </div>
-
-                <div className="text-right">
-                  {planFree ? (
-                    <p className="text-base font-extrabold leading-snug">
-                      Lifetime free
-                    </p>
-                  ) : (
-                    <>
-                      <p className="text-lg font-extrabold">
-                        {planIsActive
-                          ? inr(planPrice)
-                          : minPaidPrice > 0
-                            ? `from ${inr(minPaidPrice)}`
-                            : "Paid"}
-                      </p>
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {minPaidPrice > 0 ? "per year" : ""}
-                      </p>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <h3 className="mt-3 flex flex-wrap items-center gap-2 font-bold">
-                {planData?.planName || "Starter Plan"}
-              </h3>
-
-              <p className="mt-1 flex-1 text-xs text-muted-foreground">
-                {planIsActive
-                  ? `Your base plan - ${planData?.planName || "Starter"}. It covers what Indocia costs to run your store; the modules below extend it.`
-                  : "Your base plan - what Indocia costs to run your store. Pick a plan below to switch it on."}
-              </p>
-
-              {showPlanChooser ? (
-                <div className="mt-3 space-y-1.5 rounded-xl border bg-white p-3 text-xs">
-                  {planIsActive && (
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Plan</span>
-                        <span className="font-semibold">
-                          {planData?.planName || "Starter"}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">
-                          Renews / expires
-                        </span>
-                        <span className="font-semibold">
-                          {formatDate(planData?.expiresAt) || "Lifetime"}
-                        </span>
-                      </div>
-
-                      {Number(planData?.amount || 0) > 0 && (
-                        <div className="flex items-center justify-between">
-                          <span className="text-muted-foreground">
-                            Last payment
-                          </span>
-                          <span className="font-semibold">
-                            {inr(planData.amount)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {pendingPlanPayment && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">UTR</span>
-                      <span className="max-w-[140px] truncate font-mono text-[10px]">
-                        {pendingPlanPayment.upiTransactionId || "-"}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="pt-1.5">
-                    <p className="mb-1.5 text-[11px] font-semibold text-muted-foreground">
-                      Choose your plan
-                    </p>
-
-                    <div className="space-y-1.5">
-                      {planList.length === 0 ? (
-                        <p className="text-[11px] text-muted-foreground">
-                          Plans are currently unavailable.
-                        </p>
-                      ) : (
-                        planList.map((plan) => {
-                          const isCurrent =
-                            String(plan.id) === String(planData?.planId);
-                          const isFreePlan =
-                            String(plan.slug || "").toLowerCase() === "free";
-
-                          return (
-                            <div
-                              key={plan.id}
-                              className={`flex items-center justify-between gap-2 rounded-lg border p-2 ${
-                                isCurrent ? "border-green-300 bg-green-50" : ""
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold">
-                                  {plan.name}
-                                </p>
-                                <p className="text-[10px] text-muted-foreground">
-                                  {isFreePlan
-                                    ? "Free · lifetime"
-                                    : `₹${Number(plan.price || 0).toLocaleString("en-IN")} / ${Number(plan.durationDays || 365)} days`}
-                                </p>
-                              </div>
-
-                              {isCurrent ? (
-                                isFreePlan || planIsActive ? (
-                                  <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
-                                    Current
-                                  </span>
-                                ) : (
-                                  <Link
-                                    href={`/business/subscription/checkout?plan=${encodeURIComponent(plan.id)}`}
-                                  >
-                                    <Button size="sm" variant="outline">
-                                      Reactivate
-                                    </Button>
-                                  </Link>
-                                )
-                              ) : (
-                                <Link
-                                  href={`/business/subscription/checkout?plan=${encodeURIComponent(plan.id)}`}
-                                >
-                                  <Button size="sm" variant="outline">
-                                    Choose
-                                  </Button>
-                                </Link>
-                              )}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    {!planIsFree && !planFree && planData?.planId && (
-                      <Link
-                        href={`/business/subscription/checkout?plan=${encodeURIComponent(planData.planId)}`}
-                        className="mt-2 block text-center text-[11px] font-medium text-orange-600 underline underline-offset-2"
-                      >
-                        Renew {planData?.planName || "your plan"} for another
-                        year →
-                      </Link>
-                    )}
-                  </div>
-
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setShowPlanChooser(false)}
-                  >
-                    Close
-                  </Button>
-                </div>
-              ) : (
-                <div className="mt-3 flex items-center gap-2">
-                  {planState === "pending" ? (
-                    <span className="flex-1 text-[11px] text-amber-700">
-                      Payment submitted - nothing more to do
-                    </span>
-                  ) : (
-                    <>
-                      <span className="flex-1 text-[11px] text-muted-foreground">
-                        {planState === "active"
-                          ? planFree
-                            ? "Lifetime free - nothing to renew"
-                            : `Active · renews ${formatDate(planData?.expiresAt) || "-"}`
-                          : "Enable Storefront Pro to lift the free limits - your data is kept."}
-                      </span>
-
-                      {planState === "active" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-red-600 hover:bg-red-50"
-                          onClick={() =>
-                            deactivate({
-                              key: "storefrontPro",
-                              label: "Storefront Pro",
-                            })
-                          }
-                        >
-                          <X className="mr-1 h-3.5 w-3.5" />
-                          Turn off
-                        </Button>
-                      )}
-
-                      <Button
-                        size="sm"
-                        variant={
-                          planState === "active" ? "outline" : "default"
-                        }
-                        className={
-                          planState === "active"
-                            ? ""
-                            : "bg-gradient-to-r from-orange-500 to-rose-500"
-                        }
-                        onClick={() => {
-                          trackBusinessEvent("plan_chooser_open", "/business/features");
-
-                          setShowPlanChooser(true);
-                        }}
-                      >
-                        {planState === "off"
-                          ? "Reactivate"
-                          : "Manage"}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
-            </Card>
-
-            {Object.values(FEATURES).map((feature) => {
-  /* Skip the legacy Storefront Pro key - it has been migrated to premiumStorefront + unlimitedCatalog and is no longer a purchasable card. */
-  if (feature.key === "storefrontPro") return null;
-  const Icon = ICONS[feature.icon] || Sparkles;
-
-  const isActive = feature.state === "active";
-  const isPending = feature.state === "pending";
+              /*
+               * `state` comes from the server: active / pending / expired /
+               * deactivated / available. `activation` is the underlying row
+               * (startedAt, expiresAt, amount, paymentRef) when one exists.
+               */
+              const isActive = feature.state === "active";
+              const isPending = feature.state === "pending";
               const isSelected = selected.includes(feature.key);
 
               /*
                * A feature the platform prices at zero is free - and free is
-               * not a subscription: there is nothing to renew and no expiry to
-               * count down. Wherever a paid card would say a year ("₹999 per
-               * year", "Renew 1 year") or a number of days ("360 days left",
-               * "(360d)"), a free one says Lifetime free instead - even when an
-               * old activation row still carries a dated expiry.
+               * lifetime, not a year: there is nothing to renew and no expiry
+               * to count down. A paid feature counts down from its activation
+               * row's expiry.
                */
               const isFree = Number(feature.yearlyPrice || 0) <= 0;
 
-              const left = isActive
-                ? daysLeft(feature.activation?.expiresAt)
-                : null;
+              const left =
+                isActive && feature.activation
+                  ? daysLeft(feature.activation.expiresAt)
+                  : null;
+
+              /*
+               * The "purchased" line under the description: for an active
+               * feature it names when it was activated and when it expires
+               * (or "Lifetime" when free); for one awaiting approval it says
+               * so rather than offering a button that would be a no-op.
+               */
+              const renderActivationBadge = () => {
+                if (isActive) {
+                  const started = feature.activation?.startedAt
+                    ? formatDate(feature.activation.startedAt)
+                    : null;
+
+                  const expiry = isFree
+                    ? "Lifetime"
+                    : feature.activation?.expiresAt
+                      ? formatDate(feature.activation.expiresAt)
+                      : null;
+
+                  return (
+                    <p className="mt-2 text-[11px] font-medium text-green-700">
+                      Activated{started ? ` ${started}` : ""}
+                      {expiry ? ` · expires ${expiry}` : ""}
+                    </p>
+                  );
+                }
+
+                if (isPending) {
+                  return (
+                    <p className="mt-2 text-[11px] font-medium text-amber-700">
+                      Payment submitted · awaiting approval
+                    </p>
+                  );
+                }
+
+                /*
+                 * A lapsed row keeps its dates, so an expired feature can
+                 * still say when it ran out - that is the prompt to renew.
+                 */
+                if (
+                  feature.state === "expired" &&
+                  feature.activation?.expiresAt
+                ) {
+                  return (
+                    <p className="mt-2 text-[11px] font-medium text-amber-700">
+                      Expired {formatDate(feature.activation.expiresAt)}
+                    </p>
+                  );
+                }
+
+                return null;
+              };
 
               return (
                 <Card
@@ -1069,9 +720,10 @@ export default function FeaturesPage() {
                   <p className="mt-1 flex-1 text-xs text-muted-foreground">
                     {feature.description}
                   </p>
+                  {renderActivationBadge()}
 
                   {/* Manage panel */}
-                  {manageKey === feature.key && feature.activation ? (
+                  {manageKey === feature.key && isActive ? (
                     <div className="mt-3 space-y-1.5 rounded-xl border bg-white p-3 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -1079,26 +731,22 @@ export default function FeaturesPage() {
                           Started
                         </span>
                         <span className="font-semibold">
-                          {formatDate(feature.activation.startedAt)}
+                          {formatDate(feature.activation?.startedAt)}
                         </span>
                       </div>
 
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1.5 text-muted-foreground">
                           <CalendarClock className="h-3.5 w-3.5" />
-                          {isFree
-                            ? "Validity"
-                            : isActive
-                              ? "Renews / expires"
-                              : "Expired"}
+                          {isFree ? "Validity" : "Renews / expires"}
                         </span>
                         <span className="font-semibold">
                           {isFree ? (
                             "Lifetime · never expires"
                           ) : (
                             <>
-                              {formatDate(feature.activation.expiresAt)}
-                              {isActive && left !== null && left >= 0 ? (
+                              {formatDate(feature.activation?.expiresAt)}
+                              {left !== null && left >= 0 ? (
                                 <span className="ml-1 font-normal text-muted-foreground">
                                   ({left}d)
                                 </span>
@@ -1114,17 +762,19 @@ export default function FeaturesPage() {
                           Last payment
                         </span>
                         <span className="font-semibold">
-                          {inr(feature.activation.amount)}
+                          {feature.activation
+                            ? inr(feature.activation.amount)
+                            : inr(feature.yearlyPrice)}
                         </span>
                       </div>
 
-                      {feature.activation.paymentRef && (
+                      {feature.activation?.paymentRef && (
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">
                             Reference
                           </span>
                           <span className="max-w-[140px] truncate font-mono text-[10px]">
-                            {feature.activation.paymentRef}
+                            {feature.activation?.paymentRef}
                           </span>
                         </div>
                       )}

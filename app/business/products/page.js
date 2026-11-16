@@ -76,7 +76,6 @@ import { ProductLabelMarker } from "@/components/slug/common/product-label";
 ========================================================= */
 
 const FREE_PRODUCT_LIMIT = 10;
-const PAID_PRODUCT_LIMIT = 250;
 
 const FREE_IMAGE_LIMIT = 1;
 const PAID_IMAGE_LIMIT = 5;
@@ -169,11 +168,20 @@ function isFreePlan(tenant) {
 
 /* =========================================================
    PRODUCT LIMIT
+
+   Resolved from the server-side catalog entitlement (active
+   features). A null productLimit means unlimited; a missing
+   entitlement means the free tier.
 ========================================================= */
 
-function getProductLimit(t, freePlan) {
-  if (freePlan) return FREE_PRODUCT_LIMIT;
-  return FREE_PRODUCT_LIMIT;
+function getProductLimit(tenant) {
+  const entitlement = tenant?.catalogEntitlement;
+
+  if (!entitlement) return FREE_PRODUCT_LIMIT;
+
+  const limit = entitlement.productLimit;
+
+  return limit === null || limit === undefined ? Infinity : limit;
 }
 
 /* =========================================================
@@ -181,15 +189,13 @@ function getProductLimit(t, freePlan) {
 ========================================================= */
 
 function getImageLimit(tenant) {
-  if (!tenant) return FREE_IMAGE_LIMIT;
+  const entitlement = tenant?.catalogEntitlement;
 
-  /* Use catalog entitlement delivered from the server. */
-  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.imageLimit === "number") {
-    const limit = tenant.catalogEntitlement.imageLimit;
-    return limit === null || Number.isNaN(limit) ? FREE_IMAGE_LIMIT : limit;
-  }
+  if (!entitlement) return FREE_IMAGE_LIMIT;
 
-  return isFreePlan(tenant) ? FREE_IMAGE_LIMIT : PAID_IMAGE_LIMIT;
+  const limit = entitlement.imageLimit;
+
+  return limit === null || limit === undefined ? PAID_IMAGE_LIMIT : limit;
 }
 
 /* =========================================================
@@ -656,14 +662,16 @@ function ProductsInner() {
 
   const freePlan = isFreePlan(t);
 
-  const productLimit = getProductLimit(t, freePlan);
+  const productLimit = getProductLimit(t);
 
   const imageLimit = getImageLimit(t);
 
-  const productLimitReached = freePlan && items.length >= getProductLimit(t, freePlan);
+  /* Infinity means unlimited products. */
+  const productLimitReached =
+    Number.isFinite(productLimit) && items.length >= productLimit;
 
   /* =========================================================
-     LOAD BUSINESS + SUBSCRIPTION
+     LOAD BUSINESS PROFILE + ENTITLEMENTS
   ========================================================= */
 
   useEffect(() => {
@@ -680,62 +688,22 @@ function ProductsInner() {
           Authorization: `Bearer ${token}`,
         };
 
-        const [meRes, subscriptionRes] = await Promise.all([
-          fetch("/api/business/me", {
-            headers,
-          }),
-
-          // Subscription overview endpoint was removed during plan-to-entitlements migration.
-          // Fall back to a minimal default when the endpoint is unavailable.
-          fetch("/api/business/subscription?action=overview", {
-            headers,
-            // Intentionally allow non-JSON responses so we can check status below.
-            // If the server returns HTML (404), we treat it as "not found" rather than crashing.
-            cf: { forceray: false },
-          }),
-        ]);
+        const meRes = await fetch("/api/business/me", {
+          headers,
+        });
 
         const meData = await meRes.json();
 
-        // Handle removed subscription endpoint gracefully.
-        let subscriptionData = { subscription: null, storefrontPro: false, plans: [], pendingPayment: null };
-        if (subscriptionRes.ok && subscriptionRes.headers.get("content-type")?.includes("application/json")) {
-          subscriptionData = await subscriptionRes.json();
-        }
+        const tenant = meData.tenant || meData.business || {};
 
-        const tenant = meData.tenant || {};
-
-        const subscription = subscriptionData.subscription || null;
-
+        /*
+         * /business/me already carries the server-derived catalog
+         * entitlement and enabled modules. The plan/subscription overview
+         * endpoint was removed in the feature-entitlements migration, so
+         * there is nothing else to merge here.
+         */
         const normalizedTenant = {
           ...tenant,
-
-          /*
-           * The overview answers the derived Storefront Pro entitlement;
-           * it may be undefined on a stale response, in which case
-           * isFreePlan falls back to slug/price sniffing.
-           */
-          storefrontPro: subscriptionData.storefrontPro,
-
-          subscription,
-
-          subscriptionPlan: subscription
-            ? {
-                id: subscription.planId,
-
-                name: subscription.planName,
-
-                slug: subscription.planSlug,
-
-                price: Number(subscription.planPrice || 0),
-
-                durationDays: subscription.durationDays,
-
-                description: subscription.planDescription,
-
-                features: subscription.planFeatures,
-              }
-            : tenant.subscriptionPlan,
         };
 
         setT(normalizedTenant);
@@ -878,26 +846,16 @@ function ProductsInner() {
   ========================================================= */
 
   const canAddNewProduct = () => {
-    if (!freePlan) {
-      if (items.length >= getProductLimit(t, freePlan)) {
-        toast.error(
-          `Your plan allows up to ${getProductLimit(t, freePlan)} ${labels.items.toLowerCase()}.`,
-        );
-
-        return false;
-      }
-
-      return true;
-    }
-
-    if (items.length >= getProductLimit(t, freePlan)) {
+    if (Number.isFinite(productLimit) && items.length >= productLimit) {
       toast.error(
-        `The free plan allows up to ${getProductLimit(t, freePlan)} ${labels.items.toLowerCase()}.`,
+        `Your plan allows up to ${productLimit} ${labels.items.toLowerCase()}.`,
       );
 
-      toast.info("Enable the Storefront Pro feature to add more.");
+      if (freePlan) {
+        toast.info("Enable a catalog feature to add more.");
 
-      router.push("/business/features");
+        router.push("/business/features");
+      }
 
       return false;
     }
@@ -1065,7 +1023,7 @@ function ProductsInner() {
 
       if (freePlan) {
         toast.info(
-          "Enable the Storefront Pro feature to add more images per item.",
+          "Enable a catalog feature to add more images per item.",
         );
       }
 
@@ -1467,7 +1425,7 @@ function ProductsInner() {
         ) {
           toast.error(
             d?.error ||
-              "Plan limit reached. Enable the Storefront Pro feature to add more.",
+              "Plan limit reached. Enable a catalog feature to add more.",
           );
 
           router.push("/business/features");
@@ -2196,7 +2154,9 @@ function ProductsInner() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full border bg-neutral-50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {items.length}/{productLimit} {labels.items.toLowerCase()}
+              {items.length}
+              {Number.isFinite(productLimit) ? `/${productLimit}` : ""}{" "}
+              {labels.items.toLowerCase()}
             </span>
           </div>
 
@@ -2458,7 +2418,7 @@ function ProductsInner() {
       )}
 
       {/* =====================================================
-          FREE PLAN LIMIT NOTICE
+          CATALOG LIMIT NOTICE
       ===================================================== */}
 
       {productLimitReached && (
@@ -2471,20 +2431,19 @@ function ProductsInner() {
 
               <div>
                 <p className="font-semibold text-orange-950">
-                  Storefront Pro not enabled
+                  {labels.items} limit reached
                 </p>
 
                 <p className="mt-1 text-sm text-orange-800">
-                  The free plan allows up to{" "}
+                  You have reached the{" "}
                   <strong>
-                    {items.length}/{getProductLimit(t, freePlan)}
+                    {items.length}/{productLimit}
                   </strong>{" "}
-                  {labels.items.toLowerCase()} across all categories and 1 image
-                  per {labels.item.toLowerCase()}.
+                  {labels.items.toLowerCase()} included in your current plan.
                 </p>
 
                 <p className="mt-1 text-xs text-orange-700">
-                  Enable the Storefront Pro feature to add more{" "}
+                  Enable a catalog feature to add more{" "}
                   {labels.items.toLowerCase()} and images.
                 </p>
               </div>
@@ -2494,7 +2453,7 @@ function ProductsInner() {
               onClick={() => router.push("/business/features")}
               className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
             >
-              Enable Storefront Pro
+              Browse catalog features
               <ArrowUpRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

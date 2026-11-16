@@ -178,317 +178,329 @@ export default function TenantModal({ tenantId, onClose }) {
   return (
     <>
       <Modal onClose={onClose}>
-      {loading ? (
-        <div className="py-12 text-center text-sm text-slate-500">
-          Loading store...
-        </div>
-      ) : error ? (
-        <div className="py-12 text-center">
-          <div className="text-sm text-red-600">{error}</div>
-
-          <button
-            type="button"
-            onClick={loadTenant}
-            className="mt-4 px-4 py-2 rounded-xl bg-slate-900 text-white text-sm"
-          >
-            Try Again
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="flex items-start justify-between gap-4 mb-5">
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold text-slate-900">
-                {data?.tenant?.name || "Unnamed Store"}
-              </h2>
-
-              <p className="text-sm text-slate-500 mt-1">
-                <StoreSlugLink slug={data?.tenant?.slug} />
-              </p>
-            </div>
-
-            <div className="flex shrink-0 flex-col items-end gap-2">
-              {data?.tenant?.status === "suspended" && (
-                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-medium">
-                  Access suspended
-                </span>
-              )}
-
-              <StatusBadge status={data?.subscriptions?.[0]?.status} />
-            </div>
+        {loading ? (
+          <div className="py-12 text-center text-sm text-slate-500">
+            Loading store...
           </div>
+        ) : error ? (
+          <div className="py-12 text-center">
+            <div className="text-sm text-red-600">{error}</div>
 
-          <div className="flex gap-1 mb-6 border-b border-slate-200">
-            {TABS.map((entry) => (
-              <button
-                key={entry.key}
-                type="button"
-                onClick={() => setTab(entry.key)}
-                className={`-mb-px px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                  tab === entry.key
-                    ? "border-indigo-600 text-indigo-700"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                {entry.label}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={loadTenant}
+              className="mt-4 px-4 py-2 rounded-xl bg-slate-900 text-white text-sm"
+            >
+              Try Again
+            </button>
           </div>
+        ) : (
+          <>
+            <div className="flex items-start justify-between gap-4 mb-5">
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold text-slate-900">
+                  {data?.tenant?.name || "Unnamed Store"}
+                </h2>
 
-          {tab === "features" && (
-            <TenantFeatureGrid
-              tenantId={tenantId}
-              onChanged={() => loadTenant()}
-            />
-          )}
+                <p className="text-sm text-slate-500 mt-1">
+                  <StoreSlugLink slug={data?.tenant?.slug} />
+                </p>
+              </div>
 
-          {tab === "access" && (
-            <TenantAccessPanel
-              tenant={data?.tenant}
-              onChanged={() => loadTenant()}
-            />
-          )}
-
-          {tab === "activity" && (
-            <TenantActivityFeed tenantId={tenantId} />
-          )}
-
-          {tab === "overview" && (
-            <>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <Info label="Business Email" value={data?.tenant?.email} />
-
-            <Info
-              label="WhatsApp Number"
-              value={data?.tenant?.whatsappNumber || data?.tenant?.whatsapp}
-            />
-
-            <Info
-              label="Business Phone"
-              value={data?.tenant?.phone || data?.tenant?.phoneNumber}
-            />
-
-            <Info label="Address" value={data?.tenant?.address} />
-
-            <Info
-              label="Industry"
-              value={getIndustryLabel(
-                currentIndustry,
-                getTemplateLabel(data?.tenant?.template),
-              )}
-            />
-
-            <Info label="Business Type" value={currentLabel} />
-
-            <Info
-              label="Storefront Layout"
-              value={getTemplateLabel(data?.tenant?.template)}
-            />
-
-            <Info label="Owner Name" value={data?.tenant?.ownerName} />
-
-            <Info
-              label="Store Slug"
-              value={
-                data?.tenant?.slug ? (
-                  <StoreSlugLink slug={data.tenant.slug} />
-                ) : (
-                  "-"
-                )
-              }
-            />
-
-            <Info
-              label="Subscription Plan"
-              value={data?.tenant?.planName || data?.tenant?.subscriptionPlan}
-            />
-          </div>
-
-          <div className="mt-7 rounded-xl border border-slate-200 p-4">
-            <h3 className="font-semibold text-slate-900">
-              Change Business Type
-            </h3>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Current Industry:{" "}
-              {getIndustryLabel(
-                currentIndustry,
-                getTemplateLabel(data?.tenant?.template),
-              )}
-            </p>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Current Business Type: {currentLabel}
-            </p>
-
-            <p className="mt-1 text-xs text-slate-400">
-              Pick the same business type the customer chose at signup - the
-              industry decides the storefront layout, the theme and the
-              questions below.
-            </p>
-
-            <IndustryPicker
-              value={pending}
-              onChange={(next) =>
-                setPending({
-                  industry: next.industry || null,
-                  setup: next.setup || {},
-                })
-              }
-              showIntro={false}
-              className="mt-4"
-            />
-
-            <IndustrySetupFields
-              industry={pending.industry}
-              setup={pending.setup}
-              onChange={(setup) =>
-                setPending((current) => ({ ...current, setup }))
-              }
-              className="mt-4"
-            />
-
-            {pending.industry && (
-              <p className="mt-3 text-xs text-slate-500">
-                New storefront layout:{" "}
-                <span className="font-medium text-slate-700">
-                  {getTemplateLabel(pendingTemplate)}
-                </span>
-              </p>
-            )}
-
-            {customTypeMissing && (
-              <p className="mt-3 text-sm font-medium text-red-600">
-                Please enter a business type.
-              </p>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={changingType || !hasChanges}
-                onClick={() => {
-                  setChangeError("");
-                  setChangeMessage("");
-                  setReplaceCatalog(false);
-                  setChangeOpen(true);
-                }}
-                className="h-10 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Change Business Type
-              </button>
-
-              {pending.industry &&
-                pending.industry !== currentIndustry && (
-                  <span className="text-xs text-slate-500">
-                    {currentLabel} → {pendingLabel}
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                {data?.tenant?.status === "suspended" && (
+                  <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-medium">
+                    Access suspended
                   </span>
                 )}
+
+                <StatusBadge status={data?.tenant?.status || "active"} />
+              </div>
             </div>
 
-            {changeMessage && (
-              <p className="mt-3 text-sm font-medium text-emerald-700">
-                ✓ {changeMessage}
-              </p>
-            )}
-
-            {changeError && (
-              <p className="mt-3 text-sm font-medium text-red-600">
-                {changeError}
-              </p>
-            )}
-          </div>
-
-          <div className="mt-7">
-            <h3 className="font-semibold text-slate-900 mb-3">Store Users</h3>
-
-            <div className="border border-slate-200 rounded-xl divide-y">
-              {(data?.users || []).map((user) => (
-                <div
-                  key={user.id}
-                  className="px-4 py-3 flex items-center justify-between gap-4"
+            <div className="flex gap-1 mb-6 border-b border-slate-200">
+              {TABS.map((entry) => (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => setTab(entry.key)}
+                  className={`-mb-px px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                    tab === entry.key
+                      ? "border-indigo-600 text-indigo-700"
+                      : "border-transparent text-slate-500 hover:text-slate-700"
+                  }`}
                 >
-                  <div className="min-w-0">
-                    <div className="font-medium text-sm text-slate-900">
-                      {user.name || user.ownerName || "Unnamed"}
-                    </div>
+                  {entry.label}
+                </button>
+              ))}
+            </div>
 
-                    <div className="text-xs text-slate-400 truncate">
-                      {user.email || "-"}
-                    </div>
+            {tab === "features" && (
+              <TenantFeatureGrid
+                tenantId={tenantId}
+                onChanged={() => loadTenant()}
+              />
+            )}
 
-                    {user.phone && (
-                      <div className="text-xs text-slate-400">{user.phone}</div>
+            {tab === "access" && (
+              <TenantAccessPanel
+                tenant={data?.tenant}
+                onChanged={() => loadTenant()}
+              />
+            )}
+
+            {tab === "activity" && <TenantActivityFeed tenantId={tenantId} />}
+
+            {tab === "overview" && (
+              <>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Info label="Business Email" value={data?.tenant?.email} />
+
+                  <Info
+                    label="WhatsApp Number"
+                    value={
+                      data?.tenant?.whatsappNumber || data?.tenant?.whatsapp
+                    }
+                  />
+
+                  <Info
+                    label="Business Phone"
+                    value={data?.tenant?.phone || data?.tenant?.phoneNumber}
+                  />
+
+                  <Info label="Address" value={data?.tenant?.address} />
+
+                  <Info
+                    label="Industry"
+                    value={getIndustryLabel(
+                      currentIndustry,
+                      getTemplateLabel(data?.tenant?.template),
                     )}
+                  />
+
+                  <Info label="Business Type" value={currentLabel} />
+
+                  <Info
+                    label="Storefront Layout"
+                    value={getTemplateLabel(data?.tenant?.template)}
+                  />
+
+                  <Info label="Owner Name" value={data?.tenant?.ownerName} />
+
+                  <Info
+                    label="Store Slug"
+                    value={
+                      data?.tenant?.slug ? (
+                        <StoreSlugLink slug={data.tenant.slug} />
+                      ) : (
+                        "-"
+                      )
+                    }
+                  />
+
+                  <Info
+                    label="Active Paid Features"
+                    value={
+                      data?.featureActivations
+                        ?.filter((activation) => activation.status === "active")
+                        .map(
+                          (activation) =>
+                            activation.featureLabel || activation.featureKey,
+                        )
+                        .join(", ") || "None"
+                    }
+                  />
+                </div>
+
+                <div className="mt-7 rounded-xl border border-slate-200 p-4">
+                  <h3 className="font-semibold text-slate-900">
+                    Change Business Type
+                  </h3>
+
+                  <p className="mt-2 text-sm text-slate-500">
+                    Current Industry:{" "}
+                    {getIndustryLabel(
+                      currentIndustry,
+                      getTemplateLabel(data?.tenant?.template),
+                    )}
+                  </p>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    Current Business Type: {currentLabel}
+                  </p>
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    Pick the same business type the customer chose at signup -
+                    the industry decides the storefront layout, the theme and
+                    the questions below.
+                  </p>
+
+                  <IndustryPicker
+                    value={pending}
+                    onChange={(next) =>
+                      setPending({
+                        industry: next.industry || null,
+                        setup: next.setup || {},
+                      })
+                    }
+                    showIntro={false}
+                    className="mt-4"
+                  />
+
+                  <IndustrySetupFields
+                    industry={pending.industry}
+                    setup={pending.setup}
+                    onChange={(setup) =>
+                      setPending((current) => ({ ...current, setup }))
+                    }
+                    className="mt-4"
+                  />
+
+                  {pending.industry && (
+                    <p className="mt-3 text-xs text-slate-500">
+                      New storefront layout:{" "}
+                      <span className="font-medium text-slate-700">
+                        {getTemplateLabel(pendingTemplate)}
+                      </span>
+                    </p>
+                  )}
+
+                  {customTypeMissing && (
+                    <p className="mt-3 text-sm font-medium text-red-600">
+                      Please enter a business type.
+                    </p>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={changingType || !hasChanges}
+                      onClick={() => {
+                        setChangeError("");
+                        setChangeMessage("");
+                        setReplaceCatalog(false);
+                        setChangeOpen(true);
+                      }}
+                      className="h-10 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Change Business Type
+                    </button>
+
+                    {pending.industry &&
+                      pending.industry !== currentIndustry && (
+                        <span className="text-xs text-slate-500">
+                          {currentLabel} → {pendingLabel}
+                        </span>
+                      )}
                   </div>
 
-                  <RoleBadge role={user.role} />
+                  {changeMessage && (
+                    <p className="mt-3 text-sm font-medium text-emerald-700">
+                      ✓ {changeMessage}
+                    </p>
+                  )}
+
+                  {changeError && (
+                    <p className="mt-3 text-sm font-medium text-red-600">
+                      {changeError}
+                    </p>
+                  )}
                 </div>
-              ))}
 
-              {!data?.users?.length && (
-                <div className="p-5 text-sm text-slate-400">
-                  No users found.
-                </div>
-              )}
-            </div>
-          </div>
+                <div className="mt-7">
+                  <h3 className="font-semibold text-slate-900 mb-3">
+                    Store Users
+                  </h3>
 
-          <div className="mt-7">
-            <h3 className="font-semibold text-slate-900 mb-3">
-              Subscription History
-            </h3>
+                  <div className="border border-slate-200 rounded-xl divide-y">
+                    {(data?.users || []).map((user) => (
+                      <div
+                        key={user.id}
+                        className="px-4 py-3 flex items-center justify-between gap-4"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-medium text-sm text-slate-900">
+                            {user.name || user.ownerName || "Unnamed"}
+                          </div>
 
-            <div className="space-y-2">
-              {(data?.subscriptions || []).map((subscription) => (
-                <div
-                  key={subscription.id}
-                  className="border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="font-medium text-slate-900">
-                      {subscription.planName || "Unknown Plan"}
-                    </div>
+                          <div className="text-xs text-slate-400 truncate">
+                            {user.email || "-"}
+                          </div>
 
-                    <div className="text-xs text-slate-400 mt-1">
-                      {subscription.planSlug || "-"}
-                    </div>
+                          {user.phone && (
+                            <div className="text-xs text-slate-400">
+                              {user.phone}
+                            </div>
+                          )}
+                        </div>
 
-                    {subscription.expiresAt && (
-                      <div className="text-xs text-slate-400 mt-1">
-                        Expires:{" "}
-                        {new Date(subscription.expiresAt).toLocaleDateString(
-                          "en-IN",
-                        )}
+                        <RoleBadge role={user.role} />
+                      </div>
+                    ))}
+
+                    {!data?.users?.length && (
+                      <div className="p-5 text-sm text-slate-400">
+                        No users found.
                       </div>
                     )}
                   </div>
-
-                  <StatusBadge status={subscription.status} />
                 </div>
-              ))}
 
-              {!data?.subscriptions?.length && (
-                <div className="text-sm text-slate-400">
-                  No subscription history.
+                <div className="mt-7">
+                  <h3 className="font-semibold text-slate-900 mb-3">
+                    Feature Activation History
+                  </h3>
+
+                  <div className="space-y-2">
+                    {(data?.featureActivations || []).map((activation) => (
+                      <div
+                        key={activation.id}
+                        className="border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-4"
+                      >
+                        <div>
+                          <div className="font-medium text-slate-900">
+                            {activation.featureLabel || activation.featureKey}
+                          </div>
+
+                          <div className="text-xs text-slate-400 mt-1">
+                            {activation.featureKey}
+                          </div>
+
+                          {activation.expiresAt && (
+                            <div className="text-xs text-slate-400 mt-1">
+                              Expires:{" "}
+                              {new Date(
+                                activation.expiresAt,
+                              ).toLocaleDateString("en-IN")}
+                            </div>
+                          )}
+                        </div>
+
+                        <StatusBadge status={activation.status} />
+                      </div>
+                    ))}
+
+                    {!data?.featureActivations?.length && (
+                      <div className="text-sm text-slate-400">
+                        No feature activation history.
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
+              </>
+            )}
+
+            <div className="mt-7 flex justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50"
+              >
+                Close
+              </button>
             </div>
-          </div>
-            </>
-          )}
-
-          <div className="mt-7 flex justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50"
-            >
-              Close
-            </button>
-          </div>
-        </>
-      )}
+          </>
+        )}
       </Modal>
 
       {/*
@@ -514,9 +526,9 @@ export default function TenantModal({ tenantId, onClose }) {
               Storefront layout: {getTemplateLabel(pendingTemplate)}
             </p>
             <p className="mt-4 text-sm text-slate-600">
-              Changing the business type updates the storefront layout,
-              theme and the industry questions. Existing data will not be
-              deleted automatically.
+              Changing the business type updates the storefront layout, theme
+              and the industry questions. Existing data will not be deleted
+              automatically.
             </p>
 
             <div className="mt-5 space-y-3">
@@ -549,8 +561,8 @@ export default function TenantModal({ tenantId, onClose }) {
                     Change type and replace catalog
                   </span>
                   <span className="block text-xs text-slate-600">
-                    Delete current categories/products and create the
-                    default catalog.
+                    Delete current categories/products and create the default
+                    catalog.
                   </span>
                 </span>
               </label>

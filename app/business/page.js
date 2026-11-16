@@ -107,7 +107,21 @@ export default function BusinessDashboard() {
         );
 
         setTenant(dashboard.tenant || null);
-        setSubscription(dashboard.subscription || null);
+
+        /*
+         * The dashboard delivers the server-derived catalog entitlement
+         * (resolved from active features). The old plan/subscription
+         * payload was removed in the feature-entitlements migration.
+         */
+        const entitlement =
+          dashboard.entitlements?.catalogEntitlement || null;
+
+        setSubscription({
+          catalogEntitlement: entitlement,
+          storefrontPro: entitlement
+            ? entitlement.tier !== "free"
+            : undefined,
+        });
 
         // Push the tenant into the central store for all business pages.
         useTenantStore.getState().setTenant(dashboard.tenant || null);
@@ -331,12 +345,12 @@ ${storefrontUrl}
             ) : planIsFree ? (
               <Button className="bg-gradient-to-r from-orange-500 to-rose-500">
                 <Crown className="mr-2 h-4 w-4" />
-                Enable Storefront Pro
+                Browse features
               </Button>
             ) : (
               <Button variant="outline">
                 <Settings2 className="mr-2 h-4 w-4" />
-                Manage Plan
+                Manage features
               </Button>
             )}
           </Link>

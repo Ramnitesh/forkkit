@@ -3,6 +3,7 @@
 import ClassicTemplate from "./classic-template";
 import MenuMode from "@/components/slug/modes/menu-mode";
 import ThaliMode from "@/components/slug/modes/thali-mode";
+import { PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
 import { getStorefrontTemplate } from "./industry-layouts";
 
 export default function TemplateRenderer({
@@ -57,12 +58,15 @@ export default function TemplateRenderer({
    * upgrade pitch, and the layout degrades to WhatsApp enquiry where a
    * plan-gated feature (bookings) is not entitled.
    */
-  const storefrontPro = tenant.storefrontPro === true || isPreview;
+  const premiumStorefront =
+    tenant.enabledModules?.includes(PREMIUM_STOREFRONT_KEY) ||
+    tenant.storefrontPro === true ||
+    isPreview;
 
   const { Component, businessType } = getStorefrontTemplate({
     template: requestedTemplate,
     industry: isPreview ? null : tenant.industry,
-    storefrontPro,
+    premiumStorefront,
   });
 
   return (

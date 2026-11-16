@@ -235,19 +235,20 @@ export async function POST(request) {
       getImageLimit(user.tenantId),
     ]);
 
-    if (productCount >= productLimit) {
+    /* A null limit means unlimited. */
+    if (productLimit !== null && productCount >= productLimit) {
       return err(
-        `Your plan allows up to ${productLimit} products. Enable the Storefront Pro feature to add more.`,
+        `Your plan allows up to ${productLimit} products. Enable a catalog feature to add more.`,
         403,
         "PRODUCT_LIMIT_REACHED",
       );
     }
 
-    if (images.length > imageLimit) {
+    if (imageLimit !== null && images.length > imageLimit) {
       return err(
         `Your plan allows up to ${imageLimit} image${
           imageLimit !== 1 ? "s" : ""
-        } per product. Enable the Storefront Pro feature to add more.`,
+        } per product. Enable a catalog feature to add more.`,
         403,
         "IMAGE_LIMIT_REACHED",
       );

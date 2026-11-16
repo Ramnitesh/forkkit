@@ -7,6 +7,7 @@ import StorefrontChrome from "@/components/slug/common/storefront-chrome";
 import { StorefrontSessionProvider } from "@/components/slug/common/storefront-session-provider";
 import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
 import VisitorTracker from "@/components/analytics/VisitorTracker";
+import { PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
 
 const iconVersion = "v=20260918";
 const ROOT_DOMAIN = "indocia.in";
@@ -331,7 +332,9 @@ export async function generateMetadata({ params }) {
 
     const seoDescription = tenant.seoDesc?.trim() || tagline;
 
-    const isStorefrontPro = tenant.storefrontPro === true;
+    const isStorefrontPro =
+      tenant.enabledModules?.includes(PREMIUM_STOREFRONT_KEY) ||
+      tenant.storefrontPro === true;
 
     const hostname = host.split(":")[0].toLowerCase();
 
@@ -481,7 +484,10 @@ export default async function TenantLayout({ children, params }) {
         tint={tenant?.bgTint}
         template={tenant?.template}
         industry={tenant?.industry}
-        storefrontPro={tenant?.storefrontPro === true}
+        storefrontPro={
+          tenant?.enabledModules?.includes(PREMIUM_STOREFRONT_KEY) ||
+          tenant?.storefrontPro === true
+        }
       >
         {/*
           One session, one set of controls, one place a guest is asked to

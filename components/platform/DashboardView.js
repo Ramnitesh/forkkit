@@ -3,7 +3,6 @@
 import {
   Store,
   Users,
-  CreditCard,
   IndianRupee,
   AlertTriangle,
   Gift,
@@ -43,6 +42,8 @@ export default function DashboardView({ dashboard }) {
   const totalTenants = Number(dashboard?.tenants || 0);
 
   const suspendedTenants = Number(dashboard?.suspendedTenants || 0);
+  const payingTenants = Number(dashboard?.payingTenants || 0);
+  const freeTenants = Math.max(0, totalTenants - payingTenants);
 
   const cards = [
     {
@@ -56,39 +57,29 @@ export default function DashboardView({ dashboard }) {
       icon: Users,
     },
     {
-      label: "Active Subscriptions",
-      value: dashboard?.activeSubscriptions || 0,
-      icon: CreditCard,
+      label: "Paying Stores",
+      value: payingTenants,
+      icon: Sparkles,
     },
     {
-      label: "Free Stores",
-      value:
-        dashboard?.freeTenants ||
-        totalTenants -
-          dashboard?.activeSubscriptions -
-          dashboard?.expiredSubscriptions ||
-        0,
+      label: "Stores Without Paid Features",
+      value: freeTenants,
       icon: Gift,
     },
     {
-      label: "Expired",
-      value: dashboard?.expiredSubscriptions || 0,
+      label: "Expired Features",
+      value: dashboard?.expiredFeatures || 0,
       icon: AlertTriangle,
     },
     {
-      label: "Revenue",
-      value: `₹${Number(dashboard?.revenue || 0).toLocaleString("en-IN")}`,
+      label: "Feature Revenue",
+      value: `₹${Number(dashboard?.featureRevenue || 0).toLocaleString("en-IN")}`,
       icon: IndianRupee,
     },
     {
       label: "Feature Run-Rate",
       value: `₹${Number(dashboard?.featureMrr || 0).toLocaleString("en-IN")}`,
       icon: TrendingUp,
-    },
-    {
-      label: "Paying Stores",
-      value: dashboard?.payingTenants || 0,
-      icon: Sparkles,
     },
     {
       label: "Suspended",
@@ -116,7 +107,9 @@ export default function DashboardView({ dashboard }) {
             >
               <div
                 className={`h-10 w-10 rounded-xl flex items-center justify-center mb-4 ${
-                  isAlert ? "bg-red-50 text-red-600" : "bg-indigo-50 text-indigo-600"
+                  isAlert
+                    ? "bg-red-50 text-red-600"
+                    : "bg-indigo-50 text-indigo-600"
                 }`}
               >
                 <Icon className="h-5 w-5" />
@@ -138,26 +131,20 @@ export default function DashboardView({ dashboard }) {
 
           <div className="mt-5 space-y-4">
             <ProgressRow
-              label="Active subscriptions"
-              value={dashboard?.activeSubscriptions || 0}
+              label="Stores with paid features"
+              value={payingTenants}
               total={Math.max(totalTenants, 1)}
             />
 
             <ProgressRow
-              label="Free stores"
-              value={
-                dashboard?.freeTenants ||
-                totalTenants -
-                  dashboard?.activeSubscriptions -
-                  dashboard?.expiredSubscriptions ||
-                0
-              }
+              label="Stores without paid features"
+              value={freeTenants}
               total={Math.max(totalTenants, 1)}
             />
 
             <ProgressRow
-              label="Expired subscriptions"
-              value={dashboard?.expiredSubscriptions || 0}
+              label="Expired features"
+              value={dashboard?.expiredFeatures || 0}
               total={Math.max(totalTenants, 1)}
             />
           </div>
@@ -177,7 +164,7 @@ export default function DashboardView({ dashboard }) {
           </div>
 
           <div className="mt-8 text-sm text-slate-300">
-            Manage stores, users, subscriptions and plans from one place.
+            Manage stores, users and feature access from one place.
           </div>
         </div>
       </div>

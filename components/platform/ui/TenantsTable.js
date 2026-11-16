@@ -6,10 +6,7 @@ import StatusBadge from "./StatusBadge";
 import EmptyState from "./EmptyState";
 import StoreSlugLink from "@/components/ui/store-slug-link";
 import { getTemplateLabel } from "@/lib/templates";
-import {
-  getBusinessTypeLabel,
-  getIndustryLabel,
-} from "@/lib/industry-setup";
+import { getBusinessTypeLabel, getIndustryLabel } from "@/lib/industry-setup";
 
 /* The business type of a store - the free-text "Other" type, the industry
  * label, or the storefront layout for stores created before the industry
@@ -51,7 +48,9 @@ export default function TenantsTable({ tenants, onView }) {
 
               <th className="text-left px-5 py-4 font-semibold">Contact</th>
 
-              <th className="text-left px-5 py-4 font-semibold">Plan</th>
+              <th className="text-left px-5 py-4 font-semibold">
+                Paid Features
+              </th>
 
               <th className="text-left px-5 py-4 font-semibold">Status</th>
 
@@ -105,12 +104,12 @@ export default function TenantsTable({ tenants, onView }) {
                 <td className="px-5 py-4">
                   <span
                     className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${
-                      tenant.planName
+                      tenant.activePaidFeatureCount > 0
                         ? "bg-indigo-50 text-indigo-700"
                         : "bg-orange-50 text-orange-700"
                     }`}
                   >
-                    {tenant.planName || "Free"}
+                    {tenant.activePaidFeatureCount || 0}
                   </span>
                 </td>
 
@@ -120,7 +119,7 @@ export default function TenantsTable({ tenants, onView }) {
                       Suspended
                     </span>
                   ) : (
-                    <StatusBadge status={tenant.subscriptionStatus} />
+                    <StatusBadge status={tenant.status || "active"} />
                   )}
                 </td>
 

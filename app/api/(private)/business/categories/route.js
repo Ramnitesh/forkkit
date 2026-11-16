@@ -4,7 +4,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err, normalizeCategoryTemplate } from "@/api/_lib/helpers";
 import { requireAuth, requirePermission } from "@/api/_lib/auth";
-import { FREE_CATEGORY_LIMIT, isFreeTenant } from "@/lib/plan-limits";
+import { getCatalogEntitlement } from "@/lib/plan-limits";
 
 /** GET/POST /api/business/categories */
 export async function GET(request) {
@@ -67,10 +67,12 @@ export async function POST(request) {
   }
 
   /*
-   * Plan limit (server-authoritative): the free plan allows a fixed set
-   * of categories. The business page blocks this client-side too and
-   * deep-links to the Features page on CATEGORY_LIMIT_REACHED - this is
-   * the same boundary enforced here so API calls can't punch through it.
+   * Plan limit (server-authoritative): the tenant's category limit is
+   * resolved from active features. A null limit means unlimited; the free
+   * tier allows a fixed set of categories. The business page blocks this
+   * client-side too and deep-links to the Features page on
+   * CATEGORY_LIMIT_REACHED - this is the same boundary enforced here so
+   * API calls can't punch through it.
    */
   const { rows: countRows } = await db.query(
     `
@@ -81,12 +83,14 @@ export async function POST(request) {
     [user.tenantId],
   );
 
+  const { categoryLimit } = await getCatalogEntitlement(user.tenantId);
+
   if (
-    (await isFreeTenant(user.tenantId)) &&
-    Number(countRows[0]?.count || 0) >= FREE_CATEGORY_LIMIT
+    categoryLimit !== null &&
+    Number(countRows[0]?.count || 0) >= categoryLimit
   ) {
     return err(
-      `The free plan allows up to ${FREE_CATEGORY_LIMIT} categories. Enable the Storefront Pro feature to add more.`,
+      `You have reached the ${categoryLimit}-category limit of your current plan. Enable a catalog feature to add more.`,
       403,
       "CATEGORY_LIMIT_REACHED",
     );

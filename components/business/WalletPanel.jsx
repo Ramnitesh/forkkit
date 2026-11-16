@@ -100,10 +100,10 @@ export default function WalletPanel({ embedded = false }) {
         <Wallet className="mx-auto h-12 w-12 text-muted-foreground/40" />
         <h2 className="mt-4 text-lg font-bold">Customer Wallet</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Wallet, top-ups and loyalty points are available on the Business
-          plan and above.
+          Wallet, top-ups and loyalty points are available as an add-on
+          feature.
         </p>
-        <Link href="/business/subscription">
+        <Link href="/business/features">
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
