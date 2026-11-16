@@ -24,11 +24,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { canAccess } from "@/lib/permissions";
 import { useTenantStore } from "@/lib/tenant-store";
+import { normalizePhone } from "@/lib/phone";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -187,15 +189,17 @@ export default function BusinessCustomersPage() {
 
     const query = params.toString();
 
-    router.replace(query ? `/business/customers?${query}` : "/business/customers", {
-      scroll: false,
-    });
+    router.replace(
+      query ? `/business/customers?${query}` : "/business/customers",
+      {
+        scroll: false,
+      },
+    );
   }, [wantsAdd, addConsumed, searchParams, router]);
 
   const hasMembershipModule = enabledModules.includes("membership");
   const canManageMembership =
-    canAccess(permissions, "membership", "edit") &&
-    hasMembershipModule;
+    canAccess(permissions, "membership", "edit") && hasMembershipModule;
 
   /*
    * The apply-a-code action is gated the same way the endpoint is: the
@@ -205,8 +209,7 @@ export default function BusinessCustomersPage() {
    */
   const hasCouponModule = enabledModules.includes("coupons");
   const canApplyCoupon =
-    hasCouponModule &&
-    canAccess(permissions, "coupons", "create");
+    hasCouponModule && canAccess(permissions, "coupons", "create");
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -275,10 +278,10 @@ export default function BusinessCustomersPage() {
       return;
     }
 
-    const phone = editForm.phone.replace(/\D/g, "");
+    const phone = normalizePhone(editForm.phone);
 
-    if (phone.length !== 10) {
-      toast.error("Enter a valid 10-digit mobile number");
+    if (!phone) {
+      toast.error("Enter a valid mobile number");
 
       return;
     }
@@ -434,7 +437,8 @@ export default function BusinessCustomersPage() {
 
       const payload = await res.json();
 
-      if (!res.ok) throw new Error(payload.error || "Could not apply that code");
+      if (!res.ok)
+        throw new Error(payload.error || "Could not apply that code");
 
       /*
        * Name the money explicitly. "Applied" alone reads like a flag flipped;
@@ -583,7 +587,10 @@ export default function BusinessCustomersPage() {
       ["Phone", (customer) => customer.phone || ""],
       ["Email", (customer) => customer.email || ""],
       ["Membership", (customer) => customer.membershipName || ""],
-      ["Last seen", (customer) => formatDate(customer.lastSeenAt || customer.createdAt)],
+      [
+        "Last seen",
+        (customer) => formatDate(customer.lastSeenAt || customer.createdAt),
+      ],
       ["Orders", (customer) => customer.ordersCount || 0],
       ["Lifetime spend", (customer) => customer.lifetimeSpend || 0],
       ["Wallet balance", (customer) => customer.walletBalance || 0],
@@ -626,7 +633,10 @@ export default function BusinessCustomersPage() {
             Everyone who orders or books is captured here automatically.
           </p>
         </div>
-        <Button onClick={() => setShowAdd(true)} className="h-11 w-full bg-slate-950 text-white hover:bg-slate-800 sm:w-auto">
+        <Button
+          onClick={() => setShowAdd(true)}
+          className="h-11 w-full bg-slate-950 text-white hover:bg-slate-800 sm:w-auto"
+        >
           <Plus className="mr-2 h-4 w-4" />
           Add customer
         </Button>
@@ -637,23 +647,35 @@ export default function BusinessCustomersPage() {
         <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
           <div className="flex min-h-5 items-center gap-1.5">
             <UserRound className="h-3.5 w-3.5 shrink-0 text-emerald-600 sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">Total</p>
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">
+              Total
+            </p>
           </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">{stats.total || 0}</p>
+          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">
+            {stats.total || 0}
+          </p>
         </Card>
         <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
           <div className="flex min-h-5 items-center gap-1.5">
             <Wallet className="h-3.5 w-3.5 shrink-0 text-orange-600 sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">Wallets</p>
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">
+              Wallets
+            </p>
           </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">{stats.walletHolders || 0}</p>
+          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">
+            {stats.walletHolders || 0}
+          </p>
         </Card>
         <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
           <div className="flex min-h-5 items-center gap-1.5">
             <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500 sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">Gold club</p>
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">
+              Gold club
+            </p>
           </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">{stats.members || 0}</p>
+          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">
+            {stats.members || 0}
+          </p>
         </Card>
       </div>
 
@@ -686,7 +708,9 @@ export default function BusinessCustomersPage() {
         <Card className="p-8 text-center sm:p-10">
           <Contact className="mx-auto h-10 w-10 text-muted-foreground/40" />
           <h3 className="mt-3 font-semibold text-slate-900">
-            {data?.customers?.length ? "No matching customers" : "No customers yet"}
+            {data?.customers?.length
+              ? "No matching customers"
+              : "No customers yet"}
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {data?.customers?.length
@@ -708,9 +732,14 @@ export default function BusinessCustomersPage() {
                 key={customer.id}
                 role="link"
                 tabIndex={0}
-                onClick={() => router.push(`/business/customers/${customer.id}`)}
+                onClick={() =>
+                  router.push(`/business/customers/${customer.id}`)
+                }
                 onKeyDown={(event) => {
-                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                  if (
+                    event.target === event.currentTarget &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
                     event.preventDefault();
                     router.push(`/business/customers/${customer.id}`);
                   }
@@ -718,13 +747,19 @@ export default function BusinessCustomersPage() {
                 className="group cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-colors hover:border-orange-200 hover:bg-orange-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:p-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-slate-100 md:shadow-none md:last:border-b-0 md:grid md:grid-cols-[1.55fr_1fr_.75fr_.75fr] md:items-center md:gap-4 md:px-5"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <ProfileCircle name={customer.name} phone={customer.phone} className="h-11 w-11 rounded-2xl text-base" />
+                  <ProfileCircle
+                    name={customer.name}
+                    phone={customer.phone}
+                    className="h-11 w-11 rounded-2xl text-base"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <p className="max-w-full truncate text-sm font-bold text-slate-900 sm:text-base">
                         {customer.name || "Unnamed"}
                       </p>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${SOURCE_STYLES[customer.source] || SOURCE_STYLES.walkin}`}>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${SOURCE_STYLES[customer.source] || SOURCE_STYLES.walkin}`}
+                      >
                         {SOURCE_LABELS[customer.source] || "Customer"}
                       </span>
                       {customer.membershipName && (
@@ -737,7 +772,9 @@ export default function BusinessCustomersPage() {
                       )}
                     </div>
                     <div className="mt-1 flex min-w-0 items-center gap-2">
-                      <p className="truncate text-xs text-slate-500 sm:text-sm">{customer.phone || "No phone"}</p>
+                      <p className="truncate text-xs text-slate-500 sm:text-sm">
+                        {customer.phone || "No phone"}
+                      </p>
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2 md:hidden">
                       {customer.membershipName ? (
@@ -753,7 +790,8 @@ export default function BusinessCustomersPage() {
                         <span />
                       )}
                       <span className="shrink-0 text-[10px] text-slate-500">
-                        Last seen {formatDate(customer.lastSeenAt || customer.createdAt)}
+                        Last seen{" "}
+                        {formatDate(customer.lastSeenAt || customer.createdAt)}
                       </span>
                     </div>
                   </div>
@@ -762,7 +800,8 @@ export default function BusinessCustomersPage() {
                 <div className="hidden text-xs text-slate-500 md:block">
                   <p className="inline-flex items-center gap-1">
                     <Clock3 className="h-3 w-3 text-slate-400" />
-                    Last seen {formatDate(customer.lastSeenAt || customer.createdAt)}
+                    Last seen{" "}
+                    {formatDate(customer.lastSeenAt || customer.createdAt)}
                   </p>
                   {customer.lastLoginAt && (
                     <p className="mt-1 pl-4 text-[11px] text-slate-400">
@@ -794,13 +833,18 @@ export default function BusinessCustomersPage() {
 
                 <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 md:hidden">
                   <div className="px-3 py-2">
-                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">Orders & spend</p>
+                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">
+                      Orders & spend
+                    </p>
                     <p className="mt-0.5 text-xs font-semibold text-slate-900">
-                      {customer.ordersCount || 0} orders · {inr(customer.lifetimeSpend)}
+                      {customer.ordersCount || 0} orders ·{" "}
+                      {inr(customer.lifetimeSpend)}
                     </p>
                   </div>
                   <div className="border-l border-slate-200 px-3 py-2 text-right">
-                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">Wallet & points</p>
+                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">
+                      Wallet & points
+                    </p>
                     <div className="mt-0.5 flex items-center justify-end gap-1">
                       <CreditCard className="h-3 w-3 shrink-0 text-emerald-600" />
                       <span className="text-xs font-semibold text-emerald-700">
@@ -816,8 +860,13 @@ export default function BusinessCustomersPage() {
             );
           })}
           <div className="hidden items-center justify-between bg-slate-50 px-4 py-3 text-xs text-slate-500 md:flex sm:px-5">
-            <span>Showing {visibleCustomers.length} of {data?.customers?.length || 0} customers</span>
-            <span className="hidden sm:inline">Select a customer to view full profile</span>
+            <span>
+              Showing {visibleCustomers.length} of{" "}
+              {data?.customers?.length || 0} customers
+            </span>
+            <span className="hidden sm:inline">
+              Select a customer to view full profile
+            </span>
           </div>
         </div>
       )}
@@ -842,10 +891,9 @@ export default function BusinessCustomersPage() {
               </div>
               <div>
                 <Label>Phone *</Label>
-                <Input
+                <PhoneInput
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="10-digit mobile"
+                  onChange={(phone) => setForm({ ...form, phone })}
                   required
                 />
               </div>
@@ -901,26 +949,12 @@ export default function BusinessCustomersPage() {
                     </div>
                     <div>
                       <Label>Phone</Label>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-lg border bg-neutral-50 px-3 py-2 text-sm font-medium">
-                          +91
-                        </span>
-                        <Input
-                          type="tel"
-                          inputMode="numeric"
-                          maxLength={10}
-                          value={editForm.phone}
-                          onChange={(e) =>
-                            setEditForm({
-                              ...editForm,
-                              phone: e.target.value
-                                .replace(/\D/g, "")
-                                .slice(0, 10),
-                            })
-                          }
-                          placeholder="9876543210"
-                        />
-                      </div>
+                      <PhoneInput
+                        value={editForm.phone}
+                        onChange={(phone) =>
+                          setEditForm({ ...editForm, phone })
+                        }
+                      />
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         This is the number the customer logs in and receives
                         OTPs on. Changing it means they use the new number next
@@ -983,11 +1017,7 @@ export default function BusinessCustomersPage() {
                   </>
                 ) : (
                   <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={toggleActive}
-                    >
+                    <Button variant="outline" size="sm" onClick={toggleActive}>
                       {detail.customer.isActive === false
                         ? "Activate"
                         : "Deactivate"}
@@ -1098,7 +1128,9 @@ export default function BusinessCustomersPage() {
                 <div className="mt-1.5 flex gap-2">
                   <Input
                     value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    onChange={(e) =>
+                      setCouponCode(e.target.value.toUpperCase())
+                    }
                     onKeyDown={(e) => {
                       if (e.key === "Enter") applyCoupon();
                     }}
@@ -1397,7 +1429,9 @@ export default function BusinessCustomersPage() {
                     </span>
                     <span
                       className={`font-semibold ${
-                        txn.type === "credit" ? "text-green-600" : "text-red-600"
+                        txn.type === "credit"
+                          ? "text-green-600"
+                          : "text-red-600"
                       }`}
                     >
                       {txn.type === "credit" ? "+" : "−"}
@@ -1460,10 +1494,7 @@ export default function BusinessCustomersPage() {
                 >
                   Cancel
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={membershipBusy === topup.id}
-                >
+                <Button type="submit" disabled={membershipBusy === topup.id}>
                   {membershipBusy === topup.id ? "Adding..." : "Add credit"}
                 </Button>
               </div>

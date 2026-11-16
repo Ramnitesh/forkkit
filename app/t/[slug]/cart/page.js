@@ -24,6 +24,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -1407,9 +1408,7 @@ export default function CartPage() {
             phone: identity.phone,
             address: isSalon ? "" : identity.address,
             tableNumber:
-              !isSalon && mode === "dine-in"
-                ? identity.tableNumber.trim()
-                : "",
+              !isSalon && mode === "dine-in" ? identity.tableNumber.trim() : "",
             googleMapsUrl: isSalon ? "" : identity.googleMapsUrl || "",
           },
 
@@ -1683,8 +1682,10 @@ export default function CartPage() {
                         />
                       )}
 
-                      {productLabel.enabled && i.diet && i.diet !== "all" && (
-                        productLabel.kind === "gender" ? (
+                      {productLabel.enabled &&
+                        i.diet &&
+                        i.diet !== "all" &&
+                        (productLabel.kind === "gender" ? (
                           <div className="absolute left-1 top-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
                             {productLabelValueText(tenant, i.diet)}
                           </div>
@@ -1695,8 +1696,7 @@ export default function CartPage() {
                               title={productLabelValueText(tenant, i.diet)}
                             />
                           </div>
-                        )
-                      )}
+                        ))}
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -1858,10 +1858,9 @@ export default function CartPage() {
                         <span>
                           Ordering as{" "}
                           <span className="font-medium text-foreground">
-                            {customerAuth?.customer?.name ||
-                              `+91 ${form.phone}`}
+                            {customerAuth?.customer?.name || form.phone}
                           </span>{" "}
-                          · +91 {form.phone}
+                          · {form.phone}
                         </span>
                       </div>
                     ) : (
@@ -1869,28 +1868,12 @@ export default function CartPage() {
                         <div>
                           <Label>Phone*</Label>
 
-                          <Input
+                          <PhoneInput
                             value={form.phone}
-                            onChange={(e) => {
-                              const value = e.target.value.replace(/\D/g, "");
-
-                              if (value.length <= 10) {
-                                setForm((prev) => ({
-                                  ...prev,
-                                  phone: value,
-                                }));
-
-                                /*
-                                 * A different number is a different identity,
-                                 * so whatever the server asked for last time no
-                                 * longer applies.
-                                 */
-                                setNameAsked(false);
-                              }
+                            onChange={(value) => {
+                              setForm((prev) => ({ ...prev, phone: value }));
+                              setNameAsked(false);
                             }}
-                            maxLength={10}
-                            type="tel"
-                            placeholder="Enter phone number"
                             autoComplete="tel"
                           />
                         </div>
@@ -1989,9 +1972,7 @@ export default function CartPage() {
                                   }`}
                                   title={address.line}
                                 >
-                                  {address.label
-                                    ? `${address.label} · `
-                                    : ""}
+                                  {address.label ? `${address.label} · ` : ""}
                                   {shortAddress(address.line, 32)}
                                 </button>
                               );

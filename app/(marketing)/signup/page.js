@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ import IndustryPicker, {
   IndustrySetupFields,
 } from "@/components/ui/industry-picker";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
+import { normalizePhone } from "@/lib/phone";
 
 const OTP_EXPIRY_SECONDS = 60;
 
@@ -505,21 +507,21 @@ function SignupForm() {
   const handlePhoneSignup = async () => {
     const currentForm = formRef.current;
 
-    const cleanWhatsapp = currentForm.whatsappNumber.replace(/\D/g, "");
-    const cleanPhone = currentForm.phone.replace(/\D/g, "");
+    const cleanWhatsapp = normalizePhone(currentForm.whatsappNumber);
+    const cleanPhone = normalizePhone(currentForm.phone);
 
     if (!currentForm.ownerName.trim()) {
       toast.error("Please enter your name");
       return;
     }
 
-    if (cleanWhatsapp.length !== 10) {
-      toast.error("Please enter a valid 10-digit WhatsApp number");
+    if (!cleanWhatsapp) {
+      toast.error("Please enter a valid WhatsApp number");
       return;
     }
 
-    if (cleanPhone.length !== 10) {
-      toast.error("Please enter a valid 10-digit phone number");
+    if (!cleanPhone) {
+      toast.error("Please enter a valid phone number");
       return;
     }
 
@@ -611,10 +613,10 @@ function SignupForm() {
   };
 
   const resendSignupOtp = async () => {
-    const cleanPhone = formRef.current.phone.replace(/\D/g, "");
+    const cleanPhone = normalizePhone(formRef.current.phone);
 
-    if (cleanPhone.length !== 10) {
-      toast.error("Please enter a valid 10-digit phone number");
+    if (!cleanPhone) {
+      toast.error("Please enter a valid phone number");
       return;
     }
 
@@ -641,7 +643,7 @@ function SignupForm() {
 
   const canPhoneSignup =
     f.ownerName.trim().length > 0 &&
-    f.phone.replace(/\D/g, "").length === 10 &&
+    Boolean(normalizePhone(f.phone)) &&
     !loading;
 
   // ============================================================
@@ -861,7 +863,7 @@ function SignupForm() {
         f.slug.trim().length >= 3 &&
         slugAvailable === true &&
         !slugChecking &&
-        f.whatsappNumber.replace(/\D/g, "").length === 10 &&
+        Boolean(normalizePhone(f.whatsappNumber)) &&
         !needsCustomType
       );
     }
@@ -1074,16 +1076,9 @@ function SignupForm() {
                         </span>
                       </Label>
 
-                      <Input
-                        placeholder="Enter WhatsApp number"
+                      <PhoneInput
                         value={f.whatsappNumber}
-                        maxLength={10}
-                        onChange={(e) =>
-                          set(
-                            "whatsappNumber",
-                            e.target.value.replace(/\D/g, ""),
-                          )
-                        }
+                        onChange={(value) => set("whatsappNumber", value)}
                       />
                     </div>
 
@@ -1197,13 +1192,9 @@ function SignupForm() {
 
                     <div>
                       <Label>Phone number *</Label>
-                      <Input
-                        type="tel"
-                        placeholder="Enter phone number"
+                      <PhoneInput
                         value={f.phone}
-                        maxLength={10}
-                        onChange={(e) => {
-                          const nextPhone = e.target.value.replace(/\D/g, "");
+                        onChange={(nextPhone) => {
                           set("phone", nextPhone);
                           if (otpSent && nextPhone !== otpPhone) {
                             setOtpSent(false);
@@ -1261,7 +1252,7 @@ function SignupForm() {
 
                         <p className="text-center text-xs text-muted-foreground">
                           Enter the 6-digit code sent to{" "}
-                          <span className="font-medium">+91 {otpPhone}</span>
+                          <span className="font-medium">{otpPhone}</span>
                         </p>
                       </div>
                     )}
@@ -1341,9 +1332,7 @@ function SignupForm() {
                         type="button"
                         className="text-primary underline"
                         onClick={resendSignupOtp}
-                        disabled={
-                          loading || f.phone.replace(/\D/g, "").length !== 10
-                        }
+                        disabled={loading || !normalizePhone(f.phone)}
                       >
                         Resend OTP
                       </button>

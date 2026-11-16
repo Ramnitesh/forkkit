@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { signToken } from "@/lib/auth";
-import {
-  getTenantAccess,
-  tenantSuspendedError,
-} from "@/lib/tenant-access";
+import { getTenantAccess, tenantSuspendedError } from "@/lib/tenant-access";
 
 import { json, err } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
@@ -16,6 +13,7 @@ import {
   getEffectivePermissions,
 } from "@/lib/permissions";
 import { logTenantActivity } from "@/lib/platform-analytics";
+import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 /** POST /api/business/login - OTP-verified phone login for owners/admins. */
 export async function POST(request) {
@@ -24,9 +22,9 @@ export async function POST(request) {
   await ensureSchema();
 
   const { phone, accessToken } = await request.json();
-  const cleanPhone = String(phone || "").replace(/\D/g, "");
+  const cleanPhone = normalizePhone(phone);
 
-  if (cleanPhone.length !== 10 || !accessToken) {
+  if (!cleanPhone || !accessToken) {
     return err("Verified phone number is required", 400);
   }
 
@@ -48,10 +46,10 @@ export async function POST(request) {
         permissions,
         "isActive"
       FROM users
-      WHERE phone = $1
+      WHERE phone = ANY($1::text[])
       LIMIT 1
     `,
-    [cleanPhone],
+    [phoneLookupValues(phone)],
   );
 
   const user = userRows[0];
@@ -64,7 +62,10 @@ export async function POST(request) {
    * Staff accounts are soft-disabled, not deleted.
    */
   if (user.isActive === false) {
-    return err("This account has been deactivated. Contact the business owner.", 403);
+    return err(
+      "This account has been deactivated. Contact the business owner.",
+      403,
+    );
   }
 
   /*

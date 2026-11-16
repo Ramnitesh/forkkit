@@ -31,6 +31,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
+import { normalizePhone } from "@/lib/phone";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import {
   LabelChips,
@@ -128,7 +129,7 @@ export function LocalServicesTemplate({
             {
               icon: Phone,
               label: "Call",
-              href: t.phone ? `tel:+91${t.phone}` : "#contact",
+              href: t.phone ? `tel:${normalizePhone(t.phone)}` : "#contact",
             },
           ]}
         />

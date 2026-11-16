@@ -3,6 +3,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { getOutletById, getOutletAllowance } from "@/lib/outlets";
+import { normalizePhone } from "@/lib/phone";
 
 /**
  * PATCH /api/business/outlets/[id] - update outlet details.
@@ -63,7 +64,10 @@ export async function PATCH(request, ctx) {
 
       if (slug) {
         if (!/^[a-z0-9-]{1,40}$/.test(slug)) {
-          return err("Slug can only contain lowercase letters, numbers and dashes", 400);
+          return err(
+            "Slug can only contain lowercase letters, numbers and dashes",
+            400,
+          );
         }
 
         const { rows: clash } = await db.query(
@@ -88,7 +92,13 @@ export async function PATCH(request, ctx) {
     }
 
     if (body.phone !== undefined) {
-      push("phone", String(body.phone || "").trim() || null);
+      const phone = body.phone ? normalizePhone(body.phone) : null;
+
+      if (body.phone && !phone) {
+        return err("Enter a valid outlet phone number", 400);
+      }
+
+      push("phone", phone);
     }
 
     if (body.businessHours !== undefined) {

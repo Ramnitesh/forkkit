@@ -2,6 +2,7 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireAuth, BUSINESS_WRITE_ROLES } from "@/api/_lib/auth";
+import { normalizePhone } from "@/lib/phone";
 
 /** PUT /api/business/user - update the authenticated user's profile. */
 export async function PUT(request) {
@@ -19,9 +20,7 @@ export async function PUT(request) {
     body.name !== undefined ? String(body.name || "").trim() : undefined;
 
   const phone =
-    body.phone !== undefined
-      ? String(body.phone || "").replace(/\D/g, "")
-      : undefined;
+    body.phone !== undefined ? normalizePhone(body.phone) : undefined;
 
   const email =
     body.email !== undefined ? String(body.email || "").trim() : undefined;
@@ -30,8 +29,8 @@ export async function PUT(request) {
     return err("Name is required", 400);
   }
 
-  if (phone !== undefined && phone.length !== 10) {
-    return err("Personal phone must be 10 digits", 400);
+  if (phone !== undefined && !phone) {
+    return err("Enter a valid personal phone number", 400);
   }
 
   const setParts = [];

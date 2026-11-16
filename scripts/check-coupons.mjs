@@ -51,7 +51,11 @@ function check(name, ok, detail = "") {
    --------------------------------------------------------------- */
 
 check("normalizeAmount keeps a sane money value", normalizeAmount(150) === 150);
-check("normalizeAmount rounds to paise", normalizeAmount(10.005) === 10.01, String(normalizeAmount(10.005)));
+check(
+  "normalizeAmount rounds to paise",
+  normalizeAmount(10.005) === 10.01,
+  String(normalizeAmount(10.005)),
+);
 check("normalizeAmount floors negatives to 0", normalizeAmount(-50) === 0);
 check("normalizeAmount floors zero to 0", normalizeAmount(0) === 0);
 check("normalizeAmount rejects NaN", normalizeAmount("abc") === 0);
@@ -72,10 +76,16 @@ check(
 );
 
 check("normalizeWindowDays keeps 30", normalizeWindowDays(30) === 30);
-check("normalizeWindowDays floors 30.9 to 30", normalizeWindowDays(30.9) === 30);
+check(
+  "normalizeWindowDays floors 30.9 to 30",
+  normalizeWindowDays(30.9) === 30,
+);
 check("normalizeWindowDays maps 0 to no limit", normalizeWindowDays(0) === 0);
 check("normalizeWindowDays rejects negatives", normalizeWindowDays(-5) === 0);
-check("normalizeWindowDays caps at 10 years", normalizeWindowDays(99999) === 3650);
+check(
+  "normalizeWindowDays caps at 10 years",
+  normalizeWindowDays(99999) === 3650,
+);
 
 /* ---------------------------------------------------------------
    CODE HANDLING
@@ -88,15 +98,25 @@ check(
   "normalizeCodeInput uppercases and strips separators",
   normalizeCodeInput(" ab-cd 12 ") === "ABCD12",
 );
-check("normalizeCodeInput caps length", normalizeCodeInput("A".repeat(64)).length === 32);
+check(
+  "normalizeCodeInput caps length",
+  normalizeCodeInput("A".repeat(64)).length === 32,
+);
 check("normalizeCodeInput of blank is blank", normalizeCodeInput("  ") === "");
 
 const samples = Array.from({ length: 200 }, () => randomCodeBody());
-const allCodesValid = samples.every(
-  (code) => /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code),
+const allCodesValid = samples.every((code) =>
+  /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code),
 );
-check("randomCodeBody only emits unambiguous glyphs", allCodesValid, samples.find((c) => !/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(c)));
-check("randomCodeBody honours a custom length", randomCodeBody(10).length === 10);
+check(
+  "randomCodeBody only emits unambiguous glyphs",
+  allCodesValid,
+  samples.find((c) => !/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(c)),
+);
+check(
+  "randomCodeBody honours a custom length",
+  randomCodeBody(10).length === 10,
+);
 check(
   "randomCodeBody is not constant",
   new Set(samples).size > samples.length * 0.9,
@@ -108,9 +128,22 @@ check(
    --------------------------------------------------------------- */
 
 check("identical phones match", phonesMatch("9876543210", "9876543210"));
-check("country prefix does not dodge the check", phonesMatch("+919876543210", "9876543210"));
-check("leading zero does not dodge the check", phonesMatch("09876543210", "9876543210"));
-check("spaces do not dodge the check", phonesMatch("98765 43210", "9876543210"));
+check(
+  "country prefix does not dodge the check",
+  phonesMatch("+919876543210", "9876543210"),
+);
+check(
+  "different country codes do not collide",
+  !phonesMatch("+14155552671", "+441415552671"),
+);
+check(
+  "leading zero does not dodge the check",
+  phonesMatch("09876543210", "9876543210"),
+);
+check(
+  "spaces do not dodge the check",
+  phonesMatch("98765 43210", "9876543210"),
+);
 check(
   "different phones do not match",
   phonesMatch("9876543210", "9123456780") === false,
@@ -125,9 +158,18 @@ check("two blanks never match", phonesMatch(null, undefined) === false);
 const past = new Date(Date.now() - 86400000).toISOString();
 const future = new Date(Date.now() + 86400000).toISOString();
 
-check("a coupon past its deadline is expired", isCouponExpired({ expiresAt: past }) === true);
-check("a coupon inside its window is not expired", isCouponExpired({ expiresAt: future }) === false);
-check("no deadline means never expired", isCouponExpired({ expiresAt: null }) === false);
+check(
+  "a coupon past its deadline is expired",
+  isCouponExpired({ expiresAt: past }) === true,
+);
+check(
+  "a coupon inside its window is not expired",
+  isCouponExpired({ expiresAt: future }) === false,
+);
+check(
+  "no deadline means never expired",
+  isCouponExpired({ expiresAt: null }) === false,
+);
 check("no coupon means not expired", isCouponExpired(null) === false);
 check(
   "unparseable deadline does not expire a coupon",
@@ -138,11 +180,26 @@ check(
    PAYMENT DETECTION
    --------------------------------------------------------------- */
 
-check("paid marker counts as paid", isOrderPaid({ paymentStatus: "paid" }) === true);
-check("pending does not count as paid", isOrderPaid({ paymentStatus: "pending" }) === false);
-check("unpaid does not count as paid", isOrderPaid({ paymentStatus: "unpaid" }) === false);
-check("failed does not count as paid", isOrderPaid({ paymentStatus: "failed" }) === false);
-check("refunded does not count as paid", isOrderPaid({ paymentStatus: "refunded" }) === false);
+check(
+  "paid marker counts as paid",
+  isOrderPaid({ paymentStatus: "paid" }) === true,
+);
+check(
+  "pending does not count as paid",
+  isOrderPaid({ paymentStatus: "pending" }) === false,
+);
+check(
+  "unpaid does not count as paid",
+  isOrderPaid({ paymentStatus: "unpaid" }) === false,
+);
+check(
+  "failed does not count as paid",
+  isOrderPaid({ paymentStatus: "failed" }) === false,
+);
+check(
+  "refunded does not count as paid",
+  isOrderPaid({ paymentStatus: "refunded" }) === false,
+);
 check(
   "an explicit pending marker beats a positive amount",
   isOrderPaid({ paymentStatus: "pending", paymentAmount: 500 }) === false,
@@ -178,15 +235,18 @@ check(
 );
 check(
   "booking-only rejects a delivery order",
-  programAcceptsKind({ qualifiesOn: "booking" }, { mode: "delivery" }) === false,
+  programAcceptsKind({ qualifiesOn: "booking" }, { mode: "delivery" }) ===
+    false,
 );
 check(
   "booking-only accepts an appointment",
-  programAcceptsKind({ qualifiesOn: "booking" }, { mode: "appointment" }) === true,
+  programAcceptsKind({ qualifiesOn: "booking" }, { mode: "appointment" }) ===
+    true,
 );
 check(
   "booking-only accepts a reservation",
-  programAcceptsKind({ qualifiesOn: "booking" }, { mode: "reservation" }) === true,
+  programAcceptsKind({ qualifiesOn: "booking" }, { mode: "reservation" }) ===
+    true,
 );
 check(
   "a junk qualifiesOn falls back to both rather than blocking everything",
@@ -227,48 +287,76 @@ const ORDER = {
   paymentAmount: 350,
 };
 
-const okVerdict = evaluateQualification({ program: PROGRAM, coupon: COUPON, order: ORDER });
-check("a fully compliant order qualifies", okVerdict.ok === true, JSON.stringify(okVerdict));
+const okVerdict = evaluateQualification({
+  program: PROGRAM,
+  coupon: COUPON,
+  order: ORDER,
+});
+check(
+  "a fully compliant order qualifies",
+  okVerdict.ok === true,
+  JSON.stringify(okVerdict),
+);
 check("the qualifying kind is reported as order", okVerdict.kind === "order");
 check("the qualifying total is reported", okVerdict.total === 350);
 
 check(
   "no coupon fails",
-  evaluateQualification({ program: PROGRAM, coupon: null, order: ORDER }).reason === "no_coupon",
+  evaluateQualification({ program: PROGRAM, coupon: null, order: ORDER })
+    .reason === "no_coupon",
 );
 check(
   "no order fails",
-  evaluateQualification({ program: PROGRAM, coupon: COUPON, order: null }).reason === "no_order",
+  evaluateQualification({ program: PROGRAM, coupon: COUPON, order: null })
+    .reason === "no_order",
 );
 check(
   "an already-credited coupon is not paid twice",
-  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, status: "credited" }, order: ORDER }).reason ===
-    "already_settled",
+  evaluateQualification({
+    program: PROGRAM,
+    coupon: { ...COUPON, status: "credited" },
+    order: ORDER,
+  }).reason === "already_settled",
 );
 check(
   "an expired coupon cannot be revived by a qualifying order",
-  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, status: "expired" }, order: ORDER }).reason ===
-    "not_pending",
+  evaluateQualification({
+    program: PROGRAM,
+    coupon: { ...COUPON, status: "expired" },
+    order: ORDER,
+  }).reason === "not_pending",
 );
 check(
   "a rejected coupon stays rejected",
-  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, status: "rejected" }, order: ORDER }).reason ===
-    "not_pending",
+  evaluateQualification({
+    program: PROGRAM,
+    coupon: { ...COUPON, status: "rejected" },
+    order: ORDER,
+  }).reason === "not_pending",
 );
 check(
   "a guest order (no customerId) earns nothing",
-  evaluateQualification({ program: PROGRAM, coupon: COUPON, order: { ...ORDER, customerId: null } }).reason ===
-    "guest_order",
+  evaluateQualification({
+    program: PROGRAM,
+    coupon: COUPON,
+    order: { ...ORDER, customerId: null },
+  }).reason === "guest_order",
 );
 check(
   "an order belonging to someone else earns nothing",
-  evaluateQualification({ program: PROGRAM, coupon: COUPON, order: { ...ORDER, customerId: "cust-z" } }).reason ===
-    "other_customer",
+  evaluateQualification({
+    program: PROGRAM,
+    coupon: COUPON,
+    order: { ...ORDER, customerId: "cust-z" },
+  }).reason === "other_customer",
 );
 check(
   "a coupon past its window does not qualify",
-  evaluateQualification({ program: PROGRAM, coupon: { ...COUPON, expiresAt: past }, order: ORDER }).reason ===
-    "window_expired",
+  evaluateQualification({
+    program: PROGRAM,
+    coupon: { ...COUPON, expiresAt: past },
+    order: ORDER,
+  }).reason === "window_expired",
 );
 check(
   "a booking does not qualify under order-only",
@@ -401,8 +489,8 @@ check(
 
 check(
   "a bonus that was never credited has nothing to reverse",
-  evaluateClawback({ coupon: { ...CREDITED, redeemerCreditedAt: null } }).reason ===
-    "never_credited",
+  evaluateClawback({ coupon: { ...CREDITED, redeemerCreditedAt: null } })
+    .reason === "never_credited",
 );
 
 check(
@@ -414,8 +502,8 @@ check(
 
 check(
   "a zero-amount bonus is not reversed",
-  evaluateClawback({ coupon: { ...CREDITED, redeemerRewardAmount: 0 } }).reason ===
-    "zero_amount",
+  evaluateClawback({ coupon: { ...CREDITED, redeemerRewardAmount: 0 } })
+    .reason === "zero_amount",
 );
 
 check(
@@ -431,7 +519,11 @@ check(
 check(
   "an expired coupon's bonus is still reversed",
   evaluateClawback({
-    coupon: { ...CREDITED, status: "expired", expiresAt: "2020-01-01T00:00:00.000Z" },
+    coupon: {
+      ...CREDITED,
+      status: "expired",
+      expiresAt: "2020-01-01T00:00:00.000Z",
+    },
   }).ok === true,
 );
 
@@ -482,7 +574,10 @@ check(
   }) === false,
 );
 
-check("no coupon means no restoration", shouldRestoreClawedBackBonus(null) === false);
+check(
+  "no coupon means no restoration",
+  shouldRestoreClawedBackBonus(null) === false,
+);
 
 /* ---------------------------------------------------------------
    WHAT IS LEFT OF THE BONUS

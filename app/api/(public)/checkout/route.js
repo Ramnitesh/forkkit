@@ -105,13 +105,13 @@ export async function POST(request) {
   const customerPhone = normalizePhone(customer.phone);
 
   if (!customerPhone) {
-    return err("Please enter a valid 10-digit mobile number", 400);
+    return err("Please enter a valid mobile number", 400);
   }
 
   const typedName = String(customer.name || "").trim();
 
   const { rows: tenantRows } = await db.query(
-      `
+    `
       SELECT
         id,
         name,
@@ -124,8 +124,8 @@ export async function POST(request) {
       FROM tenants
       WHERE slug=$1
     `,
-      [tenantSlug],
-    );
+    [tenantSlug],
+  );
 
   const tenant = tenantRows[0];
 
@@ -144,7 +144,9 @@ export async function POST(request) {
    */
   const availableModes = getStorefrontOrderModes(tenant);
 
-  const requestedOrderMode = String(requestedMode || "").trim().toLowerCase();
+  const requestedOrderMode = String(requestedMode || "")
+    .trim()
+    .toLowerCase();
 
   const mode = availableModes.includes(requestedOrderMode)
     ? requestedOrderMode
@@ -204,8 +206,7 @@ export async function POST(request) {
    * collect cash for an order the storefront never offered.
    */
   const paymentMethodValue =
-    String(paymentMethod || "").toLowerCase() === "cod" &&
-    isCodEnabled(tenant)
+    String(paymentMethod || "").toLowerCase() === "cod" && isCodEnabled(tenant)
       ? "cod"
       : "whatsapp";
 
@@ -214,8 +215,7 @@ export async function POST(request) {
     0,
   );
 
-  const deliveryFee =
-    mode === "delivery" ? Number(tenant.deliveryFee || 0) : 0;
+  const deliveryFee = mode === "delivery" ? Number(tenant.deliveryFee || 0) : 0;
 
   let total = subtotal + deliveryFee;
 
@@ -427,7 +427,10 @@ export async function POST(request) {
 
     if (hasWallet) {
       const requestedWallet = Math.max(0, Number(body.walletApplied || 0));
-      const requestedPoints = Math.max(0, Math.floor(Number(body.pointsRedeemed || 0)));
+      const requestedPoints = Math.max(
+        0,
+        Math.floor(Number(body.pointsRedeemed || 0)),
+      );
 
       /*
        * A redeemer customer's signup bonus is spent on their order without
@@ -464,14 +467,21 @@ export async function POST(request) {
         couponBonusApplied = Math.min(heldBonus.amount, available);
       }
 
-      if (requestedWallet > 0 || requestedPoints > 0 || couponBonusApplied > 0) {
+      if (
+        requestedWallet > 0 ||
+        requestedPoints > 0 ||
+        couponBonusApplied > 0
+      ) {
         /*
          * Points → discount (capped at the order total).
          */
         if (requestedPoints > 0) {
           const loyalty = await getLoyaltySettings(tenant.id);
 
-          const rawDiscount = computePointsDiscount(requestedPoints, loyalty.pointValue);
+          const rawDiscount = computePointsDiscount(
+            requestedPoints,
+            loyalty.pointValue,
+          );
 
           pointsDiscount = Math.min(rawDiscount, total);
 
@@ -524,7 +534,11 @@ export async function POST(request) {
              * Reverse the points debit so nothing is half-charged.
              */
             if (pointsRedeemed > 0) {
-              await adjustCustomerPoints(tenant.id, jwtCustomerId, pointsRedeemed);
+              await adjustCustomerPoints(
+                tenant.id,
+                jwtCustomerId,
+                pointsRedeemed,
+              );
             }
 
             return err(result.error || "Wallet payment failed", 400);
@@ -865,15 +879,21 @@ export async function POST(request) {
   }
 
   if (membershipDiscount > 0) {
-    lines.push(`👑 Membership discount (-₹${membershipDiscount.toLocaleString("en-IN")})`);
+    lines.push(
+      `👑 Membership discount (-₹${membershipDiscount.toLocaleString("en-IN")})`,
+    );
   }
 
   if (pointsDiscount > 0) {
-    lines.push(`⭐ Points redeemed (-${pointsDiscount.toLocaleString("en-IN")})`);
+    lines.push(
+      `⭐ Points redeemed (-${pointsDiscount.toLocaleString("en-IN")})`,
+    );
   }
 
   if (walletApplied > 0) {
-    lines.push(`💳 Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}`);
+    lines.push(
+      `💳 Paid from wallet: ₹${walletApplied.toLocaleString("en-IN")}`,
+    );
   }
 
   /* Named separately so the tenant can see a coupon bonus came off an

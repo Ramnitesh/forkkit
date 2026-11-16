@@ -26,9 +26,11 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { normalizePhone } from "@/lib/phone";
 import {
   PERMISSIONS,
   OWNER_ONLY_KEYS,
@@ -505,7 +507,7 @@ export default function BusinessTeamPage() {
         },
         body: JSON.stringify({
           name: form.name.trim(),
-          phone: form.phone.replace(/\D/g, ""),
+          phone: form.phone,
           email: form.email.trim() || undefined,
           role: form.role,
           outletId: form.outletId || undefined,
@@ -919,9 +921,10 @@ export default function BusinessTeamPage() {
             <p className="flex items-center justify-between text-[11px] text-slate-500 sm:block sm:text-sm sm:text-muted-foreground">
               {members.filter((m) => m.role === "staff").length} staff ·{" "}
               {members.filter((m) => m.role === "manager").length} managers
-              <span className="sm:hidden">Total: {members.length} accounts</span>
+              <span className="sm:hidden">
+                Total: {members.length} accounts
+              </span>
             </p>
-
           </div>
 
           <Card className="space-y-2 border-0 bg-transparent p-0 shadow-none sm:space-y-0 sm:border sm:bg-card sm:p-5 sm:shadow-sm">
@@ -937,76 +940,83 @@ export default function BusinessTeamPage() {
                   const isSelf = member.id === me?.id;
 
                   return (
-                    <div key={member.id} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-4 sm:shadow-none">
+                    <div
+                      key={member.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-4 sm:shadow-none"
+                    >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-2.5">
-                          <ProfileCircle name={member.name} phone={member.phone} className="h-8 w-8 text-[11px] sm:h-9 sm:w-9" />
+                          <ProfileCircle
+                            name={member.name}
+                            phone={member.phone}
+                            className="h-8 w-8 text-[11px] sm:h-9 sm:w-9"
+                          />
                           <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold">
-                              {member.name || "Unnamed"}
-                              {isSelf && (
-                                <span className="ml-1.5 text-xs font-medium text-neutral-400">
-                                  (you)
-                                </span>
-                              )}
-                            </span>
-
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                member.role === "owner"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : member.role === "manager"
-                                    ? "bg-blue-100 text-blue-800"
-                                    : "bg-neutral-100 text-neutral-700"
-                              }`}
-                            >
-                              {member.role}
-                            </span>
-
-                            {member.role !== "owner" &&
-                              member.isActive === false && (
-                                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
-                                  deactivated
-                                </span>
-                              )}
-                          </div>
-
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <Phone className="h-3 w-3" />
-                              +91 {member.phone || "-"}
-                            </span>
-                            {member.email ? (
-                              <span>· {member.email}</span>
-                            ) : null}
-
-                            {member.outletId && outlet ? (
-                              <span className="flex items-center gap-1">
-                                <Building2 className="h-3 w-3" />
-                                {outlet.name}
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold">
+                                {member.name || "Unnamed"}
+                                {isSelf && (
+                                  <span className="ml-1.5 text-xs font-medium text-neutral-400">
+                                    (you)
+                                  </span>
+                                )}
                               </span>
-                            ) : null}
 
-                            {member.responsibility ? (
-                              <span className="flex items-center gap-1">
-                                <Briefcase className="h-3 w-3" />
-                                {member.responsibility}
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  member.role === "owner"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : member.role === "manager"
+                                      ? "bg-blue-100 text-blue-800"
+                                      : "bg-neutral-100 text-neutral-700"
+                                }`}
+                              >
+                                {member.role}
                               </span>
-                            ) : null}
-                          </div>
 
-                          {member.role === "manager" && (
-                            <p className="mt-1.5 text-xs font-medium text-blue-600">
-                              Full access to every feature
-                            </p>
-                          )}
-                          {member.role === "owner" && (
-                            <p className="mt-1.5 text-[10px] text-slate-400 sm:text-xs">
-                              Full administrative permissions
-                            </p>
-                          )}
-                        </div>
+                              {member.role !== "owner" &&
+                                member.isActive === false && (
+                                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                                    deactivated
+                                  </span>
+                                )}
+                            </div>
+
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                              <span className="flex items-center gap-1">
+                                <Phone className="h-3 w-3" />
+                                {normalizePhone(member.phone) || "-"}
+                              </span>
+                              {member.email ? (
+                                <span>· {member.email}</span>
+                              ) : null}
+
+                              {member.outletId && outlet ? (
+                                <span className="flex items-center gap-1">
+                                  <Building2 className="h-3 w-3" />
+                                  {outlet.name}
+                                </span>
+                              ) : null}
+
+                              {member.responsibility ? (
+                                <span className="flex items-center gap-1">
+                                  <Briefcase className="h-3 w-3" />
+                                  {member.responsibility}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            {member.role === "manager" && (
+                              <p className="mt-1.5 text-xs font-medium text-blue-600">
+                                Full access to every feature
+                              </p>
+                            )}
+                            {member.role === "owner" && (
+                              <p className="mt-1.5 text-[10px] text-slate-400 sm:text-xs">
+                                Full administrative permissions
+                              </p>
+                            )}
+                          </div>
                         </div>
 
                         {/* actions */}
@@ -1065,7 +1075,11 @@ export default function BusinessTeamPage() {
                                 onToggle={(key, action) =>
                                   savePermission(
                                     member,
-                                    toggleGrant(member.permissions, key, action),
+                                    toggleGrant(
+                                      member.permissions,
+                                      key,
+                                      action,
+                                    ),
                                   )
                                 }
                               />
@@ -1083,7 +1097,7 @@ export default function BusinessTeamPage() {
                             <button
                               type="button"
                               onClick={() => setExpandedId(member.id)}
-                                className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-600 transition hover:border-neutral-300 hover:text-neutral-900 sm:w-auto"
+                              className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-600 transition hover:border-neutral-300 hover:text-neutral-900 sm:w-auto"
                             >
                               <ShieldCheck className="h-3.5 w-3.5" />
                               {grantedModuleCount(member.permissions)}{" "}
@@ -1101,15 +1115,33 @@ export default function BusinessTeamPage() {
                       {member.role !== "owner" &&
                         member.role !== "super_admin" && (
                           <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3 sm:hidden">
-                            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => openEdit(member)}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => openEdit(member)}
+                            >
                               <Pencil className="mr-1 h-3 w-3" />
                               Edit
                             </Button>
-                            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => toggleActive(member)}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => toggleActive(member)}
+                            >
                               <ShieldOff className="mr-1 h-3 w-3" />
-                              {member.isActive === false ? "Activate" : "Deactivate"}
+                              {member.isActive === false
+                                ? "Activate"
+                                : "Deactivate"}
                             </Button>
-                            <Button size="icon" variant="ghost" className="ml-auto h-7 w-7 text-red-500 hover:bg-red-50 hover:text-red-600" onClick={() => removeMember(member)} aria-label={`Delete ${member.name || "member"}`}>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="ml-auto h-7 w-7 text-red-500 hover:bg-red-50 hover:text-red-600"
+                              onClick={() => removeMember(member)}
+                              aria-label={`Delete ${member.name || "member"}`}
+                            >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -1166,9 +1198,23 @@ export default function BusinessTeamPage() {
                 </Label>
                 <div className="relative flex-1 sm:flex-none">
                   <CalendarDays className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <Input id="att-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 w-full border-0 bg-slate-50 pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40" />
+                  <Input
+                    id="att-date"
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="h-8 w-full border-0 bg-slate-50 pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40"
+                  />
                 </div>
-                <Button type="button" size="sm" variant="outline" onClick={() => setDate(today())} className="h-8 border-orange-100 bg-orange-50 px-2 text-[10px] font-semibold text-orange-600 hover:bg-orange-100 hover:text-orange-700">Today</Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDate(today())}
+                  className="h-8 border-orange-100 bg-orange-50 px-2 text-[10px] font-semibold text-orange-600 hover:bg-orange-100 hover:text-orange-700"
+                >
+                  Today
+                </Button>
               </div>
 
               {!staffData?.staff.length ? (
@@ -1181,110 +1227,126 @@ export default function BusinessTeamPage() {
                 </Card>
               ) : (
                 <section>
-                  <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Daily log ({staffData.staff.length} {staffData.staff.length === 1 ? "member" : "members"})</p>
-                <div className="grid gap-2.5 lg:grid-cols-2">
-                  {staffData.staff.map((member) => {
-                    const a = attendanceFor(member.id);
+                  <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Daily log ({staffData.staff.length}{" "}
+                    {staffData.staff.length === 1 ? "member" : "members"})
+                  </p>
+                  <div className="grid gap-2.5 lg:grid-cols-2">
+                    {staffData.staff.map((member) => {
+                      const a = attendanceFor(member.id);
 
-                    const todayShifts = shiftsFor(
-                      member.id,
-                      new Date(`${date}T00:00:00`).getDay(),
-                    );
+                      const todayShifts = shiftsFor(
+                        member.id,
+                        new Date(`${date}T00:00:00`).getDay(),
+                      );
 
-                    const hours = hoursBetween(a?.checkIn, a?.checkOut);
+                      const hours = hoursBetween(a?.checkIn, a?.checkOut);
 
-                    return (
-                      <Card key={member.id} className="overflow-hidden border-slate-200 p-3 shadow-sm sm:p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex min-w-0 gap-2.5">
-                            <ProfileCircle name={member.name} phone={member.phone} className="h-7 w-7 text-[10px]" />
-                            <div className="min-w-0">
-                            <div className="truncate text-xs font-bold text-slate-800">
-                              {member.name || "Unnamed"}
-                              <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-slate-500">
-                                {member.role}
-                              </span>
-                              {member.responsibility ? (
-                                <span className="ml-1 text-[11px] text-neutral-400">
-                                  · {member.responsibility}
-                                </span>
+                      return (
+                        <Card
+                          key={member.id}
+                          className="overflow-hidden border-slate-200 p-3 shadow-sm sm:p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 gap-2.5">
+                              <ProfileCircle
+                                name={member.name}
+                                phone={member.phone}
+                                className="h-7 w-7 text-[10px]"
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-bold text-slate-800">
+                                  {member.name || "Unnamed"}
+                                  <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-slate-500">
+                                    {member.role}
+                                  </span>
+                                  {member.responsibility ? (
+                                    <span className="ml-1 text-[11px] text-neutral-400">
+                                      · {member.responsibility}
+                                    </span>
+                                  ) : null}
+                                </div>
+
+                                <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                                  <Clock className="h-3 w-3" />
+                                  {todayShifts.length
+                                    ? todayShifts
+                                        .map(
+                                          (s) => `${s.startTime}–${s.endTime}`,
+                                        )
+                                        .join(", ")
+                                    : "No shift today"}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="shrink-0 text-right">
+                              <div className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
+                                {date}
+                              </div>
+                              <div className="mt-1 text-[10px] font-bold text-slate-800">
+                                {(a &&
+                                  `${a.checkIn || "-:-"}–${a.checkOut || "-:-"}`) ||
+                                  "Not marked"}
+                              </div>
+                              {hours ? (
+                                <div className="mt-0.5 text-[9px] text-slate-400">
+                                  {hours} worked
+                                </div>
                               ) : null}
                             </div>
-
-                            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                              <Clock className="h-3 w-3" />
-                              {todayShifts.length
-                                ? todayShifts
-                                    .map((s) => `${s.startTime}–${s.endTime}`)
-                                    .join(", ")
-                                : "No shift today"}
-                            </div>
-                            </div>
                           </div>
 
-                          <div className="shrink-0 text-right">
-                            <div className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
-                              {date}
+                          <div className="mt-3 border-t border-slate-100 pt-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {ATTENDANCE_OPTIONS.map((option) => {
+                                const active = a?.status === option.value;
+
+                                return (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() =>
+                                      markAttendance(member, option.value)
+                                    }
+                                    className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${
+                                      active
+                                        ? `${option.cls} border-transparent`
+                                        : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 hover:bg-white"
+                                    }`}
+                                  >
+                                    {option.label}
+                                  </button>
+                                );
+                              })}
+
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="ml-auto h-7 px-1 text-[9px] font-medium text-slate-500 hover:bg-transparent hover:text-slate-800"
+                                onClick={() => openOverride(member)}
+                              >
+                                <Pencil className="mr-1 h-2.5 w-2.5" />
+                                Edit times
+                              </Button>
                             </div>
-                            <div className="mt-1 text-[10px] font-bold text-slate-800">
-                              {(a &&
-                                `${a.checkIn || "-:-"}–${a.checkOut || "-:-"}`) ||
-                                "Not marked"}
-                            </div>
-                            {hours ? (
-                              <div className="mt-0.5 text-[9px] text-slate-400">
-                                {hours} worked
-                              </div>
-                            ) : null}
                           </div>
-                        </div>
-
-                        <div className="mt-3 border-t border-slate-100 pt-2.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {ATTENDANCE_OPTIONS.map((option) => {
-                              const active = a?.status === option.value;
-
-                              return (
-                                <button
-                                  key={option.value}
-                                  type="button"
-                                  onClick={() =>
-                                    markAttendance(member, option.value)
-                                  }
-                                  className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${
-                                    active
-                                      ? `${option.cls} border-transparent`
-                                      : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 hover:bg-white"
-                                  }`}
-                                >
-                                  {option.label}
-                                </button>
-                              );
-                            })}
-
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="ml-auto h-7 px-1 text-[9px] font-medium text-slate-500 hover:bg-transparent hover:text-slate-800"
-                              onClick={() => openOverride(member)}
-                            >
-                              <Pencil className="mr-1 h-2.5 w-2.5" />
-                              Edit times
-                            </Button>
-                          </div>
-                        </div>
-                      </Card>
-                    );
-                  })}
-                </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
                 </section>
               )}
 
               {/* HISTORY */}
               <Card className="border-slate-200 p-3 shadow-sm sm:p-5">
                 <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100"><History className="h-3 w-3 text-slate-500" /></span>
-                  <h3 className="text-xs font-bold text-slate-800">Attendance history</h3>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100">
+                    <History className="h-3 w-3 text-slate-500" />
+                  </span>
+                  <h3 className="text-xs font-bold text-slate-800">
+                    Attendance history
+                  </h3>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
@@ -1346,8 +1408,12 @@ export default function BusinessTeamPage() {
                 {history && (
                   <div className="mt-4">
                     <div className="mb-2 flex items-center justify-between px-1 sm:hidden">
-                      <span className="text-[8px] font-bold uppercase tracking-wide text-slate-400">Logged shifts</span>
-                      <span className="text-[8px] font-bold uppercase tracking-wide text-slate-400">Duration</span>
+                      <span className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                        Logged shifts
+                      </span>
+                      <span className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                        Duration
+                      </span>
                     </div>
 
                     <div className="space-y-2 sm:hidden">
@@ -1360,33 +1426,57 @@ export default function BusinessTeamPage() {
                           const duration = hoursBetween(r.checkIn, r.checkOut);
 
                           return (
-                            <article key={r.id} className="rounded-lg border border-slate-100 bg-white p-2.5 shadow-sm">
+                            <article
+                              key={r.id}
+                              className="rounded-lg border border-slate-100 bg-white p-2.5 shadow-sm"
+                            >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex min-w-0 items-center gap-2">
-                                  <ProfileCircle name={r.name} className="h-5 w-5 text-[8px]" />
+                                  <ProfileCircle
+                                    name={r.name}
+                                    className="h-5 w-5 text-[8px]"
+                                  />
                                   <p className="truncate text-[10px] font-bold text-slate-800">
                                     {r.name || "Unnamed"}
-                                    <span className="mx-1 text-slate-300">·</span>
-                                    <span className="font-medium text-slate-400">{r.date}</span>
+                                    <span className="mx-1 text-slate-300">
+                                      ·
+                                    </span>
+                                    <span className="font-medium text-slate-400">
+                                      {r.date}
+                                    </span>
                                   </p>
                                 </div>
-                                <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold capitalize ${statusChip(r.status)}`}>
+                                <span
+                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-bold capitalize ${statusChip(r.status)}`}
+                                >
                                   {r.status}
                                 </span>
                               </div>
 
                               <div className="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-slate-100 pt-2">
                                 <div>
-                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">In</p>
-                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">{r.checkIn || "-"}</p>
+                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">
+                                    In
+                                  </p>
+                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">
+                                    {r.checkIn || "-"}
+                                  </p>
                                 </div>
                                 <div>
-                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">Out</p>
-                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">{r.checkOut || "-"}</p>
+                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">
+                                    Out
+                                  </p>
+                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">
+                                    {r.checkOut || "-"}
+                                  </p>
                                 </div>
                                 <div className="text-right">
-                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">Total</p>
-                                  <p className="mt-0.5 text-[10px] font-bold text-slate-800">{duration || "-"}</p>
+                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">
+                                    Total
+                                  </p>
+                                  <p className="mt-0.5 text-[10px] font-bold text-slate-800">
+                                    {duration || "-"}
+                                  </p>
                                 </div>
                               </div>
                             </article>
@@ -1395,55 +1485,58 @@ export default function BusinessTeamPage() {
                       )}
                     </div>
 
-                  <div className="hidden overflow-x-auto rounded-lg border sm:block">
-                    <table className="w-full min-w-[560px] text-left text-sm">
-                      <thead className="bg-neutral-50 text-[11px] uppercase tracking-wide text-neutral-400">
-                        <tr>
-                          <th className="px-3 py-2">Date</th>
-                          <th className="px-3 py-2">Member</th>
-                          <th className="px-3 py-2">Status</th>
-                          <th className="px-3 py-2">Check in</th>
-                          <th className="px-3 py-2">Check out</th>
-                          <th className="px-3 py-2">Hours</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {history.length === 0 && (
+                    <div className="hidden overflow-x-auto rounded-lg border sm:block">
+                      <table className="w-full min-w-[560px] text-left text-sm">
+                        <thead className="bg-neutral-50 text-[11px] uppercase tracking-wide text-neutral-400">
                           <tr>
-                            <td
-                              colSpan={6}
-                              className="px-3 py-6 text-center text-muted-foreground"
-                            >
-                              No records in this range.
-                            </td>
+                            <th className="px-3 py-2">Date</th>
+                            <th className="px-3 py-2">Member</th>
+                            <th className="px-3 py-2">Status</th>
+                            <th className="px-3 py-2">Check in</th>
+                            <th className="px-3 py-2">Check out</th>
+                            <th className="px-3 py-2">Hours</th>
                           </tr>
-                        )}
-                        {history.map((r) => (
-                          <tr key={r.id}>
-                            <td className="px-3 py-2">{r.date}</td>
-                            <td className="px-3 py-2 font-medium">
-                              <span className="flex items-center gap-2">
-                                <ProfileCircle name={r.name} className="h-6 w-6 text-[9px]" />
-                                {r.name || "Unnamed"}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2">
-                              <span
-                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${statusChip(r.status)}`}
+                        </thead>
+                        <tbody className="divide-y">
+                          {history.length === 0 && (
+                            <tr>
+                              <td
+                                colSpan={6}
+                                className="px-3 py-6 text-center text-muted-foreground"
                               >
-                                {r.status}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2">{r.checkIn || "-"}</td>
-                            <td className="px-3 py-2">{r.checkOut || "-"}</td>
-                            <td className="px-3 py-2">
-                              {hoursBetween(r.checkIn, r.checkOut) || "-"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                No records in this range.
+                              </td>
+                            </tr>
+                          )}
+                          {history.map((r) => (
+                            <tr key={r.id}>
+                              <td className="px-3 py-2">{r.date}</td>
+                              <td className="px-3 py-2 font-medium">
+                                <span className="flex items-center gap-2">
+                                  <ProfileCircle
+                                    name={r.name}
+                                    className="h-6 w-6 text-[9px]"
+                                  />
+                                  {r.name || "Unnamed"}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${statusChip(r.status)}`}
+                                >
+                                  {r.status}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2">{r.checkIn || "-"}</td>
+                              <td className="px-3 py-2">{r.checkOut || "-"}</td>
+                              <td className="px-3 py-2">
+                                {hoursBetween(r.checkIn, r.checkOut) || "-"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
               </Card>
@@ -1483,18 +1576,10 @@ export default function BusinessTeamPage() {
 
             <div className="space-y-2">
               <Label htmlFor="add-phone">Phone (login)</Label>
-              <Input
+              <PhoneInput
                 id="add-phone"
-                type="tel"
-                maxLength={10}
-                placeholder="9876543210"
                 value={form.phone}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    phone: e.target.value.replace(/\D/g, "").slice(0, 10),
-                  })
-                }
+                onChange={(phone) => setForm({ ...form, phone })}
               />
             </div>
 
@@ -1829,24 +1914,28 @@ function ShiftsTab({
             <Card key={member.id} className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 gap-2.5">
-                  <ProfileCircle name={member.name} phone={member.phone} className="h-8 w-8 text-[11px]" />
+                  <ProfileCircle
+                    name={member.name}
+                    phone={member.phone}
+                    className="h-8 w-8 text-[11px]"
+                  />
                   <div>
-                  <div className="text-sm font-bold">
-                    {member.name || "Unnamed"}
-                    <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
-                      {member.role}
-                    </span>
-                    {member.responsibility ? (
-                      <span className="ml-1 text-[11px] text-neutral-400">
-                        · {member.responsibility}
+                    <div className="text-sm font-bold">
+                      {member.name || "Unnamed"}
+                      <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
+                        {member.role}
                       </span>
-                    ) : null}
-                  </div>
+                      {member.responsibility ? (
+                        <span className="ml-1 text-[11px] text-neutral-400">
+                          · {member.responsibility}
+                        </span>
+                      ) : null}
+                    </div>
 
-                  <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                    <CalendarDays className="h-3 w-3" />
-                    {shiftCount[member.id] || 0} weekly shifts
-                  </div>
+                    <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                      <CalendarDays className="h-3 w-3" />
+                      {shiftCount[member.id] || 0} weekly shifts
+                    </div>
                   </div>
                 </div>
 

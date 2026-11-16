@@ -1,10 +1,15 @@
 import { v4 as uuid } from "uuid";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import { PERMISSION_KEYS, DEFAULT_STAFF_PERMISSIONS, sanitizePermissions } from "@/lib/permissions";
+import {
+  PERMISSION_KEYS,
+  DEFAULT_STAFF_PERMISSIONS,
+  sanitizePermissions,
+} from "@/lib/permissions";
 
 /**
  * The whole Team & Staff area - this page and every tab on it - is one
@@ -104,9 +109,11 @@ export async function POST(request) {
 
     const name = String(body.name || "").trim();
 
-    const phone = String(body.phone || "").replace(/\D/g, "");
+    const phone = normalizePhone(body.phone);
 
-    const role = String(body.role || "staff").trim().toLowerCase();
+    const role = String(body.role || "staff")
+      .trim()
+      .toLowerCase();
 
     if (!["staff", "manager"].includes(role)) {
       return err("Role must be staff or manager", 400);
@@ -116,8 +123,8 @@ export async function POST(request) {
       return err("Member name is required", 400);
     }
 
-    if (phone.length !== 10) {
-      return err("Enter a valid 10-digit phone number", 400);
+    if (!phone) {
+      return err("Enter a valid phone number", 400);
     }
 
     const outletId = String(body.outletId || "").trim() || null;
@@ -141,9 +148,9 @@ export async function POST(request) {
 
     const { rows: existing } = await db.query(
       `
-        SELECT id FROM users WHERE phone = $1 LIMIT 1
+        SELECT id FROM users WHERE phone = ANY($1::text[]) LIMIT 1
       `,
-      [phone],
+      [phoneLookupValues(body.phone)],
     );
 
     if (existing.length) {

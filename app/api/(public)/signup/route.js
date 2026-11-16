@@ -10,6 +10,7 @@ import { checkSlug, normalizeSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
 import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
+import { normalizePhone } from "@/lib/phone";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
@@ -108,14 +109,21 @@ export async function POST(request) {
     .toLowerCase()
     .trim();
 
-  const cleanOwnerPhone = String(ownerPhone || "").replace(/\D/g, "");
+  const cleanOwnerPhone = ownerPhone ? normalizePhone(ownerPhone) : "";
 
-  const cleanBusinessWhatsapp = String(businessWhatsapp).replace(/\D/g, "");
+  const cleanBusinessWhatsapp = normalizePhone(businessWhatsapp);
 
-  const cleanBusinessPhone = String(businessPhone || "").replace(/\D/g, "");
+  const cleanBusinessPhone = businessPhone ? normalizePhone(businessPhone) : "";
 
-  if (cleanBusinessWhatsapp.length !== 10) {
-    return err("Business WhatsApp number must be 10 digits", 400);
+  if (!cleanBusinessWhatsapp) {
+    return err("Enter a valid business WhatsApp number", 400);
+  }
+
+  if (
+    (ownerPhone && !cleanOwnerPhone) ||
+    (businessPhone && !cleanBusinessPhone)
+  ) {
+    return err("Enter a valid phone number", 400);
   }
 
   /* USER EMAIL */
@@ -151,21 +159,22 @@ export async function POST(request) {
 
   const slug = generatedSlug;
 
-  /* TEMPLATE + INDUSTRY */    const cleanIndustry = isKnownIndustry(industry) ? industry : null;
+  /* TEMPLATE + INDUSTRY */ const cleanIndustry = isKnownIndustry(industry)
+    ? industry
+    : null;
 
-    /*
-     * The "Other" industry stores the visitor's own words as the business
-     * type - without it the tenant would have no label at all, so it is
-     * refused before anything is written.
-     */
-    if (cleanIndustry === CUSTOM_INDUSTRY_SLUG) {
-      const businessType = String(setup?.businessType || "").trim();
+  /*
+   * The "Other" industry stores the visitor's own words as the business
+   * type - without it the tenant would have no label at all, so it is
+   * refused before anything is written.
+   */
+  if (cleanIndustry === CUSTOM_INDUSTRY_SLUG) {
+    const businessType = String(setup?.businessType || "").trim();
 
-      if (businessType.length < 2) {
-        return err("Please tell us your business type", 400);
-      }
+    if (businessType.length < 2) {
+      return err("Please tell us your business type", 400);
     }
-
+  }
 
   const resolvedTemplate = cleanIndustry
     ? getIndustryTemplate(cleanIndustry)
@@ -232,7 +241,8 @@ export async function POST(request) {
         tenantId,
         slug,
         businessName.trim(),
-        tagline?.trim() || getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
+        tagline?.trim() ||
+          getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
         resolvedTemplate,
         cleanIndustry,
         jsonValue(industrySetup),
@@ -258,7 +268,8 @@ export async function POST(request) {
           facebook: "",
         }),
         businessName.trim(),
-        tagline?.trim() || getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
+        tagline?.trim() ||
+          getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
       ],
     );
 

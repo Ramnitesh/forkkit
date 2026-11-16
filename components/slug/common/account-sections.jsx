@@ -32,12 +32,14 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { newAddressId, normalizeAddresses } from "@/lib/addresses";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { getOrderStatusLabel } from "@/lib/order-status";
+import { normalizePhone } from "@/lib/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate } from "@/lib/product-types";
@@ -251,10 +253,10 @@ function LoginView({ slug, onLoggedIn }) {
   };
 
   const sendOtp = async () => {
-    const clean = phone.replace(/\D/g, "");
+    const clean = normalizePhone(phone);
 
-    if (clean.length !== 10) {
-      toast.error("Enter a valid 10-digit mobile number");
+    if (!clean) {
+      toast.error("Enter a valid mobile number");
       return;
     }
 
@@ -304,7 +306,7 @@ function LoginView({ slug, onLoggedIn }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          phone: phone.replace(/\D/g, ""),
+          phone: normalizePhone(phone),
           code,
           tenantSlug: slug,
           ...(couponCode ? { couponCode } : {}),
@@ -371,7 +373,7 @@ function LoginView({ slug, onLoggedIn }) {
       <p className="mt-1 text-center text-sm text-muted-foreground">
         {step === "phone"
           ? "Use your phone number to continue"
-          : `Enter the code sent to +91 ${phone}`}
+          : `Enter the code sent to ${phone}`}
       </p>
 
       {coupon && (
@@ -386,23 +388,12 @@ function LoginView({ slug, onLoggedIn }) {
           <>
             <div className="space-y-2">
               <Label htmlFor="customer-phone">Phone number</Label>
-              <div className="flex items-center gap-2">
-                <span className="rounded-lg border bg-neutral-50 px-3 py-2 text-sm font-medium">
-                  +91
-                </span>
-                <Input
-                  id="customer-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="9876543210"
-                  value={phone}
-                  onChange={(e) =>
-                    setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
-                  }
-                  onKeyDown={(e) => e.key === "Enter" && sendOtp()}
-                />
-              </div>
+              <PhoneInput
+                id="customer-phone"
+                value={phone}
+                onChange={setPhone}
+                onKeyDown={(e) => e.key === "Enter" && sendOtp()}
+              />
             </div>
 
             {/* =====================================================
@@ -1277,7 +1268,7 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
           <Label>Phone</Label>
           <div className="flex items-center gap-2 rounded-lg border bg-neutral-50 px-3 py-2 text-sm text-muted-foreground">
             <Phone className="h-4 w-4" />
-            +91 {customer.phone}
+            {normalizePhone(customer.phone)}
           </div>
         </div>
 
@@ -1410,7 +1401,9 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
       );
 
       toast.success(
-        data.alreadyCancelled ? "This order was already cancelled" : "Order cancelled",
+        data.alreadyCancelled
+          ? "This order was already cancelled"
+          : "Order cancelled",
       );
     } catch (error) {
       toast.error(error.message || "Could not cancel the order");
@@ -1638,8 +1631,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                     */}
                     {Number(order.membershipWalletPaid || 0) > 0 && (
                       <div>
-                        Membership credit used{" "}
-                        {inr(order.membershipWalletPaid)}
+                        Membership credit used {inr(order.membershipWalletPaid)}
                       </div>
                     )}
                     {Number(order.membershipDiscount || 0) <= 0 &&
@@ -1814,7 +1806,7 @@ const formatDate = (value) => {
 const memberLabel = (name, phone) => {
   if (name) return name;
 
-  if (phone) return `+91 ${phone}`;
+  if (phone) return normalizePhone(phone);
 
   return "Member";
 };
@@ -2018,8 +2010,8 @@ function MembershipTab({ slug }) {
             </div>
 
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-              Credit used is money drawn from the pool; discount applied is
-              the benefit granted on those bills.
+              Credit used is money drawn from the pool; discount applied is the
+              benefit granted on those bills.
             </p>
 
             {shared.pool.remaining <= 0 ? (
@@ -2069,10 +2061,12 @@ function MembershipTab({ slug }) {
                     <span className="font-semibold text-red-600">
                       {inr(member.used)}
                     </span>{" "}
-                    · discount <span className="font-semibold text-green-700">
+                    · discount{" "}
+                    <span className="font-semibold text-green-700">
                       {inr(member.saved)}
                     </span>{" "}
-                    · <span className="font-semibold text-green-700">
+                    ·{" "}
+                    <span className="font-semibold text-green-700">
                       {inr(member.remaining)} left
                     </span>
                   </p>
@@ -2085,8 +2079,8 @@ function MembershipTab({ slug }) {
             <h2 className="text-sm font-bold">Recent activity</h2>
 
             <p className="mt-1 text-xs text-muted-foreground">
-              Every benefit redeemed from the shared balance - the credit
-              drawn from the pool, and the discount applied on the bill.
+              Every benefit redeemed from the shared balance - the credit drawn
+              from the pool, and the discount applied on the bill.
             </p>
 
             {!shared.activity.length ? (
@@ -2379,8 +2373,8 @@ function CouponsTab({ slug }) {
                 ) : data.sharedBy.bonusHeld ? (
                   /* Credited, not reversed, and none of it left: spent. */
                   <p className="mt-1 text-xs text-green-800">
-                    Your {inr(data.sharedBy.rewardAmount)} bonus has been
-                    used. Thanks for ordering with us.
+                    Your {inr(data.sharedBy.rewardAmount)} bonus has been used.
+                    Thanks for ordering with us.
                   </p>
                 ) : (
                   <p className="mt-1 text-xs text-amber-800">
@@ -2390,14 +2384,13 @@ function CouponsTab({ slug }) {
                   </p>
                 ))}
 
-              {!data.sharedBy.sharerCredited &&
-                data.sharedBy.bonusHeld && (
-                  <p className="mt-1 text-xs text-green-800">
-                    {data.sharedBy.firstName} gets{" "}
-                    {inr(data.sharedBy.sharerRewardAmount)} once you
-                    complete your first order.
-                  </p>
-                )}
+              {!data.sharedBy.sharerCredited && data.sharedBy.bonusHeld && (
+                <p className="mt-1 text-xs text-green-800">
+                  {data.sharedBy.firstName} gets{" "}
+                  {inr(data.sharedBy.sharerRewardAmount)} once you complete your
+                  first order.
+                </p>
+              )}
             </div>
           </div>
         </Card>
@@ -2446,8 +2439,8 @@ function CouponsTab({ slug }) {
             <span className="font-bold">
               {inr(data.program.sharerRewardAmount)}
             </span>{" "}
-            in wallet credit every time a friend you shared with completes
-            their first order.
+            in wallet credit every time a friend you shared with completes their
+            first order.
           </p>
         )}
 
@@ -2524,8 +2517,7 @@ function CouponsTab({ slug }) {
                         "bg-neutral-100 text-neutral-600"
                       }`}
                     >
-                      {COUPON_STATUS_LABELS[coupon.status] ||
-                        coupon.status}
+                      {COUPON_STATUS_LABELS[coupon.status] || coupon.status}
                     </span>
                   </div>
 

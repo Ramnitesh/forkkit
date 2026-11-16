@@ -27,6 +27,7 @@ import {
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import {
@@ -434,7 +435,8 @@ export default function BookingPage({ data }) {
    * Room types advertised on the storefront arrive as `?room=` (a resource
    * id), so "Reserve" on a room card lands here with that room selected.
    */
-  const requestedRoomId = searchParams.get("resourceId") || searchParams.get("room");
+  const requestedRoomId =
+    searchParams.get("resourceId") || searchParams.get("room");
 
   /*
    * Bookable resources (tables/rooms/beds). Loaded once; the customer
@@ -1404,16 +1406,18 @@ export default function BookingPage({ data }) {
       return false;
     }
 
-    const cleanPhone = checkPhone.replace(/\D/g, "");
+    const cleanPhone = normalizePhone(checkPhone);
 
-    if (cleanPhone.length < 10) {
+    if (!cleanPhone) {
       toast.error("Please enter a valid phone number.");
       return false;
     }
 
     if (!date) {
       toast.error(
-        config.stay ? "Please select a check-in date." : "Please select a date.",
+        config.stay
+          ? "Please select a check-in date."
+          : "Please select a date.",
       );
       return false;
     }
@@ -1528,15 +1532,14 @@ export default function BookingPage({ data }) {
      * request would throw instead, and the customer would see the red toast
      * for the crash rather than the OTP step.
      */
-    const cleanPhone = identity.phone.replace(/\D/g, "");
+    const cleanPhone = normalizePhone(identity.phone);
 
     setPlacing(true);
 
     try {
       const selectedRoom = config.stay
-        ? resources.find(
-            (resource) => resource.id === selectedResourceId,
-          ) || null
+        ? resources.find((resource) => resource.id === selectedResourceId) ||
+          null
         : null;
 
       const stayNightsValue = config.stay
@@ -1596,58 +1599,60 @@ export default function BookingPage({ data }) {
          */
         ...(isCustomerLinked ? { applyMembership: useMembership } : {}),
 
-        service: config.stay && selectedRoom
-          ? {
-              id: selectedRoom.id,
+        service:
+          config.stay && selectedRoom
+            ? {
+                id: selectedRoom.id,
 
-              name: selectedRoom.name || "Room",
+                name: selectedRoom.name || "Room",
 
-              /*
-               * The resource stores a per-night price; the booking line
-               * carries the full stay (price × nights) so the WhatsApp
-               * message and the invoice show what the guest actually pays.
-               */
-              price:
-                Math.max(0, Number(selectedRoom.price || 0) || 0) *
-                (stayNightsValue || 1),
+                /*
+                 * The resource stores a per-night price; the booking line
+                 * carries the full stay (price × nights) so the WhatsApp
+                 * message and the invoice show what the guest actually pays.
+                 */
+                price:
+                  Math.max(0, Number(selectedRoom.price || 0) || 0) *
+                  (stayNightsValue || 1),
 
-              duration: null,
+                duration: null,
 
-              variantLabel:
-                (stayNightsValue || 1) > 1
-                  ? `${stayNightsValue} nights`
-                  : "1 night",
+                variantLabel:
+                  (stayNightsValue || 1) > 1
+                    ? `${stayNightsValue} nights`
+                    : "1 night",
 
-              addons: [],
-            }
-          : selectedService
-          ? {
-              id: selectedService.id,
+                addons: [],
+              }
+            : selectedService
+              ? {
+                  id: selectedService.id,
 
-              name: selectedService.name || selectedService.title || "Service",
+                  name:
+                    selectedService.name || selectedService.title || "Service",
 
-              price: servicePrice,
+                  price: servicePrice,
 
-              duration:
-                selectedService.duration ||
-                selectedService.durationMinutes ||
-                null,
+                  duration:
+                    selectedService.duration ||
+                    selectedService.durationMinutes ||
+                    null,
 
-              /*
-               * "Duration: 60 min | Style: Curly" - the salon needs to see
-               * which option the customer picked, since a booking stores a
-               * single combined line rather than one line per variant.
-               */
-              variantLabel: variantSelection.label || null,
+                  /*
+                   * "Duration: 60 min | Style: Curly" - the salon needs to see
+                   * which option the customer picked, since a booking stores a
+                   * single combined line rather than one line per variant.
+                   */
+                  variantLabel: variantSelection.label || null,
 
-              /*
-               * The ticked add-ons, in the same `{ name, price }` shape the
-               * order lines use, so the booking reads back identically
-               * wherever an order line is rendered.
-               */
-              addons: variantSelection.addons,
-            }
-          : null,
+                  /*
+                   * The ticked add-ons, in the same `{ name, price }` shape the
+                   * order lines use, so the booking reads back identically
+                   * wherever an order line is rendered.
+                   */
+                  addons: variantSelection.addons,
+                }
+              : null,
       };
 
       const response = await fetch("/api/booking", {
@@ -1775,7 +1780,9 @@ export default function BookingPage({ data }) {
          */
         scheduledAt:
           date && (time || config.stay)
-            ? new Date(`${date}T${config.stay ? "12:00" : time}:00`).toISOString()
+            ? new Date(
+                `${date}T${config.stay ? "12:00" : time}:00`,
+              ).toISOString()
             : null,
       });
 
@@ -1871,9 +1878,7 @@ export default function BookingPage({ data }) {
     });
 
     const addons = (selectedService?.addons || [])
-      .filter(
-        (addon, index) => !!selectedAddons[addon.id || `addon-${index}`],
-      )
+      .filter((addon, index) => !!selectedAddons[addon.id || `addon-${index}`])
       .map((addon) => ({
         name: addon.name,
         price: Number(addon.price || 0),
@@ -2300,11 +2305,7 @@ export default function BookingPage({ data }) {
           )}
         </div>
 
-        <form
-          id="booking-form"
-          onSubmit={handleSubmit}
-          className="space-y-5"
-        >
+        <form id="booking-form" onSubmit={handleSubmit} className="space-y-5">
           {/* DATE */}
           <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -2487,8 +2488,7 @@ export default function BookingPage({ data }) {
                           style={
                             isSelected
                               ? {
-                                  backgroundColor:
-                                    t.primaryColor || "#111827",
+                                  backgroundColor: t.primaryColor || "#111827",
                                   color: getReadableColor(
                                     t.primaryColor || "#111827",
                                   ),
@@ -2735,259 +2735,265 @@ export default function BookingPage({ data }) {
 
           {/* TIME */}
           {!config.stay && (
-          <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold text-neutral-900">
-                  Choose time
-                </h2>
+            <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-neutral-900">
+                    Choose time
+                  </h2>
 
-                <p className="mt-0.5 text-xs text-neutral-500">
-                  Available every {slotStep} minutes
-                </p>
-              </div>
-
-              <Clock size={19} className="text-neutral-400" />
-            </div>
-
-            {!date ? (
-              <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
-                Select a date first.
-              </div>
-            ) : time && timeConfirmed ? (
-              <div
-                className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5"
-                style={{
-                  borderColor: getReadableTextColor(
-                    t.primaryColor || "#111827",
-                  ),
-
-                  backgroundColor: `${getReadableTextColor(t.primaryColor || "#111827")}08`,
-                }}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-                    style={{
-                      backgroundColor: getReadableTextColor(
-                        t.primaryColor || "#111827",
-                      ),
-                    }}
-                  >
-                    <Clock size={18} />
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-neutral-500">
-                      Selected time
-                    </p>
-
-                    <p className="text-base font-bold text-neutral-900">
-                      {formatTime(time)}
-                    </p>
-                  </div>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    Available every {slotStep} minutes
+                  </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTimeConfirmed(false);
+                <Clock size={19} className="text-neutral-400" />
+              </div>
 
-                    setShowMoreTimes(false);
+              {!date ? (
+                <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                  Select a date first.
+                </div>
+              ) : time && timeConfirmed ? (
+                <div
+                  className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5"
+                  style={{
+                    borderColor: getReadableTextColor(
+                      t.primaryColor || "#111827",
+                    ),
+
+                    backgroundColor: `${getReadableTextColor(t.primaryColor || "#111827")}08`,
                   }}
-                  className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-neutral-600 hover:bg-white"
                 >
-                  Change
-                </button>
-              </div>
-            ) : timeSlots.length === 0 ? (
-              <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center">
-                <Clock size={22} className="mx-auto text-neutral-400" />
-
-                <p className="mt-2 text-sm font-medium text-neutral-700">
-                  {isDayClosed
-                    ? `Closed on ${WEEK_DAYS.find((d) => d.key === closedDayKey)?.label || "this day"}`
-                    : "No times available"}
-                </p>
-
-                <p className="mt-1 text-xs text-neutral-500">
-                  {isDayClosed
-                    ? `We're closed every ${WEEK_DAYS.find((d) => d.key === closedDayKey)?.label || "day"}. Please pick another date.`
-                    : "Please choose another date."}
-                </p>
-              </div>
-            ) : (
-              <>
-                {/* Period selector */}
-                <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-100 p-1">
-                  {PERIODS.map((period) => {
-                    const count =
-                      groupedAvailableTimeSlots[period.id]?.length || 0;
-
-                    const selected = activePeriod === period.id;
-
-                    const disabled = count === 0;
-
-                    return (
-                      <button
-                        key={period.id}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => {
-                          setActivePeriod(period.id);
-
-                          setShowMoreTimes(false);
-                        }}
-                        className={`rounded-lg px-2 py-2.5 text-center transition ${
-                          selected ? "bg-white shadow-sm" : "hover:bg-white/70"
-                        } ${disabled ? "cursor-not-allowed opacity-35" : ""}`}
-                      >
-                        <span
-                          className={`block text-xs font-semibold ${
-                            selected ? "text-neutral-900" : "text-neutral-600"
-                          }`}
-                        >
-                          {period.label}
-                        </span>
-
-                        <span className="mt-0.5 block text-[9px] text-neutral-400">
-                          {count > 0 ? `${count} slots` : "Unavailable"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {currentPeriodSlots.length === 0 ? (
-                  <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
-                    No times available in the {activePeriod.toLowerCase()}.
-                  </div>
-                ) : availablePeriodSlots.length === 0 ? (
-                  <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
-                    All {activePeriod.toLowerCase()} times are booked. Please
-                    pick another time
-                    {resources.length > 1 ? ` or ${resourceNoun}` : ""}.
-                  </div>
-                ) : (
-                  <>
-                    <div className="mt-4">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="text-xs font-semibold text-neutral-700">
-                          Available times
-                        </p>
-
-                        <p className="text-[11px] text-neutral-400">
-                          {availablePeriodSlots.length} options
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                        {visibleTimeSlots.map((slot) => {
-                          const {
-                            available,
-                            remaining,
-                            capacity: slotCapacity,
-                          } = getSlotStatus(slot);
-
-                          const unavailable = !available;
-                          const selected = time === slot;
-
-                          /*
-                           * With several tables/rooms, tell the guest how
-                           * many are actually left instead of a flat
-                           * "Available".
-                           */
-                          const scarcity =
-                            !unavailable && slotCapacity > 1
-                              ? remaining === 1
-                                ? "Last one left"
-                                : `${remaining} left`
-                              : null;
-
-                          return (
-                            <button
-                              key={slot}
-                              type="button"
-                              disabled={unavailable || availabilityLoading}
-                              onClick={() => selectTime(slot)}
-                              className={`relative rounded-xl border px-2 py-2.5 text-sm font-medium transition ${
-                                unavailable
-                                  ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-300"
-                                  : selected
-                                    ? "text-white shadow-sm"
-                                    : "bg-white text-neutral-700 hover:bg-neutral-50"
-                              }`}
-                              style={
-                                unavailable
-                                  ? undefined
-                                  : {
-                                      borderColor: getReadableTextColor(
-                                        t.primaryColor || "#111827",
-                                      ),
-                                      ...(selected
-                                        ? {
-                                            backgroundColor:
-                                              getReadableTextColor(
-                                                t.primaryColor || "#111827",
-                                              ),
-                                          }
-                                        : {}),
-                                    }
-                              }
-                            >
-                              <span className="block">{formatTime(slot)}</span>
-
-                              <span
-                                className={`mt-0.5 block text-[9px] ${
-                                  unavailable
-                                    ? "text-neutral-400"
-                                    : selected
-                                      ? "text-white/70"
-                                      : ""
-                                }`}
-                                style={
-                                  !unavailable && !selected
-                                    ? {
-                                        color: getReadableTextColor(
-                                          t.primaryColor || "#111827",
-                                        ),
-                                      }
-                                    : undefined
-                                }
-                              >
-                                {unavailable
-                                  ? "Not available"
-                                  : scarcity || "Available"}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                      style={{
+                        backgroundColor: getReadableTextColor(
+                          t.primaryColor || "#111827",
+                        ),
+                      }}
+                    >
+                      <Clock size={18} />
                     </div>
 
-                    {currentPeriodSlots.length > 9 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowMoreTimes((current) => !current)}
-                        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 px-3 py-2.5 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-50"
-                      >
-                        {showMoreTimes
-                          ? "Show fewer times"
-                          : `More ${activePeriod.toLowerCase()} times`}
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-neutral-500">
+                        Selected time
+                      </p>
 
-                        <ChevronDown
-                          size={14}
-                          className={`transition ${
-                            showMoreTimes ? "rotate-180" : ""
-                          }`}
-                        />
-                      </button>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </section>
+                      <p className="text-base font-bold text-neutral-900">
+                        {formatTime(time)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeConfirmed(false);
+
+                      setShowMoreTimes(false);
+                    }}
+                    className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-neutral-600 hover:bg-white"
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : timeSlots.length === 0 ? (
+                <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center">
+                  <Clock size={22} className="mx-auto text-neutral-400" />
+
+                  <p className="mt-2 text-sm font-medium text-neutral-700">
+                    {isDayClosed
+                      ? `Closed on ${WEEK_DAYS.find((d) => d.key === closedDayKey)?.label || "this day"}`
+                      : "No times available"}
+                  </p>
+
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {isDayClosed
+                      ? `We're closed every ${WEEK_DAYS.find((d) => d.key === closedDayKey)?.label || "day"}. Please pick another date.`
+                      : "Please choose another date."}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Period selector */}
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-100 p-1">
+                    {PERIODS.map((period) => {
+                      const count =
+                        groupedAvailableTimeSlots[period.id]?.length || 0;
+
+                      const selected = activePeriod === period.id;
+
+                      const disabled = count === 0;
+
+                      return (
+                        <button
+                          key={period.id}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            setActivePeriod(period.id);
+
+                            setShowMoreTimes(false);
+                          }}
+                          className={`rounded-lg px-2 py-2.5 text-center transition ${
+                            selected
+                              ? "bg-white shadow-sm"
+                              : "hover:bg-white/70"
+                          } ${disabled ? "cursor-not-allowed opacity-35" : ""}`}
+                        >
+                          <span
+                            className={`block text-xs font-semibold ${
+                              selected ? "text-neutral-900" : "text-neutral-600"
+                            }`}
+                          >
+                            {period.label}
+                          </span>
+
+                          <span className="mt-0.5 block text-[9px] text-neutral-400">
+                            {count > 0 ? `${count} slots` : "Unavailable"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {currentPeriodSlots.length === 0 ? (
+                    <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                      No times available in the {activePeriod.toLowerCase()}.
+                    </div>
+                  ) : availablePeriodSlots.length === 0 ? (
+                    <div className="mt-4 rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                      All {activePeriod.toLowerCase()} times are booked. Please
+                      pick another time
+                      {resources.length > 1 ? ` or ${resourceNoun}` : ""}.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mt-4">
+                        <div className="mb-2 flex items-center justify-between">
+                          <p className="text-xs font-semibold text-neutral-700">
+                            Available times
+                          </p>
+
+                          <p className="text-[11px] text-neutral-400">
+                            {availablePeriodSlots.length} options
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {visibleTimeSlots.map((slot) => {
+                            const {
+                              available,
+                              remaining,
+                              capacity: slotCapacity,
+                            } = getSlotStatus(slot);
+
+                            const unavailable = !available;
+                            const selected = time === slot;
+
+                            /*
+                             * With several tables/rooms, tell the guest how
+                             * many are actually left instead of a flat
+                             * "Available".
+                             */
+                            const scarcity =
+                              !unavailable && slotCapacity > 1
+                                ? remaining === 1
+                                  ? "Last one left"
+                                  : `${remaining} left`
+                                : null;
+
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                disabled={unavailable || availabilityLoading}
+                                onClick={() => selectTime(slot)}
+                                className={`relative rounded-xl border px-2 py-2.5 text-sm font-medium transition ${
+                                  unavailable
+                                    ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-300"
+                                    : selected
+                                      ? "text-white shadow-sm"
+                                      : "bg-white text-neutral-700 hover:bg-neutral-50"
+                                }`}
+                                style={
+                                  unavailable
+                                    ? undefined
+                                    : {
+                                        borderColor: getReadableTextColor(
+                                          t.primaryColor || "#111827",
+                                        ),
+                                        ...(selected
+                                          ? {
+                                              backgroundColor:
+                                                getReadableTextColor(
+                                                  t.primaryColor || "#111827",
+                                                ),
+                                            }
+                                          : {}),
+                                      }
+                                }
+                              >
+                                <span className="block">
+                                  {formatTime(slot)}
+                                </span>
+
+                                <span
+                                  className={`mt-0.5 block text-[9px] ${
+                                    unavailable
+                                      ? "text-neutral-400"
+                                      : selected
+                                        ? "text-white/70"
+                                        : ""
+                                  }`}
+                                  style={
+                                    !unavailable && !selected
+                                      ? {
+                                          color: getReadableTextColor(
+                                            t.primaryColor || "#111827",
+                                          ),
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {unavailable
+                                    ? "Not available"
+                                    : scarcity || "Available"}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {currentPeriodSlots.length > 9 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowMoreTimes((current) => !current)
+                          }
+                          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 px-3 py-2.5 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-50"
+                        >
+                          {showMoreTimes
+                            ? "Show fewer times"
+                            : `More ${activePeriod.toLowerCase()} times`}
+
+                          <ChevronDown
+                            size={14}
+                            className={`transition ${
+                              showMoreTimes ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </section>
           )}
 
           {/* CUSTOMER DETAILS */}
@@ -3018,34 +3024,13 @@ export default function BookingPage({ data }) {
                       Phone number
                     </label>
 
-                    <div className="relative">
-                      <Phone
-                        size={17}
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
-                      />
-
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        value={phone}
-                        maxLength={10}
-                        onChange={(e) => {
-                          const nextPhone = e.target.value.replace(/\D/g, "");
-
-                          setPhone(nextPhone);
-
-                          /*
-                           * A different number is a different identity, so
-                           * whatever the server asked for last time no longer
-                           * applies.
-                           */
-                          setNameAsked(false);
-                        }}
-                        placeholder="10-digit mobile number"
-                        autoComplete="tel"
-                        className="w-full rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-3.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400"
-                      />
-                    </div>
+                    <PhoneInput
+                      value={phone}
+                      onChange={(nextPhone) => {
+                        setPhone(nextPhone);
+                        setNameAsked(false);
+                      }}
+                    />
                   </div>
 
                   {/*

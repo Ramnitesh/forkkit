@@ -19,6 +19,7 @@ import {
   MessageCircleMore,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
+import { normalizePhone } from "@/lib/phone";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { isServiceTemplate, normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
@@ -256,7 +257,9 @@ export default function ClassicTemplate({
               <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 backdrop-blur">
                 <Phone className="h-3 w-3 shrink-0" />
 
-                <Link href={`tel:+91-${t.phone}`}>+91-{t.phone}</Link>
+                <Link href={`tel:${normalizePhone(t.phone)}`}>
+                  {normalizePhone(t.phone)}
+                </Link>
               </span>
             )}
           </div>
@@ -790,7 +793,9 @@ export default function ClassicTemplate({
               {t.phone && (
                 <div className="flex items-center gap-2">
                   <Phone className="h-4 w-4" />
-                  <Link href={`tel:+91-${t.phone}`}>+91-{t.phone}</Link>
+                  <Link href={`tel:${normalizePhone(t.phone)}`}>
+                    {normalizePhone(t.phone)}
+                  </Link>
                 </div>
               )}
 

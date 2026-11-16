@@ -1,6 +1,7 @@
 import { v4 as uuid } from "uuid";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
@@ -139,7 +140,11 @@ export async function GET(request) {
  * Body: { name, phone, email? }
  */
 export async function POST(request) {
-  const { user, error } = await requireModule(request, "customers", "customers");
+  const { user, error } = await requireModule(
+    request,
+    "customers",
+    "customers",
+  );
 
   if (error) return error;
 
@@ -152,21 +157,21 @@ export async function POST(request) {
 
     const name = String(body.name || "").trim();
 
-    const phone = String(body.phone || "").replace(/\D/g, "");
+    const phone = normalizePhone(body.phone);
 
     const email = String(body.email || "").trim() || null;
 
     if (!name) return err("Customer name is required", 400);
 
-    if (phone.length < 10) return err("A valid phone number is required", 400);
+    if (!phone) return err("A valid phone number is required", 400);
 
     const { rows: existing } = await db.query(
       `
         SELECT id FROM customers
-        WHERE "tenantId" = $1 AND phone = $2
+        WHERE "tenantId" = $1 AND phone = ANY($2::text[])
         LIMIT 1
       `,
-      [user.tenantId, phone],
+      [user.tenantId, phoneLookupValues(body.phone)],
     );
 
     if (existing[0]) {

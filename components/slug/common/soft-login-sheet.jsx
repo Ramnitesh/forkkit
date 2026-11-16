@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
@@ -21,6 +22,7 @@ import {
   readPendingCouponCode,
 } from "@/lib/customer-session";
 import { getReadableColor } from "@/lib/utils";
+import { normalizePhone } from "@/lib/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -71,11 +73,7 @@ export default function SoftLoginSheet({
     if (!request) return;
 
     setStep("phone");
-    setPhone(
-      String(request.initialPhone || "")
-        .replace(/\D/g, "")
-        .slice(0, 10),
-    );
+    setPhone(String(request.initialPhone || "").trim());
     setCode("");
     setName("");
     setError(null);
@@ -83,10 +81,10 @@ export default function SoftLoginSheet({
   }, [request]);
 
   const sendOtp = async () => {
-    const clean = phone.replace(/\D/g, "");
+    const clean = normalizePhone(phone);
 
-    if (clean.length !== 10) {
-      setError("Enter a valid 10-digit mobile number");
+    if (!clean) {
+      setError("Enter a valid mobile number");
 
       return;
     }
@@ -108,9 +106,7 @@ export default function SoftLoginSheet({
       setPhone(clean);
       setStep("otp");
 
-      toast.success(`OTP sent to +91 ${clean}`);
-    } catch (sendError) {
-      setError(sendError.message);
+      toast.success(`OTP sent to ${clean}`);
     } finally {
       setSending(false);
     }
@@ -346,7 +342,7 @@ export default function SoftLoginSheet({
                 {step === "name"
                   ? "So the store knows who to expect."
                   : step === "otp"
-                    ? `Enter the code sent to +91 ${phone}`
+                    ? `Enter the code sent to ${phone}`
                     : request?.reason ||
                       "We use this to keep your orders and offers together."}
               </SheetDescription>
@@ -376,28 +372,13 @@ export default function SoftLoginSheet({
                 <div className="space-y-2">
                   <Label htmlFor="soft-login-phone">Mobile number</Label>
 
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-lg border bg-white px-3 py-2.5 text-sm font-medium">
-                      +91
-                    </span>
-
-                    <Input
-                      id="soft-login-phone"
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={phone}
-                      onChange={(event) =>
-                        setPhone(
-                          event.target.value.replace(/\D/g, "").slice(0, 10),
-                        )
-                      }
-                      onKeyDown={(event) => event.key === "Enter" && sendOtp()}
-                      placeholder="9876543210"
-                      autoComplete="tel"
-                      className="py-2.5"
-                    />
-                  </div>
+                  <PhoneInput
+                    id="soft-login-phone"
+                    value={phone}
+                    onChange={setPhone}
+                    onKeyDown={(event) => event.key === "Enter" && sendOtp()}
+                    className="py-2.5"
+                  />
                 </div>
               ) : (
                 <div className="space-y-2">

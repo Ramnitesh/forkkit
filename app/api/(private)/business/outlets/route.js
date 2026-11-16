@@ -1,14 +1,11 @@
 import { v4 as uuid } from "uuid";
 
 import { ensureSchema, getDb } from "@/lib/mongodb";
+import { normalizePhone } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule } from "@/api/_lib/auth";
-import {
-  listOutlets,
-  getOutletAllowance,
-  countOutlets,
-} from "@/lib/outlets";
+import { listOutlets, getOutletAllowance, countOutlets } from "@/lib/outlets";
 
 const OUTLET_SLUG_RE = /^[a-z0-9-]{0,40}$/;
 
@@ -17,7 +14,12 @@ const OUTLET_SLUG_RE = /^[a-z0-9-]{0,40}$/;
  * Returns an empty, plan-flagged payload when the module is unavailable.
  */
 export async function GET(request) {
-  const { user, error } = await requireModule(request, "multiOutlet", "outlets", "read");
+  const { user, error } = await requireModule(
+    request,
+    "multiOutlet",
+    "outlets",
+    "read",
+  );
 
   if (error) return error;
 
@@ -48,7 +50,12 @@ export async function GET(request) {
  * Plan limits: Business = 1 outlet, Growth = unlimited.
  */
 export async function POST(request) {
-  const { user, error } = await requireModule(request, "multiOutlet", "outlets", "create");
+  const { user, error } = await requireModule(
+    request,
+    "multiOutlet",
+    "outlets",
+    "create",
+  );
 
   if (error) return error;
 
@@ -66,9 +73,14 @@ export async function POST(request) {
     const body = await request.json();
 
     const name = String(body.name || "").trim();
+    const phone = body.phone ? normalizePhone(body.phone) : null;
 
     if (!name) {
       return err("Outlet name is required", 400);
+    }
+
+    if (body.phone && !phone) {
+      return err("Enter a valid outlet phone number", 400);
     }
 
     if (allowance.limit !== null) {
@@ -87,7 +99,10 @@ export async function POST(request) {
       .toLowerCase();
 
     if (slug && !OUTLET_SLUG_RE.test(slug)) {
-      return err("Slug can only contain lowercase letters, numbers and dashes", 400);
+      return err(
+        "Slug can only contain lowercase letters, numbers and dashes",
+        400,
+      );
     }
 
     if (!slug && name) {
@@ -139,7 +154,7 @@ export async function POST(request) {
         name,
         slug || null,
         String(body.address || "").trim() || null,
-        String(body.phone || "").trim() || null,
+        phone,
         body.businessHours && typeof body.businessHours === "object"
           ? JSON.stringify(body.businessHours)
           : null,

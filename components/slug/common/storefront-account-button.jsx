@@ -3,6 +3,7 @@
 import { UserRound } from "lucide-react";
 
 import { getReadableColor } from "@/lib/utils";
+import { normalizePhone } from "@/lib/phone";
 
 import { useStorefrontSession } from "./storefront-session-provider";
 
@@ -46,7 +47,7 @@ export default function StorefrontAccountButton({
       type="button"
       onClick={handlePress}
       aria-label="Your account"
-      title={customer?.phone ? `+91 ${customer.phone}` : "Sign in"}
+      title={customer?.phone ? normalizePhone(customer.phone) : "Sign in"}
       className={`grid h-10 w-10 place-items-center rounded-full transition ${
         light ? "hover:bg-white/15" : "hover:bg-neutral-100"
       }`}

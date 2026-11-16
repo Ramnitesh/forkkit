@@ -1,0 +1,167 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  getCountries,
+  getCountryCallingCode,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js";
+import { countryFromTimezone } from "@/lib/geo";
+
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const countries = getCountries()
+  .map((country) => ({
+    code: country,
+    name: countryNames.of(country) || country,
+    callingCode: getCountryCallingCode(country),
+  }))
+  .sort((left, right) => left.name.localeCompare(right.name));
+
+export function PhoneInput({
+  value = "",
+  onChange,
+  disabled = false,
+  required = false,
+  autoComplete = "tel",
+  className = "",
+  id,
+  name,
+  onKeyDown,
+}) {
+  const [country, setCountry] = useState("IN");
+  const [nationalNumber, setNationalNumber] = useState("");
+  const [countryTouched, setCountryTouched] = useState(false);
+  const lastEmittedValue = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!value) {
+      fetch("/api/geo/country")
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const timezoneCountry = countryFromTimezone(timezone);
+          const inferredCountry = countries.find(
+            (item) => item.name === timezoneCountry,
+          )?.code;
+          const countryCode = data?.countryCode || inferredCountry;
+
+          if (
+            active &&
+            !countryTouched &&
+            countryCode &&
+            getCountries().includes(countryCode)
+          ) {
+            setCountry(countryCode);
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [countryTouched, value]);
+
+  useEffect(() => {
+    if (value === lastEmittedValue.current) {
+      lastEmittedValue.current = null;
+      return;
+    }
+
+    if (!value) {
+      setNationalNumber("");
+      return;
+    }
+
+    const raw = String(value).trim();
+    const legacyNational = !raw.startsWith("+");
+    const parsed = parsePhoneNumberFromString(
+      raw,
+      legacyNational ? "IN" : undefined,
+    );
+
+    if (parsed) {
+      setNationalNumber(parsed.nationalNumber);
+      if (
+        parsed.country &&
+        getCountryCallingCode(parsed.country) !== getCountryCallingCode(country)
+      ) {
+        setCountry(parsed.country);
+      } else if (legacyNational) {
+        setCountry("IN");
+      }
+    } else {
+      setNationalNumber(raw.replace(/\D/g, ""));
+    }
+  }, [value]);
+
+  function updateNationalNumber(input) {
+    setCountryTouched(true);
+    const raw = String(input || "").trim();
+    const parsed = parsePhoneNumberFromString(
+      raw,
+      raw.startsWith("+") ? undefined : country,
+    );
+
+    if (parsed) {
+      if (parsed.country) setCountry(parsed.country);
+      setNationalNumber(parsed.nationalNumber);
+      emitValue(parsed.number);
+      return;
+    }
+
+    const digits = raw.replace(/\D/g, "");
+    setNationalNumber(digits);
+    emitValue(digits ? `+${getCountryCallingCode(country)}${digits}` : "");
+  }
+
+  function emitValue(nextValue) {
+    lastEmittedValue.current = nextValue;
+    onChange?.(nextValue);
+  }
+
+  function updateCountry(nextCountry) {
+    setCountry(nextCountry);
+    setCountryTouched(true);
+    emitValue(
+      nationalNumber
+        ? `+${getCountryCallingCode(nextCountry)}${nationalNumber}`
+        : "",
+    );
+  }
+
+  return (
+    <div className="grid min-w-0 grid-cols-[3fr_7fr] gap-2">
+      <select
+        aria-label="Country calling code"
+        autoComplete="tel-country-code"
+        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-xs shadow-sm outline-none focus:ring-2 focus:ring-ring sm:px-2 sm:text-sm"
+        disabled={disabled}
+        onChange={(event) => updateCountry(event.target.value)}
+        value={country}
+      >
+        {countries.map((item) => (
+          <option key={item.code} value={item.code}>
+            {item.name} (+{item.callingCode})
+          </option>
+        ))}
+      </select>
+      <input
+        autoComplete={autoComplete}
+        className={`h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        disabled={disabled}
+        id={id}
+        inputMode="tel"
+        name={name}
+        onChange={(event) => updateNationalNumber(event.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder="Phone number"
+        required={required}
+        type="tel"
+        value={nationalNumber}
+      />
+    </div>
+  );
+}

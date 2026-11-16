@@ -8,6 +8,8 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
 import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizePhone } from "@/lib/phone";
 
 /**
  * Partner application. Phone-verified so a referral code cannot be
@@ -46,7 +48,7 @@ export default function PartnerRegisterPage() {
     };
   }, []);
 
-  const cleanPhone = form.phone.replace(/\D/g, "");
+  const cleanPhone = form.phone;
 
   const update = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -58,8 +60,8 @@ export default function PartnerRegisterPage() {
       return;
     }
 
-    if (cleanPhone.length !== 10) {
-      setError("Enter a valid 10-digit phone number.");
+    if (!normalizePhone(cleanPhone)) {
+      setError("Enter a valid phone number.");
       return;
     }
 
@@ -141,11 +143,14 @@ export default function PartnerRegisterPage() {
         <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-xl">
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
 
-          <h1 className="mt-4 text-xl font-black text-slate-900">Application received</h1>
+          <h1 className="mt-4 text-xl font-black text-slate-900">
+            Application received
+          </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Your partner account is pending approval. Your referral code is ready and will start
-            attributing merchants once an admin approves you.
+            Your partner account is pending approval. Your referral code is
+            ready and will start attributing merchants once an admin approves
+            you.
           </p>
 
           <div className="mt-4 rounded-lg bg-slate-100 px-4 py-3 font-mono text-lg font-bold tracking-widest text-slate-800">
@@ -167,7 +172,9 @@ export default function PartnerRegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
         <div className="text-center">
-          <h1 className="text-2xl font-black text-slate-900">Become a partner</h1>
+          <h1 className="text-2xl font-black text-slate-900">
+            Become a partner
+          </h1>
 
           <p className="mt-1 text-sm text-slate-500">
             Earn commission on every merchant you bring to Indocia.
@@ -175,25 +182,32 @@ export default function PartnerRegisterPage() {
 
           <div className="mt-4 space-y-1 rounded-lg bg-emerald-50 px-3 py-2 text-left text-xs text-emerald-800 ring-1 ring-emerald-100">
             <div>
-              <span className="font-bold">{rates.direct}%</span> on your direct referrals
+              <span className="font-bold">{rates.direct}%</span> on your direct
+              referrals
             </div>
 
             {rates.teamOwner + rates.manager > 0 ? (
               <div>
-                <span className="font-bold">{rates.teamOwner + rates.manager}%</span> on your
-                team&apos;s referrals - build a team and earn without selling
+                <span className="font-bold">
+                  {rates.teamOwner + rates.manager}%
+                </span>{" "}
+                on your team&apos;s referrals - build a team and earn without
+                selling
               </div>
             ) : null}
 
             <div>
-              Agents you add earn <span className="font-bold">{rates.agent}%</span> on theirs
+              Agents you add earn{" "}
+              <span className="font-bold">{rates.agent}%</span> on theirs
             </div>
           </div>
         </div>
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="text-sm font-medium text-slate-700">Your name</label>
+            <label className="text-sm font-medium text-slate-700">
+              Your name
+            </label>
 
             <input
               type="text"
@@ -206,23 +220,19 @@ export default function PartnerRegisterPage() {
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-700">Phone number</label>
+            <label className="text-sm font-medium text-slate-700">
+              Phone number
+            </label>
 
-            <input
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              maxLength={10}
-              pattern="[0-9]*"
+            <PhoneInput
               value={form.phone}
-              onChange={(e) => {
-                update("phone", e.target.value.replace(/\D/g, "").slice(0, 10));
+              onChange={(nextPhone) => {
+                update("phone", nextPhone);
                 setOtpSent(false);
                 setOtp("");
               }}
               disabled={otpSent}
-              placeholder="10-digit mobile number"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+              className="mt-1"
             />
           </div>
 
@@ -252,7 +262,9 @@ export default function PartnerRegisterPage() {
                 maxLength={6}
                 pattern="[0-9]*"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                onChange={(e) =>
+                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
                 placeholder="6-digit code"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tracking-widest focus:border-emerald-500 focus:outline-none"
               />
@@ -260,7 +272,9 @@ export default function PartnerRegisterPage() {
           ) : null}
 
           {error ? (
-            <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+            <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+              {error}
+            </div>
           ) : null}
 
           <button
@@ -275,7 +289,10 @@ export default function PartnerRegisterPage() {
 
         <p className="mt-6 text-center text-sm text-slate-500">
           Already a partner?{" "}
-          <Link href="/partner/login" className="font-semibold text-emerald-600 hover:underline">
+          <Link
+            href="/partner/login"
+            className="font-semibold text-emerald-600 hover:underline"
+          >
             Sign in
           </Link>
         </p>

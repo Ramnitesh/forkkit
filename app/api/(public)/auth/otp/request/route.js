@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requestPhoneOtp } from "@hexatech-dev/shared/auth-client";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { supabase, toE164 } from "@/lib/supabase";
+import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 /**
  * POST /api/auth/otp/request
@@ -20,12 +21,16 @@ import { supabase, toE164 } from "@/lib/supabase";
  */
 export async function POST(request) {
   try {
-    const { phone, requireUserExists = true, forPartner = false } = await request.json();
-    const cleanPhone = String(phone || "").replace(/\D/g, "");
+    const {
+      phone,
+      requireUserExists = true,
+      forPartner = false,
+    } = await request.json();
+    const cleanPhone = normalizePhone(phone);
 
-    if (!cleanPhone || cleanPhone.length !== 10) {
+    if (!cleanPhone) {
       return NextResponse.json(
-        { error: "Please enter a valid 10-digit mobile number" },
+        { error: "Please enter a valid mobile number" },
         { status: 400 },
       );
     }
@@ -38,10 +43,10 @@ export async function POST(request) {
         `
           SELECT id
           FROM users
-          WHERE phone = $1
+          WHERE phone = ANY($1::text[])
           LIMIT 1
         `,
-        [cleanPhone],
+        [phoneLookupValues(phone)],
       );
 
       if (requireUserExists && !rows.length) {

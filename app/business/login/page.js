@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import LoadingScreen from "@/components/loading-screen";
 import { toast } from "sonner";
 import { LogIn } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
+import { normalizePhone } from "@/lib/phone";
 
 const OTP_LENGTH = 6;
 const OTP_EXPIRY_SECONDS = 60;
@@ -78,8 +80,8 @@ export default function BusinessLogin() {
   const submit = async (e) => {
     e.preventDefault();
 
-    if (phone.length !== 10) {
-      toast.error("Please enter a valid 10-digit mobile number");
+    if (!normalizePhone(phone)) {
+      toast.error("Please enter a valid mobile number");
       return;
     }
 
@@ -316,8 +318,8 @@ export default function BusinessLogin() {
   // RESEND OTP
   // --------------------------------------------------
   const resendOtp = async () => {
-    if (phone.length !== 10) {
-      toast.error("Please enter a valid 10-digit mobile number");
+    if (!normalizePhone(phone)) {
+      toast.error("Please enter a valid mobile number");
       return;
     }
 
@@ -434,20 +436,12 @@ export default function BusinessLogin() {
           <div>
             <Label htmlFor="business-phone">Mobile number</Label>
 
-            <Input
+            <PhoneInput
               id="business-phone"
-              type="tel"
-              inputMode="numeric"
               autoComplete="tel"
               value={phone}
-              maxLength={10}
               disabled={phoneLocked || loading}
-              onChange={(e) => {
-                const nextPhone = e.target.value.replace(/\D/g, "");
-
-                setPhone(nextPhone);
-              }}
-              placeholder="Enter 10-digit mobile number"
+              onChange={setPhone}
               required
             />
           </div>
@@ -500,7 +494,7 @@ export default function BusinessLogin() {
 
               <p className="text-center text-xs text-muted-foreground">
                 Enter the 6-digit code sent to{" "}
-                <span className="font-medium">+91 {otpPhone}</span>
+                <span className="font-medium">{otpPhone}</span>
               </p>
             </div>
           )}

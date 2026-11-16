@@ -1,5 +1,5 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { normalizePhone } from "@/lib/phone";
+import { phoneLookupDigits } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
@@ -62,11 +62,18 @@ export async function GET(request) {
 
     const url = new URL(request.url);
 
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 20, 1), 100);
+    const limit = Math.min(
+      Math.max(Number(url.searchParams.get("limit")) || 20, 1),
+      100,
+    );
 
     const status = url.searchParams.get("status");
 
-    const params = [customer.tenantId, customer.customerId, normalizePhone(customer.phone)];
+    const params = [
+      customer.tenantId,
+      customer.customerId,
+      phoneLookupDigits(customer.phone),
+    ];
 
     let statusClause = "";
 
@@ -109,8 +116,8 @@ export async function GET(request) {
             "customerId" = $2
             OR (
               "customerId" IS NULL
-              AND $3 <> ''
-              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = $3
+              AND cardinality($3::text[]) > 0
+              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = ANY($3::text[])
             )
           )
           ${statusClause}

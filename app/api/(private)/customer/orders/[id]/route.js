@@ -1,5 +1,5 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { normalizePhone } from "@/lib/phone";
+import { phoneLookupDigits } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
@@ -44,7 +44,7 @@ export async function GET(request, { params }) {
 
     const { id } = await params;
 
-    const phone = normalizePhone(customer.phone);
+    const phone = phoneLookupDigits(customer.phone);
 
     const { rows } = await db.query(
       `
@@ -81,8 +81,8 @@ export async function GET(request, { params }) {
             "customerId" = $3
             OR (
               "customerId" IS NULL
-              AND $4 <> ''
-              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = $4
+              AND cardinality($4::text[]) > 0
+              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = ANY($4::text[])
             )
           )
         LIMIT 1
@@ -146,7 +146,7 @@ export async function PATCH(request, { params }) {
       return err("Unsupported action", 400);
     }
 
-    const phone = normalizePhone(customer.phone);
+    const phone = phoneLookupDigits(customer.phone);
 
     const { rows } = await db.query(
       `
@@ -166,8 +166,8 @@ export async function PATCH(request, { params }) {
             "customerId" = $3
             OR (
               "customerId" IS NULL
-              AND $4 <> ''
-              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = $4
+              AND cardinality($4::text[]) > 0
+              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = ANY($4::text[])
             )
           )
         LIMIT 1
@@ -220,7 +220,11 @@ export async function PATCH(request, { params }) {
       orderId: id,
       eventType: ORDER_EVENT_TYPES.status_changed,
       summary: "Cancelled by the customer from their account",
-      detail: { before: order.status || null, after: "cancelled", by: "customer" },
+      detail: {
+        before: order.status || null,
+        after: "cancelled",
+        by: "customer",
+      },
     });
 
     const customerName = order.customerName || "Customer";

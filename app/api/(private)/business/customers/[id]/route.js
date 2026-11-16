@@ -1,4 +1,5 @@
 import { ensureSchema, getDb } from "@/lib/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule, requireAuth } from "@/api/_lib/auth";
@@ -224,10 +225,10 @@ export async function PATCH(request, { params }) {
     }
 
     if (body.phone !== undefined) {
-      const phone = String(body.phone || "").replace(/\D/g, "");
+      const phone = normalizePhone(body.phone);
 
-      if (phone.length !== 10) {
-        return err("Enter a valid 10-digit mobile number", 400);
+      if (!phone) {
+        return err("Enter a valid mobile number", 400);
       }
 
       /*
@@ -238,10 +239,10 @@ export async function PATCH(request, { params }) {
       const { rows: clash } = await db.query(
         `
           SELECT id FROM customers
-          WHERE "tenantId" = $1 AND phone = $2 AND id <> $3
+          WHERE "tenantId" = $1 AND phone = ANY($2::text[]) AND id <> $3
           LIMIT 1
         `,
-        [user.tenantId, phone, id],
+        [user.tenantId, phoneLookupValues(body.phone), id],
       );
 
       if (clash[0]) {

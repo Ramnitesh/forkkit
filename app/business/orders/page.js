@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -268,7 +269,9 @@ const getBookingEndMoment = (booking) => {
  *   inactive            - the resource is switched off
  */
 const getResourceLiveState = (resource, now) => {
-  const activeFlag = String(resource?.isActive ?? "").trim().toLowerCase();
+  const activeFlag = String(resource?.isActive ?? "")
+    .trim()
+    .toLowerCase();
 
   if (
     resource?.isActive === false ||
@@ -4581,21 +4584,18 @@ function OrdersWorkspace() {
    * state differs — these write component state, not the URL, because
    * the panel's dataset is fetched per resource, not by the list API.
    */
-  const setResourceDatePreset = useCallback(
-    (key) => {
-      const range = resolveDatePreset(key);
+  const setResourceDatePreset = useCallback((key) => {
+    const range = resolveDatePreset(key);
 
-      if (!range) return;
+    if (!range) return;
 
-      setResourceDateRange({
-        from: range.from,
-        to: range.to,
-        key: !range.from && !range.to ? "all" : key,
-      });
-      setResourcePage(1);
-    },
-    [],
-  );
+    setResourceDateRange({
+      from: range.from,
+      to: range.to,
+      key: !range.from && !range.to ? "all" : key,
+    });
+    setResourcePage(1);
+  }, []);
 
   const setResourceCustomRange = useCallback((from, to) => {
     setResourceDateRange({ from, to, key: "custom" });
@@ -8199,8 +8199,8 @@ function OrdersWorkspace() {
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 Live availability. Click a resource to see every booking,
-                appointment price and linked order. Bookings without a
-                resource sit under Other / Unmapped.
+                appointment price and linked order. Bookings without a resource
+                sit under Other / Unmapped.
               </p>
             </div>
           </div>
@@ -8242,7 +8242,9 @@ function OrdersWorkspace() {
                 !resource.isUnmapped && live.key === "inactive",
             );
             const occupiedPercent = activeResources.length
-              ? Math.round((inUseResources.length / activeResources.length) * 100)
+              ? Math.round(
+                  (inUseResources.length / activeResources.length) * 100,
+                )
               : 0;
             const dailyPotential = activeResources.reduce(
               (total, { resource }) =>
@@ -8259,7 +8261,9 @@ function OrdersWorkspace() {
               ),
             ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
             const resourceTypes = [
-              ...new Set(resourceList.map((resource) => resource.type).filter(Boolean)),
+              ...new Set(
+                resourceList.map((resource) => resource.type).filter(Boolean),
+              ),
             ].sort();
             const query = resourceQuery.trim().toLowerCase();
             const visibleResources = resourcesWithLiveState
@@ -8279,14 +8283,18 @@ function OrdersWorkspace() {
                   resource.type === resourceTypeFilter;
                 const matchesStatus =
                   resourceStatusFilter === "all" ||
-                  (resourceStatusFilter === "available" && live.key === "open") ||
+                  (resourceStatusFilter === "available" &&
+                    live.key === "open") ||
                   (resourceStatusFilter === "in-use" &&
                     (live.key === "reserved" || live.key === "partial")) ||
                   (resourceStatusFilter === "vacated" &&
                     live.key === "vacated") ||
-                  (resourceStatusFilter === "inactive" && live.key === "inactive");
+                  (resourceStatusFilter === "inactive" &&
+                    live.key === "inactive");
 
-                return matchesQuery && matchesFloor && matchesType && matchesStatus;
+                return (
+                  matchesQuery && matchesFloor && matchesType && matchesStatus
+                );
               })
               .sort((a, b) =>
                 resourceSort === "price"
@@ -8429,7 +8437,8 @@ function OrdersWorkspace() {
                             {occupiedPercent}%
                           </span>
                           <span className="text-[10px] font-medium text-slate-500">
-                            {inUseResources.length}/{activeResources.length} resources in use
+                            {inUseResources.length}/{activeResources.length}{" "}
+                            resources in use
                           </span>
                         </div>
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-indigo-100">
@@ -8542,7 +8551,9 @@ function OrdersWorkspace() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="name">Sort: Resource name</SelectItem>
-                      <SelectItem value="price">Sort: Price (high to low)</SelectItem>
+                      <SelectItem value="price">
+                        Sort: Price (high to low)
+                      </SelectItem>
                     </SelectContent>
                   </Select>
 
@@ -8583,311 +8594,318 @@ function OrdersWorkspace() {
                 {visibleResources.length > 0 && (
                   <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
                     {visibleResources.map(({ resource, live }) => {
-                  const isUnmapped = Boolean(resource.isUnmapped);
-                  const meta = isUnmapped
-                    ? { label: "Unmapped bookings", icon: AlertTriangle }
-                    : RESOURCE_TYPE_META[resource.type] ||
-                      RESOURCE_TYPE_META.other;
-                  const Icon = meta.icon;
-                  const isVacated = live.key === "vacated";
-                  const isInUse =
-                    live.key === "reserved" || live.key === "partial";
-                  const hasVacateTime =
-                    isVacated || live.detail?.startsWith("Vacates ");
-                  const vacateTimeLabel =
-                    live.key === "vacated" ? "Vacated at" : "Vacates at";
-                  const vacateTime = live.detail?.replace(/^Vacates?\s+/, "");
-                  const todayCount = Number(resource.bookingsToday || 0);
-                  const resourceAmenities = Array.isArray(resource.amenities)
-                    ? resource.amenities.filter(
-                        (amenity) =>
-                          typeof amenity === "string" && amenity.trim(),
+                      const isUnmapped = Boolean(resource.isUnmapped);
+                      const meta = isUnmapped
+                        ? { label: "Unmapped bookings", icon: AlertTriangle }
+                        : RESOURCE_TYPE_META[resource.type] ||
+                          RESOURCE_TYPE_META.other;
+                      const Icon = meta.icon;
+                      const isVacated = live.key === "vacated";
+                      const isInUse =
+                        live.key === "reserved" || live.key === "partial";
+                      const hasVacateTime =
+                        isVacated || live.detail?.startsWith("Vacates ");
+                      const vacateTimeLabel =
+                        live.key === "vacated" ? "Vacated at" : "Vacates at";
+                      const vacateTime = live.detail?.replace(
+                        /^Vacates?\s+/,
+                        "",
+                      );
+                      const todayCount = Number(resource.bookingsToday || 0);
+                      const resourceAmenities = Array.isArray(
+                        resource.amenities,
                       )
-                    : typeof resource.amenities === "string" &&
-                        resource.amenities.trim()
-                      ? [resource.amenities.trim()]
-                      : [];
+                        ? resource.amenities.filter(
+                            (amenity) =>
+                              typeof amenity === "string" && amenity.trim(),
+                          )
+                        : typeof resource.amenities === "string" &&
+                            resource.amenities.trim()
+                          ? [resource.amenities.trim()]
+                          : [];
 
-                  const isSelected =
-                    resourceBookingsOpen &&
-                    selectedResource?.id === resource.id;
+                      const isSelected =
+                        resourceBookingsOpen &&
+                        selectedResource?.id === resource.id;
 
-                  return (
-                    <div
-                      key={resource.id}
-                      className={`group flex min-h-[164px] flex-col overflow-hidden rounded-xl border border-t-2 shadow-[0_2px_8px_rgba(15,23,42,0.07)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                        isUnmapped
-                          ? "border-l-4 border-amber-500 border-t-amber-600 bg-amber-50"
-                          : isVacated
-                          ? "border-l-4 border-orange-500 border-t-orange-600 bg-orange-100"
-                          : isInUse
-                            ? "border-l-4 border-violet-500 border-t-violet-600 bg-violet-50"
-                            : "border-t-[#c7e9e7] bg-white"
-                      } ${
-                        isSelected
-                          ? "border-slate-900 ring-2 ring-slate-900/10"
-                          : isUnmapped
-                            ? "hover:border-amber-600"
-                            : isVacated
-                            ? "hover:border-orange-600"
-                            : isInUse
-                              ? "hover:border-violet-600"
-                              : "border-[#dce7f8] hover:border-[#c8d8ef] hover:border-t-[#c7e9e7]"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => openResourceBookings(resource)}
-                        aria-expanded={isSelected}
-                        className="flex flex-1 flex-col px-3 pt-2 text-left"
-                      >
+                      return (
                         <div
-                          className={`-mx-3 -mt-2 flex items-center gap-2 border-b px-3 py-2 ${
+                          key={resource.id}
+                          className={`group flex min-h-[164px] flex-col overflow-hidden rounded-xl border border-t-2 shadow-[0_2px_8px_rgba(15,23,42,0.07)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                             isUnmapped
-                              ? "border-amber-200 bg-amber-100"
+                              ? "border-l-4 border-amber-500 border-t-amber-600 bg-amber-50"
                               : isVacated
-                              ? "border-orange-200 bg-orange-200"
-                              : isInUse
-                                ? "border-violet-200 bg-violet-100"
-                                : "border-slate-100 bg-slate-50/70"
+                                ? "border-l-4 border-orange-500 border-t-orange-600 bg-orange-100"
+                                : isInUse
+                                  ? "border-l-4 border-violet-500 border-t-violet-600 bg-violet-50"
+                                  : "border-t-[#c7e9e7] bg-white"
+                          } ${
+                            isSelected
+                              ? "border-slate-900 ring-2 ring-slate-900/10"
+                              : isUnmapped
+                                ? "hover:border-amber-600"
+                                : isVacated
+                                  ? "hover:border-orange-600"
+                                  : isInUse
+                                    ? "hover:border-violet-600"
+                                    : "border-[#dce7f8] hover:border-[#c8d8ef] hover:border-t-[#c7e9e7]"
                           }`}
                         >
-                          <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                              isUnmapped
-                                ? "bg-amber-600 text-white"
-                                : isVacated
-                                ? "bg-orange-600 text-white"
-                                : isInUse
-                                  ? "bg-violet-600 text-white"
-                                  : resource.isActive === false
-                                    ? "bg-slate-100 text-slate-400"
-                                    : "bg-slate-900 text-white"
-                            }`}
+                          <button
+                            type="button"
+                            onClick={() => openResourceBookings(resource)}
+                            aria-expanded={isSelected}
+                            className="flex flex-1 flex-col px-3 pt-2 text-left"
                           >
-                            <Icon className="h-4 w-4" />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span
-                                className={`truncate text-[13px] font-semibold ${
-                                  isUnmapped
-                                    ? "text-amber-950"
-                                    : isVacated
-                                    ? "text-orange-950"
+                            <div
+                              className={`-mx-3 -mt-2 flex items-center gap-2 border-b px-3 py-2 ${
+                                isUnmapped
+                                  ? "border-amber-200 bg-amber-100"
+                                  : isVacated
+                                    ? "border-orange-200 bg-orange-200"
                                     : isInUse
-                                      ? "text-violet-950"
-                                      : "text-slate-950"
+                                      ? "border-violet-200 bg-violet-100"
+                                      : "border-slate-100 bg-slate-50/70"
+                              }`}
+                            >
+                              <div
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                  isUnmapped
+                                    ? "bg-amber-600 text-white"
+                                    : isVacated
+                                      ? "bg-orange-600 text-white"
+                                      : isInUse
+                                        ? "bg-violet-600 text-white"
+                                        : resource.isActive === false
+                                          ? "bg-slate-100 text-slate-400"
+                                          : "bg-slate-900 text-white"
                                 }`}
                               >
-                                {resource.name}
+                                <Icon className="h-4 w-4" />
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <span
+                                    className={`truncate text-[13px] font-semibold ${
+                                      isUnmapped
+                                        ? "text-amber-950"
+                                        : isVacated
+                                          ? "text-orange-950"
+                                          : isInUse
+                                            ? "text-violet-950"
+                                            : "text-slate-950"
+                                    }`}
+                                  >
+                                    {resource.name}
+                                  </span>
+
+                                  {resource.isActive === false && (
+                                    <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                                      Inactive
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-slate-500">
+                                  <span className="truncate">
+                                    {meta.label}
+                                    {resource.zone ? ` · ${resource.zone}` : ""}
+                                    {Number(resource.capacity) > 0
+                                      ? ` · ${resource.capacity} seat${
+                                          Number(resource.capacity) === 1
+                                            ? ""
+                                            : "s"
+                                        }`
+                                      : ""}
+                                    {Number(resource.stockQty) > 1
+                                      ? ` · ${resource.stockQty} units`
+                                      : ""}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  isUnmapped
+                                    ? "bg-amber-200 text-amber-900"
+                                    : isVacated
+                                      ? "bg-orange-200 text-orange-900"
+                                      : isInUse
+                                        ? "bg-violet-200 text-violet-900"
+                                        : "bg-white text-slate-700"
+                                }`}
+                                title={`${todayCount} booking${
+                                  todayCount === 1 ? "" : "s"
+                                } today`}
+                              >
+                                <CalendarDays className="h-3 w-3" />
+                                {todayCount}
                               </span>
 
-                              {resource.isActive === false && (
-                                <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-                                  Inactive
+                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+                            </div>
+
+                            {resourceAmenities.length > 0 && (
+                              <div className="mt-1.5 flex min-w-0 items-center gap-1 overflow-hidden">
+                                {resourceAmenities
+                                  .slice(0, 2)
+                                  .map((amenity) => (
+                                    <span
+                                      key={amenity}
+                                      className="max-w-[42%] truncate rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-700"
+                                    >
+                                      {amenity}
+                                    </span>
+                                  ))}
+                                {resourceAmenities.length > 2 && (
+                                  <span className="shrink-0 text-[9px] font-medium text-slate-500">
+                                    +{resourceAmenities.length - 2}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="mt-1.5 flex min-w-0 items-center gap-2 border-b border-[#e6eefb] pb-1.5">
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  isUnmapped
+                                    ? "border-amber-300 bg-amber-100 text-amber-900"
+                                    : isVacated
+                                      ? "border-orange-300 bg-orange-100 text-orange-900"
+                                      : live.badge
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                    isUnmapped
+                                      ? "bg-amber-500"
+                                      : isVacated
+                                        ? "bg-orange-500"
+                                        : live.dot
+                                  }`}
+                                />
+                                {live.label}
+                              </span>
+
+                              {live.detail &&
+                                (hasVacateTime ? (
+                                  <span
+                                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-white shadow-sm ${
+                                      isUnmapped
+                                        ? "bg-amber-100 text-amber-900"
+                                        : isVacated
+                                          ? "border-orange-300 bg-orange-600"
+                                          : "border-violet-300 bg-violet-600"
+                                    }`}
+                                  >
+                                    <Clock className="h-3.5 w-3.5" />
+                                    <span className="text-[9px] font-bold uppercase tracking-wide">
+                                      {vacateTimeLabel}
+                                    </span>
+                                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+                                      {vacateTime}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="truncate text-[10px] font-medium text-slate-500">
+                                    {live.detail}
+                                  </span>
+                                ))}
+                              {live.upcoming && (
+                                <span className="truncate text-[10px] font-medium text-slate-500">
+                                  {live.upcoming}
                                 </span>
                               )}
                             </div>
 
-                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-slate-500">
-                              <span className="truncate">
-                                {meta.label}
-                                {resource.zone ? ` · ${resource.zone}` : ""}
-                                {Number(resource.capacity) > 0
-                                  ? ` · ${resource.capacity} seat${
-                                      Number(resource.capacity) === 1
-                                        ? ""
-                                        : "s"
-                                    }`
-                                  : ""}
-                                {Number(resource.stockQty) > 1
-                                  ? ` · ${resource.stockQty} units`
-                                  : ""}
-                              </span>
+                            <div className="mt-1.5 flex min-h-5 items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-baseline gap-1">
+                                {Number(resource.price || 0) > 0 ? (
+                                  <>
+                                    <span className="text-sm font-bold text-slate-950">
+                                      ₹
+                                      {Number(resource.price).toLocaleString(
+                                        "en-IN",
+                                      )}
+                                    </span>
+                                    <span className="text-[10px] text-slate-500">
+                                      / night
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="text-xs font-semibold text-slate-500">
+                                    No rate set
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
 
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              isUnmapped
-                                ? "bg-amber-200 text-amber-900"
-                                : isVacated
-                                  ? "bg-orange-200 text-orange-900"
-                                  : isInUse
-                                    ? "bg-violet-200 text-violet-900"
-                                    : "bg-white text-slate-700"
-                            }`}
-                            title={`${todayCount} booking${
-                              todayCount === 1 ? "" : "s"
-                            } today`}
-                          >
-                            <CalendarDays className="h-3 w-3" />
-                            {todayCount}
-                          </span>
-
-                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
-                        </div>
-
-                        {resourceAmenities.length > 0 && (
-                          <div className="mt-1.5 flex min-w-0 items-center gap-1 overflow-hidden">
-                            {resourceAmenities.slice(0, 2).map((amenity) => (
+                            <div className="mb-2 mt-1 flex flex-wrap items-center gap-1">
                               <span
-                                key={amenity}
-                                className="max-w-[42%] truncate rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-700"
-                              >
-                                {amenity}
-                              </span>
-                            ))}
-                            {resourceAmenities.length > 2 && (
-                              <span className="shrink-0 text-[9px] font-medium text-slate-500">
-                                +{resourceAmenities.length - 2}
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="mt-1.5 flex min-w-0 items-center gap-2 border-b border-[#e6eefb] pb-1.5">
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                              isUnmapped
-                                ? "border-amber-300 bg-amber-100 text-amber-900"
-                                : isVacated
-                                ? "border-orange-300 bg-orange-100 text-orange-900"
-                                : live.badge
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                isUnmapped
-                                  ? "bg-amber-500"
-                                  : isVacated
-                                    ? "bg-orange-500"
-                                    : live.dot
-                              }`}
-                            />
-                            {live.label}
-                          </span>
-
-                          {live.detail && (
-                            hasVacateTime ? (
-                              <span
-                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-white shadow-sm ${
+                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                   isUnmapped
-                                    ? "bg-amber-100 text-amber-900"
+                                    ? "border-amber-200 bg-amber-50/70"
                                     : isVacated
-                                    ? "border-orange-300 bg-orange-600"
-                                    : "border-violet-300 bg-violet-600"
+                                      ? "bg-orange-100 text-orange-900"
+                                      : isInUse
+                                        ? "bg-violet-100 text-violet-900"
+                                        : "bg-slate-100 text-slate-700"
                                 }`}
                               >
-                                <Clock className="h-3.5 w-3.5" />
-                                <span className="text-[9px] font-bold uppercase tracking-wide">
-                                  {vacateTimeLabel}
-                                </span>
-                                <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
-                                  {vacateTime}
-                                </span>
+                                {resource.bookingsTotal || 0} booking
+                                {Number(resource.bookingsTotal) === 1
+                                  ? ""
+                                  : "s"}
                               </span>
-                            ) : (
-                              <span className="truncate text-[10px] font-medium text-slate-500">
-                                {live.detail}
-                              </span>
-                            )
-                          )}
-                          {live.upcoming && (
-                            <span className="truncate text-[10px] font-medium text-slate-500">
-                              {live.upcoming}
-                            </span>
-                          )}
-                        </div>
+                            </div>
+                          </button>
 
-                        <div className="mt-1.5 flex min-h-5 items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-baseline gap-1">
-                            {Number(resource.price || 0) > 0 ? (
-                              <>
-                                <span className="text-sm font-bold text-slate-950">
-                                  ₹
-                                  {Number(resource.price).toLocaleString(
-                                    "en-IN",
-                                  )}
-                                </span>
-                                <span className="text-[10px] text-slate-500">
-                                  / night
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-xs font-semibold text-slate-500">
-                                No rate set
-                              </span>
-                            )}
-                          </div>
-
-                        </div>
-
-                        <div className="mb-2 mt-1 flex flex-wrap items-center gap-1">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              isUnmapped
-                                ? "border-amber-200 bg-amber-50/70"
-                                : isVacated
-                                ? "bg-orange-100 text-orange-900"
+                          <div
+                            className={`flex items-center gap-2 border-t px-3 py-1.5 ${
+                              isVacated
+                                ? "border-orange-200 bg-orange-50"
                                 : isInUse
-                                  ? "bg-violet-100 text-violet-900"
-                                  : "bg-slate-100 text-slate-700"
+                                  ? "border-violet-200 bg-violet-50/70"
+                                  : "border-[#e6eefb]"
                             }`}
                           >
-                            {resource.bookingsTotal || 0} booking
-                            {Number(resource.bookingsTotal) === 1 ? "" : "s"}
-                          </span>
+                            {canCreateResourceBookings && !isUnmapped ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={resource.isActive === false}
+                                onClick={() =>
+                                  openCreateBookingForResource(resource)
+                                }
+                                className="h-7 flex-1 rounded-full border-0 bg-[#f8e9e6] px-2 text-[10px] font-semibold text-[#b93824] shadow-none hover:bg-[#f4ddd9] hover:text-[#a32e1d]"
+                              >
+                                <Plus className="mr-1 h-3 w-3" />
+                                New booking
+                              </Button>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">
+                                View bookings
+                              </span>
+                            )}
+
+                            {canEditResources && !isUnmapped && (
+                              <Link
+                                href={`/business/resources?edit=${encodeURIComponent(
+                                  resource.id,
+                                )}`}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
+                              >
+                                <Pencil className="h-3 w-3 text-slate-900" />
+                                Edit
+                              </Link>
+                            )}
+                          </div>
                         </div>
-                      </button>
-
-                      <div
-                        className={`flex items-center gap-2 border-t px-3 py-1.5 ${
-                          isVacated
-                            ? "border-orange-200 bg-orange-50"
-                            : isInUse
-                              ? "border-violet-200 bg-violet-50/70"
-                              : "border-[#e6eefb]"
-                        }`}
-                      >
-                        {canCreateResourceBookings && !isUnmapped ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={resource.isActive === false}
-                            onClick={() =>
-                              openCreateBookingForResource(resource)
-                            }
-                            className="h-7 flex-1 rounded-full border-0 bg-[#f8e9e6] px-2 text-[10px] font-semibold text-[#b93824] shadow-none hover:bg-[#f4ddd9] hover:text-[#a32e1d]"
-                          >
-                            <Plus className="mr-1 h-3 w-3" />
-                            New booking
-                          </Button>
-                        ) : (
-                          <span className="text-[10px] text-slate-400">
-                            View bookings
-                          </span>
-                        )}
-
-                        {canEditResources && !isUnmapped && (
-                          <Link
-                            href={`/business/resources?edit=${encodeURIComponent(
-                              resource.id,
-                            )}`}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
-                          >
-                            <Pencil className="h-3 w-3 text-slate-900" />
-                            Edit
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-                  );
-                  })}
-                </div>
-              )}
+                      );
+                    })}
+                  </div>
+                )}
               </>
             );
           })()}
@@ -9426,11 +9444,7 @@ function OrdersWorkspace() {
                 return false;
               }
 
-              if (
-                resourceToMs !== null &&
-                startMs &&
-                startMs >= resourceToMs
-              ) {
+              if (resourceToMs !== null && startMs && startMs >= resourceToMs) {
                 return false;
               }
 
@@ -9518,15 +9532,13 @@ function OrdersWorkspace() {
             );
 
             const resourceActiveStage = resourceStageFilter
-              ? bookingStages.find(
-                  (stage) => stage.key === resourceStageFilter,
-                )
+              ? bookingStages.find((stage) => stage.key === resourceStageFilter)
               : null;
             const resourceHasActiveFilters =
               Boolean(
                 resourceSearch.trim() ||
-                  resourceDateRange?.from ||
-                  resourceDateRange?.to,
+                resourceDateRange?.from ||
+                resourceDateRange?.to,
               ) ||
               resourcePay !== "all" ||
               Boolean(resourceStageFilter);
@@ -9647,20 +9659,20 @@ function OrdersWorkspace() {
                       </span>
 
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                          <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                            {selectedResource?.name || "Resource"}
-                          </h2>
+                        <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                          {selectedResource?.name || "Resource"}
+                        </h2>
 
-                          {live && (
+                        {live && (
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${live.badge}`}
+                          >
                             <span
-                              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${live.badge}`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${live.dot}`}
-                              />
-                              {live.label}
-                            </span>
-                          )}
+                              className={`h-1.5 w-1.5 rounded-full ${live.dot}`}
+                            />
+                            {live.label}
+                          </span>
+                        )}
 
                         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px] font-medium text-slate-600 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                           <span className="capitalize">{meta.label}</span>
@@ -9856,8 +9868,7 @@ function OrdersWorkspace() {
                             )
                             .map((stage, index) => {
                               const theme =
-                                STAGE_THEMES[stage.key] ||
-                                DEFAULT_STAGE_THEME;
+                                STAGE_THEMES[stage.key] || DEFAULT_STAGE_THEME;
                               const isActive =
                                 resourceStageFilter === stage.key;
                               const count = stageCountsLocal[stage.key] || 0;
@@ -10143,450 +10154,454 @@ function OrdersWorkspace() {
                       ) : (
                         <>
                           <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                          <div className="flex flex-col justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
-                                Current Stage:
-                              </span>
-                              <span className="text-xs font-semibold px-2 py-0.5 rounded">
-                                <span
-                                  className={`px-2 py-0.5 rounded border ${
-                                    (
-                                      STAGE_THEMES[
-                                        resourceActiveStage?.key
-                                      ] || DEFAULT_STAGE_THEME
-                                    ).badgeActive
-                                  }`}
-                                >
-                                  {resourceActiveStage
-                                    ? `${resourceActiveStage.label} (${
-                                        stageCountsLocal[
-                                          resourceActiveStage.key
-                                        ] || 0
-                                      })`
-                                    : `All stages (${stageFiltered.length})`}
+                            <div className="flex flex-col justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
+                                  Current Stage:
                                 </span>
-                              </span>
-                              <span className="text-[11px] text-slate-400 truncate">
-                                Bookings for{" "}
-                                {selectedResource?.name || "Resource"}
-                              </span>
+                                <span className="text-xs font-semibold px-2 py-0.5 rounded">
+                                  <span
+                                    className={`px-2 py-0.5 rounded border ${
+                                      (
+                                        STAGE_THEMES[
+                                          resourceActiveStage?.key
+                                        ] || DEFAULT_STAGE_THEME
+                                      ).badgeActive
+                                    }`}
+                                  >
+                                    {resourceActiveStage
+                                      ? `${resourceActiveStage.label} (${
+                                          stageCountsLocal[
+                                            resourceActiveStage.key
+                                          ] || 0
+                                        })`
+                                      : `All stages (${stageFiltered.length})`}
+                                  </span>
+                                </span>
+                                <span className="text-[11px] text-slate-400 truncate">
+                                  Bookings for{" "}
+                                  {selectedResource?.name || "Resource"}
+                                </span>
+                              </div>
+                              <div className="text-xs text-slate-500 shrink-0 flex items-center gap-1">
+                                <Briefcase className="h-3.5 w-3.5" />
+                                Showing{" "}
+                                <span className="font-semibold text-slate-700">
+                                  {visible.length}
+                                </span>{" "}
+                                of{" "}
+                                <span className="font-semibold text-slate-700">
+                                  {stageFiltered.length}
+                                </span>{" "}
+                                matching items
+                              </div>
                             </div>
-                            <div className="text-xs text-slate-500 shrink-0 flex items-center gap-1">
-                              <Briefcase className="h-3.5 w-3.5" />
-                              Showing{" "}
-                              <span className="font-semibold text-slate-700">
-                                {visible.length}
-                              </span>{" "}
-                              of{" "}
-                              <span className="font-semibold text-slate-700">
-                                {stageFiltered.length}
-                              </span>{" "}
-                              matching items
-                            </div>
-                          </div>
-                          <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-slate-200">
-                              <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                                <tr>
-                                  <th
-                                    className="py-3 px-5 text-left w-72"
-                                    scope="col"
-                                  >
-                                    Order / Customer Details
-                                  </th>
-                                  <th
-                                    className="py-3 px-4 text-left w-56"
-                                    scope="col"
-                                  >
-                                    Lifecycle Progression
-                                  </th>
-                                  <th
-                                    className="py-3 px-4 text-left"
-                                    scope="col"
-                                  >
-                                    Schedule &amp; Duration
-                                  </th>
-                                  <th
-                                    className="py-3 px-3 text-center"
-                                    scope="col"
-                                  >
-                                    Items
-                                  </th>
-                                  <th
-                                    className="py-3 px-3 text-center"
-                                    scope="col"
-                                  >
-                                    Payment
-                                  </th>
-                                  <th
-                                    className="py-3 px-4 text-left"
-                                    scope="col"
-                                  >
-                                    Status Badge
-                                  </th>
-                                  <th
-                                    className="py-3 px-5 text-right"
-                                    scope="col"
-                                  >
-                                    Total Amount
-                                  </th>
-                                  <th
-                                    className="py-3 px-3 text-right"
-                                    scope="col"
-                                  >
-                                    Actions
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 text-sm">
-                                {paged.map(
-                                  ({ booking, start, end }, index) => {
-                                    const o = booking;
-                                    const customer = o.customer || {};
+                            <div className="overflow-x-auto">
+                              <table className="min-w-full divide-y divide-slate-200">
+                                <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                  <tr>
+                                    <th
+                                      className="py-3 px-5 text-left w-72"
+                                      scope="col"
+                                    >
+                                      Order / Customer Details
+                                    </th>
+                                    <th
+                                      className="py-3 px-4 text-left w-56"
+                                      scope="col"
+                                    >
+                                      Lifecycle Progression
+                                    </th>
+                                    <th
+                                      className="py-3 px-4 text-left"
+                                      scope="col"
+                                    >
+                                      Schedule &amp; Duration
+                                    </th>
+                                    <th
+                                      className="py-3 px-3 text-center"
+                                      scope="col"
+                                    >
+                                      Items
+                                    </th>
+                                    <th
+                                      className="py-3 px-3 text-center"
+                                      scope="col"
+                                    >
+                                      Payment
+                                    </th>
+                                    <th
+                                      className="py-3 px-4 text-left"
+                                      scope="col"
+                                    >
+                                      Status Badge
+                                    </th>
+                                    <th
+                                      className="py-3 px-5 text-right"
+                                      scope="col"
+                                    >
+                                      Total Amount
+                                    </th>
+                                    <th
+                                      className="py-3 px-3 text-right"
+                                      scope="col"
+                                    >
+                                      Actions
+                                    </th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-sm">
+                                  {paged.map(
+                                    ({ booking, start, end }, index) => {
+                                      const o = booking;
+                                      const customer = o.customer || {};
 
-                                    // Same columns/placeholders as the main
-                                    // Orders / Bookings roster, populated from
-                                    // this resource's booking rows.
-                                    const recordId =
-                                      o.bookingId || o.orderId || o.id || "";
-                                    const itemCount = Array.isArray(o.items)
-                                      ? o.items.reduce(
-                                          (sum, item) =>
-                                            sum + Number(item?.qty || 1),
-                                          0,
-                                        )
-                                      : 0;
-                                    const staffName =
-                                      o.assignedStaffId &&
-                                      staffNameById(o.assignedStaffId)
-                                        ? staffNameById(o.assignedStaffId)
-                                        : null;
-                                    const hasOverlap =
-                                      Boolean(o.scheduledAt) &&
-                                      getOverlapCount(
-                                        o,
-                                        resourceBookings.filter((record) =>
-                                          sameDay(
-                                            record.scheduledAt,
-                                            o.scheduledAt,
+                                      // Same columns/placeholders as the main
+                                      // Orders / Bookings roster, populated from
+                                      // this resource's booking rows.
+                                      const recordId =
+                                        o.bookingId || o.orderId || o.id || "";
+                                      const itemCount = Array.isArray(o.items)
+                                        ? o.items.reduce(
+                                            (sum, item) =>
+                                              sum + Number(item?.qty || 1),
+                                            0,
+                                          )
+                                        : 0;
+                                      const staffName =
+                                        o.assignedStaffId &&
+                                        staffNameById(o.assignedStaffId)
+                                          ? staffNameById(o.assignedStaffId)
+                                          : null;
+                                      const hasOverlap =
+                                        Boolean(o.scheduledAt) &&
+                                        getOverlapCount(
+                                          o,
+                                          resourceBookings.filter((record) =>
+                                            sameDay(
+                                              record.scheduledAt,
+                                              o.scheduledAt,
+                                            ),
                                           ),
-                                        ),
-                                      ) > 0;
+                                        ) > 0;
 
-                                    const rowTime =
-                                      o.scheduledAt || o.createdAt;
-                                    const rowStageKey = stageKeyForStatus(
-                                      stages,
-                                      o.bookingStatus ||
-                                        o.orderStatus ||
-                                        o.status,
-                                    );
-                                    const rowTheme =
-                                      STAGE_THEMES[rowStageKey] ||
-                                      DEFAULT_STAGE_THEME;
-                                    const rowStageIndex =
-                                      bookingSteps.findIndex(
-                                        (step) => step.key === rowStageKey,
+                                      const rowTime =
+                                        o.scheduledAt || o.createdAt;
+                                      const rowStageKey = stageKeyForStatus(
+                                        stages,
+                                        o.bookingStatus ||
+                                          o.orderStatus ||
+                                          o.status,
                                       );
-                                    const rowIsCompleted =
-                                      rowStageKey === "completed";
-                                    const rowIsCancelled =
-                                      rowStageKey === "cancelled";
-                                    const rowIsOrphan =
-                                      rowStageKey === "orphan";
-                                    const actionHint = getStageActionHint(
-                                      o.bookingStatus ||
+                                      const rowTheme =
+                                        STAGE_THEMES[rowStageKey] ||
+                                        DEFAULT_STAGE_THEME;
+                                      const rowStageIndex =
+                                        bookingSteps.findIndex(
+                                          (step) => step.key === rowStageKey,
+                                        );
+                                      const rowIsCompleted =
+                                        rowStageKey === "completed";
+                                      const rowIsCancelled =
+                                        rowStageKey === "cancelled";
+                                      const rowIsOrphan =
+                                        rowStageKey === "orphan";
+                                      const actionHint = getStageActionHint(
+                                        o.bookingStatus ||
+                                          o.orderStatus ||
+                                          o.status,
+                                      );
+                                      const statusValue =
+                                        o.bookingStatus ||
                                         o.orderStatus ||
-                                        o.status,
-                                    );
-                                    const statusValue =
-                                      o.bookingStatus ||
-                                      o.orderStatus ||
-                                      o.status ||
-                                      "";
-                                    const statusLabel =
-                                      getStatusLabel(
-                                        resolvedStatusConfig,
-                                        "bookings",
-                                        statusValue,
-                                      ) || getOrderStatusLabel(statusValue);
-                                    const rowTotal = Number(
-                                      o.total ||
-                                        o.orderTotal ||
-                                        o.bookingPrice ||
-                                        0,
-                                    );
+                                        o.status ||
+                                        "";
+                                      const statusLabel =
+                                        getStatusLabel(
+                                          resolvedStatusConfig,
+                                          "bookings",
+                                          statusValue,
+                                        ) || getOrderStatusLabel(statusValue);
+                                      const rowTotal = Number(
+                                        o.total ||
+                                          o.orderTotal ||
+                                          o.bookingPrice ||
+                                          0,
+                                      );
 
-                                    return (
-                                      <tr
-                                        key={recordId || index}
-                                        onClick={() =>
-                                          o.orderId || o.id
-                                            ? openResourceBookingOrder({
-                                                orderId: o.orderId || o.id,
-                                              })
-                                            : undefined
-                                        }
-                                        className="group cursor-pointer transition-colors even:bg-slate-50/40 hover:bg-orange-50/40"
-                                      >
-                                        <td className="py-4 px-5">
-                                          <div className="flex items-center space-x-3">
-                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-sm">
-                                              <CalendarDays className="w-5 h-5" />
+                                      return (
+                                        <tr
+                                          key={recordId || index}
+                                          onClick={() =>
+                                            o.orderId || o.id
+                                              ? openResourceBookingOrder({
+                                                  orderId: o.orderId || o.id,
+                                                })
+                                              : undefined
+                                          }
+                                          className="group cursor-pointer transition-colors even:bg-slate-50/40 hover:bg-orange-50/40"
+                                        >
+                                          <td className="py-4 px-5">
+                                            <div className="flex items-center space-x-3">
+                                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-sm">
+                                                <CalendarDays className="w-5 h-5" />
+                                              </div>
+                                              <div>
+                                                <div className="flex items-center gap-1.5">
+                                                  <span className="font-bold text-slate-900">
+                                                    {customer.name ||
+                                                      "Unknown customer"}
+                                                  </span>
+                                                  <span
+                                                    className={`px-1.5 py-0.2 rounded text-[10px] font-medium border bg-purple-50 text-purple-700 border-purple-200`}
+                                                  >
+                                                    {isSalon
+                                                      ? "Appointment"
+                                                      : "Booking"}
+                                                  </span>
+                                                </div>
+                                                <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                                                  <span className="font-mono text-slate-600 font-semibold">
+                                                    #
+                                                    {String(recordId)
+                                                      .slice(0, 8)
+                                                      .toUpperCase()}
+                                                  </span>
+                                                  <span>•</span>
+                                                  <span>
+                                                    {customer.phone ||
+                                                      "No phone"}
+                                                  </span>
+                                                </div>
+                                              </div>
                                             </div>
-                                            <div>
-                                              <div className="flex items-center gap-1.5">
-                                                <span className="font-bold text-slate-900">
-                                                  {customer.name ||
-                                                    "Unknown customer"}
-                                                </span>
-                                                <span
-                                                  className={`px-1.5 py-0.2 rounded text-[10px] font-medium border bg-purple-50 text-purple-700 border-purple-200`}
+                                          </td>
+
+                                          <td className="py-4 px-4">
+                                            <div className="w-48">
+                                              {bookingSteps.length > 0 ? (
+                                                <div
+                                                  className="grid gap-1 mb-1"
+                                                  style={{
+                                                    gridTemplateColumns: `repeat(${bookingSteps.length}, minmax(0, 1fr))`,
+                                                  }}
                                                 >
-                                                  {isSalon
-                                                    ? "Appointment"
-                                                    : "Booking"}
-                                                </span>
-                                              </div>
-                                              <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                                                <span className="font-mono text-slate-600 font-semibold">
-                                                  #
-                                                  {String(recordId)
-                                                    .slice(0, 8)
-                                                    .toUpperCase()}
-                                                </span>
-                                                <span>•</span>
-                                                <span>
-                                                  {customer.phone || "No phone"}
-                                                </span>
-                                              </div>
-                                            </div>
-                                          </div>
-                                        </td>
+                                                  {bookingSteps.map(
+                                                    (step, stepIndex) => {
+                                                      const stepTheme =
+                                                        STAGE_THEMES[
+                                                          step.key
+                                                        ] ||
+                                                        DEFAULT_STAGE_THEME;
+                                                      const filled =
+                                                        rowIsCompleted ||
+                                                        (!rowIsCancelled &&
+                                                          !rowIsOrphan &&
+                                                          rowStageIndex >= 0 &&
+                                                          stepIndex <=
+                                                            rowStageIndex);
 
-                                        <td className="py-4 px-4">
-                                          <div className="w-48">
-                                            {bookingSteps.length > 0 ? (
-                                              <div
-                                                className="grid gap-1 mb-1"
-                                                style={{
-                                                  gridTemplateColumns: `repeat(${bookingSteps.length}, minmax(0, 1fr))`,
-                                                }}
-                                              >
-                                                {bookingSteps.map(
-                                                  (step, stepIndex) => {
-                                                    const stepTheme =
-                                                      STAGE_THEMES[step.key] ||
-                                                      DEFAULT_STAGE_THEME;
-                                                    const filled =
-                                                      rowIsCompleted ||
-                                                      (!rowIsCancelled &&
-                                                        !rowIsOrphan &&
-                                                        rowStageIndex >= 0 &&
-                                                        stepIndex <=
-                                                          rowStageIndex);
-
-                                                    return (
-                                                      <div
-                                                        key={step.key}
-                                                        className={`h-1.5 rounded-full ${
-                                                          filled
-                                                            ? stepTheme.dot
-                                                            : rowIsCancelled
-                                                              ? "bg-rose-100"
-                                                              : "bg-slate-200"
-                                                        }`}
-                                                        title={step.label}
-                                                      />
-                                                    );
-                                                  },
-                                                )}
-                                              </div>
-                                            ) : (
-                                              <div
-                                                className={`h-1.5 rounded-full mb-1 ${
-                                                  rowIsCompleted
-                                                    ? "bg-emerald-500"
-                                                    : rowIsCancelled
-                                                      ? "bg-rose-200"
-                                                      : "bg-slate-300"
-                                                }`}
-                                              />
-                                            )}
-                                            <span
-                                              className={`text-[11px] font-medium flex items-center gap-1 ${rowTheme.text}`}
-                                            >
+                                                      return (
+                                                        <div
+                                                          key={step.key}
+                                                          className={`h-1.5 rounded-full ${
+                                                            filled
+                                                              ? stepTheme.dot
+                                                              : rowIsCancelled
+                                                                ? "bg-rose-100"
+                                                                : "bg-slate-200"
+                                                          }`}
+                                                          title={step.label}
+                                                        />
+                                                      );
+                                                    },
+                                                  )}
+                                                </div>
+                                              ) : (
+                                                <div
+                                                  className={`h-1.5 rounded-full mb-1 ${
+                                                    rowIsCompleted
+                                                      ? "bg-emerald-500"
+                                                      : rowIsCancelled
+                                                        ? "bg-rose-200"
+                                                        : "bg-slate-300"
+                                                  }`}
+                                                />
+                                              )}
                                               <span
-                                                className={`w-1.5 h-1.5 rounded-full ${rowTheme.dot}`}
-                                              ></span>
-                                              {actionHint}
-                                            </span>
-                                          </div>
-                                        </td>
-
-                                        <td className="py-4 px-4">
-                                          <div className="text-slate-900 font-semibold text-xs md:text-sm">
-                                            {rowTime
-                                              ? formatRowTime(rowTime)
-                                              : "-"}
-                                          </div>
-                                          <div className="text-xs text-slate-500">
-                                            {rowTime
-                                              ? formatRowDate(rowTime)
-                                              : "No date"}
-                                            {o.scheduledAt
-                                              ? ` · ${getDurationMinutes(o)}m`
-                                              : ""}
-                                            {o.checkOut
-                                              ? ` → ${formatCalendarDate(o.checkOut)}`
-                                              : ""}
-                                            {Number(o.nights) > 0
-                                              ? ` · ${o.nights} night${
-                                                  Number(o.nights) === 1
-                                                    ? ""
-                                                    : "s"
-                                                }`
-                                              : ""}
-                                          </div>
-                                        </td>
-                                        <td className="py-4 px-3 text-center">
-                                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">
-                                            {itemCount > 0 ? itemCount : 0}
-                                          </span>
-                                        </td>
-                                        <td className="py-4 px-3 text-center">
-                                          {(() => {
-                                            const ps = getPaymentState(o);
-                                            if (ps.key === "paid")
-                                              return (
-                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                  Paid
-                                                </span>
-                                              );
-                                            if (ps.key === "refunded")
-                                              return (
-                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
-                                                  {ps.label}
-                                                </span>
-                                              );
-                                            if (ps.key === "nothing")
-                                              return (
-                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">
-                                                  Nothing to pay
-                                                </span>
-                                              );
-                                            if (ps.key === "partial")
-                                              return (
-                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                                  Partial
-                                                </span>
-                                              );
-                                            if (ps.key === "cod")
-                                              return (
-                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">
-                                                  COD
-                                                </span>
-                                              );
-                                            if (
-                                              ps.key === "wallet" ||
-                                              ps.key === "membership"
-                                            )
-                                              return (
-                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                                  {ps.label}
-                                                </span>
-                                              );
-                                            return (
-                                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                                Unpaid
+                                                className={`text-[11px] font-medium flex items-center gap-1 ${rowTheme.text}`}
+                                              >
+                                                <span
+                                                  className={`w-1.5 h-1.5 rounded-full ${rowTheme.dot}`}
+                                                ></span>
+                                                {actionHint}
                                               </span>
-                                            );
-                                          })()}
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <div className="inline-flex flex-col items-start">
-                                            <span
-                                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rowTheme.badge}`}
+                                            </div>
+                                          </td>
+
+                                          <td className="py-4 px-4">
+                                            <div className="text-slate-900 font-semibold text-xs md:text-sm">
+                                              {rowTime
+                                                ? formatRowTime(rowTime)
+                                                : "-"}
+                                            </div>
+                                            <div className="text-xs text-slate-500">
+                                              {rowTime
+                                                ? formatRowDate(rowTime)
+                                                : "No date"}
+                                              {o.scheduledAt
+                                                ? ` · ${getDurationMinutes(o)}m`
+                                                : ""}
+                                              {o.checkOut
+                                                ? ` → ${formatCalendarDate(o.checkOut)}`
+                                                : ""}
+                                              {Number(o.nights) > 0
+                                                ? ` · ${o.nights} night${
+                                                    Number(o.nights) === 1
+                                                      ? ""
+                                                      : "s"
+                                                  }`
+                                                : ""}
+                                            </div>
+                                          </td>
+                                          <td className="py-4 px-3 text-center">
+                                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">
+                                              {itemCount > 0 ? itemCount : 0}
+                                            </span>
+                                          </td>
+                                          <td className="py-4 px-3 text-center">
+                                            {(() => {
+                                              const ps = getPaymentState(o);
+                                              if (ps.key === "paid")
+                                                return (
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    Paid
+                                                  </span>
+                                                );
+                                              if (ps.key === "refunded")
+                                                return (
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
+                                                    {ps.label}
+                                                  </span>
+                                                );
+                                              if (ps.key === "nothing")
+                                                return (
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                                                    Nothing to pay
+                                                  </span>
+                                                );
+                                              if (ps.key === "partial")
+                                                return (
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                    Partial
+                                                  </span>
+                                                );
+                                              if (ps.key === "cod")
+                                                return (
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">
+                                                    COD
+                                                  </span>
+                                                );
+                                              if (
+                                                ps.key === "wallet" ||
+                                                ps.key === "membership"
+                                              )
+                                                return (
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                                    {ps.label}
+                                                  </span>
+                                                );
+                                              return (
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                                  Unpaid
+                                                </span>
+                                              );
+                                            })()}
+                                          </td>
+                                          <td className="py-4 px-4">
+                                            <div className="inline-flex flex-col items-start">
+                                              <span
+                                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rowTheme.badge}`}
+                                              >
+                                                {statusLabel}
+                                              </span>
+                                              <span className="text-[11px] text-slate-400 mt-0.5 ml-1">
+                                                {isSalon
+                                                  ? "Appointments"
+                                                  : "Bookings"}
+                                              </span>
+                                            </div>
+                                          </td>
+                                          <td className="py-4 px-5 text-right">
+                                            <span className="text-base font-bold text-slate-900">
+                                              {inr(rowTotal)}
+                                            </span>
+                                          </td>
+                                          <td className="py-4 px-3 text-right">
+                                            <button
+                                              type="button"
+                                              tabIndex={-1}
+                                              className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition"
                                             >
-                                              {statusLabel}
-                                            </span>
-                                            <span className="text-[11px] text-slate-400 mt-0.5 ml-1">
-                                              {isSalon
-                                                ? "Appointments"
-                                                : "Bookings"}
-                                            </span>
-                                          </div>
-                                        </td>
-                                        <td className="py-4 px-5 text-right">
-                                          <span className="text-base font-bold text-slate-900">
-                                            {inr(rowTotal)}
-                                          </span>
-                                        </td>
-                                        <td className="py-4 px-3 text-right">
-                                          <button
-                                            type="button"
-                                            tabIndex={-1}
-                                            className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition"
-                                          >
-                                            <ChevronRight className="w-5 h-5" />
-                                          </button>
-                                        </td>
-                                      </tr>
-                                    );
-                                  },
-                                )}
-                              </tbody>
-                            </table>
-                          </div>
-                          <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-5 py-3.5 text-xs text-slate-500 sm:flex-row">
-                            <div>
-                              Showing{" "}
-                              <span className="font-semibold text-slate-800">
-                                {visible.length > 0
-                                  ? (resourceSafePage - 1) * resourcePageSize +
-                                    1
-                                  : 0}
-                                –
-                                {Math.min(
-                                  resourceSafePage * resourcePageSize,
-                                  visible.length,
-                                )}
-                              </span>{" "}
-                              of{" "}
-                              <span className="font-semibold text-slate-800">
-                                {visible.length}
-                              </span>{" "}
-                              bookings
+                                              <ChevronRight className="w-5 h-5" />
+                                            </button>
+                                          </td>
+                                        </tr>
+                                      );
+                                    },
+                                  )}
+                                </tbody>
+                              </table>
                             </div>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                onClick={() =>
-                                  setResourcePage(resourceSafePage - 1)
-                                }
-                                disabled={resourceSafePage <= 1}
-                                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
-                              >
-                                Previous
-                              </button>
-                              <button className="rounded-md border border-slate-900 bg-slate-900 px-3 py-1.5 font-bold text-white">
-                                {resourceSafePage}
-                              </button>
-                              <button
-                                onClick={() =>
-                                  setResourcePage(resourceSafePage + 1)
-                                }
-                                disabled={
-                                  resourceSafePage >= resourceTotalPages
-                                }
-                                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
-                              >
-                                Next
-                              </button>
-                            </div>
-                          </footer>
+                            <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-5 py-3.5 text-xs text-slate-500 sm:flex-row">
+                              <div>
+                                Showing{" "}
+                                <span className="font-semibold text-slate-800">
+                                  {visible.length > 0
+                                    ? (resourceSafePage - 1) *
+                                        resourcePageSize +
+                                      1
+                                    : 0}
+                                  –
+                                  {Math.min(
+                                    resourceSafePage * resourcePageSize,
+                                    visible.length,
+                                  )}
+                                </span>{" "}
+                                of{" "}
+                                <span className="font-semibold text-slate-800">
+                                  {visible.length}
+                                </span>{" "}
+                                bookings
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() =>
+                                    setResourcePage(resourceSafePage - 1)
+                                  }
+                                  disabled={resourceSafePage <= 1}
+                                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
+                                >
+                                  Previous
+                                </button>
+                                <button className="rounded-md border border-slate-900 bg-slate-900 px-3 py-1.5 font-bold text-white">
+                                  {resourceSafePage}
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    setResourcePage(resourceSafePage + 1)
+                                  }
+                                  disabled={
+                                    resourceSafePage >= resourceTotalPages
+                                  }
+                                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
+                                >
+                                  Next
+                                </button>
+                              </div>
+                            </footer>
                           </main>
-                      </>
+                        </>
                       )}
                     </>
                   ) : (
@@ -11073,15 +11088,14 @@ function OrdersWorkspace() {
                     Phone
                   </div>
 
-                  <Input
+                  <PhoneInput
                     value={createForm.customer.phone}
-                    onChange={(e) =>
+                    onChange={(phone) =>
                       setCreateForm((prev) => ({
                         ...prev,
-                        customer: { ...prev.customer, phone: e.target.value },
+                        customer: { ...prev.customer, phone },
                       }))
                     }
-                    placeholder="Mobile number"
                   />
                 </div>
               </div>

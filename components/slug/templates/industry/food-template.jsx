@@ -31,6 +31,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
+import { normalizePhone } from "@/lib/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import {
@@ -132,7 +133,7 @@ export function FoodTemplate({
             {
               icon: Phone,
               label: "Call",
-              href: t.phone ? `tel:+91${t.phone}` : "#contact",
+              href: t.phone ? `tel:${normalizePhone(t.phone)}` : "#contact",
             },
           ]}
         />

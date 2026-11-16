@@ -8,6 +8,8 @@ import { Loader2 } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
 import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { normalizePhone } from "@/lib/phone";
 
 /**
  * Partner portal login. Phone-OTP only, matching the merchant dashboard.
@@ -46,13 +48,13 @@ export default function PartnerLoginPage() {
     };
   }, []);
 
-  const cleanPhone = phone.replace(/\D/g, "");
+  const cleanPhone = phone;
 
   const sendOtp = async () => {
     setError("");
 
-    if (cleanPhone.length !== 10) {
-      setError("Enter a valid 10-digit phone number.");
+    if (!normalizePhone(cleanPhone)) {
+      setError("Enter a valid phone number.");
       return;
     }
 
@@ -113,16 +115,21 @@ export default function PartnerLoginPage() {
             Indocia <span className="text-emerald-600">Partners</span>
           </h1>
 
-          <p className="mt-1 text-sm text-slate-500">Sign in to your partner dashboard</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Sign in to your partner dashboard
+          </p>
 
           <div className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-left text-xs text-emerald-800 ring-1 ring-emerald-100">
-            <span className="font-bold">{rates.direct}% commission</span> on your direct
-            referrals
+            <span className="font-bold">{rates.direct}% commission</span> on
+            your direct referrals
             {rates.teamOwner + rates.manager > 0 ? (
               <>
                 {" "}
-                and <span className="font-bold">{rates.teamOwner + rates.manager}%</span> when
-                your team refers
+                and{" "}
+                <span className="font-bold">
+                  {rates.teamOwner + rates.manager}%
+                </span>{" "}
+                when your team refers
               </>
             ) : null}
             . Agents earn <span className="font-bold">{rates.agent}%</span>.
@@ -131,23 +138,19 @@ export default function PartnerLoginPage() {
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="text-sm font-medium text-slate-700">Phone number</label>
+            <label className="text-sm font-medium text-slate-700">
+              Phone number
+            </label>
 
-            <input
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              maxLength={10}
-              pattern="[0-9]*"
+            <PhoneInput
               value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+              onChange={(nextPhone) => {
+                setPhone(nextPhone);
                 setOtpSent(false);
                 setOtp("");
               }}
               disabled={otpSent}
-              placeholder="10-digit mobile number"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+              className="mt-1"
             />
           </div>
 
@@ -162,7 +165,9 @@ export default function PartnerLoginPage() {
                 maxLength={6}
                 pattern="[0-9]*"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                onChange={(e) =>
+                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
                 placeholder="6-digit code"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tracking-widest focus:border-emerald-500 focus:outline-none"
               />
@@ -178,7 +183,9 @@ export default function PartnerLoginPage() {
           ) : null}
 
           {error ? (
-            <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+            <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+              {error}
+            </div>
           ) : null}
 
           <button
@@ -193,7 +200,10 @@ export default function PartnerLoginPage() {
 
         <p className="mt-6 text-center text-sm text-slate-500">
           Want to join?{" "}
-          <Link href="/partner/register" className="font-semibold text-emerald-600 hover:underline">
+          <Link
+            href="/partner/register"
+            className="font-semibold text-emerald-600 hover:underline"
+          >
             Become a partner
           </Link>
         </p>

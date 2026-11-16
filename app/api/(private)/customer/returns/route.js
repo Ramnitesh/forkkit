@@ -1,5 +1,5 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { normalizePhone } from "@/lib/phone";
+import { phoneLookupDigits } from "@/lib/phone";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
@@ -41,8 +41,8 @@ async function ownedOrder(db, { id, tenantId, customerId, phone }) {
           "customerId" = $3
           OR (
             "customerId" IS NULL
-            AND $4 <> ''
-            AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = $4
+            AND cardinality($4::text[]) > 0
+            AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = ANY($4::text[])
           )
         )
       LIMIT 1
@@ -64,7 +64,7 @@ export async function GET(request) {
 
     const db = getDb();
 
-    const phone = normalizePhone(customer.phone);
+    const phone = phoneLookupDigits(customer.phone);
 
     const { searchParams } = new URL(request.url);
 
@@ -88,11 +88,11 @@ export async function GET(request) {
             "customerId" = $2
             OR (
               "customerId" IS NULL
-              AND $3 <> ''
-              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = $3
+              AND cardinality($3::text[]) > 0
+              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = ANY($3::text[])
             )
           )
-          ${orderId ? "AND \"orderId\" = $4" : ""}
+          ${orderId ? 'AND "orderId" = $4' : ""}
         ORDER BY "createdAt" DESC
       `,
       orderId
@@ -151,13 +151,17 @@ export async function POST(request) {
       return err("Order not found", 404);
     }
 
-    const reason = String(body.reason || "").trim().slice(0, 240);
+    const reason = String(body.reason || "")
+      .trim()
+      .slice(0, 240);
 
     if (!reason) {
       return err("Please tell us why you want to return this order", 400);
     }
 
-    const note = String(body.note || "").trim().slice(0, 1000);
+    const note = String(body.note || "")
+      .trim()
+      .slice(0, 1000);
 
     const { rows: tenantRows } = await db.query(
       `SELECT slug, "returnSettings" FROM tenants WHERE id = $1 LIMIT 1`,

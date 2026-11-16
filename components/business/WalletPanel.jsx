@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
+import { normalizePhone } from "@/lib/phone";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -100,8 +101,7 @@ export default function WalletPanel({ embedded = false }) {
         <Wallet className="mx-auto h-12 w-12 text-muted-foreground/40" />
         <h2 className="mt-4 text-lg font-bold">Customer Wallet</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Wallet, top-ups and loyalty points are available as an add-on
-          feature.
+          Wallet, top-ups and loyalty points are available as an add-on feature.
         </p>
         <Link href="/business/features">
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
@@ -119,8 +119,9 @@ export default function WalletPanel({ embedded = false }) {
     const q = search.toLowerCase();
 
     return (
-      String(c.name || "").toLowerCase().includes(q) ||
-      String(c.phone || "").includes(q)
+      String(c.name || "")
+        .toLowerCase()
+        .includes(q) || String(c.phone || "").includes(q)
     );
   });
 
@@ -246,8 +247,8 @@ export default function WalletPanel({ embedded = false }) {
         <div>
           {embedded ? (
             <p className="text-[11px] text-muted-foreground sm:text-xs">
-              {data?.customers?.length || 0} customers ·{" "}
-              {inr(totalBalance)} total wallet balance
+              {data?.customers?.length || 0} customers · {inr(totalBalance)}{" "}
+              total wallet balance
             </p>
           ) : (
             <>
@@ -255,8 +256,8 @@ export default function WalletPanel({ embedded = false }) {
                 Customer Wallet &amp; Loyalty
               </h1>
               <p className="text-[11px] text-muted-foreground sm:text-xs">
-                {data?.customers?.length || 0} customers ·{" "}
-                {inr(totalBalance)} total wallet balance
+                {data?.customers?.length || 0} customers · {inr(totalBalance)}{" "}
+                total wallet balance
               </p>
             </>
           )}
@@ -293,7 +294,7 @@ export default function WalletPanel({ embedded = false }) {
                   <div className="text-sm font-bold">
                     {t.customerName || "Customer"}{" "}
                     <span className="font-normal text-muted-foreground">
-                      · +91 {t.customerPhone}
+                      · {normalizePhone(t.customerPhone)}
                     </span>
                   </div>
                   <div className="text-xs text-muted-foreground">
@@ -433,27 +434,31 @@ export default function WalletPanel({ embedded = false }) {
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3.5 first:pt-1 sm:flex sm:flex-wrap sm:justify-between sm:gap-2 sm:py-3"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <ProfileCircle name={c.name} phone={c.phone} className="h-9 w-9 text-xs" />
+                  <ProfileCircle
+                    name={c.name}
+                    phone={c.phone}
+                    className="h-9 w-9 text-xs"
+                  />
                   <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold leading-5">
-                    {c.name || "Unnamed"}{" "}
-                    {c.tierName && (
-                      <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        <Crown className="h-3 w-3" />
-                        {c.tierName}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs leading-5 text-muted-foreground sm:hidden">
-                    +91 {c.phone}
-                  </div>
-                  <div className="text-xs leading-5 text-slate-400 sm:hidden">
-                    {c.points || 0} points · {inr(c.lifetimeSpend)} lifetime
-                  </div>
-                  <div className="hidden text-xs text-muted-foreground sm:block">
-                    +91 {c.phone} · {c.points} points ·{" "}
-                    {inr(c.lifetimeSpend)} lifetime
-                  </div>
+                    <div className="truncate text-sm font-semibold leading-5">
+                      {c.name || "Unnamed"}{" "}
+                      {c.tierName && (
+                        <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          <Crown className="h-3 w-3" />
+                          {c.tierName}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs leading-5 text-muted-foreground sm:hidden">
+                      {normalizePhone(c.phone)}
+                    </div>
+                    <div className="text-xs leading-5 text-slate-400 sm:hidden">
+                      {c.points || 0} points · {inr(c.lifetimeSpend)} lifetime
+                    </div>
+                    <div className="hidden text-xs text-muted-foreground sm:block">
+                      {normalizePhone(c.phone)} · {c.points} points ·{" "}
+                      {inr(c.lifetimeSpend)} lifetime
+                    </div>
                   </div>
                 </div>
 
@@ -493,21 +498,27 @@ export default function WalletPanel({ embedded = false }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2.5">
-              <ProfileCircle name={adjustCustomer.name} phone={adjustCustomer.phone} className="h-9 w-9 text-xs" />
+              <ProfileCircle
+                name={adjustCustomer.name}
+                phone={adjustCustomer.phone}
+                className="h-9 w-9 text-xs"
+              />
               <div>
-            <h3 className="font-bold">
-              Adjust - {adjustCustomer.name || adjustCustomer.phone}
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Current balance {inr(adjustCustomer.walletBalance)} ·{" "}
-              {adjustCustomer.points} points
-            </p>
+                <h3 className="font-bold">
+                  Adjust - {adjustCustomer.name || adjustCustomer.phone}
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Current balance {inr(adjustCustomer.walletBalance)} ·{" "}
+                  {adjustCustomer.points} points
+                </p>
               </div>
             </div>
 
             <div className="mt-4 space-y-3">
               <div className="space-y-2">
-                <Label htmlFor="wallet-delta">Wallet ₹ (+ credit / − debit)</Label>
+                <Label htmlFor="wallet-delta">
+                  Wallet ₹ (+ credit / − debit)
+                </Label>
                 <div className="flex items-center gap-2">
                   <Button
                     size="icon"

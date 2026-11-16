@@ -1,6 +1,6 @@
 import { json, err } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
-import { registerPartner } from "@/lib/partners";
+import { normalizePhone, registerPartner } from "@/lib/partners";
 
 /**
  * POST /api/partner/register - apply to join the partner program.
@@ -20,11 +20,12 @@ export async function POST(request) {
     return err("Invalid request body", 400);
   }
 
-  const { name, phone, email, accessToken, payoutMethod, payoutDetails } = body || {};
+  const { name, phone, email, accessToken, payoutMethod, payoutDetails } =
+    body || {};
 
-  const cleanPhone = String(phone || "").replace(/\D/g, "");
+  const cleanPhone = normalizePhone(phone);
 
-  if (cleanPhone.length !== 10 || !accessToken) {
+  if (!cleanPhone || !accessToken) {
     return err("A verified phone number is required", 400);
   }
 

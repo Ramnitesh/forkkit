@@ -24,7 +24,7 @@ export async function POST(request) {
 
   const cleanPhone = normalizePhone(phone);
 
-  if (cleanPhone.length !== 10 || !accessToken) {
+  if (!cleanPhone || !accessToken) {
     return err("Verified phone number is required", 400);
   }
 

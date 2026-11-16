@@ -17,6 +17,7 @@ import { checkSlug, normalizeSlug, isReservedSlug } from "@/api/_lib/slug";
 import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
 import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
+import { normalizePhone } from "@/lib/phone";
 
 function getDefaultTagline(industry, template, businessName) {
   const name = businessName?.trim() || "Your Business";
@@ -99,16 +100,16 @@ export async function POST(request) {
       return err("WhatsApp number is required", 400);
     }
 
-    const cleanWhatsapp = String(whatsappNumber).replace(/\D/g, "");
+    const cleanWhatsapp = normalizePhone(whatsappNumber);
 
-    if (cleanWhatsapp.length !== 10) {
-      return err("WhatsApp number must be 10 digits", 400);
+    if (!cleanWhatsapp) {
+      return err("Enter a valid WhatsApp number", 400);
     }
 
-    const cleanPhone = String(phone || "").replace(/\D/g, "");
+    const cleanPhone = normalizePhone(phone);
 
-    if (cleanPhone.length !== 10) {
-      return err("Phone number must be 10 digits", 400);
+    if (!cleanPhone) {
+      return err("Enter a valid phone number", 400);
     }
 
     /*
@@ -127,10 +128,7 @@ export async function POST(request) {
     try {
       await verifyPhoneAccessToken(accessToken, cleanPhone);
     } catch (verificationError) {
-      return err(
-        verificationError.message || "Phone verification failed",
-        401,
-      );
+      return err(verificationError.message || "Phone verification failed", 401);
     }
 
     const email = null;
@@ -225,7 +223,8 @@ export async function POST(request) {
           tenantId,
           cleanSlug,
           businessName.trim(),
-          tagline?.trim() || getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
+          tagline?.trim() ||
+            getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
           resolvedTemplate,
           cleanIndustry,
           jsonValue(industrySetup),
@@ -235,7 +234,7 @@ export async function POST(request) {
           theme.accent,
           theme.tint,
           cleanWhatsapp,
-          String(phone || "").replace(/\D/g, ""),
+          cleanPhone,
           email,
           address?.trim() || "",
           jsonValue({
@@ -251,7 +250,8 @@ export async function POST(request) {
             facebook: "",
           }),
           businessName.trim(),
-          tagline?.trim() || getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
+          tagline?.trim() ||
+            getDefaultTagline(cleanIndustry, resolvedTemplate, businessName),
         ],
       );
 
@@ -274,15 +274,7 @@ export async function POST(request) {
           )
           VALUES ($1,$2,$3,$4,$5,$6,$7)
         `,
-        [
-          userId,
-          tenantId,
-          email,
-          null,
-          ownerName.trim(),
-          "owner",
-          cleanPhone,
-        ],
+        [userId, tenantId, email, null, ownerName.trim(), "owner", cleanPhone],
       );
 
       await db.query("COMMIT");

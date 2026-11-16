@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { PhoneInput } from "@/components/ui/phone-input";
 
 const EMPTY_FORM = {
   name: "",
@@ -251,8 +252,8 @@ export default function BusinessOutletsPage() {
           <div className="py-10 text-center">
             <Building2 className="mx-auto h-10 w-10 text-muted-foreground/30" />
             <p className="mt-3 text-sm text-muted-foreground">
-              No outlets yet. Add your branches - products, orders and
-              bookings can then be scoped per outlet.
+              No outlets yet. Add your branches - products, orders and bookings
+              can then be scoped per outlet.
             </p>
           </div>
         ) : (
@@ -375,11 +376,10 @@ export default function BusinessOutletsPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="out-phone">Phone</Label>
-                <Input
+                <PhoneInput
                   id="out-phone"
-                  placeholder="+91 98765 43210"
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(phone) => setForm({ ...form, phone })}
                 />
               </div>
             </div>

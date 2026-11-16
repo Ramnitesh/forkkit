@@ -11,6 +11,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { getTenantUrl } from "@/lib/navigation";
+import { normalizePhone } from "@/lib/phone";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { supportsWishlist } from "@/lib/business-capabilities";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
@@ -61,8 +62,7 @@ export default function StorefrontMoreSheet({
    * by the business type (industry) so boutique, florist and stationery shops
    * - which each have their own template - still see it.
    */
-  const canUseWishlist =
-    storefrontPro && supportsWishlist(template, industry);
+  const canUseWishlist = storefrontPro && supportsWishlist(template, industry);
 
   const itemClass =
     "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-neutral-100";
@@ -151,7 +151,10 @@ export default function StorefrontMoreSheet({
               <div className="flex items-center gap-3">
                 <span
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
-                  style={{ background: primary, color: getReadableColor(primary) }}
+                  style={{
+                    background: primary,
+                    color: getReadableColor(primary),
+                  }}
                 >
                   {customer.name ? initial : <UserRound className="h-5 w-5" />}
                 </span>
@@ -162,7 +165,9 @@ export default function StorefrontMoreSheet({
                   </span>
 
                   <span className="block truncate text-xs text-muted-foreground">
-                    {customer.phone ? `+91 ${customer.phone}` : "View account"}
+                    {customer.phone
+                      ? normalizePhone(customer.phone)
+                      : "View account"}
                   </span>
                 </span>
               </div>
@@ -192,7 +197,10 @@ export default function StorefrontMoreSheet({
               <div className="flex w-full items-center gap-3 border-b px-3 py-3">
                 <span
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
-                  style={{ background: primary, color: getReadableColor(primary) }}
+                  style={{
+                    background: primary,
+                    color: getReadableColor(primary),
+                  }}
                 >
                   <UserRound className="h-5 w-5" />
                 </span>

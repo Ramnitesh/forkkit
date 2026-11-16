@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 
 import { getDayShifts, getDayHoursDetail } from "@/lib/business-hours";
+import { normalizePhone } from "@/lib/phone";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
@@ -261,7 +262,7 @@ export default function RestaurantTemplate({
 
               {t.phone && (
                 <a
-                  href={`tel:+91-${t.phone}`}
+                  href={`tel:${normalizePhone(t.phone)}`}
                   className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/25 sm:flex"
                 >
                   <Phone className="h-4 w-4" />
@@ -970,11 +971,11 @@ export default function RestaurantTemplate({
               <div className="mt-6 space-y-3">
                 {t.phone && (
                   <a
-                    href={`tel:+91-${t.phone}`}
+                    href={`tel:${normalizePhone(t.phone)}`}
                     className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
                   >
                     <Phone className="h-4 w-4" />
-                    +91-{t.phone}
+                    {normalizePhone(t.phone)}
                   </a>
                 )}
 

@@ -24,6 +24,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import {
   Dialog,
   DialogContent,
@@ -32,10 +33,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  inr,
-  paymentLabel,
-} from "@/components/pos/shared/pos-utils";
+import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
 
@@ -52,11 +50,11 @@ export function CustomerPickerDialog({
    * connected customer's directory address is never copied over it: the
    * address is a fact about this ORDER, not about the person.
    */
-   posAddress = "",
-   onPosAddressChange = null,
-   posSchedule = "",
-   onPosScheduleChange = null,
- }) {
+  posAddress = "",
+  onPosAddressChange = null,
+  posSchedule = "",
+  onPosScheduleChange = null,
+}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -76,14 +74,17 @@ export function CustomerPickerDialog({
     if (!open || !customersEnabled) return;
 
     let active = true;
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      const list = await searchCustomers(query);
-      if (active) {
-        setResults(list);
-        setLoading(false);
-      }
-    }, query ? 250 : 0);
+    const timer = window.setTimeout(
+      async () => {
+        setLoading(true);
+        const list = await searchCustomers(query);
+        if (active) {
+          setResults(list);
+          setLoading(false);
+        }
+      },
+      query ? 250 : 0,
+    );
 
     return () => {
       active = false;
@@ -196,12 +197,7 @@ export function CustomerPickerDialog({
               placeholder="Name"
               className="h-9"
             />
-            <Input
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              placeholder="Phone"
-              className="h-9"
-            />
+            <PhoneInput value={phone} onChange={setPhone} />
           </div>
 
           {/*
@@ -383,8 +379,8 @@ export function DiscountDialog({
         <DialogHeader>
           <DialogTitle>Order discount</DialogTitle>
           <DialogDescription>
-            Applies after membership discount. Maximum{" "}
-            {inr(maximum)} on this bill.
+            Applies after membership discount. Maximum {inr(maximum)} on this
+            bill.
           </DialogDescription>
         </DialogHeader>
 
@@ -393,9 +389,7 @@ export function DiscountDialog({
             type="button"
             onClick={() => setMode("percent")}
             className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mode === "percent"
-                ? "bg-slate-900 text-white"
-                : "text-slate-500"
+              mode === "percent" ? "bg-slate-900 text-white" : "text-slate-500"
             }`}
           >
             Percentage
@@ -404,9 +398,7 @@ export function DiscountDialog({
             type="button"
             onClick={() => setMode("flat")}
             className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mode === "flat"
-                ? "bg-slate-900 text-white"
-                : "text-slate-500"
+              mode === "flat" ? "bg-slate-900 text-white" : "text-slate-500"
             }`}
           >
             Flat amount
@@ -482,30 +474,33 @@ export function BarcodeDialog({
         const scanner = new Html5Qrcode(regionId);
         scannerRef.current = scanner;
 
-      await scanner.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 220, height: 140 } },
-        async (decoded) => {
-          try {
-            await scanner.stop();
-          } catch {
-            /* ignore */
-          }
-          try {
-            scanner.clear();
-          } catch {
-            /* ignore */
-          }
-          setScanning(false);
-          const code = String(decoded || "").trim();
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 140 } },
+          async (decoded) => {
+            try {
+              await scanner.stop();
+            } catch {
+              /* ignore */
+            }
+            try {
+              scanner.clear();
+            } catch {
+              /* ignore */
+            }
+            setScanning(false);
+            const code = String(decoded || "").trim();
 
-          if (!code) {
-            toast.error("Could not read barcode");
-            return;
-          }
+            if (!code) {
+              toast.error("Could not read barcode");
+              return;
+            }
 
             const match = products.find((product) => {
-              const normalizedCode = code.trim().replace(/\s+/g, "").toLowerCase();
+              const normalizedCode = code
+                .trim()
+                .replace(/\s+/g, "")
+                .toLowerCase();
 
               return [product?.barcode, product?.id, product?.sku]
                 .filter(Boolean)
@@ -518,7 +513,10 @@ export function BarcodeDialog({
                   if (!normalizedField || !normalizedCode) return false;
                   if (normalizedField === normalizedCode) return true;
 
-                  if (normalizedField.length >= 3 && normalizedCode.length >= 3) {
+                  if (
+                    normalizedField.length >= 3 &&
+                    normalizedCode.length >= 3
+                  ) {
                     return (
                       normalizedField.includes(normalizedCode) ||
                       normalizedCode.includes(normalizedField)
@@ -529,18 +527,18 @@ export function BarcodeDialog({
                 });
             });
 
-          if (!match) {
-            toast.error("No product matches that barcode");
-            setValue(code);
-            return;
-          }
+            if (!match) {
+              toast.error("No product matches that barcode");
+              setValue(code);
+              return;
+            }
 
-          setValue(code);
-          onScan(code);
-          onOpenChange(false);
-        },
-        () => {},
-      );
+            setValue(code);
+            onScan(code);
+            onOpenChange(false);
+          },
+          () => {},
+        );
       } catch (error) {
         console.error("Barcode camera error:", error);
         toast.error(
@@ -554,28 +552,28 @@ export function BarcodeDialog({
 
     start();
 
-      return () => {
-        cancelled = true;
-        const scanner = scannerRef.current;
-        scannerRef.current = null;
+    return () => {
+      cancelled = true;
+      const scanner = scannerRef.current;
+      scannerRef.current = null;
 
-        if (scanner) {
-          try {
-            if (typeof scanner.stop === "function") {
-              scanner.stop().catch(() => {});
-            }
-          } catch {
-            /* ignore */
+      if (scanner) {
+        try {
+          if (typeof scanner.stop === "function") {
+            scanner.stop().catch(() => {});
           }
-          try {
-            if (typeof scanner.clear === "function") {
-              scanner.clear();
-            }
-          } catch {
-            /* ignore */
-          }
+        } catch {
+          /* ignore */
         }
-      };
+        try {
+          if (typeof scanner.clear === "function") {
+            scanner.clear();
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+    };
   }, [open, scanning, onScan, onOpenChange]);
 
   const submit = () => {
@@ -583,14 +581,12 @@ export function BarcodeDialog({
 
     if (!code) return;
 
-    const match = products.find(
-      (product) =>
-        [product?.barcode, product?.id, product?.sku]
-          .filter(Boolean)
-          .some(
-            (field) =>
-              String(field).trim().toLowerCase() === code.toLowerCase(),
-          ),
+    const match = products.find((product) =>
+      [product?.barcode, product?.id, product?.sku]
+        .filter(Boolean)
+        .some(
+          (field) => String(field).trim().toLowerCase() === code.toLowerCase(),
+        ),
     );
 
     if (!match) {
@@ -854,8 +850,12 @@ export function HeldOrdersDialog({
     return orders.filter((order) => {
       const customer = order.customer || {};
       return (
-        String(order.token || "").toLowerCase().includes(value) ||
-        String(customer.name || "").toLowerCase().includes(value) ||
+        String(order.token || "")
+          .toLowerCase()
+          .includes(value) ||
+        String(customer.name || "")
+          .toLowerCase()
+          .includes(value) ||
         String(customer.phone || "").includes(value)
       );
     });
@@ -1059,9 +1059,7 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
                             <> · </>
                           )}
                           {membershipReturned > 0 && (
-                            <>
-                              {inr(membershipReturned)} of membership credit
-                            </>
+                            <>{inr(membershipReturned)} of membership credit</>
                           )}
                         </p>
                       )}
@@ -1107,7 +1105,11 @@ export function PaymentSuccessDialog({
     }
 
     if (order?.invoiceId) {
-      window.open(`/t/invoice/${order.invoiceId}?print=1`, "_blank", "noopener,noreferrer");
+      window.open(
+        `/t/invoice/${order.invoiceId}?print=1`,
+        "_blank",
+        "noopener,noreferrer",
+      );
     }
   };
 
@@ -1118,7 +1120,9 @@ export function PaymentSuccessDialog({
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
             <Check className="h-6 w-6" />
           </div>
-          <DialogTitle className="mt-2 text-center">Payment received</DialogTitle>
+          <DialogTitle className="mt-2 text-center">
+            Payment received
+          </DialogTitle>
           <DialogDescription className="text-center">
             Token {order?.token || "—"} • {inr(order?.total)}
           </DialogDescription>
@@ -1148,7 +1152,12 @@ export function PaymentSuccessDialog({
         </div>
 
         <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
-          <Button type="button" variant="outline" onClick={onPrint} disabled={printing}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onPrint}
+            disabled={printing}
+          >
             {printing ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
             ) : (
@@ -1231,7 +1240,11 @@ export function ConfirmDialog({
         </DialogHeader>
 
         <DialogFooter className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
           <Button type="button" onClick={onConfirm}>

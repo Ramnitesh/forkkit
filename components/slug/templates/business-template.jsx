@@ -18,6 +18,7 @@ import {
   MessageCircleMore,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
+import { normalizePhone } from "@/lib/phone";
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { supportsBookings } from "@/lib/business-capabilities";
@@ -1009,14 +1010,14 @@ export default function BusinessTemplate({
             </a>
             {t.phone && (
               <Link
-                href={`tel:+91-${t.phone}`}
+                href={`tel:${normalizePhone(t.phone)}`}
                 className="mt-5 inline-flex items-center gap-2 font-semibold"
                 style={{
                   color: getReadableTextColor(t.primaryColor, "#ffffff"),
                 }}
               >
                 <Phone className="h-4 w-4" />
-                +91-{t.phone}
+                {normalizePhone(t.phone)}
               </Link>
             )}
           </div>
@@ -1109,20 +1110,20 @@ export default function BusinessTemplate({
 
               {t.whatsappNumber && (
                 <Link
-                  href={`https://wa.me/91${t.whatsappNumber}`}
+                  href={`https://wa.me/${normalizePhone(t.whatsappNumber).replace(/\D/g, "")}`}
                   className="flex items-center gap-2"
                 >
                   <MessageCircleMore className="h-4 w-4" />
-                  +91-{t.whatsappNumber}
+                  {normalizePhone(t.whatsappNumber)}
                 </Link>
               )}
               {t.phone && (
                 <Link
-                  href={`tel:+91-${t.phone}`}
+                  href={`tel:${normalizePhone(t.phone)}`}
                   className="flex items-center gap-2"
                 >
                   <Phone className="h-4 w-4" />
-                  +91-{t.phone}
+                  {normalizePhone(t.phone)}
                 </Link>
               )}
               {t.email && (

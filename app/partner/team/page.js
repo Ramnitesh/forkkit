@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { UserPlus, Loader2 } from "lucide-react";
 
 import { partnerApi, getStoredPartner } from "@/components/partner/partnerApi";
+import { PhoneInput } from "@/components/ui/phone-input";
 
 const TYPE_LABELS = { partner: "Partner", manager: "Manager", agent: "Agent" };
 
@@ -18,7 +19,12 @@ export default function PartnerTeamPage() {
   const [team, setTeam] = useState(null);
   const [canRecruit, setCanRecruit] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ accountType: "agent", name: "", phone: "", email: "" });
+  const [form, setForm] = useState({
+    accountType: "agent",
+    name: "",
+    phone: "",
+    email: "",
+  });
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -57,7 +63,12 @@ export default function PartnerTeamPage() {
         },
       });
 
-      setForm({ accountType: form.accountType, name: "", phone: "", email: "" });
+      setForm({
+        accountType: form.accountType,
+        name: "",
+        phone: "",
+        email: "",
+      });
       setNotice("Team member added. Share their referral code with them.");
       await load();
     } catch (err) {
@@ -89,7 +100,9 @@ export default function PartnerTeamPage() {
         >
           <select
             value={form.accountType}
-            onChange={(e) => setForm((p) => ({ ...p, accountType: e.target.value }))}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, accountType: e.target.value }))
+            }
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="agent">Agent</option>
@@ -103,12 +116,9 @@ export default function PartnerTeamPage() {
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
 
-          <input
-            placeholder="10-digit phone"
-            inputMode="numeric"
+          <PhoneInput
             value={form.phone}
-            onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            onChange={(phone) => setForm((p) => ({ ...p, phone }))}
           />
 
           <input
@@ -123,18 +133,26 @@ export default function PartnerTeamPage() {
             disabled={saving}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <UserPlus className="h-4 w-4" />
+            )}
             Add
           </button>
         </form>
       ) : null}
 
       {notice ? (
-        <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>
+        <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {notice}
+        </div>
       ) : null}
 
       {error ? (
-        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
       ) : null}
 
       {!team ? (
@@ -164,7 +182,8 @@ export default function PartnerTeamPage() {
 
                   <span
                     className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                      STATUS_STYLES[member.status] || "bg-slate-50 text-slate-600 ring-slate-200"
+                      STATUS_STYLES[member.status] ||
+                      "bg-slate-50 text-slate-600 ring-slate-200"
                     }`}
                   >
                     {String(member.status || "").replace("_", " ")}
@@ -178,7 +197,9 @@ export default function PartnerTeamPage() {
                   </div>
                   <div>
                     <span className="text-slate-400">Code: </span>
-                    <span className="font-mono text-slate-600">{member.referralCode}</span>
+                    <span className="font-mono text-slate-600">
+                      {member.referralCode}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -200,8 +221,13 @@ export default function PartnerTeamPage() {
 
               <tbody>
                 {team.map((member) => (
-                  <tr key={member.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-3 font-medium text-slate-900">{member.name || "-"}</td>
+                  <tr
+                    key={member.id}
+                    className="border-b border-slate-100 last:border-0"
+                  >
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {member.name || "-"}
+                    </td>
 
                     <td className="px-4 py-3 text-slate-600">
                       {TYPE_LABELS[member.accountType] || member.accountType}
@@ -216,7 +242,8 @@ export default function PartnerTeamPage() {
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                          STATUS_STYLES[member.status] || "bg-slate-50 text-slate-600 ring-slate-200"
+                          STATUS_STYLES[member.status] ||
+                          "bg-slate-50 text-slate-600 ring-slate-200"
                         }`}
                       >
                         {String(member.status || "").replace("_", " ")}

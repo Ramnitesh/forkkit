@@ -15,7 +15,7 @@ import { clientIpFromRequest } from "@/lib/geo";
  * business signup OTP, customers are auto-created on verify, so this
  * endpoint never rejects unknown numbers.
  *
- * Body: { phone: "10-digit", tenantSlug: "store-slug" }
+ * Body: { phone: "E.164", tenantSlug: "store-slug" }
  */
 export async function POST(request) {
   try {
@@ -24,7 +24,7 @@ export async function POST(request) {
     const cleanPhone = normalizePhone(phone);
 
     if (!cleanPhone) {
-      return err("Please enter a valid 10-digit mobile number", 400);
+      return err("Please enter a valid mobile number", 400);
     }
 
     if (!tenantSlug) {

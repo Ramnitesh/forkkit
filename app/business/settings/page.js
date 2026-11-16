@@ -3,10 +3,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Loader2, Store, Settings, User, Check, Eye, Lock, LayoutTemplate, CreditCard, ListOrdered } from "lucide-react";
+import {
+  Loader2,
+  Store,
+  Settings,
+  User,
+  Check,
+  Eye,
+  Lock,
+  LayoutTemplate,
+  CreditCard,
+  ListOrdered,
+} from "lucide-react";
 import { isServiceTemplate } from "@/lib/product-types";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
 import { getIndustriesByGroup } from "@/lib/industry-setup";
@@ -1210,28 +1222,21 @@ export default function BusinessSettings() {
                   <Required />
                 </Label>
 
-                <Input
-                  type="tel"
-                  maxLength={10}
+                <PhoneInput
                   disabled={isBusy}
                   value={t.whatsappNumber || ""}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/\D/g, "");
+                  onChange={(value) => {
+                    setBusinessField("whatsappNumber", value);
 
-                    if (value.length <= 10) {
-                      setBusinessField("whatsappNumber", value);
-
-                      if (t.phone === t.whatsappNumber) {
-                        setBusinessField("phone", value);
-                      }
+                    if (t.phone === t.whatsappNumber) {
+                      setBusinessField("phone", value);
                     }
                   }}
-                  placeholder="Enter whatsApp number"
                   className="mt-1.5"
                 />
 
                 <p className="mt-1 text-xs text-muted-foreground">
-                  10 digits only.
+                  Include the country calling code for this contact.
                 </p>
               </div>
 
@@ -1243,19 +1248,10 @@ export default function BusinessSettings() {
                   <Required />
                 </Label>
 
-                <Input
-                  type="tel"
-                  maxLength={10}
+                <PhoneInput
                   disabled={isBusy || t.phone === t.whatsappNumber}
                   value={t.phone || ""}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/\D/g, "");
-
-                    if (value.length <= 10) {
-                      setBusinessField("phone", value);
-                    }
-                  }}
-                  placeholder="Enter whatsApp number"
+                  onChange={(value) => setBusinessField("phone", value)}
                   className="mt-1.5"
                 />
 
@@ -1641,8 +1637,8 @@ export default function BusinessSettings() {
                   <h3 className="text-sm font-semibold">Order types</h3>
 
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Choose which order types appear in the Point of Sale and
-                    the customer cart. At least one stays enabled.
+                    Choose which order types appear in the Point of Sale and the
+                    customer cart. At least one stays enabled.
                   </p>
 
                   <div className="mt-3 rounded-lg border">
@@ -2121,8 +2117,8 @@ export default function BusinessSettings() {
               <h2 className="text-lg font-semibold">Checkout payments</h2>
 
               <p className="mt-1 text-sm text-muted-foreground">
-                How customers can settle an order. Online payment links are
-                not enabled yet - orders are confirmed over WhatsApp.
+                How customers can settle an order. Online payment links are not
+                enabled yet - orders are confirmed over WhatsApp.
               </p>
             </div>
 
@@ -2133,9 +2129,9 @@ export default function BusinessSettings() {
                 </Label>
 
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Let customers choose to pay in cash when a delivery arrives
-                  or at pickup. The chosen method is recorded on the order so
-                  your team knows what to collect.
+                  Let customers choose to pay in cash when a delivery arrives or
+                  at pickup. The chosen method is recorded on the order so your
+                  team knows what to collect.
                 </p>
               </div>
 
@@ -2178,13 +2174,15 @@ export default function BusinessSettings() {
         {canManageBusiness && activeTab === "statuses" && (
           <div className="p-6">
             <div className="mb-6">
-              <h2 className="text-lg font-semibold">Order & booking statuses</h2>
+              <h2 className="text-lg font-semibold">
+                Order & booking statuses
+              </h2>
 
               <p className="mt-1 text-sm text-muted-foreground">
                 The workflow your team follows on each record type, set up for
                 your business type. Rename a step, hide one you don't use, or
-                reorder them. "Completed" and "Cancelled" are always the
-                final steps.
+                reorder them. "Completed" and "Cancelled" are always the final
+                steps.
               </p>
             </div>
 
@@ -2193,7 +2191,9 @@ export default function BusinessSettings() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <Label className="text-sm font-semibold">{title}</Label>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {note}
+                    </p>
                   </div>
                   <Button
                     type="button"
@@ -2309,24 +2309,15 @@ export default function BusinessSettings() {
                     <Required />
                   </Label>
 
-                  <Input
-                    type="tel"
-                    maxLength={10}
+                  <PhoneInput
                     disabled={isBusy}
                     value={user.phone || ""}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/\D/g, "");
-
-                      if (value.length <= 10) {
-                        setUserField("phone", value);
-                      }
-                    }}
-                    placeholder="Enter whatsApp number"
+                    onChange={(value) => setUserField("phone", value)}
                     className="mt-1.5"
                   />
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Your personal contact number. 10 digits only.
+                    Your personal contact number with country calling code.
                   </p>
                 </div>
 
@@ -2361,15 +2352,20 @@ export default function BusinessSettings() {
                 <h3 className="text-sm font-semibold">Partner program</h3>
 
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Partner accounts are a separate login. You can join with the same phone number
-                  you use here — it works on both the store and the partner portal.
+                  Partner accounts are a separate login. You can join with the
+                  same phone number you use here — it works on both the store
+                  and the partner portal.
                 </p>
 
                 <a
-                  href={user.partnerAccountId ? "/partner" : "/partner/register"}
+                  href={
+                    user.partnerAccountId ? "/partner" : "/partner/register"
+                  }
                   className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                 >
-                  {user.partnerAccountId ? "Open partner portal" : "Become a partner"}
+                  {user.partnerAccountId
+                    ? "Open partner portal"
+                    : "Become a partner"}
                 </a>
               </div>
             ) : null}
@@ -2388,31 +2384,31 @@ export default function BusinessSettings() {
 
           {/* BUSINESS / STORE SAVE */}
 
-          {(canManageBusiness &&
+          {canManageBusiness &&
             (activeTab === "business" ||
               activeTab === "store" ||
               activeTab === "payments" ||
-              activeTab === "statuses")) && (
-            <Button
-              onClick={saveBusiness}
-              disabled={isBusy}
-              className="min-w-[180px]"
-            >
-              {savingBusiness ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : uploading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Uploading...
-                </>
-              ) : (
-                "Save business settings"
-              )}
-            </Button>
-          )}
+              activeTab === "statuses") && (
+              <Button
+                onClick={saveBusiness}
+                disabled={isBusy}
+                className="min-w-[180px]"
+              >
+                {savingBusiness ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : uploading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  "Save business settings"
+                )}
+              </Button>
+            )}
 
           {/* PROFILE SAVE */}
 

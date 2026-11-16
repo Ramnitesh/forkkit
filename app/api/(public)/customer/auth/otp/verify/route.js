@@ -1,7 +1,7 @@
 import { v4 as uuid } from "uuid";
 
 import { verifyLoginOtp } from "@/lib/phone-auth";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { bindCoupon } from "@/lib/coupons";
 import { logAuthEvent, AUTH_EVENT_TYPES } from "@/lib/customer-activity";
@@ -17,7 +17,7 @@ import { signCustomerToken } from "@/api/_lib/customer-auth";
  * plus the profile. The customer row is auto-created on first login -
  * storefront login never requires a separate signup step.
  *
- * Body: { phone: "10-digit", code: "123456", tenantSlug: "store-slug", couponCode? }
+ * Body: { phone: "E.164", code: "123456", tenantSlug: "store-slug", couponCode? }
  */
 export async function POST(request) {
   try {
@@ -26,7 +26,7 @@ export async function POST(request) {
     const cleanPhone = normalizePhone(phone);
 
     if (!cleanPhone) {
-      return err("Please enter a valid 10-digit mobile number", 400);
+      return err("Please enter a valid mobile number", 400);
     }
 
     if (!code || !tenantSlug) {
@@ -89,10 +89,10 @@ export async function POST(request) {
         SELECT id, "tenantId", phone, name, email, "walletBalance",
                points, "membershipTierId", addresses
         FROM customers
-        WHERE "tenantId" = $1 AND phone = $2
+        WHERE "tenantId" = $1 AND phone = ANY($2::text[])
         LIMIT 1
       `,
-      [tenant.id, cleanPhone],
+      [tenant.id, phoneLookupValues(phone)],
     );
 
     if (existingRows.length) {

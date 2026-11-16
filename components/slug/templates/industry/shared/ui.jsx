@@ -29,6 +29,7 @@ import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { badgeList } from "@/lib/badges";
 import { getTenantUrl } from "@/lib/navigation";
+import { normalizePhone } from "@/lib/phone";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { formatInr } from "../../common/format-currency";
 
@@ -506,7 +507,7 @@ export function ContactCard({ t }) {
 
         {t.phone && (
           <a
-            href={`tel:+91${t.phone}`}
+            href={`tel:${normalizePhone(t.phone)}`}
             className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
           >
             <Phone className="h-4 w-4" />

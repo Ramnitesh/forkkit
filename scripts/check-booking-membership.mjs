@@ -65,14 +65,20 @@ console.log("\n1) Link is honoured only while the phone matches");
     !isCustomerLinked(auth("8888888881"), "9999999999"),
   );
   check("no link at all", !isCustomerLinked(null, "8888888881"));
-  check("linked phone must exist", !isCustomerLinked({ customer: {} }, "8888888881"));
+  check(
+    "linked phone must exist",
+    !isCustomerLinked({ customer: {} }, "8888888881"),
+  );
 }
 
 console.log("\n2) Bug 1 - the card no longer vanishes (blocker, not removal)");
 {
   const m = member();
 
-  check("member + service → usable", getMembershipBlocker(m, 1000, haircut) === "");
+  check(
+    "member + service → usable",
+    getMembershipBlocker(m, 1000, haircut) === "",
+  );
 
   /*
    * The restaurant/cafe case: no service selected, so no price. This is the
@@ -80,7 +86,8 @@ console.log("\n2) Bug 1 - the card no longer vanishes (blocker, not removal)");
    */
   check(
     "no service → explained, not hidden",
-    getMembershipBlocker(m, 0, null) === "Choose a service to use your membership",
+    getMembershipBlocker(m, 0, null) ===
+      "Choose a service to use your membership",
     getMembershipBlocker(m, 0, null),
   );
 
@@ -103,24 +110,41 @@ console.log("\n2) Bug 1 - the card no longer vanishes (blocker, not removal)");
 
   check(
     "out-of-scope service → explained",
-    getMembershipBlocker(member({ applicableNames: ["Facial"] }), 1000, haircut) ===
-      "Haircut isn't covered by your plan",
-    getMembershipBlocker(member({ applicableNames: ["Facial"] }), 1000, haircut),
+    getMembershipBlocker(
+      member({ applicableNames: ["Facial"] }),
+      1000,
+      haircut,
+    ) === "Haircut isn't covered by your plan",
+    getMembershipBlocker(
+      member({ applicableNames: ["Facial"] }),
+      1000,
+      haircut,
+    ),
   );
 
   check(
     "in-scope service stays usable",
-    getMembershipBlocker(member({ applicableNames: ["Haircut"] }), 1000, haircut) === "",
+    getMembershipBlocker(
+      member({ applicableNames: ["Haircut"] }),
+      1000,
+      haircut,
+    ) === "",
   );
 
-  check("non-member has no blocker", getMembershipBlocker(null, 1000, haircut) === "");
+  check(
+    "non-member has no blocker",
+    getMembershipBlocker(null, 1000, haircut) === "",
+  );
 }
 
 console.log("\n3) Discount estimate stays capped by the balance");
 {
   const m = member({ discountPercent: 10, remaining: 5000 });
 
-  check("10% of 1000", estimateMembershipDiscount(m, 1000, haircut, "") === 100);
+  check(
+    "10% of 1000",
+    estimateMembershipDiscount(m, 1000, haircut, "") === 100,
+  );
 
   check(
     "capped at remaining balance",
@@ -139,7 +163,12 @@ console.log("\n3) Discount estimate stays capped by the balance");
 
   check(
     "no service yields 0",
-    estimateMembershipDiscount(m, 0, null, "Choose a service to use your membership") === 0,
+    estimateMembershipDiscount(
+      m,
+      0,
+      null,
+      "Choose a service to use your membership",
+    ) === 0,
   );
 }
 
@@ -179,9 +208,13 @@ console.log("\n4) Bug 2 - display state follows the link");
 console.log("\n5) Phone helpers");
 {
   check(
-    "normalize strips formatting",
-    normalizePhone("+91 88888-88881") === "918888888881",
+    "normalize emits E.164",
+    normalizePhone("+91 88888-88881") === "+918888888881",
     normalizePhone("+91 88888-88881"),
+  );
+  check(
+    "normalize supports international numbers",
+    normalizePhone("+1 415 555 2671") === "+14155552671",
   );
   check("normalize of null", normalizePhone(null) === "");
   check(
@@ -189,7 +222,7 @@ console.log("\n5) Phone helpers");
     maskPhone("8888888881") === "88••••••81",
     maskPhone("8888888881"),
   );
-  check("mask of short number", maskPhone("1234") === "••••");
+  check("mask rejects an invalid short number", maskPhone("1234") === "");
   check("mask of empty", maskPhone("") === "");
 }
 
