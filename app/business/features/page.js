@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
 import {
   Sparkles,
@@ -21,22 +22,49 @@ import {
   BadgeIndianRupee,
   X,
   Clock3,
-  Trash2,
-  Upload,
   CalendarClock,
+  Info,
+  ArrowRight,
+  Lightbulb,
+  Palette,
+  Package,
+  Layers,
+  Search,
+  Heart,
+  ShoppingBag,
+  MapPin,
+  Store,
+  Star,
+  UserPlus,
+  MessageCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 import { FEATURES } from "@/lib/modules";
+import {
+  consumeUpgradeParams,
+  FEATURE_UPGRADE_CHECKOUT_PARAM,
+  FEATURE_UPGRADE_KEYS_PARAM,
+  resolveUpgradeFeatureKeys,
+} from "@/lib/feature-upgrade";
 
 import { trackBusinessEvent } from "@/lib/client-track";
 
 import WalletPanel from "@/components/business/WalletPanel";
 import MembershipPanel from "@/components/business/MembershipPanel";
 import CouponPanel from "@/components/business/CouponPanel";
+import FeatureCheckout from "@/components/business/FeatureCheckout";
 
 const indocia_UPI_ID = process.env.NEXT_PUBLIC_INDOCIA_UPI_ID;
 const indocia_UPI_NAME = process.env.NEXT_PUBLIC_INDOCIA_UPI_NAME;
@@ -53,7 +81,343 @@ const ICONS = {
   Barcode,
   Building2,
   Gift,
+  Palette,
+  Package,
+  Layers,
+  CalendarClock,
+  Check,
+  Clock3,
+  Search,
 };
+
+const FEATURE_GUIDES = {
+  premiumStorefront: {
+    bestFor: "Choose this when your current storefront feels too basic or you want shoppers to browse and save products in a more polished shop.",
+    helps: "Give your online shop more presentation options so products are easier to explore and customers can save items they may want later.",
+    example: "For example, a clothing shop can use an industry-style layout and let shoppers save outfits to their wishlist.",
+    includes: [
+      "Premium storefront layouts and industry templates",
+      "Wishlist tools for shoppers",
+      "Premium SEO presentation",
+    ],
+  },
+  catalog250: {
+    bestFor: "Choose this if you sell products online and need more than a basic catalog, but expect to stay within 250 products.",
+    helps: "Organize products into categories and show customers photos before they decide what to buy.",
+    example: "For example, a small boutique with a few collections can list its products and add up to 5 photos to each one.",
+    includes: [
+      "Up to 250 products",
+      "Unlimited categories",
+      "Up to 5 photos per product",
+    ],
+  },
+  unlimitedCatalog: {
+    bestFor: "Choose this if your catalog is already large, or keeps growing beyond 250 products.",
+    helps: "List products without the 250-product cap, so you do not have to leave items out as your catalog expands.",
+    example: "For example, a retailer with many brands, variants, or seasonal products can keep them in one catalog.",
+    includes: [
+      "Unlimited products and categories",
+      "Up to 5 photos per product",
+    ],
+  },
+  customerLogin: {
+    bestFor: "This is included for every business; customers can sign in to your storefront using an OTP.",
+    helps: "Lets customers verify their identity with a one-time password when they log in.",
+    example: "A returning customer can sign in to your storefront with their phone and OTP.",
+    includes: [
+      "Customer sign-in using a one-time password (OTP)",
+      "Included at no extra cost",
+      "No purchase or renewal required",
+    ],
+  },
+  customers: {
+    bestFor: "Choose this when you want a customer list instead of having customer details scattered across orders and bookings.",
+    helps: "Keep customers who order or book together in a directory, where you can find their details again.",
+    example: "When a customer places an order or makes a booking, their details are captured in your customer directory.",
+    includes: [
+      "A customer directory",
+      "Automatic capture of customers who order or book",
+    ],
+  },
+  customerWallet: {
+    bestFor: "Choose this if you want to let customers add money to a wallet or reward them with loyalty points.",
+    helps: "Give customers a wallet balance and a way to earn loyalty points through your business.",
+    example: "A regular customer can top up their wallet or collect points according to your loyalty setup.",
+    includes: ["Customer wallet balances and top-ups", "Loyalty points"],
+  },
+  membership: {
+    bestFor: "Choose this if you want repeat customers to pay for a membership in exchange for member discounts.",
+    helps: "Create paid membership plans and offer members discounts on eligible orders, services, or bookings.",
+    example: "A salon could offer members a paid plan that gives them discounts on services.",
+    includes: [
+      "Paid membership plans",
+      "Discounts on orders, services, and bookings",
+    ],
+  },
+  invoices: {
+    bestFor: "Choose this if customers need a clear invoice for their purchases and you want to send it without preparing each one manually.",
+    helps: "Create invoices for sales and deliver them to customers through WhatsApp or email.",
+    example: "After a sale, send the customer their invoice by WhatsApp or email as a purchase record.",
+    includes: [
+      "Automatic invoice creation",
+      "Invoice delivery by WhatsApp or email",
+    ],
+  },
+  resources: {
+    bestFor: "Choose this if your bookings need to be assigned to a specific space or asset, such as a room, table, seat, or parking spot.",
+    helps: "Keep track of bookable physical resources so they can be managed alongside your booking workflow.",
+    example: "A hotel can maintain rooms as resources, while a restaurant can manage tables for reservations.",
+    includes: [
+      "Manage bookable assets such as tables, rooms, beds, seats, and parking",
+      "A resource list to use with your booking workflow",
+    ],
+  },
+  bookings: {
+    bestFor: "Choose this if customers need to reserve a time, table, or appointment rather than simply place an order.",
+    helps: "Let customers request reservations, time slots, and appointments from your storefront.",
+    example: "A customer can request a table reservation or choose an appointment slot online.",
+    includes: [
+      "Customer reservations from your storefront",
+      "Table bookings, time slots, and appointments",
+    ],
+  },
+  teams: {
+    bestFor: "Choose this when multiple employees help run the business and you need to manage their access, shifts, or assignments.",
+    helps: "Give staff logins and organize roles, attendance, shifts, and work assignments.",
+    example: "A manager can assign work to staff and keep track of who is scheduled for a shift.",
+    includes: [
+      "Staff logins and roles",
+      "Shift and attendance tracking",
+      "Staff assignments",
+    ],
+  },
+  inventory: {
+    bestFor: "Choose this if you sell physical products and need to know what is in stock or getting close to expiry.",
+    helps: "Track stock levels and get low-stock alerts, with expiry tracking for relevant products.",
+    example: "A shop can check which items are running low before accepting more orders for them.",
+    includes: [
+      "Stock-level tracking",
+      "Low-stock alerts",
+      "Expiry tracking",
+    ],
+  },
+  productBarcode: {
+    bestFor: "Choose this if your team identifies products by scanning labels or needs to print product barcode labels.",
+    helps: "Create and search product barcodes, scan items, and print labels for your products.",
+    example: "A staff member can scan a labeled product instead of searching for it by name.",
+    includes: [
+      "Create, edit, view, and search product barcodes",
+      "Scan items",
+      "Print barcode labels",
+    ],
+  },
+  multiOutlet: {
+    bestFor: "Choose this when your business operates from multiple branches and you want them under one business account.",
+    helps: "Manage multiple outlets as locations belonging to the same business.",
+    example: "A business with separate city branches can add more than one outlet instead of treating each as a different business.",
+    includes: ["Multiple outlets managed under one business"],
+  },
+  coupons: {
+    bestFor: "Choose this if you want existing customers to refer friends and reward them when a referral becomes a completed order or booking.",
+    helps: "Run customer referral rewards that credit the referring customer’s wallet after the referred customer completes an order or booking.",
+    example: "A customer shares your business with a friend; after the friend completes an order or booking, the referrer earns wallet credit.",
+    includes: [
+      "Customer referral rewards",
+      "Wallet credits when a referred customer completes an order or booking",
+    ],
+  },
+};
+
+const FEATURE_PREVIEWS = {
+  premiumStorefront: {
+    section: "Your online shop",
+    title: "A storefront customers love to browse",
+    stats: [["12", "Collections"], ["48", "Products"], ["126", "Saved items"]],
+    rows: [
+      ["Summer collection", "Featured storefront layout", "Explore", "Palette"],
+      ["Handcrafted tote", "Saved to a shopper's wishlist", "Saved", "Gift"],
+      ["New season styles", "Products ready to discover", "View shop", "Package"],
+    ],
+  },
+  catalog250: {
+    section: "Product catalog",
+    title: "Your products, neatly organized",
+    stats: [["84", "Products"], ["8", "Categories"], ["5", "Photos / item"]],
+    rows: [
+      ["Linen summer shirt", "Clothing · 4 product photos", "₹1,299", "Package"],
+      ["Everyday tote bag", "Accessories · In stock", "₹799", "Gift"],
+      ["New arrivals", "A collection customers can explore", "12 items", "Layers"],
+    ],
+  },
+  unlimitedCatalog: {
+    section: "Product catalog",
+    title: "Room to grow your catalog",
+    stats: [["Unlimited", "Products"], ["Unlimited", "Categories"], ["5", "Photos / item"]],
+    rows: [
+      ["Linen summer shirt", "Clothing · 4 product photos", "₹1,299", "Package"],
+      ["Everyday tote bag", "Accessories · In stock", "₹799", "Gift"],
+      ["New arrivals", "No product cap as your shop grows", "View all", "Layers"],
+    ],
+  },
+  customerLogin: {
+    section: "Customer sign-in",
+    title: "Quick, secure customer access",
+    stats: [["01", "Enter phone"], ["02", "Verify OTP"], ["03", "Signed in"]],
+    rows: [
+      ["Phone number", "Customer enters their mobile number", "+91 ••••• ••210", "Contact"],
+      ["One-time password", "A short code verifies their identity", "● ● ● ●", "Check"],
+      ["Welcome back!", "Continue to your storefront", "Secure login", "UserRound"],
+    ],
+  },
+  customers: {
+    section: "Customer directory",
+    title: "Know the people behind each order",
+    stats: [["128", "Customers"], ["42", "Returning"], ["16", "New this month"]],
+    rows: [
+      ["Customer 01", "Placed an order · Today", "Returning", "UserRound"],
+      ["Customer 02", "Booked an appointment · Yesterday", "New", "CalendarClock"],
+      ["Customer 03", "Last order · 3 days ago", "View profile", "Contact"],
+    ],
+  },
+  customerWallet: {
+    section: "Customer wallet",
+    title: "Give regulars a reason to return",
+    stats: [["₹12,450", "Wallet balance"], ["860", "Points earned"], ["24", "Recent rewards"]],
+    rows: [
+      ["Wallet top-up", "Added by customer", "+₹500", "Wallet"],
+      ["Loyalty reward", "Points earned on a purchase", "+25 points", "Gift"],
+      ["Ready to redeem", "Use balance with your business", "₹120 available", "Check"],
+    ],
+  },
+  membership: {
+    section: "Membership plans",
+    title: "Turn repeat visits into memberships",
+    stats: [["Gold", "Popular plan"], ["10%", "Member discount"], ["46", "Active members"]],
+    rows: [
+      ["Gold membership", "Paid plan · Renews monthly", "₹499 / month", "Crown"],
+      ["Member benefit", "Discount on eligible services", "10% off", "Gift"],
+      ["Member pricing", "Applied to eligible purchases", "Active", "Check"],
+    ],
+  },
+  invoices: {
+    section: "Sales & invoices",
+    title: "A clear receipt after every sale",
+    stats: [["128", "Invoices"], ["₹84,250", "Total billed"], ["WhatsApp", "Easy sharing"]],
+    rows: [
+      ["INV-DEMO-001", "Customer 01 · Order completed", "₹2,098", "ReceiptText"],
+      ["Invoice shared", "Sent by WhatsApp or email", "Delivered", "Check"],
+      ["Saved in sales", "Open the record whenever needed", "View invoice", "Wallet"],
+    ],
+  },
+  resources: {
+    section: "Bookable resources",
+    title: "See which spaces are being used",
+    stats: [["8", "Rooms"], ["12", "Tables"], ["5", "Available now"]],
+    rows: [
+      ["Room 01", "2 seats · Available today", "Available", "Building2"],
+      ["Table 08", "Dinner reservation · 7:30 PM", "Reserved", "Armchair"],
+      ["Room 04", "Guest stay · 12–14 Nov", "Booked", "Building2"],
+    ],
+  },
+  bookings: {
+    section: "Bookings & appointments",
+    title: "Let customers book a convenient time",
+    stats: [["12", "Today's bookings"], ["3", "Need confirmation"], ["5", "Open slots"]],
+    rows: [
+      ["Table for two", "Today · 7:30 PM", "Confirm", "Armchair"],
+      ["Haircut appointment", "Tomorrow · 11:00 AM", "Requested", "CalendarClock"],
+      ["Next available", "Customer chooses a free time", "12:30 PM", "Clock3"],
+    ],
+  },
+  teams: {
+    section: "Team workspace",
+    title: "Keep your staff and shifts in sync",
+    stats: [["8", "Team members"], ["5", "On shift"], ["12", "Tasks today"]],
+    rows: [
+      ["Team member 01", "Store manager · On shift", "On duty", "UserRound"],
+      ["Team member 02", "Sales associate · Shift starts 2 PM", "Scheduled", "Clock3"],
+      ["Restock front display", "Assigned to Team member 01", "In progress", "Check"],
+    ],
+  },
+  inventory: {
+    section: "Inventory overview",
+    title: "Know what is in stock before it runs out",
+    stats: [["248", "Items in stock"], ["6", "Low-stock alerts"], ["2", "Expiry watch"]],
+    rows: [
+      ["Linen summer shirt", "Current stock", "18 units", "Package"],
+      ["Herbal face wash", "Below your stock threshold", "Low stock", "Boxes"],
+      ["Organic almond milk", "Best before · 18 Nov", "Check date", "Clock3"],
+    ],
+  },
+  productBarcode: {
+    section: "Product barcodes",
+    title: "Find the right product with a scan",
+    stats: [["Create", "Print a label"], ["Scan", "At the counter"], ["Find", "Product details"]],
+    rows: [
+      ["Linen summer shirt", "Barcode label ready to print", "Print label", "Barcode"],
+      ["Scan at counter", "Search inventory by barcode", "Item found", "Search"],
+      ["Product details", "Name, price, and stock at a glance", "18 units", "Package"],
+    ],
+  },
+  multiOutlet: {
+    section: "Business locations",
+    title: "See all your branches in one place",
+    stats: [["3", "Outlets"], ["2", "Open now"], ["1", "Business account"]],
+    rows: [
+      ["Central Outlet", "Main branch · New Delhi", "Open", "Building2"],
+      ["South Outlet", "Second branch · New Delhi", "Open", "Building2"],
+      ["Jaipur Outlet", "Third branch · Jaipur", "Manage outlet", "Building2"],
+    ],
+  },
+  coupons: {
+    section: "Referral rewards",
+    title: "Reward customers for spreading the word",
+    stats: [["Share", "Referral link"], ["Order", "Friend completes"], ["Reward", "Wallet credit"]],
+    rows: [
+      ["Customer 01 shares your shop", "Referral link sent to a friend", "Shared", "Gift"],
+      ["Friend places an order", "Completed order · ₹1,200", "Verified", "ReceiptText"],
+      ["Reward added to wallet", "Credit goes to the referring customer", "+₹100", "Wallet"],
+    ],
+  },
+};
+
+const FEATURE_CATEGORIES = [
+  {
+    key: "all",
+    label: "All features",
+    description: "Browse the complete set of tools.",
+    featureKeys: null,
+  },
+  {
+    key: "storefront",
+    label: "Storefront & catalog",
+    description: "Improve your online shop and manage what you sell.",
+    featureKeys: [
+      "premiumStorefront",
+      "catalog250",
+      "unlimitedCatalog",
+      "customerLogin",
+    ],
+  },
+  {
+    key: "customers",
+    label: "Customer growth",
+    description: "Build loyalty, offer memberships, and encourage referrals.",
+    featureKeys: ["customers", "customerWallet", "membership", "coupons"],
+  },
+  {
+    key: "sales",
+    label: "Sales & stock",
+    description: "Keep sales records and stay on top of products and stock.",
+    featureKeys: ["invoices", "inventory", "productBarcode"],
+  },
+  {
+    key: "operations",
+    label: "Bookings & operations",
+    description: "Coordinate appointments, staff, resources, and branches.",
+    featureKeys: ["bookings", "resources", "teams", "multiOutlet"],
+  },
+];
 
 /*
  * Features that own configuration, not just an on/off switch.
@@ -105,12 +469,83 @@ function daysLeft(expiresAt) {
   return Math.ceil((expiry.getTime() - Date.now()) / 86400000);
 }
 
+function getFeatureGuide(feature) {
+  const guide = FEATURE_GUIDES[feature.key] || {
+    bestFor: "Consider this feature if its listed capabilities match a need in your business.",
+    helps: feature.description,
+    example: "Review the feature capabilities below and compare them with your current workflow.",
+    includes: [feature.description],
+  };
+
+  if (feature.key !== "catalog250" && feature.key !== "unlimitedCatalog") {
+    return guide;
+  }
+
+  const limits = {
+    product:
+      feature.productLimit !== undefined
+        ? feature.productLimit
+        : FEATURES[feature.key]?.productLimit ?? null,
+    category:
+      feature.categoryLimit !== undefined
+        ? feature.categoryLimit
+        : FEATURES[feature.key]?.categoryLimit ?? null,
+    image:
+      feature.imageLimit !== undefined
+        ? feature.imageLimit
+        : FEATURES[feature.key]?.imageLimit ?? null,
+  };
+
+  return {
+    ...guide,
+    includes: [
+      limits.product === null
+        ? "Unlimited products"
+        : `Up to ${limits.product} products`,
+      limits.category === null
+        ? "Unlimited categories"
+        : `Up to ${limits.category} categories`,
+      limits.image === null
+        ? "No per-product photo limit"
+        : `Up to ${limits.image} photos per product`,
+    ],
+  };
+}
+
+function getRequirementLabels(featureKey) {
+  const labels = [];
+  let required = FEATURES[featureKey]?.requires;
+
+  while (required && !labels.includes(FEATURES[required]?.label || required)) {
+    labels.push(FEATURES[required]?.label || required);
+    required = FEATURES[required]?.requires;
+  }
+
+  return labels;
+}
+
 export default function FeaturesPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [features, setFeatures] = useState([]);
   const [pendingRequest, setPendingRequest] = useState(null);
+  const [billingHistory, setBillingHistory] = useState([]);
+  const [billingHistoryOpen, setBillingHistoryOpen] = useState(false);
+  const [billingHistoryLoading, setBillingHistoryLoading] = useState(false);
+  const [billingHistoryError, setBillingHistoryError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState("");
   const [manageKey, setManageKey] = useState("");
+  const [detailsFeature, setDetailsFeature] = useState(null);
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [checkoutMode, setCheckoutMode] = useState(false);
+
+  const upgradeKeysParam = searchParams.get(FEATURE_UPGRADE_KEYS_PARAM);
+  const upgradeCheckout =
+    searchParams.get(FEATURE_UPGRADE_CHECKOUT_PARAM) === "1";
+  const [upgradeConsumed, setUpgradeConsumed] = useState(false);
 
   /*
    * Which configurable feature's panel is open below the grid. Cleared when the
@@ -175,6 +610,36 @@ export default function FeaturesPage() {
     load();
   }, [load]);
 
+  async function openBillingHistory() {
+    setBillingHistoryOpen(true);
+    setBillingHistoryLoading(true);
+    setBillingHistoryError("");
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+      const res = await fetch(
+        "/api/business/features?action=billing-history",
+        {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+        },
+      );
+      const payload = await res.json();
+
+      if (!res.ok) {
+        throw new Error(payload.error || "Failed to load billing history.");
+      }
+
+      setBillingHistory(Array.isArray(payload.history) ? payload.history : []);
+    } catch (error) {
+      const message = error.message || "Failed to load billing history.";
+      setBillingHistoryError(message);
+      toast.error(message);
+    } finally {
+      setBillingHistoryLoading(false);
+    }
+  }
+
   /*
    * Lookup by key over the catalog the server returned - it carries the
    * per-tenant `state` and `activation` the cards render from.
@@ -184,10 +649,83 @@ export default function FeaturesPage() {
     [features],
   );
 
+  useEffect(() => {
+    if (upgradeConsumed || loading || !upgradeKeysParam) return;
+
+    const activeKeys = Object.entries(byKey)
+      .filter(([, feature]) =>
+        ["active", "pending"].includes(feature?.state),
+      )
+      .map(([key]) => key);
+
+    const keys = resolveUpgradeFeatureKeys(upgradeKeysParam, activeKeys).filter(
+      (key) => byKey[key] && !byKey[key].isBase,
+    );
+
+    if (keys.length) {
+      setSelected((current) => {
+        const merged = [...current];
+
+        keys.forEach((key) => {
+          if (!merged.includes(key)) merged.push(key);
+        });
+
+        return merged;
+      });
+
+      if (upgradeCheckout) {
+        setCheckoutMode(true);
+
+        window.setTimeout(() => {
+          document
+            .getElementById("feature-payment")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 50);
+      }
+    }
+
+    setUpgradeConsumed(true);
+
+    router.replace(consumeUpgradeParams(searchParams), { scroll: false });
+  }, [
+    upgradeConsumed,
+    loading,
+    upgradeKeysParam,
+    upgradeCheckout,
+    byKey,
+    searchParams,
+    router,
+  ]);
+
   const selectedFeatures = useMemo(
     () => selected.map((key) => byKey[key]).filter(Boolean),
     [selected, byKey],
   );
+
+  const visibleFeatures = useMemo(() => {
+    const category = FEATURE_CATEGORIES.find(
+      (item) => item.key === activeCategory,
+    );
+    const query = searchQuery.trim().toLowerCase();
+
+    return features.filter((feature) => {
+      const matchesCategory =
+        !category?.featureKeys || category.featureKeys.includes(feature.key);
+      const guide = getFeatureGuide(feature);
+      const searchableText = [
+        feature.label,
+        feature.description,
+        guide.bestFor,
+        guide.helps,
+        guide.example,
+        ...guide.includes,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return matchesCategory && (!query || searchableText.includes(query));
+    });
+  }, [activeCategory, features, searchQuery]);
 
   /*
    * Drop the config panel if its feature stopped being active - turned off,
@@ -457,6 +995,7 @@ export default function FeaturesPage() {
       setPaymentScreenshotName("");
       setCouponCode("");
       setCoupon(null);
+      setCheckoutMode(false);
 
       load();
     } catch (error) {
@@ -510,9 +1049,53 @@ export default function FeaturesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div
+      className={`space-y-6 ${
+        selected.length > 0 && !checkoutMode ? "pb-28" : "pb-8"
+      }`}
+    >
+      {!checkoutMode && (
+      <section className="overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-rose-50 p-6 shadow-sm sm:p-8">
+        <div className="max-w-3xl">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">
+            Feature marketplace
+          </p>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+            Choose the tools your business needs
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+            Each feature solves a specific business need. See what it does, who
+            it helps, and what is included before adding it to your request.
+            Features are billed yearly unless marked free for life.
+          </p>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          {[
+            ["1", "Find your need", "Start with the task you want to make easier."],
+            ["2", "Check if it fits", "See the problem it solves and a real-world example."],
+            ["3", "Add when ready", "Review your choices and total before paying."],
+          ].map(([step, title, description]) => (
+            <div
+              key={step}
+              className="flex items-start gap-3 rounded-2xl border border-white/80 bg-white/80 p-3.5"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-extrabold text-orange-700">
+                {step}
+              </span>
+              <div>
+                <p className="text-sm font-bold text-slate-900">{title}</p>
+                <p className="mt-0.5 text-xs leading-5 text-slate-600">
+                  {description}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      )}
+
       {/* Awaiting approval banner */}
-      {pendingRequest && (
+      {!checkoutMode && pendingRequest && (
         <Card className="mb-4 border-amber-300 bg-amber-50/60 p-4">
           <div className="flex items-start gap-3">
             <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
@@ -565,8 +1148,122 @@ export default function FeaturesPage() {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature) => {
+          {!checkoutMode && (
+            <>
+          <section aria-labelledby="feature-finder-title">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h2 id="feature-finder-title" className="text-xl font-bold">
+                  What would you like help with?
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Choose a business goal to see the tools that can help.
+                </p>
+              </div>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <label className="relative block w-full sm:w-64">
+                  <span className="sr-only">Search features</span>
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Search features or needs"
+                    className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 shrink-0 rounded-xl"
+                  onClick={openBillingHistory}
+                >
+                  <ReceiptText className="mr-2 h-4 w-4" />
+                  View billing history
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+              {FEATURE_CATEGORIES.map((category) => {
+                const count = category.featureKeys
+                  ? features.filter((feature) =>
+                      category.featureKeys.includes(feature.key),
+                    ).length
+                  : features.length;
+                const isActive = activeCategory === category.key;
+
+                return (
+                  <button
+                    key={category.key}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setActiveCategory(category.key)}
+                    className={`rounded-2xl border p-3.5 text-left transition ${
+                      isActive
+                        ? "border-orange-400 bg-orange-50 shadow-sm ring-1 ring-orange-200"
+                        : "bg-card hover:border-orange-200 hover:bg-orange-50/40"
+                    }`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold">{category.label}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isActive
+                            ? "bg-orange-100 text-orange-800"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {category.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 className="font-bold">
+                {FEATURE_CATEGORIES.find(
+                  (category) => category.key === activeCategory,
+                )?.label || "Features"}
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {visibleFeatures.length
+                  ? "See the need it solves, when to choose it, and an example."
+                  : "Try another goal or search term."}
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Showing {visibleFeatures.length} of {features.length}
+            </p>
+          </div>
+
+          <div
+            className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-slate-600"
+            aria-label="Feature status"
+          >
+            {[
+              ["bg-black", "Purchased"],
+              ["bg-orange-500", "Added · payment due"],
+              ["bg-amber-500", "Awaiting confirmation"],
+              ["bg-slate-300", "Not purchased"],
+            ].map(([color, label]) => (
+              <span key={label} className="inline-flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${color}`} />
+                {label}
+              </span>
+            ))}
+          </div>
+
+          {visibleFeatures.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleFeatures.map((feature) => {
               const Icon = ICONS[feature.icon] || Sparkles;
 
               /*
@@ -577,6 +1274,62 @@ export default function FeaturesPage() {
               const isActive = feature.state === "active";
               const isPending = feature.state === "pending";
               const isSelected = selected.includes(feature.key);
+              const cardCategory = FEATURE_CATEGORIES.find((category) =>
+                category.featureKeys?.includes(feature.key),
+              )?.key;
+              const cardPalette = {
+                storefront: {
+                  artwork: "border-slate-200 bg-slate-50",
+                  hover: "hover:border-slate-300",
+                  free: "text-slate-700",
+                },
+                customers: {
+                  artwork: "border-purple-100 bg-purple-50/60",
+                  hover: "hover:border-purple-200",
+                  free: "text-purple-800",
+                },
+                sales: {
+                  artwork: "border-blue-100 bg-blue-50/60",
+                  hover: "hover:border-blue-200",
+                  free: "text-blue-800",
+                },
+                operations: {
+                  artwork: "border-teal-100 bg-teal-50/50",
+                  hover: "hover:border-teal-200",
+                  free: "text-teal-800",
+                },
+              }[cardCategory] || {
+                artwork: "border-slate-100 bg-slate-50",
+                hover: "hover:border-slate-300",
+                free: "text-slate-700",
+              };
+              const statusPalette = isPending
+                ? {
+                    card: "border-amber-300 bg-amber-50/60",
+                    icon: "bg-amber-500 text-white",
+                    badge: "bg-amber-100 text-amber-900",
+                    detail: "text-amber-800 hover:text-amber-950 focus-visible:ring-amber-400",
+                  }
+                : isSelected
+                  ? {
+                      card: "border-orange-300 bg-orange-50/60",
+                      icon: "bg-orange-600 text-white",
+                      badge: "bg-orange-100 text-orange-900",
+                      detail: "text-orange-800 hover:text-orange-950 focus-visible:ring-orange-400",
+                    }
+                  : isActive
+                    ? {
+                        card: "border-black bg-white",
+                        icon: "bg-black text-white",
+                        badge: "bg-neutral-900 text-white",
+                        detail: "text-black hover:text-neutral-700 focus-visible:ring-neutral-500",
+                      }
+                    : {
+                        card: "border-slate-200 bg-white",
+                        icon: "bg-slate-100 text-slate-700",
+                        badge: "bg-slate-100 text-slate-700",
+                        detail: "text-slate-700 hover:text-slate-950 focus-visible:ring-slate-400",
+                      };
 
               /*
                * A feature the platform prices at zero is free - and free is
@@ -599,30 +1352,17 @@ export default function FeaturesPage() {
                */
               const renderActivationBadge = () => {
                 if (isActive) {
-                  const started = feature.activation?.startedAt
-                    ? formatDate(feature.activation.startedAt)
-                    : null;
-
                   const expiry = isFree
-                    ? "Lifetime"
+                    ? "Free for life"
                     : feature.activation?.expiresAt
-                      ? formatDate(feature.activation.expiresAt)
+                      ? `Renews ${formatDate(feature.activation.expiresAt)}`
                       : null;
 
-                  return (
-                    <p className="mt-2 text-[11px] font-medium text-green-700">
-                      Activated{started ? ` ${started}` : ""}
-                      {expiry ? ` · expires ${expiry}` : ""}
+                  return expiry ? (
+                    <p className={`mt-1 text-[10px] font-medium ${statusPalette.detail}`}>
+                      {expiry}
                     </p>
-                  );
-                }
-
-                if (isPending) {
-                  return (
-                    <p className="mt-2 text-[11px] font-medium text-amber-700">
-                      Payment submitted · awaiting approval
-                    </p>
-                  );
+                  ) : null;
                 }
 
                 /*
@@ -634,8 +1374,8 @@ export default function FeaturesPage() {
                   feature.activation?.expiresAt
                 ) {
                   return (
-                    <p className="mt-2 text-[11px] font-medium text-amber-700">
-                      Expired {formatDate(feature.activation.expiresAt)}
+                    <p className="mt-1 text-[10px] font-medium text-amber-700">
+                      Ended {formatDate(feature.activation.expiresAt)}
                     </p>
                   );
                 }
@@ -646,40 +1386,74 @@ export default function FeaturesPage() {
               return (
                 <Card
                   key={feature.key}
-                  className={`flex flex-col p-5 transition ${
-                    isActive
-                      ? "border-green-300 bg-green-50/40"
-                      : isPending
-                        ? "border-amber-300 bg-amber-50/30"
-                        : isSelected
-                          ? "border-orange-400 bg-orange-50/40"
-                          : "hover:-translate-y-0.5 hover:shadow-md"
+                  className={`group relative flex min-h-[202px] flex-col overflow-hidden rounded-2xl border p-4 shadow-sm transition-all duration-200 ${
+                    isActive || isPending || isSelected
+                      ? statusPalette.card
+                      : `border-slate-200 bg-white ${cardPalette.hover} hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-900/5`
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                        isActive
-                          ? "bg-green-100 text-green-700"
-                          : isPending
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-orange-100 text-orange-600"
+                      className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-sm ring-1 ring-black/5 ${
+                        isActive || isPending || isSelected
+                          ? statusPalette.icon
+                          : "bg-slate-100 text-slate-700"
                       }`}
                     >
                       <Icon className="h-5 w-5" />
                     </div>
 
-                    <div className="text-right">
+                    <div
+                      aria-hidden="true"
+                      className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl border px-2 ${cardPalette.artwork}`}
+                    >
+                      {cardCategory === "storefront" ? (
+                        <div className="flex items-end gap-1">
+                          {[
+                            ["from-amber-200 to-orange-100", "h-1.5"],
+                            ["from-orange-200 to-amber-100", "h-2"],
+                            ["from-yellow-200 to-amber-100", "h-1.5"],
+                          ].map(([tone, lineHeight], index) => (
+                            <span key={`${tone}-${index}`} className={`relative h-7 w-7 overflow-hidden rounded-md border border-white bg-gradient-to-br ${tone} shadow-sm`}>
+                              <span className={`absolute bottom-1 left-1 right-1 ${lineHeight} rounded-full bg-white/80`} />
+                            </span>
+                          ))}
+                        </div>
+                      ) : cardCategory === "customers" ? (
+                        <div className="flex items-center -space-x-1.5">
+                          {["bg-purple-300", "bg-violet-300", "bg-purple-400"].map((tone) => (
+                            <span key={tone} className={`h-6 w-6 rounded-full border-2 border-white ${tone}`} />
+                          ))}
+                          <span className="ml-2 flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100 text-violet-800">
+                            <Gift className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                      ) : cardCategory === "sales" ? (
+                        <div className="flex h-7 items-end gap-1">
+                          {["h-3", "h-5", "h-4", "h-7", "h-5"].map((height, index) => (
+                            <span key={`${height}-${index}`} className={`${height} w-3 rounded-t-sm ${index === 3 ? "bg-blue-700" : "bg-blue-200"}`} />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-4 gap-1">
+                          {Array.from({ length: 8 }, (_, index) => (
+                            <span key={index} className={`h-2.5 w-2.5 rounded-[3px] ${[1, 4, 6].includes(index) ? "bg-teal-500" : "bg-teal-100"}`} />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-[104px] rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-right shadow-sm">
                       {isFree ? (
-                        <p className="text-base font-extrabold leading-snug">
-                          Lifetime free
+                        <p className={`text-base font-bold ${cardPalette.free}`}>
+                          Free for life
                         </p>
                       ) : (
                         <>
-                          <p className="text-lg font-extrabold">
+                          <p className="whitespace-nowrap text-lg font-extrabold leading-5 tracking-tight text-slate-950 sm:text-xl">
                             {inr(feature.yearlyPrice)}
                           </p>
-                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                             per year
                           </p>
                         </>
@@ -687,39 +1461,59 @@ export default function FeaturesPage() {
                     </div>
                   </div>
 
-                  <h3 className="mt-3 flex flex-wrap items-center gap-2 font-bold">
-                    {feature.label}
-
-                    {isActive && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">
-                        <Check className="h-3 w-3" />
-                        Activated
+                  <div className="mt-3 flex min-w-0 items-center gap-2">
+                    <h3 className="min-w-0 flex-1 truncate text-base font-bold leading-6 tracking-tight text-slate-900 sm:text-lg">
+                      {feature.label}
+                    </h3>
+                    {isActive && !isSelected && (
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
+                        Purchased
                       </span>
                     )}
 
                     {isPending && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                        <Clock3 className="h-3 w-3" />
-                        Awaiting approval
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
+                        Payment pending
+                      </span>
+                    )}
+
+                    {isSelected && !isPending && !isActive && (
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
+                        Added · unpaid
+                      </span>
+                    )}
+                    {isSelected && isActive && (
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
+                        Renewal · unpaid
                       </span>
                     )}
 
                     {feature.state === "expired" && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                      <span className="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[9px] font-bold text-neutral-800">
                         Expired
                       </span>
                     )}
 
                     {feature.state === "deactivated" && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-600">
                         Off
                       </span>
                     )}
-                  </h3>
+                  </div>
 
-                  <p className="mt-1 flex-1 text-xs text-muted-foreground">
+                  <p className="mt-1 line-clamp-1 text-xs leading-5 text-slate-500">
                     {feature.description}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setDetailsFeature(feature)}
+                    className="mt-2 inline-flex w-fit items-center gap-2 rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-left text-sm font-semibold text-black transition hover:border-neutral-500 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+                    aria-label={`See what ${feature.label} does and when to choose it`}
+                  >
+                    <Info className="h-4 w-4 shrink-0" />
+                    <span>How it helps</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  </button>
                   {renderActivationBadge()}
 
                   {/* Manage panel */}
@@ -834,16 +1628,16 @@ export default function FeaturesPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-3 flex items-center gap-2">
+                    <div className="mt-auto flex items-center gap-2 pt-4">
                       {isPending ? (
-                        <span className="flex-1 text-[11px] text-amber-700">
-                          Payment submitted - nothing more to do
+                        <span className="flex-1 text-[11px] font-medium text-neutral-700">
+                          Awaiting payment confirmation
                         </span>
                       ) : isActive ? (
                         <>
                           <span className="flex-1 text-[11px] text-muted-foreground">
                             {isFree
-                              ? "Lifetime free - nothing to renew"
+                              ? "Included at no cost"
                               : left !== null && left >= 0
                                 ? `Active · ${left} day${left === 1 ? "" : "s"} left`
                                 : "Active"}
@@ -852,6 +1646,7 @@ export default function FeaturesPage() {
                           <Button
                             size="sm"
                             variant="outline"
+                            className="shrink-0 rounded-xl"
                             onClick={() => {
                               trackBusinessEvent("feature_manage_open", "/business/features");
 
@@ -868,21 +1663,12 @@ export default function FeaturesPage() {
                         </span>
                       ) : (
                         <>
-                          <span className="flex-1 text-[11px] text-muted-foreground">
-                            {feature.state === "expired" ||
-                            feature.state === "deactivated"
-                              ? "Pay to bring it back - your data is intact"
-                              : "Add to your next payment"}
-                          </span>
-
                           <Button
                             size="sm"
                             variant={isSelected ? "outline" : "default"}
-                            className={
-                              isSelected
-                                ? ""
-                                : "bg-gradient-to-r from-orange-500 to-rose-500"
-                            }
+                            className={`ml-auto shrink-0 rounded-xl px-4 ${
+                              isSelected ? "border-orange-300 bg-orange-100 text-orange-900" : "bg-orange-700 shadow-sm shadow-orange-200 hover:bg-orange-800"
+                            }`}
                             onClick={() => toggleSelect(feature.key)}
                           >
                             {isSelected ? (
@@ -894,7 +1680,7 @@ export default function FeaturesPage() {
                               feature.state === "deactivated" ? (
                               "Re-activate"
                             ) : (
-                              "Add"
+                              "Add feature"
                             )}
                           </Button>
                         </>
@@ -904,7 +1690,27 @@ export default function FeaturesPage() {
                 </Card>
               );
             })}
-          </div>
+            </div>
+          ) : (
+            <Card className="flex flex-col items-center px-6 py-12 text-center shadow-sm">
+              <Search className="h-8 w-8 text-muted-foreground" />
+              <h3 className="mt-3 font-bold">No matching features</h3>
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                Try a different search, or view all features to explore the
+                complete marketplace.
+              </p>
+              <Button
+                className="mt-4"
+                variant="outline"
+                onClick={() => {
+                  setSearchQuery("");
+                  setActiveCategory("all");
+                }}
+              >
+                View all features
+              </Button>
+            </Card>
+          )}
 
           {/* =====================================================
               FEATURE CONFIG PANEL
@@ -947,213 +1753,1225 @@ export default function FeaturesPage() {
                 })()}
               </Card>
             )}
+            </>
+          )}
 
           {/* =====================================================
               PAYMENT PANEL
           ===================================================== */}
 
-          {selected.length > 0 && (
-            <Card className="mt-6 border-orange-300 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+          {selected.length > 0 && checkoutMode && (
+            <FeatureCheckout
+              features={selectedFeatures}
+              selectedCount={selected.length}
+              total={total}
+              payable={payable}
+              coupon={coupon}
+              couponCode={couponCode}
+              couponLoading={couponLoading}
+              upiId={indocia_UPI_ID}
+              upiName={indocia_UPI_NAME}
+              upiQrCode={upiQrCode}
+              upiTransactionId={upiTransactionId}
+              paymentScreenshot={paymentScreenshot}
+              paymentScreenshotName={paymentScreenshotName}
+              formError={formError}
+              submitting={submitting}
+              formatMoney={inr}
+              onBack={() => setCheckoutMode(false)}
+              onUpiTransactionIdChange={(value) => {
+                setUpiTransactionId(value);
+                setFormError("");
+              }}
+              onPaymentScreenshotChange={handlePaymentScreenshot}
+              onRemovePaymentScreenshot={() => {
+                setPaymentScreenshot("");
+                setPaymentScreenshotName("");
+              }}
+              onRemoveFeature={(feature) => {
+                toggleSelect(feature.key);
+                if (selected.length === 1) setCheckoutMode(false);
+              }}
+              onCouponCodeChange={(value) => {
+                setCouponCode(value);
+                setCoupon(null);
+                setFormError("");
+              }}
+              onApplyCoupon={applyCouponCode}
+              onSubmit={submitRequest}
+              onClearOrder={() => {
+                setSelected([]);
+                setFormError("");
+                setCheckoutMode(false);
+              }}
+            />
+          )}
+
+        </>
+      )}
+
+      <Dialog
+        open={Boolean(detailsFeature)}
+        onOpenChange={(open) => {
+          if (!open) setDetailsFeature(null);
+        }}
+      >
+        {detailsFeature && (
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader className="pr-8 text-left">
+              <div className="mb-2 flex items-center gap-3">
+                {(() => {
+                  const Icon = ICONS[detailsFeature.icon] || Sparkles;
+                  return (
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                  );
+                })()}
                 <div>
-                  <h2 className="font-bold">
-                    Pay for {selected.length} feature
-                    {selected.length === 1 ? "" : "s"}
-                  </h2>
-
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    One payment covers everything below.
+                  <DialogTitle className="text-xl">
+                    {detailsFeature.label}
+                  </DialogTitle>
+                  <p className="mt-1 text-sm font-bold text-orange-700">
+                    {Number(detailsFeature.yearlyPrice || 0) <= 0
+                      ? "Free for life"
+                      : `${inr(detailsFeature.yearlyPrice)} per year`}
                   </p>
                 </div>
-
-                <p className="text-right">
-                  {coupon ? (
-                    <>
-                      <span className="mr-2 text-sm font-medium text-muted-foreground line-through">
-                        {inr(total)}
-                      </span>
-                      <span className="text-2xl font-extrabold">
-                        {inr(payable)}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-2xl font-extrabold">{inr(total)}</span>
-                  )}
-                </p>
               </div>
+              <DialogDescription className="text-sm leading-6">
+                {detailsFeature.description} See what it does, when it helps,
+                and whether it fits your business before you add it.
+              </DialogDescription>
+            </DialogHeader>
 
-              <ul className="mt-3 space-y-1 text-xs">
-                {selectedFeatures.map((feature) => (
-                  <li
-                    key={feature.key}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-green-600" />
-                      <span className="truncate">{feature.label}</span>
-                    </span>
+            <section
+              aria-label={`How ${detailsFeature.label} works`}
+              className="overflow-hidden rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-rose-50 p-3 sm:p-4"
+            >
+              {(() => {
+                const preview = FEATURE_PREVIEWS[detailsFeature.key] || {
+                  section: "Business workspace",
+                  title: detailsFeature.label,
+                  stats: [["Ready", "Feature status"], ["Easy", "Setup"], ["Anytime", "Manage"]],
+                  rows: [
+                    ["Feature setup", "Configure it for your business", "Ready", detailsFeature.icon],
+                    ["Customer experience", "Available from your business", "Enabled", detailsFeature.icon],
+                    ["Manage anytime", "Keep track from your workspace", "View details", "Settings2"],
+                  ],
+                };
+                const FeatureIcon = ICONS[detailsFeature.icon] || Sparkles;
+                const isPremiumStorefront =
+                  detailsFeature.key === "premiumStorefront";
+                const isCatalog =
+                  detailsFeature.key === "catalog250" ||
+                  detailsFeature.key === "unlimitedCatalog";
+                const isBooking =
+                  detailsFeature.key === "bookings";
+                const isResources = detailsFeature.key === "resources";
+                const isRelationshipFeature =
+                  detailsFeature.key === "customerWallet" ||
+                  detailsFeature.key === "membership" ||
+                  detailsFeature.key === "coupons";
 
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="font-semibold">
-                        {inr(feature.yearlyPrice)}
+                return (
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-orange-900/5">
+                    <div className="flex items-center justify-between gap-2 border-b bg-slate-50 px-3 py-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-rose-500 text-white">
+                          <FeatureIcon className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-slate-800">
+                            {preview.section}
+                          </p>
+                          <p className="text-[9px] text-slate-500">
+                            {isPremiumStorefront
+                              ? "Customer-facing storefront"
+                              : "Your business workspace"}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-50 px-2 py-1 text-[9px] font-semibold text-green-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                        Example UI
                       </span>
+                    </div>
 
-                      <button
-                        type="button"
-                        onClick={() => toggleSelect(feature.key)}
-                        className="text-muted-foreground hover:text-red-600"
-                        aria-label={`Remove ${feature.label}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                    <div className="p-3 sm:p-4">
+                      {!isPremiumStorefront && (
+                        <>
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <h3 className="text-sm font-bold text-slate-900">
+                                {preview.title}
+                              </h3>
+                              <p className="mt-1 text-[10px] leading-4 text-slate-500">
+                                {detailsFeature.description}
+                              </p>
+                            </div>
+                            <FeatureIcon className="mt-1 h-5 w-5 shrink-0 text-orange-500" />
+                          </div>
 
-              {/* Coupon code - optional, priced against this cart. */}
-              <div className="mt-4">
-                <label
-                  htmlFor="feature-coupon-code"
-                  className="mb-2 block text-sm font-medium"
-                >
-                  Coupon code{" "}
-                  <span className="text-muted-foreground">(optional)</span>
-                </label>
+                          <div className="mt-3 grid grid-cols-3 gap-2">
+                            {preview.stats.map(([value, label], index) => (
+                              <div
+                                key={label}
+                                className={`min-w-0 rounded-lg border p-2 ${
+                                  index === 0
+                                    ? "border-orange-100 bg-orange-50/80"
+                                    : "border-slate-100 bg-slate-50"
+                                }`}
+                              >
+                                <p className="truncate text-xs font-bold text-slate-800 sm:text-sm">
+                                  {value}
+                                </p>
+                                <p className="mt-0.5 truncate text-[9px] text-slate-500">
+                                  {label}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
 
-                <div className="flex gap-2">
-                  <input
-                    id="feature-coupon-code"
-                    type="text"
-                    value={couponCode}
-                    onChange={(event) => {
-                      setCouponCode(event.target.value.toUpperCase());
-                      setCoupon(null);
-                      setFormError("");
-                    }}
-                    placeholder="Enter code"
-                    autoComplete="off"
-                    className="min-w-0 flex-1 rounded-xl border bg-background px-4 py-3 text-sm uppercase outline-none focus:border-orange-500"
-                  />
+                      {isPremiumStorefront ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                          <div className="flex items-center justify-between border-b border-slate-100 bg-white px-3 py-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-white">
+                                <span className="text-[9px]">✦</span>
+                              </span>
+                              <span className="text-[9px] font-extrabold text-slate-900">
+                                THE COZY TABLE
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-slate-500">
+                              <span className="hidden text-[8px] sm:inline">Home</span>
+                              <span className="hidden text-[8px] sm:inline">Menu</span>
+                              <Search className="h-3 w-3" />
+                              <ShoppingBag className="h-3 w-3" />
+                            </div>
+                          </div>
 
+                          <div
+                            className="relative isolate min-h-44 overflow-hidden bg-[#302119] px-3 py-5 text-white sm:min-h-56 sm:px-6 sm:py-7"
+                            style={{
+                              backgroundImage:
+                                "linear-gradient(90deg, rgba(20,14,10,.88) 0%, rgba(32,22,15,.72) 48%, rgba(32,22,15,.18) 100%), repeating-linear-gradient(90deg, transparent 0 42px, rgba(255,230,190,.08) 43px 46px, transparent 47px 76px), linear-gradient(135deg, #806044 0%, #463226 48%, #241b16 100%)",
+                            }}
+                          >
+                            <div className="absolute right-3 top-4 -z-10 h-28 w-28 rounded-t-full border-[5px] border-amber-100/20 bg-gradient-to-b from-amber-200/20 to-orange-950/30 sm:right-10 sm:h-40 sm:w-40" />
+                            <div className="absolute right-8 top-8 -z-10 h-20 w-20 rounded-t-full border-2 border-amber-100/15 bg-gradient-to-b from-orange-100/15 to-transparent sm:right-16 sm:top-10 sm:h-28 sm:w-28" />
+                            <div className="absolute bottom-0 right-0 -z-10 h-10 w-1/2 bg-gradient-to-t from-black/60 to-transparent" />
+                            <div className="absolute bottom-5 right-8 -z-10 h-3 w-28 rounded-full bg-amber-100/25 blur-[1px] sm:right-16 sm:w-40" />
+                            <div className="absolute bottom-3 right-14 -z-10 h-8 w-2 rounded-full bg-amber-100/20 sm:right-24" />
+                            <div className="absolute bottom-3 right-28 -z-10 h-8 w-2 rounded-full bg-amber-100/20 sm:right-40" />
+
+                            <div className="relative z-10 max-w-[62%] sm:max-w-[55%]">
+                              <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-orange-200 sm:text-[9px]">
+                                Fresh from our kitchen
+                              </p>
+                              <h4 className="mt-1.5 text-2xl font-extrabold leading-none tracking-tight sm:text-4xl">
+                                The Cozy Table
+                              </h4>
+                              <p className="mt-2 max-w-64 text-[9px] leading-4 text-white/85 sm:text-[10px]">
+                                Comfort food, baked fresh and made to be shared.
+                              </p>
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                <span className="rounded-full bg-black/30 px-2 py-1 text-[8px] text-white/90">
+                                  Open today · 9 AM–9 PM
+                                </span>
+                                <span className="rounded-full bg-black/30 px-2 py-1 text-[8px] text-white/90">
+                                  Jaipur
+                                </span>
+                              </div>
+                              <span className="mt-3 inline-flex items-center rounded-md bg-orange-700 px-3 py-2 text-[9px] font-bold text-white shadow-md sm:mt-4">
+                                <ShoppingBag className="mr-1.5 h-3 w-3" />
+                                Order now
+                                <ArrowRight className="ml-5 h-3 w-3" />
+                              </span>
+                            </div>
+
+                            <div className="absolute bottom-5 right-5 flex h-20 w-24 items-end justify-center sm:bottom-7 sm:right-10 sm:h-28 sm:w-36">
+                              <span className="absolute bottom-3 h-12 w-20 rounded-t-[45%] border border-amber-100/30 bg-gradient-to-b from-amber-200/80 to-orange-700/80 shadow-lg sm:h-16 sm:w-28" />
+                              <span className="absolute bottom-1 h-3 w-24 rounded-[50%] bg-amber-50 shadow-md sm:w-36" />
+                              <span className="absolute bottom-4 left-7 h-8 w-8 rounded-full bg-orange-300/90 shadow-inner sm:bottom-5 sm:left-10 sm:h-10 sm:w-10" />
+                              <span className="absolute bottom-5 right-7 h-6 w-6 rounded-full bg-rose-200/90 shadow-inner sm:bottom-6 sm:right-10 sm:h-8 sm:w-8" />
+                              <span className="absolute bottom-6 left-12 h-5 w-5 rounded-full bg-green-500/80 sm:bottom-8 sm:left-16" />
+                            </div>
+                          </div>
+
+                          <div className="relative z-10 mx-2 -mt-2 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-100 bg-white p-2 shadow-lg sm:mx-4 sm:gap-2 sm:p-2.5">
+                            {[
+                              [Sparkles, "Quality first", "Freshly made with care"],
+                              [ShoppingBag, "Easy ordering", "Order your favourites"],
+                              [Clock3, "Ready on time", "Pickup at your convenience"],
+                            ].map(([BenefitIcon, title, copy]) => (
+                              <div
+                                key={title}
+                                className="flex min-w-0 items-center gap-1.5 rounded-lg bg-orange-50/60 p-1.5 sm:gap-2 sm:p-2"
+                              >
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-orange-800 text-white sm:h-7 sm:w-7">
+                                  <BenefitIcon className="h-3 w-3" />
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[8px] font-bold text-slate-800 sm:text-[9px]">
+                                    {title}
+                                  </span>
+                                  <span className="hidden truncate text-[8px] text-slate-500 sm:block">
+                                    {copy}
+                                  </span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="bg-[#fff8ed] px-3 pb-3 pt-4 sm:px-4 sm:pb-4">
+                            <div className="mb-2 flex items-end justify-between">
+                              <div>
+                                <p className="text-[7px] font-bold uppercase tracking-[0.2em] text-orange-800">
+                                  Made fresh for you
+                                </p>
+                                <h5 className="mt-0.5 text-sm font-extrabold text-slate-900 sm:text-base">
+                                  Fresh favourites
+                                </h5>
+                              </div>
+                              <span className="text-[8px] font-semibold text-orange-800">
+                                View all →
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                              {[
+                                ["Chocolate cake", "₹499", "🍰", "from-amber-200 via-orange-100 to-rose-100"],
+                                ["Red velvet slice", "₹249", "🍰", "from-rose-200 via-pink-100 to-red-50"],
+                                ["Almond Danish", "₹150", "🥐", "from-yellow-200 via-amber-100 to-orange-50"],
+                                ["Sourdough loaf", "₹220", "🥖", "from-orange-200 via-yellow-100 to-amber-50"],
+                              ].map(([name, price, food, background]) => (
+                                <div
+                                  key={name}
+                                  className="min-w-0 overflow-hidden rounded-lg border border-orange-100 bg-white shadow-sm"
+                                >
+                                  <div
+                                    className={`relative flex h-14 items-center justify-center bg-gradient-to-br text-2xl sm:h-20 sm:text-3xl ${background}`}
+                                  >
+                                    <span aria-hidden="true">{food}</span>
+                                    <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-white/90 text-rose-500">
+                                      <Heart className="h-2.5 w-2.5" />
+                                    </span>
+                                  </div>
+                                  <div className="p-1 sm:p-1.5">
+                                    <p className="truncate text-[7px] font-bold text-slate-800 sm:text-[9px]">
+                                      {name}
+                                    </p>
+                                    <p className="mt-0.5 text-[7px] font-semibold text-slate-600 sm:text-[8px]">
+                                      {price}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="bg-white px-3 py-3 sm:px-4">
+                            <div className="mb-2 text-center">
+                              <p className="text-[7px] font-bold uppercase tracking-[0.2em] text-orange-800">
+                                Find your favourite
+                              </p>
+                              <p className="text-xs font-extrabold text-slate-900">
+                                Explore our menu
+                              </p>
+                            </div>
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {[
+                                ["Cakes", "🍰"],
+                                ["Pastries", "🥐"],
+                                ["Breads", "🥖"],
+                                ["Cookies", "🍪"],
+                              ].map(([category, food]) => (
+                                <div
+                                  key={category}
+                                  className="flex items-center gap-1.5 rounded-lg border border-slate-100 bg-gradient-to-r from-orange-50 to-rose-50 px-1.5 py-2 sm:gap-2 sm:px-2"
+                                >
+                                  <span className="text-base sm:text-lg">{food}</span>
+                                  <span className="truncate text-[8px] font-semibold text-slate-700 sm:text-[9px]">
+                                    {category}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-center gap-1.5 border-t border-slate-100 bg-slate-50 py-2 text-[8px] font-medium text-slate-500">
+                            <Check className="h-3 w-3 text-green-600" />
+                            Premium storefront · Brand templates · Wishlist · SEO
+                          </div>
+                        </div>
+                      ) : isCatalog ? (
+                        <div className="mt-3 grid grid-cols-3 gap-2">
+                          {preview.rows.map(([name, description, value, icon], index) => {
+                            const ItemIcon = ICONS[icon] || Package;
+                            const tileStyles = [
+                              "from-orange-100 to-amber-50 text-orange-600",
+                              "from-rose-100 to-orange-50 text-rose-600",
+                              "from-sky-100 to-indigo-50 text-sky-600",
+                            ];
+
+                            return (
+                              <div
+                                key={name}
+                                className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm"
+                              >
+                                <div
+                                  className={`relative flex h-20 items-center justify-center overflow-hidden bg-gradient-to-br sm:h-28 ${tileStyles[index]}`}
+                                >
+                                  <span className="absolute -right-3 -top-5 h-16 w-16 rounded-full bg-white/40" />
+                                  <span className="absolute -bottom-5 -left-3 h-14 w-14 rounded-full bg-white/40" />
+                                  <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white/80 shadow-sm">
+                                    <ItemIcon className="h-5 w-5" />
+                                  </span>
+                                </div>
+                                <div className="p-2.5">
+                                  <p className="truncate text-xs font-bold text-slate-800">
+                                    {name}
+                                  </p>
+                                  <p className="mt-1 truncate text-[10px] text-slate-500">
+                                    {description}
+                                  </p>
+                                  <p className="mt-2 text-xs font-bold text-orange-700">
+                                    {value}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : detailsFeature.key === "productBarcode" ? (
+                        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-100 p-3 sm:p-5">
+                          <div className="mx-auto max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                                  Sample product label
+                                </p>
+                                <p className="mt-1 text-sm font-bold text-slate-900">
+                                  Linen summer shirt
+                                </p>
+                                <p className="mt-1 text-[10px] text-slate-500">
+                                  SKU DEMO-001
+                                </p>
+                              </div>
+                              <span className="rounded-md bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">
+                                ₹1,299
+                              </span>
+                            </div>
+                            <div
+                              aria-label="Sample barcode"
+                              className="mt-4 h-14 rounded-sm"
+                              style={{
+                                backgroundImage:
+                                  "repeating-linear-gradient(90deg, #1e293b 0 2px, transparent 2px 4px, #1e293b 4px 5px, transparent 5px 8px, #1e293b 8px 11px, transparent 11px 13px, #1e293b 13px 14px, transparent 14px 18px)",
+                              }}
+                            />
+                            <p className="mt-2 text-center font-mono text-[10px] tracking-[0.35em] text-slate-500">
+                              890 1200 0012
+                            </p>
+                          </div>
+                          <div className="mx-auto mt-3 flex max-w-sm items-center justify-between rounded-lg bg-white px-3 py-2 text-[10px] text-slate-600 shadow-sm">
+                            <span className="flex items-center gap-1.5">
+                              <Check className="h-3.5 w-3.5 text-green-600" />
+                              Label ready to print
+                            </span>
+                            <span className="font-semibold">40 × 40 mm</span>
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "customerLogin" ? (
+                        <div className="mt-3 rounded-xl bg-gradient-to-br from-orange-50 via-rose-50 to-violet-50 p-3 sm:p-5">
+                          <div className="mx-auto max-w-xs rounded-2xl border border-white bg-white p-4 shadow-lg shadow-orange-900/10 sm:p-5">
+                            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/20">
+                              <UserRound className="h-5 w-5" />
+                            </div>
+                            <h4 className="mt-3 text-center text-sm font-bold text-slate-900">
+                              Welcome back
+                            </h4>
+                            <p className="mt-1 text-center text-[10px] text-slate-500">
+                              Sign in to continue to the shop
+                            </p>
+                            <div className="mt-4 rounded-lg border border-slate-200 px-3 py-2.5">
+                              <p className="text-[9px] font-medium text-slate-400">Mobile number</p>
+                              <p className="mt-1 text-xs font-semibold tracking-wider text-slate-700">+91 ••••• ••210</p>
+                            </div>
+                            <div className="mt-2 rounded-lg border border-slate-200 px-3 py-2.5">
+                              <p className="text-[9px] font-medium text-slate-400">One-time password</p>
+                              <p className="mt-1 text-sm font-bold tracking-[0.3em] text-slate-700">● ● ● ●</p>
+                            </div>
+                            <div className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-orange-600 py-2.5 text-[10px] font-bold text-white">
+                              Verify &amp; sign in
+                              <ArrowRight className="h-3 w-3" />
+                            </div>
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "invoices" ? (
+                        <div className="mt-3 rounded-xl bg-slate-100 p-3 sm:p-5">
+                          <div className="mx-auto max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                            <div className="flex items-center justify-between border-b border-dashed pb-3">
+                              <div>
+                                <p className="text-[9px] font-bold uppercase tracking-widest text-orange-600">
+                                  Sample business
+                                </p>
+                                <p className="mt-1 text-sm font-bold text-slate-900">
+                                  Tax invoice
+                                </p>
+                              </div>
+                              <ReceiptText className="h-7 w-7 text-orange-500" />
+                            </div>
+                            <div className="flex justify-between py-3 text-[10px]">
+                              <span className="text-slate-500">Invoice</span>
+                              <span className="font-semibold text-slate-800">INV-DEMO-001</span>
+                            </div>
+                            <div className="space-y-2 border-y border-slate-100 py-3 text-[10px]">
+                              <div className="flex justify-between gap-2">
+                                <span className="text-slate-600">Linen summer shirt × 1</span>
+                                <span className="font-medium">₹1,299</span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span className="text-slate-600">Delivery</span>
+                                <span className="font-medium">₹49</span>
+                              </div>
+                            </div>
+                            <div className="flex items-center justify-between pt-3">
+                              <span className="text-xs font-bold text-slate-800">Total paid</span>
+                              <span className="text-base font-extrabold text-slate-900">₹1,348</span>
+                            </div>
+                            <div className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-green-50 py-2 text-[10px] font-semibold text-green-700">
+                              <Check className="h-3.5 w-3.5" />
+                              Ready to share by WhatsApp or email
+                            </div>
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "customers" ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                          <div className="flex items-center justify-between gap-2 border-b bg-slate-50 p-3">
+                            <div>
+                              <p className="text-xs font-bold text-slate-800">Customers</p>
+                              <p className="mt-0.5 text-[9px] text-slate-500">
+                                Everyone who orders or books, together in one place
+                              </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-1.5 text-[9px] font-semibold text-white">
+                              <UserPlus className="h-3 w-3" />
+                              Add customer
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 p-2.5">
+                            {[
+                              ["128", "Total customers"],
+                              ["42", "With wallet"],
+                              ["16", "New this month"],
+                            ].map(([value, label]) => (
+                              <div key={label} className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2">
+                                <p className="text-sm font-extrabold text-slate-900">{value}</p>
+                                <p className="mt-0.5 truncate text-[9px] text-slate-500">{label}</p>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="mx-2.5 mb-2 overflow-hidden rounded-lg border border-slate-100">
+                            <div className="hidden grid-cols-[1.4fr_1fr_0.7fr_0.6fr] gap-2 bg-slate-50 px-3 py-2 text-[8px] font-bold uppercase tracking-wide text-slate-400 sm:grid">
+                              <span>Customer profile</span>
+                              <span>Recent activity</span>
+                              <span>Orders &amp; spend</span>
+                              <span>Wallet</span>
+                            </div>
+                            {preview.rows.map(([name, detail, status, icon], index) => {
+                              const CustomerIcon = ICONS[icon] || Contact;
+
+                              return (
+                                <div key={name} className="grid grid-cols-[1fr_auto] items-center gap-2 border-t border-slate-100 px-3 py-2 sm:grid-cols-[1.4fr_1fr_0.7fr_0.6fr]">
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white ${["bg-sky-500", "bg-violet-500", "bg-orange-500"][index]}`}>
+                                      {index + 1}
+                                    </span>
+                                    <span className="min-w-0">
+                                      <span className="block truncate text-[10px] font-bold text-slate-800">{name}</span>
+                                      <span className="block truncate text-[9px] text-slate-500">+91 ••••• ••{index === 0 ? "2410" : index === 1 ? "5832" : "9175"}</span>
+                                    </span>
+                                  </div>
+                                  <span className="hidden truncate text-[9px] text-slate-500 sm:flex sm:items-center sm:gap-1">
+                                    <CustomerIcon className="h-3 w-3" />
+                                    {detail}
+                                  </span>
+                                  <span className="hidden text-[9px] text-slate-600 sm:block">{index + 2} orders · ₹{(3200 + index * 850).toLocaleString("en-IN")}</span>
+                                  <span className="flex items-center justify-end gap-1 text-[9px] font-semibold text-emerald-700 sm:justify-start">
+                                    <Wallet className="h-3 w-3" />
+                                    ₹{index === 1 ? "0" : `${250 + index * 100}`}
+                                  </span>
+                                  <span className="col-span-2 truncate text-[9px] text-slate-500 sm:hidden">{status} · {detail}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="flex items-center justify-between border-t bg-slate-50 px-3 py-2 text-[9px] text-slate-500">
+                            <span>Showing sample customer records</span>
+                            <span>Search · Export</span>
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "teams" ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                          <div className="grid grid-cols-3 border-b bg-slate-50 p-1 text-center text-[9px] font-semibold">
+                            <span className="rounded-md bg-slate-900 px-2 py-1.5 text-white">Members &amp; roles</span>
+                            <span className="px-2 py-1.5 text-slate-500">Shifts</span>
+                            <span className="px-2 py-1.5 text-slate-500">Attendance</span>
+                          </div>
+                          <div className="flex items-center justify-between px-3 py-2.5">
+                            <div>
+                              <p className="text-xs font-bold text-slate-800">Your team</p>
+                              <p className="text-[9px] text-slate-500">2 staff · 1 manager</p>
+                            </div>
+                            <span className="inline-flex items-center gap-1 rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">
+                              <UserPlus className="h-3 w-3" /> Add member
+                            </span>
+                          </div>
+                          {[
+                            ["Owner", "Full business access", true],
+                            ["Team member 01", "Sales associate · On shift", false],
+                          ].map(([name, role, owner], index) => (
+                            <div key={name} className="mx-2.5 flex items-center gap-2.5 border-t border-slate-100 px-2 py-2">
+                              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ${owner ? "bg-orange-500" : "bg-violet-500"}`}>
+                                {owner ? "O" : "T"}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[10px] font-bold text-slate-800">{name}</span>
+                                <span className="block truncate text-[9px] text-slate-500">{role}</span>
+                              </span>
+                              <span className={`rounded-full px-2 py-1 text-[8px] font-semibold ${owner ? "bg-amber-50 text-amber-700" : "bg-green-50 text-green-700"}`}>
+                                {owner ? "OWNER" : "ON SHIFT"}
+                              </span>
+                              <Settings2 className="h-3.5 w-3.5 text-slate-400" />
+                            </div>
+                          ))}
+                          <div className="mx-2.5 mb-2.5 mt-2 overflow-hidden rounded-lg border border-slate-100">
+                            <div className="grid grid-cols-[1fr_repeat(3,34px)] bg-slate-50 px-2 py-1.5 text-[8px] font-bold uppercase text-slate-400">
+                              <span>Feature access</span><span className="text-center">View</span><span className="text-center">Edit</span><span className="text-center">Add</span>
+                            </div>
+                            {["Orders & appointments", "Products & categories", "Customers"].map((item, index) => (
+                              <div key={item} className="grid grid-cols-[1fr_repeat(3,34px)] items-center border-t border-slate-100 px-2 py-1.5 text-[9px] text-slate-600">
+                                <span>{item}</span>
+                                {[0, 1, 2].map((permission) => (
+                                  <span key={permission} className="flex justify-center">
+                                    <span className={`h-3 w-3 rounded-sm border ${permission === 0 || (index === 1 && permission === 1) ? "border-orange-500 bg-orange-500" : "border-slate-300 bg-white"}`}>
+                                      {(permission === 0 || (index === 1 && permission === 1)) && <Check className="h-3 w-3 text-white" />}
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "multiOutlet" ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                          <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
+                            <span>
+                              <span className="block text-xs font-bold text-slate-800">Your outlets</span>
+                              <span className="mt-0.5 block text-[9px] text-slate-500">All locations managed in one account</span>
+                            </span>
+                            <span className="rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">+ Add outlet</span>
+                          </div>
+                          <div className="p-2.5">
+                            {preview.rows.map(([name, detail, status], index) => (
+                              <div key={name} className="flex items-center gap-2.5 border-b border-slate-100 px-1.5 py-3 last:border-0">
+                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${index === 0 ? "bg-orange-50 text-orange-600" : "bg-slate-100 text-slate-500"}`}>
+                                  <Store className="h-4 w-4" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="truncate text-xs font-bold text-slate-800">{name}</span>
+                                    {index === 0 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-semibold text-slate-500">MAIN</span>}
+                                  </span>
+                                  <span className="mt-1 flex items-center gap-1 truncate text-[9px] text-slate-500">
+                                    <MapPin className="h-3 w-3 shrink-0" />
+                                    {detail}
+                                  </span>
+                                </span>
+                                <span className={`rounded-md px-2 py-1 text-[9px] font-semibold ${status === "Open" ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-600"}`}>{status}</span>
+                                <Settings2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-[9px] text-slate-500">
+                            <span>Branches stay connected to one business</span>
+                            <span className="font-semibold text-orange-700">3 locations</span>
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "customerWallet" ? (
+                        <div className="mt-3 space-y-2.5">
+                          <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 via-slate-800 to-orange-950 p-4 text-white shadow-md">
+                            <span className="absolute -right-7 -top-10 h-32 w-32 rounded-full bg-orange-400/20 blur-2xl" />
+                            <div className="relative flex items-start justify-between">
+                              <span>
+                                <span className="block text-[9px] font-semibold uppercase tracking-widest text-orange-200">Customer wallet</span>
+                                <span className="mt-2 block text-2xl font-extrabold">₹1,250</span>
+                                <span className="mt-1 block text-[9px] text-white/60">Sample customer balance</span>
+                              </span>
+                              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
+                                <Wallet className="h-5 w-5 text-orange-200" />
+                              </span>
+                            </div>
+                            <div className="relative mt-4 flex items-center justify-between border-t border-white/15 pt-3">
+                              <span className="flex items-center gap-1.5 text-[10px] text-white/80">
+                                <Star className="h-3.5 w-3.5 text-amber-300" />
+                                120 loyalty points
+                              </span>
+                              <span className="rounded-md bg-white/10 px-2 py-1 text-[9px] font-semibold">View rewards</span>
+                            </div>
+                          </div>
+                          <div className="rounded-xl border border-slate-200 bg-white p-3">
+                            <div className="flex items-center justify-between">
+                              <span>
+                                <span className="block text-[10px] font-bold text-slate-800">Loyalty progress</span>
+                                <span className="mt-0.5 block text-[9px] text-slate-500">Earn points when orders are completed</span>
+                              </span>
+                              <span className="text-[9px] font-bold text-orange-700">120 / 200 pts</span>
+                            </div>
+                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-full w-3/5 rounded-full bg-gradient-to-r from-orange-500 to-rose-500" />
+                            </div>
+                            <div className="mt-2 flex items-center justify-between text-[9px] text-slate-500">
+                              <span>₹1 spent = 1 point</span><span>80 points to next reward</span>
+                            </div>
+                          </div>
+                          <div className="rounded-xl border border-slate-200 bg-white">
+                            <div className="border-b bg-slate-50 px-3 py-2 text-[10px] font-bold text-slate-700">Recent wallet activity</div>
+                            {[
+                              ["Order reward", "Points earned today", "+25 pts", Star],
+                              ["Wallet top-up", "Added to customer wallet", "+₹500", Wallet],
+                            ].map(([title, detail, amount, ActivityIcon]) => (
+                              <div key={title} className="flex items-center gap-2.5 border-b border-slate-100 px-3 py-2.5 last:border-0">
+                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-50 text-orange-600"><ActivityIcon className="h-3.5 w-3.5" /></span>
+                                <span className="min-w-0 flex-1"><span className="block text-[10px] font-semibold text-slate-800">{title}</span><span className="block text-[9px] text-slate-500">{detail}</span></span>
+                                <span className="text-[10px] font-bold text-green-700">{amount}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "membership" ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                          <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
+                            <span><span className="block text-xs font-bold text-slate-800">Membership plans</span><span className="mt-0.5 block text-[9px] text-slate-500">Create paid plans and reward your regulars</span></span>
+                            <span className="rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">+ Create plan</span>
+                          </div>
+                          <div className="grid gap-2 p-2.5 sm:grid-cols-2">
+                            <div className="relative overflow-hidden rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-3">
+                              <span className="absolute -right-5 -top-5 h-16 w-16 rounded-full bg-amber-100/80" />
+                              <div className="relative flex items-center justify-between">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400 text-white"><Crown className="h-4 w-4" /></span>
+                                <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-800">POPULAR</span>
+                              </div>
+                              <p className="relative mt-3 text-xs font-extrabold text-slate-900">Gold membership</p>
+                              <p className="mt-1 text-[9px] text-slate-500">For customers who visit often</p>
+                              <p className="mt-3 text-lg font-extrabold text-slate-900">₹499<span className="text-[9px] font-medium text-slate-500"> / month</span></p>
+                              <div className="mt-2 flex items-center gap-1 text-[9px] font-semibold text-green-700"><Check className="h-3 w-3" />10% off eligible orders</div>
+                            </div>
+                            <div className="rounded-xl border border-slate-200 bg-white p-3">
+                              <div className="flex items-center justify-between">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><Crown className="h-4 w-4" /></span>
+                                <span className="rounded-full bg-green-50 px-2 py-1 text-[8px] font-bold text-green-700">ACTIVE</span>
+                              </div>
+                              <p className="mt-3 text-xs font-extrabold text-slate-900">Member benefit</p>
+                              <p className="mt-1 text-[9px] text-slate-500">Discount applies at checkout</p>
+                              <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-2">
+                                <span className="text-[9px] text-slate-500">Sample member</span>
+                                <span className="text-[10px] font-bold text-orange-700">10% off</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mx-2.5 mb-2.5 flex items-center gap-2 rounded-lg bg-violet-50 px-3 py-2 text-[9px] text-violet-800">
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                            Members see their benefits when they sign in and shop
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "coupons" ? (
+                        <div className="mt-3 space-y-2.5">
+                          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                            <div className="flex items-center justify-between border-b px-3 py-2.5">
+                              <span><span className="block text-xs font-bold text-slate-800">Referral rewards</span><span className="mt-0.5 block text-[9px] text-slate-500">Reward customers for inviting friends</span></span>
+                              <span className="rounded-full bg-green-50 px-2 py-1 text-[9px] font-bold text-green-700">PROGRAM ON</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 p-2.5">
+                              {[["Referrer reward", "₹50 wallet credit"], ["Friend reward", "₹50 wallet credit"], ["Qualifies on", "Completed order"], ["Referral window", "30 days"]].map(([label, value]) => (
+                                <div key={label} className="rounded-lg border border-slate-100 bg-slate-50 p-2">
+                                  <p className="text-[9px] text-slate-500">{label}</p>
+                                  <p className="mt-1 text-[10px] font-bold text-slate-800">{value}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            {[
+                              [UserPlus, "1", "Referral shared"],
+                              [ShoppingBag, "1", "Order completed"],
+                              [Wallet, "₹50", "Paid to wallet"],
+                            ].map(([MetricIcon, value, label], index) => (
+                              <div key={label} className="rounded-xl border border-slate-200 bg-white p-2.5">
+                                <MetricIcon className={`h-3.5 w-3.5 ${["text-orange-600", "text-violet-600", "text-green-600"][index]}`} />
+                                <p className="mt-1 text-sm font-extrabold text-slate-900">{value}</p>
+                                <p className="mt-0.5 text-[8px] leading-3 text-slate-500">{label}</p>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-2 rounded-xl border border-green-100 bg-green-50 px-3 py-2.5 text-[9px] text-green-800">
+                            <Check className="h-3.5 w-3.5 shrink-0" />
+                            Wallet credit is paid only after the friend completes a qualifying order
+                          </div>
+                        </div>
+                      ) : isBooking ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-white">
+                          <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
+                            <span className="text-xs font-bold text-slate-800">
+                              Today&apos;s schedule
+                            </span>
+                            <span className="text-[10px] font-medium text-slate-500">
+                              3 sample bookings
+                            </span>
+                          </div>
+                          <div className="space-y-2 p-2.5 sm:p-3">
+                            {preview.rows.map(([name, detail, status, icon], index) => {
+                              const SlotIcon = ICONS[icon] || CalendarClock;
+                              const slotColors = [
+                                "border-l-orange-400 bg-orange-50/70",
+                                "border-l-violet-400 bg-violet-50/70",
+                                "border-l-green-400 bg-green-50/70",
+                              ];
+
+                              return (
+                                <div
+                                  key={name}
+                                  className={`flex items-center gap-3 rounded-lg border-l-[3px] px-3 py-2.5 ${slotColors[index]}`}
+                                >
+                                  <span className="w-14 shrink-0 text-[10px] font-bold text-slate-700">
+                                    {index === 0 ? "9:30 AM" : index === 1 ? "11:00 AM" : "1:30 PM"}
+                                  </span>
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600 shadow-sm">
+                                    <SlotIcon className="h-4 w-4" />
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-xs font-bold text-slate-800">{name}</span>
+                                    <span className="mt-0.5 block truncate text-[10px] text-slate-500">{detail}</span>
+                                  </span>
+                                  <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[9px] font-semibold text-slate-600">{status}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : isResources ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                          <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
+                            <span>
+                              <span className="block text-xs font-bold text-slate-800">Bookable resources</span>
+                              <span className="mt-0.5 block text-[9px] text-slate-500">Customers choose an available resource when booking</span>
+                            </span>
+                            <span className="rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">+ Add resource</span>
+                          </div>
+                          <div className="divide-y divide-slate-100 px-2.5">
+                            {preview.rows.map(([name, detail, status], index) => (
+                              <div key={name} className="flex items-center gap-2.5 py-3">
+                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${index === 0 ? "bg-orange-50 text-orange-600" : "bg-slate-100 text-slate-500"}`}>
+                                  {index === 1 ? <Armchair className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="truncate text-xs font-bold text-slate-800">{name}</span>
+                                    {index === 0 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-semibold text-slate-500">1st floor</span>}
+                                  </span>
+                                  <span className="mt-1 block truncate text-[9px] text-slate-500">{detail}</span>
+                                  <span className="mt-1 block text-[8px] text-slate-400">Sample shop · Qty {index + 1} · ₹1,200 / night</span>
+                                </span>
+                                <span className={`rounded-md px-2 py-1 text-[9px] font-semibold ${status === "Available" ? "bg-green-50 text-green-700" : status === "Reserved" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{status}</span>
+                                <Settings2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-[9px] text-slate-500">
+                            <span>Resources connect to your booking schedule</span>
+                            <span className="font-semibold text-orange-700">8 active</span>
+                          </div>
+                        </div>
+                      ) : detailsFeature.key === "inventory" ? (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-white">
+                          <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
+                            <span className="text-xs font-bold text-slate-800">Stock health</span>
+                            <span className="flex items-center gap-1 text-[10px] font-semibold text-orange-700">
+                              <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+                              6 need attention
+                            </span>
+                          </div>
+                          <div className="space-y-3 p-3">
+                            {preview.rows.map(([name, detail, value, icon], index) => {
+                              const StockIcon = ICONS[icon] || Package;
+                              const barColors = ["bg-green-500", "bg-orange-500", "bg-sky-500"];
+                              const widths = ["w-3/4", "w-1/4", "w-1/2"];
+
+                              return (
+                                <div key={name}>
+                                  <div className="flex items-center gap-2">
+                                    <StockIcon className="h-4 w-4 shrink-0 text-slate-400" />
+                                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{name}</span>
+                                    <span className={`text-[10px] font-bold ${index === 1 ? "text-orange-700" : "text-slate-600"}`}>{value}</span>
+                                  </div>
+                                  <div className="ml-6 mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                                    <div className={`h-full rounded-full ${barColors[index]} ${widths[index]}`} />
+                                  </div>
+                                  <p className="ml-6 mt-1 text-[9px] text-slate-500">{detail}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : isRelationshipFeature ? (
+                        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                          {preview.rows.map(([title, detail, value, icon], index) => {
+                            const StepIcon = ICONS[icon] || Gift;
+                            const stepColors = [
+                              "bg-orange-50 text-orange-600",
+                              "bg-violet-50 text-violet-600",
+                              "bg-green-50 text-green-600",
+                            ];
+
+                            return (
+                              <div key={title} className="relative rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
+                                <div className="flex items-center justify-between">
+                                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-slate-50 to-white text-slate-700 shadow-sm">
+                                    <StepIcon className="h-4 w-4" />
+                                  </span>
+                                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${stepColors[index]}`}>
+                                    {index + 1}
+                                  </span>
+                                </div>
+                                <p className="mt-3 text-xs font-bold text-slate-800">{title}</p>
+                                <p className="mt-1 min-h-8 text-[10px] leading-4 text-slate-500">{detail}</p>
+                                <p className="mt-2 inline-flex rounded-full bg-slate-50 px-2 py-1 text-[9px] font-semibold text-slate-700">{value}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="mt-3 overflow-hidden rounded-lg border border-slate-100">
+                          <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2">
+                            <span className="text-xs font-bold text-slate-700">
+                              {detailsFeature.key === "teams"
+                                ? "Team members"
+                                : detailsFeature.key === "multiOutlet"
+                                  ? "Your outlets"
+                                  : detailsFeature.key === "customerLogin"
+                                    ? "Sign in securely"
+                                    : "Recent activity"}
+                            </span>
+                            <span className="text-[10px] font-medium text-slate-400">
+                              SAMPLE
+                            </span>
+                          </div>
+                          <div className="divide-y divide-slate-100">
+                            {preview.rows.map(([title, detail, value, icon], index) => {
+                              const RowIcon = ICONS[icon] || Sparkles;
+
+                              return (
+                                <div
+                                  key={title}
+                                  className="flex items-center gap-3 px-3 py-3"
+                                >
+                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-700">
+                                    <RowIcon className="h-4 w-4" />
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-xs font-semibold text-slate-800">
+                                      {title}
+                                    </p>
+                                    <p className="mt-0.5 truncate text-[10px] text-slate-500">
+                                      {detail}
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 rounded-md bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-600">
+                                    {value}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+            </section>
+
+            <div className="space-y-4">
+              <section className="rounded-2xl border border-orange-100 bg-orange-50/70 p-4">
+                <h3 className="flex items-center gap-2 text-sm font-bold">
+                  <Lightbulb className="h-4 w-4 text-orange-600" />
+                  What business need does it solve?
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
+                  {getFeatureGuide(detailsFeature).helps}
+                </p>
+              </section>
+
+              <section className="rounded-2xl border p-4">
+                <h3 className="text-sm font-bold">
+                  When should I choose it?
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
+                  {getFeatureGuide(detailsFeature).bestFor}
+                </p>
+              </section>
+
+              <section className="rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+                <h3 className="text-sm font-bold">Example in practice</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
+                  {getFeatureGuide(detailsFeature).example}
+                </p>
+              </section>
+
+              <section>
+                <h3 className="text-sm font-bold">What you get</h3>
+                <ul className="mt-2 space-y-2">
+                  {getFeatureGuide(detailsFeature).includes.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-2 text-sm leading-5 text-slate-700"
+                    >
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {FEATURES[detailsFeature.key]?.requires && (
+                <p className="rounded-xl border bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                  <span className="font-bold text-slate-800">Before you add it:</span>{" "}
+                  This feature requires{" "}
+                  {getRequirementLabels(detailsFeature.key).join(" and ")} to be
+                  active.
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {detailsFeature.state === "active"
+                    ? "This feature is active on your account."
+                    : detailsFeature.state === "pending"
+                      ? "Your payment is awaiting confirmation."
+                      : Number(detailsFeature.yearlyPrice || 0) <= 0
+                        ? "Already included with your account."
+                        : "You can review the total and payment details before submitting."}
+                </p>
+                {detailsFeature.key === "customerLogin" ? (
                   <Button
-                    type="button"
                     variant="outline"
-                    disabled={couponLoading || !couponCode.trim()}
-                    onClick={applyCouponCode}
+                    onClick={() => setDetailsFeature(null)}
                   >
-                    {couponLoading ? (
-                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Gift className="mr-1.5 h-4 w-4" />
-                    )}
-                    {couponLoading ? "Checking..." : "Apply"}
+                    Got it
                   </Button>
-                </div>
-
-                {coupon && (
-                  <p className="mt-2 text-sm font-medium text-green-600">
-                    {coupon.code} applied - {inr(coupon.discountAmount)} off.
-                    Pay {inr(coupon.amount)}.
-                  </p>
+                ) : detailsFeature.state === "active" ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setDetailsFeature(null);
+                      setManageKey(detailsFeature.key);
+                    }}
+                  >
+                    <Settings2 className="mr-1.5 h-4 w-4" />
+                    Manage feature
+                  </Button>
+                ) : detailsFeature.state === "pending" ? (
+                  <Button variant="outline" disabled>
+                    <Clock3 className="mr-1.5 h-4 w-4" />
+                    Awaiting approval
+                  </Button>
+                ) : (
+                  <Button
+                    className="bg-orange-600 hover:bg-orange-700"
+                    onClick={() => {
+                      toggleSelect(detailsFeature.key);
+                      setDetailsFeature(null);
+                    }}
+                  >
+                    {selected.includes(detailsFeature.key) ? (
+                      <>
+                        <X className="mr-1.5 h-4 w-4" />
+                        Remove from request
+                      </>
+                    ) : (
+                      <>
+                        Add to request
+                        <ArrowRight className="ml-1.5 h-4 w-4" />
+                      </>
+                    )}
+                  </Button>
                 )}
               </div>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
 
-              {upiQrCode && (
-                <div className="mt-4 flex flex-col items-center rounded-xl border bg-white p-4">
-                  <img
-                    src={upiQrCode}
-                    alt="UPI payment QR code"
-                    className="h-48 w-48"
-                  />
+      <Dialog open={billingHistoryOpen} onOpenChange={setBillingHistoryOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader className="pr-8 text-left">
+            <DialogTitle className="flex items-center gap-2 text-xl">
+              <ReceiptText className="h-5 w-5 text-slate-700" />
+              Billing history
+            </DialogTitle>
+            <DialogDescription>
+              Your feature payment requests and their latest confirmation status.
+            </DialogDescription>
+          </DialogHeader>
 
-                  <p className="mt-2 text-sm font-medium">
-                    Scan to pay {inr(payable)}
-                  </p>
-                </div>
-              )}
-
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium">
-                  UPI Transaction ID / UTR{" "}
-                  <span className="text-muted-foreground">
-                    (optional if screenshot is uploaded)
-                  </span>
-                </label>
-
-                <input
-                  type="text"
-                  value={upiTransactionId}
-                  onChange={(event) => {
-                    setUpiTransactionId(event.target.value);
-                    setFormError("");
-                  }}
-                  placeholder="Enter UTR / transaction ID"
-                  autoComplete="off"
-                  className="w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-orange-500"
-                />
-              </div>
-
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium">
-                  Payment evidence
-                </label>
-
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePaymentScreenshot}
-                  className="block w-full rounded-xl border bg-background px-4 py-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm"
-                />
-
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Upload a screenshot of the successful payment, up to 5 MB.
-                  {paymentScreenshotName
-                    ? ` Selected: ${paymentScreenshotName}`
-                    : ""}
-                </p>
-              </div>
-
-              {formError && (
-                <p className="mt-3 text-sm font-medium text-red-600">
-                  {formError}
-                </p>
-              )}
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button
-                  className="bg-gradient-to-r from-orange-500 to-rose-500"
-                  disabled={submitting}
-                  onClick={submitRequest}
-                >
-                  {submitting ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Upload className="mr-2 h-4 w-4" />
-                  )}
-                  Submit payment for {inr(payable)}
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  disabled={submitting}
-                  onClick={() => {
-                    setSelected([]);
-                    setFormError("");
-                  }}
-                >
-                  Clear selection
-                </Button>
-              </div>
-
-              <p className="mt-3 text-xs text-muted-foreground">
-                Your features switch on once we verify the transfer - usually
-                within a few hours. Renewing early stacks the new year on top,
-                so you never lose days.
+          {billingHistoryLoading ? (
+            <div className="flex min-h-40 items-center justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="sr-only">Loading billing history</span>
+            </div>
+          ) : billingHistoryError ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
+              <p className="text-sm font-semibold text-red-800">
+                Could not load billing history
               </p>
-            </Card>
+              <p className="mt-1 text-xs text-red-700">{billingHistoryError}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={openBillingHistory}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : billingHistory.length === 0 ? (
+            <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed bg-slate-50 px-5 text-center">
+              <ReceiptText className="h-8 w-8 text-slate-400" />
+              <p className="mt-3 text-sm font-bold text-slate-800">
+                No billing history yet
+              </p>
+              <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
+                Feature payment requests will appear here after you submit one.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {billingHistory.map((entry) => {
+                const isApproved = entry.status === "approved";
+                const isRejected = entry.status === "rejected";
+                const StatusIcon = isApproved ? Check : isRejected ? X : Clock3;
+                const statusLabel = isApproved
+                  ? "Payment confirmed"
+                  : isRejected
+                    ? "Request declined"
+                    : "Awaiting confirmation";
+                const statusStyle = isApproved
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : isRejected
+                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                    : "border-amber-200 bg-amber-50 text-amber-800";
+
+                return (
+                  <article
+                    key={entry.id}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900">
+                          {entry.featureLabels?.join(", ") || "Feature request"}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Submitted {formatDate(entry.submittedAt)}
+                          {entry.reviewedAt
+                            ? ` · reviewed ${formatDate(entry.reviewedAt)}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-extrabold text-slate-950">
+                          {inr(entry.amount)}
+                        </p>
+                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyle}`}>
+                          <StatusIcon className="h-3 w-3" />
+                          {statusLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    {(entry.upiTransactionId ||
+                      entry.couponCode ||
+                      entry.rejectionReason) && (
+                      <div className="mt-3 space-y-1.5 border-t pt-3 text-xs text-slate-600">
+                        {entry.upiTransactionId && (
+                          <p>
+                            UTR:{" "}
+                            <span className="font-mono font-medium text-slate-800">
+                              {entry.upiTransactionId}
+                            </span>
+                          </p>
+                        )}
+                        {entry.couponCode && (
+                          <p>
+                            Coupon{" "}
+                            <span className="font-mono font-medium text-slate-800">
+                              {entry.couponCode}
+                            </span>
+                            {entry.discountAmount > 0
+                              ? ` · saved ${inr(entry.discountAmount)}`
+                              : ""}
+                          </p>
+                        )}
+                        {entry.rejectionReason && (
+                          <p className="text-rose-700">
+                            Reason: {entry.rejectionReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
           )}
-        </>
+        </DialogContent>
+      </Dialog>
+
+      {selected.length > 0 && !checkoutMode && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-orange-200 bg-background/95 px-3 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:bottom-4 sm:left-auto sm:right-6 sm:w-[min(100%-3rem,28rem)] sm:rounded-2xl sm:border sm:px-4 sm:py-3">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold">
+                {selected.length} feature{selected.length === 1 ? "" : "s"}{" "}
+                selected
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {coupon ? (
+                  <>
+                    <span className="mr-1 line-through">{inr(total)}</span>
+                    Total: <span className="font-bold">{inr(payable)}</span>
+                  </>
+                ) : (
+                  <>
+                    Total: <span className="font-bold">{inr(total)}</span>
+                  </>
+                )}{" "}
+                · yearly
+              </p>
+            </div>
+            <Button
+              className="shrink-0 bg-orange-600 hover:bg-orange-700"
+              onClick={() => setCheckoutMode(true)}
+            >
+              Go to checkout
+              <ArrowRight className="ml-1.5 h-4 w-4" />
+            </Button>
+          </div>
+        </div>
       )}
 
       {/* Billing note */}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useOutletStore } from "@/lib/outlet-context";
+import { featureUpgradeHref } from "@/lib/feature-upgrade";
 import {
   Boxes,
   Loader2,
@@ -133,7 +134,7 @@ export default function BusinessInventoryPage() {
           Track stock levels, low-stock alerts and expiry dates on the Growth
           plan.
         </p>
-        <Link href="/business/features">
+        <Link href={featureUpgradeHref("inventory")}>
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan

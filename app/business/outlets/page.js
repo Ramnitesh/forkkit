@@ -20,6 +20,8 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { PhoneInput } from "@/components/ui/phone-input";
 
+import { featureUpgradeHref } from "@/lib/feature-upgrade";
+
 const EMPTY_FORM = {
   name: "",
   slug: "",
@@ -79,7 +81,7 @@ export default function BusinessOutletsPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Run multiple branches under one business on the Growth plan.
         </p>
-        <Link href="/business/features">
+        <Link href={featureUpgradeHref("multiOutlet")}>
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan

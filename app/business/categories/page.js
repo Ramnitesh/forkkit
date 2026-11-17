@@ -34,6 +34,11 @@ import {
 
 import { toast } from "sonner";
 
+import {
+  featureUpgradeHref,
+  nextCatalogFeatureKey,
+} from "@/lib/feature-upgrade";
+
 /* =========================================================
    CONSTANTS
 ========================================================= */
@@ -480,6 +485,10 @@ export default function BusinessCategories() {
   const hasReachedCategoryLimit =
     isFreePlan && cats.length >= categoryLimitForTenant(tenant);
 
+  const catalogUpgradeHref = featureUpgradeHref(
+    nextCatalogFeatureKey(catalogEntitlement?.featureKey),
+  );
+
   /* =========================================================
      OPEN NEW CATEGORY
   ========================================================= */
@@ -490,7 +499,7 @@ export default function BusinessCategories() {
         description: `${labels.limitDescription} ` + labels.limitUpgrade,
       });
 
-      router.push("/business/features");
+      router.push(catalogUpgradeHref);
 
       return;
     }
@@ -566,7 +575,7 @@ export default function BusinessCategories() {
 
       setOpen(false);
 
-      router.push("/business/features");
+      router.push(catalogUpgradeHref);
 
       return;
     }
@@ -663,7 +672,7 @@ export default function BusinessCategories() {
 
           setOpen(false);
 
-          router.push("/business/features");
+          router.push(catalogUpgradeHref);
 
           return;
         }
@@ -974,7 +983,7 @@ export default function BusinessCategories() {
             </div>
 
             <Button
-              onClick={() => router.push("/business/features")}
+              onClick={() => router.push(catalogUpgradeHref)}
               className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
             >
               Browse catalog features

@@ -17,6 +17,10 @@ import {
   syncVariantsFromCategory,
   syncAddonsFromCategory,
 } from "@/lib/product-sync";
+import {
+  featureUpgradeHref,
+  nextCatalogFeatureKey,
+} from "@/lib/feature-upgrade";
 
 import {
   Dialog,
@@ -666,6 +670,10 @@ function ProductsInner() {
 
   const imageLimit = getImageLimit(t);
 
+  const catalogUpgradeHref = featureUpgradeHref(
+    nextCatalogFeatureKey(t?.catalogEntitlement?.featureKey),
+  );
+
   /* Infinity means unlimited products. */
   const productLimitReached =
     Number.isFinite(productLimit) && items.length >= productLimit;
@@ -854,7 +862,7 @@ function ProductsInner() {
       if (freePlan) {
         toast.info("Enable a catalog feature to add more.");
 
-        router.push("/business/features");
+        router.push(catalogUpgradeHref);
       }
 
       return false;
@@ -1428,7 +1436,7 @@ function ProductsInner() {
               "Plan limit reached. Enable a catalog feature to add more.",
           );
 
-          router.push("/business/features");
+          router.push(catalogUpgradeHref);
 
           return;
         }
@@ -2450,7 +2458,7 @@ function ProductsInner() {
             </div>
 
             <Button
-              onClick={() => router.push("/business/features")}
+              onClick={() => router.push(catalogUpgradeHref)}
               className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
             >
               Browse catalog features

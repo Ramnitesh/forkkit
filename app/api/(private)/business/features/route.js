@@ -5,6 +5,7 @@ import { requireAuth } from "@/api/_lib/auth";
 import { getTenantFeatureStates, deactivateFeature } from "@/lib/features";
 import {
   createFeatureRequest,
+  getTenantFeaturePaymentHistory,
   getTenantFeatureRequest,
   getFeatureBundlePrice,
 } from "@/lib/feature-payments";
@@ -41,6 +42,20 @@ export async function GET(request) {
     const url = new URL(request.url);
 
     const action = url.searchParams.get("action") || "states";
+
+    if (action === "billing-history") {
+      const { user, error } = await requireAuth(request, FEATURE_READ_ROLES);
+
+      if (error) return error;
+
+      if (!user.tenantId) {
+        return json({ error: "Business account is required." }, 403);
+      }
+
+      const history = await getTenantFeaturePaymentHistory(user.tenantId);
+
+      return json({ history });
+    }
 
     /*
      * Pricing a coupon against the cart is a billing read: it can

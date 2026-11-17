@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
+import { featureUpgradeHref } from "@/lib/feature-upgrade";
+
 const RANGES = [
   { value: 7, label: "7 days" },
   { value: 30, label: "30 days" },
@@ -142,7 +144,7 @@ export default function BusinessActivityPage() {
           Login history and storefront traffic are part of the Customers
           module.
         </p>
-        <Link href="/business/features">
+        <Link href={featureUpgradeHref("customers")}>
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
             <Crown className="mr-2 h-4 w-4" />
             Unlock Customers

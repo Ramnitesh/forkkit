@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useOutletStore } from "@/lib/outlet-context";
+import { featureUpgradeHref } from "@/lib/feature-upgrade";
 import {
   Armchair,
   Loader2,
@@ -240,7 +241,7 @@ export default function BusinessResourcesPage() {
           Manage tables, rooms, beds and other bookable assets on the
           Business plan and above.
         </p>
-        <Link href="/business/features">
+        <Link href={featureUpgradeHref("resources")}>
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan

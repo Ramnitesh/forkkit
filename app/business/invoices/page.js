@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import PrintInvoiceButton from "@/components/print/print-invoice-button";
 
+import { featureUpgradeHref } from "@/lib/feature-upgrade";
+
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 export default function BusinessInvoicesPage() {
@@ -75,7 +77,7 @@ export default function BusinessInvoicesPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Automatic invoices are available on the Business plan and above.
         </p>
-        <Link href="/business/features">
+        <Link href={featureUpgradeHref("invoices")}>
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan

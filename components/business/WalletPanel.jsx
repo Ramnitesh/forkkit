@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { normalizePhone } from "@/lib/phone";
+import { featureUpgradeHref } from "@/lib/feature-upgrade";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -103,7 +104,7 @@ export default function WalletPanel({ embedded = false }) {
         <p className="mt-2 text-sm text-muted-foreground">
           Wallet, top-ups and loyalty points are available as an add-on feature.
         </p>
-        <Link href="/business/features">
+        <Link href={featureUpgradeHref("customerWallet")}>
           <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
