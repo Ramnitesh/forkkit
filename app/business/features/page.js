@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import QRCode from "qrcode";
 import {
   Sparkles,
   Loader2,
@@ -65,9 +64,6 @@ import WalletPanel from "@/components/business/WalletPanel";
 import MembershipPanel from "@/components/business/MembershipPanel";
 import CouponPanel from "@/components/business/CouponPanel";
 import FeatureCheckout from "@/components/business/FeatureCheckout";
-
-const indocia_UPI_ID = process.env.NEXT_PUBLIC_INDOCIA_UPI_ID;
-const indocia_UPI_NAME = process.env.NEXT_PUBLIC_INDOCIA_UPI_NAME;
 
 const ICONS = {
   UserRound,
@@ -557,11 +553,7 @@ export default function FeaturesPage() {
   /* Selection cart */
   const [selected, setSelected] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  const [upiTransactionId, setUpiTransactionId] = useState("");
-  const [paymentScreenshot, setPaymentScreenshot] = useState("");
-  const [paymentScreenshotName, setPaymentScreenshotName] = useState("");
   const [formError, setFormError] = useState("");
-  const [upiQrCode, setUpiQrCode] = useState("");
 
   /*
    * Coupon code for this payment - same platform codes the plan
@@ -762,41 +754,6 @@ export default function FeaturesPage() {
     setCoupon(null);
   }, [selected]);
 
-  useEffect(() => {
-    if (!indocia_UPI_ID || payable <= 0 || !selected.length) {
-      setUpiQrCode("");
-      return;
-    }
-
-    let cancelled = false;
-
-    async function generateUpiQr() {
-      try {
-        const upiUrl =
-          `upi://pay?pa=${encodeURIComponent(indocia_UPI_ID)}` +
-          `&pn=${encodeURIComponent(indocia_UPI_NAME || "Indocia")}` +
-          `&am=${encodeURIComponent(payable)}` +
-          `&cu=INR`;
-
-        const qr = await QRCode.toDataURL(upiUrl, {
-          width: 300,
-          margin: 2,
-          errorCorrectionLevel: "H",
-        });
-
-        if (!cancelled) setUpiQrCode(qr);
-      } catch (error) {
-        console.error("UPI QR generation failed:", error);
-      }
-    }
-
-    generateUpiQr();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [indocia_UPI_ID, indocia_UPI_NAME, payable, selected.length]);
-
   /* =====================================================
      COUPON CODE
 
@@ -908,55 +865,14 @@ export default function FeaturesPage() {
     );
   }
 
-  function handlePaymentScreenshot(event) {
-    const file = event.target.files?.[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setFormError("Please upload a payment screenshot image.");
-      event.target.value = "";
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setFormError("Payment evidence must be 5 MB or smaller.");
-      event.target.value = "";
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      setPaymentScreenshot(String(reader.result || ""));
-      setPaymentScreenshotName(file.name);
-      setFormError("");
-    };
-
-    reader.onerror = () => {
-      setFormError("Unable to read the payment screenshot.");
-    };
-
-    reader.readAsDataURL(file);
-  }
-
-  /* =====================================================
-     SUBMIT PAYMENT
-
-     Requesting does not activate. The features switch on when the
-     platform confirms the payment, so the success copy says "waiting"
-     rather than "done" - a tenant who reads "activated" here and then
-     finds an empty sidebar has been told something untrue.
-     ===================================================== */
-
-  async function submitRequest() {
+  /*
+   * Called by CashfreePayment only after the order has been verified as PAID
+   * against Cashfree's API. The Cashfree order / payment id becomes the payment
+   * reference on the feature request so an admin can match it during review.
+   */
+  async function handleCashfreeSuccess({ orderId, paymentRef }) {
     if (!selected.length) {
       setFormError("Choose at least one feature.");
-      return;
-    }
-
-    if (!upiTransactionId.trim() && !paymentScreenshot) {
-      setFormError("Add a UPI transaction ID or upload payment evidence.");
       return;
     }
 
@@ -975,8 +891,7 @@ export default function FeaturesPage() {
         body: JSON.stringify({
           action: "request-feature",
           featureKeys: selected,
-          upiTransactionId: upiTransactionId.trim(),
-          paymentScreenshot,
+          upiTransactionId: `Cashfree:${paymentRef || orderId}`,
           couponCode: couponCode.trim(),
         }),
       });
@@ -986,13 +901,10 @@ export default function FeaturesPage() {
       if (!res.ok) throw new Error(payload.error || "Could not submit payment");
 
       toast.success(
-        `Payment submitted for ${selected.length} feature${selected.length === 1 ? "" : "s"} - waiting for confirmation`,
+        `Payment confirmed for ${selected.length} feature${selected.length === 1 ? "" : "s"} - waiting for activation`,
       );
 
       setSelected([]);
-      setUpiTransactionId("");
-      setPaymentScreenshot("");
-      setPaymentScreenshotName("");
       setCouponCode("");
       setCoupon(null);
       setCheckoutMode(false);
@@ -1769,25 +1681,10 @@ export default function FeaturesPage() {
               coupon={coupon}
               couponCode={couponCode}
               couponLoading={couponLoading}
-              upiId={indocia_UPI_ID}
-              upiName={indocia_UPI_NAME}
-              upiQrCode={upiQrCode}
-              upiTransactionId={upiTransactionId}
-              paymentScreenshot={paymentScreenshot}
-              paymentScreenshotName={paymentScreenshotName}
               formError={formError}
               submitting={submitting}
               formatMoney={inr}
               onBack={() => setCheckoutMode(false)}
-              onUpiTransactionIdChange={(value) => {
-                setUpiTransactionId(value);
-                setFormError("");
-              }}
-              onPaymentScreenshotChange={handlePaymentScreenshot}
-              onRemovePaymentScreenshot={() => {
-                setPaymentScreenshot("");
-                setPaymentScreenshotName("");
-              }}
               onRemoveFeature={(feature) => {
                 toggleSelect(feature.key);
                 if (selected.length === 1) setCheckoutMode(false);
@@ -1798,7 +1695,7 @@ export default function FeaturesPage() {
                 setFormError("");
               }}
               onApplyCoupon={applyCouponCode}
-              onSubmit={submitRequest}
+              onCashfreeSuccess={handleCashfreeSuccess}
               onClearOrder={() => {
                 setSelected([]);
                 setFormError("");
