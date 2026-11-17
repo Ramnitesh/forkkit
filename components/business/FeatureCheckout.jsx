@@ -55,14 +55,18 @@ export default function FeatureCheckout({
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 px-5 py-6 text-white shadow-lg sm:px-8 sm:py-8">
+      <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-orange-950 px-5 py-6 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 -z-10 h-48 w-48 rounded-full bg-orange-500/25 blur-3xl" />
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-300">
               Feature checkout
             </p>
             <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Complete your payment
+              Complete your{" "}
+              <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-orange-400 bg-clip-text text-transparent">
+                payment
+              </span>
             </h1>
             <p className="mt-2 text-sm leading-6 text-white/75">
               Pay securely online with Cashfree. We verify the payment with

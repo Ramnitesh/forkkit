@@ -465,6 +465,16 @@ function daysLeft(expiresAt) {
   return Math.ceil((expiry.getTime() - Date.now()) / 86400000);
 }
 
+function featureSortRank(feature, selected) {
+  const isSelected = selected.includes(feature.key);
+
+  if (isSelected) return feature.state === "active" ? 2 : 1;
+  if (feature.state === "pending") return 3;
+  if (feature.state === "active") return 4;
+  if (feature.state === "expired" || feature.state === "deactivated") return 5;
+  return 0;
+}
+
 function getFeatureGuide(feature) {
   const guide = FEATURE_GUIDES[feature.key] || {
     bestFor: "Consider this feature if its listed capabilities match a need in your business.",
@@ -700,24 +710,26 @@ export default function FeaturesPage() {
     );
     const query = searchQuery.trim().toLowerCase();
 
-    return features.filter((feature) => {
-      const matchesCategory =
-        !category?.featureKeys || category.featureKeys.includes(feature.key);
-      const guide = getFeatureGuide(feature);
-      const searchableText = [
-        feature.label,
-        feature.description,
-        guide.bestFor,
-        guide.helps,
-        guide.example,
-        ...guide.includes,
-      ]
-        .join(" ")
-        .toLowerCase();
+    return features
+      .filter((feature) => {
+        const matchesCategory =
+          !category?.featureKeys || category.featureKeys.includes(feature.key);
+        const guide = getFeatureGuide(feature);
+        const searchableText = [
+          feature.label,
+          feature.description,
+          guide.bestFor,
+          guide.helps,
+          guide.example,
+          ...guide.includes,
+        ]
+          .join(" ")
+          .toLowerCase();
 
-      return matchesCategory && (!query || searchableText.includes(query));
-    });
-  }, [activeCategory, features, searchQuery]);
+        return matchesCategory && (!query || searchableText.includes(query));
+      })
+      .sort((a, b) => featureSortRank(a, selected) - featureSortRank(b, selected));
+  }, [activeCategory, features, searchQuery, selected]);
 
   /*
    * Drop the config panel if its feature stopped being active - turned off,
@@ -962,94 +974,66 @@ export default function FeaturesPage() {
 
   return (
     <div
-      className={`space-y-6 ${
-        selected.length > 0 && !checkoutMode ? "pb-28" : "pb-8"
+      className={`space-y-4 ${
+        selected.length > 0 && !checkoutMode ? "pb-32" : "pb-8"
       }`}
     >
       {!checkoutMode && (
-      <section className="overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-rose-50 p-6 shadow-sm sm:p-8">
-        <div className="max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">
-            Feature marketplace
-          </p>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-            Choose the tools your business needs
+      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-orange-950 px-4 py-4 text-white shadow-lg shadow-slate-900/10 sm:px-6 sm:py-5">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 -z-10 h-48 w-48 rounded-full bg-orange-500/25 blur-3xl" />
+        <div className="relative max-w-2xl">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/30 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-orange-300 backdrop-blur">
+            <Sparkles className="h-3.5 w-3.5" />
+            Premium feature marketplace
+          </span>
+          <h1 className="mt-2 text-xl font-extrabold leading-tight tracking-tight sm:text-3xl">
+            Choose the tools your{" "}
+            <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-orange-400 bg-clip-text text-transparent">
+              business needs
+            </span>
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-            Each feature solves a specific business need. See what it does, who
-            it helps, and what is included before adding it to your request.
-            Features are billed yearly unless marked free for life.
+          <p className="mt-2 text-xs leading-5 text-white/70 sm:text-sm">
+            See what each feature does before you add it. Billed yearly unless
+            marked free for life.
           </p>
         </div>
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          {[
-            ["1", "Find your need", "Start with the task you want to make easier."],
-            ["2", "Check if it fits", "See the problem it solves and a real-world example."],
-            ["3", "Add when ready", "Review your choices and total before paying."],
-          ].map(([step, title, description]) => (
-            <div
-              key={step}
-              className="flex items-start gap-3 rounded-2xl border border-white/80 bg-white/80 p-3.5"
-            >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-extrabold text-orange-700">
-                {step}
-              </span>
-              <div>
-                <p className="text-sm font-bold text-slate-900">{title}</p>
-                <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                  {description}
-                </p>
+        <div className="relative mt-3 grid grid-cols-3 gap-2">
+          {["Find your need", "Check if it fits", "Add when ready"].map(
+            (step, index) => (
+              <div
+                key={step}
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 py-2 backdrop-blur sm:gap-2.5 sm:px-3"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 text-[11px] font-extrabold text-white shadow-md shadow-orange-900/30">
+                  {index + 1}
+                </span>
+                <span className="min-w-0 text-[11px] font-bold leading-tight text-white/90 sm:text-xs">
+                  {step}
+                </span>
               </div>
-            </div>
-          ))}
+            ),
+          )}
         </div>
       </section>
       )}
 
       {/* Awaiting approval banner */}
       {!checkoutMode && pendingRequest && (
-        <Card className="mb-4 border-amber-300 bg-amber-50/60 p-4">
-          <div className="flex items-start gap-3">
-            <Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-amber-900">
-                Payment waiting for confirmation
-              </p>
-
-              <p className="mt-0.5 text-xs text-amber-800">
-                {inr(pendingRequest.amount)} for{" "}
-                {pendingRequest.featureLabels?.length ||
-                  pendingRequest.featureKeys?.length}{" "}
-                feature
-                {(pendingRequest.featureLabels?.length ||
-                  pendingRequest.featureKeys?.length) === 1
-                  ? ""
-                  : "s"}{" "}
-                submitted {formatDate(pendingRequest.submittedAt)}. Nothing is
-                lost - we just need to verify the transfer before switching
-                things on.
-              </p>
-
-              {pendingRequest.upiTransactionId && (
-                <p className="mt-1 text-[11px] text-amber-700">
-                  UTR:{" "}
-                  <span className="font-mono">
-                    {pendingRequest.upiTransactionId}
-                  </span>
-                </p>
-              )}
-
-              {pendingRequest.couponCode && (
-                <p className="mt-1 text-[11px] text-amber-700">
-                  Coupon{" "}
-                  <span className="font-mono">{pendingRequest.couponCode}</span>
-                  {Number(pendingRequest.discountAmount) > 0
-                    ? ` - ${inr(pendingRequest.discountAmount)} off`
-                    : ""}
-                </p>
-              )}
-            </div>
+        <Card className="mb-4 border-amber-300 bg-amber-50/60 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <Clock3 className="h-4 w-4 shrink-0 text-amber-600" />
+            <p className="min-w-0 flex-1 truncate text-xs font-semibold text-amber-900">
+              Payment awaiting confirmation ·{" "}
+              <span className="font-bold">{inr(pendingRequest.amount)}</span> for{" "}
+              {pendingRequest.featureLabels?.length ||
+                pendingRequest.featureKeys?.length}{" "}
+              feature
+              {(pendingRequest.featureLabels?.length ||
+                pendingRequest.featureKeys?.length) === 1
+                ? ""
+                : "s"}{" "}
+              · {formatDate(pendingRequest.submittedAt)}
+            </p>
           </div>
         </Card>
       )}
@@ -1063,15 +1047,10 @@ export default function FeaturesPage() {
           {!checkoutMode && (
             <>
           <section aria-labelledby="feature-finder-title">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 id="feature-finder-title" className="text-xl font-bold">
-                  What would you like help with?
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Choose a business goal to see the tools that can help.
-                </p>
-              </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h2 id="feature-finder-title" className="text-base font-bold sm:text-lg">
+                Browse by goal
+              </h2>
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <label className="relative block w-full sm:w-64">
                   <span className="sr-only">Search features</span>
@@ -1096,7 +1075,7 @@ export default function FeaturesPage() {
               </div>
             </div>
 
-            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="-mx-1 mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 lg:grid-cols-5">
               {FEATURE_CATEGORIES.map((category) => {
                 const count = category.featureKeys
                   ? features.filter((feature) =>
@@ -1111,26 +1090,23 @@ export default function FeaturesPage() {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => setActiveCategory(category.key)}
-                    className={`rounded-2xl border p-3.5 text-left transition ${
+                    className={`flex shrink-0 snap-start items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition sm:shrink ${
                       isActive
-                        ? "border-orange-400 bg-orange-50 shadow-sm ring-1 ring-orange-200"
+                        ? "border-orange-400 bg-gradient-to-br from-orange-50 to-amber-50 shadow-sm ring-1 ring-orange-200"
                         : "bg-card hover:border-orange-200 hover:bg-orange-50/40"
                     }`}
                   >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold">{category.label}</span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          isActive
-                            ? "bg-orange-100 text-orange-800"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {count}
-                      </span>
+                    <span className="whitespace-nowrap text-xs font-bold sm:text-sm">
+                      {category.label}
                     </span>
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {category.description}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        isActive
+                          ? "bg-orange-100 text-orange-800"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {count}
                     </span>
                   </button>
                 );
@@ -1138,39 +1114,34 @@ export default function FeaturesPage() {
             </div>
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-            <div>
-              <h3 className="font-bold">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b pb-2">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold sm:text-base">
                 {FEATURE_CATEGORIES.find(
                   (category) => category.key === activeCategory,
                 )?.label || "Features"}
               </h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {visibleFeatures.length
-                  ? "See the need it solves, when to choose it, and an example."
-                  : "Try another goal or search term."}
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Showing {visibleFeatures.length} of {features.length}
-            </p>
-          </div>
-
-          <div
-            className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-slate-600"
-            aria-label="Feature status"
-          >
-            {[
-              ["bg-black", "Purchased"],
-              ["bg-orange-500", "Added · payment due"],
-              ["bg-amber-500", "Awaiting confirmation"],
-              ["bg-slate-300", "Not purchased"],
-            ].map(([color, label]) => (
-              <span key={label} className="inline-flex items-center gap-1.5">
-                <span className={`h-2 w-2 rounded-full ${color}`} />
-                {label}
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                {visibleFeatures.length}
               </span>
-            ))}
+            </div>
+            <div
+              className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-600 sm:flex"
+              aria-label="Feature status"
+            >
+              {[
+                ["bg-emerald-500", "Available to add"],
+                ["bg-orange-500", "Added"],
+                ["bg-amber-500", "Awaiting"],
+                ["bg-slate-900", "Purchased"],
+                ["bg-slate-300", "Expired / off"],
+              ].map(([color, label]) => (
+                <span key={label} className="inline-flex items-center gap-1.5">
+                  <span className={`h-2 w-2 rounded-full ${color}`} />
+                  {label}
+                </span>
+              ))}
+            </div>
           </div>
 
           {visibleFeatures.length > 0 ? (
@@ -1194,54 +1165,98 @@ export default function FeaturesPage() {
                   artwork: "border-slate-200 bg-slate-50",
                   hover: "hover:border-slate-300",
                   free: "text-slate-700",
+                  icon: "bg-gradient-to-br from-amber-100 to-orange-50 text-orange-700",
                 },
                 customers: {
                   artwork: "border-purple-100 bg-purple-50/60",
                   hover: "hover:border-purple-200",
                   free: "text-purple-800",
+                  icon: "bg-gradient-to-br from-purple-100 to-violet-50 text-purple-700",
                 },
                 sales: {
                   artwork: "border-blue-100 bg-blue-50/60",
                   hover: "hover:border-blue-200",
                   free: "text-blue-800",
+                  icon: "bg-gradient-to-br from-blue-100 to-sky-50 text-blue-700",
                 },
                 operations: {
                   artwork: "border-teal-100 bg-teal-50/50",
                   hover: "hover:border-teal-200",
                   free: "text-teal-800",
+                  icon: "bg-gradient-to-br from-teal-100 to-emerald-50 text-teal-700",
                 },
               }[cardCategory] || {
                 artwork: "border-slate-100 bg-slate-50",
                 hover: "hover:border-slate-300",
                 free: "text-slate-700",
+                icon: "bg-slate-100 text-slate-700",
               };
               const statusPalette = isPending
                 ? {
                     card: "border-amber-300 bg-amber-50/60",
                     icon: "bg-amber-500 text-white",
-                    badge: "bg-amber-100 text-amber-900",
                     detail: "text-amber-800 hover:text-amber-950 focus-visible:ring-amber-400",
                   }
                 : isSelected
                   ? {
                       card: "border-orange-300 bg-orange-50/60",
                       icon: "bg-orange-600 text-white",
-                      badge: "bg-orange-100 text-orange-900",
                       detail: "text-orange-800 hover:text-orange-950 focus-visible:ring-orange-400",
                     }
                   : isActive
                     ? {
                         card: "border-black bg-white",
                         icon: "bg-black text-white",
-                        badge: "bg-neutral-900 text-white",
                         detail: "text-black hover:text-neutral-700 focus-visible:ring-neutral-500",
                       }
                     : {
                         card: "border-slate-200 bg-white",
-                        icon: "bg-slate-100 text-slate-700",
-                        badge: "bg-slate-100 text-slate-700",
+                        icon: cardPalette.icon,
                         detail: "text-slate-700 hover:text-slate-950 focus-visible:ring-slate-400",
                       };
+
+              const statusMeta = isPending
+                ? {
+                    label: "Awaiting confirmation",
+                    badge: "border-amber-200 bg-amber-100 text-amber-900",
+                    accent: "from-amber-400 to-amber-600",
+                    Icon: Clock3,
+                  }
+                : isSelected
+                  ? {
+                      label: isActive ? "Renewal in request" : "Added · payment due",
+                      badge: "border-orange-200 bg-orange-100 text-orange-900",
+                      accent: "from-orange-400 to-orange-600",
+                      Icon: ShoppingBag,
+                    }
+                  : isActive
+                    ? {
+                        label: "Purchased",
+                        badge: "border-slate-900 bg-slate-900 text-white",
+                        accent: "from-slate-700 to-slate-900",
+                        Icon: Check,
+                      }
+                    : feature.state === "expired"
+                      ? {
+                          label: "Expired",
+                          badge: "border-neutral-300 bg-neutral-200 text-neutral-800",
+                          accent: "from-neutral-300 to-neutral-500",
+                          Icon: Clock3,
+                        }
+                      : feature.state === "deactivated"
+                        ? {
+                            label: "Turned off",
+                            badge: "border-slate-300 bg-slate-200 text-slate-700",
+                            accent: "from-slate-300 to-slate-500",
+                            Icon: X,
+                          }
+                        : {
+                            label: "Available to add",
+                            badge: "border-emerald-200 bg-emerald-50 text-emerald-800",
+                            accent: "from-emerald-400 to-teal-500",
+                            Icon: Sparkles,
+                          };
+              const StatusIcon = statusMeta.Icon;
 
               /*
                * A feature the platform prices at zero is free - and free is
@@ -1298,18 +1313,22 @@ export default function FeaturesPage() {
               return (
                 <Card
                   key={feature.key}
-                  className={`group relative flex min-h-[202px] flex-col overflow-hidden rounded-2xl border p-4 shadow-sm transition-all duration-200 ${
+                  className={`group relative flex min-h-[212px] flex-col overflow-hidden rounded-2xl border p-4 pt-5 shadow-sm transition-all duration-200 ${
                     isActive || isPending || isSelected
                       ? statusPalette.card
                       : `border-slate-200 bg-white ${cardPalette.hover} hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-900/5`
                   }`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${statusMeta.accent}`}
+                  />
                   <div className="flex items-start justify-between gap-3">
                     <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-sm ring-1 ring-black/5 ${
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm ring-1 ring-black/5 ${
                         isActive || isPending || isSelected
                           ? statusPalette.icon
-                          : "bg-slate-100 text-slate-700"
+                          : cardPalette.icon
                       }`}
                     >
                       <Icon className="h-5 w-5" />
@@ -1355,17 +1374,17 @@ export default function FeaturesPage() {
                       )}
                     </div>
 
-                    <div className="min-w-[104px] rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-right shadow-sm">
+                    <div className="min-w-[104px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-right shadow-sm">
                       {isFree ? (
-                        <p className={`text-base font-bold ${cardPalette.free}`}>
+                        <p className={`text-sm font-bold sm:text-base ${cardPalette.free}`}>
                           Free for life
                         </p>
                       ) : (
                         <>
-                          <p className="whitespace-nowrap text-lg font-extrabold leading-5 tracking-tight text-slate-950 sm:text-xl">
+                          <p className="whitespace-nowrap text-base font-extrabold leading-5 tracking-tight text-slate-950 sm:text-xl">
                             {inr(feature.yearlyPrice)}
                           </p>
-                          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                             per year
                           </p>
                         </>
@@ -1373,45 +1392,16 @@ export default function FeaturesPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 flex min-w-0 items-center gap-2">
-                    <h3 className="min-w-0 flex-1 truncate text-base font-bold leading-6 tracking-tight text-slate-900 sm:text-lg">
-                      {feature.label}
-                    </h3>
-                    {isActive && !isSelected && (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
-                        Purchased
-                      </span>
-                    )}
-
-                    {isPending && (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
-                        Payment pending
-                      </span>
-                    )}
-
-                    {isSelected && !isPending && !isActive && (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
-                        Added · unpaid
-                      </span>
-                    )}
-                    {isSelected && isActive && (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statusPalette.badge}`}>
-                        Renewal · unpaid
-                      </span>
-                    )}
-
-                    {feature.state === "expired" && (
-                      <span className="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-[9px] font-bold text-neutral-800">
-                        Expired
-                      </span>
-                    )}
-
-                    {feature.state === "deactivated" && (
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-600">
-                        Off
-                      </span>
-                    )}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${statusMeta.badge}`}>
+                      <StatusIcon className="h-3 w-3" />
+                      {statusMeta.label}
+                    </span>
                   </div>
+
+                  <h3 className="mt-2 truncate text-base font-bold leading-6 tracking-tight text-slate-900 sm:text-lg">
+                    {feature.label}
+                  </h3>
 
                   <p className="mt-1 line-clamp-1 text-xs leading-5 text-slate-500">
                     {feature.description}
@@ -1419,7 +1409,7 @@ export default function FeaturesPage() {
                   <button
                     type="button"
                     onClick={() => setDetailsFeature(feature)}
-                    className="mt-2 inline-flex w-fit items-center gap-2 rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-left text-sm font-semibold text-black transition hover:border-neutral-500 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+                    className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm font-semibold text-black transition hover:border-neutral-500 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2 sm:w-fit sm:justify-start"
                     aria-label={`See what ${feature.label} does and when to choose it`}
                   >
                     <Info className="h-4 w-4 shrink-0" />
@@ -1714,7 +1704,7 @@ export default function FeaturesPage() {
         }}
       >
         {detailsFeature && (
-          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogContent className="max-h-[92vh] w-[calc(100%_-_1rem)] overflow-y-auto rounded-2xl border-slate-200 p-4 shadow-2xl sm:max-w-2xl sm:p-6">
             <DialogHeader className="pr-8 text-left">
               <div className="mb-2 flex items-center gap-3">
                 {(() => {
@@ -2713,7 +2703,7 @@ export default function FeaturesPage() {
       </Dialog>
 
       <Dialog open={billingHistoryOpen} onOpenChange={setBillingHistoryOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[92vh] w-[calc(100%_-_1rem)] overflow-y-auto rounded-2xl border-slate-200 p-4 shadow-2xl sm:max-w-2xl sm:p-6">
           <DialogHeader className="pr-8 text-left">
             <DialogTitle className="flex items-center gap-2 text-xl">
               <ReceiptText className="h-5 w-5 text-slate-700" />
@@ -2839,29 +2829,29 @@ export default function FeaturesPage() {
       </Dialog>
 
       {selected.length > 0 && !checkoutMode && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-orange-200 bg-background/95 px-3 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:bottom-4 sm:left-auto sm:right-6 sm:w-[min(100%-3rem,28rem)] sm:rounded-2xl sm:border sm:px-4 sm:py-3">
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-2xl border-t border-white/10 bg-slate-950/95 px-4 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] pt-3 text-white shadow-[0_-8px_30px_rgba(15,23,42,0.25)] backdrop-blur sm:bottom-4 sm:left-auto sm:right-6 sm:w-[min(100%_-_3rem,28rem)] sm:rounded-2xl sm:border sm:border-slate-800 sm:px-4 sm:py-3 sm:pb-3">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">
                 {selected.length} feature{selected.length === 1 ? "" : "s"}{" "}
                 selected
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-white/60">
                 {coupon ? (
                   <>
                     <span className="mr-1 line-through">{inr(total)}</span>
-                    Total: <span className="font-bold">{inr(payable)}</span>
+                    Total: <span className="font-bold text-white">{inr(payable)}</span>
                   </>
                 ) : (
                   <>
-                    Total: <span className="font-bold">{inr(total)}</span>
+                    Total: <span className="font-bold text-white">{inr(total)}</span>
                   </>
                 )}{" "}
                 · yearly
               </p>
             </div>
             <Button
-              className="shrink-0 bg-orange-600 hover:bg-orange-700"
+              className="shrink-0 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 font-bold text-white shadow-lg shadow-orange-900/25 hover:from-orange-600 hover:to-amber-600"
               onClick={() => setCheckoutMode(true)}
             >
               Go to checkout
