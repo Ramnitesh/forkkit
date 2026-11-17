@@ -6,6 +6,7 @@ import PlatformHeader from "@/components/platform/ui/PlatformHeader";
 import LoadingState from "@/components/platform/ui/LoadingState";
 import { FEATURES } from "@/lib/modules";
 import FeatureCatalogTable from "@/components/platform/ui/FeatureCatalogTable";
+import FeatureModal from "@/components/platform/ui/FeatureModal";
 
 export default function PlatformFeaturesPage() {
   const [features, setFeatures] = useState(
