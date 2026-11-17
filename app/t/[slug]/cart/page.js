@@ -43,6 +43,7 @@ import {
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getDayShifts, getDayKey, WEEK_DAYS } from "@/lib/business-hours";
+import { normalizePhone } from "@/lib/phone";
 
 const DAY_LABELS = Object.fromEntries(
   WEEK_DAYS.map(({ key, label }) => [key, label]),
@@ -1297,8 +1298,8 @@ export default function CartPage() {
      * this in the same tick as its `setForm`, so `form.phone` is still whatever
      * was typed before the sheet opened - empty, if the customer had not
      * touched the field at all, which is the normal case. Reading it would fail
-     * the validation below with "enter a valid 10 digit phone number" for a
-     * customer who had just proved exactly that.
+     * the validation below with "enter a valid phone number" for a customer who
+     * had just proved exactly that.
      *
      * A verified identity also outranks the field by definition. This is the
      * same preference the server applies when a token is present, which is why
@@ -1327,8 +1328,16 @@ export default function CartPage() {
       return toast.error("Phone number is required");
     }
 
-    if (!/^\d{10}$/.test(identity.phone)) {
-      return toast.error("Please enter a valid 10 digit phone number");
+    /*
+     * PhoneInput emits E.164 (+919876543210), while older sessions and DB
+     * rows still hold the legacy 10-digit Indian form. Validate through the
+     * same helper the checkout API uses so either shape passes, and send the
+     * canonical value to keep orders/customer records consistent.
+     */
+    const cleanPhone = normalizePhone(identity.phone);
+
+    if (!cleanPhone) {
+      return toast.error("Please enter a valid phone number");
     }
 
     /*
@@ -1405,7 +1414,7 @@ export default function CartPage() {
 
           customer: {
             name: identity.name,
-            phone: identity.phone,
+            phone: cleanPhone,
             address: isSalon ? "" : identity.address,
             tableNumber:
               !isSalon && mode === "dine-in" ? identity.tableNumber.trim() : "",

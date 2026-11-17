@@ -7,6 +7,7 @@ import LoadingState from "@/components/platform/ui/LoadingState";
 import { FEATURES } from "@/lib/modules";
 import FeatureCatalogTable from "@/components/platform/ui/FeatureCatalogTable";
 import FeatureModal from "@/components/platform/ui/FeatureModal";
+import { platformApi } from "@/components/platform/ui/platformApi";
 
 export default function PlatformFeaturesPage() {
   const [features, setFeatures] = useState(
@@ -23,19 +24,33 @@ export default function PlatformFeaturesPage() {
   const [error, setError] = useState("");
 
   /*
-   * FEATURES catalog from lib/modules.js is used as the source of truth
-   * for available features. Individual tenant activations are managed
-   * via the feature entitlements system (tenant-enabledModules).
-   *
-   * The platform API was removed during plan-to-entitlements migration.
-   * Features are now the single source of truth for premium feature access.
+   * The catalog is stored in the `features` table and is editable from
+   * this page (price, label, icon, status). lib/modules.js is only a
+   * fallback so the page still renders if the platform API is down.
+   * Re-fetching after every save is what makes edits visibly stick.
    */
-  const loadFeatures = useCallback(() => {
+  const loadFeatures = useCallback(async ({ silent = true } = {}) => {
     setError("");
+
+    if (silent) setRefreshing(true);
+    else setLoading(true);
+
+    try {
+      const data = await platformApi("features");
+      const catalog = Array.isArray(data?.features) ? data.features : [];
+
+      setFeatures(catalog.length ? catalog : Object.values(FEATURES));
+    } catch (err) {
+      setError(err?.message || "Unable to load features.");
+      setFeatures(Object.values(FEATURES));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
   useEffect(() => {
-    loadFeatures();
+    loadFeatures({ silent: false });
   }, [loadFeatures]);
 
   function openEditModal(feature) {
@@ -69,10 +84,9 @@ export default function PlatformFeaturesPage() {
 
       <div className="mt-6">
         <p className="text-sm text-muted-footer">
-          Features are now managed per-tenant via the feature entitlements system.
-          The catalog below lists all available features that can be activated
-          for individual businesses. Historical platform plan gates have been
-          removed; use the tenant feature configuration to enable/disable features.
+          Edit feature pricing and details here, or use Availability as a
+          platform-wide kill switch. Tenants still activate features separately
+          through the entitlements system after payment or admin approval.
         </p>
 
         <p className="mt-2 text-xs text-muted-foreground">
@@ -82,6 +96,7 @@ export default function PlatformFeaturesPage() {
         <FeatureCatalogTable
           features={features}
           onEdit={openEditModal}
+          onRefresh={loadFeatures}
         />
       </div>
 
@@ -89,6 +104,7 @@ export default function PlatformFeaturesPage() {
         <FeatureModal
           feature={selectedFeature}
           onClose={closeModal}
+          onRefresh={loadFeatures}
         />
       )}
     </main>

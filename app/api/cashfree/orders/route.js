@@ -32,6 +32,23 @@ function configError() {
   if (!CLIENT_ID || !CLIENT_SECRET || CLIENT_ID.startsWith("your-")) {
     return "Cashfree is not configured. Set CASHFREE_CLIENT_ID and CASHFREE_CLIENT_SECRET in .env.";
   }
+
+  /*
+   * A prod key sent to the sandbox host (or vice versa) is rejected with a
+   * bare 401 "authentication Failed", which reads like a code bug. Catch the
+   * mismatch here so the checkout shows what actually needs fixing.
+   */
+  const usingProdKey = CLIENT_SECRET.includes("_prod_");
+  const usingTestKey = CLIENT_SECRET.includes("_test_");
+
+  if (ENVIRONMENT !== "production" && usingProdKey) {
+    return "Cashfree credentials mismatch: CASHFREE_ENVIRONMENT is 'sandbox' but CASHFREE_CLIENT_SECRET is a production key. Use your sandbox API keys (or set CASHFREE_ENVIRONMENT=production).";
+  }
+
+  if (ENVIRONMENT === "production" && usingTestKey) {
+    return "Cashfree credentials mismatch: CASHFREE_ENVIRONMENT is 'production' but CASHFREE_CLIENT_SECRET is a test key. Use your production API keys (or set CASHFREE_ENVIRONMENT=sandbox).";
+  }
+
   return null;
 }
 

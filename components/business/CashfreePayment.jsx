@@ -135,7 +135,7 @@ export default function CashfreePayment({
 
       const verifyRes = await fetch(
         `/api/cashfree/orders?orderId=${encodeURIComponent(orderId)}`,
-        { cache: "no-store" }
+        { cache: "no-store" },
       );
       const verifyPayload = await verifyRes.json();
 
@@ -145,7 +145,7 @@ export default function CashfreePayment({
 
       if (!verifyPayload.paid) {
         throw new Error(
-          `Payment is ${verifyPayload.orderStatus || "not confirmed"}. Please try again once it completes.`
+          `Payment is ${verifyPayload.orderStatus || "not confirmed"}. Please try again once it completes.`,
         );
       }
 
@@ -173,7 +173,7 @@ export default function CashfreePayment({
           <CreditCard className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h2 className="font-bold text-slate-900">Pay online with Cashfree</h2>
+          <h2 className="font-bold text-slate-900">Pay online</h2>
           <p className="mt-1 text-xs leading-5 text-slate-600">
             Cards, UPI, net banking and wallets. The payment is verified with
             Cashfree before your request is submitted.
@@ -206,12 +206,14 @@ export default function CashfreePayment({
         {busy ? (
           <>
             <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            {status === "verifying" ? "Verifying payment..." : "Opening checkout..."}
+            {status === "verifying"
+              ? "Verifying payment..."
+              : "Opening checkout..."}
           </>
         ) : (
           <>
             <CreditCard className="mr-2 h-5 w-5" />
-            Pay {formatMoney ? formatMoney(amount) : `₹${amount}`} with Cashfree
+            Pay {formatMoney ? formatMoney(amount) : `₹${amount}`} online
           </>
         )}
       </Button>
