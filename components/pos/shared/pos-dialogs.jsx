@@ -16,6 +16,7 @@ import {
   ScanLine,
   Search,
   Split,
+  StickyNote,
   Trash2,
   UserPlus,
   X,
@@ -44,16 +45,18 @@ export function CustomerPickerDialog({
   onSelect,
   searchCustomers,
   /*
-   * The two optional order details this bill can carry - where it happens
-   * and when. They live on the WORKSPACE's order state (the same state the
-   * order card shows), so editing them here or there is one truth. A
-   * connected customer's directory address is never copied over it: the
-   * address is a fact about this ORDER, not about the person.
+   * The optional order details this bill can carry - where it happens,
+   * when, and any note. They live on the WORKSPACE's order state (the same
+   * state the order card shows), so editing them here or there is one
+   * truth. A connected customer's directory address is never copied over
+   * it: the address is a fact about this ORDER, not about the person.
    */
   posAddress = "",
   onPosAddressChange = null,
   posSchedule = "",
   onPosScheduleChange = null,
+  posNotes = "",
+  onPosNotesChange = null,
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -201,10 +204,10 @@ export function CustomerPickerDialog({
           </div>
 
           {/*
-            The two optional BILL details, same as the New Order dialog on
-            the Orders page. They edit the order state directly (the fields
-            on the order card and these stay in sync), so neither closing
-            this dialog nor skipping "Use customer" can lose them.
+            The optional BILL details, same as the New Order dialog on the
+            Orders page. They edit the order state directly (the fields on
+            the order card and these stay in sync), so neither closing this
+            dialog nor skipping "Use customer" can lose them.
           */}
           <div className="mt-2 grid gap-2">
             <div className="relative">
@@ -224,6 +227,17 @@ export function CustomerPickerDialog({
                 type="datetime-local"
                 value={posSchedule}
                 onChange={(event) => onPosScheduleChange?.(event.target.value)}
+                className="h-9 pl-8 text-xs"
+              />
+            </div>
+
+            <div className="relative">
+              <StickyNote className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={posNotes}
+                onChange={(event) => onPosNotesChange?.(event.target.value)}
+                maxLength={300}
+                placeholder="Note (optional)"
                 className="h-9 pl-8 text-xs"
               />
             </div>

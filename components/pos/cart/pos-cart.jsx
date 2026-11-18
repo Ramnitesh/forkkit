@@ -21,7 +21,6 @@ import {
   StickyNote,
   Trash2,
   UserRound,
-  X,
   XCircle,
   Wallet,
 } from "lucide-react";
@@ -124,11 +123,8 @@ export default function PosCart({
    * until the register's record is closed.
    */
   posAddress = "",
-  onPosAddressChange = null,
   posSchedule = "",
-  onPosScheduleChange = null,
   posNotes = "",
-  onPosNotesChange = null,
   /*
    * The open record's status, so the charge area can speak honestly about
    * closed bills: a cancelled order must not offer a charge button quoting
@@ -136,13 +132,6 @@ export default function PosCart({
    */
   draftStatus = "",
 }) {
-  /*
-   * The location/schedule block is collapsed to a single quiet line - the
-   * item list is the register's centre of gravity and must not shrink for
-   * fields that are optional. Expanding is a click, and it happens on its
-   * own the moment either value needs the space.
-   */
-  const [addressExpanded, setAddressExpanded] = useState(false);
   const membershipAvailable = Boolean(membership);
   const membershipCredit = Number(membership?.remaining || 0);
 
@@ -353,95 +342,6 @@ export default function PosCart({
           </div>
         )}
       </div>
-
-      {/* Order location + schedule - the same two optional fields the
-          New Order dialog offers, collapsed into one quiet line. The
-          address input is inline (borderless until focused) so the whole
-          block costs the item list ~40px, not ~120px; opening the full
-          card happens only when either value is actually set. */}
-      {!isCancelledDraft && (
-        <div className="border-b border-slate-100 px-3 py-1.5">
-          {addressExpanded ? (
-            <div className="rounded-lg border border-orange-100 bg-white px-2 py-1.5">
-              <div className="flex items-start gap-1">
-                <MapPin className="mt-2 h-3 w-3 shrink-0 text-slate-400" />
-
-                <input
-                  type="text"
-                  value={posAddress}
-                  onChange={(e) => onPosAddressChange?.(e.target.value)}
-                  autoFocus
-                  disabled={busy || charging}
-                  maxLength={300}
-                  placeholder={
-                    mode === "delivery"
-                      ? "Where should this order be delivered?"
-                      : "Where does this order happen?"
-                  }
-                  className="h-7 min-w-0 flex-1 bg-transparent text-[11px] text-slate-700 outline-none placeholder:text-slate-300 disabled:cursor-not-allowed disabled:opacity-60"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setAddressExpanded(false)}
-                  className="shrink-0 rounded p-0.5 text-slate-300 hover:text-slate-500"
-                  aria-label="Collapse"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <div className="mt-1 flex items-center gap-1">
-                <CalendarClock className="h-3 w-3 shrink-0 text-slate-400" />
-
-                <input
-                  type="datetime-local"
-                  value={posSchedule}
-                  onChange={(e) => onPosScheduleChange?.(e.target.value)}
-                  disabled={busy || charging}
-                  className="h-7 min-w-0 flex-1 bg-transparent text-[11px] text-slate-700 outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </div>
-
-              <div className="mt-1 flex items-center gap-1">
-                <StickyNote className="h-3 w-3 shrink-0 text-slate-400" />
-
-                <input
-                  type="text"
-                  value={posNotes}
-                  onChange={(e) => onPosNotesChange?.(e.target.value)}
-                  disabled={busy || charging}
-                  maxLength={300}
-                  placeholder="Booking notes (optional)"
-                  className="h-7 min-w-0 flex-1 bg-transparent text-[11px] text-slate-700 outline-none placeholder:text-slate-300 disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAddressExpanded(true)}
-              disabled={busy || charging}
-              className="flex w-full items-center gap-1.5 rounded-lg px-1 py-1 text-left transition hover:bg-slate-50"
-            >
-              <MapPin className="h-3 w-3 shrink-0 text-slate-300" />
-
-              <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">
-                {posAddress
-                  ? posAddress
-                  : "Address · optional (e.g. table, counter 2)"}
-              </span>
-
-              {posSchedule && (
-                <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-slate-500">
-                  <CalendarClock className="h-3 w-3" />
-                  {formatSchedule(posSchedule)}
-                </span>
-              )}
-            </button>
-          )}
-        </div>
-      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         {cart.length === 0 ? (
@@ -667,7 +567,7 @@ export default function PosCart({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-5 gap-1">
               {PAYMENT_METHODS.map((method) => {
                 const Icon = method.icon;
                 const walletBalance = Number(walletInfo?.balance || 0);
@@ -713,7 +613,9 @@ export default function PosCart({
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
-                    {method.label}
+                    <span className="w-full truncate text-center">
+                      {method.label}
+                    </span>
                   </button>
                 );
               })}

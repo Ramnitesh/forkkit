@@ -661,9 +661,10 @@ export default function CustomerDetailsPage() {
               {detail.orders?.length ? (
                 <div className="mt-4 divide-y">
                   {detail.orders.map((order) => (
-                    <div
+                    <Link
                       key={order.id}
-                      className="flex items-center justify-between gap-3 py-3"
+                      href={`/business/orders?view=pos&orderId=${encodeURIComponent(order.id)}`}
+                      className="flex items-center justify-between gap-3 py-3 transition hover:bg-slate-50"
                     >
                       <div>
                         <p className="text-sm font-medium capitalize">
@@ -677,7 +678,7 @@ export default function CustomerDetailsPage() {
                       <p className="text-sm font-semibold">
                         {inr(order.total)}
                       </p>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               ) : (

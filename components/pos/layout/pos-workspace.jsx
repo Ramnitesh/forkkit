@@ -112,11 +112,11 @@ const toLocalInput = (value) => {
   )}:${pad2(d.getMinutes())}`;
 };
 
-export default function PosWorkspace() {
+export default function PosWorkspace({ orderIdOverride } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const outletId = useOutletStore((state) => state.outletId);
-  const loadOrderId = searchParams.get("orderId");
+  const loadOrderId = orderIdOverride || searchParams.get("orderId");
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -2162,11 +2162,8 @@ export default function PosWorkspace() {
           draftStatus={draft?.status || ""}
           paymentStateKey={draftPaymentStateKey}
           posAddress={posAddress}
-          onPosAddressChange={setPosAddress}
           posSchedule={posSchedule}
-          onPosScheduleChange={setPosSchedule}
           posNotes={posNotes}
-          onPosNotesChange={setPosNotes}
         />
       </div>
 
@@ -2209,6 +2206,8 @@ export default function PosWorkspace() {
         onPosAddressChange={setPosAddress}
         posSchedule={posSchedule}
         onPosScheduleChange={setPosSchedule}
+        posNotes={posNotes}
+        onPosNotesChange={setPosNotes}
       />
 
       <CustomItemDialog

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   UserRound,
   Phone,
@@ -1325,6 +1326,7 @@ const PAYMENT_STYLES = {
 };
 
 function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
+  const router = useRouter();
   const [orders, setOrders] = useState(null);
 
   /*
@@ -1561,8 +1563,31 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
           0,
         );
 
+        const orderHref = getTenantUrl(slug, `/account/order/${order.id}`);
+
+        const isInteractiveTarget = (target) =>
+          target instanceof Element && Boolean(target.closest("a, button"));
+
         return (
-          <Card key={order.id} className="p-4">
+          <Card
+            key={order.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`Open order ${String(order.id).slice(0, 8).toUpperCase()}`}
+            onClick={(event) => {
+              if (isInteractiveTarget(event.target)) return;
+
+              router.push(orderHref);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              if (isInteractiveTarget(event.target)) return;
+
+              event.preventDefault();
+              router.push(orderHref);
+            }}
+            className="cursor-pointer p-4 transition hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-primary"
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold">
@@ -1767,7 +1792,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
             )}
 
             <Link
-              href={getTenantUrl(slug, `/account/order/${order.id}`)}
+              href={orderHref}
               className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-xs font-medium text-primary hover:underline"
             >
               <span>View order details</span>
