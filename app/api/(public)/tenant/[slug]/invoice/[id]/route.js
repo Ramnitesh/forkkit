@@ -7,9 +7,9 @@ import { normalizeOrderItems } from "@/lib/order-items";
 /**
  * GET /api/tenant/:slug/invoice/:id
  *
- * Public invoice payload for the customer-facing invoice page. The invoice
- * page only needs the id that is already in its URL, so anybody holding a
- * shared link can view (and print) the invoice - no login or `key` needed.
+ * Public invoice payload for the customer-facing invoice page. The URL can
+ * carry either the invoice id or its shorter per-tenant number, so anybody
+ * holding a shared link can view (and print) it - no login or `key` needed.
  */
 export async function GET(request, { params }) {
   try {
@@ -23,8 +23,8 @@ export async function GET(request, { params }) {
       `
         SELECT i.*, t.slug AS "tenantSlug"
         FROM invoices i
-        JOIN tenants t ON t.id = i."tenantId"
-        WHERE i.id = $1 AND t.slug = $2
+         JOIN tenants t ON t.id = i."tenantId"
+         WHERE (i.id = $1 OR i.number = $1) AND t.slug = $2
         LIMIT 1
       `,
       [id, slug],

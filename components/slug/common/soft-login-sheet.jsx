@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,11 @@ import {
   clearPendingCouponCode,
   readPendingCouponCode,
 } from "@/lib/customer-session";
-import { getReadableColor } from "@/lib/utils";
+import {
+  closeWhatsappPopup,
+  getReadableColor,
+  primeWhatsappPopup,
+} from "@/lib/utils";
 import { normalizePhone } from "@/lib/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
@@ -67,10 +71,13 @@ export default function SoftLoginSheet({
    * to survive the step boundary.
    */
   const [pending, setPending] = useState(null);
+  const finishingRef = useRef(false);
 
   /* Every request starts from the top, with whatever the caller already knew. */
   useEffect(() => {
     if (!request) return;
+
+    finishingRef.current = false;
 
     setStep("phone");
     setPhone(String(request.initialPhone || "").trim());
@@ -125,6 +132,10 @@ export default function SoftLoginSheet({
    * it can go ahead.
    */
   const finish = (accessToken, customer, coupon) => {
+    if (finishingRef.current) return;
+
+    finishingRef.current = true;
+
     /* Persisted before anything else, so the page the callback is about to
        place an order for has a token that matches. */
     onAdoptSession?.({ accessToken, customer });
@@ -173,6 +184,8 @@ export default function SoftLoginSheet({
 
       return;
     }
+
+    if (request?.opensWhatsapp) primeWhatsappPopup();
 
     setVerifying(true);
     setError(null);
@@ -229,6 +242,8 @@ export default function SoftLoginSheet({
         setStep("name");
       }
     } catch (verifyError) {
+      if (request?.opensWhatsapp) closeWhatsappPopup();
+
       setError(verifyError.message);
     } finally {
       setVerifying(false);
@@ -251,6 +266,8 @@ export default function SoftLoginSheet({
 
       return;
     }
+
+    if (request?.opensWhatsapp) primeWhatsappPopup();
 
     setSaving(true);
     setError(null);
@@ -286,6 +303,8 @@ export default function SoftLoginSheet({
         pending.coupon,
       );
     } catch (saveError) {
+      if (request?.opensWhatsapp) closeWhatsappPopup();
+
       setError(saveError.message);
     } finally {
       setSaving(false);

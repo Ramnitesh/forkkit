@@ -123,6 +123,7 @@ export function StorefrontSessionProvider({ slug, children }) {
     setLogin({
       initialPhone: request.initialPhone || "",
       reason: request.reason || "",
+      opensWhatsapp: Boolean(request.opensWhatsapp),
       onVerified: request.onVerified || null,
     });
   }, []);

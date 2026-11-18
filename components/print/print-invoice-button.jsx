@@ -60,7 +60,9 @@ export default function PrintInvoiceButton({
       }
 
       window.open(
-        `${window.location.origin}${payload.shareUrl}&print=1`,
+        `${window.location.origin}${payload.shareUrl}${
+          payload.shareUrl.includes("?") ? "&" : "?"
+        }print=1`,
         "_blank",
       );
     } catch (error) {

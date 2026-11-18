@@ -4735,7 +4735,11 @@ function OrdersWorkspace() {
     const isOrderRecord = type === "order";
 
     // Public, customer-openable invoice link for this order.
-    const invoiceShareUrl = buildInvoiceShareUrl(tenantSlug, o.invoiceId);
+    const invoiceShareUrl = buildInvoiceShareUrl(
+      tenantSlug,
+      o.invoiceId,
+      o.invoiceNumber,
+    );
 
     // The manual/points discount the counter entered. Distinct from the
     // membership discount above, and both are already off the stored total.

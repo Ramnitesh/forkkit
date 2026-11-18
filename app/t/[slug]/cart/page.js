@@ -49,9 +49,12 @@ const DAY_LABELS = Object.fromEntries(
   WEEK_DAYS.map(({ key, label }) => [key, label]),
 );
 import {
+  closeWhatsappPopup,
   getCurrentLocation,
   getReadableTextColor,
   getReadableColor,
+  openWhatsappPopup,
+  primeWhatsappPopup,
 } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { resolveProductLabel } from "@/lib/storefront-settings";
@@ -747,6 +750,7 @@ export default function CartPage() {
   });
 
   const [placing, setPlacing] = useState(false);
+  const placingRef = useRef(false);
   const [imageError, setImageError] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
 
@@ -1222,6 +1226,7 @@ export default function CartPage() {
       reason: isSalon
         ? "Verify your number to book your appointment."
         : "Verify your number to place your order.",
+      opensWhatsapp: true,
 
       onVerified: ({ token, customer }) =>
         withVerifiedSession({ token, customer }),
@@ -1275,6 +1280,8 @@ export default function CartPage() {
    * already filled in by then.
    */
   const handlePlaceOrder = () => {
+    if (placingRef.current) return;
+
     if (!customerAuth?.token) {
       return askForVerification(form.phone);
     }
@@ -1283,6 +1290,8 @@ export default function CartPage() {
   };
 
   const placeOrder = async ({ authToken, customer } = {}) => {
+    if (placingRef.current) return;
+
     /*
      * The token the request carries, resolved here rather than read at each
      * use. `authToken` is how the soft-login sheet hands over a token it has
@@ -1375,6 +1384,9 @@ export default function CartPage() {
       return toast.error(`Minimum order is ${inr(tenant.minOrder)}`);
     }
 
+    primeWhatsappPopup();
+
+    placingRef.current = true;
     setPlacing(true);
 
     try {
@@ -1471,6 +1483,7 @@ export default function CartPage() {
            * in at all, so there is one way to prove a number here and one place
            * the retry comes from.
            */
+          closeWhatsappPopup();
           askForVerification(form.phone);
 
           return;
@@ -1483,6 +1496,7 @@ export default function CartPage() {
          * the number is proved.
          */
         if (res.status === 400 && data.code === "name_required") {
+          closeWhatsappPopup();
           setNameAsked(true);
           toast.error("Please enter your name");
 
@@ -1499,6 +1513,7 @@ export default function CartPage() {
          * prefill, and an error the customer can read beats a silent no-op.
          */
         if (res.status === 409 && data.code === "phone_mismatch") {
+          closeWhatsappPopup();
           toast.error(
             data.error ||
               "That number is not the one you're signed in with. Unlink and try again.",
@@ -1592,20 +1607,15 @@ export default function CartPage() {
       );
 
       /*
-       * Opened before navigating, not after.
-       *
-       * A `window.open` issued once a client-side navigation has committed has
-       * no user gesture behind it and is treated as a pop-up, which is the one
-       * part of this flow that cannot be recovered from - the WhatsApp message
-       * is what actually reaches the store. So the window goes out first,
-       * while the click that created the order is still the gesture.
+       * The blank tab is primed on the original click, before the async
+       * checkout request. Navigating it here works after the browser has
+       * dropped the user gesture.
        */
-      if (data.whatsappUrl) {
-        window.open(data.whatsappUrl, "_blank");
-      }
+      openWhatsappPopup(data.whatsappUrl);
 
       router.push(getTenantUrl(slug, "/account?tab=orders"));
     } catch (error) {
+      closeWhatsappPopup();
       console.error(error);
 
       toast.error(
@@ -1613,6 +1623,7 @@ export default function CartPage() {
           (isSalon ? "Failed to create appointment" : "Failed to create order"),
       );
     } finally {
+      placingRef.current = false;
       setPlacing(false);
     }
   };

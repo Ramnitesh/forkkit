@@ -1089,24 +1089,26 @@ export function PaymentSuccessDialog({
   onPrint,
   printing,
 }) {
+  const invoiceToken = order?.invoiceNumber || order?.invoiceId;
+
   const invoiceUrl =
-    order?.tenantSlug && order?.invoiceId
-      ? `/t/${order.tenantSlug}/invoice/${order.invoiceId}`
-      : order?.invoiceId
-        ? `/api/tenant/invoice/${order.invoiceId}`
+    order?.tenantSlug && invoiceToken
+      ? `/t/${order.tenantSlug}/invoice/${encodeURIComponent(invoiceToken)}`
+      : invoiceToken
+        ? `/api/tenant/invoice/${encodeURIComponent(invoiceToken)}`
         : null;
 
   const openInvoice = () => {
-    if (!order?.invoiceId) return;
+    if (!invoiceToken) return;
 
     if (invoiceUrl && order?.tenantSlug) {
       window.open(`${invoiceUrl}?print=1`, "_blank", "noopener,noreferrer");
       return;
     }
 
-    if (order?.invoiceId) {
+    if (invoiceToken) {
       window.open(
-        `/t/invoice/${order.invoiceId}?print=1`,
+        `/t/invoice/${encodeURIComponent(invoiceToken)}?print=1`,
         "_blank",
         "noopener,noreferrer",
       );

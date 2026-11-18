@@ -1114,10 +1114,12 @@ export default function PosWorkspace() {
        * pressed. Prefer its invoice over creating a brand-new draft.
        */
       const existingInvoiceId = draft?.invoiceId || success?.invoiceId;
+      const existingInvoiceToken =
+        draft?.invoiceNumber || success?.invoiceNumber || existingInvoiceId;
 
-      if (existingInvoiceId) {
+      if (existingInvoiceToken) {
         window.open(
-          `/t/${tenant?.slug || ""}/invoice/${existingInvoiceId}?print=1`,
+          `/t/${tenant?.slug || ""}/invoice/${encodeURIComponent(existingInvoiceToken)}?print=1`,
           "_blank",
           "noopener,noreferrer",
         );
@@ -1144,15 +1146,21 @@ export default function PosWorkspace() {
         return;
       }
 
+      const invoiceToken =
+        data.order?.invoiceNumber ||
+        data.invoiceNumber ||
+        order.invoiceNumber ||
+        invoiceId;
+
       window.open(
-        `/t/${tenant?.slug || ""}/invoice/${invoiceId}?print=1`,
+        `/t/${tenant?.slug || ""}/invoice/${encodeURIComponent(invoiceToken)}?print=1`,
         "_blank",
         "noopener,noreferrer",
       );
     } catch (error) {
       toast.error(error.message || "Could not open invoice");
     }
-  }, [ensureDraft, draft, success?.invoiceId, tenant]);
+  }, [ensureDraft, draft, success?.invoiceId, success?.invoiceNumber, tenant]);
 
   const handleHold = useCallback(async () => {
     if (busy || charging) return;

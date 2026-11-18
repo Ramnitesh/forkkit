@@ -63,7 +63,11 @@ export async function GET(request, { params }) {
        */
       invoice: { ...invoice, items: normalizeOrderItems(invoice.items) },
       tenant: tenantRows[0] || null,
-      shareUrl: buildInvoiceShareUrl(tenantRows[0]?.slug, invoice.id),
+      shareUrl: buildInvoiceShareUrl(
+        tenantRows[0]?.slug,
+        invoice.id,
+        invoice.number,
+      ),
     });
   } catch (e) {
     console.error("Invoice detail error:", e);

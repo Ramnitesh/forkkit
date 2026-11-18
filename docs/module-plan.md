@@ -160,8 +160,8 @@ settings section for points rate & tiers.
 ## Phase 3 - Invoices
 
 **DB**: `invoices` (id, tenantId, outletId?, customerId, orderId, number
-e.g. `INV-2026-0001`, subtotal, discount, total, status, issuedAt,
-createdAt). Sequence per tenant.
+e.g. `INV-181126-0001`, subtotal, discount, total, status, issuedAt,
+createdAt). Sequence per tenant, per day.
 
 **API**
 
