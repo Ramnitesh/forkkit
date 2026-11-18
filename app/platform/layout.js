@@ -19,6 +19,7 @@ import {
   X,
   UserCircle,
   BarChart3,
+  MessageCircle,
 } from "lucide-react";
 
 const menu = [
@@ -39,6 +40,12 @@ const menu = [
     href: "/platform/users",
     icon: Users,
     match: (pathname) => pathname.startsWith("/platform/users"),
+  },
+  {
+    label: "Send WhatsApp",
+    href: "/platform/whatsapp",
+    icon: MessageCircle,
+    match: (pathname) => pathname.startsWith("/platform/whatsapp"),
   },
   {
     label: "Features",
