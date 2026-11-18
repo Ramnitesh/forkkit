@@ -11,6 +11,7 @@ import { logTrafficEvent } from "@/lib/platform-analytics";
 import { clientIpFromRequest } from "@/lib/geo";
 import { bindMerchantReferral, parseReferralCookie } from "@/lib/partners";
 import { normalizePhone } from "@/lib/phone";
+import { sendTenantWelcomeWhatsapp } from "@/lib/whatsapp-messaging";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
@@ -316,6 +317,17 @@ export async function POST(request) {
 
     return err(databaseError?.message || "Signup failed", 500);
   }
+
+  /*
+   * Welcome WhatsApp - best effort, AFTER the tenant/user transaction has
+   * committed. The helper never throws, so messaging cannot fail a signup.
+   */
+  await sendTenantWelcomeWhatsapp({
+    tenantId,
+    name: businessName.trim(),
+    slug,
+    phone: cleanBusinessWhatsapp || cleanBusinessPhone,
+  }).catch((error) => console.error("SIGNUP WHATSAPP ERROR:", error));
 
   /*
    * Partner attribution. First-touch and immutable, and strictly
