@@ -81,7 +81,7 @@ import {
   withCurrentStatusOption,
 } from "@/lib/order-status-config";
 
-const DEFAULT_TAX_RATE = 5;
+const DEFAULT_TAX_RATE = 0;
 
 /*
  * The modes whose records are reservations/appointments rather than an
@@ -1575,9 +1575,22 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         setMembership(null);
       }
 
+      if (order?.id) {
+        const params = new URLSearchParams(searchParams.toString());
+
+        params.delete("id");
+        params.delete("newOrder");
+        params.set("view", "pos");
+        params.set("orderId", order.id);
+
+        router.replace(`/business/orders?${params.toString()}`, {
+          scroll: false,
+        });
+      }
+
       return true;
     },
-    [resources, selectCustomer],
+    [resources, selectCustomer, router, searchParams],
   );
 
   /*

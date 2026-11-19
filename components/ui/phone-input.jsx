@@ -31,7 +31,12 @@ export function PhoneInput({
   const [country, setCountry] = useState("IN");
   const [nationalNumber, setNationalNumber] = useState("");
   const [countryTouched, setCountryTouched] = useState(false);
+  const [countriesReady, setCountriesReady] = useState(false);
   const lastEmittedValue = useRef(null);
+
+  useEffect(() => {
+    setCountriesReady(true);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -142,11 +147,15 @@ export function PhoneInput({
         onChange={(event) => updateCountry(event.target.value)}
         value={country}
       >
-        {countries.map((item) => (
-          <option key={item.code} value={item.code}>
-            {item.name} (+{item.callingCode})
-          </option>
-        ))}
+        {countriesReady ? (
+          countries.map((item) => (
+            <option key={item.code} value={item.code}>
+              {item.name} (+{item.callingCode})
+            </option>
+          ))
+        ) : (
+          <option value="IN">India (+91)</option>
+        )}
       </select>
       <input
         autoComplete={autoComplete}

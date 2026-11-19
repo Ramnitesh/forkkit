@@ -330,7 +330,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         setPushState("default");
 
         if (
-          localStorage.getItem("indocia-push-prompt-dismissed") !== "true"
+          localStorage.getItem("indocia-push-prompt-dismissed") !== "true" &&
+          window.matchMedia("(min-width: 640px)").matches
         ) {
           setPushPromptOpen(true);
         }

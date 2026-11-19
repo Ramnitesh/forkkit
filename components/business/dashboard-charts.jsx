@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -15,20 +16,32 @@ import { Card } from "@/components/ui/card";
 
 const inr = (value) => `₹${Number(value).toLocaleString("en-IN")}`;
 
-export default function DashboardCharts({ analytics, hasOrders, type }) {
+export default function DashboardCharts({
+  analytics,
+  hasOrders,
+  isSalon = false,
+  type,
+}) {
   const days = analytics?.days || [];
   const top = analytics?.top || [];
 
   if (type === "top") {
     return (
-      <Card className="p-5">
-        <h3 className="font-bold mb-4">Top products</h3>
+      <Card className="rounded-xl p-4 shadow-sm">
+        <h3 className="mb-1 text-sm font-bold">
+          Top {isSalon ? "services" : "products"}
+        </h3>
+        <p className="mb-2 text-[11px] text-muted-foreground">
+          {isSalon ? "Most booked services" : "Most sold items"}
+        </p>
         {top.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No sales yet.</p>
+          <p className="py-6 text-center text-xs text-muted-foreground">
+            No {isSalon ? "bookings" : "sales"} yet.
+          </p>
         ) : (
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer width="100%" height={180}>
             <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
-              <XAxis type="number" fontSize={11} />
+              <XAxis type="number" fontSize={11} allowDecimals={false} />
               <YAxis dataKey="name" type="category" fontSize={11} width={100} />
               <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
               <Bar dataKey="qty" fill="#f97316" radius={[0, 6, 6, 0]} />
@@ -40,30 +53,59 @@ export default function DashboardCharts({ analytics, hasOrders, type }) {
   }
 
   return (
-    <Card className="p-5 lg:col-span-2">
-      <h3 className="font-bold mb-1">Last 7 days</h3>
-      <p className="text-xs text-muted-foreground mb-4">
-        Orders &amp; revenue trend
+    <Card className="rounded-xl p-4 shadow-sm lg:col-span-2">
+      <h3 className="mb-1 text-sm font-bold">Last 7 days</h3>
+      <p className="mb-2 text-[11px] text-muted-foreground">
+        {isSalon ? "Bookings" : "Orders"} &amp; revenue trend
       </p>
       {days.length === 0 || !hasOrders ? (
-        <div className="h-56 flex items-center justify-center text-sm text-muted-foreground">
-          No orders yet. Share your storefront link to start receiving orders.
+        <div className="flex h-44 items-center justify-center text-center text-xs text-muted-foreground">
+          No {isSalon ? "bookings" : "orders"} yet. Share your storefront link
+          to start receiving {isSalon ? "bookings" : "orders"}.
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={days}>
+        <ResponsiveContainer width="100%" height={180}>
+          <LineChart
+            data={days}
+            margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
             <XAxis dataKey="date" fontSize={11} />
-            <YAxis fontSize={11} />
+            <YAxis
+              yAxisId="orders"
+              fontSize={11}
+              allowDecimals={false}
+              width={36}
+            />
+            <YAxis
+              yAxisId="revenue"
+              orientation="right"
+              fontSize={10}
+              width={52}
+              tickFormatter={(value) =>
+                value >= 1000 ? `₹${Math.round(value / 1000)}k` : `₹${value}`
+              }
+            />
             <Tooltip
               contentStyle={{ fontSize: 12, borderRadius: 8 }}
               formatter={(value, name) =>
                 name === "revenue" ? inr(value) : value
               }
             />
+            <Legend
+              formatter={(value) =>
+                value === "orders" && isSalon
+                  ? "Bookings"
+                  : value === "orders"
+                    ? "Orders"
+                    : "Revenue"
+              }
+            />
             <Line
               type="monotone"
               dataKey="orders"
+              name="orders"
+              yAxisId="orders"
               stroke="#f97316"
               strokeWidth={2}
               dot={{ r: 4 }}
@@ -71,6 +113,8 @@ export default function DashboardCharts({ analytics, hasOrders, type }) {
             <Line
               type="monotone"
               dataKey="revenue"
+              name="revenue"
+              yAxisId="revenue"
               stroke="#059669"
               strokeWidth={2}
               dot={{ r: 4 }}

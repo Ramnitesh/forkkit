@@ -807,59 +807,23 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.fillStyle = primaryColor;
 
-  ctx.font = "bold italic 110px Georgia";
+  ctx.font = "bold italic 96px Georgia";
 
-  ctx.fillText("Scan Here", W / 2, 40);
+  ctx.fillText("Scan Here", W / 2, 22);
 
-  ctx.font = "italic 76px Georgia";
+  ctx.font = "italic 64px Georgia";
 
-  ctx.fillText("for the Menu", W / 2, 160);
-
-  /* =====================================================
-     SPARKLES
-  ===================================================== */
-
-  const sparkle = (x, y, size) => {
-    ctx.fillStyle = secondaryColor;
-
-    ctx.beginPath();
-
-    ctx.moveTo(x, y - size * 2);
-
-    ctx.lineTo(x + size * 0.3, y - size * 0.3);
-
-    ctx.lineTo(x + size * 2, y);
-
-    ctx.lineTo(x + size * 0.3, y + size * 0.3);
-
-    ctx.lineTo(x, y + size * 2);
-
-    ctx.lineTo(x - size * 0.3, y + size * 0.3);
-
-    ctx.lineTo(x - size * 2, y);
-
-    ctx.lineTo(x - size * 0.3, y - size * 0.3);
-
-    ctx.closePath();
-
-    ctx.fill();
-  };
-
-  sparkle(150, 710, 20);
-
-  sparkle(930, 710, 18);
-
-  sparkle(250, 1010, 12);
+  ctx.fillText("for the Menu", W / 2, 130);
 
   /* =====================================================
      MENU QR
   ===================================================== */
 
-  const menuQrSize = 600;
+  const menuQrSize = 760;
 
   const menuQrX = (W - menuQrSize) / 2;
 
-  const menuQrY = 250;
+  const menuQrY = 220;
 
   const framePadding = 20;
 
@@ -1083,7 +1047,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
     ctx.textBaseline = "top";
 
-    ctx.fillText(`/${slug}`, W / 2, 900);
+    ctx.fillText(`/${slug}`, W / 2, 1030);
   }
 
   /* =====================================================
@@ -1101,7 +1065,7 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
     ctx.textBaseline = "top";
 
-    ctx.fillText(storeName, W / 2, 950);
+    ctx.fillText(storeName, W / 2, 1074);
   }
 
   /* =====================================================
@@ -1116,11 +1080,11 @@ const generateMenuPoster = async ({ storefrontUrl, tenant, purpose }) => {
 
   ctx.font = "bold 28px Arial";
 
-  ctx.fillText("Scan to explore our menu", W / 2, 1010);
+  ctx.fillText("Scan to explore our menu", W / 2, 1110);
 
   ctx.font = "20px Arial";
 
-  ctx.fillText("Fresh • Delicious • Made with ❤️", W / 2, 1050);
+  ctx.fillText("Fresh • Delicious • Made with ❤️", W / 2, 1150);
 
   return canvas.toDataURL("image/png");
 };
