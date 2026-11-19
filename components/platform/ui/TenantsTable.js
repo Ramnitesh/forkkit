@@ -35,6 +35,50 @@ function typeSecondaryLabel(tenant) {
     : getTemplateLabel(tenant.template);
 }
 
+function createdDateLabel(value) {
+  if (!value) return "-";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "-";
+
+  return date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function createdRelativeLabel(value) {
+  if (!value) return null;
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  const days = Math.floor((Date.now() - date.getTime()) / 86400000);
+
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 30) return `${days} days ago`;
+
+  const months = Math.floor(days / 30);
+
+  if (months < 12) return `${months} month${months > 1 ? "s" : ""} ago`;
+
+  const years = Math.floor(days / 365);
+
+  return `${years} year${years > 1 ? "s" : ""} ago`;
+}
+
+function isRecentlyCreated(value) {
+  if (!value) return false;
+
+  const time = new Date(value).getTime();
+
+  return Number.isFinite(time) && Date.now() - time <= 7 * 86400000;
+}
+
 export default function TenantsTable({ tenants, onView }) {
   return (
     <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
@@ -45,6 +89,8 @@ export default function TenantsTable({ tenants, onView }) {
               <th className="text-left px-5 py-4 font-semibold">Store</th>
 
               <th className="text-left px-5 py-4 font-semibold">Type</th>
+
+              <th className="text-left px-5 py-4 font-semibold">Created</th>
 
               <th className="text-left px-5 py-4 font-semibold">Contact</th>
 
@@ -79,6 +125,23 @@ export default function TenantsTable({ tenants, onView }) {
                   {tenant.industry && (
                     <div className="text-xs text-slate-400 mt-1">
                       {typeSecondaryLabel(tenant)}
+                    </div>
+                  )}
+                </td>
+
+                <td className="px-5 py-4">
+                  <div>{createdDateLabel(tenant.createdAt)}</div>
+
+                  {createdRelativeLabel(tenant.createdAt) && (
+                    <div
+                      className={`text-xs mt-1 ${
+                        isRecentlyCreated(tenant.createdAt)
+                          ? "font-medium text-emerald-600"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {isRecentlyCreated(tenant.createdAt) && "New · "}
+                      {createdRelativeLabel(tenant.createdAt)}
                     </div>
                   )}
                 </td>

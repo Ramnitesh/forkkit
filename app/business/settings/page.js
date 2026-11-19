@@ -2320,55 +2320,12 @@ export default function BusinessSettings() {
                     Your personal contact number with country calling code.
                   </p>
                 </div>
-
-                {/* LOGIN EMAIL */}
-
-                <div>
-                  <Label>Login email</Label>
-
-                  <Input
-                    type="email"
-                    value={user.email || ""}
-                    onChange={(e) => {
-                      setUserField("email", e.target.value);
-                    }}
-                    placeholder="Enter your email id"
-                    className="mt-1.5 bg-slate-50"
-                  />
-
-                  <p className="mt-1 text-xs text-muted-foreground"></p>
-                </div>
               </div>
             ) : (
               <div className="rounded-xl border bg-slate-50 p-5 text-sm text-muted-foreground">
                 Unable to load your profile.
               </div>
             )}
-
-            {/* PARTNER PROGRAM — same phone, separate login */}
-
-            {user ? (
-              <div className="mt-6 rounded-xl border bg-white p-5">
-                <h3 className="text-sm font-semibold">Partner program</h3>
-
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Partner accounts are a separate login. You can join with the
-                  same phone number you use here — it works on both the store
-                  and the partner portal.
-                </p>
-
-                <a
-                  href={
-                    user.partnerAccountId ? "/partner" : "/partner/register"
-                  }
-                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-                >
-                  {user.partnerAccountId
-                    ? "Open partner portal"
-                    : "Become a partner"}
-                </a>
-              </div>
-            ) : null}
           </div>
         )}
 

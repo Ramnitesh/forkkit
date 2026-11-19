@@ -373,7 +373,7 @@ export default function PlatformLayout({ children }) {
                   </div>
 
                   <div className="text-xs text-slate-400 truncate mt-1">
-                    {user.email || "No email"}
+                    {user.phone || "No mobile number"}
                   </div>
                 </div>
               </div>

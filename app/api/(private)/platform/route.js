@@ -827,6 +827,7 @@ export async function GET(request) {
             t.status,
             t."suspendedAt",
             t."suspensionReason",
+            t."createdAt",
             (
               SELECT COUNT(*)::integer
               FROM feature_activations fa
@@ -837,7 +838,7 @@ export async function GET(request) {
             ) AS "activePaidFeatureCount"
 
           FROM tenants t
-          ORDER BY t.name ASC
+          ORDER BY t."createdAt" DESC NULLS LAST, t.name ASC
         `);
 
       return json({

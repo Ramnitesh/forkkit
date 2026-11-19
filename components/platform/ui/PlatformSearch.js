@@ -6,9 +6,10 @@ export default function PlatformSearch({
   value,
   onChange,
   placeholder = "Search...",
+  className = "mb-6 relative max-w-xl",
 }) {
   return (
-    <div className="mb-6 relative max-w-xl">
+    <div className={className}>
       <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
 
       <input

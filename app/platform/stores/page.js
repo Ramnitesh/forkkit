@@ -23,6 +23,7 @@ export default function PlatformTenantsPage() {
   const [tenants, setTenants] = useState([]);
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("recent");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -71,6 +72,20 @@ export default function PlatformTenantsPage() {
     );
   }, [tenants, search]);
 
+  const sortedTenants = useMemo(() => {
+    const nameOrder = (a, b) =>
+      String(a.name || "").localeCompare(String(b.name || ""));
+
+    if (sort === "name") return [...filteredTenants].sort(nameOrder);
+
+    return [...filteredTenants].sort((a, b) => {
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+
+      return bTime - aTime || nameOrder(a, b);
+    });
+  }, [filteredTenants, sort]);
+
   if (loading) return <LoadingState />;
 
   return (
@@ -88,13 +103,28 @@ export default function PlatformTenantsPage() {
         </div>
       )}
 
-      <PlatformSearch
-        value={search}
-        onChange={setSearch}
-        placeholder="Search stores, email, phone, business type..."
-      />
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <PlatformSearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Search stores, email, phone, business type..."
+          className="relative max-w-xl"
+        />
 
-      <TenantsTable tenants={filteredTenants} onView={setSelectedTenant} />
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          Sort by
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+          >
+            <option value="recent">Recently created</option>
+            <option value="name">Name (A-Z)</option>
+          </select>
+        </label>
+      </div>
+
+      <TenantsTable tenants={sortedTenants} onView={setSelectedTenant} />
 
       {selectedTenant && (
         <TenantModal
