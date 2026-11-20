@@ -66,6 +66,7 @@ import { getPosConfig } from "@/lib/pos/industry-config";
 import { getRecordKind } from "@/lib/record-access";
 import { canEditRecord } from "@/lib/order-status";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import { buildWhatsAppUrl } from "@/lib/phone";
 import {
   formatInvoiceWhatsAppMessage,
   resolvePaymentSettings,
@@ -1296,9 +1297,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           ? `${window.location.origin}${invoicePath}`
           : invoicePath;
       const order = draft || success || {};
-      const phone = String(
-        order.customer?.phone || customer?.phone || "",
-      ).replace(/\D/g, "");
       const name = order.customer?.name || customer?.name || "Customer";
       const invoiceLabel =
         order.invoiceNumber ||
@@ -1317,9 +1315,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           invoiceLink: invoiceHref,
         },
       );
-      const url = phone
-        ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
-        : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      const url = buildWhatsAppUrl(
+        order.customer?.phone || customer?.phone,
+        message,
+      );
 
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (error) {
@@ -2238,7 +2237,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                   disabled={assignmentSaving || assignmentLocked}
                 >
                   <SelectTrigger
-                    className="h-8 w-[132px] rounded-lg px-2 text-[10px] sm:h-9 sm:w-[160px] sm:rounded-xl sm:px-3 sm:text-xs"
+                    className="h-8 w-auto max-w-[128px] justify-start gap-1 rounded-lg px-2 pr-1.5 text-[10px] sm:h-9 sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:pr-2 sm:text-xs [&>span]:truncate [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
                     title={
                       assignmentLocked
                         ? "Assignment is locked on a completed or cancelled order"
@@ -2269,16 +2268,18 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 </Select>
               ) : (
                 <div
-                  className="max-w-[140px] truncate rounded-lg border border-slate-200 px-2 py-1.5 text-[10px] font-medium text-slate-600 sm:max-w-none sm:rounded-xl sm:px-2.5 sm:py-2 sm:text-xs"
+                  className="inline-flex max-w-[128px] items-center rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-medium text-slate-600 sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
                   title="Assigned staff"
                 >
-                  {assignedStaffId
-                    ? assignedStaffId === user?.id
-                      ? "You"
-                      : assignedStaffName || "Assigned"
-                    : isStaffUser && !draft
-                      ? "You"
-                      : "Unassigned"}
+                  <span className="truncate">
+                    {assignedStaffId
+                      ? assignedStaffId === user?.id
+                        ? "You"
+                        : assignedStaffName || "Assigned"
+                      : isStaffUser && !draft
+                        ? "You"
+                        : "Unassigned"}
+                  </span>
                 </div>
               )}
             </div>

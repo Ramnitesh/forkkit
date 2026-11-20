@@ -9,7 +9,7 @@ import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 import { verifyToken } from "@/lib/auth";
 import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
-import { normalizePhone } from "@/lib/phone";
+import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
 import {
   applyMembershipDiscount,
 } from "@/lib/membership";
@@ -1281,9 +1281,7 @@ export async function POST(request) {
     WHATSAPP URL
   ------------------------------------------------------- */
 
-  const whatsappUrl =
-    `https://wa.me/91${tenant.whatsappNumber}` +
-    `?text=${encodeURIComponent(message)}`;
+  const whatsappUrl = buildWhatsAppUrl(tenant.whatsappNumber, message);
 
   /* -------------------------------------------------------
     RESPONSE

@@ -16,7 +16,7 @@ import {
   getCustomerWalletBalance,
 } from "@/lib/wallet";
 import { ensureCustomerRecord, findCustomerByPhone } from "@/lib/customers";
-import { normalizePhone } from "@/lib/phone";
+import { buildWhatsAppUrl, normalizePhone } from "@/lib/phone";
 import { applyMembershipDiscount } from "@/lib/membership";
 import { getHeldRedeemerBonus, applyRedeemerBonusToOrder } from "@/lib/coupons";
 import { isServiceTemplate } from "@/lib/product-types";
@@ -928,9 +928,7 @@ export async function POST(request) {
 
   const message = lines.join("\n");
 
-  const whatsappUrl =
-    `https://wa.me/91${tenant.whatsappNumber}` +
-    `?text=${encodeURIComponent(message)}`;
+  const whatsappUrl = buildWhatsAppUrl(tenant.whatsappNumber, message);
 
   return json({
     orderId,

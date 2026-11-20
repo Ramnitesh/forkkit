@@ -39,6 +39,7 @@ import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import { buildWhatsAppUrl, whatsappNumber } from "@/lib/phone";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
@@ -1126,7 +1127,7 @@ export function PaymentSuccessDialog({
     sharePath && typeof window !== "undefined"
       ? `${window.location.origin}${sharePath}`
       : sharePath;
-  const customerPhone = String(order?.customer?.phone || "").replace(/\D/g, "");
+  const customerPhone = whatsappNumber(order?.customer?.phone);
 
   const openInvoice = () => {
     if (!invoiceToken) return;
@@ -1159,9 +1160,7 @@ export function PaymentSuccessDialog({
         invoiceLink: invoiceHref,
       },
     );
-    const url = customerPhone
-      ? `https://wa.me/${customerPhone}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    const url = buildWhatsAppUrl(order?.customer?.phone, message);
 
     window.open(url, "_blank", "noopener,noreferrer");
   };
