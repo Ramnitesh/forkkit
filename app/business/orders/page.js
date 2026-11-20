@@ -4448,6 +4448,55 @@ function OrdersWorkspace() {
     router.push(`/business/orders?${params.toString()}`, { scroll: false });
   };
 
+  /*
+   * Invoices are issued by the completion transition, so completed records
+   * are read-only in the editor but still need a way to reach the document.
+   * Older completed records may not have one yet - ask for an idempotent
+   * backfill before giving up. The public page is the same one the customer
+   * account links to.
+   */
+  const openInvoice = async (order) => {
+    let url = buildInvoiceShareUrl(
+      tenantSlug,
+      order?.invoiceId,
+      order?.invoiceNumber,
+    );
+
+    if (!url && String(order?.status || "").toLowerCase() === "completed") {
+      try {
+        const res = await fetch(
+          `/api/business/orders/${encodeURIComponent(order.id)}/invoice`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("indocia-token") || ""}`,
+            },
+          },
+        );
+
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          url =
+            data.shareUrl ||
+            buildInvoiceShareUrl(
+              tenantSlug || data.tenant?.slug,
+              data.invoice?.id,
+              data.invoice?.number,
+            );
+        }
+      } catch {
+        // Toast below covers both a failed request and a missing invoice.
+      }
+    }
+
+    if (!url) {
+      toast.error("Invoice is not available for this record.");
+      return;
+    }
+
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   // ============================================================
   // RESOURCE BOOKINGS
   // ============================================================
@@ -5958,10 +6007,17 @@ function OrdersWorkspace() {
                               : "Unpaid";
 
                 return (
-                  <button
+                  <div
                     key={o.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => openOrder(o)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openOrder(o);
+                      }
+                    }}
                     className="w-full p-4 text-left transition hover:bg-slate-50"
                   >
                     <div className="flex items-start gap-3">
@@ -6071,12 +6127,28 @@ function OrdersWorkspace() {
                         />
                         {getStageActionHint(o.status)}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500">
-                        View details
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </span>
+                      <div className="inline-flex items-center gap-2">
+                        {(rowStageKey === "completed" ||
+                          (o.invoiceId && o.invoiceStatus === "issued")) && (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openInvoice(o);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-primary hover:text-primary"
+                          >
+                            <Receipt className="h-3.5 w-3.5" />
+                            Invoice
+                          </button>
+                        )}
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500">
+                          View details
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -6339,21 +6411,38 @@ function OrdersWorkspace() {
                           </span>
                         </td>
                         <td className="py-4 px-3 text-right">
-                          <button className="p-1 rounded-lg transition bg-primary text-primary-foreground hover:bg-primary/90">
-                            <svg
-                              className="w-5 h-5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                d="M9 5l7 7-7 7"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                              ></path>
-                            </svg>
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1">
+                            {(rowIsCompleted ||
+                              (o.invoiceId && o.invoiceStatus === "issued")) && (
+                              <button
+                                type="button"
+                                title="View invoice"
+                                aria-label="View invoice"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openInvoice(o);
+                                }}
+                                className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-primary hover:text-primary"
+                              >
+                                <Receipt className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button className="p-1 rounded-lg transition bg-primary text-primary-foreground hover:bg-primary/90">
+                              <svg
+                                className="w-5 h-5"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  d="M9 5l7 7-7 7"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth="2"
+                                ></path>
+                              </svg>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -7834,13 +7923,32 @@ function OrdersWorkspace() {
                                             </span>
                                           </td>
                                           <td className="py-4 px-3 text-right">
-                                            <button
-                                              type="button"
-                                              tabIndex={-1}
-                                              className="p-1 rounded-lg transition bg-primary text-primary-foreground hover:bg-primary/90"
-                                            >
-                                              <ChevronRight className="w-5 h-5" />
-                                            </button>
+                                            <div className="inline-flex items-center justify-end gap-1">
+                                              {(rowIsCompleted ||
+                                                (o.invoiceId &&
+                                                  o.invoiceStatus === "issued")) && (
+                                                <button
+                                                  type="button"
+                                                  tabIndex={-1}
+                                                  title="View invoice"
+                                                  aria-label="View invoice"
+                                                  onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    openInvoice(o);
+                                                  }}
+                                                  className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-primary hover:text-primary"
+                                                >
+                                                  <Receipt className="w-4 h-4" />
+                                                </button>
+                                              )}
+                                              <button
+                                                type="button"
+                                                tabIndex={-1}
+                                                className="p-1 rounded-lg transition bg-primary text-primary-foreground hover:bg-primary/90"
+                                              >
+                                                <ChevronRight className="w-5 h-5" />
+                                              </button>
+                                            </div>
                                           </td>
                                         </tr>
                                       );

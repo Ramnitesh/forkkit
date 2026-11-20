@@ -64,6 +64,7 @@ import { Button } from "@/components/ui/button";
 import { getPosConfig } from "@/lib/pos/industry-config";
 import { getRecordKind } from "@/lib/record-access";
 import { canEditRecord } from "@/lib/order-status";
+import { buildInvoiceShareUrl } from "@/lib/invoice-share";
 import OrderStatusStepper from "@/components/business/OrderStatusStepper";
 import {
   Dialog,
@@ -1128,22 +1129,107 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   }, [busy, charging, ensureDraft, tenant]);
 
   const handleOpenInvoice = useCallback(async () => {
+    const invoiceUrlForToken = (token) =>
+      buildInvoiceShareUrl(tenant?.slug || "", token);
+
+    const openInvoiceUrl = (url) => {
+      if (!url) {
+        throw new Error("Storefront link is unavailable for this business");
+      }
+
+      window.open(
+        `${url}${url.includes("?") ? "&" : "?"}print=1`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    };
+
+    const authHeaders = () => ({
+      Authorization: `Bearer ${localStorage.getItem("indocia-token") || ""}`,
+    });
+
+    const loadInvoiceToken = async (orderId) => {
+      const res = await fetch(
+        `/api/business/orders/${encodeURIComponent(orderId)}`,
+        { headers: authHeaders() },
+      );
+
+      if (!res.ok) throw new Error("Could not load this order");
+
+      const data = await res.json().catch(() => ({}));
+
+      return (
+        data.order?.invoiceNumber ||
+        data.invoiceNumber ||
+        data.invoice?.number ||
+        data.order?.invoiceId ||
+        data.invoiceId ||
+        data.invoice?.id
+      );
+    };
+
+    /*
+     * A settled order can be missing its invoice on older data. This endpoint
+     * creates it idempotently without touching the locked order itself.
+     */
+    const ensureInvoice = async (orderId) => {
+      const res = await fetch(
+        `/api/business/orders/${encodeURIComponent(orderId)}/invoice`,
+        { method: "POST", headers: authHeaders() },
+      );
+
+      if (!res.ok) return null;
+
+      const data = await res.json().catch(() => ({}));
+
+      return (
+        data.shareUrl ||
+        invoiceUrlForToken(data.invoice?.number || data.invoice?.id)
+      );
+    };
+
     try {
       /*
        * The cart is cleared the moment the charge succeeds, so the paid
        * order lives in `success` by the time the header's invoice button is
        * pressed. Prefer its invoice over creating a brand-new draft.
        */
-      const existingInvoiceId = draft?.invoiceId || success?.invoiceId;
       const existingInvoiceToken =
-        draft?.invoiceNumber || success?.invoiceNumber || existingInvoiceId;
+        draft?.invoiceNumber ||
+        success?.invoiceNumber ||
+        draft?.invoiceId ||
+        success?.invoiceId;
 
       if (existingInvoiceToken) {
-        window.open(
-          `/t/${tenant?.slug || ""}/invoice/${encodeURIComponent(existingInvoiceToken)}?print=1`,
-          "_blank",
-          "noopener,noreferrer",
+        openInvoiceUrl(invoiceUrlForToken(existingInvoiceToken));
+        return;
+      }
+
+      /*
+       * A completed (or cancelled) record is read-only. `ensureDraft` writes
+       * the cart back with PATCH, which the API correctly refuses with
+       * "A completed record can't be edited...". Read the saved order instead
+       * - and backfill the invoice if an older record never got one.
+       */
+      const settledRecord =
+        (draft && !canEditRecord(draft)) ||
+        String(success?.status || "").toLowerCase() === "completed";
+      const settledOrderId =
+        draft?.id || success?.id || success?.orderId || loadOrderId;
+
+      if (settledRecord && settledOrderId) {
+        let invoiceUrl = invoiceUrlForToken(
+          await loadInvoiceToken(settledOrderId),
         );
+
+        if (!invoiceUrl) invoiceUrl = await ensureInvoice(settledOrderId);
+
+        if (!invoiceUrl) {
+          toast.error("Invoice could not be created for this completed order.");
+          return;
+        }
+
+        openInvoiceUrl(invoiceUrl);
         return;
       }
 
@@ -1151,37 +1237,21 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       const orderId = order.id || draft?.id;
       if (!orderId) throw new Error("No order to open");
 
-      const res = await fetch(`/api/business/orders/${orderId}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("indocia-token") || ""}`,
-        },
-      });
-      const data = await res.json().catch(() => ({}));
-      const invoiceId =
-        data.order?.invoiceId || data.invoiceId || order.invoiceId;
+      const invoiceToken =
+        (await loadInvoiceToken(orderId)) || order.invoiceNumber || order.invoiceId;
 
-      if (!invoiceId) {
+      if (!invoiceToken) {
         toast.error(
           "Invoice not created yet. Complete payment to generate invoice.",
         );
         return;
       }
 
-      const invoiceToken =
-        data.order?.invoiceNumber ||
-        data.invoiceNumber ||
-        order.invoiceNumber ||
-        invoiceId;
-
-      window.open(
-        `/t/${tenant?.slug || ""}/invoice/${encodeURIComponent(invoiceToken)}?print=1`,
-        "_blank",
-        "noopener,noreferrer",
-      );
+      openInvoiceUrl(invoiceUrlForToken(invoiceToken));
     } catch (error) {
       toast.error(error.message || "Could not open invoice");
     }
-  }, [ensureDraft, draft, success?.invoiceId, success?.invoiceNumber, tenant]);
+  }, [ensureDraft, draft, success, loadOrderId, tenant]);
 
   const handleHold = useCallback(async () => {
     if (busy || charging) return;

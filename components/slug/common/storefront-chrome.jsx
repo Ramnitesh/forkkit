@@ -54,7 +54,13 @@ export default function StorefrontChrome({ slug, store }) {
   const sectionOpenRef = useRef(false);
   const clearFrameRef = useRef(null);
 
-  if (!slug || isBareRoute(pathname, slug)) return null;
+  /*
+   * Invoice pages deliberately drop the storefront chrome so the printout is
+   * clean. This is only a render decision - it must NOT short-circuit before
+   * the hooks below, or navigating here from a normal storefront page would
+   * leave React seeing fewer hooks than the previous render.
+   */
+  const bare = !slug || isBareRoute(pathname, slug);
 
   /*
    * The header overlays the banner on the storefront home and turns into a
@@ -107,7 +113,7 @@ export default function StorefrontChrome({ slug, store }) {
   const menuPathRef = useRef(null);
 
   useEffect(() => {
-    if (!moreOpen) {
+    if (bare || !moreOpen) {
       menuPathRef.current = null;
 
       return;
@@ -125,7 +131,13 @@ export default function StorefrontChrome({ slug, store }) {
       closeSection();
       setMoreOpen(false);
     }
-  }, [moreOpen, pathname]);
+  }, [bare, moreOpen, pathname]);
+
+  /*
+   * Every hook above runs on every render, including bare invoice routes.
+   * Only the rendered chrome is suppressed here.
+   */
+  if (bare) return null;
 
   return (
     <>

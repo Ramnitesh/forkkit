@@ -5,6 +5,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { logOrderEvent, ORDER_EVENT_TYPES } from "@/lib/order-events";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { createInvoiceForOrder } from "@/lib/invoices";
 import {
   createCustomerNotification,
   createNotification,
@@ -24,6 +25,47 @@ const INVOICE_JOIN = `
       AND i."tenantId" = orders."tenantId"
     LIMIT 1
   ) inv ON TRUE
+`;
+
+const ORDER_QUERY = `
+  SELECT
+    id,
+    mode,
+    status,
+    items,
+    customer,
+    subtotal,
+    "deliveryFee",
+    "membershipDiscount",
+    "membershipApplied",
+    "membershipItems",
+    "membershipWalletPaid",
+    "walletApplied",
+    "discount",
+    total,
+    "paymentType",
+    "paymentStatus",
+    "scheduledAt",
+    "trackingNote",
+    "checkOut",
+    nights,
+    "createdAt",
+    inv."invoiceId",
+    inv."invoiceNumber",
+    inv."invoiceStatus"
+  FROM orders
+  ${INVOICE_JOIN}
+  WHERE id = $1
+    AND "tenantId" = $2
+    AND (
+      "customerId" = $3
+      OR (
+        "customerId" IS NULL
+        AND cardinality($4::text[]) > 0
+        AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = ANY($4::text[])
+      )
+    )
+  LIMIT 1
 `;
 
 /**
@@ -46,54 +88,32 @@ export async function GET(request, { params }) {
 
     const phone = phoneLookupDigits(customer.phone);
 
-    const { rows } = await db.query(
-      `
-        SELECT
-          id,
-          mode,
-          status,
-          items,
-          customer,
-          subtotal,
-          "deliveryFee",
-          "membershipDiscount",
-          "membershipApplied",
-          "membershipItems",
-          "membershipWalletPaid",
-          "walletApplied",
-          "discount",
-          total,
-          "paymentType",
-          "paymentStatus",
-          "scheduledAt",
-          "trackingNote",
-          "checkOut",
-          nights,
-          "createdAt",
-          inv."invoiceId",
-          inv."invoiceNumber",
-          inv."invoiceStatus"
-        FROM orders
-        ${INVOICE_JOIN}
-        WHERE id = $1
-          AND "tenantId" = $2
-          AND (
-            "customerId" = $3
-            OR (
-              "customerId" IS NULL
-              AND cardinality($4::text[]) > 0
-              AND regexp_replace(coalesce(customer->>'phone', ''), '\\D', '', 'g') = ANY($4::text[])
-            )
-          )
-        LIMIT 1
-      `,
-      [id, customer.tenantId, customer.customerId, phone],
-    );
+    const queryParams = [id, customer.tenantId, customer.customerId, phone];
 
-    const order = rows[0];
+    let { rows } = await db.query(ORDER_QUERY, queryParams);
+
+    let order = rows[0];
 
     if (!order) {
       return err("Order not found", 404);
+    }
+
+    /*
+     * Same backfill as the customer order list: a completed order from before
+     * the always-on invoice fix must still produce a document for the customer.
+     */
+    if (
+      String(order.status).toLowerCase() === "completed" &&
+      !order.invoiceId
+    ) {
+      try {
+        await createInvoiceForOrder(customer.tenantId, order.id);
+      } catch (invoiceError) {
+        console.error("Invoice backfill failed:", invoiceError);
+      }
+
+      ({ rows } = await db.query(ORDER_QUERY, queryParams));
+      order = rows[0] || order;
     }
 
     return json({

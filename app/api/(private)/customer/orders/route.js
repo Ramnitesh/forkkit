@@ -4,6 +4,7 @@ import { phoneLookupDigits } from "@/lib/phone";
 import { json, err } from "@/api/_lib/helpers";
 import { requireCustomer } from "@/api/_lib/customer-auth";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { createInvoiceForOrder } from "@/lib/invoices";
 
 /*
  * An order gets exactly one invoice (unique index on invoices."orderId"),
@@ -80,6 +81,44 @@ export async function GET(request) {
     if (status) {
       params.push(String(status));
       statusClause = ` AND status = $${params.length}`;
+    }
+
+    /*
+     * Older completed orders can be missing their invoice (the creation step
+     * used to be gated on a paid feature, or failed silently on completion).
+     * Backfill them before the LATERAL join runs so the account screen can
+     * show the same View invoice link for every paid order.
+     */
+    const { rows: needsInvoice } = await db.query(
+      `
+        SELECT o.id
+        FROM orders o
+        LEFT JOIN invoices i
+          ON i."orderId" = o.id
+         AND i."tenantId" = o."tenantId"
+        WHERE o."tenantId" = $1
+          AND (
+            o."customerId" = $2
+            OR (
+              o."customerId" IS NULL
+              AND cardinality($3::text[]) > 0
+              AND regexp_replace(coalesce(o.customer->>'phone', ''), '\\D', '', 'g') = ANY($3::text[])
+            )
+          )
+          AND o.status = 'completed'
+          AND i.id IS NULL
+        ORDER BY o."createdAt" DESC
+        LIMIT ${limit}
+      `,
+      [customer.tenantId, customer.customerId, phoneLookupDigits(customer.phone)],
+    );
+
+    for (const row of needsInvoice) {
+      try {
+        await createInvoiceForOrder(customer.tenantId, row.id);
+      } catch (invoiceError) {
+        console.error("Invoice backfill failed:", invoiceError);
+      }
     }
 
     const { rows } = await db.query(

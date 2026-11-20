@@ -1725,12 +1725,15 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                     order.invoiceNumber || order.invoiceId,
                   )}`,
                 )}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-xs font-medium text-primary hover:underline"
               >
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                   <Receipt className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
-                    {order.invoiceNumber || "Invoice"}
+                    View invoice
+                    {order.invoiceNumber ? ` · ${order.invoiceNumber}` : ""}
                   </span>
                 </span>
 
