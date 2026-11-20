@@ -39,7 +39,7 @@ function HeroPhone({ hero }) {
       whileHover={{ rotateY: -4, rotateX: 3 }}
     >
       <div className="relative h-[580px] w-[290px]">
-        <div className="absolute -inset-10 rounded-full bg-gradient-to-br from-orange-500/40 via-rose-500/30 to-primary/30 blur-3xl" />
+        <div className="absolute -inset-10 rounded-full bg-gradient-to-br from-orange-500/40 via-primary/30 to-primary/30 blur-3xl" />
 
         <div className="relative h-full w-full rounded-[48px] border-4 border-neutral-800 bg-gradient-to-b from-neutral-800 to-neutral-950 p-2 shadow-2xl">
           <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-gradient-to-b from-neutral-50 to-white">
@@ -146,12 +146,10 @@ function HeroPhone({ hero }) {
         >
           <div className="rounded-2xl bg-white p-3 text-neutral-900 shadow-2xl">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100">
-                ✨
-              </div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M20 6 9 17l-5-5"/></svg></div>
               <div>
                 <div className="text-[10px] text-neutral-500">Setup time</div>
-                <div className="text-sm font-bold">60 seconds</div>
+                <div className="text-sm font-bold text-primary">60 seconds</div>
               </div>
             </div>
           </div>
@@ -248,11 +246,11 @@ function Hero({ config, heroRef, onMove }) {
       <div className="pointer-events-none absolute inset-0 select-none">
         {(
           config.floatingEmojis || [
-            { e: "🎂", t: "8%", l: "6%", d: 0 },
-            { e: "🌸", t: "70%", l: "8%", d: 1.2 },
-            { e: "☕", t: "22%", l: "92%", d: 0.7 },
-            { e: "🎁", t: "78%", l: "88%", d: 1.8 },
-            { e: "💼", t: "55%", l: "4%", d: 2.5 },
+            { e: "🧁", t: "8%", l: "6%", d: 0 },
+            { e: "☕", t: "70%", l: "8%", d: 1.2 },
+            { e: "🍽️", t: "22%", l: "92%", d: 0.7 },
+            { e: "🛍️", t: "78%", l: "88%", d: 1.8 },
+            { e: "💇", t: "55%", l: "4%", d: 2.5 },
           ]
         ).map((item, index) => (
           <motion.div
@@ -287,9 +285,7 @@ function Hero({ config, heroRef, onMove }) {
             <h1 className="text-5xl font-black leading-[0.95] tracking-tight md:text-7xl">
               {config.title}
               <br />
-              <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-                {config.titleAccent}
-              </span>
+              <span className="text-primary">{config.titleAccent}</span>
             </h1>
 
             <p className="mt-6 max-w-lg text-lg text-white/70">
@@ -300,7 +296,7 @@ function Hero({ config, heroRef, onMove }) {
               <Link href={config.primaryHref || "/signup"}>
                 <Button
                   size="lg"
-                  className="h-12 bg-primary text-primary-foreground px-6 shadow-[0_10px_40px_-10px_rgba(251,113,133,0.6)] hover:opacity-95"
+                  className="h-12 bg-primary text-primary-foreground px-6 shadow-lg shadow-primary/30 hover:opacity-95"
                 >
                   {config.primaryCta}
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -365,9 +361,7 @@ function Steps({ config }) {
       <h2 className="text-center text-4xl font-black leading-tight md:text-5xl">
         {config.steps.title}
         <br />
-        <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-          {config.steps.titleAccent}
-        </span>
+        <span className="text-primary">{config.steps.titleAccent}</span>
       </h2>
 
       <div className="mt-16 grid gap-5 md:grid-cols-4">
@@ -388,7 +382,7 @@ function Steps({ config }) {
               }}
             >
               <Card className="h-full border-white/10 bg-white/5 p-6 backdrop-blur-md transition-all hover:border-white/30">
-                <div className="bg-gradient-to-b from-orange-400 to-rose-500 bg-clip-text text-5xl font-black text-transparent">
+                <div className="bg-gradient-to-b from-orange-400 to-primary bg-clip-text text-5xl font-black text-transparent">
                   {step.n}
                 </div>
                 <Icon className="mt-4 h-7 w-7 text-primary" />
@@ -413,9 +407,7 @@ function WhatsAppDemo({ config }) {
           <h2 className="text-4xl font-black leading-tight md:text-5xl">
             {config.whatsapp.title}
             <br />
-            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-              {config.whatsapp.titleAccent}
-            </span>
+            <span className="text-primary">{config.whatsapp.titleAccent}</span>
           </h2>
 
           <p className="mt-4 text-lg text-white/70">
@@ -672,7 +664,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
         <div className="absolute right-0 top-20 h-96 w-96 rounded-full bg-fuchsia-500/10 blur-3xl" />
-        <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/5 blur-3xl" />
+        <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-3xl" />
       </div>
 
       <div className="relative container mx-auto px-6">
@@ -691,9 +683,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
             <h3 className="mt-6 max-w-md text-2xl font-black tracking-tight text-white">
               {config.footer.title}
               <br />
-              <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-                {config.footer.titleAccent}
-              </span>
+              <span className="text-primary">{config.footer.titleAccent}</span>
             </h3>
 
             <p className="mt-4 max-w-md text-sm leading-6 text-white/50">
@@ -836,22 +826,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   href="/industries"
                   className="font-medium text-primary/80 transition hover:text-primary"
                 >
-                  All industries →
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-sm font-semibold text-white">Indocia</h4>
-            <ul className="mt-5 space-y-3 text-sm">
-              <li>
-                <Link
-                  href="/legal/about"
-                  className="text-white/50 transition hover:text-white"
-                >
-                  About us
-                </Link>
+                  All industries →</Link>
               </li>
               <li>
                 <Link

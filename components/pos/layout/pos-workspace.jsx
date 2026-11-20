@@ -197,7 +197,19 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [staffList, setStaffList] = useState([]);
   const [assignedStaffId, setAssignedStaffId] = useState("");
   const [assignmentSaving, setAssignmentSaving] = useState(false);
-  const assignmentLocked = Boolean(draft) && !canEditRecord(draft);
+  const [completedEditUnlocked, setCompletedEditUnlocked] = useState(false);
+  const isCompletedDraft =
+    String(draft?.status || "")
+      .trim()
+      .toLowerCase() === "completed";
+  const assignmentLocked =
+    Boolean(draft) &&
+    !canEditRecord(draft) &&
+    !(isCompletedDraft && completedEditUnlocked);
+
+  useEffect(() => {
+    setCompletedEditUnlocked(false);
+  }, [draft?.id, draft?.status]);
 
   const [busy, setBusy] = useState(false);
   const [charging, setCharging] = useState(false);
@@ -850,6 +862,15 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             throw new Error("Add at least one item");
           }
 
+          const latestDraft = draftRef.current;
+          if (
+            latestDraft &&
+            !canEditRecord(latestDraft) &&
+            !(String(latestDraft?.status || "").trim().toLowerCase() === "completed" && completedEditUnlocked)
+          ) {
+            throw new Error("This order can no longer be edited");
+          }
+
           /*
            * A booking/appointment has to name the table, room, chair or
            * other resource it holds. Zero-priced resources count - the
@@ -892,7 +913,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       orderSaveQueue.current = saveTask;
       return saveTask;
     },
-    [buildPayload, scheduleHeldReload, resourceRequired],
+    [buildPayload, scheduleHeldReload, resourceRequired, completedEditUnlocked],
   );
 
   /*
@@ -904,8 +925,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const persistCart = useCallback(
     (nextCart, { label = "cart", tokenize = true } = {}) => {
       const existingOrder = draftRef.current;
+      const existingCompleted =
+        String(existingOrder?.status || "").trim().toLowerCase() === "completed";
 
-      if (existingOrder && !canEditRecord(existingOrder)) {
+      if (existingOrder && !canEditRecord(existingOrder) && !(existingCompleted && completedEditUnlocked)) {
         toast.error("This order can no longer be edited");
         return null;
       }
@@ -922,7 +945,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           if (generation !== saveGeneration.current) return;
 
           const latestOrder = draftRef.current;
-          if (latestOrder && !canEditRecord(latestOrder)) {
+          const latestCompleted =
+            String(latestOrder?.status || "").trim().toLowerCase() === "completed";
+          if (
+            latestOrder &&
+            !canEditRecord(latestOrder) &&
+            !(latestCompleted && completedEditUnlocked)
+          ) {
             throw new Error("This order can no longer be edited");
           }
 
@@ -1786,6 +1815,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const handleAssignStaff = useCallback(
     async (value) => {
       if (!canAssignStaff || assignmentSaving || assignmentLocked) return;
+      const latest = draftRef.current;
+      if (latest && !canEditRecord(latest) && !(isCompletedDraft && completedEditUnlocked)) return;
 
       const nextStaffId = value === "__unassigned" ? "" : value;
       const previousStaffId = assignedStaffId;
@@ -2114,7 +2145,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:h-[calc(100vh-3.5rem)]">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 pb-[env(safe-area-inset-bottom)] sm:-m-6 sm:pb-0 lg:h-[calc(100vh-3.5rem)] lg:pb-0">
       {charging && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px]">
           <div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-lg">
@@ -2144,7 +2175,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                   disabled={assignmentSaving || assignmentLocked}
                 >
                   <SelectTrigger
-                    className="h-9 w-[130px] rounded-xl text-xs sm:w-[160px]"
+                    className="h-8 w-[132px] rounded-lg px-2 text-[10px] sm:h-9 sm:w-[160px] sm:rounded-xl sm:px-3 sm:text-xs"
                     title={
                       assignmentLocked
                         ? "Assignment is locked on a completed or cancelled order"
@@ -2175,7 +2206,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 </Select>
               ) : (
                 <div
-                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600"
+                  className="max-w-[140px] truncate rounded-lg border border-slate-200 px-2 py-1.5 text-[10px] font-medium text-slate-600 sm:max-w-none sm:rounded-xl sm:px-2.5 sm:py-2 sm:text-xs"
                   title="Assigned staff"
                 >
                   {assignedStaffId
@@ -2183,7 +2214,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                       ? "You"
                       : assignedStaffName || "Assigned"
                     : isStaffUser && !draft
-                      ? "You (default)"
+                      ? "You"
                       : "Unassigned"}
                 </div>
               )}
@@ -2216,12 +2247,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onSearchChange={setSearch}
             categoryId={categoryId}
             onCategoryChange={setCategoryId}
-            mode={mode}
             bookingRecord={bookingRecord}
-            onModeChange={handleModeChange}
-            supportsDelivery={
-              posConfig?.modes?.includes("delivery") || deliveryAvailable
-            }
             cartQuantities={cartQuantities}
             onProductQtyChange={changeProductQty}
             onAddProduct={addProduct}
@@ -2284,6 +2310,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             posAddress={posAddress}
             posSchedule={posSchedule}
             posNotes={posNotes}
+            editLocked={isCompletedDraft && !completedEditUnlocked}
+            canUnlockEdit={isCompletedDraft && !completedEditUnlocked}
+            onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
         </div>
       </div>

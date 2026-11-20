@@ -152,7 +152,7 @@ export default function DashboardView({ dashboard }) {
               <h2 className="font-semibold">Indocia Platform</h2>
 
               <p className="text-sm text-slate-400">
-                Your business, online in 60 seconds
+                Your business, online in <span className="font-semibold text-primary">60 seconds</span>
               </p>
             </div>
           </div>

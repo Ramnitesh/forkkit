@@ -10,7 +10,7 @@ export default function LoadingScreen({
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-primary/20 blur-3xl animate-pulse" />
         <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-fuchsia-500/20 blur-3xl animate-pulse" />
-        <div className="absolute top-1/2 left-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/10 blur-3xl" />
+        <div className="absolute top-1/2 left-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
       {/* Subtle grid */}
@@ -32,7 +32,7 @@ export default function LoadingScreen({
             <div className="absolute inset-0 rounded-3xl border border-primary/40/30 animate-ping" />
 
             {/* Gradient ring */}
-            <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-orange-400 via-rose-500 to-fuchsia-500 p-[2px] shadow-xl shadow-primary/30">
+            <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-orange-400 via-primary to-fuchsia-500 p-[2px] shadow-xl shadow-primary/30">
               <div className="h-full w-full rounded-[22px] bg-slate-950 p-2">
                 <img
                   src="/indocia_logo.webp"
@@ -48,7 +48,7 @@ export default function LoadingScreen({
             <div className="text-xl font-bold tracking-tight">Indocia</div>
 
             <div className="mt-1 text-sm text-slate-400">
-              Your business, online in 60 seconds
+              Your business, online in <span className="font-semibold text-primary">60 seconds</span>
             </div>
           </div>
 
@@ -56,7 +56,7 @@ export default function LoadingScreen({
           <div className="mt-8 flex justify-center">
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.3s]" />
-              <span className="h-2 w-2 rounded-full bg-rose-400 animate-bounce [animation-delay:-0.15s]" />
+              <span className="h-2 w-2 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
               <span className="h-2 w-2 rounded-full bg-fuchsia-400 animate-bounce" />
             </div>
           </div>
@@ -70,7 +70,7 @@ export default function LoadingScreen({
 
           {/* Progress line */}
           <div className="mt-7 h-1 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-500 animate-[loading_1.5s_ease-in-out_infinite]" />
+            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-orange-400 via-primary to-fuchsia-500 animate-[loading_1.5s_ease-in-out_infinite]" />
           </div>
         </div>
 

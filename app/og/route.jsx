@@ -114,8 +114,9 @@ export async function GET(request) {
             fontWeight: 600,
           }}
         >
-          <div style={{ display: "flex" }}>
-            Your business, online in 60 seconds
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span>Your business, online in</span>
+            <span style={{ color: "#f43f5e", fontWeight: 700 }}>60 seconds</span>
           </div>
           <div style={{ display: "flex" }}>indocia.in</div>
         </div>

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Armchair,
   BedDouble,
-  Bike,
   Car,
   Check,
   ImageIcon,
@@ -14,7 +13,6 @@ import {
   Plus,
   ScanLine,
   Search,
-  ShoppingBag,
   Store,
   UtensilsCrossed,
 } from "lucide-react";
@@ -35,12 +33,6 @@ import {
   productPrice,
 } from "@/components/pos/shared/pos-utils";
 
-const FULFILLMENT = [
-  { id: "dine-in", label: "Dine In", icon: UtensilsCrossed },
-  { id: "pickup", label: "Pickup", icon: ShoppingBag },
-  { id: "delivery", label: "Delivery", icon: Bike },
-];
-
 const RESOURCE_ICONS = {
   table: UtensilsCrossed,
   room: BedDouble,
@@ -60,10 +52,7 @@ export default function PosCatalog({
   onSearchChange,
   categoryId,
   onCategoryChange,
-  mode,
   bookingRecord = false,
-  onModeChange,
-  supportsDelivery,
   cartQuantities = {},
   onProductQtyChange,
   onAddProduct,
