@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import PrintInvoiceButton from "@/components/print/print-invoice-button";
 
 import { featureUpgradeHref } from "@/lib/feature-upgrade";
+import { buildWhatsAppUrl } from "@/lib/phone";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -107,10 +108,6 @@ export default function BusinessInvoicesPage() {
     try {
       const { url, tenant } = await resolveShareUrl(invoice);
 
-      const customerPhone = String(
-        invoice.customer?.phone || "",
-      ).replace(/\D/g, "");
-
       const message = [
         `🧾 *Invoice ${invoice.number}* from ${tenant?.name || "our store"}`,
         ``,
@@ -119,11 +116,11 @@ export default function BusinessInvoicesPage() {
         `🔗 View / download: ${url}`,
       ].join("\n");
 
-      const waBase = customerPhone
-        ? `https://wa.me/91${customerPhone}`
-        : `https://wa.me/`;
-
-      window.open(`${waBase}?text=${encodeURIComponent(message)}`, "_blank");
+      window.open(
+        buildWhatsAppUrl(invoice.customer?.phone, message),
+        "_blank",
+        "noopener,noreferrer",
+      );
     } catch (error) {
       toast.error(error.message);
     }

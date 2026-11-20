@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutGrid,
   Loader2,
+  MessageCircle,
   MonitorSmartphone,
   Printer,
   ReceiptText,
@@ -65,6 +66,7 @@ import { getPosConfig } from "@/lib/pos/industry-config";
 import { getRecordKind } from "@/lib/record-access";
 import { canEditRecord } from "@/lib/order-status";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import { buildWhatsAppUrl } from "@/lib/phone";
 import {
   formatInvoiceWhatsAppMessage,
   resolvePaymentSettings,
@@ -206,6 +208,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     String(draft?.status || "")
       .trim()
       .toLowerCase() === "completed";
+  const isCancelledDraft =
+    String(draft?.status || "")
+      .trim()
+      .toLowerCase() === "cancelled";
   const assignmentLocked =
     Boolean(draft) &&
     !canEditRecord(draft) &&
@@ -1291,9 +1297,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           ? `${window.location.origin}${invoicePath}`
           : invoicePath;
       const order = draft || success || {};
-      const phone = String(
-        order.customer?.phone || customer?.phone || "",
-      ).replace(/\D/g, "");
       const name = order.customer?.name || customer?.name || "Customer";
       const invoiceLabel =
         order.invoiceNumber ||
@@ -1312,9 +1315,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           invoiceLink: invoiceHref,
         },
       );
-      const url = phone
-        ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
-        : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      const url = buildWhatsAppUrl(
+        order.customer?.phone || customer?.phone,
+        message,
+      );
 
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (error) {
@@ -2203,7 +2207,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 pb-[env(safe-area-inset-bottom)] sm:-m-6 sm:pb-0 lg:h-[calc(100vh-3.5rem)] lg:pb-0">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:h-[calc(100vh-3.5rem)]">
       {charging && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px]">
           <div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-lg">
@@ -2233,7 +2237,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                   disabled={assignmentSaving || assignmentLocked}
                 >
                   <SelectTrigger
-                    className="h-8 w-[132px] rounded-lg px-2 text-[10px] sm:h-9 sm:w-[160px] sm:rounded-xl sm:px-3 sm:text-xs"
+                    className="h-8 w-auto max-w-[128px] justify-start gap-1 rounded-lg px-2 pr-1.5 text-[10px] sm:h-9 sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:pr-2 sm:text-xs [&>span]:truncate [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
                     title={
                       assignmentLocked
                         ? "Assignment is locked on a completed or cancelled order"
@@ -2264,16 +2268,18 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 </Select>
               ) : (
                 <div
-                  className="max-w-[140px] truncate rounded-lg border border-slate-200 px-2 py-1.5 text-[10px] font-medium text-slate-600 sm:max-w-none sm:rounded-xl sm:px-2.5 sm:py-2 sm:text-xs"
+                  className="inline-flex max-w-[128px] items-center rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-medium text-slate-600 sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
                   title="Assigned staff"
                 >
-                  {assignedStaffId
-                    ? assignedStaffId === user?.id
-                      ? "You"
-                      : assignedStaffName || "Assigned"
-                    : isStaffUser && !draft
-                      ? "You"
-                      : "Unassigned"}
+                  <span className="truncate">
+                    {assignedStaffId
+                      ? assignedStaffId === user?.id
+                        ? "You"
+                        : assignedStaffName || "Assigned"
+                      : isStaffUser && !draft
+                        ? "You"
+                        : "Unassigned"}
+                  </span>
                 </div>
               )}
             </div>
@@ -2404,31 +2410,58 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       </footer>
 
       {mobilePane === "products" && cartItemCount > 0 && (
-        <button
-          type="button"
-          onClick={() => setMobilePane("cart")}
-          className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-[0_-4px_14px_rgba(249,115,22,0.06)] lg:hidden"
-        >
-          <span>
-            <span className="block text-[9px] font-bold uppercase tracking-widest text-primary">
-              Current order
+        alreadyPaid && !isCancelledDraft ? (
+          /*
+           * A settled order opened from a deep link still has its lines in the
+           * cart, so the usual "Current order / View bill" strip becomes a
+           * direct receipt action - the same pattern the Menu tab uses, but
+           * with the paid amount and WhatsApp invoice instead of a cart link.
+           */
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-emerald-200 bg-emerald-50/90 px-3 py-2 shadow-[0_-4px_14px_rgba(16,185,129,0.08)] lg:hidden">
+            <span className="min-w-0">
+              <span className="block text-[9px] font-bold uppercase tracking-widest text-emerald-700">
+                Payment charged
+              </span>
+              <span className="block truncate text-xs font-bold text-slate-900">
+                {inr(pricing.total)}
+              </span>
             </span>
-            <span className="block text-xs font-bold text-slate-800">
-              {cartItemCount} items · {inr(pricing.total)}
+            <button
+              type="button"
+              onClick={handleSendInvoice}
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-bold text-white hover:bg-[#1fb857] disabled:opacity-50"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Send Invoice
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setMobilePane("cart")}
+            className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-[0_-4px_14px_rgba(249,115,22,0.06)] lg:hidden"
+          >
+            <span>
+              <span className="block text-[9px] font-bold uppercase tracking-widest text-primary">
+                Current order
+              </span>
+              <span className="block text-xs font-bold text-slate-800">
+                {cartItemCount} items · {inr(pricing.total)}
+              </span>
             </span>
-          </span>
-          <span className="flex items-center gap-1 text-xs font-bold text-primary">
-            View bill
-            <ReceiptText className="h-3.5 w-3.5" />
-          </span>
-        </button>
+            <span className="flex items-center gap-1 text-xs font-bold text-primary">
+              View bill
+              <ReceiptText className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        )
       )}
 
-      <nav className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white/95 px-3 py-2 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
+      <nav className="sticky bottom-0 z-30 flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
         <button
           type="button"
           onClick={() => setMobilePane("products")}
-          className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+          className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
         >
           <LayoutGrid className="h-4 w-4" />
           Menu
@@ -2436,7 +2469,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         <button
           type="button"
           onClick={() => setMobilePane("cart")}
-          className={`flex h-11 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+          className={`flex h-12 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
         >
           <span className="relative">
             <ReceiptText className="h-4 w-4" />
