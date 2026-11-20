@@ -142,9 +142,7 @@ export function QuickActions({ t, actions }) {
                       : {}),
                   }
                 : { type: "button", onClick: a.onClick })}
-              className={`flex min-h-[76px] flex-col items-center justify-center rounded-2xl px-2 py-3 text-center transition hover:-translate-y-0.5 hover:shadow-md ${
-                active ? "" : "border border-slate-100 bg-white"
-              }`}
+              className={`flex min-h-[76px] flex-col items-center justify-center rounded-2xl px-2 py-3 text-center transition hover:-translate-y-0.5 hover:shadow-md ${ active ? "" : "border border-slate-100 bg-white" }`}
               style={
                 active
                   ? {
@@ -156,9 +154,7 @@ export function QuickActions({ t, actions }) {
             >
               <Icon className="h-6 w-6" />
               <span
-                className={`mt-1.5 text-xs font-bold md:text-sm ${
-                  active ? "" : "text-slate-900"
-                }`}
+                className={`mt-1.5 text-xs font-bold md:text-sm ${ active ? "" : "text-slate-900" }`}
               >
                 {a.label}
               </span>
@@ -224,11 +220,7 @@ export function CategoryRail({ slug, categories, activeId, onSelect }) {
       <button
         type="button"
         onClick={() => onSelect?.("all")}
-        className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-          activeId === "all"
-            ? "bg-slate-900 text-white"
-            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-        }`}
+        className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${ activeId === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200" }`}
       >
         All
       </button>
@@ -238,11 +230,7 @@ export function CategoryRail({ slug, categories, activeId, onSelect }) {
           key={c.id}
           type="button"
           onClick={() => onSelect?.(c.id)}
-          className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-            activeId === c.id
-              ? "bg-slate-900 text-white"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-          }`}
+          className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${ activeId === c.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200" }`}
         >
           {c.icon ? `${c.icon} ` : ""}
           {c.name}
@@ -296,9 +284,7 @@ export function ProductCard({
 
   return (
     <Card
-      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl ${
-        outOfStock ? "opacity-90" : ""
-      }`}
+      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl ${ outOfStock ? "opacity-90" : "" }`}
     >
       <button
         type="button"
@@ -310,9 +296,7 @@ export function ProductCard({
           <img
             src={p.images[0]}
             alt={p.name}
-            className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${
-              outOfStock ? "grayscale" : ""
-            }`}
+            className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${ outOfStock ? "grayscale" : "" }`}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-4xl">
@@ -354,9 +338,7 @@ export function ProductCard({
           className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:bg-white"
         >
           <Heart
-            className={`h-4 w-4 ${
-              wishlisted ? "fill-rose-500 text-rose-500" : "text-slate-500"
-            }`}
+            className={`h-4 w-4 ${ wishlisted ? "fill-rose-500 text-rose-500" : "text-slate-500" }`}
           />
         </button>
       )}
@@ -442,7 +424,7 @@ export function ProductCard({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 px-2 text-[10px] font-bold"
+                  className="h-8 px-2 text-[10px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={() => onAdd(p)}
                 >
                   Add
@@ -452,11 +434,8 @@ export function ProductCard({
 
             <Button
               size="sm"
-              className="hidden h-8 px-3 text-[10px] font-bold md:inline-flex"
-              style={{
-                backgroundColor: t.primaryColor || "#0f172a",
-                color: "#fff",
-              }}
+              className="hidden h-8 px-3 text-[10px] font-bold md:inline-flex border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
               onClick={() => onOpen(p)}
             >
               {outOfStock ? "View" : cta}
@@ -498,7 +477,7 @@ export function ContactCard({ t }) {
             href={`https://wa.me/91${t.whatsappNumber}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
+            className="flex items-center gap-2 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <MessageCircle className="h-4 w-4" />
             WhatsApp
@@ -508,7 +487,7 @@ export function ContactCard({ t }) {
         {t.phone && (
           <a
             href={`tel:${normalizePhone(t.phone)}`}
-            className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
+            className="flex items-center gap-2 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <Phone className="h-4 w-4" />
             Call {t.phone}

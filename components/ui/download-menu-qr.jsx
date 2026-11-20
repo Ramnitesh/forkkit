@@ -1181,61 +1181,23 @@ export default function DownloadMenuQR({
     <div className="space-y-4">
       <div className="flex justify-center">
         {loading ? (
-          <div
-            className="
-              flex
-              aspect-square
-              w-full
-              max-w-[400px]
-              items-center
-              justify-center
-              rounded-xl
-              border
-              bg-muted
-            "
-          >
+          <div className="flex aspect-square w-full max-w-[400px] items-center justify-center rounded-xl border bg-muted">
             <p className="text-sm text-muted-foreground">
               Generating QR poster...
             </p>
           </div>
         ) : posterUrl ? (
-          <div
-            className="
-              w-full
-              max-w-[400px]
-              overflow-hidden
-              rounded-xl
-              border
-              bg-white
-              shadow-sm
-            "
-          >
+          <div className="w-full max-w-[400px] overflow-hidden rounded-xl border bg-white shadow-sm">
             <img
               src={posterUrl}
               alt={`QR ${
                 purpose === "review" ? "for Google reviews" : "menu"
               } for ${tenant?.name || "store"}`}
-              className="
-                block
-                h-auto
-                w-full
-              "
+              className="block h-auto w-full"
             />
           </div>
         ) : (
-          <div
-            className="
-              flex
-              aspect-square
-              w-full
-              max-w-[400px]
-              items-center
-              justify-center
-              rounded-xl
-              border
-              bg-muted
-            "
-          >
+          <div className="flex aspect-square w-full max-w-[400px] items-center justify-center rounded-xl border bg-muted">
             <p className="text-sm text-muted-foreground">
               QR preview unavailable
             </p>
@@ -1247,10 +1209,7 @@ export default function DownloadMenuQR({
         type="button"
         onClick={handleDownload}
         disabled={!posterUrl || loading}
-        className="w-full"
-        style={{
-          backgroundColor: tenant?.primaryColor || undefined,
-        }}
+        className="w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       >
         <Download className="mr-2 h-4 w-4" />
 

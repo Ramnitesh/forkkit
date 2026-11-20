@@ -59,14 +59,14 @@ function ClockPicker({ date, onChange }) {
           <button
             type="button"
             onClick={() => setMode("hour")}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold ${mode === "hour" ? "bg-black text-white" : "text-muted-foreground"}`}
+            className={`px-4 py-1.5 rounded-lg text-xs font-bold ${mode === "hour" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
             Hour
           </button>
           <button
             type="button"
             onClick={() => setMode("minute")}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold ${mode === "minute" ? "bg-black text-white" : "text-muted-foreground"}`}
+            className={`px-4 py-1.5 rounded-lg text-xs font-bold ${mode === "minute" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
             Minute
           </button>
@@ -81,7 +81,7 @@ function ClockPicker({ date, onChange }) {
                 onChange(nd);
               }
             }}
-            className={`px-3 py-1 rounded-lg text-xs font-bold ${!isPM ? "bg-black text-white" : ""}`}
+            className={`px-3 py-1 rounded-lg text-xs font-bold ${!isPM ? "bg-primary text-primary-foreground" : ""}`}
           >
             AM
           </button>
@@ -94,7 +94,7 @@ function ClockPicker({ date, onChange }) {
                 onChange(nd);
               }
             }}
-            className={`px-3 py-1 rounded-lg text-xs font-bold ${isPM ? "bg-black text-white" : ""}`}
+            className={`px-3 py-1 rounded-lg text-xs font-bold ${isPM ? "bg-primary text-primary-foreground" : ""}`}
           >
             PM
           </button>
@@ -174,7 +174,7 @@ function ClockPicker({ date, onChange }) {
               >
                 <button
                   type="button"
-                  className={`w-9 h-9 rounded-full text-xs font-bold border-2 flex items-center justify-center ${sel ? "bg-orange-500 text-white border-orange-500" : "bg-white border-gray-300"}`}
+                  className={`w-9 h-9 rounded-full text-xs font-bold border-2 flex items-center justify-center ${sel ? "bg-primary/50 border-primary" : " "} bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-input`}
                 >
                   {mode === "hour" ? num : String(num).padStart(2, "0")}
                 </button>
@@ -223,7 +223,7 @@ export function ScheduledDateTimeField({ fieldTitle, value, onChange }) {
           <Button
             variant="outline"
             type="button"
-            className="w-full justify-between rounded-2xl h-12 px-4 bg-background"
+            className="w-full justify-between rounded-2xl h-12 px-4 bg-background border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <span className="flex items-center gap-3">
               <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-orange-400 via-rose-500 to-fuchsia-500 flex items-center justify-center text-white">
@@ -290,7 +290,7 @@ export function ScheduledDateTimeField({ fieldTitle, value, onChange }) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="flex-1 rounded-xl"
+                    className="flex-1 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => {
                       const nd = new Date();
                       nd.setMinutes(nd.getMinutes() + 5);
@@ -302,7 +302,7 @@ export function ScheduledDateTimeField({ fieldTitle, value, onChange }) {
                   </Button>
                   <Button
                     type="button"
-                    className="flex-1 rounded-xl bg-foreground text-background"
+                    className="flex-1 rounded-xl bg-foreground text-background border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => setTab("time")}
                   >
                     Next →
@@ -319,14 +319,14 @@ export function ScheduledDateTimeField({ fieldTitle, value, onChange }) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="rounded-xl"
+                    className="rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => setTab("date")}
                   >
                     ← Date
                   </Button>
                   <Button
                     type="button"
-                    className="rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white border-0"
+                    className="rounded-xl bg-primary text-primary-foreground border-0 hover:bg-primary/90"
                     onClick={() => setOpen(false)}
                   >
                     {value ? "Done" : "Close"}

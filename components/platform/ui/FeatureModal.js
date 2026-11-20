@@ -180,7 +180,7 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-4 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="h-10 px-4 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
           >
             Cancel
           </button>
@@ -188,7 +188,7 @@ export default function FeatureModal({ feature, onClose, onRefresh }) {
           <button
             type="submit"
             disabled={saving}
-            className="h-10 px-5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-10 px-5 rounded-xl text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {saving ? "Saving..." : "Save Changes"}
           </button>

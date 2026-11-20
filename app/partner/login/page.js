@@ -175,7 +175,7 @@ export default function PartnerLoginPage() {
               <button
                 type="button"
                 onClick={sendOtp}
-                className="mt-1 text-xs text-emerald-600 hover:underline"
+                className="mt-1 text-xs hover:underline border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 Resend OTP
               </button>
@@ -191,7 +191,7 @@ export default function PartnerLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {otpSent ? "Verify & sign in" : "Send OTP"}

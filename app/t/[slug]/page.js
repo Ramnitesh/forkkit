@@ -402,11 +402,7 @@ export default function StorefrontPage() {
               key={outlet.id}
               type="button"
               onClick={() => chooseOutlet(outlet.id)}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                outletId === outlet.id
-                  ? "bg-white text-black"
-                  : "bg-white/10 hover:bg-white/20"
-              }`}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${ outletId === outlet.id ? "bg-white text-black" : "bg-white/10 hover:bg-white/20" }`}
               title={outlet.address || outlet.name}
             >
               {outlet.name}
@@ -436,7 +432,7 @@ export default function StorefrontPage() {
           </span>
           <a
             href={getTenantOrigin(slug)}
-            className="rounded-full bg-white/10 px-3 py-1 font-semibold text-white transition hover:bg-white/20"
+            className="rounded-full /10 px-3 py-1 font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             Exit preview
           </a>

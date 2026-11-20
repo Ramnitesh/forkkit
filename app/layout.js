@@ -2,6 +2,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { Toaster } from "sonner";
 import { PWARegister } from "@/components/pwa-register";
+import { BrandTheme } from "@/components/brand-theme";
 import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/seo";
 
 const homeTitle = "Indocia - Your business, online in 60 seconds";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }) {
       </head>
 
       <body>
+        <BrandTheme />
         <PWARegister />
 
         <Providers>{children}</Providers>

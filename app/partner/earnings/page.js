@@ -224,18 +224,13 @@ export default function PartnerEarningsPage() {
 
                     <div className="shrink-0 text-right">
                       <div
-                        className={`font-semibold ${
-                          commission.amount < 0 ? "text-red-600" : "text-slate-900"
-                        }`}
+                        className={`font-semibold ${ commission.amount < 0 ? "text-red-600" : "text-slate-900" }`}
                       >
                         {inr(commission.amount)}
                       </div>
 
                       <span
-                        className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                          STATUS_STYLES[commission.status] ||
-                          "bg-slate-50 text-slate-600 ring-slate-200"
-                        }`}
+                        className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[commission.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
                       >
                         {commission.status}
                       </span>
@@ -290,18 +285,14 @@ export default function PartnerEarningsPage() {
                       </td>
 
                       <td
-                        className={`px-4 py-3 text-right font-semibold ${
-                          commission.amount < 0 ? "text-red-600" : "text-slate-900"
-                        }`}
+                        className={`px-4 py-3 text-right font-semibold ${ commission.amount < 0 ? "text-red-600" : "text-slate-900" }`}
                       >
                         {inr(commission.amount)}
                       </td>
 
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                            STATUS_STYLES[commission.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                          }`}
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[commission.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
                         >
                           {commission.status}
                         </span>

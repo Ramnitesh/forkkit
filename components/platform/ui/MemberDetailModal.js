@@ -59,7 +59,7 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
           <p className="text-red-600">Member not found</p>
           <button
             onClick={onClose}
-            className="mt-4 px-4 py-2 rounded-xl bg-indigo-600 text-white"
+            className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Close
           </button>
@@ -112,7 +112,7 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="h-9 w-9 rounded-lg hover:bg-slate-100 text-slate-500 text-xl"
+            className="h-9 w-9 rounded-lg text-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             ×
           </button>
@@ -127,9 +127,7 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
           <Card className="p-4">
             <p className="text-sm text-slate-500">Status</p>
             <p
-              className={`mt-1 font-medium ${
-                isActive ? "text-green-600" : "text-red-600"
-              }`}
+              className={`mt-1 font-medium ${ isActive ? "text-green-600" : "text-red-600" }`}
             >
               {status.charAt(0).toUpperCase() + status.slice(1)}
             </p>
@@ -205,7 +203,7 @@ export default function MemberDetailModal({ open, onClose, member, plan }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+            className="px-4 py-2.5 rounded-xl border text-sm font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
           >
             Close
           </button>

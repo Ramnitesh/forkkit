@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <header className="border-b border-white/10">
         <div className="container mx-auto flex items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center">
-            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg">
+            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
                 src="/indocia.webp"
                 alt="Indocia"
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
       <main className="container mx-auto max-w-4xl px-6 py-16">
         {/* Page Header */}
         <div className="mb-10">
-          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500/20 to-rose-500/20">
+          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/20 to-primary/10">
             <img
               src="/indocia_logo.webp"
               alt="Indocia"
@@ -299,7 +299,7 @@ export default function PrivacyPage() {
 
               <a
                 href={supportEmailUrl("Privacy request")}
-                className="mt-1 block text-orange-400 transition hover:text-orange-300"
+                className="mt-1 block text-primary transition hover:text-primary/70"
               >
                 {SUPPORT_EMAIL}
               </a>

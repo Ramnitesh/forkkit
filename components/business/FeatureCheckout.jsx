@@ -43,7 +43,7 @@ export default function FeatureCheckout({
         <Button
           type="button"
           variant="ghost"
-          className="-ml-3"
+          className="-ml-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={onBack}
         >
           <ChevronLeft className="mr-1.5 h-4 w-4" />
@@ -55,16 +55,16 @@ export default function FeatureCheckout({
         </span>
       </div>
 
-      <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-orange-950 px-5 py-6 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 -z-10 h-48 w-48 rounded-full bg-orange-500/25 blur-3xl" />
+      <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-900 px-5 py-6 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 -z-10 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-300">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-rose-300">
               Feature checkout
             </p>
             <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
               Complete your{" "}
-              <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-orange-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-rose-300 via-pink-200 to-rose-400 bg-clip-text text-transparent">
                 payment
               </span>
             </h1>
@@ -89,7 +89,7 @@ export default function FeatureCheckout({
           ].map(([number, label, complete]) => (
             <div key={number} className="flex items-center gap-2">
               <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${complete ? "bg-orange-400 text-white" : "border border-white/30 text-white/70"}`}
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${complete ? "bg-primary text-primary-foreground" : "border border-white/30 text-white/70"}`}
               >
                 {complete ? <Check className="h-4 w-4" /> : number}
               </span>
@@ -121,9 +121,9 @@ export default function FeatureCheckout({
           />
         </div>
 
-        <Card className="order-1 overflow-hidden border-orange-200 shadow-sm lg:sticky lg:top-6 lg:order-1">
-          <div className="border-b bg-orange-50/70 px-5 py-4">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">
+        <Card className="order-1 overflow-hidden border-primary/20 shadow-sm lg:sticky lg:top-6 lg:order-1">
+          <div className="border-b bg-primary/5/70 px-5 py-4">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
               Order summary
             </p>
             <h2 className="mt-1 text-lg font-extrabold text-slate-900">
@@ -182,7 +182,7 @@ export default function FeatureCheckout({
                   }
                   placeholder="Enter code"
                   autoComplete="off"
-                  className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2.5 text-sm uppercase outline-none focus:border-orange-500"
+                  className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2.5 text-sm uppercase outline-none focus:border-primary"
                 />
                 <Button
                   type="button"

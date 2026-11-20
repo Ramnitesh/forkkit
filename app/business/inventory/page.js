@@ -135,7 +135,7 @@ export default function BusinessInventoryPage() {
           plan.
         </p>
         <Link href={featureUpgradeHref("inventory")}>
-          <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
+          <Button className="mt-5 bg-primary text-primary-foreground">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>
@@ -371,7 +371,7 @@ export default function BusinessInventoryPage() {
         </div>
 
         <Button
-          className="bg-gradient-to-r from-orange-500 to-rose-500"
+          className="bg-primary text-primary-foreground"
           onClick={() => setShowAdd(true)}
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -615,13 +615,13 @@ export default function BusinessInventoryPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => setShowAdd(false)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+                className="flex-1 bg-primary text-primary-foreground"
                 onClick={addItem}
                 disabled={adding}
               >
@@ -747,13 +747,13 @@ export default function BusinessInventoryPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => setEditing(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+                className="flex-1 bg-primary text-primary-foreground"
                 onClick={saveEdit}
                 disabled={savingEdit}
               >
@@ -832,13 +832,13 @@ export default function BusinessInventoryPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => setAdjusting(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+                className="flex-1 bg-primary text-primary-foreground"
                 onClick={saveAdjust}
                 disabled={savingAdjust || !adjustForm.qty}
               >
@@ -899,11 +899,7 @@ export default function BusinessInventoryPage() {
                     </div>
 
                     <span
-                      className={`text-sm font-bold ${
-                        Number(movement.qty) >= 0
-                          ? "text-green-600"
-                          : "text-red-600"
-                      }`}
+                      className={`text-sm font-bold ${ Number(movement.qty) >= 0 ? "text-green-600" : "text-red-600" }`}
                     >
                       {Number(movement.qty) >= 0 ? "+" : ""}
                       {movement.qty}
@@ -915,7 +911,7 @@ export default function BusinessInventoryPage() {
 
             <Button
               variant="outline"
-              className="mt-4 w-full"
+              className="mt-4 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setHistoryItem(null)}
             >
               Close

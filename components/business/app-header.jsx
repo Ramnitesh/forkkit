@@ -583,11 +583,11 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             kickerText: "text-violet-600",
           }
           : {
-              chip: "bg-orange-100 text-orange-600",
+              chip: "bg-primary/10 text-primary",
               bar: "from-orange-500 to-rose-500",
               icon: ClipboardList,
               kicker: "New order",
-              kickerText: "text-orange-600",
+              kickerText: "text-primary",
             };
 
   const announce = (fresh) => {
@@ -648,7 +648,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                 toast.dismiss(id);
                 goToLink(notification.link);
               }}
-              className="min-w-0 flex-1 rounded-md pr-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              className="min-w-0 flex-1 rounded-md pr-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={`Open notification: ${notification.title}`}
             >
               <span className="flex items-center gap-2">
@@ -755,7 +755,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               type="button"
               aria-label="Dismiss notification"
               onClick={() => toast.dismiss(id)}
-              className="absolute right-2 top-2 rounded-full p-1 text-neutral-300 transition hover:bg-neutral-100 hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              className="absolute right-2 top-2 rounded-full p-1 text-neutral-300 transition hover:bg-neutral-100 hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1060,13 +1060,13 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
         <button
           type="button"
           onClick={onMenuClick}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 lg:hidden"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition lg:hidden border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           aria-label="Open menu"
         >
           <Menu className="h-5 w-5" />
         </button>
 
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white shadow-sm">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
           <PageIcon className="h-4 w-4" />
         </span>
 
@@ -1077,7 +1077,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             </h1>
 
             {subtitle?.count !== undefined && (
-              <span className="shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm">
+              <span className="shrink-0 rounded-full bg-primary text-primary-foreground px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm">
                 {subtitle.count} Records
               </span>
             )}
@@ -1098,8 +1098,10 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           <button
             type="button"
             onClick={openBell}
-            className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-neutral-100 ${
-              bellOpen ? "bg-neutral-100 text-neutral-900" : "text-neutral-500 hover:text-neutral-800"
+            className={`relative flex h-9 w-9 items-center justify-center rounded-full transition ${
+              bellOpen
+                ? "bg-neutral-100 text-neutral-900"
+                : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
             }`}
             aria-label={`Notifications${
               feed.unread ? ` (${feed.unread} unread)` : ""
@@ -1108,7 +1110,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             <Bell className="h-[18px] w-[18px]" />
 
             {feed.unread > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] animate-pulse items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] animate-pulse items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
                 {feed.unread > 99 ? "99+" : feed.unread}
               </span>
             )}
@@ -1134,7 +1136,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                     <button
                       type="button"
                       onClick={markAllRead}
-                      className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold text-orange-600 transition hover:bg-orange-50"
+                      className="flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-1 text-[10px] font-semibold text-secondary-foreground transition hover:bg-secondary/80"
                     >
                       <CheckCheck className="h-3 w-3" />
                       Mark all read
@@ -1157,7 +1159,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                       <button
                         type="button"
                         onClick={() => setPushPromptOpen(true)}
-                        className="shrink-0 rounded-md bg-violet-600 px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-violet-700"
+                        className="shrink-0 rounded-md bg-primary px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-violet-700"
                       >
                         Enable
                       </button>
@@ -1171,7 +1173,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                       type="button"
                       onClick={sendPushTest}
                       disabled={pushBusy}
-                      className="text-xs font-semibold text-violet-700 hover:text-violet-900 disabled:opacity-60"
+                      className="text-xs font-semibold disabled:opacity-60 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     >
                       {pushBusy
                         ? "Sending test…"
@@ -1216,7 +1218,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                             notification.read
                               ? "bg-white hover:bg-neutral-50"
                               : notification.type === "cancellation"
-                                ? "bg-gradient-to-r from-rose-50 via-rose-50/70 to-white hover:from-rose-100/80 hover:to-white"
+                                ? "bg-gradient-to-r from-rose-50 via-primary/5 to-white hover:from-rose-100/80 hover:to-white"
                                 : "bg-gradient-to-r from-orange-50 via-orange-50/70 to-white hover:from-orange-100/80 hover:to-white"
                           }`}
                         >
@@ -1241,7 +1243,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                                     ? "bg-violet-100 text-violet-600"
                                     : notification.type === "cancellation"
                                       ? "bg-rose-100 text-rose-600"
-                                      : "bg-orange-100 text-orange-600"
+                                      : "bg-primary/10 text-primary"
                             }`}
                           >
                             {notification.type === "payment" ? (
@@ -1258,17 +1260,13 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                               <span
-                                className={`min-w-0 flex-1 truncate ${
-                                  notification.read
-                                    ? "text-xs font-semibold text-neutral-600"
-                                    : "text-xs font-bold text-neutral-900"
-                                }`}
+                                className={`min-w-0 flex-1 truncate ${notification.read ? "text-xs font-semibold text-neutral-600" : "text-xs font-bold text-neutral-900"}`}
                               >
                                 {meta?.customer || notification.title}
                               </span>
 
                               {!notification.read && (
-                                <span className="shrink-0 rounded-full bg-orange-500 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-white">
+                                <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-primary-foreground">
                                   New
                                 </span>
                               )}
@@ -1326,7 +1324,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                           </span>
 
                           {!notification.read && (
-                            <span className="mt-2.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-orange-500" />
+                            <span className="mt-2.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
                           )}
                         </button>
                       );
@@ -1344,13 +1342,15 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           <button
             type="button"
             onClick={openProfile}
-            className={`flex items-center rounded-lg p-1 transition hover:bg-neutral-100 ${
-              profileOpen ? "bg-neutral-100" : ""
+            className={`flex items-center justify-center rounded-full p-0.5 transition ${
+              profileOpen
+                ? "ring-2 ring-primary/30 ring-offset-1"
+                : "hover:bg-neutral-100 hover:ring-2 hover:ring-neutral-200 hover:ring-offset-1"
             }`}
             aria-label="Account"
           >
-            <span className="relative rounded-full bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 p-[2px]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-[10px] font-bold text-white">
+            <span className="relative rounded-full bg-primary p-[2px] text-primary-foreground">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
                 {initialsOf(user?.name)}
               </span>
             </span>
@@ -1362,7 +1362,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                 {/* identity card */}
                 <div className="border-b border-neutral-100 bg-gradient-to-br from-orange-50 via-rose-50 to-fuchsia-50 px-4 py-3.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-xs font-bold text-white ring-2 ring-white">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold text-white ring-2 ring-white">
                       {initialsOf(user?.name)}
                     </span>
 
@@ -1387,7 +1387,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                 <div className="p-1.5">
                   <Link
                     href="/business/settings"
-                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100"
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => setProfileOpen(false)}
                   >
                     <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100">
@@ -1450,7 +1450,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               type="button"
               onClick={dismissPushPrompt}
               disabled={pushBusy}
-              className="h-9 rounded-md border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+              className="h-9 rounded-md border px-4 text-sm font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
             >
               Not now
             </button>
@@ -1458,7 +1458,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
               type="button"
               onClick={enablePushNotifications}
               disabled={pushBusy}
-              className="h-9 rounded-md bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+              className="h-9 rounded-md bg-primary px-4 text-sm font-semibold disabled:opacity-50 text-primary-foreground hover:bg-primary/90"
             >
               {pushBusy ? "Enabling..." : "Enable notifications"}
             </button>

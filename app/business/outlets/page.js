@@ -82,7 +82,7 @@ export default function BusinessOutletsPage() {
           Run multiple branches under one business on the Growth plan.
         </p>
         <Link href={featureUpgradeHref("multiOutlet")}>
-          <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
+          <Button className="mt-5 bg-primary text-primary-foreground">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>
@@ -241,7 +241,7 @@ export default function BusinessOutletsPage() {
         </div>
 
         <Button
-          className="bg-gradient-to-r from-orange-500 to-rose-500"
+          className="bg-primary text-primary-foreground"
           onClick={() => setShowAdd(true)}
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -389,13 +389,13 @@ export default function BusinessOutletsPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => setShowAdd(false)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+                className="flex-1 bg-primary text-primary-foreground"
                 onClick={addOutlet}
                 disabled={adding}
               >
@@ -468,13 +468,13 @@ export default function BusinessOutletsPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => setEditing(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+                className="flex-1 bg-primary text-primary-foreground"
                 onClick={saveEdit}
                 disabled={savingEdit}
               >

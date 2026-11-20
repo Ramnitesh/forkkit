@@ -166,11 +166,7 @@ export default function TenantsTable({ tenants, onView }) {
 
                 <td className="px-5 py-4">
                   <span
-                    className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${
-                      tenant.activePaidFeatureCount > 0
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "bg-orange-50 text-orange-700"
-                    }`}
+                    className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${ tenant.activePaidFeatureCount > 0 ? "bg-indigo-50 text-indigo-700" : "bg-primary/5 text-primary" }`}
                   >
                     {tenant.activePaidFeatureCount || 0}
                   </span>

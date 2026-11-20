@@ -229,7 +229,7 @@ export default function CouponPanel({ embedded = false }) {
       {!embedded && (
         <div>
           <h2 className="flex items-center gap-2 text-xl font-bold">
-            <Gift className="h-5 w-5 text-orange-500" />
+            <Gift className="h-5 w-5 text-primary" />
             Referral Rewards
           </h2>
 
@@ -270,7 +270,7 @@ export default function CouponPanel({ embedded = false }) {
                   type="checkbox"
                   checked={form.isActive}
                   onChange={set("isActive")}
-                  className="h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-300 p-0.5 transition checked:bg-orange-500 checked:after:ml-4 checked:after:block checked:after:h-4 checked:after:w-4 checked:after:rounded-full checked:after:bg-white after:block after:h-4 after:w-4 after:rounded-full after:bg-white"
+                  className="h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-slate-300 p-0.5 transition checked:bg-primary/50 checked:after:ml-4 checked:after:block checked:after:h-4 checked:after:w-4 checked:after:rounded-full checked:after:bg-white after:block after:h-4 after:w-4 after:rounded-full after:bg-white"
                 />
               </div>
             </div>
@@ -323,7 +323,7 @@ export default function CouponPanel({ embedded = false }) {
                   id="qualifies-on"
                   value={form.qualifiesOn}
                   onChange={set("qualifiesOn")}
-                  className="mt-1 h-8 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-orange-500"
+                  className="mt-1 h-8 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary"
                 >
                   {QUALIFIES_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -360,7 +360,7 @@ export default function CouponPanel({ embedded = false }) {
               <Button
                 onClick={save}
                 disabled={saving || !dirty}
-                className="h-8 bg-gradient-to-r from-orange-500 to-rose-500 px-3 text-xs"
+                className="h-8 bg-primary text-primary-foreground px-3 text-xs"
               >
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {dirty ? "Save settings" : "Saved"}
@@ -427,7 +427,7 @@ export default function CouponPanel({ embedded = false }) {
                 <select
                   value={status}
                   onChange={(event) => setStatus(event.target.value)}
-                  className="h-8 rounded-lg border border-slate-200 bg-background px-2 text-[10px] outline-none focus:border-orange-500 sm:h-9 sm:px-3 sm:text-sm"
+                  className="h-8 rounded-lg border border-slate-200 bg-background px-2 text-[10px] outline-none focus:border-primary sm:h-9 sm:px-3 sm:text-sm"
                 >
                   {STATUS_FILTERS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -441,7 +441,7 @@ export default function CouponPanel({ embedded = false }) {
                   variant="outline"
                   onClick={refresh}
                   disabled={refreshing}
-                  className="h-8 px-2 text-[10px] sm:h-9 sm:px-3 sm:text-sm"
+                  className="h-8 px-2 text-[10px] sm:h-9 sm:px-3 sm:text-sm border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 >
                   <RefreshCcw
                     className={`mr-1.5 h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -532,10 +532,7 @@ export default function CouponPanel({ embedded = false }) {
 
                           <td className="px-3 py-2.5">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                STATUS_STYLES[coupon.status] ||
-                                "bg-neutral-100 text-neutral-600"
-                              }`}
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ STATUS_STYLES[coupon.status] || "bg-neutral-100 text-neutral-600" }`}
                             >
                               <Icon className="h-3 w-3" />
                               {STATUS_LABELS[coupon.status] || coupon.status}
@@ -588,11 +585,7 @@ export default function CouponPanel({ embedded = false }) {
                             </p>
 
                             <p
-                              className={`text-[11px] font-semibold ${
-                                coupon.sharerCreditedAt
-                                  ? "text-green-600"
-                                  : ""
-                              }`}
+                              className={`text-[11px] font-semibold ${ coupon.sharerCreditedAt ? "text-green-600" : "" }`}
                             >
                               {coupon.sharerCreditedAt
                                 ? `Sharer paid ${formatDate(coupon.sharerCreditedAt)}`

@@ -652,11 +652,7 @@ export default function PlatformAnalyticsPage() {
         <button
           type="button"
           onClick={() => setTab("traffic")}
-          className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
-            tab === "traffic"
-              ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
+          className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${ tab === "traffic" ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
         >
           Traffic
         </button>
@@ -664,11 +660,7 @@ export default function PlatformAnalyticsPage() {
         <button
           type="button"
           onClick={() => setTab("tenants")}
-          className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
-            tab === "tenants"
-              ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
+          className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${ tab === "tenants" ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
         >
           Tenant activity
         </button>
@@ -689,11 +681,7 @@ export default function PlatformAnalyticsPage() {
                 key={range.days}
                 type="button"
                 onClick={() => selectQuickRange(range.days)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  days === range.days
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${ days === range.days ? "border-slate-900 bg-primary text-primary-foreground" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
               >
                 {range.label}
               </button>
@@ -730,7 +718,7 @@ export default function PlatformAnalyticsPage() {
           disabled={
             !dayCount(draftFrom, draftTo) || dayCount(draftFrom, draftTo) > 366
           }
-          className="h-9 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Apply dates
         </button>
@@ -751,11 +739,7 @@ export default function PlatformAnalyticsPage() {
                 key={view.key}
                 type="button"
                 onClick={() => handleTrafficViewChange(view.key)}
-                className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${
-                  trafficView === view.key
-                    ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
+                className={`rounded-full border px-4 py-1.5 text-xs font-medium transition-colors ${ trafficView === view.key ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
               >
                 {view.label}
               </button>
@@ -777,7 +761,7 @@ export default function PlatformAnalyticsPage() {
                   icon={Store}
                   label={`Active stores · ${days}d`}
                   value={kpis.activeStores}
-                  accent="text-orange-500"
+                  accent="text-primary"
                 />
                 <Kpi
                   icon={LogIn}
@@ -1209,7 +1193,7 @@ export default function PlatformAnalyticsPage() {
                   <button
                     type="button"
                     onClick={closeVisitor}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Back to visitors
@@ -1354,7 +1338,7 @@ export default function PlatformAnalyticsPage() {
                               type="button"
                               onClick={loadMoreVisitorViews}
                               disabled={visitorViewsLoading}
-                              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                              className="rounded-xl border px-4 py-2 text-xs font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                             >
                               {visitorViewsLoading
                                 ? "Loading…"
@@ -1388,7 +1372,7 @@ export default function PlatformAnalyticsPage() {
                     <button
                       type="button"
                       onClick={handleVisitorSearch}
-                      className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                      className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                     >
                       Search
                     </button>
@@ -1496,7 +1480,7 @@ export default function PlatformAnalyticsPage() {
                             type="button"
                             onClick={loadMoreVisitors}
                             disabled={visitorLoading}
-                            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                            className="rounded-xl border px-4 py-2 text-xs font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                           >
                             {visitorLoading ? "Loading…" : "Load more visitors"}
                           </button>
@@ -1568,7 +1552,7 @@ export default function PlatformAnalyticsPage() {
                   type="button"
                   onClick={exportTenantActivity}
                   disabled={exportingActivity}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                 >
                   <ArrowUpToLine className="h-3.5 w-3.5" />
                   {exportingActivity ? "Exporting…" : "Export activity CSV"}
@@ -1591,7 +1575,7 @@ export default function PlatformAnalyticsPage() {
                 <button
                   type="button"
                   onClick={handleSearch}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                 >
                   Search
                 </button>

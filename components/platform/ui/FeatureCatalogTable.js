@@ -153,11 +153,7 @@ export default function FeatureCatalogTable({ features, onEdit, onRefresh }) {
               <motion.div
                 key={feature.key}
                 layout
-                className={`bg-white border rounded-2xl p-6 shadow-sm transition-shadow hover:shadow-lg ${
-                  feature.status === "disabled"
-                    ? "border-red-200 opacity-80"
-                    : "border-slate-200"
-                }`}
+                className={`bg-white border rounded-2xl p-6 shadow-sm transition-shadow hover:shadow-lg ${ feature.status === "disabled" ? "border-red-200 opacity-80" : "border-slate-200" }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">

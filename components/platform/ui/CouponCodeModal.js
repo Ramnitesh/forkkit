@@ -128,7 +128,7 @@ export default function CouponCodeModal({
           onClick={onClose}
           disabled={saving}
           aria-label="Close"
-          className="h-9 w-9 rounded-lg text-xl text-slate-500 hover:bg-slate-100"
+          className="h-9 w-9 rounded-lg text-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
         >
           ×
         </button>
@@ -249,14 +249,10 @@ export default function CouponCodeModal({
               onClick={() => updateField("active", !form.active)}
               disabled={saving}
               aria-label="Toggle coupon availability"
-              className={`relative h-6 w-11 rounded-full transition ${
-                form.active ? "bg-indigo-600" : "bg-slate-300"
-              } disabled:opacity-50`}
+              className={`relative h-6 w-11 rounded-full transition ${ form.active ? "bg-indigo-600" : "bg-slate-300" } disabled:opacity-50`}
             >
               <span
-                className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${
-                  form.active ? "left-6" : "left-1"
-                }`}
+                className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${ form.active ? "left-6" : "left-1" }`}
               />
             </button>
           </div>
@@ -346,7 +342,7 @@ export default function CouponCodeModal({
               type="button"
               onClick={save}
               disabled={saving}
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {saving ? "Saving..." : "Save Changes"}
             </button>
@@ -365,7 +361,7 @@ export default function CouponCodeModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
             >
               <Eye className="h-4 w-4" />
               Close

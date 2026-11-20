@@ -245,9 +245,7 @@ export default function IndustryPicker({
                     key={item.slug}
                     type="button"
                     onClick={() => chooseIndustry(item.slug)}
-                    className={`relative flex items-center gap-2 rounded-xl border-2 p-3 text-left transition ${
-                      selected ? "shadow-md" : "hover:border-neutral-300"
-                    }`}
+                    className={`relative flex items-center gap-2 rounded-xl border-2 p-3 text-left transition ${ selected ? "shadow-md" : "hover:border-neutral-300" }`}
                     style={
                       selected
                         ? {

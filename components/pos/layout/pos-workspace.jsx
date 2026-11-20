@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, MonitorSmartphone, Printer, Wifi } from "lucide-react";
+import {
+  LayoutGrid,
+  Loader2,
+  MonitorSmartphone,
+  Printer,
+  ReceiptText,
+  Wifi,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import PosCatalog from "@/components/pos/catalog/pos-catalog";
@@ -73,6 +80,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { STATUS_DOT_STYLES } from "@/components/business/OrderStatusBadge";
 import {
   canonicalStatusKey,
   getStatusLabel,
@@ -130,6 +139,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [heldOrders, setHeldOrders] = useState([]);
   const [statusOpen, setStatusOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState("products");
 
   const posConfig = useMemo(() => getPosConfig(tenant), [tenant]);
 
@@ -1029,6 +1039,17 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [persistCart],
   );
 
+  const changeProductQty = useCallback(
+    (productId, qty) => {
+      const line = (cartRef.current || []).find(
+        (item) => item.productId === productId,
+      );
+
+      if (line) changeQty(line.lineId, qty);
+    },
+    [changeQty],
+  );
+
   const addProduct = useCallback(
     (product, options) => addCartLine(cartLineFromProduct(product, options)),
     [addCartLine],
@@ -1546,6 +1567,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       setCart(nextCart);
       setDraft(order);
+      setMobilePane("cart");
       setMode(
         order.mode ||
           (getRecordKind(order) === "booking" ? "booking" : "dine-in"),
@@ -1936,7 +1958,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     return (
       <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-slate-100 sm:-m-6">
         <div className="text-center">
-          <Loader2 className="mx-auto h-7 w-7 animate-spin text-orange-500" />
+          <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
           <p className="mt-2 text-xs font-medium text-slate-500">
             Opening the register...
           </p>
@@ -1977,7 +1999,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             Ask an owner or manager for permission to use orders and products.
           </p>
           <Button
-            className="mt-4"
+            className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             type="button"
             variant="outline"
             onClick={exit}
@@ -2016,13 +2038,17 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     draft?.status,
   );
   const currentStatusValue = canonicalStatusKey(draft?.status);
+  const cartItemCount = cart.reduce(
+    (sum, item) => sum + Number(item.qty || 0),
+    0,
+  );
 
   return (
-    <div className="-m-4 flex min-h-[calc(100vh-1px)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:h-[calc(100vh-1px)]">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:h-[calc(100vh-3.5rem)]">
       {charging && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px]">
           <div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-lg">
-            <Loader2 className="h-4 w-4 animate-spin text-orange-500" />
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
             Processing payment...
           </div>
         </div>
@@ -2038,7 +2064,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           teamsEnabled || assignedStaffId ? (
             <div className="flex items-center gap-1.5">
               {assignmentSaving && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-500" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
               )}
 
               {canAssignStaff ? (
@@ -2109,83 +2135,93 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       />
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <PosCatalog
-          products={products}
-          categories={categories}
-          resources={resources}
-          search={search}
-          onSearchChange={setSearch}
-          categoryId={categoryId}
-          onCategoryChange={setCategoryId}
-          mode={mode}
-          bookingRecord={bookingRecord}
-          onModeChange={handleModeChange}
-          supportsDelivery={
-            posConfig?.modes?.includes("delivery") || deliveryAvailable
-          }
-          cartQuantities={cartQuantities}
-          onAddProduct={addProduct}
-          onAddResource={addResource}
-          onCustomItem={() => setCustomOpen(true)}
-          onOpenBarcode={() => setBarcodeOpen(true)}
-          onOpenScanner={() => setBarcodeOpen(true)}
-          posConfig={posConfig}
-        />
+        <div
+          className={`${ mobilePane === "products" ? "flex" : "hidden" } min-h-0 flex-1 flex-col lg:flex lg:flex-1`}
+        >
+          <PosCatalog
+            products={products}
+            categories={categories}
+            resources={resources}
+            search={search}
+            onSearchChange={setSearch}
+            categoryId={categoryId}
+            onCategoryChange={setCategoryId}
+            mode={mode}
+            bookingRecord={bookingRecord}
+            onModeChange={handleModeChange}
+            supportsDelivery={
+              posConfig?.modes?.includes("delivery") || deliveryAvailable
+            }
+            cartQuantities={cartQuantities}
+            onProductQtyChange={changeProductQty}
+            onAddProduct={addProduct}
+            onAddResource={addResource}
+            onCustomItem={() => setCustomOpen(true)}
+            onOpenBarcode={() => setBarcodeOpen(true)}
+            onOpenScanner={() => setBarcodeOpen(true)}
+            posConfig={posConfig}
+          />
+        </div>
 
-        <PosCart
-          cart={cart}
-          customer={customer}
-          membership={membership}
-          walletInfo={walletInfo}
-          applyMembership={membershipTender}
-          pricing={pricing}
-          mode={mode}
-          taxRate={taxRate}
-          onTaxRateChange={setTaxRate}
-          onQtyChange={changeQty}
-          onRemove={(id) => changeQty(id, 0)}
-          onNotes={changeNotes}
-          onSaveNotes={saveItemNote}
-          onClear={clearCart}
-          onPickCustomer={() => setCustomerOpen(true)}
-          onClearCustomer={clearCustomer}
-          onToggleMembership={() => {
-            setSplitPayments([]);
-            setPaymentMode(membershipTender ? "cash" : "membership");
-          }}
-          onOpenDiscount={() => setDiscountOpen(true)}
-          onOpenCustomItem={() => setCustomOpen(true)}
-          onKot={handleKot}
-          onPrintBill={handlePrintBill}
-          posConfig={posConfig}
-          onHold={handleHold}
-          paymentMode={paymentMode}
-          onPaymentModeChange={setPaymentMode}
-          tender={tender}
-          onTenderChange={setTender}
-          splitPayments={splitPayments}
-          onOpenSplit={handleOpenSplit}
-          onClearSplit={() => setSplitPayments([])}
-          onCharge={handleCharge}
-          onOpenInvoice={handleOpenInvoice}
-          busy={busy}
-          charging={charging}
-          alreadyPaid={alreadyPaid}
-          chargedMode={chargedMode}
-          draftStatus={draft?.status || ""}
-          paymentStateKey={draftPaymentStateKey}
-          posAddress={posAddress}
-          posSchedule={posSchedule}
-          posNotes={posNotes}
-        />
+        <div
+          className={`${ mobilePane === "cart" ? "flex" : "hidden" } min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.08)] lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
+        >
+          <PosCart
+            cart={cart}
+            customer={customer}
+            membership={membership}
+            walletInfo={walletInfo}
+            applyMembership={membershipTender}
+            pricing={pricing}
+            mode={mode}
+            onModeChange={handleModeChange}
+            supportsDelivery={posConfig?.modes?.includes("delivery") || deliveryAvailable}
+            bookingRecord={bookingRecord}
+            taxRate={taxRate}
+            onTaxRateChange={setTaxRate}
+            onQtyChange={changeQty}
+            onRemove={(id) => changeQty(id, 0)}
+            onNotes={changeNotes}
+            onSaveNotes={saveItemNote}
+            onClear={clearCart}
+            onPickCustomer={() => setCustomerOpen(true)}
+            onClearCustomer={clearCustomer}
+            onToggleMembership={() => {
+              setSplitPayments([]);
+              setPaymentMode(membershipTender ? "cash" : "membership");
+            }}
+            onOpenDiscount={() => setDiscountOpen(true)}
+            onOpenCustomItem={() => setCustomOpen(true)}
+            onKot={handleKot}
+            onPrintBill={handlePrintBill}
+            posConfig={posConfig}
+            onHold={handleHold}
+            paymentMode={paymentMode}
+            onPaymentModeChange={setPaymentMode}
+            tender={tender}
+            onTenderChange={setTender}
+            splitPayments={splitPayments}
+            onOpenSplit={handleOpenSplit}
+            onClearSplit={() => setSplitPayments([])}
+            onCharge={handleCharge}
+            onOpenInvoice={handleOpenInvoice}
+            busy={busy}
+            charging={charging}
+            alreadyPaid={alreadyPaid}
+            chargedMode={chargedMode}
+            draftStatus={draft?.status || ""}
+            paymentStateKey={draftPaymentStateKey}
+            posAddress={posAddress}
+            posSchedule={posSchedule}
+            posNotes={posNotes}
+          />
+        </div>
       </div>
 
-      <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-white px-3 py-1.5 text-[9px] text-slate-400 sm:px-4">
+      <footer className="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-white px-3 py-1.5 text-[9px] text-slate-400 sm:px-4 lg:flex">
         <span className="inline-flex items-center gap-1">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              printerReady ? "bg-emerald-500" : "bg-slate-300"
-            }`}
+            className={`h-1.5 w-1.5 rounded-full ${ printerReady ? "bg-emerald-500" : "bg-slate-300" }`}
           />
           <Printer className="h-3 w-3" />
           {printerReady ? "Thermal printer available" : "Browser print"}
@@ -2195,7 +2231,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           Register synced
         </span>
         {quoteLoading && (
-          <span className="inline-flex items-center gap-1 text-orange-500">
+          <span className="inline-flex items-center gap-1 text-primary">
             <Loader2 className="h-2.5 w-2.5 animate-spin" />
             Recalculating
           </span>
@@ -2208,6 +2244,60 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           Ctrl+Enter to charge
         </span>
       </footer>
+
+      {mobilePane === "products" && cartItemCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setMobilePane("cart")}
+          className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-[0_-4px_14px_rgba(249,115,22,0.06)] lg:hidden"
+        >
+          <span>
+            <span className="block text-[9px] font-bold uppercase tracking-widest text-primary">
+              Current order
+            </span>
+            <span className="block text-xs font-bold text-slate-800">
+              {cartItemCount} items · {inr(pricing.total)}
+            </span>
+          </span>
+          <span className="flex items-center gap-1 text-xs font-bold text-primary">
+            View bill
+            <ReceiptText className="h-3.5 w-3.5" />
+          </span>
+        </button>
+      )}
+
+      <nav className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white/95 px-3 py-2 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobilePane("products")}
+          className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+        >
+          <LayoutGrid className="h-4 w-4" />
+          Menu
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane("cart")}
+          className={`flex h-11 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+        >
+          <span className="relative">
+            <ReceiptText className="h-4 w-4" />
+            {cartItemCount > 0 && (
+              <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-bold text-primary-foreground">
+                {cartItemCount}
+              </span>
+            )}
+          </span>
+          <span className="flex flex-col items-start leading-none">
+            <span>Bill</span>
+            <span
+              className={`text-[10px] font-bold ${ mobilePane === "cart" ? "text-primary/70" : "text-primary" }`}
+            >
+              {inr(pricing.total)}
+            </span>
+          </span>
+        </button>
+      </nav>
 
       <CustomerPickerDialog
         open={customerOpen}
@@ -2363,15 +2453,29 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {statusOptions.map((option) => (
-                        <SelectItem
-                          key={option.value}
-                          value={option.value}
-                          disabled={option.disabled}
-                        >
-                          {option.label}
-                        </SelectItem>
-                      ))}
+                      {statusOptions.map((option) => {
+                        const statusKey =
+                          canonicalStatusKey(option.value) || option.value;
+
+                        return (
+                          <SelectItem
+                            key={option.value}
+                            value={option.value}
+                            disabled={option.disabled}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span
+                                className={cn(
+                                  "h-2 w-2 rounded-full",
+                                  STATUS_DOT_STYLES[statusKey] ||
+                                    "bg-slate-400"
+                                )}
+                              />
+                              <span>{option.label}</span>
+                            </span>
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>

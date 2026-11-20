@@ -877,7 +877,7 @@ function SignupForm() {
 
   return (
     <>
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-rose-50 p-4">
+      <div className="min-h-screen bg-gradient-to-br from-primary/5 via-white to-primary/5 p-4">
         <div className="container mx-auto max-w-2xl py-8">
           {/* BACK HOME */}
 
@@ -892,7 +892,7 @@ function SignupForm() {
           {/* HEADER */}
 
           <div className="mt-4 mb-6 text-center">
-            <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white text-xl font-black shadow-lg">
+            <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground text-xl font-black shadow-lg">
               <img
                 src="/indocia.webp"
                 alt="Indocia"
@@ -918,11 +918,7 @@ function SignupForm() {
             {[1, 2, 3].map((s) => (
               <div
                 key={s}
-                className={`h-1.5 flex-1 rounded-full ${
-                  s <= step
-                    ? "bg-gradient-to-r from-orange-500 to-rose-500"
-                    : "bg-neutral-200"
-                }`}
+                className={`h-1.5 flex-1 rounded-full ${ s <= step ? "bg-primary text-primary-foreground" : "bg-neutral-200" }`}
               />
             ))}
           </div>
@@ -1287,7 +1283,7 @@ function SignupForm() {
                   type="button"
                   disabled={!canNext()}
                   onClick={() => setStep(step + 1)}
-                  className="bg-gradient-to-r from-orange-500 to-rose-500"
+                  className="bg-primary text-primary-foreground"
                 >
                   Continue
                   <ArrowRight className="h-4 w-4 ml-2" />
@@ -1298,9 +1294,7 @@ function SignupForm() {
 
               {step === 3 && (
                 <div
-                  className={`relative flex justify-end ${
-                    !canPhoneSignup ? "opacity-40" : ""
-                  }`}
+                  className={`relative flex justify-end ${ !canPhoneSignup ? "opacity-40" : "" }`}
                 >
                   <Button
                     type="button"
@@ -1318,7 +1312,7 @@ function SignupForm() {
                     <div className="absolute top-full right-0 mt-2 flex gap-3 text-xs">
                       <button
                         type="button"
-                        className="text-muted-foreground underline"
+                        className="text-muted-foreground underline border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                         onClick={() => {
                           setOtpSent(false);
                           setOtp("");
@@ -1330,7 +1324,7 @@ function SignupForm() {
 
                       <button
                         type="button"
-                        className="text-primary underline"
+                        className="text-primary underline border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                         onClick={resendSignupOtp}
                         disabled={loading || !normalizePhone(f.phone)}
                       >

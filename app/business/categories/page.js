@@ -937,7 +937,7 @@ export default function BusinessCategories() {
       <div className="mb-6 flex items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           {isSalon && (
-            <div className="mt-1 hidden h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-pink-100 to-purple-100 text-purple-600 sm:flex">
+            <div className="mt-1 hidden h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
               <Scissors className="h-5 w-5" />
             </div>
           )}
@@ -960,11 +960,11 @@ export default function BusinessCategories() {
       ====================================================== */}
 
       {!loading && isFreePlan && hasReachedCategoryLimit && (
-        <div className="mb-6 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-rose-50">
+        <div className="mb-6 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 via-white to-primary/5">
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100">
-                <Crown className="h-5 w-5 text-orange-600" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <Crown className="h-5 w-5 text-primary" />
               </div>
 
               <div>
@@ -976,7 +976,7 @@ export default function BusinessCategories() {
                   {labels.limitDescription}
                 </p>
 
-                <p className="mt-1 text-xs text-orange-700">
+                <p className="mt-1 text-xs text-primary">
                   {labels.limitUpgrade}
                 </p>
               </div>
@@ -984,7 +984,7 @@ export default function BusinessCategories() {
 
             <Button
               onClick={() => router.push(catalogUpgradeHref)}
-              className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
+              className="shrink-0 bg-primary text-white hover:bg-orange-700"
             >
               Browse catalog features
               <ArrowUpRight className="ml-2 h-4 w-4" />
@@ -1016,7 +1016,7 @@ export default function BusinessCategories() {
             {labels.noCategoriesDescription}
           </p>
 
-          <Button onClick={openNew} className="mt-4">
+          <Button onClick={openNew} className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
             <Plus className="mr-2 h-4 w-4" />
             {labels.createFirst}
           </Button>
@@ -1045,9 +1045,7 @@ export default function BusinessCategories() {
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
                       <div
-                        className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${
-                          isSalon ? "bg-pink-50" : "bg-neutral-100"
-                        }`}
+                        className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${ isSalon ? "bg-pink-50" : "bg-neutral-100" }`}
                       >
                         {c.icon || (isSalon ? "💇" : "🍽️")}
                       </div>
@@ -1099,11 +1097,7 @@ export default function BusinessCategories() {
                       {c.customVariants?.map((v, i) => (
                         <span
                           key={"v" + i}
-                          className={`rounded-full px-2 py-0.5 text-[10px] ${
-                            isSalon
-                              ? "bg-purple-50 text-purple-700"
-                              : "bg-blue-50 text-blue-700"
-                          }`}
+                          className={`rounded-full px-2 py-0.5 text-[10px] ${ isSalon ? "bg-purple-50 text-primary" : "bg-blue-50 text-blue-700" }`}
                         >
                           {v.name}: {v.options?.length || 0} options
                         </span>
@@ -1142,7 +1136,7 @@ export default function BusinessCategories() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-8 w-full"
+                        className="h-8 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       >
                         {isSalon ? (
                           <Scissors className="mr-1.5 h-3 w-3" />
@@ -1158,7 +1152,7 @@ export default function BusinessCategories() {
                       href={`/business/products?new=1&category=${c.id}`}
                       className="flex-1"
                     >
-                      <Button size="sm" className="h-8 w-full">
+                      <Button size="sm" className="h-8 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                         <Plus className="mr-1.5 h-3 w-3" />
 
                         {labels.addProductButton}
@@ -1241,11 +1235,7 @@ export default function BusinessCategories() {
                       icon: i,
                     })
                   }
-                  className={`h-8 w-8 rounded-lg text-lg hover:bg-neutral-100 ${
-                    f.icon === i
-                      ? "bg-neutral-900 text-white hover:bg-neutral-800"
-                      : ""
-                  }`}
+                  className={`h-8 w-8 rounded-lg text-lg hover:bg-neutral-100 ${ f.icon === i ? "bg-primary text-primary-foreground hover:bg-primary/90" : "" }`}
                 >
                   {i}
                 </button>
@@ -1261,7 +1251,7 @@ export default function BusinessCategories() {
                 {isSalon ? (
                   <Sparkles className="h-4 w-4 text-purple-500" />
                 ) : (
-                  <Sparkles className="h-4 w-4 text-orange-500" />
+                  <Sparkles className="h-4 w-4 text-primary" />
                 )}
 
                 <div className="text-sm font-semibold">
@@ -1330,7 +1320,7 @@ export default function BusinessCategories() {
                       size="sm"
                       variant="outline"
                       onClick={addVariant}
-                      className="h-7"
+                      className="h-7 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     >
                       <Plus className="mr-1 h-3 w-3" />
 
@@ -1424,7 +1414,7 @@ export default function BusinessCategories() {
                     size="sm"
                     variant="outline"
                     onClick={addAddon}
-                    className="h-7"
+                    className="h-7 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <Plus className="mr-1 h-3 w-3" />
 
@@ -1471,7 +1461,7 @@ export default function BusinessCategories() {
                 SAVE
             ================================================== */}
 
-            <Button onClick={save} disabled={saving} className="h-11 w-full">
+            <Button onClick={save} disabled={saving} className="h-11 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
               {saving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

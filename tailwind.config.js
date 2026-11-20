@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const brandTheme = require('./lib/brand-theme');
+
 module.exports = {
     darkMode: ["class"],
     content: [
@@ -58,6 +60,7 @@ module.exports = {
             '4': 'hsl(var(--chart-4))',
             '5': 'hsl(var(--chart-5))'
           },
+          pos: brandTheme.pos,
           sidebar: {
             DEFAULT: 'hsl(var(--sidebar-background))',
             foreground: 'hsl(var(--sidebar-foreground))',
@@ -90,11 +93,21 @@ module.exports = {
             to: {
               height: '0'
             }
+          },
+          'collapsible-down': {
+            from: { height: '0', opacity: '0' },
+            to: { height: 'var(--radix-collapsible-content-height)', opacity: '1' }
+          },
+          'collapsible-up': {
+            from: { height: 'var(--radix-collapsible-content-height)', opacity: '1' },
+            to: { height: '0', opacity: '0' }
           }
         },
         animation: {
           'accordion-down': 'accordion-down 0.2s ease-out',
-          'accordion-up': 'accordion-up 0.2s ease-out'
+          'accordion-up': 'accordion-up 0.2s ease-out',
+          'collapsible-down': 'collapsible-down 0.2s ease-out',
+          'collapsible-up': 'collapsible-up 0.2s ease-out'
         }
       }
     },

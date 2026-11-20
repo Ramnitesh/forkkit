@@ -157,7 +157,7 @@ export function CommissionPlanCard({ accountType, rates, onMore, className = "" 
           <button
             type="button"
             onClick={onMore}
-            className="shrink-0 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+            className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
           >
             How it works
           </button>
@@ -259,7 +259,7 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+            className="rounded-full p-1.5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <X className="h-5 w-5" />
           </button>
@@ -337,7 +337,7 @@ export function CommissionPlanPopup({ open, accountType, rates, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="rounded-lg px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Got it
           </button>

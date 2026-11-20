@@ -199,7 +199,7 @@ export default function CashfreePayment({
 
       <Button
         type="button"
-        className="mt-5 h-12 w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-base font-bold hover:from-blue-700 hover:to-indigo-700"
+        className="mt-5 h-12 w-full bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90"
         disabled={disabled || busy || amount <= 0}
         onClick={handlePay}
       >

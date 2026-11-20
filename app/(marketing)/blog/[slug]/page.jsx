@@ -114,13 +114,13 @@ export default async function BlogPostPage({ params }) {
           <div className="mt-5 flex flex-wrap gap-3">
             <Link
               href="/signup"
-              className="rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+              className="rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold transition hover:opacity-90"
             >
               Start free
             </Link>
             <Link
               href="/industries"
-              className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
+              className="rounded-full border border-white/15 /5 px-5 py-2.5 text-sm font-semibold /70 transition border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               Browse industries
             </Link>
@@ -137,7 +137,7 @@ export default async function BlogPostPage({ params }) {
                 <Link
                   key={href}
                   href={href}
-                  className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/60 transition hover:border-orange-400/40 hover:text-white"
+                  className="rounded-xl border border-input bg-secondary px-4 py-3 text-sm font-semibold text-secondary-foreground transition hover:bg-secondary/80"
                 >
                   {href.replace(/^\//, "").replace(/-/g, " ")} →
                 </Link>
@@ -149,7 +149,7 @@ export default async function BlogPostPage({ params }) {
         <div className="mt-10">
           <Link
             href="/blog"
-            className="text-sm font-semibold text-orange-400 transition hover:text-orange-300"
+            className="text-sm font-semibold text-primary transition hover:text-primary/80"
           >
             ← All articles
           </Link>

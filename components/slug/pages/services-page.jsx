@@ -132,11 +132,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
             <button
               type="button"
               onClick={() => setSelectedCategory("all")}
-              className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold transition ${
-                selectedCategory === "all"
-                  ? "text-white shadow-sm"
-                  : "bg-white text-neutral-700 shadow-sm ring-1 ring-neutral-200"
-              }`}
+              className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold transition ${ selectedCategory === "all" ? "text-white shadow-sm" : "bg-white text-neutral-700 shadow-sm ring-1 ring-neutral-200" }`}
               style={
                 selectedCategory === "all"
                   ? {
@@ -159,11 +155,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                   key={category.id}
                   type="button"
                   onClick={() => setSelectedCategory(categoryId)}
-                  className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold transition ${
-                    active
-                      ? "text-white shadow-sm"
-                      : "bg-white text-neutral-700 shadow-sm ring-1 ring-neutral-200"
-                  }`}
+                  className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold transition ${ active ? "text-white shadow-sm" : "bg-white text-neutral-700 shadow-sm ring-1 ring-neutral-200" }`}
                   style={
                     active
                       ? {
@@ -273,12 +265,7 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                           slug,
                           "/booking",
                         )}?serviceId=${encodeURIComponent(service.id)}`}
-                        className="flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-white"
-                        style={{
-                          backgroundColor: getReadableTextColor(
-                            t.primaryColor || "#111827",
-                          ),
-                        }}
+                        className="flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       >
                         {bookingLabel}
 
@@ -312,10 +299,8 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
 
           <Link
             href={getTenantUrl(slug, "/booking")}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold"
-            style={{
-              color: getReadableTextColor(t.primaryColor || "#111827"),
-            }}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl px-5 py-3 font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
           >
             <CalendarDays className="h-4 w-4" />
             {isSalon || isSpa ? "Book Appointment" : "Book"}

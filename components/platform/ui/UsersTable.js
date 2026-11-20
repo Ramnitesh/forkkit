@@ -63,7 +63,7 @@ export default function UsersTable({ users }) {
                 <td className="px-5 py-4 text-right">
                   <button
                     type="button"
-                    className="p-2 rounded-lg hover:bg-slate-100"
+                    className="p-2 rounded-lg border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     aria-label="User actions"
                   >
                     <MoreVertical className="h-4 w-4" />

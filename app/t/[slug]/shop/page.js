@@ -307,7 +307,7 @@ export default function ShopPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 shrink-0 rounded-full text-slate-900 lg:hidden"
+                  className="h-10 shrink-0 rounded-full lg:hidden border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={() => setFiltersOpen(true)}
                 >
                   <Filter className="h-4 w-4" />
@@ -378,7 +378,7 @@ export default function ShopPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="mt-4"
+                  className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={resetFilters}
                 >
                   Clear filters
@@ -431,7 +431,7 @@ export default function ShopPage() {
 
           <Button
             type="button"
-            className="mt-6 w-full"
+            className="mt-6 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={() => setFiltersOpen(false)}
           >
             Show results
@@ -486,7 +486,7 @@ function Pagination({ page, pages, onChange }) {
             key={number}
             type="button"
             variant={number === page ? "default" : "outline"}
-            className="h-9 w-9 px-0"
+            className="h-9 w-9 px-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             aria-current={number === page ? "page" : undefined}
             onClick={() => onChange(number)}
           >
@@ -516,7 +516,7 @@ function FilterPill({ children, onClear }) {
         type="button"
         onClick={onClear}
         aria-label={`Remove ${children} filter`}
-        className="text-white/70 hover:text-white"
+        className="/70 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       >
         <X className="h-3 w-3" />
       </button>
@@ -531,8 +531,8 @@ function FilterChip({ active, onClick, children }) {
       onClick={onClick}
       className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
         active
-          ? "bg-slate-900 text-white"
-          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          : "border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       }`}
     >
       {children}

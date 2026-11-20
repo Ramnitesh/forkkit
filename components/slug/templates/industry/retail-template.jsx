@@ -328,11 +328,8 @@ export function RetailTemplate({ data, slug, quickAdd }) {
 
             <Button
               type="submit"
-              className="h-10 shrink-0 rounded-full"
-              style={{
-                backgroundColor: t.primaryColor || "#0f172a",
-                color: "#fff",
-              }}
+              className="h-10 shrink-0 rounded-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
             >
               Search
             </Button>
@@ -389,7 +386,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
 
             <Link
               href={shopHref}
-              className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-md"
+              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md"
             >
               View all
             </Link>
@@ -464,7 +461,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
               A tight edit of our best-loved pieces, refreshed every season.
             </p>
 
-            <Button asChild size="lg" variant="secondary" className="mt-6">
+            <Button asChild size="lg" variant="secondary" className="mt-6 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
               <Link href={shopHref}>Explore now</Link>
             </Button>
           </div>

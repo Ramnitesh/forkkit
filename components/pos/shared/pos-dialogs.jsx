@@ -149,7 +149,7 @@ export function CustomerPickerDialog({
                       onSelect(customer);
                       onOpenChange(false);
                     }}
-                    className="flex w-full items-center gap-3 rounded-xl border border-transparent px-2 py-2 text-left transition hover:border-orange-100 hover:bg-orange-50/60"
+                    className="flex w-full items-center gap-3 rounded-xl border border-transparent px-2 py-2 text-left transition hover:border-primary/10 hover:bg-primary/5/60"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">
                       {(customer.name || customer.phone || "C")
@@ -402,18 +402,14 @@ export function DiscountDialog({
           <button
             type="button"
             onClick={() => setMode("percent")}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mode === "percent" ? "bg-slate-900 text-white" : "text-slate-500"
-            }`}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${ mode === "percent" ? "bg-primary text-primary-foreground" : "text-slate-500" }`}
           >
             Percentage
           </button>
           <button
             type="button"
             onClick={() => setMode("flat")}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mode === "flat" ? "bg-slate-900 text-white" : "text-slate-500"
-            }`}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${ mode === "flat" ? "bg-primary text-primary-foreground" : "text-slate-500" }`}
           >
             Flat amount
           </button>
@@ -638,7 +634,7 @@ export function BarcodeDialog({
                 type="button"
                 size="sm"
                 variant="secondary"
-                className="mt-2 h-7 text-[10px]"
+                className="mt-2 h-7 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => setScanning(true)}
               >
                 Start camera
@@ -782,7 +778,7 @@ export function SplitPaymentDialog({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 shrink-0 text-slate-400"
+                className="h-8 w-8 shrink-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() =>
                   setRows((current) =>
                     current.filter((_, rowIndex) => rowIndex !== index),
@@ -804,7 +800,7 @@ export function SplitPaymentDialog({
               { method: "upi", amount: String(Math.max(0, remaining)) },
             ])
           }
-          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-2 text-[11px] font-semibold text-slate-500 hover:border-orange-200 hover:text-orange-600"
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-2 text-[11px] font-semibold text-slate-500 hover:border-primary/20 hover:text-primary"
         >
           <Plus className="h-3.5 w-3.5" />
           Add payment
@@ -818,7 +814,7 @@ export function SplitPaymentDialog({
             className={
               Math.abs(remaining) < 0.01
                 ? "font-bold text-emerald-600"
-                : "font-bold text-orange-600"
+                : "font-bold text-primary"
             }
           >
             {inr(Math.abs(remaining))}
@@ -914,7 +910,7 @@ export function HeldOrdersDialog({
                   key={order.id}
                   className="flex items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-2"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[10px] font-bold text-orange-700">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-[10px] font-bold text-primary">
                     {order.token || "—"}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -938,7 +934,7 @@ export function HeldOrdersDialog({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-7 px-2 text-[10px]"
+                    className="h-7 px-2 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => {
                       if (onRecall(order) !== false) onOpenChange(false);
                     }}
@@ -949,7 +945,7 @@ export function HeldOrdersDialog({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7 text-slate-300 hover:text-rose-500"
+                    className="h-7 w-7 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => onDiscard(order)}
                     aria-label="Discard held order"
                   >
@@ -1048,7 +1044,7 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
                       className={[
                         "absolute -left-[22px] top-1 h-2 w-2 rounded-full ring-4 ring-white",
                         event.eventType === "created"
-                          ? "bg-orange-500"
+                          ? "bg-primary"
                           : event.eventType === "status_changed"
                             ? "bg-emerald-500"
                             : event.eventType === "payment_changed"
@@ -1189,7 +1185,7 @@ export function PaymentSuccessDialog({
           <Button
             type="button"
             variant="outline"
-            className="h-9"
+            className="h-9 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={openInvoice}
             disabled={!order?.invoiceId}
           >
@@ -1199,7 +1195,7 @@ export function PaymentSuccessDialog({
           <Button
             type="button"
             variant="ghost"
-            className="h-9"
+            className="h-9 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={openInvoice}
             disabled={!order?.invoiceId}
           >
@@ -1249,7 +1245,7 @@ export function ConfirmDialog({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <CircleAlert className="h-4 w-4 text-orange-500" />
+            <CircleAlert className="h-4 w-4 text-primary" />
             {title}
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>

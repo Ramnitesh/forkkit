@@ -173,7 +173,7 @@ export default function ProductDetail() {
             {error || "This product could not be loaded."}
           </p>
 
-          <Button type="button" className="mt-5" onClick={() => router.back()}>
+          <Button type="button" className="mt-5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80" onClick={() => router.back()}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Go Back
           </Button>
@@ -389,9 +389,7 @@ export default function ProductDetail() {
                         [index]: false,
                       }));
                     }}
-                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
-                      imgIdx === index ? "border-black" : "border-transparent"
-                    }`}
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${ imgIdx === index ? "border-black" : "border-transparent" }`}
                   >
                     {!imageErrors[index] ? (
                       <img
@@ -500,11 +498,7 @@ export default function ProductDetail() {
                             [key]: optionIndex,
                           }))
                         }
-                        className={`rounded-full border-2 px-4 py-2 text-sm transition ${
-                          selectedIndex === optionIndex
-                            ? getReadableColor(t.primaryColor)
-                            : "bg-white text-neutral-500"
-                        }`}
+                        className={`rounded-full border-2 px-4 py-2 text-sm transition ${ selectedIndex === optionIndex ? getReadableColor(t.primaryColor) : "bg-white text-neutral-500" }`}
                         style={
                           selectedIndex === optionIndex
                             ? {
@@ -629,11 +623,8 @@ export default function ProductDetail() {
 
               <Button
                 type="button"
-                className="h-12 flex-1 text-base font-semibold"
-                style={{
-                  background: t.primaryColor,
-                  color: getReadableColor(t.primaryColor),
-                }}
+                className="h-12 flex-1 text-base font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
                 onClick={addToCart}
               >
                 <ShoppingBag className="mr-2 h-5 w-5" />

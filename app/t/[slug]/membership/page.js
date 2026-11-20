@@ -258,11 +258,7 @@ export default function StorefrontMembershipPage() {
           <div
             role={notice.type === "error" ? "alert" : "status"}
             aria-live={notice.type === "error" ? "assertive" : "polite"}
-            className={`mb-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-              notice.type === "error"
-                ? "border-red-200 bg-red-50 text-red-800"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800"
-            }`}
+            className={`mb-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${ notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800" }`}
           >
             <p className="font-medium">{notice.message}</p>
             <button
@@ -418,11 +414,7 @@ export default function StorefrontMembershipPage() {
                           {sharedRun.members.map((member) => (
                             <div
                               key={member.customerId}
-                              className={`rounded-xl border p-3 ${
-                                member.isSelf
-                                  ? "border-violet-300 bg-violet-50"
-                                  : "border-neutral-200 bg-white"
-                              }`}
+                              className={`rounded-xl border p-3 ${ member.isSelf ? "border-violet-300 bg-violet-50" : "border-neutral-200 bg-white" }`}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-sm font-semibold text-neutral-900">
@@ -706,11 +698,8 @@ export default function StorefrontMembershipPage() {
                 <button
                   type="submit"
                   disabled={topping}
-                  className="rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
-                  style={{
-                    backgroundColor: primary,
-                    color: getReadableColor(primary),
-                  }}
+                  className="rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
                 >
                   {topping ? (
                     <Loader2 size={16} className="mx-auto animate-spin" />

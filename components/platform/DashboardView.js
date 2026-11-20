@@ -101,16 +101,10 @@ export default function DashboardView({ dashboard }) {
           return (
             <div
               key={card.label}
-              className={`animate-in fade-in slide-in-from-bottom-2 duration-300 bg-white rounded-2xl border p-5 ${
-                isAlert ? "border-red-200" : "border-slate-200"
-              }`}
+              className={`animate-in fade-in slide-in-from-bottom-2 duration-300 bg-white rounded-2xl border p-5 ${ isAlert ? "border-red-200" : "border-slate-200" }`}
             >
               <div
-                className={`h-10 w-10 rounded-xl flex items-center justify-center mb-4 ${
-                  isAlert
-                    ? "bg-red-50 text-red-600"
-                    : "bg-indigo-50 text-indigo-600"
-                }`}
+                className={`h-10 w-10 rounded-xl flex items-center justify-center mb-4 ${ isAlert ? "bg-red-50 text-red-600" : "bg-indigo-50 text-indigo-600" }`}
               >
                 <Icon className="h-5 w-5" />
               </div>

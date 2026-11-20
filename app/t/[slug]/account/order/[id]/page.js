@@ -344,20 +344,14 @@ export default function CustomerOrderDetailPage() {
 
             <div className="flex shrink-0 flex-col items-end gap-1">
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  STATUS_STYLES[order.status] ||
-                  "bg-neutral-100 text-neutral-700"
-                }`}
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700" }`}
               >
                 {getOrderStatusLabel(order.status) || "Pending"}
               </span>
 
               {order.paymentStatus && (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    PAYMENT_STYLES[order.paymentStatus] ||
-                    "bg-neutral-100 text-neutral-600"
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ PAYMENT_STYLES[order.paymentStatus] || "bg-neutral-100 text-neutral-600" }`}
                 >
                   {order.paymentType
                     ? `${order.paymentType} · ${order.paymentStatus}`
@@ -547,7 +541,7 @@ export default function CustomerOrderDetailPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-2"
+                  className="mt-2 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={() => setShowReturnForm(true)}
                 >
                   Request again

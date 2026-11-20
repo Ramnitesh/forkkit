@@ -2011,7 +2011,7 @@ export default function BookingPage({ data }) {
           <button
             type="button"
             onClick={handleBack}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-700 transition hover:bg-neutral-100"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
             aria-label="Go back"
           >
             <ArrowLeft size={19} />
@@ -2359,11 +2359,7 @@ export default function BookingPage({ data }) {
                       key={dateItem}
                       type="button"
                       onClick={() => selectDate(dateItem)}
-                      className={`relative flex min-w-0 flex-col items-center rounded-xl border px-1 py-2.5 transition ${
-                        selected
-                          ? "border-transparent text-white shadow-sm"
-                          : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
-                      }`}
+                      className={`relative flex min-w-0 flex-col items-center rounded-xl border px-1 py-2.5 transition ${ selected ? "border-transparent text-white shadow-sm" : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50" }`}
                       style={
                         selected
                           ? {
@@ -2375,9 +2371,7 @@ export default function BookingPage({ data }) {
                       }
                     >
                       <span
-                        className={`text-[10px] font-medium ${
-                          selected ? "text-white/80" : "text-neutral-400"
-                        }`}
+                        className={`text-[10px] font-medium ${ selected ? "text-white/80" : "text-neutral-400" }`}
                       >
                         {getDateLabel(dateItem)}
                       </span>
@@ -2387,9 +2381,7 @@ export default function BookingPage({ data }) {
                       </span>
 
                       <span
-                        className={`text-[10px] ${
-                          selected ? "text-white/80" : "text-neutral-400"
-                        }`}
+                        className={`text-[10px] ${ selected ? "text-white/80" : "text-neutral-400" }`}
                       >
                         {formatDateMonth(dateItem)}
                       </span>
@@ -2485,13 +2477,7 @@ export default function BookingPage({ data }) {
                           type="button"
                           disabled={disabled}
                           onClick={() => handleCalendarDateSelect(day)}
-                          className={`relative flex h-10 items-center justify-center rounded-xl text-xs font-semibold transition ${
-                            disabled
-                              ? "cursor-not-allowed text-neutral-200"
-                              : isSelected
-                                ? "text-white shadow-sm"
-                                : "text-neutral-700 hover:bg-neutral-100"
-                          }`}
+                          className={`relative flex h-10 items-center justify-center rounded-xl text-xs font-semibold transition ${disabled ? "cursor-not-allowed text-neutral-200" : isSelected ? "text-white shadow-sm" : "text-neutral-700 hover:bg-neutral-100"}`}
                           style={
                             isSelected
                               ? {
@@ -2657,11 +2643,7 @@ export default function BookingPage({ data }) {
                           onClick={() =>
                             !soldOut && setSelectedResourceId(room.id)
                           }
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
-                            selected
-                              ? "border-transparent shadow-sm"
-                              : "border-neutral-200 bg-white"
-                          } ${soldOut ? "cursor-not-allowed opacity-60" : ""}`}
+                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition ${selected ? "border-transparent shadow-sm" : "border-neutral-200 bg-white"} ${soldOut ? "cursor-not-allowed opacity-60" : ""}`}
                           style={
                             selected
                               ? {
@@ -2702,13 +2684,7 @@ export default function BookingPage({ data }) {
                               )}
 
                             <span
-                              className={`mt-1 inline-block text-[11px] font-semibold ${
-                                soldOut
-                                  ? "text-rose-600"
-                                  : remaining !== null && remaining <= 3
-                                    ? "text-amber-600"
-                                    : "text-emerald-600"
-                              }`}
+                              className={`mt-1 inline-block text-[11px] font-semibold ${soldOut ? "text-rose-600" : remaining !== null && remaining <= 3 ? "text-amber-600" : "text-emerald-600"}`}
                             >
                               {soldOut
                                 ? "Sold out for these dates"
@@ -2845,16 +2821,10 @@ export default function BookingPage({ data }) {
 
                             setShowMoreTimes(false);
                           }}
-                          className={`rounded-lg px-2 py-2.5 text-center transition ${
-                            selected
-                              ? "bg-white shadow-sm"
-                              : "hover:bg-white/70"
-                          } ${disabled ? "cursor-not-allowed opacity-35" : ""}`}
+                          className={`rounded-lg px-2 py-2.5 text-center transition ${selected ? "bg-white shadow-sm" : "hover:bg-white/70"} ${disabled ? "cursor-not-allowed opacity-35" : ""}`}
                         >
                           <span
-                            className={`block text-xs font-semibold ${
-                              selected ? "text-neutral-900" : "text-neutral-600"
-                            }`}
+                            className={`block text-xs font-semibold ${ selected ? "text-neutral-900" : "text-neutral-600" }`}
                           >
                             {period.label}
                           </span>
@@ -2919,13 +2889,7 @@ export default function BookingPage({ data }) {
                                 type="button"
                                 disabled={unavailable || availabilityLoading}
                                 onClick={() => selectTime(slot)}
-                                className={`relative rounded-xl border px-2 py-2.5 text-sm font-medium transition ${
-                                  unavailable
-                                    ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-300"
-                                    : selected
-                                      ? "text-white shadow-sm"
-                                      : "bg-white text-neutral-700 hover:bg-neutral-50"
-                                }`}
+                                className={`relative rounded-xl border px-2 py-2.5 text-sm font-medium transition ${unavailable ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-300" : selected ? "text-white shadow-sm" : "bg-white text-neutral-700 hover:bg-neutral-50"}`}
                                 style={
                                   unavailable
                                     ? undefined
@@ -2949,13 +2913,7 @@ export default function BookingPage({ data }) {
                                 </span>
 
                                 <span
-                                  className={`mt-0.5 block text-[9px] ${
-                                    unavailable
-                                      ? "text-neutral-400"
-                                      : selected
-                                        ? "text-white/70"
-                                        : ""
-                                  }`}
+                                  className={`mt-0.5 block text-[9px] ${unavailable ? "text-neutral-400" : selected ? "text-white/70" : ""}`}
                                   style={
                                     !unavailable && !selected
                                       ? {
@@ -2990,9 +2948,7 @@ export default function BookingPage({ data }) {
 
                           <ChevronDown
                             size={14}
-                            className={`transition ${
-                              showMoreTimes ? "rotate-180" : ""
-                            }`}
+                            className={`transition ${ showMoreTimes ? "rotate-180" : "" }`}
                           />
                         </button>
                       )}
@@ -3093,7 +3049,7 @@ export default function BookingPage({ data }) {
                   <button
                     type="button"
                     onClick={unlinkCustomer}
-                    className="shrink-0 rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100"
+                    className="shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                   >
                     Unlink
                   </button>
@@ -3127,11 +3083,7 @@ export default function BookingPage({ data }) {
                     <button
                       type="button"
                       onClick={() => setSelectedResourceId("")}
-                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                        selectedResourceId === ""
-                          ? "border-neutral-900 bg-neutral-900 text-white"
-                          : "border-neutral-200 bg-white text-neutral-600"
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedResourceId === "" ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
                     >
                       Any
                     </button>
@@ -3141,21 +3093,13 @@ export default function BookingPage({ data }) {
                         key={resource.id}
                         type="button"
                         onClick={() => setSelectedResourceId(resource.id)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                          selectedResourceId === resource.id
-                            ? "border-neutral-900 bg-neutral-900 text-white"
-                            : "border-neutral-200 bg-white text-neutral-600"
-                        }`}
+                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedResourceId === resource.id ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
                       >
                         {resource.name}
 
                         {Number(resource.bookingsToday) > 0 && (
                           <span
-                            className={`ml-1 text-[10px] ${
-                              selectedResourceId === resource.id
-                                ? "text-white/70"
-                                : "text-neutral-400"
-                            }`}
+                            className={`ml-1 text-[10px] ${ selectedResourceId === resource.id ? "text-white/70" : "text-neutral-400" }`}
                           >
                             {resource.bookingsToday} booked today
                           </span>
@@ -3206,11 +3150,7 @@ export default function BookingPage({ data }) {
                     <button
                       type="button"
                       onClick={() => setSelectedStaffId("")}
-                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                        selectedStaffId === ""
-                          ? "border-neutral-900 bg-neutral-900 text-white"
-                          : "border-neutral-200 bg-white text-neutral-600"
-                      }`}
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedStaffId === "" ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
                     >
                       Any
                     </button>
@@ -3220,11 +3160,7 @@ export default function BookingPage({ data }) {
                         key={member.id}
                         type="button"
                         onClick={() => setSelectedStaffId(member.id)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                          selectedStaffId === member.id
-                            ? "border-neutral-900 bg-neutral-900 text-white"
-                            : "border-neutral-200 bg-white text-neutral-600"
-                        }`}
+                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedStaffId === member.id ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
                       >
                         {member.name}
                       </button>
@@ -3353,16 +3289,10 @@ export default function BookingPage({ data }) {
                    */}
                   {myMembership && (
                     <div
-                      className={`rounded-xl p-3 ${
-                        membershipBlocker
-                          ? "bg-neutral-50 opacity-70"
-                          : "bg-neutral-50"
-                      }`}
+                      className={`rounded-xl p-3 ${ membershipBlocker ? "bg-neutral-50 opacity-70" : "bg-neutral-50" }`}
                     >
                       <label
-                        className={`flex items-center justify-between gap-2 ${
-                          membershipBlocker ? "cursor-not-allowed" : ""
-                        }`}
+                        className={`flex items-center justify-between gap-2 ${ membershipBlocker ? "cursor-not-allowed" : "" }`}
                       >
                         <span className="flex items-center gap-2">
                           <input
@@ -3524,7 +3454,7 @@ export default function BookingPage({ data }) {
           <button
             type="submit"
             disabled={placing}
-            className="hidden w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:flex"
+            className="hidden w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:flex bg-primary text-primary-foreground hover:bg-primary/90"
             style={{
               backgroundColor: getReadableTextColor(
                 t.primaryColor || "#111827",
@@ -3562,7 +3492,7 @@ export default function BookingPage({ data }) {
           type="submit"
           form="booking-form"
           disabled={placing}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
           style={{
             backgroundColor: getReadableTextColor(t.primaryColor || "#111827"),
           }}

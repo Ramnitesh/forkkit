@@ -132,7 +132,7 @@ export default function WishlistPage() {
             <p className="mt-1 text-xs text-slate-500">
               Tap the heart on a product to save it for later.
             </p>
-            <Button asChild className="mt-5">
+            <Button asChild className="mt-5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
               <Link href={getTenantUrl(slug, "/shop")}>
                 Browse all products
               </Link>

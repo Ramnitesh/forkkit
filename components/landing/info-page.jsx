@@ -32,9 +32,9 @@ export default function InfoPage({ page }) {
 
       <header className="relative overflow-hidden pb-14 pt-36">
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -left-40 -top-40 h-[420px] w-[420px] rounded-full bg-orange-500/25 blur-3xl" />
+          <div className="absolute -left-40 -top-40 h-[420px] w-[420px] rounded-full bg-primary/20 blur-3xl" />
           <div
-            className="absolute -right-32 top-10 h-[420px] w-[420px] rounded-full bg-fuchsia-500/20 blur-3xl"
+            className="absolute -right-32 top-10 h-[420px] w-[420px] rounded-full bg-primary/20 blur-3xl"
             style={{ animationDelay: "1s" }}
           />
         </div>
@@ -62,13 +62,13 @@ export default function InfoPage({ page }) {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/signup"
-                className="rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-6 py-3 text-sm font-semibold text-white shadow-[0_10px_40px_-10px_rgba(251,113,133,0.6)] transition hover:opacity-90"
+                className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
               >
                 {page.cta.button}
               </Link>
               <Link
                 href="/pricing"
-                className="rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
+                className="rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-white/80 transition hover:bg-white/10"
               >
                 See pricing
               </Link>
@@ -118,7 +118,7 @@ export default function InfoPage({ page }) {
                 <summary className="cursor-pointer list-none text-sm font-semibold text-white md:text-base [&::-webkit-details-marker]:hidden">
                   <span className="flex items-start justify-between gap-4">
                     {item.q}
-                    <span className="mt-0.5 shrink-0 text-orange-400 transition group-open:rotate-45">
+                    <span className="mt-0.5 shrink-0 text-primary transition group-open:rotate-45">
                       +
                     </span>
                   </span>
@@ -133,14 +133,14 @@ export default function InfoPage({ page }) {
       </main>
 
       <section className="container mx-auto max-w-3xl px-6 py-10">
-        <div className="rounded-3xl border-0 bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 p-10 text-center">
+        <div className="rounded-3xl border-0 bg-primary text-primary-foreground p-10 text-center">
           <h2 className="text-3xl font-black md:text-4xl">
             {page.cta.title}
           </h2>
           <p className="mt-3 text-base opacity-90">{page.cta.description}</p>
           <Link
             href="/signup"
-            className="mt-6 inline-block rounded-full bg-white px-8 py-3.5 text-sm font-bold text-neutral-900 shadow-2xl transition hover:bg-white/90"
+            className="mt-6 inline-block rounded-full px-8 py-3.5 text-sm font-bold shadow-2xl transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             {page.cta.button} →
           </Link>

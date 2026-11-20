@@ -180,7 +180,7 @@ export default function CouponCodesPage() {
             />
             <button
               disabled={saving}
-              className="h-10 w-full rounded-md bg-foreground text-sm font-semibold text-background disabled:opacity-50"
+              className="h-10 w-full rounded-md bg-foreground text-sm font-semibold text-background disabled:opacity-50 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               {saving ? "Creating..." : "Create coupon code"}
             </button>
@@ -239,7 +239,7 @@ export default function CouponCodesPage() {
                       onClick={() => setPendingDelete(code)}
                       title="Delete"
                       aria-label={`Delete ${code.code}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-input text-muted-foreground hover:bg-accent hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -315,7 +315,7 @@ export default function CouponCodesPage() {
               type="button"
               onClick={deleteCode}
               disabled={deleting}
-              className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              className="rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {deleting ? "Deleting..." : "Delete"}
             </button>

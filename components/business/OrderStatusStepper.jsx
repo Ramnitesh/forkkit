@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   XCircle,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import {
   canonicalStatusKey,
@@ -26,6 +27,39 @@ const STEP_ICONS = {
   delivered: CheckCircle2,
   completed: CheckCircle2,
   cancelled: XCircle,
+};
+
+const STEP_CURRENT = {
+  pending: "bg-amber-500 text-white shadow-sm",
+  confirmed: "bg-sky-500 text-white shadow-sm",
+  preparing: "bg-violet-500 text-white shadow-sm",
+  ready: "bg-teal-500 text-white shadow-sm",
+  in_transit: "bg-indigo-500 text-white shadow-sm",
+  delivered: "bg-green-500 text-white shadow-sm",
+  completed: "bg-emerald-500 text-white shadow-sm",
+  cancelled: "bg-red-500 text-white shadow-sm",
+};
+
+const STEP_DONE = {
+  pending: "bg-amber-100 text-amber-700",
+  confirmed: "bg-sky-100 text-sky-700",
+  preparing: "bg-violet-100 text-violet-700",
+  ready: "bg-teal-100 text-teal-700",
+  in_transit: "bg-indigo-100 text-indigo-700",
+  delivered: "bg-green-100 text-green-700",
+  completed: "bg-emerald-100 text-emerald-700",
+  cancelled: "bg-red-100 text-red-700",
+};
+
+const STEP_LINE = {
+  pending: "bg-amber-300",
+  confirmed: "bg-sky-300",
+  preparing: "bg-violet-300",
+  ready: "bg-teal-300",
+  in_transit: "bg-indigo-300",
+  delivered: "bg-green-300",
+  completed: "bg-emerald-300",
+  cancelled: "bg-red-300",
 };
 
 const CANONICAL_STEPS = ["pending", "confirmed", "preparing", "ready"];
@@ -87,10 +121,13 @@ export default function OrderStatusStepper({
   if (normalized === "cancelled") {
     return (
       <div
-        className={`flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 ${className}`}
+        className={cn(
+          "flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2",
+          className
+        )}
       >
-        <XCircle className="h-4 w-4 text-rose-600" />
-        <span className="text-xs font-semibold text-rose-700">
+        <XCircle className="h-4 w-4 text-red-600" />
+        <span className="text-xs font-semibold text-red-700">
           {labelFor("cancelled")}
         </span>
       </div>
@@ -104,33 +141,42 @@ export default function OrderStatusStepper({
 
   return (
     <div
-      className={`flex flex-wrap items-center gap-1 ${className} ${clickable ? "cursor-pointer" : ""}`}
+      className={cn(
+        "flex flex-wrap items-center gap-1",
+        className,
+        clickable && "cursor-pointer"
+      )}
       onClick={onClick}
     >
       {steps.map((step, idx) => {
-        const Icon = STEP_ICONS[step.value] || Clock;
+        const stepKey = canonicalStatusKey(step.value) || step.value;
+        const Icon = STEP_ICONS[stepKey] || Clock;
         const isActive = currentIndex >= 0 && idx <= currentIndex;
-        const isCurrent = step.value === normalized;
+        const isCurrent = step.value === normalized || stepKey === normalized;
 
         return (
           <div key={step.value} className="flex items-center gap-1">
             <div
-              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition",
                 isCurrent
-                  ? "bg-orange-500 text-white shadow-sm"
+                  ? STEP_CURRENT[stepKey] || "bg-primary text-primary-foreground shadow-sm"
                   : isActive
-                    ? "bg-emerald-100 text-emerald-700"
+                    ? STEP_DONE[stepKey] || "bg-emerald-100 text-emerald-700"
                     : "bg-slate-100 text-slate-400"
-              }`}
+              )}
             >
               <Icon className="h-3 w-3" />
               <span>{labelFor(step.value)}</span>
             </div>
             {idx < steps.length - 1 && (
               <div
-                className={`h-px w-4 ${
-                  idx < currentIndex ? "bg-emerald-400" : "bg-slate-200"
-                }`}
+                className={cn(
+                  "h-px w-4",
+                  idx < currentIndex
+                    ? STEP_LINE[stepKey] || "bg-emerald-400"
+                    : "bg-slate-200"
+                )}
               />
             )}
           </div>
@@ -149,7 +195,12 @@ export default function OrderStatusStepper({
           title="Current status is not part of the visible workflow"
         >
           <div className="h-px w-4 bg-slate-200" />
-          <div className="flex items-center gap-1.5 rounded-full bg-orange-500 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+          <div
+            className={cn(
+              "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold shadow-sm",
+              STEP_CURRENT[normalized] || "bg-primary text-primary-foreground"
+            )}
+          >
             <CurrentIcon className="h-3 w-3" />
             <span>{labelFor(status)}</span>
           </div>

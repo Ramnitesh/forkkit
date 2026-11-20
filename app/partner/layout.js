@@ -145,11 +145,7 @@ export default function PartnerLayout({ children }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${
-                  active
-                    ? "bg-emerald-600 text-white"
-                    : "text-slate-300 hover:bg-slate-900 hover:text-white"
-                }`}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${active ? "bg-primary text-primary-foreground" : "text-neutral-700 hover:bg-neutral-100"}`}
               >
                 <item.icon className="h-4 w-4" />
                 {item.label}
@@ -161,7 +157,7 @@ export default function PartnerLayout({ children }) {
         <div className="p-3">
           <button
             onClick={logout}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-900 hover:text-white"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <LogOut className="h-4 w-4" />
             Sign out
@@ -284,9 +280,7 @@ export default function PartnerLayout({ children }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`partner-bottom-nav__item ${
-                  active ? "partner-bottom-nav__item--active" : ""
-                }`}
+                className={`partner-bottom-nav__item ${ active ? "partner-bottom-nav__item--active" : "" }`}
               >
                 <item.icon className="h-5 w-5" />
                 <span className="partner-bottom-nav__label">{item.label}</span>

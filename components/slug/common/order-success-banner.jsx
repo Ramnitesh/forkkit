@@ -126,7 +126,7 @@ export default function OrderSuccessBanner({
           type="button"
           onClick={dismiss}
           aria-label="Dismiss confirmation"
-          className="-mr-1 -mt-1 shrink-0 rounded-full p-1 opacity-80 transition hover:bg-white/20 hover:opacity-100"
+          className="-mr-1 -mt-1 shrink-0 rounded-full p-1 opacity-80 transition hover:opacity-100 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
         >
           <X className="h-4 w-4" />
         </button>
@@ -284,15 +284,7 @@ export default function OrderSuccessBanner({
               type="button"
               variant="outline"
               onClick={onViewOrders}
-              className="h-11 flex-1 font-semibold"
-              style={{
-                borderColor: getReadableTextColor(
-                  primary,
-                  "#ffffff",
-                  "#d1d5db",
-                ),
-                color: getReadableTextColor(primary, "#ffffff", "#111827"),
-              }}
+              className="h-11 flex-1 font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               View all orders
             </Button>

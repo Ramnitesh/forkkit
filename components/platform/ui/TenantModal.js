@@ -189,7 +189,7 @@ export default function TenantModal({ tenantId, onClose }) {
             <button
               type="button"
               onClick={loadTenant}
-              className="mt-4 px-4 py-2 rounded-xl bg-slate-900 text-white text-sm"
+              className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm"
             >
               Try Again
             </button>
@@ -224,11 +224,7 @@ export default function TenantModal({ tenantId, onClose }) {
                   key={entry.key}
                   type="button"
                   onClick={() => setTab(entry.key)}
-                  className={`-mb-px px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                    tab === entry.key
-                      ? "border-indigo-600 text-indigo-700"
-                      : "border-transparent text-slate-500 hover:text-slate-700"
-                  }`}
+                  className={`-mb-px px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${ tab === entry.key ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-700" }`}
                 >
                   {entry.label}
                 </button>
@@ -494,7 +490,7 @@ export default function TenantModal({ tenantId, onClose }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50"
+                className="px-4 py-2 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
               >
                 Close
               </button>

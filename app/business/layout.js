@@ -202,7 +202,7 @@ export default function BusinessLayout({ children }) {
           <div className="mt-7 flex items-center justify-center gap-3">
             <Link
               href="/legal/contact"
-              className="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
+              className="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
             >
               Contact support
             </Link>
@@ -245,15 +245,22 @@ export default function BusinessLayout({ children }) {
 
   const hasModule = (key) => enabledModules.includes(key);
 
-  const NavItem = ({ href, icon: Icon, children }) => (
-    <Link
-      href={href}
-      className={`flex flex-1 items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium ${pathname === href ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"}`}
-    >
-      <Icon className="h-4 w-4" />
-      {children}
-    </Link>
-  );
+  const NavItem = ({ href, icon: Icon, children }) => {
+    const active = pathname === href;
+    return (
+      <Link
+        href={href}
+        className={`flex flex-1 items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+          active
+            ? "bg-primary text-primary-foreground"
+            : "border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+        }`}
+      >
+        <Icon className="h-4 w-4" />
+        {children}
+      </Link>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -270,13 +277,12 @@ export default function BusinessLayout({ children }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-transform duration-200 ease-out
-          ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-transform duration-200 ease-out ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
         <div className="flex items-center justify-between font-bold px-4 py-4 lg:py-5">
           <Link href="/">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white shadow">
+              <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow">
                 <img
                   src="/indocia.webp"
                   alt="Indocia"
@@ -442,11 +448,7 @@ export default function BusinessLayout({ children }) {
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <Link
               href="/business/features"
-              className={`mb-3 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105 ${
-                pathname === "/business/features"
-                  ? "bg-gradient-to-r from-orange-600 via-rose-600 to-fuchsia-600 ring-2 ring-rose-200"
-                  : "bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500"
-              }`}
+              className={`mb-3 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold shadow-sm transition-all hover:brightness-105 ${ pathname === "/business/features" ? "bg-primary/90 text-primary-foreground ring-2 ring-primary/20" : "bg-primary text-primary-foreground" }`}
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white/20">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -463,23 +465,23 @@ export default function BusinessLayout({ children }) {
             href="/business/customer-support"
             className={`mb-3 flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${
               pathname === "/business/customer-support"
-                ? "border-[#a9e8bf] bg-[#e9fbef] text-[#128C3E]"
-                : "border-[#c9f1d6] bg-[#f2fcf5] text-[#128C3E] hover:bg-[#e9fbef]"
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             }`}
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366] text-white shadow-sm">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
               <Headset className="h-4 w-4" />
             </span>
             <span className="min-w-0">
               <span className="block">Help &amp; Support</span>
-              <span className="block text-[11px] font-medium text-[#128C3E]/75">
+              <span className={`block text-[11px] font-medium ${pathname === "/business/customer-support" ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
                 Get help on WhatsApp
               </span>
             </span>
           </Link>
           {tenant?.slug && (
             <Link href={getTenantUrl(tenant.slug)} target="_blank">
-              <Button variant="outline" size="sm" className="w-full mb-2">
+              <Button variant="outline" size="sm" className="w-full mb-2 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                 <Store className="h-3.5 w-3.5 mr-2" />
                 View storefront
               </Button>
@@ -490,21 +492,18 @@ export default function BusinessLayout({ children }) {
 
       {/* MAIN HEADER - one merged bar for every page: hamburger (mobile),
           the page's icon + name on the left, the live notification bell and
-          profile on the right. The old mobile logo bar folded into this.
-          The POS register keeps its own full-screen chrome. */}
-      {pathname !== "/business/pos" && (
-        <div className="z-30 lg:ml-64 lg:sticky lg:top-0">
-          <AppHeader
-            user={user}
-            tenant={tenant}
-            onLogout={logout}
-            onMenuClick={() => setSidebarOpen(true)}
-          />
-        </div>
-      )}
+          profile on the right. The old mobile logo bar folded into this. */}
+      <div className="z-30 lg:ml-64 lg:sticky lg:top-0">
+        <AppHeader
+          user={user}
+          tenant={tenant}
+          onLogout={logout}
+          onMenuClick={() => setSidebarOpen(true)}
+        />
+      </div>
 
       {/* Main content */}
-      <main className="lg:ml-64 min-h-screen p-4 sm:p-6 overflow-x-hidden">
+      <main className="lg:ml-64 min-h-[calc(100vh-3.5rem)] p-4 sm:p-6 overflow-x-hidden">
         {children}
       </main>
     </div>

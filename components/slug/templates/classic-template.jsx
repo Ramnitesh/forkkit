@@ -245,7 +245,7 @@ export default function ClassicTemplate({
               <WeeklyHoursPopup businessHours={t.businessHours}>
                 <button
                   type="button"
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 backdrop-blur transition-opacity hover:opacity-85"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full /20 px-3 py-1 backdrop-blur transition-opacity hover:opacity-85 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 >
                   <Clock className="h-3 w-3 shrink-0" />
                   <TodayHours businessHours={t.businessHours} />
@@ -306,11 +306,7 @@ export default function ClassicTemplate({
                     type="button"
                     onClick={() => setDietFilter("all")}
                     aria-pressed={dietFilter === "all"}
-                    className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
-                      dietFilter === "all"
-                        ? "border-transparent shadow-sm"
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${ dietFilter === "all" ? "border-transparent shadow-sm" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
                     style={
                       dietFilter === "all"
                         ? {
@@ -330,11 +326,7 @@ export default function ClassicTemplate({
                         type="button"
                         onClick={() => setDietFilter(option.value)}
                         aria-pressed={selected}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition ${
-                          selected
-                            ? "border-transparent shadow-sm"
-                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition ${ selected ? "border-transparent shadow-sm" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
                         style={
                           selected
                             ? {
@@ -374,11 +366,7 @@ export default function ClassicTemplate({
                 type="button"
                 onClick={() => scrollToCat("all")}
                 aria-pressed={activeCat === "all"}
-                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${
-                  activeCat === "all"
-                    ? "shadow-sm"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                }`}
+                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${ activeCat === "all" ? "shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200" }`}
                 style={
                   activeCat === "all"
                     ? {
@@ -396,11 +384,7 @@ export default function ClassicTemplate({
                   type="button"
                   onClick={() => scrollToCat(c.id)}
                   aria-pressed={activeCat === c.id}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${
-                    activeCat === c.id
-                      ? "shadow-sm"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${ activeCat === c.id ? "shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200" }`}
                   style={
                     activeCat === c.id
                       ? {
@@ -431,7 +415,7 @@ export default function ClassicTemplate({
             <Button
               type="button"
               variant="outline"
-              className="mt-4"
+              className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setQ("")}
             >
               Clear search
@@ -494,19 +478,11 @@ export default function ClassicTemplate({
                         }}
                       >
                         <Card
-                          className={`overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-sm transition-all duration-300 ${
-                            !p.available
-                              ? "opacity-75"
-                              : "hover:-translate-y-[4px] hover:shadow-xl"
-                          }`}
+                          className={`overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-sm transition-all duration-300 ${ !p.available ? "opacity-75" : "hover:-translate-y-[4px] hover:shadow-xl" }`}
                         >
                           <div className="grid h-full grid-cols-[125px_minmax(0,1fr)] items-center gap-3 p-[10px]">
                             <div
-                              className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 ${
-                                p.available
-                                  ? "transition duration-300 hover:scale-[1.03]"
-                                  : "cursor-not-allowed"
-                              }`}
+                              className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 ${ p.available ? "transition duration-300 hover:scale-[1.03]" : "cursor-not-allowed" }`}
                             >
                               <Link
                                 href={getTenantUrl(
@@ -525,9 +501,7 @@ export default function ClassicTemplate({
                                       loading="lazy"
                                       src={p.images[0]}
                                       alt={p.name}
-                                      className={`h-full w-full object-cover ${
-                                        !p.available ? "grayscale" : ""
-                                      }`}
+                                      className={`h-full w-full object-cover ${ !p.available ? "grayscale" : "" }`}
                                       onError={(e) => {
                                         e.currentTarget.style.display = "none";
 
@@ -545,9 +519,7 @@ export default function ClassicTemplate({
                                   ) : null}
 
                                   <div
-                                    className={`image-fallback absolute inset-0 items-center justify-center bg-slate-100 text-4xl text-slate-400 ${
-                                      p.images?.[0] ? "hidden" : "flex"
-                                    }`}
+                                    className={`image-fallback absolute inset-0 items-center justify-center bg-slate-100 text-4xl text-slate-400 ${ p.images?.[0] ? "hidden" : "flex" }`}
                                   >
                                     {c.icon}
                                   </div>
@@ -638,7 +610,7 @@ export default function ClassicTemplate({
 
                                   {!p.available ? (
                                     <Button
-                                      className="mt-2 cursor-not-allowed"
+                                      className="mt-2 cursor-not-allowed border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                       size="sm"
                                       disabled
                                     >
@@ -659,14 +631,8 @@ export default function ClassicTemplate({
                                       }
                                     >
                                       <Button
-                                        className="mt-2 w-full"
+                                        className="mt-2 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                         size="sm"
-                                        style={{
-                                          background: t.primaryColor,
-                                          color: getReadableColor(
-                                            t.primaryColor,
-                                          ),
-                                        }}
                                       >
                                         Customize →
                                       </Button>
@@ -728,7 +694,7 @@ export default function ClassicTemplate({
                                         </div>
                                       ) : (
                                         <Button
-                                          className="mt-2"
+                                          className="mt-2 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                           size="sm"
                                           onClick={() => quickAdd(p, c.icon)}
                                           style={{

@@ -61,14 +61,10 @@ export default function WeeklyHoursPopup({ businessHours, children }) {
             return (
               <li
                 key={key}
-                className={`flex items-start justify-between gap-3 rounded-lg px-2 py-1.5 text-sm ${
-                  isToday ? "bg-slate-100" : ""
-                }`}
+                className={`flex items-start justify-between gap-3 rounded-lg px-2 py-1.5 text-sm ${ isToday ? "bg-slate-100" : "" }`}
               >
                 <span
-                  className={`shrink-0 pt-0.5 text-xs font-semibold uppercase ${
-                    isToday ? "text-slate-900" : "text-slate-500"
-                  }`}
+                  className={`shrink-0 pt-0.5 text-xs font-semibold uppercase ${ isToday ? "text-slate-900" : "text-slate-500" }`}
                 >
                   {short}
                 </span>

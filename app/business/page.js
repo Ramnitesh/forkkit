@@ -404,8 +404,8 @@ export default function BusinessDashboard() {
       count: overview.openOrders,
       hint: "Still need action",
       href: "/business/orders",
-      tone: "bg-orange-50 text-orange-700 ring-orange-100",
-      iconTone: "bg-orange-500",
+      tone: "bg-primary/5 text-primary ring-primary/20",
+      iconTone: "bg-primary text-primary-foreground",
     },
     {
       key: "today",
@@ -416,7 +416,7 @@ export default function BusinessDashboard() {
       hint: "Review today's queue",
       href: "/business/orders",
       tone: "bg-blue-50 text-blue-700 ring-blue-100",
-      iconTone: "bg-blue-500",
+      iconTone: "bg-blue-500 text-white",
     },
     {
       key: "unpaid",
@@ -430,18 +430,18 @@ export default function BusinessDashboard() {
           : "Unpaid or partly paid",
       href: "/business/orders?pay=unpaid",
       tone: "bg-amber-50 text-amber-700 ring-amber-100",
-      iconTone: "bg-amber-500",
+      iconTone: "bg-amber-500 text-white",
     },
     {
       key: "upcoming",
-      show: canViewOrders && scheduleCount > 0,
+      show: canViewOrders && !showOpenOrders && overview.upcomingBookings > 0,
       icon: CalendarClock,
-      label: scheduleLabel,
-      count: scheduleCount,
-      hint: scheduleHint,
-      href: scheduleHref,
+      label: labels.upcoming,
+      count: overview.upcomingBookings,
+      hint: "Not completed • Review schedule",
+      href: "/business/orders?type=booking",
       tone: "bg-violet-50 text-violet-700 ring-violet-100",
-      iconTone: "bg-violet-500",
+      iconTone: "bg-violet-500 text-white",
     },
     {
       key: "customers",
@@ -452,7 +452,7 @@ export default function BusinessDashboard() {
       hint: "Joined this month",
       href: "/business/customers",
       tone: "bg-sky-50 text-sky-700 ring-sky-100",
-      iconTone: "bg-sky-500",
+      iconTone: "bg-sky-500 text-white",
     },
     {
       key: "stock",
@@ -463,7 +463,7 @@ export default function BusinessDashboard() {
       hint: "Low stock or expiring",
       href: "/business/inventory",
       tone: "bg-rose-50 text-rose-700 ring-rose-100",
-      iconTone: "bg-rose-500",
+      iconTone: "bg-rose-500 text-white",
     },
     {
       key: "returns",
@@ -474,7 +474,7 @@ export default function BusinessDashboard() {
       hint: "Waiting for your reply",
       href: "/business/returns",
       tone: "bg-violet-50 text-violet-700 ring-violet-100",
-      iconTone: "bg-violet-500",
+      iconTone: "bg-violet-500 text-white",
     },
     {
       key: "topups",
@@ -485,7 +485,7 @@ export default function BusinessDashboard() {
       hint: "Approve or reject",
       href: "/business/wallet",
       tone: "bg-emerald-50 text-emerald-700 ring-emerald-100",
-      iconTone: "bg-emerald-500",
+      iconTone: "bg-emerald-500 text-white",
     },
   ].filter((item) => item.show);
 
@@ -562,8 +562,8 @@ export default function BusinessDashboard() {
       icon: ClipboardList,
       label: labels.openRecords,
       value: overview.openOrders,
-      hint: `${overview.ordersToday} today · ${overview.ordersThisMonth} this month`,
-      color: "bg-orange-500",
+      hint: `${overview.ordersToday} today • ${overview.ordersThisMonth} this month`,
+      color: "bg-primary",
       href: canViewOrders ? "/business/orders" : null,
     },
     {
@@ -685,29 +685,29 @@ export default function BusinessDashboard() {
 
     return {
       label: "Expiring soon",
-      tone: "bg-orange-100 text-orange-700",
+      tone: "bg-primary/10 text-primary",
     };
   };
 
   const Stat = ({ icon: Icon, label, value, hint, color, href }) => {
     const body = (
-      <Card className="h-full rounded-lg p-2.5 shadow-sm transition hover:border-neutral-300 hover:shadow-md">
-        <div className="flex items-center gap-2">
+      <Card className="h-full rounded-xl p-2.5 shadow-sm transition hover:border-neutral-300 hover:shadow-md sm:p-3">
+        <div className="flex h-full min-h-[72px] items-center gap-2.5 sm:min-h-[96px] sm:gap-3">
           <div
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${color}`}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-sm sm:h-10 sm:w-10 sm:rounded-xl ${color}`}
           >
-            <Icon className="h-3.5 w-3.5 text-white" />
+            <Icon className="h-4 w-4 text-white sm:h-[18px] sm:w-[18px]" />
           </div>
 
-          <div className="min-w-0">
-            <div className="text-[10px] leading-tight text-muted-foreground">
+          <div className="flex min-w-0 flex-1 flex-col justify-center">
+            <div className="truncate text-[10px] font-semibold leading-4 text-muted-foreground sm:text-[11px]">
               {label}
             </div>
 
-            <div className="text-base font-bold leading-tight tracking-tight">{value}</div>
+            <div className="mt-0.5 text-base font-bold leading-5 tracking-tight sm:text-lg">{value}</div>
 
             {hint && (
-              <div className="truncate text-[9px] text-muted-foreground">
+              <div className="mt-0.5 truncate text-[10px] leading-4 text-muted-foreground sm:text-[11px]">
                 {hint}
               </div>
             )}
@@ -781,7 +781,7 @@ ${storefrontUrl}
       ====================================================== */}
 
       {showWelcome && (
-        <Card className="relative mb-4 border-orange-200 bg-gradient-to-r from-orange-50 to-rose-50 p-4">
+        <Card className="relative mb-4 border-primary/20 bg-gradient-to-r from-primary/5 to-primary/5 p-4">
           <button
             type="button"
             onClick={() => setShowWelcome(false)}
@@ -791,7 +791,7 @@ ${storefrontUrl}
           </button>
 
           <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-rose-500 text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Sparkles className="h-4 w-4" />
             </div>
 
@@ -812,7 +812,7 @@ ${storefrontUrl}
                 <Link href="/business/products">
                   <Button
                     size="sm"
-                    className="bg-gradient-to-r from-orange-500 to-rose-500"
+                    className="bg-primary text-primary-foreground"
                   >
                     {labels.addFirst}
                   </Button>
@@ -858,7 +858,7 @@ ${storefrontUrl}
           HEADER
       ====================================================== */}
 
-      <div className="mb-3 overflow-hidden rounded-2xl border border-orange-100/80 bg-gradient-to-br from-orange-50 via-rose-50/70 to-white p-3 shadow-[0_18px_40px_-32px_rgba(244,63,94,0.6)]">
+      <div className="mb-3 overflow-hidden rounded-2xl border border-primary/10/80 bg-primary/5 p-3 shadow-[0_18px_40px_-32px_rgba(244,63,94,0.6)]">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-medium text-muted-foreground">
@@ -869,18 +869,10 @@ ${storefrontUrl}
 
               {tenant && (
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    !todayHours?.open || !todayHours?.close
-                      ? "bg-neutral-200 text-neutral-700"
-                      : isOpenNow
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-neutral-200 text-neutral-700"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${!todayHours?.open || !todayHours?.close ? "bg-neutral-200 text-neutral-700" : isOpenNow ? "bg-emerald-100 text-emerald-700" : "bg-neutral-200 text-neutral-700"}`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isOpenNow ? "bg-emerald-500" : "bg-neutral-500"
-                    }`}
+                    className={`h-1.5 w-1.5 rounded-full ${ isOpenNow ? "bg-emerald-500" : "bg-neutral-500" }`}
                   />
                   {!todayHours?.open || !todayHours?.close
                     ? "Hours not set"
@@ -915,7 +907,6 @@ ${storefrontUrl}
                   {overview.unpaidOrders > 0
                     ? ` · ${inr(overview.unpaidAmount)} pending`
                     : ""}
-                  {scheduleCount > 0 ? ` · ${scheduleCount} open` : ""}
                 </>
               )}
             </p>
@@ -925,7 +916,7 @@ ${storefrontUrl}
                 <Link href="/business/orders?view=pos" className="flex-1 sm:flex-none">
                   <Button
                     size="sm"
-                    className="w-full bg-neutral-900 shadow-sm hover:bg-neutral-800 sm:w-auto"
+                    className="w-full shadow-sm sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
                     New {isSalon ? "appointment" : "order"}
@@ -935,7 +926,7 @@ ${storefrontUrl}
 
               {can("products") && (
                 <Link href="/business/products" className="flex-1 sm:flex-none">
-                  <Button size="sm" variant="outline" className="w-full sm:w-auto">
+                  <Button size="sm" variant="outline" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                     <PackagePlus className="mr-1.5 h-3.5 w-3.5" />
                     {labels.addFirst}
                   </Button>
@@ -944,7 +935,7 @@ ${storefrontUrl}
 
               {canViewCustomers && (
                 <Link href="/business/customers" className="hidden sm:block">
-                  <Button size="sm" variant="outline" className="w-full sm:w-auto">
+                  <Button size="sm" variant="outline" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                     <Users className="mr-1.5 h-3.5 w-3.5" />
                     Customers
                   </Button>
@@ -953,7 +944,7 @@ ${storefrontUrl}
 
               {canViewInventory && (
                 <Link href="/business/inventory" className="hidden sm:block">
-                  <Button size="sm" variant="outline" className="w-full sm:w-auto">
+                  <Button size="sm" variant="outline" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                     <Boxes className="mr-1.5 h-3.5 w-3.5" />
                     Inventory
                   </Button>
@@ -966,7 +957,7 @@ ${storefrontUrl}
             <Button
               variant="outline"
               size="sm"
-              className="w-full sm:w-auto"
+              className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setShowGoogleReview(true)}
             >
               <Star className="mr-1.5 h-3.5 w-3.5 fill-yellow-400 text-yellow-500" />
@@ -977,7 +968,7 @@ ${storefrontUrl}
               {planIsExpired ? (
                 <Button
                   size="sm"
-                  className="w-full bg-gradient-to-r from-red-500 to-orange-500 sm:w-auto"
+                  className="w-full bg-gradient-to-r sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                   Renew plan
@@ -985,13 +976,13 @@ ${storefrontUrl}
               ) : planIsFree ? (
                 <Button
                   size="sm"
-                  className="w-full bg-gradient-to-r from-orange-500 to-rose-500 sm:w-auto"
+                  className="w-full bg-primary text-primary-foreground sm:w-auto"
                 >
                   <Crown className="mr-1.5 h-3.5 w-3.5" />
                   Browse features
                 </Button>
               ) : (
-                <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                <Button variant="outline" size="sm" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                   <Settings2 className="mr-1.5 h-3.5 w-3.5" />
                   Manage features
                 </Button>
@@ -1035,7 +1026,7 @@ ${storefrontUrl}
 
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 <Link href="/business/features">
-                  <Button size="sm" className="bg-red-600 hover:bg-red-700">
+                  <Button size="sm" className="bg-destructive hover:bg-destructive/90">
                     <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                     Renew Plan
                   </Button>
@@ -1095,7 +1086,7 @@ ${storefrontUrl}
               />
               <Button
                 type="button"
-                className="w-full"
+                className="w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => {
                   try {
                     const url = new URL(googleReviewUrl.trim());
@@ -1133,7 +1124,7 @@ ${storefrontUrl}
             </div>
 
             <Button
-              className="mt-3 w-full"
+              className="mt-3 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               variant="outline"
               onClick={() => setShowGoogleReview(false)}
             >
@@ -1152,25 +1143,21 @@ ${storefrontUrl}
           <Stat key={key} {...item} />
         ))}
 
-        <Card className="h-full rounded-lg p-2.5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-500">
-              <IndianRupee className="h-3.5 w-3.5 text-white" />
+        <Card className="flex h-full min-h-[72px] flex-col justify-center rounded-xl p-2.5 shadow-sm sm:min-h-[96px] sm:p-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-500 text-white shadow-sm sm:h-10 sm:w-10 sm:rounded-xl">
+              <IndianRupee className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1">
-                <div className="text-[10px] leading-tight text-muted-foreground">
-                  Revenue · {revenuePeriodLabel}
+              <div className="flex items-center gap-1 sm:gap-1.5">
+                <div className="truncate text-[10px] font-semibold leading-4 text-muted-foreground sm:text-[11px]">
+                  Revenue • {revenuePeriodLabel}
                 </div>
 
                 {revenueDelta !== null && (
                   <span
-                    className={`inline-flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[9px] font-bold ${
-                      revenueDelta >= 0
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-rose-50 text-rose-700"
-                    }`}
+                    className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold sm:text-[10px] ${ revenueDelta >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700" }`}
                   >
                     {revenueDelta >= 0 ? (
                       <TrendingUp className="h-2.5 w-2.5" />
@@ -1182,11 +1169,11 @@ ${storefrontUrl}
                 )}
               </div>
 
-              <div className="text-base font-bold leading-tight tracking-tight">
+              <div className="mt-0.5 text-base font-bold leading-5 tracking-tight sm:text-lg">
                 {revenueValue}
               </div>
 
-              <div className="truncate text-[9px] text-muted-foreground">
+              <div className="mt-0.5 truncate text-[10px] leading-4 text-muted-foreground sm:text-[11px]">
                 {revenueComparison
                   ? `vs ${inr(revenuePrevious)} ${revenueComparison.label}`
                   : `${stats.orders} total ${labels.secondStat.toLowerCase()}`}
@@ -1194,17 +1181,13 @@ ${storefrontUrl}
             </div>
           </div>
 
-          <div className="mt-1.5 flex gap-1 rounded-md bg-muted/60 p-0.5">
+          <div className="mt-2 flex gap-1 rounded-md bg-muted/60 p-0.5 sm:mt-2.5">
             {revenuePeriods.map((period) => (
               <button
                 key={period.key}
                 type="button"
                 onClick={() => setRevenuePeriod(period.key)}
-                className={`flex-1 rounded px-0.5 py-0.5 text-[9px] font-medium transition ${
-                  revenuePeriod === period.key
-                    ? "bg-white text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`flex-1 rounded px-1 py-0.5 text-[9px] font-medium transition sm:py-1 sm:text-[10px] ${ revenuePeriod === period.key ? "bg-white text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground" }`}
               >
                 {period.label}
               </button>
@@ -1226,7 +1209,7 @@ ${storefrontUrl}
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-1.5 text-xs font-bold">
-                <AlertTriangle className="h-3.5 w-3.5 text-orange-500" />
+                <AlertTriangle className="h-3.5 w-3.5 text-primary" />
                 <span>Needs your attention</span>
               </h3>
 
@@ -1237,7 +1220,7 @@ ${storefrontUrl}
             </div>
 
             {overview.unreadNotifications > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700 ring-1 ring-orange-100">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary ring-1 ring-primary/20">
                 <Bell className="h-3 w-3" />
                 {overview.unreadNotifications} new notification
                 {overview.unreadNotifications === 1 ? "" : "s"}
@@ -1263,7 +1246,7 @@ ${storefrontUrl}
               </div>
             </div>
           ) : (
-            <div className="mt-2 grid grid-cols-2 gap-1.5 xl:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4 sm:gap-2.5">
               {attentionItems.map((item) => {
                 const Icon = item.icon;
 
@@ -1271,27 +1254,27 @@ ${storefrontUrl}
                   <Link
                     key={item.key}
                     href={item.href}
-                    className={`group flex items-center gap-2 rounded-md p-2 ring-1 transition hover:brightness-[0.98] ${item.tone}`}
+                    className={`group flex min-h-[68px] items-center gap-2.5 rounded-xl px-2.5 py-2.5 ring-1 transition hover:brightness-[0.98] sm:min-h-[84px] sm:gap-3 sm:px-3 sm:py-3 ${item.tone}`}
                   >
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-white ${item.iconTone}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-sm sm:h-10 sm:w-10 sm:rounded-xl ${item.iconTone}`}
                     >
-                      <Icon className="h-3 w-3" />
+                      <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                     </span>
 
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[9px] font-semibold opacity-80">
+                    <span className="flex min-w-0 flex-1 flex-col justify-center">
+                      <span className="truncate text-[10px] font-semibold leading-4 opacity-80 sm:text-[11px]">
                         {item.label}
                       </span>
-                      <span className="block text-base font-bold leading-tight">
+                      <span className="mt-0.5 text-base font-bold leading-5 sm:text-lg">
                         {item.count}
                       </span>
-                      <span className="block truncate text-[9px] opacity-70">
+                      <span className="mt-0.5 truncate text-[10px] leading-4 opacity-70 sm:text-[11px]">
                         {item.hint}
                       </span>
                     </span>
 
-                    <ArrowRight className="h-3.5 w-3.5 opacity-40 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 self-center opacity-40 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
                   </Link>
                 );
               })}
@@ -1307,8 +1290,8 @@ ${storefrontUrl}
       <div className="mb-4 grid gap-3 lg:grid-cols-12">
         {tenant && (
           <Card className="order-1 flex h-full flex-col overflow-hidden rounded-2xl p-3 shadow-sm sm:p-3.5 lg:col-span-6">
-            <div className="flex flex-1 items-start gap-2.5 sm:gap-3">
-              <div className="w-[136px] shrink-0 sm:w-[240px] lg:w-[150px] xl:w-[220px]">
+            <div className="flex flex-1 items-start gap-2.5 sm:gap-4">
+              <div className="w-[136px] shrink-0 sm:w-[280px] lg:w-[300px] xl:w-[320px]">
                 <DownloadMenuQR storefrontUrl={storefrontUrl} tenant={tenant} />
               </div>
 
@@ -1332,7 +1315,7 @@ ${storefrontUrl}
                     onClick={copyLink}
                     variant="outline"
                     aria-label="Copy storefront link"
-                    className="h-8 w-8 shrink-0 px-0 sm:w-auto sm:px-3"
+                    className="h-8 w-8 shrink-0 px-0 sm:w-auto sm:px-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <Copy className="h-3.5 w-3.5 sm:mr-1" />
                     <span className="hidden sm:inline">Copy link</span>
@@ -1341,14 +1324,14 @@ ${storefrontUrl}
                   <Button
                     size="sm"
                     onClick={shareWA}
-                    className="bg-green-500 px-1 hover:bg-green-600 sm:px-3"
+                    className="px-1 sm:px-3 bg-[#25D366] text-white hover:bg-[#20bd5a]"
                   >
                     <MessageCircle className="mr-1 h-3.5 w-3.5" />
                     WhatsApp
                   </Button>
 
                   <Link href={getTenantUrl(tenant.slug, "/")} target="_blank" className="hidden sm:block">
-                    <Button size="sm" variant="ghost" className="px-1.5 sm:px-3">
+                    <Button size="sm" variant="ghost" className="px-1.5 sm:px-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                       <ExternalLink className="mr-1 h-3.5 w-3.5" />
                       {labels.openStorefront}
                     </Button>
@@ -1379,7 +1362,7 @@ ${storefrontUrl}
             {canViewOrders && (
               <Link
                 href={scheduleHref}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary"
               >
                 View all
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1407,7 +1390,7 @@ ${storefrontUrl}
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 border-violet-200 bg-white px-2.5 text-[11px] text-violet-700 hover:bg-violet-50"
+                    className="h-8 px-2.5 text-[11px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <CalendarPlus className="mr-1 h-3.5 w-3.5" />
                     Add
@@ -1426,7 +1409,7 @@ ${storefrontUrl}
                   <Link
                     key={record.id}
                     href={`/business/orders?view=pos&orderId=${encodeURIComponent(record.id)}`}
-                    className="flex min-w-0 items-center gap-2.5 rounded-lg border bg-white p-2.5 transition hover:border-violet-200 hover:bg-violet-50/30"
+                    className="flex min-w-0 items-center gap-2.5 rounded-lg border p-2.5 transition hover:/30 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                   >
                     <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-md bg-violet-50 text-violet-700">
                       <span className="text-xs font-bold leading-none">
@@ -1490,7 +1473,7 @@ ${storefrontUrl}
             </div>
           </div>
 
-          <div className="mt-2 grid grid-cols-2 gap-0.5">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             {snapshotRows.length === 0 && (
               <p className="col-span-2 rounded-md bg-neutral-50 px-3 py-4 text-center text-[11px] text-muted-foreground">
                 Snapshot totals will appear here once your dashboard loads.
@@ -1504,27 +1487,27 @@ ${storefrontUrl}
                 <Link
                   key={row.key}
                   href={row.href}
-                  className="group flex items-center gap-2.5 rounded-md px-1.5 py-1.5 transition hover:bg-muted/60"
+                  className="group flex min-h-[60px] items-center gap-2.5 rounded-xl border bg-card px-2.5 py-2 transition hover:bg-muted/50 sm:min-h-[68px] sm:gap-3 sm:px-3 sm:py-2.5"
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-600 group-hover:bg-white">
-                    <Icon className="h-3.5 w-3.5" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:bg-background sm:h-9 sm:w-9">
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </span>
 
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[10px] text-muted-foreground">
+                  <span className="flex min-w-0 flex-1 flex-col justify-center">
+                    <span className="block truncate text-[10px] font-medium leading-4 text-muted-foreground sm:text-[11px]">
                       {row.label}
                     </span>
-                    <span className="block text-xs font-bold leading-tight">
+                    <span className="mt-0.5 block text-[13px] font-bold leading-5 text-foreground sm:text-sm">
                       {row.value}
                     </span>
                     {row.hint && (
-                      <span className="block truncate text-[9px] text-muted-foreground">
+                      <span className="mt-0.5 block truncate text-[10px] leading-4 text-muted-foreground">
                         {row.hint}
                       </span>
                     )}
                   </span>
 
-                  <ArrowRight className="h-3.5 w-3.5 text-neutral-300 transition group-hover:text-neutral-600" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition group-hover:text-foreground" />
                 </Link>
               );
             })}
@@ -1539,7 +1522,7 @@ ${storefrontUrl}
 
                 <Link
                   href="/business/customers"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary"
                 >
                   View all
                   <ArrowRight className="h-3 w-3" />
@@ -1626,7 +1609,7 @@ ${storefrontUrl}
 
             <Link
               href="/business/inventory"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary"
             >
               View all
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1641,7 +1624,7 @@ ${storefrontUrl}
                 <Link
                   key={`${item.name}-${item.expiryDate || "no-expiry"}`}
                   href="/business/inventory"
-                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5 transition hover:border-neutral-300 hover:bg-muted/40"
+                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5 transition hover:bg-muted/40 border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 >
                   <div className="min-w-0">
                     <div className="truncate text-xs font-semibold">
@@ -1699,7 +1682,7 @@ ${storefrontUrl}
             {canViewOrders && (
               <Link
                 href="/business/orders"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary"
               >
                 View all
                 <ArrowRight className="h-3 w-3" />

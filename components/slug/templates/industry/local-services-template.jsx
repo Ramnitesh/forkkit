@@ -199,7 +199,7 @@ export function LocalServicesTemplate({
             <Button
               size="lg"
               variant="secondary"
-              className="mt-4"
+              className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={quote}
             >
               <MessageCircle className="h-5 w-5" />

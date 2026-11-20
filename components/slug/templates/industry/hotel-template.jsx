@@ -629,13 +629,7 @@ export function HotelTemplate({
                         )}
 
                         <span
-                          className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-white ${
-                            soldOut
-                              ? "bg-rose-600"
-                              : remaining !== null && remaining <= 3
-                                ? "bg-amber-500"
-                                : "bg-emerald-600"
-                          }`}
+                          className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-white ${soldOut ? "bg-rose-600" : remaining !== null && remaining <= 3 ? "bg-amber-500" : "bg-emerald-600"}`}
                         >
                           {soldOut
                             ? "Sold out"
@@ -855,7 +849,7 @@ export function HotelTemplate({
                   </p>
 
                   {mapsUrl && (
-                    <Button asChild variant="outline" className="mt-4">
+                    <Button asChild variant="outline" className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
                       <a
                         href={mapsUrl}
                         target="_blank"
@@ -981,12 +975,9 @@ export function HotelTemplate({
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden">
           <Button
             type="button"
-            className="h-11 w-full text-sm font-bold"
+            className="h-11 w-full text-sm font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={scrollToRooms}
-            style={{
-              backgroundColor: t.primaryColor || "#1e293b",
-              color: "#fff",
-            }}
+
           >
             <CalendarDays className="h-4 w-4" />
             Check availability
@@ -1028,7 +1019,7 @@ export function HotelTemplate({
           {menuProducts.length > 0 && (
             <Button
               type="button"
-              className="mt-5"
+              className="mt-5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => {
                 setPropertyMenuOpen(false);
                 setMenuSheetOpen(true);
@@ -1069,7 +1060,7 @@ export function HotelTemplate({
               <button
                 type="button"
                 aria-label="Close photos"
-                className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white"
+                className="grid h-9 w-9 place-items-center rounded-full /10 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1190,7 +1181,7 @@ function StaySearch({
         />
       </label>
 
-      <Button type="submit" className="col-span-2 h-[42px] md:col-span-1">
+      <Button type="submit" className="col-span-2 h-[42px] md:col-span-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
         <CalendarDays className="h-4 w-4" />
         Check availability
       </Button>
@@ -1207,7 +1198,7 @@ function GalleryTile({ image, name, onOpen, className = "" }) {
     <button
       type="button"
       onClick={onOpen}
-      className={`relative block w-full overflow-hidden rounded-2xl bg-slate-100 ${className}`}
+      className={`relative block w-full overflow-hidden rounded-2xl ${className} bg-primary text-primary-foreground hover:bg-primary/90`}
     >
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -1296,7 +1287,7 @@ function HotelFoodMenuSheet({
             <button
               type="button"
               aria-label="Close food menu"
-              className="grid h-9 w-9 place-items-center rounded-full bg-white/15"
+              className="grid h-9 w-9 place-items-center rounded-full /15 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1372,11 +1363,8 @@ function HotelFoodMenuSheet({
         <div className="border-t border-slate-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
           <Button
             asChild
-            className="h-11 w-full text-sm font-bold"
-            style={{
-              backgroundColor: tenant.primaryColor || "#1e293b",
-              color: "#fff",
-            }}
+            className="h-11 w-full text-sm font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
           >
             <a href={getTenantUrl(slug, "/cart")}>
               {cartCount > 0
@@ -1399,8 +1387,8 @@ function MenuChip({ active, onClick, children }) {
       onClick={onClick}
       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
         active
-          ? "bg-slate-900 text-white"
-          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          : "border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       }`}
     >
       {children}
@@ -1504,11 +1492,8 @@ function MenuCard({
             <Button
               type="button"
               size="sm"
-              className="h-8 px-3 text-[10px] font-bold"
-              style={{
-                backgroundColor: tenant.primaryColor || "#1e293b",
-                color: "#fff",
-              }}
+              className="h-8 px-3 text-[10px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
               onClick={() => onAdd(product)}
             >
               ADD

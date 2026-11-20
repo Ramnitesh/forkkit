@@ -35,7 +35,7 @@ import { normalizePhone } from "@/lib/phone";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const SOURCE_STYLES = {
-  order: "bg-orange-100 text-orange-700",
+  order: "bg-primary/10 text-primary",
   booking: "bg-blue-100 text-blue-700",
   signup: "bg-green-100 text-green-700",
   walkin: "bg-neutral-100 text-neutral-600",
@@ -640,7 +640,7 @@ export default function BusinessCustomersPage() {
         </div>
         <Button
           onClick={() => setShowAdd(true)}
-          className="h-11 w-full bg-slate-950 text-white hover:bg-slate-800 sm:w-auto"
+          className="h-11 w-full bg-slate-950 text-white hover:bg-primary/90 sm:w-auto"
         >
           <Plus className="mr-2 h-4 w-4" />
           Add customer
@@ -662,7 +662,7 @@ export default function BusinessCustomersPage() {
         </Card>
         <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
           <div className="flex min-h-5 items-center gap-1.5">
-            <Wallet className="h-3.5 w-3.5 shrink-0 text-orange-600 sm:h-4 sm:w-4" />
+            <Wallet className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
             <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">
               Wallets
             </p>
@@ -700,7 +700,7 @@ export default function BusinessCustomersPage() {
             type="button"
             variant="outline"
             onClick={exportCustomers}
-            className="h-11 shrink-0 gap-1.5 border-slate-200 bg-white px-3 font-semibold text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50 sm:h-12 sm:gap-2 sm:px-4"
+            className="h-11 shrink-0 gap-1.5 px-3 font-semibold shadow-sm sm:h-12 sm:gap-2 sm:px-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <Download className="h-4 w-4 text-slate-500" />
             Export
@@ -749,7 +749,7 @@ export default function BusinessCustomersPage() {
                     router.push(`/business/customers/${customer.id}`);
                   }
                 }}
-                className="group cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-colors hover:border-orange-200 hover:bg-orange-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:p-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-slate-100 md:shadow-none md:last:border-b-0 md:grid md:grid-cols-[1.55fr_1fr_.75fr_.75fr] md:items-center md:gap-4 md:px-5"
+                className="group cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-colors hover:border-primary/20 hover:bg-primary/5/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:p-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-slate-100 md:shadow-none md:last:border-b-0 md:grid md:grid-cols-[1.55fr_1fr_.75fr_.75fr] md:items-center md:gap-4 md:px-5"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <ProfileCircle
@@ -830,7 +830,7 @@ export default function BusinessCustomersPage() {
                     <p className="text-xs font-semibold text-emerald-700">
                       {inr(customer.walletBalance)}
                     </p>
-                    <p className="text-xs text-orange-600">
+                    <p className="text-xs text-primary">
                       {customer.points || 0} pts
                     </p>
                   </div>
@@ -855,7 +855,7 @@ export default function BusinessCustomersPage() {
                       <span className="text-xs font-semibold text-emerald-700">
                         {inr(customer.walletBalance)}
                       </span>
-                      <span className="text-[10px] font-medium text-orange-600">
+                      <span className="text-[10px] font-medium text-primary">
                         · {customer.points || 0} pts
                       </span>
                     </div>
@@ -1010,7 +1010,7 @@ export default function BusinessCustomersPage() {
                     </Button>
                     <Button
                       size="sm"
-                      className="bg-gradient-to-r from-orange-500 to-rose-500"
+                      className="bg-primary text-primary-foreground"
                       onClick={saveCustomer}
                       disabled={saving}
                     >
@@ -1185,11 +1185,7 @@ export default function BusinessCustomersPage() {
                         {coupon.redeemerName || coupon.redeemerPhone || "-"}
                       </span>
                       <span
-                        className={`shrink-0 text-xs font-semibold ${
-                          coupon.sharerCreditedAt
-                            ? "text-green-600"
-                            : "text-muted-foreground"
-                        }`}
+                        className={`shrink-0 text-xs font-semibold ${ coupon.sharerCreditedAt ? "text-green-600" : "text-muted-foreground" }`}
                       >
                         {coupon.sharerCreditedAt
                           ? `+${inr(coupon.sharerRewardAmount)}`
@@ -1312,10 +1308,7 @@ export default function BusinessCustomersPage() {
                           {membership.planName}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${
-                            MEMBERSHIP_STATUS_STYLES[status] ||
-                            MEMBERSHIP_STATUS_STYLES.expired
-                          }`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${ MEMBERSHIP_STATUS_STYLES[status] || MEMBERSHIP_STATUS_STYLES.expired }`}
                         >
                           {isActive ? (
                             <BadgeCheck className="h-3 w-3" />
@@ -1406,7 +1399,7 @@ export default function BusinessCustomersPage() {
                   canAccess(permissions, "membership", "read") && (
                     <Link
                       href="/business/membership"
-                      className="inline-block text-xs font-medium text-orange-600 underline-offset-2 hover:underline"
+                      className="inline-block text-xs font-medium text-primary underline-offset-2 hover:underline"
                     >
                       Manage plans and memberships
                     </Link>
@@ -1433,11 +1426,7 @@ export default function BusinessCustomersPage() {
                       {txn.reason || txn.type}
                     </span>
                     <span
-                      className={`font-semibold ${
-                        txn.type === "credit"
-                          ? "text-green-600"
-                          : "text-red-600"
-                      }`}
+                      className={`font-semibold ${ txn.type === "credit" ? "text-green-600" : "text-red-600" }`}
                     >
                       {txn.type === "credit" ? "+" : "−"}
                       {inr(txn.amount)}

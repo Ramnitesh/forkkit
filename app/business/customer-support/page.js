@@ -168,7 +168,7 @@ export default function CustomerSupportPage() {
 
       <Card className="flex flex-col items-start justify-between gap-4 border-[#c9f1d6] bg-[#f2fcf5] p-5 sm:flex-row sm:items-center sm:p-6">
         <div><h2 className="font-bold text-slate-900">Still need a hand?</h2><p className="mt-1 text-sm text-slate-600">Our WhatsApp support team is ready to help with your question.</p></div>
-        <Button asChild variant="outline" className="shrink-0 border-[#a9e8bf] bg-white text-[#128C3E] hover:bg-[#e9fbef] hover:text-[#075E54]">
+        <Button asChild className="shrink-0 bg-[#25D366] text-white hover:bg-[#20bd5a]">
           <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"><WhatsAppIcon className="mr-2 h-4 w-4" />Start WhatsApp chat</a>
         </Button>
       </Card>

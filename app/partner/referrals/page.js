@@ -87,9 +87,7 @@ export default function PartnerReferralsPage() {
                   </div>
 
                   <span
-                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${
-                      STATUS_STYLES[referral.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                    }`}
+                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${ STATUS_STYLES[referral.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
                   >
                     {STATUS_LABELS[referral.status] || referral.status}
                   </span>
@@ -160,9 +158,7 @@ export default function PartnerReferralsPage() {
 
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${
-                          STATUS_STYLES[referral.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                        }`}
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${ STATUS_STYLES[referral.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
                       >
                         {STATUS_LABELS[referral.status] || referral.status}
                       </span>

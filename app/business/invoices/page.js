@@ -78,7 +78,7 @@ export default function BusinessInvoicesPage() {
           Automatic invoices are available on the Business plan and above.
         </p>
         <Link href={featureUpgradeHref("invoices")}>
-          <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
+          <Button className="mt-5 bg-primary text-primary-foreground">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>

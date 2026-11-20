@@ -145,7 +145,7 @@ export default function BusinessActivityPage() {
           module.
         </p>
         <Link href={featureUpgradeHref("customers")}>
-          <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
+          <Button className="mt-5 bg-primary text-primary-foreground">
             <Crown className="mr-2 h-4 w-4" />
             Unlock Customers
           </Button>
@@ -183,11 +183,7 @@ export default function BusinessActivityPage() {
                 key={range.value}
                 type="button"
                 onClick={() => setDays(range.value)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                  days === range.value
-                    ? "bg-neutral-900 text-white"
-                    : "text-neutral-600 hover:bg-neutral-100"
-                }`}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${ days === range.value ? "bg-primary text-primary-foreground" : "text-neutral-600 hover:bg-neutral-100" }`}
               >
                 {range.label}
               </button>

@@ -4,7 +4,7 @@ export default function RoleBadge({ role }) {
   let classes = "bg-blue-50 text-blue-700";
 
   if (normalized === "admin" || normalized === "superadmin") {
-    classes = "bg-purple-50 text-purple-700";
+    classes = "bg-purple-50 text-primary";
   } else if (normalized === "owner") {
     classes = "bg-indigo-50 text-indigo-700";
   }

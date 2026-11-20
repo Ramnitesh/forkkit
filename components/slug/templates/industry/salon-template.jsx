@@ -202,7 +202,7 @@ export function SalonTemplate({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="flex-1"
+                      className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       onClick={() => open(p)}
                     >
                       Details
@@ -210,11 +210,8 @@ export function SalonTemplate({
 
                     <Button
                       size="sm"
-                      className="flex-1"
-                      style={{
-                        backgroundColor: t.primaryColor || "#7e22ce",
-                        color: "#fff",
-                      }}
+                      className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
                       onClick={book}
                     >
                       {ent.bookings ? "Book" : "Enquire"}

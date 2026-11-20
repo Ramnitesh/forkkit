@@ -132,11 +132,7 @@ export default function PlatformFeatureRequestsPage() {
             key={filter.value}
             type="button"
             onClick={() => setStatus(filter.value)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-              status === filter.value
-                ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${ status === filter.value ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" }`}
           >
             {filter.label}
           </button>

@@ -401,7 +401,7 @@ export default function CustomerInvoicePage() {
           onClick={shareInvoice}
           disabled={sharingPdf}
           variant="outline"
-          className="w-full border-neutral-400 bg-white text-neutral-900 hover:bg-neutral-100"
+          className="w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
         >
           {sharingPdf ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />

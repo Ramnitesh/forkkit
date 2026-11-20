@@ -8,6 +8,7 @@ import {
   Car,
   Check,
   ImageIcon,
+  Minus,
   Monitor,
   PackageOpen,
   Plus,
@@ -64,6 +65,7 @@ export default function PosCatalog({
   onModeChange,
   supportsDelivery,
   cartQuantities = {},
+  onProductQtyChange,
   onAddProduct,
   onAddResource,
   onCustomItem,
@@ -156,12 +158,20 @@ export default function PosCatalog({
     return result;
   }, [products]);
 
+  const productsInCart = useMemo(
+    () =>
+      products.filter(
+        (product) => Number(cartQuantities[product.id] || 0) > 0,
+      ),
+    [products, cartQuantities],
+  );
+
   return (
-    <section className="flex min-h-0 flex-1 flex-col bg-slate-50">
-      <div className="space-y-3 border-b border-slate-200/80 bg-slate-50 px-3 pb-3 pt-3 sm:px-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <section className="flex h-full min-h-0 flex-col bg-slate-50 lg:h-auto lg:flex-1">
+      <div className="space-y-2 border-b border-slate-200/80 bg-slate-50 px-3 pb-2 pt-2 sm:px-4">
+        <div className="flex items-center gap-1.5">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
@@ -178,20 +188,20 @@ export default function PosCatalog({
                 onAddProduct(match);
                 onSearchChange("");
               }}
-              placeholder="Search products, services, resources..."
-              className="h-10 rounded-xl border-slate-200 bg-white pl-9 pr-20 shadow-sm"
+              placeholder="Search products..."
+              className="h-9 rounded-lg border-slate-200 bg-white pl-8 pr-14 text-[11px] shadow-sm"
             />
             <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
               <button
                 type="button"
                 onClick={onOpenBarcode}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-md p-1 transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 aria-label="Enter barcode"
                 title="Barcode (F2)"
               >
-                <ScanLine className="h-4 w-4" />
+                <ScanLine className="h-3.5 w-3.5" />
               </button>
-              <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold text-slate-400">
+              <kbd className="hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold text-slate-400 sm:inline-block">
                 F2
               </kbd>
             </div>
@@ -200,47 +210,19 @@ export default function PosCatalog({
           <Button
             type="button"
             variant="outline"
-            className="h-10 shrink-0 gap-1.5 rounded-xl border-slate-200 bg-white"
+            className="h-9 shrink-0 gap-1 rounded-lg px-2 text-[10px] sm:gap-1.5 sm:px-2.5 sm:text-[11px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={onCustomItem}
+            aria-label="Add custom item"
+            title="Add custom item"
           >
-            <Plus className="h-4 w-4" />
-            Custom item
+            <Plus className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Custom</span>
+            <span className="hidden sm:inline">Custom item</span>
           </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {posConfig?.showModes !== false && (
-            <div className="flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-              {(posConfig?.modes
-                ? FULFILLMENT.filter((f) => posConfig.modes.includes(f.id))
-                : FULFILLMENT
-              ).map((item) => {
-                const Icon = item.icon;
-                const disabled = item.id === "delivery" && !supportsDelivery;
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => onModeChange(item.id)}
-                    className={`flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold transition ${
-                      mode === item.id
-                        ? "bg-slate-900 text-white shadow-sm"
-                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                    } disabled:cursor-not-allowed disabled:opacity-35`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <span className="hidden h-5 w-px bg-slate-200 sm:block" />
-
-          <div className="flex flex-1 gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex flex-1 gap-1 overflow-x-auto pb-0.5">
             <CategoryChip
               active={categoryId === "all"}
               label="All"
@@ -261,6 +243,8 @@ export default function PosCatalog({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
+       
+
         <div className="mb-2 flex items-center justify-between text-[11px] text-slate-500">
           <span>
             <strong className="font-semibold text-slate-700">
@@ -271,7 +255,7 @@ export default function PosCatalog({
           <button
             type="button"
             onClick={onOpenScanner}
-            className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-medium text-slate-500 transition hover:bg-white hover:text-slate-800"
+            className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-medium transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <ScanLine className="h-3.5 w-3.5" />
             Camera scan
@@ -280,9 +264,7 @@ export default function PosCatalog({
 
         {filtered.length === 0 ? (
           <div
-            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center ${
-              showResources ? "h-28" : "h-[45vh]"
-            }`}
+            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center ${ showResources ? "h-28" : "h-[45vh]" }`}
           >
             <PackageOpen className="h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
@@ -300,6 +282,7 @@ export default function PosCatalog({
                 product={product}
                 quantity={cartQuantities[product.id] || 0}
                 onAdd={() => handleAddProduct(product)}
+                onQtyChange={onProductQtyChange}
               />
             ))}
           </div>
@@ -307,7 +290,7 @@ export default function PosCatalog({
 
         {showResources && (
           <div className="mt-5 border-t border-slate-200 pt-4">
-            <div className="mb-2 flex items-center justify-between text-[11px] text-slate-500">
+            <div className="mb-1.5 flex items-center justify-between text-[10px] text-slate-500">
               <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
                 Resources
               </span>
@@ -381,18 +364,10 @@ function PosAddonDialog({ product, onOpenChange, onAdd }) {
                     [key]: !current[key],
                   }))
                 }
-                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
-                  active
-                    ? "border-orange-300 bg-orange-50"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
+                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${ active ? "border-primary/30 bg-primary/5" : "border-slate-200 bg-white hover:border-slate-300" }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
-                    active
-                      ? "border-orange-500 bg-orange-500 text-white"
-                      : "border-slate-300 bg-white text-transparent"
-                  }`}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${ active ? "border-primary bg-primary text-primary-foreground" : "border-slate-300 bg-white text-transparent" }`}
                 >
                   <Check className="h-3.5 w-3.5" />
                 </span>
@@ -419,7 +394,7 @@ function PosAddonDialog({ product, onOpenChange, onAdd }) {
           </Button>
           <Button
             type="button"
-            className="bg-slate-900 text-white hover:bg-slate-800"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
             onClick={() =>
               onAdd(
                 selectedAddons.map((addon) => ({
@@ -442,18 +417,16 @@ function CategoryChip({ active, label, count, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold transition ${
+      className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[10px] font-semibold transition ${
         active
-          ? "border-orange-200 bg-orange-50 text-orange-700"
-          : "border-transparent bg-transparent text-slate-500 hover:border-slate-200 hover:bg-white hover:text-slate-800"
+          ? "border-primary/20 bg-primary/10 text-primary"
+          : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       }`}
     >
       {label}
       <span
-        className={`rounded-md px-1 text-[9px] ${
-          active
-            ? "bg-orange-100 text-orange-600"
-            : "bg-slate-100 text-slate-400"
+        className={`hidden rounded px-1 text-[9px] sm:inline-block ${
+          active ? "bg-primary/20 text-primary" : "bg-slate-100 text-slate-500"
         }`}
       >
         {count}
@@ -469,13 +442,13 @@ function ResourceCard({ resource, quantity, onAdd }) {
   const typeLabel = String(resource.type || "resource")
     .replace(/_/g, " ")
     .trim();
-  const meta = [typeLabel, resource.zone].filter(Boolean).join(" · ");
+  const meta = [typeLabel, resource.zone].filter(Boolean).join(" Â· ");
 
   return (
     <button
       type="button"
       onClick={onAdd}
-      className="group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-md"
+      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${ quantity > 0 ? "border-sky-300 bg-sky-50/50 ring-1 ring-sky-200 hover:border-sky-300" : "border-slate-200 bg-white hover:border-sky-200" }`}
     >
       <div className="relative h-[62px] overflow-hidden bg-gradient-to-br from-sky-50 via-indigo-50 to-slate-100">
         {image ? (
@@ -491,9 +464,14 @@ function ResourceCard({ resource, quantity, onAdd }) {
         )}
 
         {quantity > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-white shadow">
-            {quantity}
-          </span>
+          <>
+            <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-white shadow">
+              {quantity}
+            </span>
+            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+              ×{quantity}
+            </span>
+          </>
         )}
       </div>
 
@@ -513,8 +491,14 @@ function ResourceCard({ resource, quantity, onAdd }) {
               <span className="ml-1 text-[9px] text-slate-400">no charge</span>
             )}
           </div>
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-900 text-white transition group-hover:bg-sky-500">
-            <Plus className="h-3.5 w-3.5" />
+          <span
+            className={`flex h-6 w-6 items-center justify-center rounded-lg text-white transition ${ quantity > 0 ? "bg-sky-500" : "bg-slate-900 group-hover:bg-sky-500" }`}
+          >
+            {quantity > 0 ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" />
+            )}
           </span>
         </div>
       </div>
@@ -522,7 +506,7 @@ function ResourceCard({ resource, quantity, onAdd }) {
   );
 }
 
-function ProductCard({ product, quantity, onAdd }) {
+function ProductCard({ product, quantity, onAdd, onQtyChange }) {
   const price = productPrice(product);
   const original = Number(product.price || 0);
   const stock =
@@ -533,73 +517,103 @@ function ProductCard({ product, quantity, onAdd }) {
   const image = parseArray(product.images)[0];
 
   return (
-    <button
-      type="button"
-      disabled={outOfStock}
-      onClick={onAdd}
-      className="group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-55"
+    <div
+      className={`group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${ quantity > 0 ? "border-primary/30 bg-primary/5/50 ring-1 ring-primary/20" : "border-slate-200 bg-white hover:border-primary/20" }`}
     >
-      <div className="relative h-[72px] overflow-hidden bg-gradient-to-br from-orange-50 via-rose-50 to-slate-100">
-        {image ? (
-          <img
-            src={image}
-            alt=""
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-orange-200">
-            {product.diet === "veg" ? (
-              <Store className="h-7 w-7" />
-            ) : (
-              <ImageIcon className="h-7 w-7" />
-            )}
-          </div>
-        )}
-
-        {quantity > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white shadow">
-            {quantity}
-          </span>
-        )}
-
-        {Number(product.discountPrice) > 0 &&
-          Number(product.discountPrice) < original && (
-            <span className="absolute left-1.5 top-1.5 rounded-md bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
-              {Math.round(
-                ((original - Number(product.discountPrice)) / original) * 100,
+      <button
+        type="button"
+        disabled={outOfStock}
+        onClick={onAdd}
+        className="flex h-full w-full flex-col text-left disabled:cursor-not-allowed disabled:opacity-55 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+      >
+        <div className="relative h-[72px] overflow-hidden bg-gradient-to-br from-primary/5 via-primary/5 to-slate-100">
+          {image ? (
+            <img
+              src={image}
+              alt=""
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-primary/30">
+              {product.diet === "veg" ? (
+                <Store className="h-7 w-7" />
+              ) : (
+                <ImageIcon className="h-7 w-7" />
               )}
-              % off
+            </div>
+          )}
+
+          {quantity > 0 && (
+            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow">
+              ×{quantity}
             </span>
           )}
 
-        {outOfStock && (
-          <span className="absolute inset-0 flex items-center justify-center bg-slate-900/50 text-[10px] font-bold uppercase tracking-wider text-white">
-            Out of stock
-          </span>
-        )}
-      </div>
+          {Number(product.discountPrice) > 0 &&
+            Number(product.discountPrice) < original && (
+              <span className="absolute left-1.5 top-1.5 rounded-md bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                {Math.round(
+                  ((original - Number(product.discountPrice)) / original) * 100,
+                )}
+                % off
+              </span>
+            )}
 
-      <div className="flex flex-1 flex-col px-2.5 pb-2 pt-2">
-        <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-800">
-          {product.name}
-        </p>
-        <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
-          <div className="leading-none">
-            <span className="text-[13px] font-bold text-slate-900">
-              {inr(price)}
+          {outOfStock && (
+            <span className="absolute inset-0 flex items-center justify-center bg-slate-900/50 text-[10px] font-bold uppercase tracking-wider text-white">
+              Out of stock
             </span>
-            {Number(product.discountPrice) > 0 &&
-              Number(product.discountPrice) < original && (
-                <span className="ml-1 text-[9px] text-slate-400 line-through">
-                  {inr(original)}
-                </span>
-              )}
-          </div>
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-900 text-white transition group-hover:bg-orange-500">
-            <Plus className="h-3.5 w-3.5" />
-          </span>
+          )}
         </div>
-      </div>
-    </button>
+
+        <div className="flex flex-1 flex-col px-2.5 pb-2 pt-2">
+          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-800">
+            {product.name}
+          </p>
+          <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
+            <div className={`leading-none ${quantity > 0 ? "pr-14" : ""}`}>
+              <span className="text-[13px] font-bold text-slate-900">
+                {inr(price)}
+              </span>
+              {Number(product.discountPrice) > 0 &&
+                Number(product.discountPrice) < original && (
+                  <span className="ml-1 text-[9px] text-slate-400 line-through">
+                    {inr(original)}
+                  </span>
+                )}
+            </div>
+            {quantity === 0 && (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90">
+                  <Plus className="h-3.5 w-3.5" />
+                </span>
+            )}
+          </div>
+        </div>
+      </button>
+
+      {quantity > 0 && (
+        <div className="absolute bottom-1.5 right-1.5 flex items-center rounded-lg border border-primary/20 bg-white shadow-sm">
+          <button
+            type="button"
+            onClick={() => onQtyChange?.(product.id, quantity - 1)}
+            className="flex h-6 w-6 items-center justify-center rounded-l-lg text-slate-600 hover:bg-primary/5"
+            aria-label={`Remove one ${product.name}`}
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="min-w-5 text-center text-[11px] font-bold text-slate-900">
+            {quantity}
+          </span>
+          <button
+            type="button"
+            onClick={() => onQtyChange?.(product.id, quantity + 1)}
+            className="flex h-6 w-6 items-center justify-center rounded-r-lg bg-primary text-primary-foreground hover:bg-primary/90"
+            aria-label={`Add one ${product.name}`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

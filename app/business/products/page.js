@@ -2197,7 +2197,7 @@ function ProductsInner() {
               <Button
                 type="button"
                 size="sm"
-                className="bg-neutral-900 text-white hover:bg-neutral-800"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
                 onClick={() => setPrintMenuOpen((value) => !value)}
               >
                 <Printer className="mr-1.5 h-4 w-4 text-orange-400" />
@@ -2219,7 +2219,7 @@ function ProductsInner() {
                       "Product Barcode Labels",
                       "50 × 25 mm",
                       "Item name, MRP, barcode, batch & expiry",
-                      "bg-orange-50 text-orange-600",
+                      "bg-primary/5 text-primary",
                     ],
                     [
                       Tag,
@@ -2246,7 +2246,7 @@ function ProductsInner() {
                     <button
                       key={name}
                       type="button"
-                      className="group flex w-full items-start gap-3 px-3 py-2 text-left transition hover:bg-neutral-50"
+                      className="group flex w-full items-start gap-3 px-3 py-2 text-left transition bg-primary text-primary-foreground hover:bg-primary/90"
                       onClick={() => {
                         setPrintMenuOpen(false);
                         openLabelCustomizer(null, format);
@@ -2273,7 +2273,7 @@ function ProductsInner() {
                   <div className="mt-1 space-y-1 border-t bg-neutral-50/60 px-1.5 py-1.5">
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-white"
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       onClick={() => {
                         setPrintMenuOpen(false);
                         openLabelCustomizer();
@@ -2287,7 +2287,7 @@ function ProductsInner() {
                     </button>
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium text-neutral-600 hover:bg-white"
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       onClick={() => {
                         setPrintMenuOpen(false);
                         setLabelCustomizerOpen(true);
@@ -2309,7 +2309,7 @@ function ProductsInner() {
           <Button
             onClick={() => openNewInCat()}
             disabled={!t || loading}
-            className="bg-neutral-900 text-white hover:bg-neutral-800"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-4 w-4 mr-2" />
             {labels.newItem}
@@ -2430,11 +2430,11 @@ function ProductsInner() {
       ===================================================== */}
 
       {productLimitReached && (
-        <div className="mb-6 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-rose-50">
+        <div className="mb-6 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 via-white to-primary/5">
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100">
-                <Crown className="h-5 w-5 text-orange-600" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <Crown className="h-5 w-5 text-primary" />
               </div>
 
               <div>
@@ -2450,7 +2450,7 @@ function ProductsInner() {
                   {labels.items.toLowerCase()} included in your current plan.
                 </p>
 
-                <p className="mt-1 text-xs text-orange-700">
+                <p className="mt-1 text-xs text-primary">
                   Enable a catalog feature to add more{" "}
                   {labels.items.toLowerCase()} and images.
                 </p>
@@ -2459,7 +2459,7 @@ function ProductsInner() {
 
             <Button
               onClick={() => router.push(catalogUpgradeHref)}
-              className="shrink-0 bg-orange-600 text-white hover:bg-orange-700"
+              className="shrink-0 bg-primary text-white hover:bg-orange-700"
             >
               Browse catalog features
               <ArrowUpRight className="ml-2 h-4 w-4" />
@@ -2531,11 +2531,7 @@ function ProductsInner() {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => setActiveCat("all")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                activeCat === "all"
-                  ? "bg-neutral-900 text-white shadow-sm"
-                  : "bg-white hover:bg-neutral-50 border border-neutral-200 text-neutral-700"
-              }`}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${ activeCat === "all" ? "bg-primary text-primary-foreground shadow-sm" : "bg-white hover:bg-neutral-50 border border-neutral-200 text-neutral-700" }`}
             >
               All ({items.length})
             </button>
@@ -2544,11 +2540,7 @@ function ProductsInner() {
               <button
                 key={c.id}
                 onClick={() => setActiveCat(c.id)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors ${
-                  activeCat === c.id
-                    ? "bg-neutral-900 text-white font-semibold shadow-sm"
-                    : "bg-white hover:bg-neutral-50 border border-neutral-200 font-medium text-neutral-700"
-                }`}
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors ${ activeCat === c.id ? "bg-primary text-primary-foreground font-semibold shadow-sm" : "bg-white hover:bg-neutral-50 border border-neutral-200 font-medium text-neutral-700" }`}
               >
                 <span>{c.icon}</span>
                 <span>
@@ -2559,7 +2551,7 @@ function ProductsInner() {
 
             <Link
               href="/business/categories"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-900"
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               <Settings className="h-[15px] w-[15px]" />
               {labels.manageCategories}
@@ -2578,11 +2570,7 @@ function ProductsInner() {
                     key={value}
                     type="button"
                     onClick={() => setStockFilter(value)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${
-                      stockFilter === value
-                        ? "bg-white font-semibold text-neutral-800 shadow-sm"
-                        : "font-medium text-neutral-600 hover:text-neutral-900"
-                    }`}
+                    className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${ stockFilter === value ? "bg-white font-semibold text-neutral-800 shadow-sm" : "font-medium text-neutral-600 hover:text-neutral-900" }`}
                   >
                     {label}
                   </button>
@@ -2594,7 +2582,7 @@ function ProductsInner() {
                 variant="outline"
                 size="sm"
                 onClick={openBulkStock}
-                className="h-8"
+                className="h-8 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 <RefreshCw className="mr-1.5 h-[15px] w-[15px] text-neutral-500" />
                 Bulk Stock Update
@@ -2619,7 +2607,7 @@ function ProductsInner() {
           </p>
 
           <Link href="/business/categories">
-            <Button className="mt-4">
+            <Button className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
               <Plus className="h-4 w-4 mr-2" />
               {labels.createCategory}
             </Button>
@@ -3143,7 +3131,7 @@ function ProductsInner() {
                 <Button
                   type="button"
                   size="sm"
-                  className="bg-neutral-900 text-white hover:bg-neutral-800"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                   onClick={printLabels}
                 >
                   <Printer className="mr-1.5 h-3.5 w-3.5" />
@@ -3317,7 +3305,7 @@ function ProductsInner() {
             </Button>
             <Button
               onClick={applyBulkStock}
-              className="bg-neutral-900 text-white hover:bg-neutral-800"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               Apply Changes
             </Button>
@@ -3368,7 +3356,7 @@ function ProductsInner() {
 
               {currentCat &&
                 (anyExtra ? (
-                  <div className="mt-2 text-xs text-orange-600 bg-orange-50 rounded px-2 py-1 inline-flex items-center gap-1">
+                  <div className="mt-2 text-xs text-primary bg-primary/5 rounded px-2 py-1 inline-flex items-center gap-1">
                     <Sparkles className="h-3 w-3" />
                     {labels.categoryTemplate} "{currentCat.name}"
                   </div>
@@ -3561,7 +3549,7 @@ function ProductsInner() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="self-end"
+                    className="self-end border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => setF({ ...f, barcode: createBarcode() })}
                   >
                     <RefreshCw className="mr-2 h-3.5 w-3.5" />
@@ -3675,11 +3663,7 @@ function ProductsInner() {
                 {/* Upload area */}
 
                 <label
-                  className={`flex items-center justify-center border-2 border-dashed rounded-lg p-6 transition ${
-                    uploadingImage || totalImageCount >= imageLimit
-                      ? "opacity-60 cursor-not-allowed"
-                      : "cursor-pointer hover:bg-neutral-50"
-                  }`}
+                  className={`flex items-center justify-center border-2 border-dashed rounded-lg p-6 transition ${ uploadingImage || totalImageCount >= imageLimit ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50" }`}
                 >
                   <input
                     type="file"
@@ -3863,11 +3847,7 @@ function ProductsInner() {
                             diet: option.value,
                           })
                         }
-                        className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                          selected
-                            ? "bg-neutral-900 text-white"
-                            : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-                        }`}
+                        className={`rounded-full px-4 py-2 text-sm font-medium transition ${ selected ? "bg-primary text-primary-foreground" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200" }`}
                       >
                         {option.label}
                       </button>
@@ -4025,7 +4005,7 @@ function ProductsInner() {
 
             <Button
               onClick={save}
-              className="w-full h-11 mt-2"
+              className="w-full h-11 mt-2 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               disabled={saving}
             >
               {saving ? (
@@ -4106,13 +4086,7 @@ function ProductRow({
       }}
     >
       <Card
-        className={`group relative grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden p-3 transition hover:shadow-md ${
-          salonMode
-            ? "md:grid-cols-[auto_minmax(0,1fr)_auto]"
-            : hasProductBarcode
-              ? "md:grid-cols-[auto_minmax(220px,1fr)_minmax(120px,180px)_auto]"
-              : "md:grid-cols-[auto_minmax(220px,1fr)_auto]"
-        }`}
+        className={`group relative grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden p-3 transition hover:shadow-md ${salonMode ? "md:grid-cols-[auto_minmax(0,1fr)_auto]" : hasProductBarcode ? "md:grid-cols-[auto_minmax(220px,1fr)_minmax(120px,180px)_auto]" : "md:grid-cols-[auto_minmax(220px,1fr)_auto]"}`}
       >
         <div className="relative h-14 w-14 shrink-0">
           <img

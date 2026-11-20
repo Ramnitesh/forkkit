@@ -18,7 +18,7 @@ export default function ContactPage() {
       <header className="border-b border-white/10">
         <div className="container mx-auto flex items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center">
-            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg">
+            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
                 src="/indocia.webp"
                 alt="Indocia"
@@ -39,8 +39,8 @@ export default function ContactPage() {
 
       {/* Hero */}
       <section className="relative overflow-hidden py-24">
-        <div className="absolute -left-40 top-0 h-[450px] w-[450px] rounded-full bg-orange-500/20 blur-3xl" />
-        <div className="absolute -right-40 top-20 h-[450px] w-[450px] rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="absolute -left-40 top-0 h-[450px] w-[450px] rounded-full bg-primary/20 blur-3xl" />
+        <div className="absolute -right-40 top-20 h-[450px] w-[450px] rounded-full bg-primary/20 blur-3xl" />
 
         <div className="container relative mx-auto max-w-4xl px-6 text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs text-white/70">
@@ -50,7 +50,7 @@ export default function ContactPage() {
 
           <h1 className="text-5xl font-black md:text-7xl">
             Let's
-            <span className="bg-gradient-to-r from-orange-400 via-rose-400 to-fuchsia-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
               {" "}
               talk.
             </span>
@@ -71,8 +71,8 @@ export default function ContactPage() {
             href={supportEmailUrl("Indocia support request")}
             className="group rounded-3xl border border-white/10 bg-white/[0.04] p-8 transition hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
           >
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500/10">
-              <Mail className="h-7 w-7 text-orange-400" />
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
+              <Mail className="h-7 w-7 text-primary" />
             </div>
 
             <h2 className="mt-6 text-2xl font-bold">Email us</h2>
@@ -81,7 +81,7 @@ export default function ContactPage() {
               For support, questions, feedback and business enquiries.
             </p>
 
-            <div className="mt-5 flex items-center gap-2 font-semibold text-orange-400">
+            <div className="mt-5 flex items-center gap-2 font-semibold text-primary">
               {SUPPORT_EMAIL}
               <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
             </div>
@@ -126,7 +126,7 @@ export default function ContactPage() {
           <a href={supportEmailUrl("Indocia business enquiry")}>
             <Button
               size="lg"
-              className="mt-7 bg-gradient-to-r from-orange-500 to-rose-500"
+              className="mt-7 bg-primary text-primary-foreground"
             >
               Send us an email
               <ArrowRight className="ml-2 h-4 w-4" />
@@ -182,7 +182,7 @@ export default function ContactPage() {
 
               <a
                 href="https://www.hexatech.dev"
-                className="mt-1 block font-medium text-orange-400 transition hover:text-orange-300"
+                className="mt-1 block font-medium text-primary transition hover:text-primary/70"
               >
                 www.hexatech.dev
               </a>
@@ -195,7 +195,7 @@ export default function ContactPage() {
 
               <a
                 href={supportEmailUrl("Indocia support request")}
-                className="mt-1 block font-medium text-orange-400 transition hover:text-orange-300"
+                className="mt-1 block font-medium text-primary transition hover:text-primary/70"
               >
                 {SUPPORT_EMAIL}
               </a>
@@ -206,7 +206,7 @@ export default function ContactPage() {
                 CIN
               </p>
 
-              <a className="mt-1 block font-medium text-orange-400 transition hover:text-orange-300">
+              <a className="mt-1 block font-medium text-primary transition hover:text-primary/70">
                 U62099RJ2023PTC087239
               </a>
             </div>

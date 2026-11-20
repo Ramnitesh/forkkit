@@ -563,11 +563,7 @@ export default function MembershipPanel({ embedded = false }) {
         <div
           role={notice.type === "error" ? "alert" : "status"}
           aria-live={notice.type === "error" ? "assertive" : "polite"}
-          className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-            notice.type === "error"
-              ? "border-red-200 bg-red-50 text-red-800"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800"
-          }`}
+          className={`mb-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${ notice.type === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800" }`}
         >
           <p className="font-medium">{notice.message}</p>
           <button
@@ -820,11 +816,7 @@ export default function MembershipPanel({ embedded = false }) {
                               [plan.id]: tab.id,
                             }))
                           }
-                          className={`border-b-2 px-1 py-2.5 text-sm font-semibold transition ${
-                            activeTab === tab.id
-                              ? "border-violet-600 text-violet-800"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
-                          }`}
+                          className={`border-b-2 px-1 py-2.5 text-sm font-semibold transition ${ activeTab === tab.id ? "border-violet-600 text-violet-800" : "border-transparent text-muted-foreground hover:text-foreground" }`}
                         >
                           {tab.label} ({tab.count})
                         </button>
@@ -852,11 +844,7 @@ export default function MembershipPanel({ embedded = false }) {
                             key={option.value}
                             type="button"
                             onClick={() => setMemberStatus(option.value)}
-                            className={`rounded-md px-2 py-1.5 text-[11px] font-medium sm:px-2.5 sm:text-xs ${
-                              memberStatus === option.value
-                                ? "bg-neutral-900 text-white"
-                                : "bg-white text-muted-foreground hover:bg-neutral-100"
-                            }`}
+                            className={`rounded-md px-2 py-1.5 text-[11px] font-medium sm:px-2.5 sm:text-xs ${ memberStatus === option.value ? "bg-primary text-primary-foreground" : "bg-white text-muted-foreground hover:bg-neutral-100" }`}
                           >
                             {option.label}
                           </button>
@@ -891,11 +879,7 @@ export default function MembershipPanel({ embedded = false }) {
                                   {membership.customerName || "Unnamed member"}
                                 </p>
                                 <span
-                                  className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${
-                                    membership.status === "active"
-                                      ? "bg-emerald-50 text-emerald-700"
-                                      : "bg-neutral-100 text-neutral-600"
-                                  }`}
+                                  className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${ membership.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600" }`}
                                 >
                                   {membership.status}
                                 </span>
@@ -1062,11 +1046,7 @@ export default function MembershipPanel({ embedded = false }) {
                                           {membership.customerName || "Unnamed member"}
                                         </p>
                                         <span
-                                          className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${
-                                            membership.status === "active"
-                                              ? "bg-emerald-50 text-emerald-700"
-                                              : "bg-neutral-100 text-neutral-600"
-                                          }`}
+                                          className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${ membership.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600" }`}
                                         >
                                           {membership.status}
                                         </span>
@@ -1448,11 +1428,7 @@ export default function MembershipPanel({ embedded = false }) {
                           </p>
                         </div>
                         <p
-                          className={`font-bold ${
-                            payment.type === "credit"
-                              ? "text-green-700"
-                              : "text-red-600"
-                          }`}
+                          className={`font-bold ${ payment.type === "credit" ? "text-green-700" : "text-red-600" }`}
                         >
                           {payment.type === "credit" ? "+" : "−"}
                           {inr(payment.amount)}
@@ -1599,11 +1575,7 @@ export default function MembershipPanel({ embedded = false }) {
                     onClick={() =>
                       setPlanForm({ ...planForm, scopeMode: "all" })
                     }
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                      planForm.scopeMode === "all"
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "hover:bg-neutral-50"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ planForm.scopeMode === "all" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
                   >
                     Everything
                   </button>
@@ -1612,11 +1584,7 @@ export default function MembershipPanel({ embedded = false }) {
                     onClick={() =>
                       setPlanForm({ ...planForm, scopeMode: "custom" })
                     }
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                      planForm.scopeMode === "custom"
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "hover:bg-neutral-50"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ planForm.scopeMode === "custom" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
                   >
                     Selected items
                   </button>
@@ -1638,11 +1606,7 @@ export default function MembershipPanel({ embedded = false }) {
                             onClick={() =>
                               toggleScope("categoryIds", category.id)
                             }
-                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                              planForm.categoryIds.includes(category.id)
-                                ? "bg-neutral-900 text-white"
-                                : "bg-neutral-100 hover:bg-neutral-200"
-                            }`}
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${ planForm.categoryIds.includes(category.id) ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
                           >
                             {category.name}
                           </button>
@@ -1660,11 +1624,7 @@ export default function MembershipPanel({ embedded = false }) {
                           key={product.id}
                           type="button"
                           onClick={() => toggleScope("productIds", product.id)}
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                            planForm.productIds.includes(product.id)
-                              ? "bg-neutral-900 text-white"
-                              : "bg-neutral-100 hover:bg-neutral-200"
-                          }`}
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${ planForm.productIds.includes(product.id) ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
                         >
                           {product.name}
                         </button>
@@ -1725,22 +1685,14 @@ export default function MembershipPanel({ embedded = false }) {
                   <button
                     type="button"
                     onClick={() => setEnrollPayment("manual")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                      enrollPayment === "manual"
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "hover:bg-neutral-50"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ enrollPayment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
                   >
                     Cash / UPI at counter
                   </button>
                   <button
                     type="button"
                     onClick={() => setEnrollPayment("wallet")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                      enrollPayment === "wallet"
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "hover:bg-neutral-50"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ enrollPayment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
                   >
                     <Wallet className="mr-1 inline h-3.5 w-3.5" />
                     From wallet
@@ -1977,11 +1929,7 @@ export default function MembershipPanel({ embedded = false }) {
                                   paymentType: "manual",
                                 })
                               }
-                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${
-                                contribution.paymentType === "manual"
-                                  ? "bg-neutral-900 text-white"
-                                  : "bg-neutral-100 hover:bg-neutral-200"
-                              }`}
+                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${ contribution.paymentType === "manual" ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
                             >
                               Cash/UPI
                             </button>
@@ -1992,11 +1940,7 @@ export default function MembershipPanel({ embedded = false }) {
                                   paymentType: "wallet",
                                 })
                               }
-                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${
-                                contribution.paymentType === "wallet"
-                                  ? "bg-neutral-900 text-white"
-                                  : "bg-neutral-100 hover:bg-neutral-200"
-                              }`}
+                              className={`rounded-lg px-2 py-1.5 text-xs font-medium ${ contribution.paymentType === "wallet" ? "bg-primary text-primary-foreground" : "bg-neutral-100 hover:bg-neutral-200" }`}
                             >
                               <Wallet className="mr-1 inline h-3 w-3" />
                               Wallet
@@ -2023,11 +1967,7 @@ export default function MembershipPanel({ embedded = false }) {
 
                 return (
                   <div
-                    className={`rounded-xl px-3 py-2 text-sm ${
-                      over
-                        ? "bg-red-50 text-red-700"
-                        : "bg-neutral-50 text-muted-foreground"
-                    }`}
+                    className={`rounded-xl px-3 py-2 text-sm ${ over ? "bg-red-50 text-red-700" : "bg-neutral-50 text-muted-foreground" }`}
                   >
                     Funded {inr(funded)}
                     {price > 0 ? ` of ${inr(price)}` : ""}
@@ -2086,22 +2026,14 @@ export default function MembershipPanel({ embedded = false }) {
                   <button
                     type="button"
                     onClick={() => setTopupPayment("manual")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                      topupPayment === "manual"
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "hover:bg-neutral-50"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ topupPayment === "manual" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
                   >
                     Cash / UPI at counter
                   </button>
                   <button
                     type="button"
                     onClick={() => setTopupPayment("wallet")}
-                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${
-                      topupPayment === "wallet"
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "hover:bg-neutral-50"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-sm font-medium ${ topupPayment === "wallet" ? "border-neutral-900 bg-primary text-primary-foreground" : "hover:bg-neutral-50" }`}
                   >
                     <Wallet className="mr-1 inline h-3.5 w-3.5" />
                     From wallet

@@ -513,9 +513,7 @@ ${storefrontUrl}
             previewRefs.current[campaign.id] = element;
           }
         }}
-        className={`relative mx-auto w-full overflow-hidden bg-white shadow-xl ${
-          hidden ? "pointer-events-none absolute -left-[99999px] top-0" : ""
-        }`}
+        className={`relative mx-auto w-full overflow-hidden bg-white shadow-xl ${ hidden ? "pointer-events-none absolute -left-[99999px] top-0" : "" }`}
         style={{
           maxWidth: "520px",
           aspectRatio: "4 / 5",
@@ -883,7 +881,7 @@ ${storefrontUrl}
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+            className="inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition hover:opacity-90 bg-primary text-primary-foreground hover:bg-primary/90"
             style={{
               backgroundColor: "#000000",
             }}
@@ -926,7 +924,7 @@ ${storefrontUrl}
               href={storefrontUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               Open Storefront
               <ExternalLink className="ml-2 h-4 w-4" />
@@ -959,7 +957,7 @@ ${storefrontUrl}
             <button
               type="button"
               onClick={openCreate}
-              className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white"
+              className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
               style={{
                 backgroundColor: "#000000",
               }}
@@ -1259,7 +1257,7 @@ ${storefrontUrl}
                       <button
                         type="button"
                         onClick={createCampaign}
-                        className="h-11 flex-1 rounded-xl px-4 text-sm font-semibold text-white transition hover:opacity-90"
+                        className="h-11 flex-1 rounded-xl px-4 text-sm font-semibold transition hover:opacity-90 bg-primary text-primary-foreground hover:bg-primary/90"
                         style={{
                           backgroundColor: primaryColor,
                         }}

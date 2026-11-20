@@ -1048,9 +1048,7 @@ export default function BusinessSettings() {
       {/* ================================================= */}
 
       <div
-        className={`mb-6 grid gap-2 rounded-xl bg-slate-100 p-1 ${
-          canManageBusiness ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-1"
-        }`}
+        className={`mb-6 grid gap-2 rounded-xl bg-slate-100 p-1 ${ canManageBusiness ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-1" }`}
       >
         {/* BUSINESS */}
 
@@ -1060,11 +1058,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("business")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-                activeTab === "business"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "business" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
             >
               <Store className="h-4 w-4" />
               <span>Business</span>
@@ -1076,11 +1070,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("store")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-                activeTab === "store"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "store" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
             >
               <Settings className="h-4 w-4" />
               <span>Store</span>
@@ -1094,11 +1084,7 @@ export default function BusinessSettings() {
           type="button"
           disabled={isBusy}
           onClick={() => setActiveTab("profile")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-            activeTab === "profile"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-900"
-          }`}
+          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "profile" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
         >
           <User className="h-4 w-4" />
           <span>Profile</span>
@@ -1115,11 +1101,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("payments")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-                activeTab === "payments"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
             >
               <CreditCard className="h-4 w-4" />
               <span>Payments</span>
@@ -1134,11 +1116,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("statuses")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${
-                activeTab === "statuses"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "statuses" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
             >
               <ListOrdered className="h-4 w-4" />
               <span>Statuses</span>
@@ -1716,22 +1694,12 @@ export default function BusinessSettings() {
                             ? "Closed"
                             : `${day.open || "?"} - ${day.close || "?"}`
                         }
-                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${
-                          isActive
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-500 hover:text-slate-900"
-                        }`}
+                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${ isActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
                       >
                         <span>{short}</span>
 
                         <span
-                          className={`mt-1 h-1.5 w-1.5 rounded-full ${
-                            day.closed
-                              ? "bg-red-400"
-                              : day.open && day.close
-                                ? "bg-emerald-500"
-                                : "bg-slate-300"
-                          }`}
+                          className={`mt-1 h-1.5 w-1.5 rounded-full ${day.closed ? "bg-red-400" : day.open && day.close ? "bg-emerald-500" : "bg-slate-300"}`}
                         />
                       </button>
                     );
@@ -2349,7 +2317,7 @@ export default function BusinessSettings() {
               <Button
                 onClick={saveBusiness}
                 disabled={isBusy}
-                className="min-w-[180px]"
+                className="min-w-[180px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 {savingBusiness ? (
                   <>
@@ -2373,7 +2341,7 @@ export default function BusinessSettings() {
             <Button
               onClick={saveProfile}
               disabled={isBusy}
-              className="min-w-[150px]"
+              className="min-w-[150px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               {savingProfile ? (
                 <>

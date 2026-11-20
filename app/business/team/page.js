@@ -183,9 +183,7 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
       <div className="min-w-[620px]">
         {/* HEADER */}
         <div
-          className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 border-b bg-white px-3 ${
-            compact ? "py-2" : "py-2.5"
-          }`}
+          className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 border-b bg-white px-3 ${ compact ? "py-2" : "py-2.5" }`}
         >
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-400">
@@ -207,9 +205,7 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
           {GRANTABLE.map((mod) => (
             <div
               key={mod.key}
-              className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 px-3 ${
-                compact ? "py-1.5" : "py-2"
-              }`}
+              className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 px-3 ${ compact ? "py-1.5" : "py-2" }`}
             >
               {/* FEATURE DESCRIPTION */}
               <div className="min-w-0 pr-2">
@@ -249,9 +245,7 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
                         type="checkbox"
                         checked={checked}
                         onChange={() => onToggle(mod.key, action)}
-                        className={`cursor-pointer rounded border-neutral-300 accent-orange-500 ${
-                          compact ? "h-3.5 w-3.5" : "h-4 w-4"
-                        }`}
+                        className={`cursor-pointer rounded border-neutral-300 accent-orange-500 ${ compact ? "h-3.5 w-3.5" : "h-4 w-4" }`}
                       />
                     </label>
 
@@ -883,7 +877,7 @@ export default function BusinessTeamPage() {
         {isOwner && (
           <Button
             size="sm"
-            className="h-8 bg-gradient-to-r from-orange-500 to-rose-500 px-3 text-xs shadow-sm sm:h-9 sm:text-sm"
+            className="h-8 bg-primary text-primary-foreground px-3 text-xs shadow-sm sm:h-9 sm:text-sm"
             onClick={() => setShowAdd(true)}
           >
             <UserPlus className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -899,11 +893,7 @@ export default function BusinessTeamPage() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm ${
-              tab === t.id
-                ? "bg-neutral-900 text-white"
-                : "text-neutral-500 hover:bg-neutral-100"
-            }`}
+            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm ${ tab === t.id ? "bg-primary text-primary-foreground" : "text-neutral-500 hover:bg-neutral-100" }`}
           >
             <t.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="sm:hidden">
@@ -963,13 +953,7 @@ export default function BusinessTeamPage() {
                               </span>
 
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                  member.role === "owner"
-                                    ? "bg-amber-100 text-amber-800"
-                                    : member.role === "manager"
-                                      ? "bg-blue-100 text-blue-800"
-                                      : "bg-neutral-100 text-neutral-700"
-                                }`}
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${member.role === "owner" ? "bg-amber-100 text-amber-800" : member.role === "manager" ? "bg-blue-100 text-blue-800" : "bg-neutral-100 text-neutral-700"}`}
                               >
                                 {member.role}
                               </span>
@@ -1118,7 +1102,7 @@ export default function BusinessTeamPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 px-2.5 text-xs"
+                              className="h-7 px-2.5 text-xs border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                               onClick={() => openEdit(member)}
                             >
                               <Pencil className="mr-1 h-3 w-3" />
@@ -1127,7 +1111,7 @@ export default function BusinessTeamPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 px-2.5 text-xs"
+                              className="h-7 px-2.5 text-xs border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                               onClick={() => toggleActive(member)}
                             >
                               <ShieldOff className="mr-1 h-3 w-3" />
@@ -1138,7 +1122,7 @@ export default function BusinessTeamPage() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="ml-auto h-7 w-7 text-red-500 hover:bg-red-50 hover:text-red-600"
+                              className="ml-auto h-7 w-7 bg-primary text-primary-foreground hover:bg-primary/90"
                               onClick={() => removeMember(member)}
                               aria-label={`Delete ${member.name || "member"}`}
                             >
@@ -1211,7 +1195,7 @@ export default function BusinessTeamPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => setDate(today())}
-                  className="h-8 border-orange-100 bg-orange-50 px-2 text-[10px] font-semibold text-orange-600 hover:bg-orange-100 hover:text-orange-700"
+                  className="h-8 border-primary/10 bg-primary/5 px-2 text-[10px] font-semibold text-primary hover:bg-primary/10 hover:text-primary"
                 >
                   Today
                 </Button>
@@ -1309,9 +1293,7 @@ export default function BusinessTeamPage() {
                                     onClick={() =>
                                       markAttendance(member, option.value)
                                     }
-                                    className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${
-                                      active
-                                        ? `${option.cls} border-transparent`
+                                    className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${ active ?`${option.cls} border-transparent`
                                         : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 hover:bg-white"
                                     }`}
                                   >
@@ -1323,7 +1305,7 @@ export default function BusinessTeamPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="ml-auto h-7 px-1 text-[9px] font-medium text-slate-500 hover:bg-transparent hover:text-slate-800"
+                                className="ml-auto h-7 px-1 text-[9px] font-medium hover:bg-transparent border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                 onClick={() => openOverride(member)}
                               >
                                 <Pencil className="mr-1 h-2.5 w-2.5" />
@@ -1396,7 +1378,7 @@ export default function BusinessTeamPage() {
                     variant="outline"
                     onClick={loadHistory}
                     disabled={loadingHistory}
-                    className="col-span-2 h-8 w-full text-[10px] sm:col-span-1 sm:w-auto"
+                    className="col-span-2 h-8 w-full text-[10px] sm:col-span-1 sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     {loadingHistory && (
                       <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -1642,13 +1624,13 @@ export default function BusinessTeamPage() {
           <div className="mt-5 flex gap-2">
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setShowAdd(false)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              className="flex-1 bg-primary text-primary-foreground"
               onClick={addMember}
               disabled={adding}
             >
@@ -1738,13 +1720,13 @@ export default function BusinessTeamPage() {
           <div className="mt-5 flex gap-2">
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setEditFor(null)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              className="flex-1 bg-primary text-primary-foreground"
               onClick={saveEdit}
               disabled={savingEdit}
             >
@@ -1827,13 +1809,13 @@ export default function BusinessTeamPage() {
           <div className="mt-5 flex gap-2">
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setOverrideFor(null)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              className="flex-1 bg-primary text-primary-foreground"
               onClick={saveOverride}
               disabled={savingOverride}
             >
@@ -1974,11 +1956,7 @@ function ShiftsTab({
                               .join(", ")
                           : `Add ${day} shift`
                       }
-                      className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${
-                        dayShifts.length
-                          ? "border-orange-200 bg-orange-50 text-orange-800"
-                          : "border-neutral-200 text-neutral-400"
-                      }`}
+                      className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${ dayShifts.length ? "border-primary/20 bg-primary/5 text-orange-800" : "border-neutral-200 text-neutral-400" }`}
                     >
                       {day}
                     </button>
@@ -1995,7 +1973,7 @@ function ShiftsTab({
                       endTime: "18:00",
                     });
                   }}
-                  className="rounded-lg border border-dashed px-1.5 py-1 text-neutral-400 hover:border-orange-300 hover:text-orange-600"
+                  className="rounded-lg border border-dashed px-1.5 py-1 text-neutral-400 hover:border-primary/30 hover:text-primary"
                   aria-label="Add shift"
                 >
                   <Plus className="h-3 w-3" />
@@ -2091,13 +2069,13 @@ function ShiftsTab({
           <div className="mt-5 flex gap-2">
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setShiftFor(null)}
             >
               Close
             </Button>
             <Button
-              className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+              className="flex-1 bg-primary text-primary-foreground"
               onClick={addShift}
             >
               <Plus className="mr-1 h-4 w-4" />
@@ -2131,7 +2109,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="p-6">
         <div className="flex items-center gap-2">
-          <UserCheck className="h-5 w-5 text-orange-500" />
+          <UserCheck className="h-5 w-5 text-primary" />
           <h3 className="text-base font-bold">My attendance</h3>
         </div>
 
@@ -2185,7 +2163,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
         {/* ACTION BUTTONS */}
         <div className="mt-5 flex gap-2">
           <Button
-            className={`flex-1 ${checkedIn ? "" : "bg-gradient-to-r from-green-500 to-emerald-500"}`}
+            className={`flex-1 ${checkedIn ? "" : "bg-gradient-to-r "} bg-primary text-primary-foreground hover:bg-primary/90`}
             variant={checkedIn ? "outline" : "default"}
             disabled={checkedIn || selfBusy === "checkIn"}
             onClick={() => onCheck("checkIn")}
@@ -2199,7 +2177,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
           </Button>
 
           <Button
-            className={`flex-1 ${!checkedIn || checkedOut ? "" : "bg-gradient-to-r from-orange-500 to-rose-500"}`}
+            className={`flex-1 ${!checkedIn || checkedOut ? "" : "bg-primary text-primary-foreground"} border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80`}
             variant={!checkedIn || checkedOut ? "outline" : "default"}
             disabled={!checkedIn || checkedOut || selfBusy === "checkOut"}
             onClick={() => onCheck("checkOut")}

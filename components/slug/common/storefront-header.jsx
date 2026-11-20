@@ -638,9 +638,7 @@ export default function StorefrontHeader({
             <img
               src={store.logo}
               alt=""
-              className={`h-8 w-8 shrink-0 rounded-full object-cover ${
-                onLight ? "" : "ring-2 ring-white/80"
-              }`}
+              className={`h-8 w-8 shrink-0 rounded-full object-cover ${ onLight ? "" : "ring-2 ring-white/80" }`}
             />
           ) : (
             <span
@@ -653,18 +651,14 @@ export default function StorefrontHeader({
 
           <span className="flex min-w-0 flex-col">
             <span
-              className={`max-w-[8rem] truncate text-sm font-black leading-tight sm:max-w-[12rem] ${
-                onLight ? "text-neutral-900" : "text-white"
-              }`}
+              className={`max-w-[8rem] truncate text-sm font-black leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-900" : "text-white" }`}
             >
               {name}
             </span>
 
             {showDeliveryAddress ? (
               <span
-                className={`max-w-[8rem] whitespace-normal break-words text-[11px] leading-tight sm:max-w-[12rem] ${
-                  onLight ? "text-neutral-500" : "text-white/80"
-                }`}
+                className={`max-w-[8rem] whitespace-normal break-words text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
                 title={defaultAddress.line}
               >
                 Deliver to {defaultAddress.line}
@@ -673,9 +667,7 @@ export default function StorefrontHeader({
               todayHours &&
               !hideHours && (
                 <span
-                  className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${
-                    onLight ? "text-neutral-500" : "text-white/80"
-                  }`}
+                  className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
                 >
                   {todayHours}
                 </span>
@@ -840,7 +832,7 @@ export default function StorefrontHeader({
                         type="button"
                         disabled={pushBusy}
                         onClick={sendPushTest}
-                        className="text-xs font-semibold text-violet-700 hover:text-violet-900 disabled:opacity-60"
+                        className="text-xs font-semibold disabled:opacity-60 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       >
                         {pushBusy ? "Sending test…" : "Send test notification"}
                       </button>
@@ -879,9 +871,7 @@ export default function StorefrontHeader({
                             }
                             setNotificationsOpen(false);
                           }}
-                          className={`block border-b border-neutral-100 px-4 py-3 transition hover:bg-neutral-50 ${
-                            notification.read ? "" : "bg-violet-50/60"
-                          }`}
+                          className={`block border-b border-neutral-100 px-4 py-3 transition hover:bg-neutral-50 ${ notification.read ? "" : "bg-violet-50/60" }`}
                         >
                           <span className="flex items-start gap-2.5">
                             <span
@@ -990,7 +980,7 @@ export default function StorefrontHeader({
             type="button"
             disabled={pushBusy}
             onClick={enablePushNotifications}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {pushBusy && <Loader2 className="h-4 w-4 animate-spin" />}
             {pushBusy
@@ -1003,7 +993,7 @@ export default function StorefrontHeader({
             type="button"
             disabled={pushBusy}
             onClick={dismissPushPrompt}
-            className="mt-2 w-full rounded-xl px-4 py-2.5 text-sm font-semibold text-neutral-500 hover:bg-neutral-100"
+            className="mt-2 w-full rounded-xl px-4 py-2.5 text-sm font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             Maybe later
           </button>

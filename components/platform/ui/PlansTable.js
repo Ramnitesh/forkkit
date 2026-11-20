@@ -125,7 +125,7 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
         <button
           type="button"
           onClick={onAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 shadow-sm"
         >
           <Plus className="h-4 w-4" />
           Add Plan
@@ -149,7 +149,7 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
           <button
             type="button"
             onClick={onAdd}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
             Create your first plan
@@ -243,13 +243,7 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
                     type="button"
                     onClick={() => togglePlan(plan)}
                     disabled={isFree || isUpdating}
-                    className={`inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-medium border ${
-                      isFree
-                        ? "opacity-50 cursor-not-allowed bg-slate-50"
-                        : plan.active
-                          ? "border-amber-200 text-amber-700 hover:bg-amber-50"
-                          : "border-green-200 text-green-700 hover:bg-green-50"
-                    }`}
+                    className={`inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-medium border ${isFree ? "opacity-50 cursor-not-allowed bg-slate-50" : plan.active ? "border-amber-200 text-amber-700 hover:bg-amber-50" : "border-green-200 text-green-700 hover:bg-green-50"}`}
                   >
                     {isUpdating
                       ? "Updating..."
@@ -263,7 +257,7 @@ export default function PlansTable({ plans, onAdd, onEdit, onRefresh }) {
                   type="button"
                   onClick={() => deletePlan(plan)}
                   disabled={isFree || isDeleting}
-                  className="mt-2 w-full inline-flex items-center justify-center gap-2 h-9 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="mt-2 w-full inline-flex items-center justify-center gap-2 h-9 rounded-xl text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
 

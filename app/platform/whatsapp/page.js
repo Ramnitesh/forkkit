@@ -274,11 +274,7 @@ export default function PlatformWhatsappPage() {
                     key={option.key}
                     type="button"
                     onClick={() => changeRecipientType(option.key)}
-                    className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
-                      recipientType === option.key
-                        ? "bg-background text-slate-900 shadow-sm"
-                        : "text-slate-500 hover:text-slate-700"
-                    }`}
+                    className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${ recipientType === option.key ? "bg-background text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700" }`}
                   >
                     {option.label}
                   </button>
@@ -446,7 +442,7 @@ export default function PlatformWhatsappPage() {
 
           <Button
             type="button"
-            className="mt-6 w-full"
+            className="mt-6 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             disabled={sending || !recipientId || !sender || !template}
             onClick={handleSend}
           >

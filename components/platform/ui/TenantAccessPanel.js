@@ -63,17 +63,11 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
   return (
     <div>
       <div
-        className={`rounded-xl border p-4 ${
-          isSuspended
-            ? "border-red-200 bg-red-50/60"
-            : "border-emerald-200 bg-emerald-50/60"
-        }`}
+        className={`rounded-xl border p-4 ${ isSuspended ? "border-red-200 bg-red-50/60" : "border-emerald-200 bg-emerald-50/60" }`}
       >
         <div className="flex items-start gap-3">
           <div
-            className={`shrink-0 h-9 w-9 rounded-full flex items-center justify-center ${
-              isSuspended ? "bg-red-100" : "bg-emerald-100"
-            }`}
+            className={`shrink-0 h-9 w-9 rounded-full flex items-center justify-center ${ isSuspended ? "bg-red-100" : "bg-emerald-100" }`}
           >
             {isSuspended ? (
               <ShieldOff className="h-4.5 w-4.5 text-red-600" />
@@ -84,17 +78,13 @@ export default function TenantAccessPanel({ tenant, onChanged }) {
 
           <div className="min-w-0 flex-1">
             <h3
-              className={`font-semibold ${
-                isSuspended ? "text-red-900" : "text-emerald-900"
-              }`}
+              className={`font-semibold ${ isSuspended ? "text-red-900" : "text-emerald-900" }`}
             >
               {isSuspended ? "Access suspended" : "Access active"}
             </h3>
 
             <p
-              className={`mt-1 text-sm ${
-                isSuspended ? "text-red-700" : "text-emerald-700"
-              }`}
+              className={`mt-1 text-sm ${ isSuspended ? "text-red-700" : "text-emerald-700" }`}
             >
               {isSuspended
                 ? "This business cannot sign in, and its storefront, checkout and bookings are closed. All of its data is kept."

@@ -243,7 +243,7 @@ export default function RetailProductPage() {
           <p className="mt-2 text-sm text-slate-500">
             {error || "We could not find this product."}
           </p>
-          <Button asChild className="mt-6">
+          <Button asChild className="mt-6 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
             <Link href={getTenantUrl(slug, "/shop")}>Back to all products</Link>
           </Button>
         </div>
@@ -311,9 +311,7 @@ export default function RetailProductPage() {
                 className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:bg-white"
               >
                 <Heart
-                  className={`h-5 w-5 ${
-                    wishlisted ? "fill-rose-500 text-rose-500" : "text-slate-500"
-                  }`}
+                  className={`h-5 w-5 ${ wishlisted ? "fill-rose-500 text-rose-500" : "text-slate-500" }`}
                 />
               </button>
             </div>
@@ -325,9 +323,7 @@ export default function RetailProductPage() {
                     key={`${image}-${index}`}
                     type="button"
                     onClick={() => setImgIdx(index)}
-                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${
-                      index === imgIdx ? "border-slate-900" : "border-transparent"
-                    }`}
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${ index === imgIdx ? "border-slate-900" : "border-transparent" }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -408,11 +404,7 @@ export default function RetailProductPage() {
                             [key]: optionIndex,
                           }))
                         }
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                          (variantIdx[key] ?? 0) === optionIndex
-                            ? "border-slate-900 bg-slate-900 text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                        }`}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${ (variantIdx[key] ?? 0) === optionIndex ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300" }`}
                       >
                         {option.label}
                         {Number(option.priceDelta || 0) > 0
@@ -496,7 +488,7 @@ export default function RetailProductPage() {
                 type="button"
                 size="lg"
                 disabled={outOfStock}
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 style={
                   outOfStock
                     ? undefined

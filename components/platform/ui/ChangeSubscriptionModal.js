@@ -141,7 +141,7 @@ export default function ChangeSubscriptionModal({
           type="button"
           onClick={onClose}
           disabled={saving}
-          className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+          className="px-4 py-2.5 rounded-xl border text-sm font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
         >
           Cancel
         </button>
@@ -155,7 +155,7 @@ export default function ChangeSubscriptionModal({
             isUnchanged ||
             (isPaidPlan && !reference.trim())
           }
-          className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 text-sm font-semibold"
+          className="px-5 py-2.5 rounded-xl disabled:opacity-50 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {saving ? "Saving..." : "Change Plan"}
         </button>

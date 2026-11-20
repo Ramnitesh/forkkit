@@ -55,8 +55,8 @@ export default function IndustriesPage() {
 
       <header className="relative overflow-hidden pb-10 pt-36">
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -left-40 -top-40 h-[420px] w-[420px] rounded-full bg-orange-500/25 blur-3xl" />
-          <div className="absolute -right-32 top-10 h-[420px] w-[420px] rounded-full bg-fuchsia-500/20 blur-3xl" />
+          <div className="absolute -left-40 -top-40 h-[420px] w-[420px] rounded-full bg-primary/20 blur-3xl" />
+          <div className="absolute -right-32 top-10 h-[420px] w-[420px] rounded-full bg-primary/20 blur-3xl" />
         </div>
 
         <div className="relative container mx-auto px-6">
@@ -72,12 +72,12 @@ export default function IndustriesPage() {
           </nav>
 
           <div className="max-w-3xl">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-orange-400">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-primary">
               {INDUSTRIES.length}+ business types
             </p>
             <h1 className="text-4xl font-black leading-[1.05] tracking-tight md:text-6xl">
               Websites for every kind of{" "}
-              <span className="bg-gradient-to-r from-orange-400 to-fuchsia-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
                 local business.
               </span>
             </h1>
@@ -110,18 +110,18 @@ export default function IndustriesPage() {
                   <Link
                     key={industry.slug}
                     href={`/${industry.slug}`}
-                    className="group rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-orange-400/40 hover:bg-white/[0.07]"
+                    className="group rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-primary/40/40 hover:bg-white/[0.07]"
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-3xl">{industry.icon}</span>
-                      <span className="text-lg font-bold text-white group-hover:text-orange-300">
+                      <span className="text-lg font-bold text-white group-hover:text-primary/70">
                         {industry.label}
                       </span>
                     </div>
                     <p className="mt-3 line-clamp-3 text-sm leading-6 text-white/55">
                       {industry.seoDescription}
                     </p>
-                    <span className="mt-4 inline-block text-xs font-semibold text-orange-400/80 group-hover:text-orange-400">
+                    <span className="mt-4 inline-block text-xs font-semibold text-primary/80 group-hover:text-primary">
                       View page →
                     </span>
                   </Link>
@@ -142,13 +142,13 @@ export default function IndustriesPage() {
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Link
               href="/signup"
-              className="rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-7 py-3 text-sm font-semibold text-white transition hover:opacity-90"
+              className="rounded-full bg-primary text-primary-foreground px-7 py-3 text-sm font-semibold transition hover:opacity-90"
             >
               Start free
             </Link>
             <Link
               href="/blog"
-              className="rounded-full border border-white/15 bg-white/5 px-7 py-3 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
+              className="rounded-full border border-white/15 /5 px-7 py-3 text-sm font-semibold /70 transition border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               Read the guides
             </Link>

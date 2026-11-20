@@ -40,7 +40,7 @@ const EVENT_ICONS = {
 const EVENT_COLORS = {
   login: "bg-emerald-50 text-emerald-700",
   page_view: "bg-slate-100 text-slate-600",
-  plan_chooser_open: "bg-orange-50 text-orange-700",
+  plan_chooser_open: "bg-primary/5 text-primary",
   feature_manage_open: "bg-violet-50 text-violet-700",
   payment_submitted: "bg-rose-50 text-rose-700",
   feature_requested: "bg-fuchsia-50 text-fuchsia-700",
@@ -175,7 +175,7 @@ export default function TenantActivityFeed({
         <button
           type="button"
           onClick={() => load(0)}
-          className="mt-3 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium"
+          className="mt-3 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium"
         >
           Try Again
         </button>
@@ -204,7 +204,7 @@ export default function TenantActivityFeed({
       {/* Interest summary */}
       <div className="rounded-xl bg-slate-50 p-4">
         <div className="flex items-center gap-2 mb-3">
-          <Sparkles className="h-4 w-4 text-orange-500" />
+          <Sparkles className="h-4 w-4 text-primary" />
 
           <span className="text-sm font-semibold text-slate-800">
             Feature interest
@@ -228,9 +228,7 @@ export default function TenantActivityFeed({
             {summary.map((item) => (
               <span
                 key={item.eventType}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-                  EVENT_COLORS[item.eventType] || "bg-slate-100 text-slate-600"
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${ EVENT_COLORS[item.eventType] || "bg-slate-100 text-slate-600" }`}
               >
                 {labels[item.eventType] || item.eventType}
 
@@ -260,10 +258,7 @@ export default function TenantActivityFeed({
                 className="flex items-start gap-3 rounded-xl px-2 py-2.5 hover:bg-slate-50"
               >
                 <span
-                  className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                    EVENT_COLORS[entry.eventType] ||
-                    "bg-slate-100 text-slate-600"
-                  }`}
+                  className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${ EVENT_COLORS[entry.eventType] || "bg-slate-100 text-slate-600" }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                 </span>

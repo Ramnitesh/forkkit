@@ -323,9 +323,7 @@ export default function OrderPage({
                 </div>
 
                 <ChevronDown
-                  className={`h-5 w-5 shrink-0 transition-transform ${
-                    mobileCategoryOpen ? "rotate-180" : ""
-                  }`}
+                  className={`h-5 w-5 shrink-0 transition-transform ${ mobileCategoryOpen ? "rotate-180" : "" }`}
                   style={{
                     color: getReadableColor(t.primaryColor || "#111827"),
                   }}
@@ -357,11 +355,7 @@ export default function OrderPage({
                     <button
                       type="button"
                       onClick={() => scrollToCat("all")}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${
-                        activeCat === "all"
-                          ? "font-semibold"
-                          : "text-slate-700 hover:bg-slate-50"
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${ activeCat === "all" ? "font-semibold" : "text-slate-700 hover:bg-slate-50" }`}
                       style={
                         activeCat === "all"
                           ? {
@@ -401,11 +395,7 @@ export default function OrderPage({
                         type="button"
                         key={category.id}
                         onClick={() => scrollToCat(category.id)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${
-                          activeCat === category.id
-                            ? "font-semibold"
-                            : "text-slate-700 hover:bg-slate-50"
-                        }`}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${ activeCat === category.id ? "font-semibold" : "text-slate-700 hover:bg-slate-50" }`}
                         style={
                           activeCat === category.id
                             ? {
@@ -451,11 +441,7 @@ export default function OrderPage({
               <button
                 type="button"
                 onClick={() => scrollToCat("all")}
-                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
-                  activeCat === "all"
-                    ? "text-white shadow"
-                    : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-                }`}
+                className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${ activeCat === "all" ? "text-white shadow" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200" }`}
                 style={
                   activeCat === "all"
                     ? {
@@ -473,11 +459,7 @@ export default function OrderPage({
                   type="button"
                   key={category.id}
                   onClick={() => scrollToCat(category.id)}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
-                    activeCat === category.id
-                      ? "text-white shadow"
-                      : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-                  }`}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${ activeCat === category.id ? "text-white shadow" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200" }`}
                   style={
                     activeCat === category.id
                       ? {
@@ -588,11 +570,7 @@ export default function OrderPage({
                             }}
                           >
                             <Card
-                              className={`overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-sm transition-all duration-300 ${
-                                !product.available
-                                  ? "opacity-75"
-                                  : "hover:-translate-y-[4px] hover:shadow-xl"
-                              }`}
+                              className={`overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-sm transition-all duration-300 ${ !product.available ? "opacity-75" : "hover:-translate-y-[4px] hover:shadow-xl" }`}
                             >
                               <div className="grid h-full grid-cols-[125px_minmax(0,1fr)] items-center gap-3 p-[10px]">
                                 {/* =================================================
@@ -600,11 +578,7 @@ export default function OrderPage({
                                     ================================================= */}
 
                                 <div
-                                  className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 ${
-                                    product.available
-                                      ? "transition duration-300 hover:scale-[1.03]"
-                                      : "cursor-not-allowed"
-                                  }`}
+                                  className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 ${ product.available ? "transition duration-300 hover:scale-[1.03]" : "cursor-not-allowed" }`}
                                 >
                                   <Link
                                     href={product.available ? productUrl : "#"}
@@ -629,11 +603,7 @@ export default function OrderPage({
                                           loading="lazy"
                                           src={product.images[0]}
                                           alt={product.name}
-                                          className={`h-full w-full object-cover ${
-                                            !product.available
-                                              ? "grayscale"
-                                              : ""
-                                          }`}
+                                          className={`h-full w-full object-cover ${ !product.available ? "grayscale" : "" }`}
                                           onError={(event) => {
                                             event.currentTarget.style.display =
                                               "none";
@@ -655,11 +625,7 @@ export default function OrderPage({
                                       ) : null}
 
                                       <div
-                                        className={`image-fallback absolute inset-0 items-center justify-center bg-slate-100 text-4xl text-slate-400 ${
-                                          product.images?.[0]
-                                            ? "hidden"
-                                            : "flex"
-                                        }`}
+                                        className={`image-fallback absolute inset-0 items-center justify-center bg-slate-100 text-4xl text-slate-400 ${ product.images?.[0] ? "hidden" : "flex" }`}
                                       >
                                         {category.icon || "🍽️"}
                                       </div>
@@ -775,7 +741,7 @@ export default function OrderPage({
 
                                       {!product.available ? (
                                         <Button
-                                          className="mt-2 cursor-not-allowed"
+                                          className="mt-2 cursor-not-allowed border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                           size="sm"
                                           disabled
                                         >
@@ -794,15 +760,8 @@ export default function OrderPage({
                                           }}
                                         >
                                           <Button
-                                            className="mt-2 w-full"
+                                            className="mt-2 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                             size="sm"
-                                            style={{
-                                              background:
-                                                t.primaryColor || "#111827",
-                                              color: getReadableColor(
-                                                t.primaryColor || "#111827",
-                                              ),
-                                            }}
                                           >
                                             Customize →
                                           </Button>
@@ -862,7 +821,7 @@ export default function OrderPage({
                                         /* ADD */
 
                                         <Button
-                                          className="mt-2"
+                                          className="mt-2 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                           size="sm"
                                           onClick={() =>
                                             quickAdd?.(product, category.icon)

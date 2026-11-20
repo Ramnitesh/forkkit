@@ -76,7 +76,7 @@ export default function BookingRoute() {
 
           <Link
             href={getTenantUrl(slug, "")}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-6 py-3 font-bold text-white transition hover:opacity-90"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl px-6 py-3 font-bold transition hover:opacity-90 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             ← Back to store
           </Link>

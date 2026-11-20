@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  ChevronRight,
   Expand,
   History,
   PauseCircle,
@@ -12,6 +13,12 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { canonicalStatusKey } from "@/lib/order-status-config";
+import {
+  FALLBACK_STYLE,
+  STATUS_STYLES,
+} from "@/components/business/OrderStatusBadge";
 
 export default function PosHeader({
   orderId,
@@ -40,62 +47,70 @@ export default function PosHeader({
       ? statusConfig[status]?.label || status
       : status;
 
-  const isCompleted =
-    String(status || "")
-      .trim()
-      .toLowerCase() === "completed";
+  const normalizedStatus = canonicalStatusKey(status) || String(status || "").trim().toLowerCase();
+  const isCompleted = normalizedStatus === "completed";
+  const isCancelled = normalizedStatus === "cancelled";
+  const showPendingArrow = Boolean(status) && !isCompleted && !isCancelled;
+  const statusStyle = STATUS_STYLES[normalizedStatus] || FALLBACK_STYLE;
 
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 sm:px-4">
+    <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-1.5 sm:px-4">
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="h-9 w-9 shrink-0 rounded-xl text-slate-600"
+        className="h-8 w-8 shrink-0 rounded-lg border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
         onClick={onExit}
         aria-label="Back to orders"
       >
-        <ArrowLeft className="h-5 w-5" />
+        <ArrowLeft className="h-4 w-4" />
       </Button>
 
-      <div className="flex min-w-0 items-center gap-2.5">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-          <Store className="h-5 w-5" />
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <Store className="h-4 w-4" />
         </div>
 
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+          <div className="flex items-center gap-1.5">
+            <h1 className="truncate text-[13px] font-bold text-slate-900 sm:text-base">
               {shortOrderId ? `#${shortOrderId}` : "New Order"}
             </h1>
 
-            <span className="hidden rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 sm:inline-flex">
+            <span className="hidden rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary sm:inline-flex">
               POS
             </span>
-          </div>
 
-          {status ? (
-            <button
-              type="button"
-              onClick={onStatusClick}
-              className="mt-1 inline-flex items-center rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700 transition-colors hover:border-orange-300 hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1"
-              aria-label={`Current order status: ${currentStatus}. Click to change status`}
-              title="Click to change order status"
-            >
-              {currentStatus}
-            </button>
-          ) : (
-            <p className="mt-1 text-[11px] text-slate-500">New Order</p>
-          )}
+            {status ? (
+              <button
+                type="button"
+                onClick={onStatusClick}
+                className={cn(
+                  "inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+                  statusStyle
+                )}
+                aria-label={`Current order status: ${currentStatus}. Click to change status`}
+                title="Click to change order status"
+              >
+                {currentStatus}
+                {showPendingArrow ? (
+                  <ChevronRight className="ml-0.5 h-3 w-3 text-[#B23D3444]" aria-hidden="true" />
+                ) : null}
+              </button>
+            ) : (
+              <span className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800">
+                New
+                <ChevronRight className="ml-0.5 h-3 w-3 text-[#B23D3444]" aria-hidden="true" />
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-        {staffControl && (
-          <div className="flex items-center">{staffControl}</div>
-        )}
+      <div className="flex w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto pb-0.5 sm:ml-auto sm:w-auto sm:justify-end sm:overflow-visible sm:pb-0">
+        {staffControl && <div className="flex items-center">{staffControl}</div>}
 
-        <div className="mr-1 hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 sm:flex">
+        <div className="mr-0.5 hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-semibold text-emerald-700 sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           Online
         </div>
@@ -105,13 +120,13 @@ export default function PosHeader({
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 gap-1.5 rounded-xl"
+            className="h-7 gap-1 rounded-lg px-1.5 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={onActivity}
             aria-label="Order activity history"
             title="Order activity history"
           >
-            <History className="h-4 w-4" />
-            <span className="hidden sm:inline">Activity</span>
+            <History className="h-3.5 w-3.5" />
+            Activity
           </Button>
         )}
 
@@ -119,13 +134,14 @@ export default function PosHeader({
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 gap-1.5 rounded-xl"
+          className="h-7 gap-1 rounded-lg px-1.5 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={onHeldOrders}
+          title="Held orders"
         >
-          <PauseCircle className="h-4 w-4" />
-          <span className="hidden sm:inline">Held</span>
+          <PauseCircle className="h-3.5 w-3.5" />
+          Held
           {heldCount > 0 && (
-            <span className="rounded-full bg-orange-500 px-1.5 text-[10px] font-bold text-white">
+            <span className="rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
               {heldCount}
             </span>
           )}
@@ -135,25 +151,26 @@ export default function PosHeader({
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 gap-1.5 rounded-xl"
+          className="h-7 gap-1 rounded-lg px-1.5 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={onNewOrder}
+          title="New order"
         >
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">New</span>
+          <Plus className="h-3.5 w-3.5" />
+          New
         </Button>
 
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="hidden h-9 w-9 rounded-xl text-slate-500 sm:inline-flex"
+          className="h-7 w-7 rounded-lg border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={onToggleFullscreen}
           aria-label="Toggle fullscreen"
         >
           {fullscreen ? (
-            <Shrink className="h-4 w-4" />
+            <Shrink className="h-3.5 w-3.5" />
           ) : (
-            <Expand className="h-4 w-4" />
+            <Expand className="h-3.5 w-3.5" />
           )}
         </Button>
 
@@ -162,12 +179,12 @@ export default function PosHeader({
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 gap-1.5 rounded-xl border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+            className="h-7 gap-1 rounded-lg px-1.5 text-[10px] bg-primary text-primary-foreground hover:bg-primary/90"
             onClick={onOpenInvoice}
             title="Open invoice"
           >
-            <ReceiptText className="h-4 w-4" />
-            <span className="hidden sm:inline">Invoice</span>
+            <ReceiptText className="h-3.5 w-3.5" />
+            Invoice
           </Button>
         )}
       </div>

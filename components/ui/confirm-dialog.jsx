@@ -50,7 +50,7 @@ export default function ConfirmDialog({
           type="button"
           onClick={onCancel}
           disabled={busy}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="absolute right-4 top-4 rounded-full p-1.5 transition disabled:cursor-not-allowed disabled:opacity-50 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
         >
           <X className="h-4 w-4" />
         </button>
@@ -58,9 +58,7 @@ export default function ConfirmDialog({
         <div className="p-6">
           <div className="flex items-start gap-4">
             <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-                destructive ? "bg-red-100" : "bg-indigo-100"
-              }`}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${ destructive ? "bg-red-100" : "bg-indigo-100" }`}
             >
               {destructive ? (
                 <AlertTriangle className="h-5 w-5 text-red-600" />
@@ -82,7 +80,7 @@ export default function ConfirmDialog({
               variant="outline"
               onClick={onCancel}
               disabled={busy}
-              className="rounded-xl"
+              className="rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               {cancelText}
             </Button>
@@ -91,10 +89,10 @@ export default function ConfirmDialog({
               type="button"
               onClick={onConfirm}
               disabled={busy}
-              className={`rounded-xl text-white ${
+              className={`rounded-xl ${
                 destructive
-                  ? "bg-red-600 hover:bg-red-700"
-                  : "bg-indigo-600 hover:bg-indigo-700"
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : "bg-primary text-primary-foreground hover:bg-primary/90"
               }`}
             >
               {confirmText}

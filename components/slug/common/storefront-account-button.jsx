@@ -48,15 +48,15 @@ export default function StorefrontAccountButton({
       onClick={handlePress}
       aria-label="Your account"
       title={customer?.phone ? normalizePhone(customer.phone) : "Sign in"}
-      className={`grid h-10 w-10 place-items-center rounded-full transition ${
-        light ? "hover:bg-white/15" : "hover:bg-neutral-100"
+      className={`grid h-10 w-10 place-items-center rounded-full border transition ${
+        light
+          ? "border-white/30 bg-white/10 text-white hover:bg-white/20"
+          : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       }`}
     >
       {initial ? (
         <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${
-            light ? "ring-2 ring-white/80" : ""
-          }`}
+          className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${ light ? "ring-2 ring-white/80" : "" }`}
           style={{
             background: primaryColor || "#111827",
             color: getReadableColor(primaryColor || "#111827"),

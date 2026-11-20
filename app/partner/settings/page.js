@@ -88,11 +88,7 @@ export default function PartnerSettingsPage() {
               key={option}
               type="button"
               onClick={() => setMethod(option)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium capitalize ring-1 ${
-                method === option
-                  ? "bg-emerald-600 text-white ring-emerald-600"
-                  : "bg-white text-slate-600 ring-slate-300"
-              }`}
+              className={`rounded-lg px-4 py-2 text-sm font-medium capitalize ring-1 ${ method === option ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-slate-600 ring-slate-300" }`}
             >
               {option}
             </button>
@@ -151,7 +147,7 @@ export default function PartnerSettingsPage() {
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Save details

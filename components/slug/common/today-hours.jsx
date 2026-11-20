@@ -88,9 +88,7 @@ export default function TodayHours({
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${chipClass.shift}`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isLight ? "bg-emerald-500" : "bg-emerald-300"
-              }`}
+              className={`h-1.5 w-1.5 rounded-full ${ isLight ? "bg-emerald-500" : "bg-emerald-300" }`}
             />
             {label}
           </span>

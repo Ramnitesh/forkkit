@@ -170,11 +170,7 @@ export default function BusinessReturnsPage() {
             key={entry.key || "all"}
             type="button"
             onClick={() => setFilter(entry.key)}
-            className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-              filter === entry.key
-                ? "border-primary bg-primary/10 text-primary"
-                : "text-muted-foreground hover:bg-muted"
-            }`}
+            className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${ filter === entry.key ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted" }`}
           >
             {entry.label}
             {entry.key === "requested" && pendingCount > 0 ? ` (${pendingCount})` : ""}
@@ -197,7 +193,7 @@ export default function BusinessReturnsPage() {
             When a customer asks to return an order it will show up here.
           </p>
 
-          <Button asChild variant="outline" className="mt-4">
+          <Button asChild variant="outline" className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
             <Link href="/business/settings">Return settings</Link>
           </Button>
         </Card>
@@ -217,9 +213,7 @@ export default function BusinessReturnsPage() {
                       </span>
 
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                          STATUS_STYLES[request.status] || "bg-muted"
-                        }`}
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${ STATUS_STYLES[request.status] || "bg-muted" }`}
                       >
                         {STATUS_LABELS[request.status] || request.status}
                       </span>

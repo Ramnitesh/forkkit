@@ -8,7 +8,7 @@ export default function LoadingScreen({
     <div className="relative min-h-screen overflow-hidden bg-slate-950 text-white flex items-center justify-center">
       {/* Background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-orange-500/20 blur-3xl animate-pulse" />
+        <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-primary/20 blur-3xl animate-pulse" />
         <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-fuchsia-500/20 blur-3xl animate-pulse" />
         <div className="absolute top-1/2 left-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/10 blur-3xl" />
       </div>
@@ -29,10 +29,10 @@ export default function LoadingScreen({
           {/* Logo */}
           <div className="relative mx-auto mb-7 h-24 w-24">
             {/* Outer animated ring */}
-            <div className="absolute inset-0 rounded-3xl border border-orange-400/30 animate-ping" />
+            <div className="absolute inset-0 rounded-3xl border border-primary/40/30 animate-ping" />
 
             {/* Gradient ring */}
-            <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-orange-400 via-rose-500 to-fuchsia-500 p-[2px] shadow-xl shadow-rose-500/30">
+            <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-orange-400 via-rose-500 to-fuchsia-500 p-[2px] shadow-xl shadow-primary/30">
               <div className="h-full w-full rounded-[22px] bg-slate-950 p-2">
                 <img
                   src="/indocia_logo.webp"

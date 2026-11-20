@@ -271,7 +271,7 @@ export default function CustomerDetailsPage() {
         <Card className="overflow-hidden border-slate-200 shadow-sm">
           <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-xl font-bold text-white shadow-md">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground text-xl font-bold text-white shadow-md">
                 {initials}
               </div>
               <div className="min-w-0">
@@ -428,7 +428,7 @@ export default function CustomerDetailsPage() {
                 </div>
                 <Link
                   href="/business/membership"
-                  className="text-sm font-medium text-orange-600 hover:underline"
+                  className="text-sm font-medium text-primary hover:underline"
                 >
                   Manage plans
                 </Link>
@@ -940,7 +940,7 @@ function MembershipDetail({
           <Button
             size="sm"
             variant="outline"
-            className="h-6 px-1.5 text-[10px]"
+            className="h-6 px-1.5 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             disabled={busy}
             onClick={onRenew}
           >
@@ -951,7 +951,7 @@ function MembershipDetail({
             <Button
               size="sm"
               variant="outline"
-              className="h-6 px-1.5 text-[10px]"
+              className="h-6 px-1.5 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               disabled={busy}
               onClick={onTopup}
             >
@@ -962,7 +962,7 @@ function MembershipDetail({
           <Button
             size="sm"
             variant="outline"
-            className="h-6 px-1.5 text-[10px]"
+            className="h-6 px-1.5 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             disabled={busy}
             onClick={onCancel}
           >

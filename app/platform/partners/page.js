@@ -48,9 +48,7 @@ function inr(value) {
 function Pill({ status, styles }) {
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-        styles[status] || "bg-slate-50 text-slate-600 ring-slate-200"
-      }`}
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ styles[status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
     >
       {String(status || "").replace("_", " ")}
     </span>
@@ -493,11 +491,7 @@ export default function PlatformPartnersPage() {
             <button
               key={item.key}
               onClick={() => setTab(item.key)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium ${
-                tab === item.key
-                  ? "bg-slate-900 text-white"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-              }`}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${ tab === item.key ? "bg-primary text-primary-foreground" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50" }`}
             >
               {item.label}
             </button>
@@ -633,7 +627,7 @@ export default function PlatformPartnersPage() {
                   />
                   <button
                     onClick={createPartner}
-                    className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                    className="rounded-lg px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Create
                   </button>
@@ -924,11 +918,7 @@ export default function PlatformPartnersPage() {
                         {String(commission.sourceType || "").replace("_", " ")}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-semibold ${
-                          commission.amount < 0
-                            ? "text-red-600"
-                            : "text-slate-900"
-                        }`}
+                        className={`px-4 py-3 text-right font-semibold ${ commission.amount < 0 ? "text-red-600" : "text-slate-900" }`}
                       >
                         {inr(commission.amount)}
                         {commission.reversalOfId ? (
@@ -988,7 +978,7 @@ export default function PlatformPartnersPage() {
 
               <button
                 onClick={generateBatch}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                className="rounded-lg px-4 py-2 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 Generate payout batch
               </button>
@@ -1198,7 +1188,7 @@ export default function PlatformPartnersPage() {
 
             <button
               onClick={saveSettings}
-              className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+              className="rounded-lg px-5 py-2 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
             >
               Save settings
             </button>
@@ -1248,7 +1238,7 @@ export default function PlatformPartnersPage() {
               <button
                 onClick={confirmMarkPaid}
                 disabled={busy}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Mark as paid

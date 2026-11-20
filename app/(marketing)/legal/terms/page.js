@@ -17,7 +17,7 @@ export default function TermsPage() {
       <header className="border-b border-white/10">
         <div className="container mx-auto flex items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center">
-            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg">
+            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
                 src="/indocia.webp"
                 alt="Indocia"
@@ -40,8 +40,8 @@ export default function TermsPage() {
       <main className="container mx-auto max-w-4xl px-6 py-16">
         {/* Page Header */}
         <div className="mb-10">
-          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500/20 to-rose-500/20">
-            <FileText className="h-6 w-6 text-orange-400" />
+          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/10">
+            <FileText className="h-6 w-6 text-primary" />
           </div>
 
           <h1 className="text-4xl font-black md:text-5xl">Terms of Service</h1>

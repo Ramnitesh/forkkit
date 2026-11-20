@@ -48,7 +48,7 @@ export default function AuditLogTable({ entries, loading, onRefresh }) {
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
           >
             Refresh
           </button>
@@ -68,9 +68,7 @@ export default function AuditLogTable({ entries, loading, onRefresh }) {
         >
           <div className="flex flex-wrap items-center gap-3">
             <span
-              className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-medium ${
-                ACTION_CHIP[entry.action] || "bg-slate-100 text-slate-700"
-              }`}
+              className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-medium ${ ACTION_CHIP[entry.action] || "bg-slate-100 text-slate-700" }`}
             >
               {entry.action}
             </span>

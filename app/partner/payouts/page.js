@@ -91,9 +91,7 @@ export default function PartnerPayoutsPage() {
                   </div>
 
                   <span
-                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                      STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                    }`}
+                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
                   >
                     {payout.status}
                   </span>
@@ -144,9 +142,7 @@ export default function PartnerPayoutsPage() {
 
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${
-                          STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200"
-                        }`}
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ${ STATUS_STYLES[payout.status] || "bg-slate-50 text-slate-600 ring-slate-200" }`}
                       >
                         {payout.status}
                       </span>

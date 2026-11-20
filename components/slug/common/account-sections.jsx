@@ -472,7 +472,7 @@ function LoginView({ slug, onLoggedIn }) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-auto w-full p-0 text-xs text-muted-foreground"
+                  className="h-auto w-full p-0 text-xs text-muted-foreground border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={() => {
                     setCouponField(false);
                     setCouponInput("");
@@ -495,11 +495,8 @@ function LoginView({ slug, onLoggedIn }) {
             )}
 
             <Button
-              className="w-full border-0"
-              style={{
-                background: primary,
-                color: getReadableColor(primary),
-              }}
+              className="w-full border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
               onClick={sendOtp}
               disabled={sending}
             >
@@ -531,11 +528,8 @@ function LoginView({ slug, onLoggedIn }) {
             </div>
 
             <Button
-              className="w-full border-0"
-              style={{
-                background: primary,
-                color: getReadableColor(primary),
-              }}
+              className="w-full border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
               onClick={verifyOtp}
               disabled={verifying}
             >
@@ -549,7 +543,7 @@ function LoginView({ slug, onLoggedIn }) {
 
             <Button
               variant="ghost"
-              className="w-full"
+              className="w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => {
                 setStep("phone");
                 setCode("");
@@ -758,17 +752,14 @@ function WalletTab({ customer, slug }) {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={() => setShowTopup(false)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1 border-0"
-              style={{
-                background: primary,
-                color: onBrand,
-              }}
+              className="flex-1 border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
               onClick={submitTopup}
               disabled={submitting}
             >
@@ -781,11 +772,8 @@ function WalletTab({ customer, slug }) {
         </Card>
       ) : (
         <Button
-          className="w-full border-0"
-          style={{
-            background: primary,
-            color: onBrand,
-          }}
+          className="w-full border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
           onClick={() => setShowTopup(true)}
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -822,9 +810,7 @@ function WalletTab({ customer, slug }) {
                   </div>
                 </div>
                 <div
-                  className={`shrink-0 text-sm font-bold ${
-                    tx.type === "credit" ? "text-green-600" : "text-red-600"
-                  }`}
+                  className={`shrink-0 text-sm font-bold ${ tx.type === "credit" ? "text-green-600" : "text-red-600" }`}
                 >
                   {TX_ICONS[tx.type] || ""}
                   {inr(tx.amount)}
@@ -965,7 +951,7 @@ function AddressBook({ value, onChange }) {
             type="button"
             size="sm"
             variant="outline"
-            className="h-7 px-2 text-xs"
+            className="h-7 px-2 text-xs border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={beginAdd}
           >
             <Plus className="mr-1 h-3.5 w-3.5" />
@@ -1136,11 +1122,8 @@ function AddressesTab({ customer, slug, onSaved }) {
         <AddressBook value={addresses} onChange={setAddresses} />
 
         <Button
-          className="w-full border-0"
-          style={{
-            background: primary,
-            color: getReadableColor(primary),
-          }}
+          className="w-full border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
           onClick={save}
           disabled={saving}
         >
@@ -1236,7 +1219,7 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         <button
           type="button"
           onClick={onBack}
-          className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+          className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to {backLabel || "account"}
@@ -1278,11 +1261,8 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         </div>
 
         <Button
-          className="w-full border-0"
-          style={{
-            background: primary,
-            color: getReadableColor(primary),
-          }}
+          className="w-full border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
           onClick={save}
           disabled={saving}
         >
@@ -1463,7 +1443,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         <Button
           size="sm"
           variant="outline"
-          className="mt-4"
+          className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={() => setAttempt((n) => n + 1)}
         >
           Try again
@@ -1486,7 +1466,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         <Package className="mx-auto h-10 w-10 text-muted-foreground/40" />
         <p className="mt-3 text-sm text-muted-foreground">No orders yet.</p>
         <Link href={getTenantUrl(slug, "/")}>
-          <Button size="sm" variant="outline" className="mt-4">
+          <Button size="sm" variant="outline" className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
             Start shopping
           </Button>
         </Link>
@@ -1522,11 +1502,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
             key={option.key}
             type="button"
             onClick={() => setScope(option.key)}
-            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-              scope === option.key
-                ? "bg-neutral-900 text-white"
-                : "text-muted-foreground hover:bg-neutral-100"
-            }`}
+            className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition ${ scope === option.key ? "bg-neutral-900 text-white" : "text-muted-foreground hover:bg-neutral-100" }`}
           >
             {option.label}
           </button>
@@ -1541,7 +1517,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
           <Button
             size="sm"
             variant="outline"
-            className="mt-3"
+            className="mt-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={() => setScope("all")}
           >
             View all orders
@@ -1687,20 +1663,14 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                 )}
 
                 <span
-                  className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    STATUS_STYLES[order.status] ||
-                    "bg-neutral-100 text-neutral-700"
-                  }`}
+                  className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700" }`}
                 >
                   {getOrderStatusLabel(order.status) || "Pending"}
                 </span>
 
                 {order.paymentStatus && (
                   <span
-                    className={`ml-1 mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      PAYMENT_STYLES[order.paymentStatus] ||
-                      "bg-neutral-100 text-neutral-600"
-                    }`}
+                    className={`ml-1 mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ PAYMENT_STYLES[order.paymentStatus] || "bg-neutral-100 text-neutral-600" }`}
                   >
                     {order.paymentType
                       ? `${order.paymentType} · ${order.paymentStatus}`
@@ -1908,11 +1878,8 @@ function MembershipTab({ slug }) {
         <Link href={getTenantUrl(slug, "/membership")}>
           <Button
             size="sm"
-            className="mt-4 border-0"
-            style={{
-              background: primary,
-              color: getReadableColor(primary),
-            }}
+            className="mt-4 border-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
           >
             Browse plans
           </Button>
@@ -2059,11 +2026,7 @@ function MembershipTab({ slug }) {
               {shared.members.map((member) => (
                 <div
                   key={member.customerId}
-                  className={`p-3 ${
-                    member.isSelf
-                      ? "rounded-lg bg-amber-50 ring-1 ring-amber-200"
-                      : ""
-                  }`}
+                  className={`p-3 ${ member.isSelf ? "rounded-lg bg-amber-50 ring-1 ring-amber-200" : "" }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="min-w-0 truncate text-sm font-medium">
@@ -2076,11 +2039,7 @@ function MembershipTab({ slug }) {
                     </p>
 
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        member.status === "active"
-                          ? "bg-green-100 text-green-700"
-                          : "bg-neutral-100 text-neutral-600"
-                      }`}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ member.status === "active" ? "bg-green-100 text-green-700" : "bg-neutral-100 text-neutral-600" }`}
                     >
                       {member.status}
                     </span>
@@ -2449,7 +2408,7 @@ function CouponsTab({ slug }) {
               type="button"
               onClick={copyCode}
               aria-label="Copy coupon code"
-              className="rounded-lg p-2 transition"
+              className="rounded-lg p-2 transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               style={{ background: tintOver(onBrand, 0.2) }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.background = tintOver(onBrand, 0.3);
@@ -2484,7 +2443,7 @@ function CouponsTab({ slug }) {
         {data.code && (
           <Button
             variant="secondary"
-            className="mt-4 w-full bg-white text-orange-600 hover:bg-white/90"
+            className="mt-4 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={share}
             disabled={sharing}
           >
@@ -2542,10 +2501,7 @@ function CouponsTab({ slug }) {
                     </p>
 
                     <span
-                      className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        COUPON_STATUS_STYLES[coupon.status] ||
-                        "bg-neutral-100 text-neutral-600"
-                      }`}
+                      className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${ COUPON_STATUS_STYLES[coupon.status] || "bg-neutral-100 text-neutral-600" }`}
                     >
                       {COUPON_STATUS_LABELS[coupon.status] || coupon.status}
                     </span>

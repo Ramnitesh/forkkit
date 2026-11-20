@@ -269,11 +269,7 @@ export default function ServiceProductPicker({
                         key={product.id}
                         type="button"
                         onClick={() => stageProduct(product)}
-                        className={`flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition ${
-                          isStaged
-                            ? "border-primary bg-muted/50"
-                            : "hover:border-primary/50 hover:bg-muted/50"
-                        }`}
+                        className={`flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition ${ isStaged ? "border-primary bg-muted/50" : "hover:border-primary/50 hover:bg-muted/50" }`}
                       >
                         <div className="min-w-0">
                           <div className="truncate font-medium">
@@ -383,11 +379,7 @@ export default function ServiceProductPicker({
                                     [key]: optionIndex,
                                   }))
                                 }
-                                className={`rounded-md border px-2 py-1 text-xs transition ${
-                                  active
-                                    ? "border-primary bg-primary text-primary-foreground"
-                                    : "hover:bg-muted"
-                                }`}
+                                className={`rounded-md border px-2 py-1 text-xs transition ${ active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted" }`}
                               >
                                 {option.label}
                                 {delta !== 0 ? ` +${inr(delta)}` : ""}
@@ -508,7 +500,7 @@ export default function ServiceProductPicker({
                     type="button"
                     size="sm"
                     onClick={confirmAdd}
-                    className="h-8 text-xs"
+                    className="h-8 text-xs border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     Add{stagedQty > 1 ? ` ${stagedQty}` : ""}
                   </Button>

@@ -38,7 +38,7 @@ export default function WhatsAppSupportButton({ className = "" }) {
         rel="noopener noreferrer"
         aria-label="Chat with us on WhatsApp"
         data-testid={HOME.supportWhatsapp}
-        className="group relative flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] shadow-[0_10px_30px_-8px_rgba(37,211,102,0.65)] ring-1 ring-white/25 transition-transform duration-300 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 motion-reduce:transform-none motion-reduce:hover:scale-100"
+        className="group relative flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_10px_30px_-8px_rgba(37,211,102,0.65)] ring-1 ring-white/25 transition-transform duration-300 hover:scale-105 hover:bg-[#20bd5a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 motion-reduce:transform-none motion-reduce:hover:scale-100"
       >
         <span
           aria-hidden="true"

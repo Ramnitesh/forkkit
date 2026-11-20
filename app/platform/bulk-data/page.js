@@ -762,7 +762,7 @@ export default function BulkDataPage() {
               <Button
                 variant="outline"
                 onClick={downloadTemplate}
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 <Download className="mr-2 h-4 w-4" />
                 Download Excel Template
@@ -831,7 +831,7 @@ export default function BulkDataPage() {
                 variant="ghost"
                 size="sm"
                 onClick={resetImport}
-                className="text-slate-600"
+                className="border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 <X className="mr-2 h-4 w-4" />
                 Reset
@@ -1011,15 +1011,7 @@ export default function BulkDataPage() {
                           </td>
                           <td className="px-3 py-2 align-top">
                             <span
-                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                                entry.status === "Ready"
-                                  ? "bg-emerald-100 text-emerald-700"
-                                  : entry.status === "Existing"
-                                    ? "bg-amber-100 text-amber-700"
-                                    : entry.status === "Duplicate"
-                                      ? "bg-violet-100 text-violet-700"
-                                      : "bg-red-100 text-red-700"
-                              }`}
+                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${entry.status === "Ready" ? "bg-emerald-100 text-emerald-700" : entry.status === "Existing" ? "bg-amber-100 text-amber-700" : entry.status === "Duplicate" ? "bg-violet-100 text-violet-700" : "bg-red-100 text-red-700"}`}
                             >
                               {entry.status}
                             </span>
@@ -1100,15 +1092,7 @@ export default function BulkDataPage() {
                           </td>
                           <td className="px-3 py-2 align-top">
                             <span
-                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                                entry.status === "Ready"
-                                  ? "bg-emerald-100 text-emerald-700"
-                                  : entry.status === "Existing"
-                                    ? "bg-amber-100 text-amber-700"
-                                    : entry.status === "Duplicate"
-                                      ? "bg-violet-100 text-violet-700"
-                                      : "bg-red-100 text-red-700"
-                              }`}
+                              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${entry.status === "Ready" ? "bg-emerald-100 text-emerald-700" : entry.status === "Existing" ? "bg-amber-100 text-amber-700" : entry.status === "Duplicate" ? "bg-violet-100 text-violet-700" : "bg-red-100 text-red-700"}`}
                             >
                               {entry.status}
                             </span>
@@ -1163,7 +1147,7 @@ export default function BulkDataPage() {
               <Button
                 onClick={handleImport}
                 disabled={importing || hasBlockingErrors || !selectedTenantId}
-                className="min-w-[180px]"
+                className="min-w-[180px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 {importing ? (
                   <>

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import {
   BadgePercent,
+  Bike,
   CalendarClock,
   CheckCircle2,
   ChevronDown,
@@ -15,12 +16,13 @@ import {
   Plus,
   ReceiptText,
   RotateCcw,
-  ShoppingCart,
+  ShoppingBag,
   Smartphone,
   Split,
   StickyNote,
   Trash2,
   UserRound,
+  UtensilsCrossed,
   XCircle,
   Wallet,
 } from "lucide-react";
@@ -35,6 +37,12 @@ const PAYMENT_METHODS = [
   { id: "card", label: "Card", icon: CreditCard },
   { id: "membership", label: "Membership", icon: Crown },
   { id: "wallet", label: "Wallet", icon: Wallet },
+];
+
+const FULFILLMENT = [
+  { id: "dine-in", label: "Dine In", icon: UtensilsCrossed },
+  { id: "pickup", label: "Pickup", icon: ShoppingBag },
+  { id: "delivery", label: "Delivery", icon: Bike },
 ];
 
 /*
@@ -74,6 +82,9 @@ export default function PosCart({
   applyMembership,
   pricing,
   mode,
+  onModeChange,
+  supportsDelivery,
+  bookingRecord = false,
   taxRate,
   onTaxRateChange,
   onQtyChange,
@@ -179,178 +190,245 @@ export default function PosCart({
   const exactCash = Math.max(0, Math.round(pricing.total * 100) / 100);
   const suggestions = buildCashSuggestions(pricing.total);
 
+  const chargeButton = (
+    <Button
+      type="button"
+      className="h-11 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
+      disabled={!canCharge}
+      onClick={onCharge}
+    >
+      {charging ? (
+        <span className="flex items-center gap-2">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+          Processing...
+        </span>
+      ) : cancelledTookMoney ? (
+        <span className="flex items-center gap-1.5">
+          <RotateCcw className="h-4 w-4" />
+          {"Payment refunded · Nothing to pay"}
+        </span>
+      ) : isCancelledDraft ? (
+        <span className="flex items-center gap-1.5">
+          <XCircle className="h-4 w-4" />
+          {"Nothing to pay · Cancelled"}
+        </span>
+      ) : alreadyPaid ? (
+        <span className="flex items-center gap-1.5">
+          <CheckCircle2 className="h-4 w-4" />
+          {`Payment charged ${inr(pricing.total)}`}
+        </span>
+      ) : (
+        `Charge ${inr(pricing.total)}`
+      )}
+    </Button>
+  );
+
+  const availableModes = posConfig?.modes?.length
+    ? FULFILLMENT.filter((item) => posConfig.modes.includes(item.id))
+    : FULFILLMENT;
+
   return (
-    <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-slate-200 bg-white lg:w-[390px] xl:w-[420px]">
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
-            <ShoppingCart className="h-4 w-4" />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-slate-900">Current order</p>
-            <p className="text-[10px] text-slate-400">
-              {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)} items
-              · {modeLabel(mode)}
-            </p>
-          </div>
-        </div>
+    <aside className="flex h-full min-h-0 w-full flex-1 flex-col border-t border-slate-200 bg-white lg:w-[390px] lg:flex-none lg:border-l lg:border-t-0 xl:w-[420px]">
+      <div className="shrink-0 border-b border-slate-100 px-4 py-2.5">
+        <div className="pb-2.5">
+          {customer ? (
+            <div className="flex items-center gap-2 rounded-xl border border-primary/10 bg-primary/5/70 px-2.5 py-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+                {(customer.name || customer.phone || "C")
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px] font-semibold text-slate-800">
+                  {customer.name || "Customer"}
+                </p>
+                <p className="truncate text-[10px] text-slate-500">
+                  {customer.phone || "No phone"}
+                  {customer.points !== undefined
+                    ? ` · ${Number(customer.points || 0)} pts`
+                    : ""}
+                </p>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 gap-1 rounded-lg px-2 text-[10px] text-slate-500"
-          onClick={onClear}
-          disabled={!cart.length || busy || charging}
-        >
-          <RotateCcw className="h-3 w-3" />
-          Clear
-        </Button>
-      </div>
+                {(posAddress || posSchedule || posNotes) && (
+                  <div className="mt-1 space-y-0.5 border-t border-primary/20/70 pt-1">
+                    {posAddress && (
+                      <p className="flex items-start gap-1 text-[9px] text-slate-600">
+                        <MapPin className="mt-0.5 h-2.5 w-2.5 shrink-0 text-primary" />
+                        <span className="line-clamp-2">{posAddress}</span>
+                      </p>
+                    )}
 
-      <div className="border-b border-slate-100 px-3 py-2.5">
-        {customer ? (
-          <div className="flex items-center gap-2 rounded-xl border border-orange-100 bg-orange-50/70 px-2.5 py-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-white">
-              {(customer.name || customer.phone || "C")
-                .slice(0, 2)
-                .toUpperCase()}
+                    {posSchedule && (
+                      <p className="flex items-center gap-1 text-[9px] text-slate-600">
+                        <CalendarClock className="h-2.5 w-2.5 shrink-0 text-primary" />
+                        <span>{formatSchedule(posSchedule)}</span>
+                      </p>
+                    )}
+
+                    {posNotes && (
+                      <p className="flex items-start gap-1 text-[9px] text-slate-600">
+                        <StickyNote className="mt-0.5 h-2.5 w-2.5 shrink-0 text-primary" />
+                        <span className="line-clamp-2">{posNotes}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onPickCustomer}
+                className="rounded-lg p-1.5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                aria-label="Change customer"
+              >
+                <PencilLine className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onClearCustomer}
+                className="rounded-lg p-1.5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                aria-label="Remove customer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px] font-semibold text-slate-800">
-                {customer.name || "Customer"}
-              </p>
-              <p className="truncate text-[10px] text-slate-500">
-                {customer.phone || "No phone"}
-                {customer.points !== undefined
-                  ? ` · ${Number(customer.points || 0)} pts`
-                  : ""}
-              </p>
-
-              {(posAddress || posSchedule || posNotes) && (
-                <div className="mt-1 space-y-0.5 border-t border-orange-200/70 pt-1">
-                  {posAddress && (
-                    <p className="flex items-start gap-1 text-[9px] text-slate-600">
-                      <MapPin className="mt-0.5 h-2.5 w-2.5 shrink-0 text-orange-500" />
-                      <span className="line-clamp-2">{posAddress}</span>
-                    </p>
-                  )}
-
-                  {posSchedule && (
-                    <p className="flex items-center gap-1 text-[9px] text-slate-600">
-                      <CalendarClock className="h-2.5 w-2.5 shrink-0 text-orange-500" />
-                      <span>{formatSchedule(posSchedule)}</span>
-                    </p>
-                  )}
-
-                  {posNotes && (
-                    <p className="flex items-start gap-1 text-[9px] text-slate-600">
-                      <StickyNote className="mt-0.5 h-2.5 w-2.5 shrink-0 text-orange-500" />
-                      <span className="line-clamp-2">{posNotes}</span>
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+          ) : (
             <button
               type="button"
               onClick={onPickCustomer}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-white"
-              aria-label="Change customer"
+              className="flex w-full items-center gap-2 rounded-xl border border-dashed px-2.5 py-2 text-left transition hover:border-primary/30 hover:bg-primary/5/40 border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
-              <PencilLine className="h-3.5 w-3.5" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                <UserRound className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold text-slate-700">
+                  Walk-in
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  Add customer · optional
+                </p>
+              </div>
+              <Plus className="h-4 w-4 text-slate-400" />
             </button>
+          )}
+
+          {membership && (
             <button
               type="button"
-              onClick={onClearCustomer}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-rose-500"
-              aria-label="Remove customer"
+              onClick={onToggleMembership}
+              className={`mt-2 flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition ${
+                applyMembership
+                  ? "border-primary/30 bg-primary/10"
+                  : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              }`}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <div
+                className={`flex h-6 w-6 items-center justify-center rounded-lg ${ applyMembership ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-500" }`}
+              >
+                <Crown className="h-3.5 w-3.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[10px] font-semibold text-slate-700">
+                  {membership.planName || "Membership"} ·{" "}
+                  {inr(membership.remaining)} left
+                </p>
+                <p className="text-[9px] text-slate-500">
+                  {Number(membership.discountPercent || 0)}% off
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${ applyMembership ? "bg-emerald-600 text-white" : "bg-white text-slate-500" }`}
+              >
+                {applyMembership ? "Applied" : "Apply"}
+              </span>
             </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={onPickCustomer}
-            className="flex w-full items-center gap-2 rounded-xl border border-dashed border-slate-300 px-2.5 py-2 text-left transition hover:border-orange-300 hover:bg-orange-50/40"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-              <UserRound className="h-4 w-4" />
+          )}
+          {customer && walletInfo && Number(walletInfo.balance || 0) > 0 && (
+            <div className="mt-1.5 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/50 px-2 py-1 text-[9px]">
+              <span className="flex items-center gap-1 text-blue-700">
+                <Wallet className="h-3 w-3" />
+                Wallet
+              </span>
+              <span className="font-semibold text-blue-700">
+                {inr(walletInfo.balance || 0)} · {Number(walletInfo.points || 0)}{" "}
+                pts
+              </span>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold text-slate-700">
-                Add customer
-              </p>
-              <p className="text-[10px] text-slate-400">
-                Search name or phone · optional
-              </p>
-            </div>
-            <Plus className="h-4 w-4 text-slate-400" />
-          </button>
-        )}
+          )}
+        </div>
 
-        {membership && (
-          <button
+        <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/5 text-primary">
+              <ReceiptText className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-900">Current order</p>
+              <p className="text-[10px] text-slate-400">
+                {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)} items
+                · {modeLabel(mode)}
+              </p>
+            </div>
+          </div>
+
+          <Button
             type="button"
-            onClick={onToggleMembership}
-            className={`mt-2 flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition ${
-              applyMembership
-                ? "border-emerald-200 bg-emerald-50"
-                : "border-slate-200 bg-slate-50"
-            }`}
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 rounded-lg px-2 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            onClick={onClear}
+            disabled={!cart.length || busy || charging}
           >
-            <div
-              className={`flex h-6 w-6 items-center justify-center rounded-lg ${
-                applyMembership
-                  ? "bg-emerald-500 text-white"
-                  : "bg-slate-200 text-slate-500"
-              }`}
-            >
-              <Crown className="h-3.5 w-3.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[10px] font-semibold text-slate-700">
-                {membership.planName || "Membership"} ·{" "}
-                {inr(membership.remaining)} left
-              </p>
-              <p className="text-[9px] text-slate-500">
-                {Number(membership.discountPercent || 0)}% off
-              </p>
-            </div>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                applyMembership
-                  ? "bg-emerald-600 text-white"
-                  : "bg-white text-slate-500"
-              }`}
-            >
-              {applyMembership ? "Applied" : "Apply"}
-            </span>
-          </button>
-        )}
-        {customer && walletInfo && Number(walletInfo.balance || 0) > 0 && (
-          <div className="mt-1.5 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/50 px-2 py-1 text-[9px]">
-            <span className="flex items-center gap-1 text-blue-700">
-              <Wallet className="h-3 w-3" />
-              Wallet
-            </span>
-            <span className="font-semibold text-blue-700">
-              {inr(walletInfo.balance || 0)} · {Number(walletInfo.points || 0)}{" "}
-              pts
-            </span>
+            <RotateCcw className="h-3 w-3" />
+            Clear
+          </Button>
+        </div>
+
+        {posConfig?.showModes !== false && onModeChange && (
+          <div className="mt-2 flex h-8 items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+            {bookingRecord ? (
+              <span className="flex h-full items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[10px] font-semibold text-primary-foreground shadow-sm">
+                <CalendarClock className="h-3.5 w-3.5" />
+                Reservation
+              </span>
+            ) : (
+              availableModes.map((item) => {
+                const Icon = item.icon;
+                const active = mode === item.id;
+                const disabled = item.id === "delivery" && supportsDelivery === false;
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onModeChange(item.id)}
+                    disabled={disabled}
+                    className={`flex h-full flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      active
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </button>
+                );
+              })
+            )}
           </div>
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden">
+
+      <div className="px-3 py-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {cart.length === 0 ? (
           <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-6 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-300">
-              <ShoppingCart className="h-6 w-6" />
+              <ReceiptText className="h-6 w-6" />
             </div>
             <p className="mt-2 text-xs font-semibold text-slate-600">
-              Cart is empty
+              Bill is empty
             </p>
             <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
               Tap a product to start a bill, or add a custom item.
@@ -359,7 +437,7 @@ export default function PosCart({
               type="button"
               variant="outline"
               size="sm"
-              className="mt-3 h-7 gap-1 rounded-lg text-[10px]"
+              className="mt-3 h-7 gap-1 rounded-lg text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={onOpenCustomItem}
             >
               <Plus className="h-3 w-3" />
@@ -381,7 +459,7 @@ export default function PosCart({
             <button
               type="button"
               onClick={onOpenCustomItem}
-              className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 py-1.5 text-[10px] font-medium text-slate-400 transition hover:border-orange-200 hover:text-orange-600"
+              className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-secondary py-1.5 text-[10px] font-medium text-secondary-foreground transition hover:bg-secondary/80"
             >
               <Plus className="h-3 w-3" />
               Add custom item
@@ -406,7 +484,7 @@ export default function PosCart({
           <button
             type="button"
             onClick={onOpenDiscount}
-            className="flex w-full items-center justify-between py-0.5 text-left"
+            className="flex w-full items-center justify-between py-0.5 text-left border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           >
             <span className="flex items-center gap-1 text-slate-500">
               <BadgePercent className="h-3 w-3" />
@@ -437,7 +515,7 @@ export default function PosCart({
                   onChange={(event) =>
                     onTaxRateChange(Number(event.target.value))
                   }
-                  className="h-6 appearance-none rounded-md border border-slate-200 bg-white pl-1.5 pr-5 text-[10px] font-semibold text-slate-600 outline-none focus:border-orange-300"
+                  className="h-6 appearance-none rounded-md border border-slate-200 bg-white pl-1.5 pr-5 text-[10px] font-semibold text-slate-600 outline-none focus:border-primary/30"
                   aria-label="GST rate"
                 >
                   {[0, 5, 12, 18, 28].map((rate) => (
@@ -469,7 +547,7 @@ export default function PosCart({
           <Button
             type="button"
             variant="outline"
-            className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+            className="h-8 rounded-lg text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={onKot}
             disabled={!cart.length || busy || charging}
             title="Send to kitchen (F7)"
@@ -481,7 +559,7 @@ export default function PosCart({
         <Button
           type="button"
           variant="outline"
-          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+          className="h-8 rounded-lg text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={onPrintBill}
           disabled={!cart.length || busy || charging}
           title="Print bill / invoice (F8)"
@@ -492,7 +570,7 @@ export default function PosCart({
         <Button
           type="button"
           variant="outline"
-          className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+          className="h-8 rounded-lg text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={onHold}
           disabled={!cart.length || busy || charging}
           title="Hold order (F9)"
@@ -511,7 +589,7 @@ export default function PosCart({
             <button
               type="button"
               onClick={onClearSplit}
-              className="text-[9px] font-semibold text-rose-500"
+              className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80"
             >
               Clear split
             </button>
@@ -539,7 +617,7 @@ export default function PosCart({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+              className="h-8 rounded-lg text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={onOpenInvoice}
               disabled={!cart.length || busy || charging}
               title="Open invoice preview (same as invoice page)"
@@ -551,7 +629,7 @@ export default function PosCart({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 rounded-lg border-slate-200 text-[10px] font-semibold"
+              className="h-8 rounded-lg text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               onClick={onHold}
               disabled={!cart.length || busy || charging}
               title="Hold order (F9)"
@@ -600,17 +678,7 @@ export default function PosCart({
                     type="button"
                     disabled={disabled}
                     onClick={() => onPaymentModeChange(method.id)}
-                    className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[9px] font-semibold transition ${
-                      active
-                        ? isCancelledDraft
-                          ? "border-violet-400 bg-violet-50 text-violet-700"
-                          : alreadyPaid
-                            ? "border-emerald-400 bg-emerald-50 text-emerald-700"
-                            : "border-orange-300 bg-orange-50 text-orange-700"
-                        : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
-                    } disabled:cursor-not-allowed ${
-                      stripLocked && active ? "" : "disabled:opacity-35"
-                    }`}
+                    className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[9px] font-semibold transition ${active ? (isCancelledDraft ? "border-violet-400 bg-violet-50 text-violet-700" : alreadyPaid ? "border-emerald-400 bg-emerald-50 text-emerald-700" : "border-primary/30 bg-primary/5 text-primary") : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"} ${stripLocked ? "disabled:opacity-35" : ""} disabled:cursor-not-allowed`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span className="w-full truncate text-center">
@@ -647,12 +715,7 @@ export default function PosCart({
                       key={amount}
                       type="button"
                       onClick={() => onTenderChange(String(amount))}
-                      className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${
-                        (tender === "" && amount === exactCash) ||
-                        (tender !== "" && Number(tender) === amount)
-                          ? "border-orange-300 bg-orange-50 text-orange-700"
-                          : "border-slate-200 bg-white text-slate-500 hover:border-orange-200"
-                      }`}
+                      className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${(Number(tender) === amount || (tender === "" && amount === exactCash)) ? "border-primary/30 bg-primary/5 text-primary" : "border-slate-200 bg-white text-slate-500 hover:border-primary/20"}`}
                     >
                       {amount === exactCash ? "Exact" : `₹${amount}`}
                     </button>
@@ -715,65 +778,33 @@ export default function PosCart({
           type="button"
           onClick={onOpenSplit}
           disabled={alreadyPaid || isCancelledDraft}
-          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[9px] font-semibold text-slate-400 transition hover:border-orange-200 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-secondary py-1.5 text-[9px] font-semibold text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Split className="h-3 w-3" />
           Split payment
         </button>
 
-        <Button
-          type="button"
-          className={`h-11 w-full rounded-xl text-sm font-bold text-white shadow-sm ${
-            cancelledTookMoney
-              ? "bg-violet-600"
-              : isCancelledDraft
-                ? "bg-slate-600"
-                : alreadyPaid
-                  ? "bg-emerald-600"
-                  : "bg-slate-900 hover:bg-slate-800 disabled:opacity-50"
-          }`}
-          disabled={!canCharge}
-          onClick={onCharge}
-        >
-          {charging ? (
-            <span className="flex items-center gap-2">
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-              Processing...
-            </span>
-          ) : cancelledTookMoney ? (
-            <span className="flex items-center gap-1.5">
-              <RotateCcw className="h-4 w-4" />
-              {"Payment refunded · Nothing to pay"}
-            </span>
-          ) : isCancelledDraft ? (
-            <span className="flex items-center gap-1.5">
-              <XCircle className="h-4 w-4" />
-              {"Nothing to pay · Cancelled"}
-            </span>
-          ) : alreadyPaid ? (
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4" />
-              {`Payment charged ${inr(pricing.total)}`}
-            </span>
-          ) : (
-            `Charge ${inr(pricing.total)}`
-          )}
-        </Button>
-
-        <p className="text-center text-[9px] text-slate-400">
-          F9 Hold · F8 Bill · F7 KOT · Ctrl+Enter Charge
-        </p>
+        <div className="hidden lg:block">{chargeButton}</div>
         {isCancelledDraft && (
           <p
-            className={`text-center text-[9px] font-medium ${
-              cancelledTookMoney ? "text-violet-600" : "text-slate-500"
-            }`}
+            className={`text-center text-[9px] font-medium ${ cancelledTookMoney ? "text-violet-600" : "text-slate-500" }`}
           >
             {cancelledTookMoney
               ? "This order was cancelled after its payment was taken - the money went back (payment refunded). Reopen its status to charge again."
               : "This order was cancelled before any payment was taken - there is nothing to refund. Reopen its status to charge again."}
           </p>
         )}
+      </div>
+      </div>
+
+      <div className="shrink-0 border-t border-slate-200 bg-gradient-to-t from-white to-slate-50 px-3 pb-2 pt-2 shadow-[0_-4px_14px_rgba(15,23,42,0.06)] lg:hidden">
+        {change > 0 && (
+          <div className="mb-1.5 flex items-center justify-between rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">
+            <span>Change</span>
+            <span>{inr(change)}</span>
+          </div>
+        )}
+        {chargeButton}
       </div>
     </aside>
   );
@@ -818,25 +849,27 @@ function CartLine({ item, onQtyChange, onRemove, onNotes, onSaveNotes }) {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-2 py-1.5">
+    <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-800">
-            {item.name}
-          </p>
-          <p className="mt-0.5 text-[10px] text-slate-400">
-            {inr(item.unitPrice)} each
-          </p>
-          {item.addons?.length > 0 && (
-            <p className="mt-0.5 line-clamp-2 text-[9px] font-medium text-slate-500">
-              + {item.addons.map((addon) => addon.name).join(", ")}
+          <div className="flex items-start justify-between gap-2">
+            <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-slate-800">
+              {item.name}
             </p>
-          )}
+            <span className="shrink-0 text-[11px] font-black text-slate-900">
+              {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
+            </span>
+          </div>
+          <p className="mt-0.5 text-[9px] text-slate-400">
+            {inr(item.unitPrice)} each
+            {item.addons?.length > 0 &&
+              ` · + ${item.addons.map((addon) => addon.name).join(", ")}`}
+          </p>
           {item.notes && !editingNotes && (
             <button
               type="button"
               onClick={() => onNotes(item.lineId, { _editingNotes: true })}
-              className="mt-0.5 block max-w-full truncate text-left text-[9px] italic text-orange-600"
+              className="mt-0.5 block max-w-full truncate text-left text-[9px] italic text-primary"
               title="Edit item note"
             >
               {item.notes}
@@ -844,27 +877,48 @@ function CartLine({ item, onQtyChange, onRemove, onNotes, onSaveNotes }) {
           )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
+          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50/80">
+            <button
+              type="button"
+              onClick={() =>
+                onQtyChange(item.lineId, Math.max(0, Number(item.qty) - 1))
+              }
+              className="flex h-6 w-6 items-center justify-center rounded-l-lg text-slate-500 hover:bg-slate-100"
+              aria-label="Decrease quantity"
+            >
+              <Minus className="h-3 w-3" />
+            </button>
+            <span className="w-5 text-center text-[11px] font-bold text-slate-800">
+              {item.qty}
+            </span>
+            <button
+              type="button"
+              onClick={() => onQtyChange(item.lineId, Number(item.qty) + 1)}
+              className="flex h-6 w-6 items-center justify-center rounded-r-lg text-slate-500 hover:bg-slate-100"
+              aria-label="Increase quantity"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() =>
-              onQtyChange(item.lineId, Math.max(0, Number(item.qty) - 1))
-            }
-            className="flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
-            aria-label="Decrease quantity"
+            onClick={() => onNotes(item.lineId, { _editingNotes: !editingNotes })}
+            disabled={savingNotes}
+            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-primary disabled:opacity-50"
+            aria-label={item.notes ? "Edit note" : "Add note"}
+            title={item.notes ? "Edit note" : "Add note"}
           >
-            <Minus className="h-3 w-3" />
+            <StickyNote className="h-3.5 w-3.5" />
           </button>
-          <span className="w-5 text-center text-[11px] font-bold text-slate-800">
-            {item.qty}
-          </span>
           <button
             type="button"
-            onClick={() => onQtyChange(item.lineId, Number(item.qty) + 1)}
-            className="flex h-5 w-5 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
-            aria-label="Increase quantity"
+            onClick={() => onRemove(item.lineId)}
+            className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
+            aria-label="Remove item"
+            title="Remove item"
           >
-            <Plus className="h-3 w-3" />
+            <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -895,7 +949,7 @@ function CartLine({ item, onQtyChange, onRemove, onNotes, onSaveNotes }) {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 min-w-[48px] px-2 text-[9px]"
+            className="h-7 min-w-[48px] px-2 text-[9px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             onClick={saveNotes}
             disabled={savingNotes}
           >
@@ -913,32 +967,6 @@ function CartLine({ item, onQtyChange, onRemove, onNotes, onSaveNotes }) {
           </Button>
         </div>
       )}
-
-      <div className="mt-1 flex items-center justify-between border-t border-dashed border-slate-100 pt-1">
-        <button
-          type="button"
-          onClick={() => onNotes(item.lineId, { _editingNotes: !editingNotes })}
-          disabled={savingNotes}
-          className="flex items-center gap-1 text-[9px] font-medium text-slate-400 hover:text-orange-600 disabled:opacity-50"
-        >
-          <StickyNote className="h-2.5 w-2.5" />
-          {item.notes ? "Edit note" : "Add note"}
-        </button>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold text-slate-800">
-            {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
-          </span>
-          <button
-            type="button"
-            onClick={() => onRemove(item.lineId)}
-            disabled={savingNotes}
-            className="text-slate-300 hover:text-rose-500 disabled:opacity-40"
-            aria-label="Remove item"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

@@ -488,22 +488,10 @@ export default function BusinessTemplate({
                 <WeeklyHoursPopup businessHours={t.businessHours}>
                   <button
                     type="button"
-                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold backdrop-blur transition-opacity hover:opacity-85 ${
-                      businessStatus.state === "open"
-                        ? "bg-green-500/20 text-white"
-                        : businessStatus.state === "break"
-                          ? "bg-amber-500/25 text-white"
-                          : "bg-white/15 text-white"
-                    }`}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-input bg-secondary px-4 py-2 text-xs font-semibold text-secondary-foreground backdrop-blur transition-opacity hover:bg-secondary/80 hover:opacity-85"
                   >
                     <span
-                      className={`h-2 w-2 rounded-full ${
-                        businessStatus.state === "open"
-                          ? "bg-green-400"
-                          : businessStatus.state === "break"
-                            ? "bg-amber-400"
-                            : "bg-white/60"
-                      }`}
+                      className={`h-2 w-2 rounded-full ${businessStatus.state === "open" ? "bg-green-400" : businessStatus.state === "break" ? "bg-amber-400" : "bg-white/60"}`}
                     />
                     {businessStatus.label}
 
@@ -731,7 +719,7 @@ export default function BusinessTemplate({
 
                     openProduct({ productId: product.id });
                   }}
-                  className="group block block w-full text-left"
+                  className="group block w-full text-left"
                 >
                   <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-neutral-100">
                     <img
@@ -905,9 +893,7 @@ export default function BusinessTemplate({
                   viewport={{
                     once: true,
                   }}
-                  className={`overflow-hidden rounded-3xl bg-neutral-100 ${
-                    featured ? "col-span-2 row-span-2" : "col-span-1 row-span-1"
-                  }`}
+                  className={`overflow-hidden rounded-3xl bg-neutral-100 ${ featured ? "col-span-2 row-span-2" : "col-span-1 row-span-1" }`}
                 >
                   <img
                     src={image}
@@ -1147,7 +1133,7 @@ export default function BusinessTemplate({
                   href={t.socialLinks.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="grid h-10 w-10 place-items-center rounded-full bg-neutral-100 transition hover:scale-105"
+                  className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Instagram className="h-4 w-4" />
                 </a>
@@ -1158,7 +1144,7 @@ export default function BusinessTemplate({
                   href={t.socialLinks.facebook}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="grid h-10 w-10 place-items-center rounded-full bg-neutral-100 transition hover:scale-105"
+                  className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Facebook className="h-4 w-4" />
                 </a>

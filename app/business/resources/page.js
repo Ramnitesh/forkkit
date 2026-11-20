@@ -242,7 +242,7 @@ export default function BusinessResourcesPage() {
           Business plan and above.
         </p>
         <Link href={featureUpgradeHref("resources")}>
-          <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
+          <Button className="mt-5 bg-primary text-primary-foreground">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>
@@ -417,7 +417,7 @@ export default function BusinessResourcesPage() {
         </div>
 
         <Button
-          className="bg-gradient-to-r from-orange-500 to-rose-500"
+          className="bg-primary text-primary-foreground"
           onClick={openCreate}
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -446,11 +446,7 @@ export default function BusinessResourcesPage() {
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                        resource.isActive
-                          ? "bg-orange-100 text-orange-700"
-                          : "bg-neutral-100 text-neutral-400"
-                      }`}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg ${ resource.isActive ? "bg-primary/10 text-primary" : "bg-neutral-100 text-neutral-400" }`}
                     >
                       <Icon className="h-4 w-4" />
                     </div>
@@ -793,13 +789,13 @@ export default function BusinessResourcesPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={closeDialog}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+                className="flex-1 bg-primary text-primary-foreground"
                 onClick={saveResource}
                 disabled={adding}
               >

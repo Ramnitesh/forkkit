@@ -21,12 +21,12 @@ export default function BlogPage() {
 
       <header className="container mx-auto px-6 pb-6 pt-36">
         <div className="max-w-3xl">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-orange-400">
+          <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-primary">
             Indocia Blog
           </p>
           <h1 className="text-4xl font-black leading-tight tracking-tight md:text-6xl">
             Growing a local business,{" "}
-            <span className="bg-gradient-to-r from-orange-400 to-fuchsia-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
               one guide at a time.
             </span>
           </h1>
@@ -44,7 +44,7 @@ export default function BlogPage() {
             <Link
               key={post.slug}
               href={`/blog/${post.slug}`}
-              className="group flex flex-col rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-orange-400/40 hover:bg-white/[0.07]"
+              className="group flex flex-col rounded-2xl border border-white/10 /5 p-6 transition hover:border-primary/40/40 /[0.07] border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               <div className="flex flex-wrap gap-2">
                 {post.tags.map((tag) => (
@@ -57,7 +57,7 @@ export default function BlogPage() {
                 ))}
               </div>
 
-              <h2 className="mt-4 text-lg font-bold leading-snug text-white group-hover:text-orange-300">
+              <h2 className="mt-4 text-lg font-bold leading-snug text-white group-hover:text-primary/70">
                 {post.title}
               </h2>
 
@@ -73,7 +73,7 @@ export default function BlogPage() {
                     year: "numeric",
                   })}
                 </time>
-                <span className="text-orange-400/70 transition group-hover:text-orange-400">
+                <span className="text-primary/70 transition group-hover:text-primary">
                   Read →
                 </span>
               </div>

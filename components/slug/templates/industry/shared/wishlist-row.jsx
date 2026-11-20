@@ -104,11 +104,8 @@ export function WishlistRow({
             <Button
               type="button"
               size="sm"
-              className="h-8 px-3 text-[11px] font-bold"
-              style={{
-                backgroundColor: t?.primaryColor || "#0f172a",
-                color: "#fff",
-              }}
+              className="h-8 px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
               onClick={() => onAdd(product)}
             >
               Add to cart

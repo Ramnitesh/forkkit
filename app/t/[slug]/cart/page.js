@@ -430,8 +430,8 @@ function SimpleDateTimePicker({
             onClick={openCalendar}
             className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
               showCalendar
-                ? "border-neutral-900 ring-4 ring-neutral-100"
-                : "border-neutral-200 bg-white hover:border-neutral-400"
+                ? "border-primary bg-background ring-4 ring-primary/10"
+                : "border-input bg-background hover:bg-secondary/50"
             }`}
           >
             <div className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100">
@@ -444,28 +444,20 @@ function SimpleDateTimePicker({
               </div>
 
               <div
-                className={`mt-0.5 text-sm font-bold ${
-                  date ? "text-neutral-900" : "text-neutral-400"
-                }`}
+                className={`mt-0.5 text-sm font-bold ${ date ? "text-neutral-900" : "text-neutral-400" }`}
               >
                 {formatDate(date)}
               </div>
             </div>
 
             <ChevronDown
-              className={`h-4 w-4 text-neutral-400 transition-transform ${
-                showCalendar ? "rotate-180" : ""
-              }`}
+              className={`h-4 w-4 text-neutral-400 transition-transform ${ showCalendar ? "rotate-180" : "" }`}
             />
           </button>
 
           {showCalendar && (
             <div
-              className={`absolute left-0 z-50 w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl ${
-                calendarPosition === "above"
-                  ? "bottom-full mb-2"
-                  : "top-full mt-2"
-              }`}
+              className={`absolute left-0 z-50 w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-neutral-200 bg-white p-4 shadow-2xl ${ calendarPosition === "above" ? "bottom-full mb-2" : "top-full mt-2" }`}
             >
               {/* Calendar header */}
               <div className="mb-4 flex items-center justify-between">
@@ -473,11 +465,7 @@ function SimpleDateTimePicker({
                   type="button"
                   disabled={!canGoPrevious}
                   onClick={() => changeMonth(-1)}
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
-                    canGoPrevious
-                      ? "hover:bg-neutral-100"
-                      : "cursor-not-allowed text-neutral-300"
-                  }`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${ canGoPrevious ? "hover:bg-neutral-100" : "cursor-not-allowed text-neutral-300" }`}
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
@@ -560,12 +548,12 @@ function SimpleDateTimePicker({
                       onClick={() => handleSelectDate(calendarDate)}
                       className={`relative flex aspect-square items-center justify-center rounded-xl text-sm font-semibold transition-all ${
                         selected
-                          ? "bg-neutral-900 text-white shadow-md"
+                          ? "bg-primary text-primary-foreground shadow-sm"
                           : isToday
-                            ? "bg-neutral-100 text-neutral-900"
+                            ? "bg-secondary text-secondary-foreground"
                             : disabled
-                              ? "cursor-not-allowed text-neutral-300"
-                              : "text-neutral-700 hover:bg-neutral-100"
+                              ? "cursor-not-allowed text-muted-foreground/40"
+                              : "text-foreground hover:bg-secondary/80"
                       }`}
                     >
                       {calendarDate.getDate()}
@@ -603,8 +591,8 @@ function SimpleDateTimePicker({
             onClick={openTimes}
             className={`flex h-14 w-full items-center rounded-xl border px-4 text-left transition-all ${
               showTimes
-                ? "border-neutral-900 ring-4 ring-neutral-100"
-                : "border-neutral-200 bg-white hover:border-neutral-400"
+                ? "border-primary bg-background ring-4 ring-primary/10"
+                : "border-input bg-background hover:bg-secondary/50"
             } ${!date ? "cursor-not-allowed opacity-50" : ""}`}
           >
             <div className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100">
@@ -617,26 +605,20 @@ function SimpleDateTimePicker({
               </div>
 
               <div
-                className={`mt-0.5 text-sm font-bold ${
-                  time ? "text-neutral-900" : "text-neutral-400"
-                }`}
+                className={`mt-0.5 text-sm font-bold ${ time ? "text-neutral-900" : "text-neutral-400" }`}
               >
                 {formatTime(time)}
               </div>
             </div>
 
             <ChevronDown
-              className={`h-4 w-4 text-neutral-400 transition-transform ${
-                showTimes ? "rotate-180" : ""
-              }`}
+              className={`h-4 w-4 text-neutral-400 transition-transform ${ showTimes ? "rotate-180" : "" }`}
             />
           </button>
 
           {showTimes && (
             <div
-              className={`absolute left-0 z-50 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl ${
-                timePosition === "above" ? "bottom-full mb-2" : "top-full mt-2"
-              }`}
+              className={`absolute left-0 z-50 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl ${ timePosition === "above" ? "bottom-full mb-2" : "top-full mt-2" }`}
             >
               <div className="border-b px-4 py-3">
                 <div className="text-sm font-bold text-neutral-900">
@@ -660,8 +642,8 @@ function SimpleDateTimePicker({
                         onClick={() => handleSelectTime(slot)}
                         className={`flex items-center justify-between rounded-xl px-3 py-3 text-sm font-semibold transition ${
                           selected
-                            ? "bg-neutral-900 text-white shadow-sm"
-                            : "text-neutral-700 hover:bg-neutral-100"
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-foreground hover:bg-secondary/80"
                         }`}
                       >
                         {formatTime(slot)}
@@ -1660,12 +1642,9 @@ export default function CartPage() {
 
             <Link href={slug ? getTenantUrl(slug, "/") : "/"}>
               <Button
-                className="mt-4"
+                className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 disabled={!tenant}
-                style={{
-                  background: tenant?.primaryColor || "#111827",
-                  color: getReadableColor(tenant?.primaryColor || "#111827"),
-                }}
+
               >
                 {isSalon ? "Browse services" : "Browse menu"}
               </Button>
@@ -1807,11 +1786,7 @@ export default function CartPage() {
                         key={m}
                         type="button"
                         onClick={() => setMode(m)}
-                        className={`flex-1 rounded-lg border-2 py-3 text-sm font-semibold transition ${
-                          mode === m
-                            ? "shadow-sm"
-                            : "border-neutral-200 bg-white text-neutral-700"
-                        }`}
+                        className={`flex-1 rounded-lg border-2 py-3 text-sm font-semibold transition ${ mode === m ? "shadow-sm" : "border-neutral-200 bg-white text-neutral-700" }`}
                         style={
                           mode === m
                             ? {
@@ -1832,9 +1807,7 @@ export default function CartPage() {
 
                         {isSalon && (
                           <span
-                            className={`mt-0.5 block text-[10px] ${
-                              mode === m ? "" : "text-muted-foreground"
-                            }`}
+                            className={`mt-0.5 block text-[10px] ${ mode === m ? "" : "text-muted-foreground" }`}
                             style={
                               mode === m
                                 ? {
@@ -1985,11 +1958,7 @@ export default function CartPage() {
                                       address: address.line,
                                     }))
                                   }
-                                  className={`max-w-full truncate rounded-full border px-3 py-1 text-xs transition ${
-                                    active
-                                      ? "border-primary bg-primary/10 font-semibold text-primary"
-                                      : "border-neutral-200 text-muted-foreground hover:bg-neutral-50"
-                                  }`}
+                                  className={`max-w-full truncate rounded-full border px-3 py-1 text-xs transition ${ active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-neutral-200 text-muted-foreground hover:bg-neutral-50" }`}
                                   title={address.line}
                                 >
                                   {address.label ? `${address.label} · ` : ""}
@@ -2019,7 +1988,7 @@ export default function CartPage() {
                               variant="outline"
                               onClick={handleGetCurrentLocation}
                               disabled={loadingLocation}
-                              className="w-full sm:w-auto"
+                              className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                             >
                               {loadingLocation ? (
                                 <>
@@ -2045,7 +2014,7 @@ export default function CartPage() {
                                   variant="outline"
                                   onClick={saveAddressToProfile}
                                   disabled={savingAddress}
-                                  className="w-full sm:w-auto"
+                                  className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                                 >
                                   {savingAddress ? (
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -2073,11 +2042,7 @@ export default function CartPage() {
                                 paymentMethod: "whatsapp",
                               }))
                             }
-                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${
-                              form.paymentMethod !== "cod"
-                                ? "border-primary bg-primary/5 font-semibold text-primary"
-                                : "border-neutral-200 text-muted-foreground hover:bg-neutral-50"
-                            }`}
+                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${ form.paymentMethod !== "cod" ? "border-primary bg-primary/5 font-semibold text-primary" : "border-neutral-200 text-muted-foreground hover:bg-neutral-50" }`}
                           >
                             Confirm on WhatsApp
                             <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
@@ -2093,11 +2058,7 @@ export default function CartPage() {
                                 paymentMethod: "cod",
                               }))
                             }
-                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${
-                              form.paymentMethod === "cod"
-                                ? "border-primary bg-primary/5 font-semibold text-primary"
-                                : "border-neutral-200 text-muted-foreground hover:bg-neutral-50"
-                            }`}
+                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${ form.paymentMethod === "cod" ? "border-primary bg-primary/5 font-semibold text-primary" : "border-neutral-200 text-muted-foreground hover:bg-neutral-50" }`}
                           >
                             Cash on delivery
                             <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
@@ -2284,11 +2245,8 @@ export default function CartPage() {
                 <Button
                   disabled={placing || belowMin || !tenant}
                   onClick={handlePlaceOrder}
-                  className="mt-4 hidden h-12 w-full font-semibold md:inline-flex"
-                  style={{
-                    background: tenant?.primaryColor || "#111827",
-                    color: getReadableColor(tenant?.primaryColor || "#111827"),
-                  }}
+                  className="mt-4 hidden h-12 w-full font-semibold md:inline-flex border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
                 >
                   {!tenant ? (
                     <>
@@ -2342,11 +2300,8 @@ export default function CartPage() {
             <Button
               disabled={placing || belowMin}
               onClick={handlePlaceOrder}
-              className="h-12 shrink-0 px-6 font-semibold"
-              style={{
-                background: tenant?.primaryColor || "#111827",
-                color: getReadableColor(tenant?.primaryColor || "#111827"),
-              }}
+              className="h-12 shrink-0 px-6 font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
             >
               {placing ? (
                 <>

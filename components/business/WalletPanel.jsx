@@ -105,7 +105,7 @@ export default function WalletPanel({ embedded = false }) {
           Wallet, top-ups and loyalty points are available as an add-on feature.
         </p>
         <Link href={featureUpgradeHref("customerWallet")}>
-          <Button className="mt-5 bg-gradient-to-r from-orange-500 to-rose-500">
+          <Button className="mt-5 bg-primary text-primary-foreground">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>
@@ -267,7 +267,7 @@ export default function WalletPanel({ embedded = false }) {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 shrink-0 border-slate-200 bg-white px-2.5 text-xs shadow-sm sm:px-3"
+          className="h-8 shrink-0 px-2.5 text-xs shadow-sm sm:px-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
           onClick={load}
           aria-label="Refresh wallet data"
         >
@@ -307,7 +307,7 @@ export default function WalletPanel({ embedded = false }) {
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    className="bg-green-600 hover:bg-green-700"
+                    className="bg-primary text-primary-foreground hover:bg-primary/90"
                     onClick={() => reviewTopup(t.id, "approve")}
                   >
                     <Check className="mr-1 h-3.5 w-3.5" />
@@ -343,9 +343,7 @@ export default function WalletPanel({ embedded = false }) {
                     {t.customerName} · {inr(t.amount)}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 font-bold ${
-                      TOPUP_STATUS_STYLES[t.status]
-                    }`}
+                    className={`rounded-full px-2 py-0.5 font-bold ${ TOPUP_STATUS_STYLES[t.status] }`}
                   >
                     {t.status}
                   </span>
@@ -394,7 +392,7 @@ export default function WalletPanel({ embedded = false }) {
         </div>
 
         <Button
-          className="mt-4 bg-gradient-to-r from-orange-500 to-rose-500"
+          className="mt-4 bg-primary text-primary-foreground"
           onClick={saveLoyalty}
           disabled={savingLoyalty}
         >
@@ -476,7 +474,7 @@ export default function WalletPanel({ embedded = false }) {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 border-slate-300 px-3 text-sm font-medium"
+                    className="h-8 px-3 text-sm font-medium border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                     onClick={() => setAdjustCustomer(c)}
                   >
                     Adjust
@@ -576,13 +574,13 @@ export default function WalletPanel({ embedded = false }) {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1"
+                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={() => setAdjustCustomer(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500"
+                className="flex-1 bg-primary text-primary-foreground"
                 onClick={submitAdjust}
                 disabled={adjusting}
               >

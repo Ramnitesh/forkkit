@@ -974,21 +974,19 @@ export default function FeaturesPage() {
 
   return (
     <div
-      className={`space-y-4 ${
-        selected.length > 0 && !checkoutMode ? "pb-32" : "pb-8"
-      }`}
+      className={`space-y-4 ${ selected.length > 0 && !checkoutMode ? "pb-32" : "pb-8" }`}
     >
       {!checkoutMode && (
-      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-orange-950 px-4 py-4 text-white shadow-lg shadow-slate-900/10 sm:px-6 sm:py-5">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 -z-10 h-48 w-48 rounded-full bg-orange-500/25 blur-3xl" />
+      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-900 px-4 py-4 text-white shadow-lg shadow-slate-900/10 sm:px-6 sm:py-5">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 -z-10 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
         <div className="relative max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/30 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-orange-300 backdrop-blur">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-primary-foreground/90 backdrop-blur">
             <Sparkles className="h-3.5 w-3.5" />
             Premium feature marketplace
           </span>
           <h1 className="mt-2 text-xl font-extrabold leading-tight tracking-tight sm:text-3xl">
             Choose the tools your{" "}
-            <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-orange-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-rose-300 via-pink-200 to-rose-400 bg-clip-text text-transparent">
               business needs
             </span>
           </h1>
@@ -1004,7 +1002,7 @@ export default function FeaturesPage() {
                 key={step}
                 className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 py-2 backdrop-blur sm:gap-2.5 sm:px-3"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 text-[11px] font-extrabold text-white shadow-md shadow-orange-900/30">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-extrabold text-primary-foreground shadow-md shadow-primary/20">
                   {index + 1}
                 </span>
                 <span className="min-w-0 text-[11px] font-bold leading-tight text-white/90 sm:text-xs">
@@ -1060,13 +1058,13 @@ export default function FeaturesPage() {
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                     placeholder="Search features or needs"
-                    className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                    className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
                   />
                 </label>
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 shrink-0 rounded-xl"
+                  className="h-10 shrink-0 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={openBillingHistory}
                 >
                   <ReceiptText className="mr-2 h-4 w-4" />
@@ -1090,21 +1088,13 @@ export default function FeaturesPage() {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => setActiveCategory(category.key)}
-                    className={`flex shrink-0 snap-start items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition sm:shrink ${
-                      isActive
-                        ? "border-orange-400 bg-gradient-to-br from-orange-50 to-amber-50 shadow-sm ring-1 ring-orange-200"
-                        : "bg-card hover:border-orange-200 hover:bg-orange-50/40"
-                    }`}
+                    className={`flex shrink-0 snap-start items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition sm:shrink ${isActive ? "border-primary/40 bg-primary/5 shadow-sm ring-1 ring-primary/20" : "bg-card hover:border-primary/20 hover:bg-primary/5/40"}`}
                   >
                     <span className="whitespace-nowrap text-xs font-bold sm:text-sm">
                       {category.label}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        isActive
-                          ? "bg-orange-100 text-orange-800"
-                          : "bg-muted text-muted-foreground"
-                      }`}
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
                     >
                       {count}
                     </span>
@@ -1131,7 +1121,7 @@ export default function FeaturesPage() {
             >
               {[
                 ["bg-emerald-500", "Available to add"],
-                ["bg-orange-500", "Added"],
+                ["bg-primary/50", "Added"],
                 ["bg-amber-500", "Awaiting"],
                 ["bg-slate-900", "Purchased"],
                 ["bg-slate-300", "Expired / off"],
@@ -1165,13 +1155,13 @@ export default function FeaturesPage() {
                   artwork: "border-slate-200 bg-slate-50",
                   hover: "hover:border-slate-300",
                   free: "text-slate-700",
-                  icon: "bg-gradient-to-br from-amber-100 to-orange-50 text-orange-700",
+                  icon: "bg-gradient-to-br from-amber-100 to-orange-50 text-primary",
                 },
                 customers: {
                   artwork: "border-purple-100 bg-purple-50/60",
                   hover: "hover:border-purple-200",
                   free: "text-purple-800",
-                  icon: "bg-gradient-to-br from-purple-100 to-violet-50 text-purple-700",
+                  icon: "bg-gradient-to-br from-purple-100 to-violet-50 text-primary",
                 },
                 sales: {
                   artwork: "border-blue-100 bg-blue-50/60",
@@ -1199,14 +1189,14 @@ export default function FeaturesPage() {
                   }
                 : isSelected
                   ? {
-                      card: "border-orange-300 bg-orange-50/60",
-                      icon: "bg-orange-600 text-white",
-                      detail: "text-orange-800 hover:text-orange-950 focus-visible:ring-orange-400",
+                      card: "border-primary/30 bg-primary/5/60",
+                      icon: "bg-primary text-white",
+                      detail: "text-orange-800 hover:text-orange-950 focus-visible:ring-primary",
                     }
                   : isActive
                     ? {
                         card: "border-black bg-white",
-                        icon: "bg-black text-white",
+                        icon: "bg-primary text-primary-foreground",
                         detail: "text-black hover:text-neutral-700 focus-visible:ring-neutral-500",
                       }
                     : {
@@ -1225,14 +1215,14 @@ export default function FeaturesPage() {
                 : isSelected
                   ? {
                       label: isActive ? "Renewal in request" : "Added · payment due",
-                      badge: "border-orange-200 bg-orange-100 text-orange-900",
+                      badge: "border-primary/20 bg-primary/10 text-orange-900",
                       accent: "from-orange-400 to-orange-600",
                       Icon: ShoppingBag,
                     }
                   : isActive
                     ? {
                         label: "Purchased",
-                        badge: "border-slate-900 bg-slate-900 text-white",
+                        badge: "border-slate-900 bg-primary text-primary-foreground",
                         accent: "from-slate-700 to-slate-900",
                         Icon: Check,
                       }
@@ -1326,9 +1316,7 @@ export default function FeaturesPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm ring-1 ring-black/5 ${
-                        isActive || isPending || isSelected
-                          ? statusPalette.icon
-                          : cardPalette.icon
+                        isActive || isPending || isSelected ? statusPalette.icon : cardPalette.icon
                       }`}
                     >
                       <Icon className="h-5 w-5" />
@@ -1480,7 +1468,7 @@ export default function FeaturesPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1"
+                            className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                             onClick={() => {
                               setManageKey("");
                               setConfigKey(feature.key);
@@ -1496,7 +1484,7 @@ export default function FeaturesPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1"
+                            className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                             disabled={isSelected}
                             onClick={() => {
                               toggleSelect(feature.key);
@@ -1511,7 +1499,7 @@ export default function FeaturesPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="flex-1 text-red-600 hover:bg-red-50"
+                            className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
                             disabled={busyKey === feature.key}
                             onClick={() => deactivate(feature)}
                           >
@@ -1548,7 +1536,7 @@ export default function FeaturesPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="shrink-0 rounded-xl"
+                            className="shrink-0 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                             onClick={() => {
                               trackBusinessEvent("feature_manage_open", "/business/features");
 
@@ -1569,7 +1557,7 @@ export default function FeaturesPage() {
                             size="sm"
                             variant={isSelected ? "outline" : "default"}
                             className={`ml-auto shrink-0 rounded-xl px-4 ${
-                              isSelected ? "border-orange-300 bg-orange-100 text-orange-900" : "bg-orange-700 shadow-sm shadow-orange-200 hover:bg-orange-800"
+                              isSelected ? "" : "shadow-sm"
                             }`}
                             onClick={() => toggleSelect(feature.key)}
                           >
@@ -1602,7 +1590,7 @@ export default function FeaturesPage() {
                 complete marketplace.
               </p>
               <Button
-                className="mt-4"
+                className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 variant="outline"
                 onClick={() => {
                   setSearchQuery("");
@@ -1710,7 +1698,7 @@ export default function FeaturesPage() {
                 {(() => {
                   const Icon = ICONS[detailsFeature.icon] || Sparkles;
                   return (
-                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                       <Icon className="h-5 w-5" />
                     </span>
                   );
@@ -1719,7 +1707,7 @@ export default function FeaturesPage() {
                   <DialogTitle className="text-xl">
                     {detailsFeature.label}
                   </DialogTitle>
-                  <p className="mt-1 text-sm font-bold text-orange-700">
+                  <p className="mt-1 text-sm font-bold text-primary">
                     {Number(detailsFeature.yearlyPrice || 0) <= 0
                       ? "Free for life"
                       : `${inr(detailsFeature.yearlyPrice)} per year`}
@@ -1734,7 +1722,7 @@ export default function FeaturesPage() {
 
             <section
               aria-label={`How ${detailsFeature.label} works`}
-              className="overflow-hidden rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-rose-50 p-3 sm:p-4"
+              className="overflow-hidden rounded-2xl border border-primary/10 bg-gradient-to-br from-orange-50 via-white to-rose-50 p-3 sm:p-4"
             >
               {(() => {
                 const preview = FEATURE_PREVIEWS[detailsFeature.key] || {
@@ -1765,7 +1753,7 @@ export default function FeaturesPage() {
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg shadow-orange-900/5">
                     <div className="flex items-center justify-between gap-2 border-b bg-slate-50 px-3 py-2.5">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-rose-500 text-white">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                           <FeatureIcon className="h-3.5 w-3.5" />
                         </span>
                         <div className="min-w-0">
@@ -1797,18 +1785,14 @@ export default function FeaturesPage() {
                                 {detailsFeature.description}
                               </p>
                             </div>
-                            <FeatureIcon className="mt-1 h-5 w-5 shrink-0 text-orange-500" />
+                            <FeatureIcon className="mt-1 h-5 w-5 shrink-0 text-primary" />
                           </div>
 
                           <div className="mt-3 grid grid-cols-3 gap-2">
                             {preview.stats.map(([value, label], index) => (
                               <div
                                 key={label}
-                                className={`min-w-0 rounded-lg border p-2 ${
-                                  index === 0
-                                    ? "border-orange-100 bg-orange-50/80"
-                                    : "border-slate-100 bg-slate-50"
-                                }`}
+                                className={`min-w-0 rounded-lg border p-2 ${ index === 0 ? "border-primary/10 bg-primary/5/80" : "border-slate-100 bg-slate-50" }`}
                               >
                                 <p className="truncate text-xs font-bold text-slate-800 sm:text-sm">
                                   {value}
@@ -1826,7 +1810,7 @@ export default function FeaturesPage() {
                         <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                           <div className="flex items-center justify-between border-b border-slate-100 bg-white px-3 py-2">
                             <div className="flex items-center gap-1.5">
-                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-white">
+                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
                                 <span className="text-[9px]">✦</span>
                               </span>
                               <span className="text-[9px] font-extrabold text-slate-900">
@@ -1856,7 +1840,7 @@ export default function FeaturesPage() {
                             <div className="absolute bottom-3 right-28 -z-10 h-8 w-2 rounded-full bg-amber-100/20 sm:right-40" />
 
                             <div className="relative z-10 max-w-[62%] sm:max-w-[55%]">
-                              <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-orange-200 sm:text-[9px]">
+                              <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-primary/30 sm:text-[9px]">
                                 Fresh from our kitchen
                               </p>
                               <h4 className="mt-1.5 text-2xl font-extrabold leading-none tracking-tight sm:text-4xl">
@@ -1897,7 +1881,7 @@ export default function FeaturesPage() {
                             ].map(([BenefitIcon, title, copy]) => (
                               <div
                                 key={title}
-                                className="flex min-w-0 items-center gap-1.5 rounded-lg bg-orange-50/60 p-1.5 sm:gap-2 sm:p-2"
+                                className="flex min-w-0 items-center gap-1.5 rounded-lg bg-primary/5/60 p-1.5 sm:gap-2 sm:p-2"
                               >
                                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-orange-800 text-white sm:h-7 sm:w-7">
                                   <BenefitIcon className="h-3 w-3" />
@@ -1937,7 +1921,7 @@ export default function FeaturesPage() {
                               ].map(([name, price, food, background]) => (
                                 <div
                                   key={name}
-                                  className="min-w-0 overflow-hidden rounded-lg border border-orange-100 bg-white shadow-sm"
+                                  className="min-w-0 overflow-hidden rounded-lg border border-primary/10 bg-white shadow-sm"
                                 >
                                   <div
                                     className={`relative flex h-14 items-center justify-center bg-gradient-to-br text-2xl sm:h-20 sm:text-3xl ${background}`}
@@ -1978,7 +1962,7 @@ export default function FeaturesPage() {
                               ].map(([category, food]) => (
                                 <div
                                   key={category}
-                                  className="flex items-center gap-1.5 rounded-lg border border-slate-100 bg-gradient-to-r from-orange-50 to-rose-50 px-1.5 py-2 sm:gap-2 sm:px-2"
+                                  className="flex items-center gap-1.5 rounded-lg border border-slate-100 bg-gradient-to-r from-primary/5 to-primary/5 px-1.5 py-2 sm:gap-2 sm:px-2"
                                 >
                                   <span className="text-base sm:text-lg">{food}</span>
                                   <span className="truncate text-[8px] font-semibold text-slate-700 sm:text-[9px]">
@@ -1998,7 +1982,7 @@ export default function FeaturesPage() {
                           {preview.rows.map(([name, description, value, icon], index) => {
                             const ItemIcon = ICONS[icon] || Package;
                             const tileStyles = [
-                              "from-orange-100 to-amber-50 text-orange-600",
+                              "from-orange-100 to-amber-50 text-primary",
                               "from-rose-100 to-orange-50 text-rose-600",
                               "from-sky-100 to-indigo-50 text-sky-600",
                             ];
@@ -2024,7 +2008,7 @@ export default function FeaturesPage() {
                                   <p className="mt-1 truncate text-[10px] text-slate-500">
                                     {description}
                                   </p>
-                                  <p className="mt-2 text-xs font-bold text-orange-700">
+                                  <p className="mt-2 text-xs font-bold text-primary">
                                     {value}
                                   </p>
                                 </div>
@@ -2047,7 +2031,7 @@ export default function FeaturesPage() {
                                   SKU DEMO-001
                                 </p>
                               </div>
-                              <span className="rounded-md bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700">
+                              <span className="rounded-md bg-primary/5 px-2 py-1 text-xs font-bold text-primary">
                                 ₹1,299
                               </span>
                             </div>
@@ -2074,7 +2058,7 @@ export default function FeaturesPage() {
                       ) : detailsFeature.key === "customerLogin" ? (
                         <div className="mt-3 rounded-xl bg-gradient-to-br from-orange-50 via-rose-50 to-violet-50 p-3 sm:p-5">
                           <div className="mx-auto max-w-xs rounded-2xl border border-white bg-white p-4 shadow-lg shadow-orange-900/10 sm:p-5">
-                            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/20">
+                            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
                               <UserRound className="h-5 w-5" />
                             </div>
                             <h4 className="mt-3 text-center text-sm font-bold text-slate-900">
@@ -2091,7 +2075,7 @@ export default function FeaturesPage() {
                               <p className="text-[9px] font-medium text-slate-400">One-time password</p>
                               <p className="mt-1 text-sm font-bold tracking-[0.3em] text-slate-700">● ● ● ●</p>
                             </div>
-                            <div className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-orange-600 py-2.5 text-[10px] font-bold text-white">
+                            <div className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-primary py-2.5 text-[10px] font-bold text-white">
                               Verify &amp; sign in
                               <ArrowRight className="h-3 w-3" />
                             </div>
@@ -2102,14 +2086,14 @@ export default function FeaturesPage() {
                           <div className="mx-auto max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                             <div className="flex items-center justify-between border-b border-dashed pb-3">
                               <div>
-                                <p className="text-[9px] font-bold uppercase tracking-widest text-orange-600">
+                                <p className="text-[9px] font-bold uppercase tracking-widest text-primary">
                                   Sample business
                                 </p>
                                 <p className="mt-1 text-sm font-bold text-slate-900">
                                   Tax invoice
                                 </p>
                               </div>
-                              <ReceiptText className="h-7 w-7 text-orange-500" />
+                              <ReceiptText className="h-7 w-7 text-primary" />
                             </div>
                             <div className="flex justify-between py-3 text-[10px]">
                               <span className="text-slate-500">Invoice</span>
@@ -2174,7 +2158,7 @@ export default function FeaturesPage() {
                               return (
                                 <div key={name} className="grid grid-cols-[1fr_auto] items-center gap-2 border-t border-slate-100 px-3 py-2 sm:grid-cols-[1.4fr_1fr_0.7fr_0.6fr]">
                                   <div className="flex min-w-0 items-center gap-2">
-                                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white ${["bg-sky-500", "bg-violet-500", "bg-orange-500"][index]}`}>
+                                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white ${["bg-sky-500", "bg-violet-500", "bg-primary/50"][index]}`}>
                                       {index + 1}
                                     </span>
                                     <span className="min-w-0">
@@ -2213,7 +2197,7 @@ export default function FeaturesPage() {
                               <p className="text-xs font-bold text-slate-800">Your team</p>
                               <p className="text-[9px] text-slate-500">2 staff · 1 manager</p>
                             </div>
-                            <span className="inline-flex items-center gap-1 rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1.5 text-[9px] font-semibold text-white">
                               <UserPlus className="h-3 w-3" /> Add member
                             </span>
                           </div>
@@ -2222,7 +2206,7 @@ export default function FeaturesPage() {
                             ["Team member 01", "Sales associate · On shift", false],
                           ].map(([name, role, owner], index) => (
                             <div key={name} className="mx-2.5 flex items-center gap-2.5 border-t border-slate-100 px-2 py-2">
-                              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ${owner ? "bg-orange-500" : "bg-violet-500"}`}>
+                              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold text-white ${owner ? "bg-primary/50" : "bg-violet-500"}`}>
                                 {owner ? "O" : "T"}
                               </span>
                               <span className="min-w-0 flex-1">
@@ -2244,7 +2228,7 @@ export default function FeaturesPage() {
                                 <span>{item}</span>
                                 {[0, 1, 2].map((permission) => (
                                   <span key={permission} className="flex justify-center">
-                                    <span className={`h-3 w-3 rounded-sm border ${permission === 0 || (index === 1 && permission === 1) ? "border-orange-500 bg-orange-500" : "border-slate-300 bg-white"}`}>
+                                    <span className={`h-3 w-3 rounded-sm border ${permission === 0 || (index === 1 && permission === 1) ? "border-primary bg-primary/50" : "border-slate-300 bg-white"}`}>
                                       {(permission === 0 || (index === 1 && permission === 1)) && <Check className="h-3 w-3 text-white" />}
                                     </span>
                                   </span>
@@ -2260,12 +2244,12 @@ export default function FeaturesPage() {
                               <span className="block text-xs font-bold text-slate-800">Your outlets</span>
                               <span className="mt-0.5 block text-[9px] text-slate-500">All locations managed in one account</span>
                             </span>
-                            <span className="rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">+ Add outlet</span>
+                            <span className="rounded-md bg-primary px-2 py-1.5 text-[9px] font-semibold text-white">+ Add outlet</span>
                           </div>
                           <div className="p-2.5">
                             {preview.rows.map(([name, detail, status], index) => (
                               <div key={name} className="flex items-center gap-2.5 border-b border-slate-100 px-1.5 py-3 last:border-0">
-                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${index === 0 ? "bg-orange-50 text-orange-600" : "bg-slate-100 text-slate-500"}`}>
+                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${index === 0 ? "bg-primary/5 text-primary" : "bg-slate-100 text-slate-500"}`}>
                                   <Store className="h-4 w-4" />
                                 </span>
                                 <span className="min-w-0 flex-1">
@@ -2285,7 +2269,7 @@ export default function FeaturesPage() {
                           </div>
                           <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-[9px] text-slate-500">
                             <span>Branches stay connected to one business</span>
-                            <span className="font-semibold text-orange-700">3 locations</span>
+                            <span className="font-semibold text-primary">3 locations</span>
                           </div>
                         </div>
                       ) : detailsFeature.key === "customerWallet" ? (
@@ -2294,12 +2278,12 @@ export default function FeaturesPage() {
                             <span className="absolute -right-7 -top-10 h-32 w-32 rounded-full bg-orange-400/20 blur-2xl" />
                             <div className="relative flex items-start justify-between">
                               <span>
-                                <span className="block text-[9px] font-semibold uppercase tracking-widest text-orange-200">Customer wallet</span>
+                                <span className="block text-[9px] font-semibold uppercase tracking-widest text-primary/30">Customer wallet</span>
                                 <span className="mt-2 block text-2xl font-extrabold">₹1,250</span>
                                 <span className="mt-1 block text-[9px] text-white/60">Sample customer balance</span>
                               </span>
                               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
-                                <Wallet className="h-5 w-5 text-orange-200" />
+                                <Wallet className="h-5 w-5 text-primary/30" />
                               </span>
                             </div>
                             <div className="relative mt-4 flex items-center justify-between border-t border-white/15 pt-3">
@@ -2316,10 +2300,10 @@ export default function FeaturesPage() {
                                 <span className="block text-[10px] font-bold text-slate-800">Loyalty progress</span>
                                 <span className="mt-0.5 block text-[9px] text-slate-500">Earn points when orders are completed</span>
                               </span>
-                              <span className="text-[9px] font-bold text-orange-700">120 / 200 pts</span>
+                              <span className="text-[9px] font-bold text-primary">120 / 200 pts</span>
                             </div>
                             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                              <div className="h-full w-3/5 rounded-full bg-gradient-to-r from-orange-500 to-rose-500" />
+                              <div className="h-full w-3/5 rounded-full bg-primary text-primary-foreground" />
                             </div>
                             <div className="mt-2 flex items-center justify-between text-[9px] text-slate-500">
                               <span>₹1 spent = 1 point</span><span>80 points to next reward</span>
@@ -2332,7 +2316,7 @@ export default function FeaturesPage() {
                               ["Wallet top-up", "Added to customer wallet", "+₹500", Wallet],
                             ].map(([title, detail, amount, ActivityIcon]) => (
                               <div key={title} className="flex items-center gap-2.5 border-b border-slate-100 px-3 py-2.5 last:border-0">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-50 text-orange-600"><ActivityIcon className="h-3.5 w-3.5" /></span>
+                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/5 text-primary"><ActivityIcon className="h-3.5 w-3.5" /></span>
                                 <span className="min-w-0 flex-1"><span className="block text-[10px] font-semibold text-slate-800">{title}</span><span className="block text-[9px] text-slate-500">{detail}</span></span>
                                 <span className="text-[10px] font-bold text-green-700">{amount}</span>
                               </div>
@@ -2343,7 +2327,7 @@ export default function FeaturesPage() {
                         <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
                           <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
                             <span><span className="block text-xs font-bold text-slate-800">Membership plans</span><span className="mt-0.5 block text-[9px] text-slate-500">Create paid plans and reward your regulars</span></span>
-                            <span className="rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">+ Create plan</span>
+                            <span className="rounded-md bg-primary px-2 py-1.5 text-[9px] font-semibold text-white">+ Create plan</span>
                           </div>
                           <div className="grid gap-2 p-2.5 sm:grid-cols-2">
                             <div className="relative overflow-hidden rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-3">
@@ -2366,7 +2350,7 @@ export default function FeaturesPage() {
                               <p className="mt-1 text-[9px] text-slate-500">Discount applies at checkout</p>
                               <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-2">
                                 <span className="text-[9px] text-slate-500">Sample member</span>
-                                <span className="text-[10px] font-bold text-orange-700">10% off</span>
+                                <span className="text-[10px] font-bold text-primary">10% off</span>
                               </div>
                             </div>
                           </div>
@@ -2398,7 +2382,7 @@ export default function FeaturesPage() {
                               [Wallet, "₹50", "Paid to wallet"],
                             ].map(([MetricIcon, value, label], index) => (
                               <div key={label} className="rounded-xl border border-slate-200 bg-white p-2.5">
-                                <MetricIcon className={`h-3.5 w-3.5 ${["text-orange-600", "text-violet-600", "text-green-600"][index]}`} />
+                                <MetricIcon className={`h-3.5 w-3.5 ${["text-primary", "text-violet-600", "text-green-600"][index]}`} />
                                 <p className="mt-1 text-sm font-extrabold text-slate-900">{value}</p>
                                 <p className="mt-0.5 text-[8px] leading-3 text-slate-500">{label}</p>
                               </div>
@@ -2423,7 +2407,7 @@ export default function FeaturesPage() {
                             {preview.rows.map(([name, detail, status, icon], index) => {
                               const SlotIcon = ICONS[icon] || CalendarClock;
                               const slotColors = [
-                                "border-l-orange-400 bg-orange-50/70",
+                                "border-l-orange-400 bg-primary/5/70",
                                 "border-l-violet-400 bg-violet-50/70",
                                 "border-l-green-400 bg-green-50/70",
                               ];
@@ -2456,12 +2440,12 @@ export default function FeaturesPage() {
                               <span className="block text-xs font-bold text-slate-800">Bookable resources</span>
                               <span className="mt-0.5 block text-[9px] text-slate-500">Customers choose an available resource when booking</span>
                             </span>
-                            <span className="rounded-md bg-orange-600 px-2 py-1.5 text-[9px] font-semibold text-white">+ Add resource</span>
+                            <span className="rounded-md bg-primary px-2 py-1.5 text-[9px] font-semibold text-white">+ Add resource</span>
                           </div>
                           <div className="divide-y divide-slate-100 px-2.5">
                             {preview.rows.map(([name, detail, status], index) => (
                               <div key={name} className="flex items-center gap-2.5 py-3">
-                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${index === 0 ? "bg-orange-50 text-orange-600" : "bg-slate-100 text-slate-500"}`}>
+                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${index === 0 ? "bg-primary/5 text-primary" : "bg-slate-100 text-slate-500"}`}>
                                   {index === 1 ? <Armchair className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
                                 </span>
                                 <span className="min-w-0 flex-1">
@@ -2479,22 +2463,22 @@ export default function FeaturesPage() {
                           </div>
                           <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-[9px] text-slate-500">
                             <span>Resources connect to your booking schedule</span>
-                            <span className="font-semibold text-orange-700">8 active</span>
+                            <span className="font-semibold text-primary">8 active</span>
                           </div>
                         </div>
                       ) : detailsFeature.key === "inventory" ? (
                         <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-white">
                           <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
                             <span className="text-xs font-bold text-slate-800">Stock health</span>
-                            <span className="flex items-center gap-1 text-[10px] font-semibold text-orange-700">
-                              <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+                            <span className="flex items-center gap-1 text-[10px] font-semibold text-primary">
+                              <span className="h-1.5 w-1.5 rounded-full bg-primary/50" />
                               6 need attention
                             </span>
                           </div>
                           <div className="space-y-3 p-3">
                             {preview.rows.map(([name, detail, value, icon], index) => {
                               const StockIcon = ICONS[icon] || Package;
-                              const barColors = ["bg-green-500", "bg-orange-500", "bg-sky-500"];
+                              const barColors = ["bg-green-500", "bg-primary/50", "bg-sky-500"];
                               const widths = ["w-3/4", "w-1/4", "w-1/2"];
 
                               return (
@@ -2502,7 +2486,7 @@ export default function FeaturesPage() {
                                   <div className="flex items-center gap-2">
                                     <StockIcon className="h-4 w-4 shrink-0 text-slate-400" />
                                     <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{name}</span>
-                                    <span className={`text-[10px] font-bold ${index === 1 ? "text-orange-700" : "text-slate-600"}`}>{value}</span>
+                                    <span className={`text-[10px] font-bold ${index === 1 ? "text-primary" : "text-slate-600"}`}>{value}</span>
                                   </div>
                                   <div className="ml-6 mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
                                     <div className={`h-full rounded-full ${barColors[index]} ${widths[index]}`} />
@@ -2518,7 +2502,7 @@ export default function FeaturesPage() {
                           {preview.rows.map(([title, detail, value, icon], index) => {
                             const StepIcon = ICONS[icon] || Gift;
                             const stepColors = [
-                              "bg-orange-50 text-orange-600",
+                              "bg-primary/5 text-primary",
                               "bg-violet-50 text-violet-600",
                               "bg-green-50 text-green-600",
                             ];
@@ -2565,7 +2549,7 @@ export default function FeaturesPage() {
                                   key={title}
                                   className="flex items-center gap-3 px-3 py-3"
                                 >
-                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-700">
+                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-primary">
                                     <RowIcon className="h-4 w-4" />
                                   </span>
                                   <div className="min-w-0 flex-1">
@@ -2592,9 +2576,9 @@ export default function FeaturesPage() {
             </section>
 
             <div className="space-y-4">
-              <section className="rounded-2xl border border-orange-100 bg-orange-50/70 p-4">
+              <section className="rounded-2xl border border-primary/10 bg-primary/5/70 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-bold">
-                  <Lightbulb className="h-4 w-4 text-orange-600" />
+                  <Lightbulb className="h-4 w-4 text-primary" />
                   What business need does it solve?
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-slate-700">
@@ -2677,7 +2661,7 @@ export default function FeaturesPage() {
                   </Button>
                 ) : (
                   <Button
-                    className="bg-orange-600 hover:bg-orange-700"
+                    className="bg-primary text-primary-foreground hover:bg-primary/90"
                     onClick={() => {
                       toggleSelect(detailsFeature.key);
                       setDetailsFeature(null);
@@ -2729,7 +2713,7 @@ export default function FeaturesPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-3"
+                className="mt-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 onClick={openBillingHistory}
               >
                 Try again
@@ -2851,7 +2835,7 @@ export default function FeaturesPage() {
               </p>
             </div>
             <Button
-              className="shrink-0 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 font-bold text-white shadow-lg shadow-orange-900/25 hover:from-orange-600 hover:to-amber-600"
+              className="shrink-0 rounded-xl font-bold shadow-sm"
               onClick={() => setCheckoutMode(true)}
             >
               Go to checkout

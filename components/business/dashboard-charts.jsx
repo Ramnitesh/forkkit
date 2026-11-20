@@ -41,10 +41,17 @@ export default function DashboardCharts({
         ) : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
+              <defs>
+                <linearGradient id="brandPrimaryBar" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="hsl(var(--brand-1, 346.8 77.2% 49.8%))" />
+                  <stop offset="60%" stopColor="hsl(var(--brand-1, 346.8 77.2% 49.8%))" />
+                  <stop offset="100%" stopColor="hsl(var(--brand-2, 24.6 95% 53.1%))" />
+                </linearGradient>
+              </defs>
               <XAxis type="number" fontSize={11} allowDecimals={false} />
               <YAxis dataKey="name" type="category" fontSize={11} width={100} />
               <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-              <Bar dataKey="qty" fill="#f97316" radius={[0, 6, 6, 0]} />
+              <Bar dataKey="qty" fill="url(#brandPrimaryBar)" radius={[0, 6, 6, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -106,7 +113,7 @@ export default function DashboardCharts({
               dataKey="orders"
               name="orders"
               yAxisId="orders"
-              stroke="#f97316"
+              stroke="hsl(var(--primary))"
               strokeWidth={2}
               dot={{ r: 4 }}
             />

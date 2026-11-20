@@ -434,7 +434,7 @@ export default function TenantFeatureGrid({ tenantId, onChanged }) {
                     <button
                       type="button"
                       onClick={closeGrantForm}
-                      className="h-8 px-3 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="h-8 px-3 rounded-lg border text-xs font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                     >
                       Cancel
                     </button>

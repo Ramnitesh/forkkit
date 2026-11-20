@@ -337,7 +337,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="mt-4"
+                  className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={() => onOpenChange?.(false)}
                 >
                   Close
@@ -403,9 +403,7 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                           [index]: false,
                         }));
                       }}
-                      className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
-                        imgIdx === index ? "border-black" : "border-transparent"
-                      }`}
+                      className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${ imgIdx === index ? "border-black" : "border-transparent" }`}
                     >
                       {!imageErrors[index] ? (
                         <img
@@ -631,11 +629,8 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
               <Button
                 type="button"
                 disabled={soldOut}
-                className="h-12 flex-1 text-base font-semibold"
-                style={{
-                  background: t.primaryColor,
-                  color: getReadableColor(t.primaryColor || "#111827"),
-                }}
+                className="h-12 flex-1 text-base font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
                 onClick={addToCart}
               >
                 <ShoppingBag className="mr-2 h-5 w-5" />

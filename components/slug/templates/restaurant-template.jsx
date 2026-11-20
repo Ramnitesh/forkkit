@@ -263,7 +263,7 @@ export default function RestaurantTemplate({
               {t.phone && (
                 <a
                   href={`tel:${normalizePhone(t.phone)}`}
-                  className="hidden items-center gap-2 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/25 sm:flex"
+                  className="hidden items-center gap-2 rounded-full border border-white/20 /15 px-4 py-2 text-sm font-semibold backdrop-blur-md transition sm:flex border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 >
                   <Phone className="h-4 w-4" />
                   Call
@@ -289,16 +289,10 @@ export default function RestaurantTemplate({
                 <WeeklyHoursPopup businessHours={t.businessHours}>
                   <button
                     type="button"
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold backdrop-blur-md transition-opacity hover:opacity-85 ${
-                      isStoreOpenNow
-                        ? "bg-emerald-500/90"
-                        : "bg-white/15 text-white"
-                    }`}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold backdrop-blur-md transition-opacity hover:opacity-85 ${ isStoreOpenNow ? "/90" : " /15 } border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80`}
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        isStoreOpenNow ? "bg-white" : "bg-white/60"
-                      }`}
+                      className={`h-1.5 w-1.5 rounded-full ${ isStoreOpenNow ? "bg-white" : "bg-white/60" }`}
                     />
                     {isStoreOpenNow ? "Open Now" : "Closed"}
 
@@ -655,9 +649,7 @@ export default function RestaurantTemplate({
                 </span>
 
                 <ChevronDown
-                  className={`h-4 w-4 transition-transform ${
-                    mobileCategoryOpen ? "rotate-180" : ""
-                  }`}
+                  className={`h-4 w-4 transition-transform ${ mobileCategoryOpen ? "rotate-180" : "" }`}
                 />
               </button>
 
@@ -765,9 +757,7 @@ export default function RestaurantTemplate({
                   aria-label="Vegetarian"
                 >
                   <SquareDot
-                    className={`h-5 w-5 stroke-[4] ${
-                      dietFilter === "veg" ? "text-green-500" : "text-green-200"
-                    }`}
+                    className={`h-5 w-5 stroke-[4] ${ dietFilter === "veg" ? "text-green-500" : "text-green-200" }`}
                   />
                 </button>
 
@@ -778,9 +768,7 @@ export default function RestaurantTemplate({
                   aria-label="Non-vegetarian"
                 >
                   <SquareDot
-                    className={`h-5 w-5 stroke-[4] ${
-                      dietFilter === "nonveg" ? "text-red-500" : "text-red-200"
-                    }`}
+                    className={`h-5 w-5 stroke-[4] ${ dietFilter === "nonveg" ? "text-red-500" : "text-red-200" }`}
                   />
                 </button>
               </div>
@@ -865,7 +853,7 @@ export default function RestaurantTemplate({
             </p>
 
             <Button
-              className="mt-5"
+              className="mt-5 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               variant="outline"
               onClick={() => {
                 setQ("");
@@ -972,7 +960,7 @@ export default function RestaurantTemplate({
                 {t.phone && (
                   <a
                     href={`tel:${normalizePhone(t.phone)}`}
-                    className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
+                    className="flex items-center gap-3 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <Phone className="h-4 w-4" />
                     {normalizePhone(t.phone)}
@@ -984,7 +972,7 @@ export default function RestaurantTemplate({
                     href={`https://wa.me/91${t.whatsappNumber}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
+                    className="flex items-center gap-3 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <span>💬</span>
                     WhatsApp
@@ -996,7 +984,7 @@ export default function RestaurantTemplate({
                     href={t.socialLinks.instagram}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
+                    className="flex items-center gap-3 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <Instagram className="h-4 w-4" />
                     Instagram
@@ -1008,7 +996,7 @@ export default function RestaurantTemplate({
                     href={t.socialLinks.facebook}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
+                    className="flex items-center gap-3 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   >
                     <Facebook className="h-4 w-4" />
                     Facebook
@@ -1071,9 +1059,7 @@ function CategoryOption({ active, icon, name, primaryColor, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm transition ${
-        active ? "font-semibold" : "text-slate-700 hover:bg-slate-50"
-      }`}
+      className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm transition ${ active ? "font-semibold" : " } bg-primary text-primary-foreground hover:bg-primary/90`}
       style={
         active
           ? {
@@ -1111,8 +1097,8 @@ function CategoryPill({ active, icon, name, primaryColor, onClick }) {
       onClick={onClick}
       className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition ${
         active
-          ? "text-white shadow-md"
-          : "bg-white text-slate-600 hover:bg-slate-100"
+          ? "shadow-md"
+          : "border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       }`}
       style={
         active
@@ -1166,9 +1152,7 @@ function PopularProduct({
 
           <span className="absolute left-2 top-2 rounded-lg bg-white/90 px-1 py-1 shadow-sm">
             <SquareDot
-              className={`h-4 w-4 stroke-[4] ${
-                diet === "nonveg" ? "text-red-500" : "text-green-500"
-              }`}
+              className={`h-4 w-4 stroke-[4] ${ diet === "nonveg" ? "text-red-500" : "text-green-500" }`}
             />
           </span>
         </Link>
@@ -1252,11 +1236,7 @@ function RestaurantProductCard({
       }}
     >
       <Card
-        className={`group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all duration-300 ${
-          !product.available
-            ? "opacity-70"
-            : "hover:-translate-y-1 hover:shadow-xl"
-        }`}
+        className={`group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all duration-300 ${ !product.available ? "opacity-70" : "hover:-translate-y-1 hover:shadow-xl" }`}
       >
         <div className="grid grid-cols-[125px_minmax(0,1fr)] gap-3 p-3">
           {/* IMAGE */}
@@ -1270,9 +1250,7 @@ function RestaurantProductCard({
                 loading="lazy"
                 src={product.images[0]}
                 alt={product.name}
-                className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${
-                  !product.available ? "grayscale" : ""
-                }`}
+                className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${ !product.available ? "grayscale" : "" }`}
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
 
@@ -1290,9 +1268,7 @@ function RestaurantProductCard({
             ) : null}
 
             <div
-              className={`restaurant-image-fallback absolute inset-0 items-center justify-center bg-slate-100 text-4xl ${
-                product.images?.[0] ? "hidden" : "flex"
-              }`}
+              className={`restaurant-image-fallback absolute inset-0 items-center justify-center bg-slate-100 text-4xl ${ product.images?.[0] ? "hidden" : "flex" }`}
             >
               {category.icon}
             </div>
@@ -1301,9 +1277,7 @@ function RestaurantProductCard({
 
             <span className="absolute left-2 top-2 rounded-lg bg-white/95 p-1 shadow-sm">
               <SquareDot
-                className={`h-4 w-4 stroke-[4] ${
-                  diet === "nonveg" ? "text-red-500" : "text-green-500"
-                }`}
+                className={`h-4 w-4 stroke-[4] ${ diet === "nonveg" ? "text-red-500" : "text-green-500" }`}
               />
             </span>
 
@@ -1366,7 +1340,7 @@ function RestaurantProductCard({
                   disabled
                   size="sm"
                   variant="outline"
-                  className="h-8 shrink-0 rounded-lg text-[11px]"
+                  className="h-8 shrink-0 rounded-lg text-[11px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 >
                   Unavailable
                 </Button>
@@ -1374,11 +1348,8 @@ function RestaurantProductCard({
                 <Link href={getProductUrl(slug, product.id, category.icon)}>
                   <Button
                     size="sm"
-                    className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold"
-                    style={{
-                      backgroundColor: tenant.primaryColor,
-                      color: getReadableColor(tenant.primaryColor || "#111827"),
-                    }}
+                    className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
                   >
                     Customize
                   </Button>
@@ -1466,7 +1437,7 @@ function ProductAction({
   return (
     <Button
       size="sm"
-      className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold"
+      className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       onClick={() => quickAdd(product)}
       style={{
         backgroundColor: tenant.primaryColor,

@@ -23,7 +23,7 @@ export default function AboutPage() {
       <header className="border-b border-white/10">
         <div className="container mx-auto flex items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center">
-            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg">
+            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
                 src="/indocia.webp"
                 alt="Indocia"
@@ -44,19 +44,19 @@ export default function AboutPage() {
 
       {/* Hero */}
       <section className="relative overflow-hidden py-24">
-        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-orange-500/20 blur-3xl" />
-        <div className="absolute -right-40 top-20 h-[500px] w-[500px] rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-primary/20 blur-3xl" />
+        <div className="absolute -right-40 top-20 h-[500px] w-[500px] rounded-full bg-primary/20 blur-3xl" />
 
         <div className="container relative mx-auto max-w-4xl px-6 text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs text-white/70">
-            <Sparkles className="h-4 w-4 text-orange-400" />
+            <Sparkles className="h-4 w-4 text-primary" />
             Built for local businesses
           </div>
 
           <h1 className="text-5xl font-black tracking-tight md:text-7xl">
             We help local businesses
             <br />
-            <span className="bg-gradient-to-r from-orange-400 via-rose-400 to-fuchsia-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
               get online faster.
             </span>
           </h1>
@@ -73,8 +73,8 @@ export default function AboutPage() {
       <section className="container mx-auto max-w-5xl px-6 py-16">
         <div className="grid gap-8 md:grid-cols-2">
           <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-8">
-            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/10">
-              <Store className="h-6 w-6 text-orange-400" />
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
+              <Store className="h-6 w-6 text-primary" />
             </div>
 
             <h2 className="text-2xl font-bold">Our mission</h2>
@@ -150,7 +150,7 @@ export default function AboutPage() {
 
       {/* CTA */}
       <section className="container mx-auto max-w-5xl px-6 py-20">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 p-10 text-center md:p-14">
+        <div className="relative overflow-hidden rounded-3xl bg-primary text-primary-foreground p-10 text-center md:p-14">
           <div className="relative">
             <h2 className="text-3xl font-black md:text-5xl">
               Your shop. Online in 60 seconds.
@@ -164,7 +164,7 @@ export default function AboutPage() {
             <Link href="/signup">
               <Button
                 size="lg"
-                className="mt-8 bg-white text-neutral-900 shadow-xl hover:bg-white/90"
+                className="mt-8 shadow-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 Start free
                 <ArrowRight className="ml-2 h-4 w-4" />

@@ -39,7 +39,7 @@ function HeroPhone({ hero }) {
       whileHover={{ rotateY: -4, rotateX: 3 }}
     >
       <div className="relative h-[580px] w-[290px]">
-        <div className="absolute -inset-10 rounded-full bg-gradient-to-br from-orange-500/40 via-rose-500/30 to-fuchsia-500/30 blur-3xl" />
+        <div className="absolute -inset-10 rounded-full bg-gradient-to-br from-orange-500/40 via-rose-500/30 to-primary/30 blur-3xl" />
 
         <div className="relative h-full w-full rounded-[48px] border-4 border-neutral-800 bg-gradient-to-b from-neutral-800 to-neutral-950 p-2 shadow-2xl">
           <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-gradient-to-b from-neutral-50 to-white">
@@ -98,7 +98,7 @@ function HeroPhone({ hero }) {
                       </div>
                       <button
                         type="button"
-                        className="rounded-full bg-amber-700 px-2 py-0.5 text-[8px] text-white"
+                        className="rounded-full px-2 py-0.5 text-[8px] bg-primary text-primary-foreground hover:bg-primary/90"
                       >
                         + Add
                       </button>
@@ -166,7 +166,7 @@ export function Navbar({ config }) {
     <nav className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
       <div className="container mx-auto flex items-center justify-between px-6 py-3">
         <Link href="/" className="flex items-center gap-2 font-bold text-lg">
-          <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 text-white shadow-lg shadow-rose-500/30">
+          <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/30">
             <img
               src="/indocia.webp"
               alt="Indocia"
@@ -185,7 +185,7 @@ export function Navbar({ config }) {
           <Link href={config.primaryHref || "/signup"}>
             <Button
               size="sm"
-              className="bg-gradient-to-r from-orange-500 to-rose-500 hover:opacity-95"
+              className="bg-primary text-primary-foreground hover:opacity-95"
             >
               Start free
             </Button>
@@ -233,7 +233,7 @@ function Hero({ config, heroRef, onMove }) {
     >
       <Breadcrumbs items={config.breadcrumbs} />
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] animate-pulse rounded-full bg-orange-500/30 blur-3xl" />
+        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] animate-pulse rounded-full bg-primary/20 blur-3xl" />
         <div
           className="absolute -right-32 top-20 h-[500px] w-[500px] animate-pulse rounded-full bg-fuchsia-500/30 blur-3xl"
           style={{ animationDelay: "1s" }}
@@ -287,7 +287,7 @@ function Hero({ config, heroRef, onMove }) {
             <h1 className="text-5xl font-black leading-[0.95] tracking-tight md:text-7xl">
               {config.title}
               <br />
-              <span className="bg-gradient-to-r from-orange-400 via-rose-400 to-fuchsia-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
                 {config.titleAccent}
               </span>
             </h1>
@@ -300,7 +300,7 @@ function Hero({ config, heroRef, onMove }) {
               <Link href={config.primaryHref || "/signup"}>
                 <Button
                   size="lg"
-                  className="h-12 bg-gradient-to-r from-orange-500 to-rose-500 px-6 shadow-[0_10px_40px_-10px_rgba(251,113,133,0.6)] hover:opacity-95"
+                  className="h-12 bg-primary text-primary-foreground px-6 shadow-[0_10px_40px_-10px_rgba(251,113,133,0.6)] hover:opacity-95"
                 >
                   {config.primaryCta}
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -311,7 +311,7 @@ function Hero({ config, heroRef, onMove }) {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="h-12 border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                  className="h-12 border-white/20 bg-white/5 text-white hover:bg-white/10"
                 >
                   {config.secondaryCta}
                 </Button>
@@ -365,7 +365,7 @@ function Steps({ config }) {
       <h2 className="text-center text-4xl font-black leading-tight md:text-5xl">
         {config.steps.title}
         <br />
-        <span className="bg-gradient-to-r from-orange-400 to-fuchsia-400 bg-clip-text text-transparent">
+        <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
           {config.steps.titleAccent}
         </span>
       </h2>
@@ -391,7 +391,7 @@ function Steps({ config }) {
                 <div className="bg-gradient-to-b from-orange-400 to-rose-500 bg-clip-text text-5xl font-black text-transparent">
                   {step.n}
                 </div>
-                <Icon className="mt-4 h-7 w-7 text-orange-400" />
+                <Icon className="mt-4 h-7 w-7 text-primary" />
                 <div className="mt-3 text-lg font-bold text-white">
                   {step.title}
                 </div>
@@ -413,7 +413,7 @@ function WhatsAppDemo({ config }) {
           <h2 className="text-4xl font-black leading-tight md:text-5xl">
             {config.whatsapp.title}
             <br />
-            <span className="bg-gradient-to-r from-orange-400 to-fuchsia-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
               {config.whatsapp.titleAccent}
             </span>
           </h2>
@@ -501,7 +501,7 @@ function FAQ({ config }) {
               <summary className="cursor-pointer list-none text-sm font-semibold text-white md:text-base [&::-webkit-details-marker]:hidden">
                 <span className="flex items-start justify-between gap-4">
                   {item.q}
-                  <span className="mt-0.5 shrink-0 text-orange-400 transition group-open:rotate-45">
+                  <span className="mt-0.5 shrink-0 text-primary transition group-open:rotate-45">
                     +
                   </span>
                 </span>
@@ -532,7 +532,7 @@ function Related({ config }) {
             <Link
               key={link.href}
               href={link.href}
-              className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3.5 text-sm text-white/70 transition hover:border-orange-400/40 hover:bg-white/10 hover:text-white"
+              className="group flex items-center gap-3 rounded-xl border border-white/10 /5 px-4 py-3.5 text-sm /70 transition hover:border-primary/40/40 border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               {link.icon && <span className="text-xl">{link.icon}</span>}
               <span className="font-medium">{link.label}</span>
@@ -625,7 +625,7 @@ function CTA({ config }) {
         whileHover={{ rotateX: 2, scale: 1.01 }}
         style={{ transformPerspective: 1000 }}
       >
-        <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 p-14 text-center text-white">
+        <Card className="relative overflow-hidden border-0 bg-primary text-primary-foreground p-14 text-center text-white">
           <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full bg-white/20 blur-3xl" />
           <div className="absolute -bottom-32 -left-32 h-80 w-80 rounded-full bg-black/20 blur-3xl" />
 
@@ -648,7 +648,7 @@ function CTA({ config }) {
               <Button
                 size="lg"
                 variant="secondary"
-                className="mt-8 h-14 bg-white px-8 text-base text-neutral-900 shadow-2xl hover:bg-white/90"
+                className="mt-8 h-14 px-8 text-base shadow-2xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
               >
                 {config.cta.button}
                 <ArrowRight className="ml-2 h-5 w-5" />
@@ -670,7 +670,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
   return (
     <footer className="relative mt-10 overflow-hidden border-t border-white/10 bg-neutral-950">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-orange-500/10 blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
         <div className="absolute right-0 top-20 h-96 w-96 rounded-full bg-fuchsia-500/10 blur-3xl" />
         <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/5 blur-3xl" />
       </div>
@@ -679,7 +679,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
         <div className="grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-5 lg:gap-10">
           <div className="lg:col-span-2">
             <Link href="/" className="inline-flex items-center">
-              <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-500 shadow-lg shadow-rose-500/20">
+              <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
                 <img
                   src="/indocia.webp"
                   alt="Indocia"
@@ -691,7 +691,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
             <h3 className="mt-6 max-w-md text-2xl font-black tracking-tight text-white">
               {config.footer.title}
               <br />
-              <span className="bg-gradient-to-r from-orange-400 via-rose-400 to-fuchsia-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
                 {config.footer.titleAccent}
               </span>
             </h3>
@@ -723,7 +723,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on Instagram"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-pink-500/40 hover:bg-pink-500/10 hover:text-pink-400"
+                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                 >
                   <Instagram className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -733,7 +733,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on Facebook"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-400"
+                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                 >
                   <Facebook className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -743,7 +743,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on LinkedIn"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-400"
+                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                 >
                   <Linkedin className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -753,7 +753,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on WhatsApp"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/50 transition-all hover:-translate-y-1 hover:border-green-500/40 hover:bg-green-500/10 hover:text-green-400"
+                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                 >
                   <WhatsAppIcon className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -834,7 +834,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
               <li>
                 <Link
                   href="/industries"
-                  className="font-medium text-orange-400/80 transition hover:text-orange-400"
+                  className="font-medium text-primary/80 transition hover:text-primary"
                 >
                   All industries →
                 </Link>

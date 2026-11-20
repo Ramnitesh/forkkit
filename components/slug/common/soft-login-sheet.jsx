@@ -449,11 +449,8 @@ export default function SoftLoginSheet({
             type="button"
             disabled={busy}
             onClick={footerAction}
-            className="h-12 w-full text-base font-semibold"
-            style={{
-              background: primary,
-              color: getReadableColor(primary),
-            }}
+            className="h-12 w-full text-base font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+
           >
             {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : null}
 

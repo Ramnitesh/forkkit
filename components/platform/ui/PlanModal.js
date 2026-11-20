@@ -173,7 +173,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
           onClick={onClose}
           disabled={saving}
           aria-label="Close"
-          className="h-9 w-9 rounded-lg hover:bg-slate-100 text-slate-500 text-xl"
+          className="h-9 w-9 rounded-lg text-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
         >
           ×
         </button>
@@ -295,7 +295,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
               type="button"
               onClick={addFeature}
               disabled={saving || !featureInput.trim()}
-              className="px-4 rounded-xl bg-slate-900 text-white text-sm font-medium disabled:opacity-40"
+              className="px-4 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-40"
             >
               Add
             </button>
@@ -344,14 +344,10 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
             onClick={() => updateField("active", !form.active)}
             disabled={saving || isFreePlan}
             aria-label="Toggle plan availability"
-            className={`relative h-6 w-11 rounded-full transition ${
-              form.active ? "bg-indigo-600" : "bg-slate-300"
-            } disabled:opacity-50`}
+            className={`relative h-6 w-11 rounded-full transition ${ form.active ? "bg-indigo-600" : "bg-slate-300" } disabled:opacity-50`}
           >
             <span
-              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${
-                form.active ? "left-6" : "left-1"
-              }`}
+              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${ form.active ? "left-6" : "left-1" }`}
             />
           </button>
         </div>
@@ -362,7 +358,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
           type="button"
           onClick={onClose}
           disabled={saving}
-          className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50"
+          className="px-4 py-2.5 rounded-xl border text-sm font-medium disabled:opacity-50 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
         >
           Cancel
         </button>
@@ -371,7 +367,7 @@ export default function PlanModal({ plan, onClose, onRefresh }) {
           type="button"
           onClick={save}
           disabled={saving}
-          className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
+          className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {saving
             ? editing
