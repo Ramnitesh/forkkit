@@ -35,6 +35,7 @@ import {
 } from "@/lib/outlet-context";
 import { isServiceTemplate } from "@/lib/product-types";
 import { canAccess } from "@/lib/permissions";
+import { canAccessBusinessRoute } from "@/lib/business-route-access";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 import AppHeader from "@/components/business/app-header";
@@ -162,6 +163,21 @@ export default function BusinessLayout({ children }) {
     setSidebarOpen(false);
   }, [pathname]);
 
+  /*
+   * One gate for every business page. The sidebar hides links a user cannot
+   * use, but that is only cosmetic - this uses the authoritative role and
+   * permissions from /business/me to bounce deep links and typed URLs before
+   * the page content is rendered. See lib/business-route-access.js for the
+   * route -> role/permission map (deny-by-default for unknown routes).
+   */
+  useEffect(() => {
+    if (!ready || !pathname) return;
+
+    if (!canAccessBusinessRoute(pathname, user)) {
+      router.replace("/business");
+    }
+  }, [ready, pathname, user, router]);
+
   // Lock body scroll while mobile sidebar open
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -228,6 +244,15 @@ export default function BusinessLayout({ children }) {
       />
     );
 
+  /* Keep the page hidden while the effect above performs the redirect. */
+  if (!canAccessBusinessRoute(pathname, user))
+    return (
+      <LoadingScreen
+        title="Checking access..."
+        subtitle="Taking you back to the dashboard"
+      />
+    );
+
   const logout = () => {
     localStorage.clear();
     router.replace("/business/login");
@@ -246,6 +271,9 @@ export default function BusinessLayout({ children }) {
   const hasModule = (key) => enabledModules.includes(key);
 
   const NavItem = ({ href, icon: Icon, children }) => {
+    /* Belt-and-braces: never render a link this user cannot follow. */
+    if (!canAccessBusinessRoute(href, user)) return null;
+
     const active = pathname === href;
     return (
       <Link

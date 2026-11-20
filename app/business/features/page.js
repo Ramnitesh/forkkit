@@ -37,6 +37,7 @@ import {
   UserPlus,
   MessageCircle,
   ShieldCheck,
+  Compass,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -51,6 +52,12 @@ import {
 } from "@/components/ui/dialog";
 
 import { FEATURES } from "@/lib/modules";
+import { useTenantStore } from "@/lib/tenant-store";
+import {
+  getBusinessTypeLabel,
+  getRecommendedFeatures,
+} from "@/lib/industry-setup";
+import { getTemplateLabel } from "@/lib/templates";
 import {
   consumeUpgradeParams,
   FEATURE_UPGRADE_CHECKOUT_PARAM,
@@ -377,6 +384,21 @@ const FEATURE_PREVIEWS = {
   },
 };
 
+/*
+ * Features most businesses add first, whatever their industry. These are the
+ * "Recommended for you" picks on the Discover tab. The tenant's own industry
+ * recommendations (lib/industry-setup.js `recommendedFeatures`) are shown in a
+ * separate section and take precedence, so a feature never appears twice.
+ */
+const POPULAR_FEATURE_KEYS = [
+  "customers",
+  "invoices",
+  "inventory",
+  "bookings",
+  "premiumStorefront",
+  "catalog250",
+];
+
 const FEATURE_CATEGORIES = [
   {
     key: "all",
@@ -465,6 +487,46 @@ function daysLeft(expiresAt) {
   return Math.ceil((expiry.getTime() - Date.now()) / 86400000);
 }
 
+/*
+ * "Purchased" = the tenant has an activation row for it (active, expired or
+ * turned off) or it is the free base feature. An open first-payment request
+ * has no activation row yet, so it stays in Discover with its awaiting badge.
+ */
+function isPurchasedFeature(feature) {
+  return Boolean(feature.activation) || Boolean(feature.isBase);
+}
+
+/*
+ * An open renewal request keeps the activation row active underneath. The
+ * free base feature has no activation row but is always active.
+ */
+function isFeatureActive(feature) {
+  return (
+    Boolean(feature) &&
+    (feature.state === "active" ||
+      Boolean(feature.isBase) ||
+      feature.activation?.status === "active")
+  );
+}
+
+function featureMatchesQuery(feature, query) {
+  if (!query) return true;
+
+  const guide = getFeatureGuide(feature);
+
+  return [
+    feature.label,
+    feature.description,
+    guide.bestFor,
+    guide.helps,
+    guide.example,
+    ...guide.includes,
+  ]
+    .join(" ")
+    .toLowerCase()
+    .includes(query);
+}
+
 function featureSortRank(feature, selected) {
   const isSelected = selected.includes(feature.key);
 
@@ -533,7 +595,9 @@ function getRequirementLabels(featureKey) {
 export default function FeaturesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tenant = useTenantStore((state) => state.tenant);
 
+  const [featureTab, setFeatureTab] = useState("discover");
   const [features, setFeatures] = useState([]);
   const [pendingRequest, setPendingRequest] = useState(null);
   const [billingHistory, setBillingHistory] = useState([]);
@@ -704,32 +768,119 @@ export default function FeaturesPage() {
     [selected, byKey],
   );
 
-  const visibleFeatures = useMemo(() => {
+  /* Purchased = an activation row exists, or the free base feature. */
+  const purchasedFeatures = useMemo(
+    () => features.filter(isPurchasedFeature),
+    [features],
+  );
+
+  /*
+   * The tenant's industry comes from the business layout's tenant store.
+   * Legacy tenants without an industry fall back to their storefront template
+   * so they still get a sensible industry-based section.
+   */
+  const industryKey = tenant?.industry || tenant?.template || "";
+  const industryLabel = getBusinessTypeLabel(
+    tenant?.industry,
+    tenant?.industrySetup,
+    tenant?.template ? getTemplateLabel(tenant.template) : "your industry",
+  );
+  const industryFeatureKeys = useMemo(
+    () => getRecommendedFeatures(industryKey),
+    [industryKey],
+  );
+
+  /*
+   * One list of sections drives both tabs so every card is rendered exactly
+   * the same way. Discover has three sections (industry recommendations win
+   * over the generic popular picks); Manage has just the tenant's features.
+   */
+  const sections = useMemo(() => {
     const category = FEATURE_CATEGORIES.find(
       (item) => item.key === activeCategory,
     );
     const query = searchQuery.trim().toLowerCase();
+    const byRank = (a, b) =>
+      featureSortRank(a, selected) - featureSortRank(b, selected);
 
-    return features
-      .filter((feature) => {
-        const matchesCategory =
-          !category?.featureKeys || category.featureKeys.includes(feature.key);
-        const guide = getFeatureGuide(feature);
-        const searchableText = [
-          feature.label,
-          feature.description,
-          guide.bestFor,
-          guide.helps,
-          guide.example,
-          ...guide.includes,
-        ]
-          .join(" ")
-          .toLowerCase();
+    if (featureTab === "manage") {
+      const owned = purchasedFeatures
+        .filter((feature) => featureMatchesQuery(feature, query))
+        .sort(byRank);
 
-        return matchesCategory && (!query || searchableText.includes(query));
-      })
-      .sort((a, b) => featureSortRank(a, selected) - featureSortRank(b, selected));
-  }, [activeCategory, features, searchQuery, selected]);
+      return owned.length
+        ? [
+            {
+              id: "owned",
+              title: "Your features",
+              description:
+                "Everything currently active, or previously purchased and available to bring back.",
+              Icon: Check,
+              features: owned,
+            },
+          ]
+        : [];
+    }
+
+    const matchesFilters = (feature) =>
+      (!category?.featureKeys || category.featureKeys.includes(feature.key)) &&
+      featureMatchesQuery(feature, query);
+    const available = features.filter(
+      (feature) => !isPurchasedFeature(feature) && matchesFilters(feature),
+    );
+
+    const industry = available.filter((feature) =>
+      industryFeatureKeys.includes(feature.key),
+    );
+    const recommended = available.filter(
+      (feature) =>
+        POPULAR_FEATURE_KEYS.includes(feature.key) &&
+        !industryFeatureKeys.includes(feature.key),
+    );
+    const other = available.filter(
+      (feature) =>
+        !POPULAR_FEATURE_KEYS.includes(feature.key) &&
+        !industryFeatureKeys.includes(feature.key),
+    );
+
+    return [
+      {
+        id: "recommended",
+        title: "Recommended for you",
+        description: "Tools businesses like yours add most often.",
+        Icon: Sparkles,
+        features: recommended.sort(byRank),
+      },
+      {
+        id: "industry",
+        title: `Popular with ${industryLabel} businesses`,
+        description: `Based on your industry · ${industryLabel}`,
+        Icon: Building2,
+        features: industry.sort(byRank),
+      },
+      {
+        id: "other",
+        title: "All other features",
+        description: "Browse the rest of the marketplace.",
+        Icon: Layers,
+        features: other.sort(byRank),
+      },
+    ].filter((section) => section.features.length);
+  }, [
+    activeCategory,
+    features,
+    featureTab,
+    industryFeatureKeys,
+    industryLabel,
+    purchasedFeatures,
+    searchQuery,
+    selected,
+  ]);
+
+  const visibleCount = sections.reduce(
+    (sum, section) => sum + section.features.length,
+    0,
+  );
 
   /*
    * Drop the config panel if its feature stopped being active - turned off,
@@ -738,7 +889,7 @@ export default function FeaturesPage() {
    * settings") from going stale too.
    */
   useEffect(() => {
-    if (configKey && byKey[configKey]?.state !== "active") {
+    if (configKey && !isFeatureActive(byKey[configKey])) {
       setConfigKey("");
     }
   }, [configKey, byKey]);
@@ -982,21 +1133,38 @@ export default function FeaturesPage() {
         <div className="relative max-w-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-primary-foreground/90 backdrop-blur">
             <Sparkles className="h-3.5 w-3.5" />
-            Premium feature marketplace
+            {featureTab === "manage"
+              ? "Your feature workspace"
+              : "Premium feature marketplace"}
           </span>
           <h1 className="mt-2 text-xl font-extrabold leading-tight tracking-tight sm:text-3xl">
-            Choose the tools your{" "}
-            <span className="bg-gradient-to-r from-rose-300 via-pink-200 to-rose-400 bg-clip-text text-transparent">
-              business needs
-            </span>
+            {featureTab === "manage" ? (
+              <>
+                Everything you&apos;ve{" "}
+                <span className="bg-gradient-to-r from-rose-300 via-pink-200 to-rose-400 bg-clip-text text-transparent">
+                  already added
+                </span>
+              </>
+            ) : (
+              <>
+                Choose the tools your{" "}
+                <span className="bg-gradient-to-r from-rose-300 via-pink-200 to-rose-400 bg-clip-text text-transparent">
+                  business needs
+                </span>
+              </>
+            )}
           </h1>
           <p className="mt-2 text-xs leading-5 text-white/70 sm:text-sm">
-            See what each feature does before you add it. Billed yearly unless
-            marked free for life.
+            {featureTab === "manage"
+              ? "Review what is active, update settings, and renew or turn off features anytime."
+              : "See what each feature does before you add it. Billed yearly unless marked free for life."}
           </p>
         </div>
         <div className="relative mt-3 grid grid-cols-3 gap-2">
-          {["Find your need", "Check if it fits", "Add when ready"].map(
+          {(featureTab === "manage"
+            ? ["Review your features", "Update settings", "Renew anytime"]
+            : ["Find your need", "Check if it fits", "Add when ready"]
+          ).map(
             (step, index) => (
               <div
                 key={step}
@@ -1036,6 +1204,49 @@ export default function FeaturesPage() {
         </Card>
       )}
 
+      {/* Purchased features live on their own tab; everything else is Discover. */}
+      {!checkoutMode && (
+        <div
+          role="tablist"
+          aria-label="Feature views"
+          className="inline-flex w-full gap-1 rounded-xl border bg-muted/40 p-1 sm:w-auto"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={featureTab === "discover"}
+            onClick={() => setFeatureTab("discover")}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
+              featureTab === "discover"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Compass className="h-4 w-4" />
+            Discover Features
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={featureTab === "manage"}
+            onClick={() => setFeatureTab("manage")}
+            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
+              featureTab === "manage"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Settings2 className="h-4 w-4" />
+            Manage My Features
+            {purchasedFeatures.length > 0 && (
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                {purchasedFeatures.length}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex h-64 items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -1044,6 +1255,7 @@ export default function FeaturesPage() {
         <>
           {!checkoutMode && (
             <>
+          {featureTab === "discover" ? (
           <section aria-labelledby="feature-finder-title">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h2 id="feature-finder-title" className="text-base font-bold sm:text-lg">
@@ -1103,16 +1315,53 @@ export default function FeaturesPage() {
               })}
             </div>
           </section>
+          ) : (
+          <section className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-bold sm:text-lg">
+                Manage My Features
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Review, renew, configure, or turn off the features you have
+                purchased.
+              </p>
+            </div>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <label className="relative block w-full sm:w-64">
+                <span className="sr-only">Search your features</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search your features"
+                  className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                />
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 shrink-0 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                onClick={openBillingHistory}
+              >
+                <ReceiptText className="mr-2 h-4 w-4" />
+                View billing history
+              </Button>
+            </div>
+          </section>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b pb-2">
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold sm:text-base">
-                {FEATURE_CATEGORIES.find(
-                  (category) => category.key === activeCategory,
-                )?.label || "Features"}
+                {featureTab === "manage"
+                  ? "Purchased features"
+                  : FEATURE_CATEGORIES.find(
+                      (category) => category.key === activeCategory,
+                    )?.label || "Features"}
               </h3>
               <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-                {visibleFeatures.length}
+                {visibleCount}
               </span>
             </div>
             <div
@@ -1134,17 +1383,39 @@ export default function FeaturesPage() {
             </div>
           </div>
 
-          {visibleFeatures.length > 0 ? (
+          {sections.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleFeatures.map((feature) => {
+            {sections.flatMap((section) => [
+              <div key={`${section.id}-heading`} className="col-span-full mt-4 first:mt-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <section.Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <h4 className="text-sm font-bold sm:text-base">
+                      {section.title}
+                    </h4>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                      {section.features.length}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {section.description}
+                  </p>
+                </div>
+              </div>,
+              ...section.features.map((feature) => {
               const Icon = ICONS[feature.icon] || Sparkles;
 
               /*
                * `state` comes from the server: active / pending / expired /
                * deactivated / available. `activation` is the underlying row
                * (startedAt, expiresAt, amount, paymentRef) when one exists.
+               * An open renewal request reports state "pending" while the
+               * activation row is still active - keep it manageable.
                */
-              const isActive = feature.state === "active";
+              const isOwned = isPurchasedFeature(feature);
+              const isActive = isOwned && isFeatureActive(feature);
               const isPending = feature.state === "pending";
               const isSelected = selected.includes(feature.key);
               const cardCategory = FEATURE_CATEGORIES.find((category) =>
@@ -1519,37 +1790,37 @@ export default function FeaturesPage() {
                     </div>
                   ) : (
                     <div className="mt-auto flex items-center gap-2 pt-4">
-                      {isPending ? (
-                        <span className="flex-1 text-[11px] font-medium text-neutral-700">
-                          Awaiting payment confirmation
-                        </span>
-                      ) : isActive ? (
+                      {isActive ? (
                         <>
                           <span className="flex-1 text-[11px] text-muted-foreground">
-                            {isFree
-                              ? "Included at no cost"
-                              : left !== null && left >= 0
-                                ? `Active · ${left} day${left === 1 ? "" : "s"} left`
-                                : "Active"}
+                            {isPending
+                              ? "Renewal awaiting confirmation"
+                              : isFree
+                                ? "Included at no cost"
+                                : left !== null && left >= 0
+                                  ? `Active · ${left} day${left === 1 ? "" : "s"} left`
+                                  : "Active"}
                           </span>
 
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="shrink-0 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                            onClick={() => {
-                              trackBusinessEvent("feature_manage_open", "/business/features");
+                          {feature.key !== "customerLogin" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="shrink-0 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                              onClick={() => {
+                                trackBusinessEvent("feature_manage_open", "/business/features");
 
-                              setManageKey(feature.key);
-                            }}
-                          >
-                            <Settings2 className="mr-1 h-3.5 w-3.5" />
-                            Manage
-                          </Button>
+                                setManageKey(feature.key);
+                              }}
+                            >
+                              <Settings2 className="mr-1 h-3.5 w-3.5" />
+                              Manage
+                            </Button>
+                          )}
                         </>
-                      ) : feature.key === "customerLogin" ? (
-                        <span className="flex-1 text-[11px] text-muted-foreground">
-                          Always included
+                      ) : isPending ? (
+                        <span className="flex-1 text-[11px] font-medium text-neutral-700">
+                          Awaiting payment confirmation
                         </span>
                       ) : (
                         <>
@@ -1579,15 +1850,21 @@ export default function FeaturesPage() {
                   )}
                 </Card>
               );
-            })}
+              }),
+            ])}
             </div>
           ) : (
             <Card className="flex flex-col items-center px-6 py-12 text-center shadow-sm">
               <Search className="h-8 w-8 text-muted-foreground" />
-              <h3 className="mt-3 font-bold">No matching features</h3>
+              <h3 className="mt-3 font-bold">
+                {featureTab === "manage"
+                  ? "No purchased features yet"
+                  : "No matching features"}
+              </h3>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                Try a different search, or view all features to explore the
-                complete marketplace.
+                {featureTab === "manage"
+                  ? "Features you add will appear here, where you can manage and renew them."
+                  : "Try a different search, or view all features to explore the complete marketplace."}
               </p>
               <Button
                 className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
@@ -1595,9 +1872,12 @@ export default function FeaturesPage() {
                 onClick={() => {
                   setSearchQuery("");
                   setActiveCategory("all");
+                  if (featureTab === "manage") setFeatureTab("discover");
                 }}
               >
-                View all features
+                {featureTab === "manage"
+                  ? "Browse features"
+                  : "View all features"}
               </Button>
             </Card>
           )}
@@ -1614,7 +1894,7 @@ export default function FeaturesPage() {
 
           {configKey &&
             CONFIGURABLE[configKey] &&
-            byKey[configKey]?.state === "active" && (
+            isFeatureActive(byKey[configKey]) && (
               <Card className="mt-6 p-5">
                 <div className="mb-5 flex items-center justify-between gap-3">
                   <div>

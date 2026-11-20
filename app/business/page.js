@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { useTenantStore } from "@/lib/tenant-store";
 import { hasPermission } from "@/lib/permissions";
+import { canAccessBusinessRoute } from "@/lib/business-route-access";
 
 const DownloadMenuQR = dynamic(
   () => import("@/components/ui/download-menu-qr"),
@@ -337,6 +338,12 @@ export default function BusinessDashboard() {
 
   const can = (moduleKey) => hasPermission(accessUser, moduleKey, "read");
   const hasModule = (key) => modules.includes(key);
+
+  /* Features are billing/marketplace surfaces - staff never see their links. */
+  const canManageFeatures = canAccessBusinessRoute(
+    "/business/features",
+    accessUser,
+  );
 
   const canViewOrders = can("orders");
   const canViewCustomers = hasModule("customers") && can("customers");
@@ -964,30 +971,32 @@ ${storefrontUrl}
               Google reviews
             </Button>
 
-            <Link href="/business/features" className="block">
-              {planIsExpired ? (
-                <Button
-                  size="sm"
-                  className="w-full bg-gradient-to-r sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                  Renew plan
-                </Button>
-              ) : planIsFree ? (
-                <Button
-                  size="sm"
-                  className="w-full bg-primary text-primary-foreground sm:w-auto"
-                >
-                  <Crown className="mr-1.5 h-3.5 w-3.5" />
-                  Browse features
-                </Button>
-              ) : (
-                <Button variant="outline" size="sm" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
-                  <Settings2 className="mr-1.5 h-3.5 w-3.5" />
-                  Manage features
-                </Button>
-              )}
-            </Link>
+            {canManageFeatures && (
+              <Link href="/business/features" className="block">
+                {planIsExpired ? (
+                  <Button
+                    size="sm"
+                    className="w-full bg-gradient-to-r sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                    Renew plan
+                  </Button>
+                ) : planIsFree ? (
+                  <Button
+                    size="sm"
+                    className="w-full bg-primary text-primary-foreground sm:w-auto"
+                  >
+                    <Crown className="mr-1.5 h-3.5 w-3.5" />
+                    Browse features
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                    <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+                    Manage features
+                  </Button>
+                )}
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -1021,23 +1030,28 @@ ${storefrontUrl}
                 {plan.expiresAt
                   ? ` on ${new Date(plan.expiresAt).toLocaleString()}`
                   : ""}
-                . Renew now to keep your storefront and all features active.
+                .{" "}
+                {canManageFeatures
+                  ? "Renew now to keep your storefront and all features active."
+                  : "Ask the account owner to renew it."}
               </p>
 
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                <Link href="/business/features">
-                  <Button size="sm" className="bg-destructive hover:bg-destructive/90">
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                    Renew Plan
-                  </Button>
-                </Link>
+              {canManageFeatures && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <Link href="/business/features">
+                    <Button size="sm" className="bg-destructive hover:bg-destructive/90">
+                      <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                      Renew Plan
+                    </Button>
+                  </Link>
 
-                <Link href="/business/features">
-                  <Button size="sm" variant="outline">
-                    View plans
-                  </Button>
-                </Link>
-              </div>
+                  <Link href="/business/features">
+                    <Button size="sm" variant="outline">
+                      View plans
+                    </Button>
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </Card>

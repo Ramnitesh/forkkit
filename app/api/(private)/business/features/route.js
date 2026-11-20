@@ -23,14 +23,14 @@ import { logTenantActivity } from "@/lib/platform-analytics";
  * and records the two mutations the Features page performs -
  * a payment request for a bundle, and switching a feature off.
  *
- * Reads are open to every dashboard role (staff pages gate on
- * the tenant's features too). Mutations spend or revoke money,
- * so they stay owner-only, exactly like the old subscription
- * route this replaces.
+ * Reads are for the Features page only, so staff cannot browse
+ * billing or the marketplace. Staff pages gate on the tenant's
+ * enabled modules from /api/business/me instead. Mutations spend
+ * or revoke money, so they remain owner-only.
  * =========================================================
  */
 
-const FEATURE_READ_ROLES = ["owner", "manager", "staff", "super_admin"];
+const FEATURE_READ_ROLES = ["owner", "manager", "super_admin"];
 
 const FEATURE_BILLING_ROLES = ["owner", "super_admin"];
 

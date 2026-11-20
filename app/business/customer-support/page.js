@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,6 +15,7 @@ import {
   Store,
 } from "lucide-react";
 
+import { canAccessBusinessRoute } from "@/lib/business-route-access";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { WhatsAppIcon } from "@/components/landing/whatsapp-support-button";
@@ -61,8 +65,25 @@ const QUICK_LINKS = [
 ];
 
 export default function CustomerSupportPage() {
+  const [accessUser, setAccessUser] = useState(null);
+
+  /* Hide any quick link the signed-in role is not allowed to open. */
+  useEffect(() => {
+    try {
+      setAccessUser(
+        JSON.parse(localStorage.getItem("indocia-user") || "null"),
+      );
+    } catch {
+      setAccessUser(null);
+    }
+  }, []);
+
   const whatsappUrl = supportWhatsappUrl(
     "Hi Indocia, I need help with my business dashboard.",
+  );
+
+  const quickLinks = QUICK_LINKS.filter((link) =>
+    canAccessBusinessRoute(link.href, accessUser),
   );
 
   return (
@@ -150,7 +171,7 @@ export default function CustomerSupportPage() {
           <p className="text-sm text-slate-500">A little context helps support resolve issues faster.</p>
         </div>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
-          {QUICK_LINKS.map(({ href, label, description }) => (
+          {quickLinks.map(({ href, label, description }) => (
             <Link
               key={href}
               href={href}
