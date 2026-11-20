@@ -530,29 +530,28 @@ export default function MembershipPanel({ embedded = false }) {
     <div className={selectedPlanId ? "w-full min-w-0 py-3" : "w-full"}>
       {/* Header */}
       {!selectedPlanId && (
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           {embedded ? null : (
             <>
               <div className="flex items-center gap-2">
-                <Crown className="h-6 w-6 text-amber-500" />
-                <h1 className="text-2xl font-bold">Membership</h1>
+                <Crown className="h-5 w-5 text-amber-500 sm:h-6 sm:w-6" />
+                <h1 className="text-xl font-bold sm:text-2xl">Membership</h1>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Sell paid memberships - members get discounts and benefits on
-                eligible orders, services and bookings. Every customer&apos;s
-                usage is tracked separately.
+              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                Sell paid memberships with discounts and benefits. Each
+                customer&apos;s usage is tracked separately.
               </p>
             </>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowGroup(true)}>
-            <FolderOpen className="mr-2 h-4 w-4" />
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <Button variant="outline" className="h-10 rounded-xl sm:h-9" onClick={() => setShowGroup(true)}>
+            <FolderOpen className="mr-1.5 h-4 w-4 sm:mr-2" />
             New group
           </Button>
-          <Button onClick={() => openPlanDialog()}>
-            <Plus className="mr-2 h-4 w-4" />
+          <Button className="h-10 rounded-xl sm:h-9" onClick={() => openPlanDialog()}>
+            <Plus className="mr-1.5 h-4 w-4 sm:mr-2" />
             New plan
           </Button>
         </div>
@@ -578,34 +577,34 @@ export default function MembershipPanel({ embedded = false }) {
       )}
 
       {!selectedPlanId && (
-        <div className="mb-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-y py-3 text-sm">
-          <p>
-            <span className="font-bold text-foreground">
+        <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-3">
+          <div className="rounded-xl border border-neutral-200 bg-white p-2.5 text-center shadow-sm sm:p-3 sm:text-left">
+            <p className="text-lg font-bold leading-none text-foreground sm:text-xl">
               {memberships.filter((membership) => membership.status === "active").length}
-            </span>{" "}
-            <span className="text-muted-foreground">active members</span>
-          </p>
-          <p>
-            <span className="font-bold text-foreground">
+            </p>
+            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-[11px] sm:normal-case sm:tracking-normal">Active</p>
+          </div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-2.5 text-center shadow-sm sm:p-3 sm:text-left">
+            <p className="text-lg font-bold leading-none text-foreground sm:text-xl">
               {memberships.filter((membership) => membership.sharedRunId).length}
-            </span>{" "}
-            <span className="text-muted-foreground">shared accounts</span>
-          </p>
-          <p>
-            <span className="font-bold text-foreground">
+            </p>
+            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-[11px] sm:normal-case sm:tracking-normal">Shared</p>
+          </div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-2.5 text-center shadow-sm sm:p-3 sm:text-left">
+            <p className="text-lg font-bold leading-none text-foreground sm:text-xl">
               {plans.filter((plan) => plan.isActive).length}
-            </span>{" "}
-            <span className="text-muted-foreground">plans available</span>
-          </p>
+            </p>
+            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-[11px] sm:normal-case sm:tracking-normal">Plans</p>
+          </div>
         </div>
       )}
 
       {/* Plans */}
       {!selectedPlanId && (
         <div className="mb-3">
-          <h2 className="text-lg font-bold">Membership plans</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Compare the price, validity, discount scope and included benefits for each plan.
+          <h2 className="text-base font-bold sm:text-lg">Membership plans</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-sm">
+            Compare price, validity, discount and benefits.
           </p>
         </div>
       )}
@@ -858,7 +857,7 @@ export default function MembershipPanel({ embedded = false }) {
                           {visibleEnrolled.map((membership) => (
                             <div
                               key={membership.id}
-                              className="flex min-w-0 cursor-pointer items-center gap-2 px-1 py-2.5 hover:bg-neutral-50 sm:gap-3 sm:px-3.5"
+                              className="flex cursor-pointer items-start gap-2.5 px-2.5 py-2.5 hover:bg-neutral-50 sm:items-center sm:gap-3 sm:px-3.5"
                               onClick={() => openUsage(membership.id)}
                               onKeyDown={(event) => {
                                 if (
@@ -873,37 +872,36 @@ export default function MembershipPanel({ embedded = false }) {
                               tabIndex={0}
                               aria-label={`Open ${membership.customerName || "member"} details`}
                             >
-                              <div className="flex min-w-0 flex-1 items-center gap-2">
-                                <ProfileCircle name={membership.customerName} phone={membership.customerPhone} className="h-7 w-7 text-[10px] sm:h-8 sm:w-8 sm:text-[11px]" />
-                                <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:flex-none sm:text-sm">
-                                  {membership.customerName || "Unnamed member"}
-                                </p>
-                                <span
-                                  className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${ membership.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600" }`}
-                                >
-                                  {membership.status}
-                                </span>
-                                <span className="hidden min-w-0 truncate text-xs text-muted-foreground lg:inline">
-                                  {membership.customerPhone || "No phone"}
-                                </span>
-                                <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
+                              <ProfileCircle
+                                name={membership.customerName}
+                                phone={membership.customerPhone}
+                                className="mt-0.5 h-8 w-8 shrink-0 text-[10px] sm:mt-0 sm:h-8 sm:w-8 sm:text-[11px]"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
+                                    {membership.customerName || "Unnamed member"}
+                                  </p>
+                                  <span
+                                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize sm:text-[10px] ${membership.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600"}`}
+                                  >
+                                    {membership.status}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
                                   {inr(membership.amountPaid)}
-                                </span>
-                                <span className="shrink-0 text-[10px] text-muted-foreground sm:hidden">
-                                  {inr(membership.amountPaid)}
-                                </span>
-                                <span className="hidden shrink-0 text-[11px] text-muted-foreground md:inline">
+                                  {" • "}
                                   {membership.maxUsesPerMembership
                                     ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
                                     : `${membership.usesCount || 0} uses`}
-                                </span>
-                                <span className="hidden shrink-0 text-[11px] text-muted-foreground xl:inline">
-                                  {membership.expiresAt
-                                    ? `Until ${formatDate(membership.expiresAt)}`
-                                    : "No expiry"}
-                                </span>
+                                  {" • "}
+                                  {membership.expiresAt ? formatDate(membership.expiresAt) : "No expiry"}
+                                  {membership.customerPhone ? (
+                                    <span className="hidden sm:inline"> • {membership.customerPhone}</span>
+                                  ) : null}
+                                </p>
                               </div>
-                              <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                              <div className="flex shrink-0 items-center gap-0.5 self-center sm:gap-1">
                                 {membership.status === "active" && (
                                   <>
                                     <Button
@@ -911,28 +909,28 @@ export default function MembershipPanel({ embedded = false }) {
                                       variant="outline"
                                       onClick={(event) => {
                                         event.stopPropagation();
-                                        setMembershipAction({ type: "renew", membership })
+                                        setMembershipAction({ type: "renew", membership });
                                       }}
                                       aria-label="Renew membership"
                                       title="Renew membership"
-                                      className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2.5 sm:text-xs"
+                                      className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                     >
                                       <RefreshCw className="h-3.5 w-3.5 sm:hidden" />
-                                      <span className="hidden sm:inline">Renew</span>
+                                      <span className="hidden text-xs sm:inline">Renew</span>
                                     </Button>
                                     <Button
                                       size="sm"
                                       variant="outline"
                                       onClick={(event) => {
                                         event.stopPropagation();
-                                        setMembershipAction({ type: "cancel", membership })
+                                        setMembershipAction({ type: "cancel", membership });
                                       }}
                                       aria-label="Cancel membership"
                                       title="Cancel membership"
-                                      className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2.5 sm:text-xs"
+                                      className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                     >
                                       <XCircle className="h-3.5 w-3.5 sm:hidden" />
-                                      <span className="hidden sm:inline">Cancel</span>
+                                      <span className="hidden text-xs sm:inline">Cancel</span>
                                     </Button>
                                   </>
                                 )}
@@ -945,10 +943,10 @@ export default function MembershipPanel({ embedded = false }) {
                                     event.stopPropagation();
                                     openUsage(membership.id);
                                   }}
-                                  className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2 sm:text-xs"
+                                  className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
                                 >
-                                  <span className="hidden sm:inline">View details</span>
-                                  <ChevronRight className="ml-0.5 h-4 w-4" />
+                                  <span className="hidden text-xs sm:inline">View</span>
+                                  <ChevronRight className="h-4 w-4 sm:ml-0.5" />
                                 </Button>
                               </div>
                             </div>
@@ -960,72 +958,45 @@ export default function MembershipPanel({ embedded = false }) {
                         </p>
                       )
                     ) : visibleSharedRuns.length ? (
-                      <div className="mt-3 space-y-3">
+                      <div className="mt-3 space-y-2.5">
                         {visibleSharedRuns.map((run) => {
                           const groupName = groups.find(
                             (group) => group.id === run.members[0]?.groupId,
                           )?.name;
-                          const poolBalance = Math.max(
-                            0,
-                            run.totalFunded - run.totalUsed,
-                          );
+                          const poolBalance = Math.max(0, run.totalFunded - run.totalUsed);
 
                           return (
                             <section
                               key={run.runId}
-                              className="w-full overflow-hidden border-t border-neutral-200 bg-white first:border-t-0"
+                              className="overflow-hidden rounded-xl border border-neutral-200 bg-white"
                             >
-                            <div className="flex flex-wrap items-center justify-between gap-2 bg-transparent px-0 py-2.5 sm:gap-3 sm:bg-neutral-50 sm:px-3.5 sm:py-3">
-                              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                                <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 sm:flex">
-                                    <Users className="h-5 w-5" />
-                                  </span>
-                                  <div className="min-w-0">
-                                  <p className="truncate text-sm font-bold text-foreground sm:text-violet-950">
-                                      {groupName || `${plan.name} shared group`}
-                                    </p>
-                                  <p className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs sm:text-violet-800/75">
-                                      {run.memberCount} member{run.memberCount === 1 ? "" : "s"}
-                                      {run.members.length !== run.memberCount
-                                        ? ` · ${run.members.length} shown`
-                                        : ""}
-                                    </p>
-                                  </div>
+                              <div className="flex items-start justify-between gap-2 px-3 py-2.5 sm:items-center">
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
+                                    {groupName || `${plan.name} shared group`}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                    {run.memberCount} member{run.memberCount === 1 ? "" : "s"}
+                                    <span className="sm:hidden"> · {inr(poolBalance)} left</span>
+                                    <span className="hidden sm:inline"> · {inr(run.totalFunded)} funded · {inr(run.totalUsed)} used · {inr(poolBalance)} left</span>
+                                  </p>
                                 </div>
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   onClick={() => renewShared(run.runId)}
-                                  className="h-8 px-2 text-xs"
+                                  className="h-8 shrink-0 px-2.5 text-xs"
                                 >
-                                  <RefreshCw className="mr-1 h-3 w-3" />
+                                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
                                   Renew
                                 </Button>
                               </div>
-                              <p className="flex flex-wrap gap-x-1.5 gap-y-0.5 border-b px-0 py-1.5 text-[11px] text-muted-foreground sm:px-3.5 sm:py-2 sm:text-xs">
-                                <span className="hidden sm:inline">Pool:</span>
-                                <span className="font-semibold text-foreground">
-                                  {inr(run.totalFunded)} funded
-                                </span>
-                                <span className="hidden text-neutral-300 sm:inline">·</span>
-                                <span className="font-semibold text-foreground">
-                                  {inr(run.totalUsed)} used
-                                </span>
-                                <span className="hidden text-neutral-300 sm:inline">·</span>
-                                <span className="font-semibold text-foreground">
-                                  {inr(poolBalance)} left
-                                </span>
-                                <span className="hidden text-neutral-300 sm:inline">·</span>
-                                <span className="hidden font-semibold text-emerald-700 sm:inline">
-                                  {inr(run.totalSaved)} saved
-                                </span>
-                              </p>
 
-                              <div className="divide-y bg-transparent">
+                              <div className="divide-y border-t">
                                 {run.members.map((membership) => (
                                   <div
                                     key={membership.id}
-                                    className="flex min-w-0 cursor-pointer items-center gap-2 px-1 py-2.5 hover:bg-neutral-50 sm:gap-3 sm:px-3"
+                                    className="flex cursor-pointer items-start gap-2.5 px-3 py-2.5 hover:bg-neutral-50 sm:items-center sm:gap-3"
                                     onClick={() => openUsage(membership.id)}
                                     onKeyDown={(event) => {
                                       if (
@@ -1040,37 +1011,37 @@ export default function MembershipPanel({ embedded = false }) {
                                     tabIndex={0}
                                     aria-label={`Open ${membership.customerName || "shared member"} details`}
                                   >
-                                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                                        <ProfileCircle name={membership.customerName} phone={membership.customerPhone} className="h-7 w-7 text-[10px] sm:h-8 sm:w-8 sm:text-[11px]" />
-                                        <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:flex-none sm:text-sm">
+                                    <ProfileCircle
+                                      name={membership.customerName}
+                                      phone={membership.customerPhone}
+                                      className="mt-0.5 h-8 w-8 shrink-0 text-[10px] sm:mt-0 sm:text-[11px]"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
                                           {membership.customerName || "Unnamed member"}
                                         </p>
                                         <span
-                                          className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex ${ membership.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600" }`}
+                                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium capitalize sm:text-[10px] ${
+                                            membership.status === "active"
+                                              ? "bg-emerald-50 text-emerald-700"
+                                              : "bg-neutral-100 text-neutral-600"
+                                          }`}
                                         >
                                           {membership.status}
                                         </span>
-                                        <span className="hidden min-w-0 truncate text-xs text-muted-foreground lg:inline">
-                                          {membership.customerPhone || "No phone"}
-                                        </span>
-                                        <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
-                                          {inr(membership.remaining)} left
-                                        </span>
-                                        <span className="shrink-0 text-[10px] text-muted-foreground sm:hidden">
-                                          {inr(membership.remaining)} left
-                                        </span>
-                                        <span className="hidden shrink-0 text-[11px] text-muted-foreground md:inline">
-                                          {membership.maxUsesPerMembership
-                                            ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
-                                            : `${membership.usesCount || 0} uses`}
-                                        </span>
-                                        <span className="hidden shrink-0 text-[11px] text-muted-foreground xl:inline">
-                                          {membership.expiresAt
-                                            ? `Until ${formatDate(membership.expiresAt)}`
-                                            : "No expiry"}
-                                        </span>
+                                      </div>
+                                      <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
+                                        {inr(membership.remaining)} left
+                                        {" · "}
+                                        {membership.maxUsesPerMembership
+                                          ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
+                                          : `${membership.usesCount || 0} uses`}
+                                        {" · "}
+                                        {membership.expiresAt ? formatDate(membership.expiresAt) : "No expiry"}
+                                      </p>
                                     </div>
-                                    <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                                    <div className="flex shrink-0 items-center gap-0.5 self-center sm:gap-1">
                                       {membership.status === "active" && (
                                         <>
                                           <Button
@@ -1082,10 +1053,10 @@ export default function MembershipPanel({ embedded = false }) {
                                               event.stopPropagation();
                                               openTopup(membership);
                                             }}
-                                            className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2 sm:text-xs"
+                                            className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                           >
                                             <Plus className="h-3.5 w-3.5 sm:hidden" />
-                                            <span className="hidden sm:inline">Add funds</span>
+                                            <span className="hidden text-xs sm:inline">Add funds</span>
                                           </Button>
                                           <Button
                                             size="sm"
@@ -1094,15 +1065,12 @@ export default function MembershipPanel({ embedded = false }) {
                                             title="Cancel membership"
                                             onClick={(event) => {
                                               event.stopPropagation();
-                                              setMembershipAction({
-                                                type: "cancel",
-                                                membership,
-                                              })
+                                              setMembershipAction({ type: "cancel", membership });
                                             }}
-                                            className="h-8 w-8 p-0 text-[11px] sm:w-auto sm:px-2 sm:text-xs"
+                                            className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                           >
                                             <XCircle className="h-3.5 w-3.5 sm:hidden" />
-                                            <span className="hidden sm:inline">Cancel</span>
+                                            <span className="hidden text-xs sm:inline">Cancel</span>
                                           </Button>
                                         </>
                                       )}
@@ -1115,10 +1083,10 @@ export default function MembershipPanel({ embedded = false }) {
                                           event.stopPropagation();
                                           openUsage(membership.id);
                                         }}
-                                        className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2 sm:text-xs"
+                                        className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
                                       >
-                                        <span className="hidden sm:inline">View details</span>
-                                        <ChevronRight className="ml-0.5 h-4 w-4" />
+                                        <span className="hidden text-xs sm:inline">View</span>
+                                        <ChevronRight className="h-4 w-4 sm:ml-0.5" />
                                       </Button>
                                     </div>
                                   </div>
