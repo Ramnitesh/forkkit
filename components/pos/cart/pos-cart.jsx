@@ -503,7 +503,7 @@ export default function PosCart({
       </div>
 
       {cart.length > 0 ? (
-      <div className="shrink-0 max-h-[48vh] overflow-y-auto border-t border-slate-100 bg-white sm:max-h-none sm:overflow-visible">
+      <div className="shrink-0 max-h-[56vh] overflow-y-auto border-t border-slate-100 bg-white sm:max-h-none sm:overflow-visible">
         <div className="bg-slate-50/60 px-3 pb-1.5 pt-1.5 sm:pb-2 sm:pt-2">
           <div className="hidden space-y-1 text-[11px] sm:block">
             <SummaryRow label="Subtotal" value={inr(pricing.subtotal)} />
@@ -658,16 +658,23 @@ export default function PosCart({
                 Bill collected
                 {chargedMode ? ` • ${paymentLabel(chargedMode)}` : ""}
               </p>
-              {chargeButton}
-              <Button
-                type="button"
-                className="h-9 w-full rounded-xl bg-[#25D366] text-xs font-bold text-white hover:bg-[#1fb857] disabled:opacity-50"
-                onClick={onSendInvoice}
-                disabled={!onSendInvoice}
-              >
-                <MessageCircle className="mr-1.5 h-4 w-4" />
-                Send Invoice
-              </Button>
+              {/*
+               * On short phones this summary scrolls. Pin the two settlement
+               * actions to the bottom of that scroll area so "Send Invoice"
+               * can never be pushed below the fold behind the mobile nav.
+               */}
+              <div className="sticky bottom-0 z-10 -mx-3 mt-1 space-y-1 border-t border-slate-100 bg-white px-3 pb-1 pt-1.5 shadow-[0_-4px_10px_rgba(255,255,255,0.9)] sm:static sm:mx-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+                {chargeButton}
+                <Button
+                  type="button"
+                  className="h-9 w-full rounded-xl bg-[#25D366] text-xs font-bold text-white hover:bg-[#1fb857] disabled:opacity-50"
+                  onClick={onSendInvoice}
+                  disabled={!onSendInvoice}
+                >
+                  <MessageCircle className="mr-1.5 h-4 w-4" />
+                  Send Invoice
+                </Button>
+              </div>
             </>
           ) : (
             <>
@@ -898,7 +905,7 @@ export default function PosCart({
       </div>
 
       {cart.length > 0 && !alreadyPaid && !isCancelledDraft ? (
-        <div className="shrink-0 border-t border-slate-200 bg-gradient-to-t from-white to-slate-50 px-3 pt-2 shadow-[0_-4px_14px_rgba(15,23,42,0.06)] lg:hidden pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
+        <div className="shrink-0 border-t border-slate-200 bg-gradient-to-t from-white to-slate-50 px-3 pb-2 pt-2 shadow-[0_-4px_14px_rgba(15,23,42,0.06)] lg:hidden">
           {change > 0 && (
             <div className="mb-1.5 flex items-center justify-between rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">
               <span>Change</span>

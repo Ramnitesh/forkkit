@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutGrid,
   Loader2,
+  MessageCircle,
   MonitorSmartphone,
   Printer,
   ReceiptText,
@@ -206,6 +207,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     String(draft?.status || "")
       .trim()
       .toLowerCase() === "completed";
+  const isCancelledDraft =
+    String(draft?.status || "")
+      .trim()
+      .toLowerCase() === "cancelled";
   const assignmentLocked =
     Boolean(draft) &&
     !canEditRecord(draft) &&
@@ -2203,7 +2208,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 pb-[env(safe-area-inset-bottom)] sm:-m-6 sm:pb-0 lg:h-[calc(100vh-3.5rem)] lg:pb-0">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:h-[calc(100vh-3.5rem)]">
       {charging && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px]">
           <div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-lg">
@@ -2404,31 +2409,58 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       </footer>
 
       {mobilePane === "products" && cartItemCount > 0 && (
-        <button
-          type="button"
-          onClick={() => setMobilePane("cart")}
-          className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-[0_-4px_14px_rgba(249,115,22,0.06)] lg:hidden"
-        >
-          <span>
-            <span className="block text-[9px] font-bold uppercase tracking-widest text-primary">
-              Current order
+        alreadyPaid && !isCancelledDraft ? (
+          /*
+           * A settled order opened from a deep link still has its lines in the
+           * cart, so the usual "Current order / View bill" strip becomes a
+           * direct receipt action - the same pattern the Menu tab uses, but
+           * with the paid amount and WhatsApp invoice instead of a cart link.
+           */
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-emerald-200 bg-emerald-50/90 px-3 py-2 shadow-[0_-4px_14px_rgba(16,185,129,0.08)] lg:hidden">
+            <span className="min-w-0">
+              <span className="block text-[9px] font-bold uppercase tracking-widest text-emerald-700">
+                Payment charged
+              </span>
+              <span className="block truncate text-xs font-bold text-slate-900">
+                {inr(pricing.total)}
+              </span>
             </span>
-            <span className="block text-xs font-bold text-slate-800">
-              {cartItemCount} items · {inr(pricing.total)}
+            <button
+              type="button"
+              onClick={handleSendInvoice}
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-bold text-white hover:bg-[#1fb857] disabled:opacity-50"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Send Invoice
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setMobilePane("cart")}
+            className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-[0_-4px_14px_rgba(249,115,22,0.06)] lg:hidden"
+          >
+            <span>
+              <span className="block text-[9px] font-bold uppercase tracking-widest text-primary">
+                Current order
+              </span>
+              <span className="block text-xs font-bold text-slate-800">
+                {cartItemCount} items · {inr(pricing.total)}
+              </span>
             </span>
-          </span>
-          <span className="flex items-center gap-1 text-xs font-bold text-primary">
-            View bill
-            <ReceiptText className="h-3.5 w-3.5" />
-          </span>
-        </button>
+            <span className="flex items-center gap-1 text-xs font-bold text-primary">
+              View bill
+              <ReceiptText className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        )
       )}
 
-      <nav className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white/95 px-3 py-2 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
+      <nav className="sticky bottom-0 z-30 flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
         <button
           type="button"
           onClick={() => setMobilePane("products")}
-          className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+          className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
         >
           <LayoutGrid className="h-4 w-4" />
           Menu
@@ -2436,7 +2468,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         <button
           type="button"
           onClick={() => setMobilePane("cart")}
-          className={`flex h-11 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+          className={`flex h-12 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
         >
           <span className="relative">
             <ReceiptText className="h-4 w-4" />

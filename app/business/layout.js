@@ -61,8 +61,18 @@ export default function BusinessLayout({ children }) {
 
   useEffect(() => {
     if (!pathname || pathname == undefined) return;
+
     if (pathname === "/business/login") {
-      setReady(true);
+      /*
+       * Login is public. Keep the dashboard gate unarmed and drop any stale
+       * identity from a previous session, otherwise the route guard would
+       * bounce an unauthenticated visitor straight back to /business.
+       */
+      setReady(false);
+      setUser(null);
+      setTenant(null);
+      setPermissions([]);
+      setSuspended(null);
       return;
     }
     const t =
@@ -173,7 +183,16 @@ export default function BusinessLayout({ children }) {
   useEffect(() => {
     if (!ready || !pathname) return;
 
-    if (!canAccessBusinessRoute(pathname, user)) {
+    /* `ready` is only set after /business/me, so a missing user is a broken session. */
+    if (!user) {
+      localStorage.removeItem("indocia-token");
+      localStorage.removeItem("indocia-user");
+      localStorage.removeItem("indocia-tenant");
+      router.replace("/business/login");
+      return;
+    }
+
+    if (pathname !== "/business" && !canAccessBusinessRoute(pathname, user)) {
       router.replace("/business");
     }
   }, [ready, pathname, user, router]);
