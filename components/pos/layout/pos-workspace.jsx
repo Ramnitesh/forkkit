@@ -2474,16 +2474,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           <span className="relative">
             <ReceiptText className="h-4 w-4" />
             {cartItemCount > 0 && (
-              <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-bold text-primary-foreground">
+              <span className={`absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold ${ mobilePane === "cart" ? "bg-white text-primary" : "bg-primary text-primary-foreground" }`}>
                 {cartItemCount}
               </span>
             )}
           </span>
           <span className="flex flex-col items-start leading-none">
             <span>Bill</span>
-            <span
-              className={`text-[10px] font-bold ${ mobilePane === "cart" ? "text-primary/70" : "text-primary" }`}
-            >
+            <span className={`text-[10px] font-bold tabular-nums ${ mobilePane === "cart" ? "text-primary-foreground" : "text-primary" }`}>
               {inr(pricing.total)}
             </span>
           </span>

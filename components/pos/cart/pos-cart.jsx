@@ -503,8 +503,8 @@ export default function PosCart({
       </div>
 
       {cart.length > 0 ? (
-      <div className="shrink-0 max-h-[56vh] overflow-y-auto border-t border-slate-100 bg-white sm:max-h-none sm:overflow-visible">
-        <div className="bg-slate-50/60 px-3 pb-1.5 pt-1.5 sm:pb-2 sm:pt-2">
+      <div className="shrink-0 border-t border-slate-100 bg-white sm:max-h-none sm:overflow-visible">
+        <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-slate-50/60 px-3 pb-1.5 pt-1.5 sm:max-h-none sm:overflow-visible sm:pb-2 sm:pt-2">
           <div className="hidden space-y-1 text-[11px] sm:block">
             <SummaryRow label="Subtotal" value={inr(pricing.subtotal)} />
             {pricing.deliveryFee > 0 && (
@@ -635,6 +635,7 @@ export default function PosCart({
           >
             <ReceiptText className="h-3.5 w-3.5 shrink-0" />
             <span>Bill</span>
+            {cart.length ? <span className="tabular-nums text-[10px] font-bold text-slate-900">{inr(pricing.total)}</span> : null}
           </Button>
           <Button
             type="button"
