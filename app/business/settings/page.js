@@ -30,7 +30,11 @@ import {
   getStorefrontNature,
   resolveProductLabel,
 } from "@/lib/storefront-settings";
-import { resolvePaymentSettings } from "@/lib/payment-settings";
+import {
+  DEFAULT_INVOICE_WHATSAPP_MESSAGE,
+  formatInvoiceWhatsAppMessage,
+  resolvePaymentSettings,
+} from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import { getPosConfig } from "@/lib/pos/industry-config";
 import { POS_FULFILLMENT_MODES, resolvePosModes } from "@/lib/pos-settings";
@@ -159,6 +163,14 @@ export default function BusinessSettings() {
     setBusinessField("paymentSettings", {
       ...(t?.paymentSettings || {}),
       cod: { ...paymentSettings.cod, ...patch },
+      invoiceMessage: paymentSettings.invoiceMessage,
+    });
+
+  const setInvoiceMessage = (invoiceMessage) =>
+    setBusinessField("paymentSettings", {
+      ...(t?.paymentSettings || {}),
+      cod: paymentSettings.cod,
+      invoiceMessage,
     });
 
   /*
@@ -2112,7 +2124,7 @@ export default function BusinessSettings() {
 
             {paymentSettings.cod.enabled && (
               <div className="mt-5">
-                <Label>Message to customers (optional)</Label>
+                <Label>COD message to customers (optional)</Label>
 
                 <Input
                   className="mt-1.5"
@@ -2128,6 +2140,43 @@ export default function BusinessSettings() {
                 </p>
               </div>
             )}
+
+            <div className="mt-8 border-t pt-6">
+              <Label className="text-sm font-semibold">Invoice WhatsApp message</Label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Used by POS "Send Invoice". Available placeholders: {"{customerName}"}, {"{invoiceNumber}"}, {"{total}"}, {"{invoiceLink}"}.
+              </p>
+
+              <textarea
+                className="mt-3 min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                maxLength={2000}
+                disabled={isBusy}
+                value={paymentSettings.invoiceMessage}
+                onChange={(e) => setInvoiceMessage(e.target.value)}
+                placeholder={DEFAULT_INVOICE_WHATSAPP_MESSAGE}
+              />
+
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <p className="text-[11px] text-muted-foreground">
+                  Preview:{" "}
+                  {formatInvoiceWhatsAppMessage(paymentSettings.invoiceMessage, {
+                    customerName: "Customer",
+                    invoiceNumber: "INV-001",
+                    total: "₹0",
+                    invoiceLink: "https://example.com/invoice",
+                  })}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={() => setInvoiceMessage(DEFAULT_INVOICE_WHATSAPP_MESSAGE)}
+                >
+                  Reset
+                </Button>
+              </div>
+            </div>
           </div>
         )}
 

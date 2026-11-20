@@ -11,6 +11,7 @@ import {
   CreditCard,
   Crown,
   MapPin,
+  MessageCircle,
   Minus,
   PencilLine,
   Plus,
@@ -100,6 +101,7 @@ export default function PosCart({
   onKot,
   onPrintBill,
   onOpenInvoice,
+  onSendInvoice,
   onHold,
   paymentMode,
   onPaymentModeChange,
@@ -654,9 +656,18 @@ export default function PosCart({
               <p className="flex items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700">
                 <CheckCircle2 className="h-3 w-3" />
                 Bill collected
-                {chargedMode ? ` · ${paymentLabel(chargedMode)}` : ""}
+                {chargedMode ? ` • ${paymentLabel(chargedMode)}` : ""}
               </p>
               {chargeButton}
+              <Button
+                type="button"
+                className="h-9 w-full rounded-xl bg-[#25D366] text-xs font-bold text-white hover:bg-[#1fb857] disabled:opacity-50"
+                onClick={onSendInvoice}
+                disabled={!onSendInvoice}
+              >
+                <MessageCircle className="mr-1.5 h-4 w-4" />
+                Send Invoice
+              </Button>
             </>
           ) : (
             <>

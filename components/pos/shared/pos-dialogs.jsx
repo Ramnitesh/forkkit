@@ -10,6 +10,7 @@ import {
   History,
   Loader2,
   MapPin,
+  MessageCircle,
   Plus,
   Printer,
   ReceiptText,
@@ -37,6 +38,11 @@ import {
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
+import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import {
+  DEFAULT_INVOICE_WHATSAPP_MESSAGE,
+  formatInvoiceWhatsAppMessage,
+} from "@/lib/payment-settings";
 
 export function CustomerPickerDialog({
   open,
@@ -1098,20 +1104,34 @@ export function PaymentSuccessDialog({
   onNewOrder,
   onPrint,
   printing,
+  tenantSlug,
+  invoiceMessage,
 }) {
   const invoiceToken = order?.invoiceNumber || order?.invoiceId;
+  const resolvedTenantSlug = tenantSlug || order?.tenantSlug || "";
 
   const invoiceUrl =
-    order?.tenantSlug && invoiceToken
-      ? `/t/${order.tenantSlug}/invoice/${encodeURIComponent(invoiceToken)}`
+    resolvedTenantSlug && invoiceToken
+      ? `/t/${resolvedTenantSlug}/invoice/${encodeURIComponent(invoiceToken)}`
       : invoiceToken
         ? `/api/tenant/invoice/${encodeURIComponent(invoiceToken)}`
         : null;
 
+  const sharePath = buildInvoiceShareUrl(
+    resolvedTenantSlug,
+    order?.invoiceId,
+    order?.invoiceNumber || order?.invoiceId,
+  );
+  const invoiceHref =
+    sharePath && typeof window !== "undefined"
+      ? `${window.location.origin}${sharePath}`
+      : sharePath;
+  const customerPhone = String(order?.customer?.phone || "").replace(/\D/g, "");
+
   const openInvoice = () => {
     if (!invoiceToken) return;
 
-    if (invoiceUrl && order?.tenantSlug) {
+    if (invoiceUrl && resolvedTenantSlug) {
       window.open(`${invoiceUrl}?print=1`, "_blank", "noopener,noreferrer");
       return;
     }
@@ -1123,6 +1143,27 @@ export function PaymentSuccessDialog({
         "noopener,noreferrer",
       );
     }
+  };
+
+  const sendWhatsAppInvoice = () => {
+    if (!invoiceHref) return;
+
+    const name = order?.customer?.name || "Customer";
+    const invoiceLabel = order?.invoiceNumber || order?.invoiceId || "Invoice";
+    const message = formatInvoiceWhatsAppMessage(
+      invoiceMessage || DEFAULT_INVOICE_WHATSAPP_MESSAGE,
+      {
+        customerName: name,
+        invoiceNumber: invoiceLabel,
+        total: inr(order?.total),
+        invoiceLink: invoiceHref,
+      },
+    );
+    const url = customerPhone
+      ? `https://wa.me/${customerPhone}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -1203,6 +1244,15 @@ export function PaymentSuccessDialog({
             Open in new tab
           </Button>
         </div>
+        <Button
+          type="button"
+          className="mt-2 h-9 w-full bg-[#25D366] text-white hover:bg-[#1fb857] disabled:opacity-50"
+          onClick={sendWhatsAppInvoice}
+          disabled={!invoiceHref}
+        >
+          <MessageCircle className="mr-1.5 h-4 w-4" />
+          {customerPhone ? "Send invoice on WhatsApp" : "Share invoice on WhatsApp"}
+        </Button>
       </DialogContent>
     </Dialog>
   );

@@ -65,6 +65,10 @@ import { getPosConfig } from "@/lib/pos/industry-config";
 import { getRecordKind } from "@/lib/record-access";
 import { canEditRecord } from "@/lib/order-status";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import {
+  formatInvoiceWhatsAppMessage,
+  resolvePaymentSettings,
+} from "@/lib/payment-settings";
 import OrderStatusStepper from "@/components/business/OrderStatusStepper";
 import {
   Dialog,
@@ -1157,21 +1161,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
   }, [busy, charging, ensureDraft, tenant]);
 
-  const handleOpenInvoice = useCallback(async () => {
+  const resolveInvoiceSharePath = useCallback(async () => {
     const invoiceUrlForToken = (token) =>
       buildInvoiceShareUrl(tenant?.slug || "", token);
-
-    const openInvoiceUrl = (url) => {
-      if (!url) {
-        throw new Error("Storefront link is unavailable for this business");
-      }
-
-      window.open(
-        `${url}${url.includes("?") ? "&" : "?"}print=1`,
-        "_blank",
-        "noopener,noreferrer",
-      );
-    };
 
     const authHeaders = () => ({
       Authorization: `Bearer ${localStorage.getItem("indocia-token") || ""}`,
@@ -1217,70 +1209,118 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       );
     };
 
+    /*
+     * The cart is cleared the moment the charge succeeds, so the paid
+     * order lives in `success` by the time the header's invoice button is
+     * pressed. Prefer its invoice over creating a brand-new draft.
+     */
+    const existingInvoiceToken =
+      draft?.invoiceNumber ||
+      success?.invoiceNumber ||
+      draft?.invoiceId ||
+      success?.invoiceId;
+
+    if (existingInvoiceToken) {
+      const url = invoiceUrlForToken(existingInvoiceToken);
+      if (!url) throw new Error("Storefront link is unavailable for this business");
+      return url;
+    }
+
+    /*
+     * A completed (or cancelled) record is read-only. `ensureDraft` writes
+     * the cart back with PATCH, which the API correctly refuses with
+     * "A completed record can't be edited...". Read the saved order instead
+     * - and backfill the invoice if an older record never got one.
+     */
+    const settledRecord =
+      (draft && !canEditRecord(draft)) ||
+      String(success?.status || "").toLowerCase() === "completed";
+    const settledOrderId =
+      draft?.id || success?.id || success?.orderId || loadOrderId;
+
+    if (settledRecord && settledOrderId) {
+      let invoiceUrl = invoiceUrlForToken(
+        await loadInvoiceToken(settledOrderId),
+      );
+
+      if (!invoiceUrl) invoiceUrl = await ensureInvoice(settledOrderId);
+
+      if (!invoiceUrl) {
+        throw new Error("Invoice could not be created for this completed order.");
+      }
+
+      return invoiceUrl;
+    }
+
+    const order = await ensureDraft({ tokenize: true });
+    const orderId = order.id || draft?.id;
+    if (!orderId) throw new Error("No order to open");
+
+    const invoiceToken =
+      (await loadInvoiceToken(orderId)) || order.invoiceNumber || order.invoiceId;
+
+    if (!invoiceToken) {
+      throw new Error(
+        "Invoice not created yet. Complete payment to generate invoice.",
+      );
+    }
+
+    const url = invoiceUrlForToken(invoiceToken);
+    if (!url) throw new Error("Storefront link is unavailable for this business");
+    return url;
+  }, [ensureDraft, draft, success, loadOrderId, tenant]);
+
+  const handleOpenInvoice = useCallback(async () => {
     try {
-      /*
-       * The cart is cleared the moment the charge succeeds, so the paid
-       * order lives in `success` by the time the header's invoice button is
-       * pressed. Prefer its invoice over creating a brand-new draft.
-       */
-      const existingInvoiceToken =
-        draft?.invoiceNumber ||
-        success?.invoiceNumber ||
-        draft?.invoiceId ||
-        success?.invoiceId;
-
-      if (existingInvoiceToken) {
-        openInvoiceUrl(invoiceUrlForToken(existingInvoiceToken));
-        return;
-      }
-
-      /*
-       * A completed (or cancelled) record is read-only. `ensureDraft` writes
-       * the cart back with PATCH, which the API correctly refuses with
-       * "A completed record can't be edited...". Read the saved order instead
-       * - and backfill the invoice if an older record never got one.
-       */
-      const settledRecord =
-        (draft && !canEditRecord(draft)) ||
-        String(success?.status || "").toLowerCase() === "completed";
-      const settledOrderId =
-        draft?.id || success?.id || success?.orderId || loadOrderId;
-
-      if (settledRecord && settledOrderId) {
-        let invoiceUrl = invoiceUrlForToken(
-          await loadInvoiceToken(settledOrderId),
-        );
-
-        if (!invoiceUrl) invoiceUrl = await ensureInvoice(settledOrderId);
-
-        if (!invoiceUrl) {
-          toast.error("Invoice could not be created for this completed order.");
-          return;
-        }
-
-        openInvoiceUrl(invoiceUrl);
-        return;
-      }
-
-      const order = await ensureDraft({ tokenize: true });
-      const orderId = order.id || draft?.id;
-      if (!orderId) throw new Error("No order to open");
-
-      const invoiceToken =
-        (await loadInvoiceToken(orderId)) || order.invoiceNumber || order.invoiceId;
-
-      if (!invoiceToken) {
-        toast.error(
-          "Invoice not created yet. Complete payment to generate invoice.",
-        );
-        return;
-      }
-
-      openInvoiceUrl(invoiceUrlForToken(invoiceToken));
+      const invoiceUrl = await resolveInvoiceSharePath();
+      window.open(
+        `${invoiceUrl}${invoiceUrl.includes("?") ? "&" : "?"}print=1`,
+        "_blank",
+        "noopener,noreferrer",
+      );
     } catch (error) {
       toast.error(error.message || "Could not open invoice");
     }
-  }, [ensureDraft, draft, success, loadOrderId, tenant]);
+  }, [resolveInvoiceSharePath]);
+
+  const handleSendInvoice = useCallback(async () => {
+    try {
+      const invoicePath = await resolveInvoiceSharePath();
+      const invoiceHref =
+        typeof window !== "undefined"
+          ? `${window.location.origin}${invoicePath}`
+          : invoicePath;
+      const order = draft || success || {};
+      const phone = String(
+        order.customer?.phone || customer?.phone || "",
+      ).replace(/\D/g, "");
+      const name = order.customer?.name || customer?.name || "Customer";
+      const invoiceLabel =
+        order.invoiceNumber ||
+        order.invoiceId ||
+        draft?.invoiceNumber ||
+        success?.invoiceNumber ||
+        "Invoice";
+      const total =
+        order.total ?? success?.total ?? draft?.total ?? pricing.total ?? 0;
+      const message = formatInvoiceWhatsAppMessage(
+        resolvePaymentSettings(tenant).invoiceMessage,
+        {
+          customerName: name,
+          invoiceNumber: invoiceLabel,
+          total: inr(total),
+          invoiceLink: invoiceHref,
+        },
+      );
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+        : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      toast.error(error.message || "Could not send invoice");
+    }
+  }, [resolveInvoiceSharePath, draft, success, customer, pricing.total, tenant]);
 
   const handleHold = useCallback(async () => {
     if (busy || charging) return;
@@ -1590,6 +1630,24 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       });
 
       const completedOrder = completed.order || order;
+      const successOrder = {
+        ...completedOrder,
+        tenantSlug: completedOrder?.tenantSlug || tenant?.slug || null,
+        customer: {
+          ...(order?.customer || {}),
+          ...(completedOrder?.customer || {}),
+          name:
+            completedOrder?.customer?.name ||
+            order?.customer?.name ||
+            customer?.name ||
+            "Walk-in",
+          phone:
+            completedOrder?.customer?.phone ||
+            order?.customer?.phone ||
+            customer?.phone ||
+            null,
+        },
+      };
 
       /*
        * Clear first (which also drops any previous success) so the freshly
@@ -1597,7 +1655,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
        * needing a page refresh.
        */
       clearCart();
-      setSuccess(completedOrder);
+      setSuccess(successOrder);
       setSuccessOpen(true);
 
       if (payments.some((payment) => payment.method === "cash")) {
@@ -1606,8 +1664,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       reloadHeld();
 
-      if (hasSavedPrinter() && completedOrder.invoiceId) {
-        printInvoiceById(completedOrder.invoiceId).catch(() => {});
+      if (hasSavedPrinter() && successOrder.invoiceId) {
+        printInvoiceById(successOrder.invoiceId).catch(() => {});
       }
     } catch (error) {
       toast.error(error.message);
@@ -2301,6 +2359,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onClearSplit={() => setSplitPayments([])}
             onCharge={handleCharge}
             onOpenInvoice={handleOpenInvoice}
+            onSendInvoice={handleSendInvoice}
             busy={busy}
             charging={charging}
             alreadyPaid={alreadyPaid}
@@ -2460,6 +2519,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         open={successOpen}
         onOpenChange={setSuccessOpen}
         order={success}
+        tenantSlug={tenant?.slug}
+        invoiceMessage={resolvePaymentSettings(tenant).invoiceMessage}
         printing={printing}
         onPrint={handlePrintSuccess}
         onNewOrder={() => {
