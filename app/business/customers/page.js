@@ -640,7 +640,7 @@ export default function BusinessCustomersPage() {
         </div>
         <Button
           onClick={() => setShowAdd(true)}
-          className="h-11 w-full bg-slate-950 text-white hover:bg-primary/90 sm:w-auto"
+          className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
         >
           <Plus className="mr-2 h-4 w-4" />
           Add customer

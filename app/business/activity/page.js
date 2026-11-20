@@ -71,18 +71,18 @@ function Kpi({ icon: Icon, label, value, sub, tone = "neutral" }) {
   };
 
   return (
-    <Card className="p-4">
-      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <Icon className="h-4 w-4" />
-        {label}
+    <Card className="p-3.5 sm:p-4">
+      <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground sm:text-xs">
+        <Icon className="h-4 w-4 shrink-0" />
+        <span className="truncate">{label}</span>
       </div>
 
-      <div className={`mt-2 text-2xl font-black ${tones[tone] || tones.neutral}`}>
+      <div className={`mt-2 text-xl font-black sm:text-2xl ${tones[tone] || tones.neutral}`}>
         {value}
       </div>
 
       {sub ? (
-        <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>
+        <div className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">{sub}</div>
       ) : null}
     </Card>
   );
@@ -167,23 +167,23 @@ export default function BusinessActivityPage() {
   const topReferrers = data?.topReferrers || [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <p className="text-sm text-muted-foreground">
             Who logged in, who tried, and how customers move through your
             storefront.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-neutral-200 bg-white p-0.5">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="grid w-full grid-cols-3 rounded-lg border border-neutral-200 bg-white p-0.5 sm:flex sm:w-auto">
             {RANGES.map((range) => (
               <button
                 key={range.value}
                 type="button"
                 onClick={() => setDays(range.value)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${ days === range.value ? "bg-primary text-primary-foreground" : "text-neutral-600 hover:bg-neutral-100" }`}
+                className={`rounded-md px-2.5 py-2 text-xs font-semibold transition sm:px-3 sm:py-1.5 ${days === range.value ? "bg-primary text-primary-foreground" : "text-neutral-600 hover:bg-neutral-100"}`}
               >
                 {range.label}
               </button>
@@ -193,11 +193,13 @@ export default function BusinessActivityPage() {
           <Button
             variant="outline"
             size="sm"
+            className="h-10 w-10 shrink-0 p-0 sm:h-9 sm:w-9"
             onClick={() => load(days)}
             disabled={loading}
+            aria-label="Refresh activity"
           >
             <RefreshCcw
-              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
             />
           </Button>
         </div>
@@ -209,7 +211,7 @@ export default function BusinessActivityPage() {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
             <Kpi
               icon={LogIn}
               label="Logins"
@@ -236,18 +238,20 @@ export default function BusinessActivityPage() {
               value={kpis.visits || 0}
               sub={`${kpis.visitsToday || 0} today`}
             />
-            <Kpi
-              icon={MousePointerClick}
-              label="Unique visitors"
-              value={kpis.uniqueVisitors || 0}
-              sub="devices in range"
-            />
+            <div className="col-span-2 sm:col-span-1">
+              <Kpi
+                icon={MousePointerClick}
+                label="Unique visitors"
+                value={kpis.uniqueVisitors || 0}
+                sub="devices in range"
+              />
+            </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             {/* LOGINS */}
-            <Card className="p-5">
-              <h2 className="mb-3 flex items-center gap-2 font-bold">
+            <Card className="p-4 sm:p-5">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
                 <LogIn className="h-4 w-4 text-green-600" />
                 Recent logins
               </h2>
@@ -259,7 +263,7 @@ export default function BusinessActivityPage() {
                   {recentLogins.map((login) => (
                     <li
                       key={login.id}
-                      className="flex items-center justify-between gap-3 py-2.5"
+                      className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
@@ -270,7 +274,7 @@ export default function BusinessActivityPage() {
                         </p>
                       </div>
 
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
                         {fmt(login.createdAt)}
                       </span>
                     </li>
@@ -280,8 +284,8 @@ export default function BusinessActivityPage() {
             </Card>
 
             {/* FAILED ATTEMPTS */}
-            <Card className="p-5">
-              <h2 className="mb-3 flex items-center gap-2 font-bold">
+            <Card className="p-4 sm:p-5">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
                 <ShieldAlert className="h-4 w-4 text-amber-600" />
                 Failed attempts
               </h2>
@@ -293,7 +297,7 @@ export default function BusinessActivityPage() {
                   {failedAttempts.map((attempt) => (
                     <li
                       key={attempt.id}
-                      className="flex items-center justify-between gap-3 py-2.5"
+                      className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
@@ -304,7 +308,7 @@ export default function BusinessActivityPage() {
                         </p>
                       </div>
 
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
                         {fmt(attempt.createdAt)}
                       </span>
                     </li>
@@ -315,8 +319,8 @@ export default function BusinessActivityPage() {
           </div>
 
           {/* VISITORS */}
-          <Card className="p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-bold">
+          <Card className="p-4 sm:p-5">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
               <Eye className="h-4 w-4" />
               Recent visitors
             </h2>
@@ -331,10 +335,10 @@ export default function BusinessActivityPage() {
                   return (
                     <li
                       key={visitor.visitorId}
-                      className="flex items-center justify-between gap-3 py-2.5"
+                      className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="text-muted-foreground">
+                      <div className="flex min-w-0 items-start gap-2 sm:items-center">
+                        <span className="mt-0.5 text-muted-foreground sm:mt-0">
                           <DeviceIcon device={visitor.device} />
                         </span>
 
@@ -349,13 +353,13 @@ export default function BusinessActivityPage() {
                           <p className="truncate text-xs text-muted-foreground">
                             {visitor.path || "/"}
                             {named && visitor.customerPhone
-                              ? ` · ${visitor.customerPhone}`
+                              ? ` • ${visitor.customerPhone}`
                               : ""}
                           </p>
                         </div>
                       </div>
 
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 pl-6 text-[11px] text-muted-foreground sm:pl-0 sm:text-xs">
                         {fmt(visitor.createdAt)}
                       </span>
                     </li>
@@ -367,8 +371,8 @@ export default function BusinessActivityPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             {/* TOP PAGES */}
-            <Card className="p-5">
-              <h2 className="mb-3 flex items-center gap-2 font-bold">
+            <Card className="p-4 sm:p-5">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
                 <MousePointerClick className="h-4 w-4" />
                 Top pages
               </h2>
@@ -376,17 +380,17 @@ export default function BusinessActivityPage() {
               {topPages.length === 0 ? (
                 <EmptyRow>No page data yet.</EmptyRow>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {topPages.map((page) => (
                     <li
                       key={page.path}
-                      className="flex items-center justify-between gap-3 text-sm"
+                      className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
-                      <span className="min-w-0 truncate font-medium">
+                      <span className="min-w-0 break-all font-medium sm:truncate sm:break-normal">
                         {page.path}
                       </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {page.views} views · {page.visitors} visitors
+                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
+                        {page.views} views • {page.visitors} visitors
                       </span>
                     </li>
                   ))}
@@ -395,8 +399,8 @@ export default function BusinessActivityPage() {
             </Card>
 
             {/* REFERRERS */}
-            <Card className="p-5">
-              <h2 className="mb-3 flex items-center gap-2 font-bold">
+            <Card className="p-4 sm:p-5">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
                 <ActivityIcon className="h-4 w-4" />
                 Top sources
               </h2>
@@ -404,16 +408,16 @@ export default function BusinessActivityPage() {
               {topReferrers.length === 0 ? (
                 <EmptyRow>No referrer data yet.</EmptyRow>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {topReferrers.map((ref) => (
                     <li
                       key={ref.referrer}
-                      className="flex items-center justify-between gap-3 text-sm"
+                      className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
-                      <span className="min-w-0 truncate font-medium">
+                      <span className="min-w-0 break-all font-medium sm:truncate sm:break-normal">
                         {shortHost(ref.referrer)}
                       </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 text-[11px] text-muted-foreground sm:text-xs">
                         {ref.hits} visits
                       </span>
                     </li>

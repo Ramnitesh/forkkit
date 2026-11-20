@@ -2159,16 +2159,16 @@ function ProductsInner() {
       ===================================================== */}
 
       <div className="mb-5 flex flex-col gap-4 border-b pb-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border bg-neutral-50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            <span className="rounded-full border bg-neutral-50 px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
               {items.length}
               {Number.isFinite(productLimit) ? `/${productLimit}` : ""}{" "}
               {labels.items.toLowerCase()}
             </span>
           </div>
 
-          <p className="mt-0.5 text-xs text-muted-foreground md:text-sm">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground md:text-sm">
             {salonMode
               ? "Manage your services"
               : hasProductBarcode
@@ -2177,229 +2177,198 @@ function ProductsInner() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!salonMode && hasProductBarcode && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setScanInput("");
-                setScannerOpen(true);
-              }}
-            >
-              <ScanLine className="mr-1.5 h-4 w-4 text-primary" />
-              Scan Barcode
-            </Button>
-          )}
-          {!salonMode && hasProductBarcode && (
-            <div className="relative">
-              <Button
-                type="button"
-                size="sm"
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={() => setPrintMenuOpen((value) => !value)}
-              >
-                <Printer className="mr-1.5 h-4 w-4 text-orange-400" />
-                Print Labels
-                <span className="ml-1 text-[10px]">▾</span>
-              </Button>
-
-              {printMenuOpen && (
-                <div className="absolute right-0 top-full z-30 mt-2 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-white py-2 shadow-xl">
-                  <div className="flex items-center justify-between border-b px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                    <span>Available label formats</span>
-                    <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[9px] text-neutral-600">
-                      4 standard
-                    </span>
-                  </div>
-                  {[
-                    [
-                      QrCode,
-                      "Product Barcode Labels",
-                      "50 × 25 mm",
-                      "Item name, MRP, barcode, batch & expiry",
-                      "bg-primary/5 text-primary",
-                    ],
-                    [
-                      Tag,
-                      "Shelf Edge Price Tags",
-                      "70 × 35 mm",
-                      "Large price, SKU, product specs & diet icon",
-                      "bg-neutral-100 text-neutral-600",
-                    ],
-                    [
-                      Package,
-                      "Bakery / Deli Expiry Stickers",
-                      "38 × 25 mm",
-                      "Baked-on date, best before & allergen info",
-                      "bg-rose-50 text-rose-600",
-                    ],
-                    [
-                      ScanLine,
-                      "QR Code / Dynamic Matrix",
-                      "40 × 40 mm",
-                      "Menu item link, ingredients & digital info",
-                      "bg-emerald-50 text-emerald-600",
-                    ],
-                  ].map(([Icon, name, format, description, color]) => (
-                    <button
-                      key={name}
-                      type="button"
-                      className="group flex w-full items-start gap-3 px-3 py-2 text-left transition bg-primary text-primary-foreground hover:bg-primary/90"
-                      onClick={() => {
-                        setPrintMenuOpen(false);
-                        openLabelCustomizer(null, format);
-                      }}
-                    >
-                      <span
-                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200/60 ${color}`}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span>
-                        <span className="block text-xs font-bold text-neutral-900 group-hover:text-primary">
-                          {name}{" "}
-                          <span className="ml-1 font-mono text-[10px] font-normal text-muted-foreground">
-                            {format}
-                          </span>
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">
-                          {description}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
-                  <div className="mt-1 space-y-1 border-t bg-neutral-50/60 px-1.5 py-1.5">
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                      onClick={() => {
-                        setPrintMenuOpen(false);
-                        openLabelCustomizer();
-                      }}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Settings className="h-4 w-4 text-primary" />+ Configure
-                        Tenant Custom Template
-                      </span>
-                      <span>→</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                      onClick={() => {
-                        setPrintMenuOpen(false);
-                        setLabelCustomizerOpen(true);
-                      }}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Printer className="h-4 w-4 text-neutral-500" />
-                        Printer Setup (Thermal / A4 Sheet)
-                      </span>
-                      <span className="font-mono text-[10px] font-semibold text-emerald-600">
-                        Zebra TSC Connected
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
           <Button
             onClick={() => openNewInCat()}
             disabled={!t || loading}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
+            className="h-10 w-full rounded-xl bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 sm:h-9 sm:w-auto"
           >
-            <Plus className="h-4 w-4 mr-2" />
+            <Plus className="mr-2 h-4 w-4" />
             {labels.newItem}
           </Button>
+          {!salonMode && hasProductBarcode && (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 w-full rounded-xl sm:h-9 sm:w-auto"
+                onClick={() => {
+                  setScanInput("");
+                  setScannerOpen(true);
+                }}
+              >
+                <ScanLine className="mr-1.5 h-4 w-4 text-primary" />
+                Scan
+              </Button>
+              <div className="relative">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-10 w-full rounded-xl sm:h-9 sm:w-auto"
+                  onClick={() => setPrintMenuOpen((value) => !value)}
+                >
+                  <Printer className="mr-1.5 h-4 w-4 text-primary" />
+                  Labels
+                </Button>
+
+                {printMenuOpen && (
+                  <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border bg-white py-2 shadow-xl sm:left-auto sm:right-0 sm:w-[22rem]">
+                    <div className="flex items-center justify-between border-b px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                      <span>Label formats</span>
+                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[9px] text-neutral-600">
+                        4 standard
+                      </span>
+                    </div>
+                    {[
+                      [QrCode, "Product Barcode Labels", "50 x 25 mm", "Item name, MRP, barcode, batch & expiry", "bg-primary/5 text-primary"],
+                      [Tag, "Shelf Edge Price Tags", "70 x 35 mm", "Large price, SKU, product specs & diet icon", "bg-neutral-100 text-neutral-600"],
+                      [Package, "Bakery / Deli Expiry Stickers", "38 x 25 mm", "Baked-on date, best before & allergen info", "bg-rose-50 text-rose-600"],
+                      [ScanLine, "QR Code / Dynamic Matrix", "40 x 40 mm", "Menu item link, ingredients & digital info", "bg-emerald-50 text-emerald-600"],
+                    ].map(([Icon, name, format, description, color]) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition hover:bg-neutral-50"
+                        onClick={() => {
+                          setPrintMenuOpen(false);
+                          openLabelCustomizer(null, format);
+                        }}
+                      >
+                        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200/60 ${color}`}>
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-neutral-900">
+                            {name}{" "}
+                            <span className="ml-1 font-mono text-[10px] font-normal text-muted-foreground">{format}</span>
+                          </span>
+                          <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">{description}</span>
+                        </span>
+                      </button>
+                    ))}
+                    <div className="mt-1 space-y-1 border-t bg-neutral-50/60 p-1.5">
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-md px-2 py-2 text-xs font-medium text-neutral-700 hover:bg-white"
+                        onClick={() => {
+                          setPrintMenuOpen(false);
+                          openLabelCustomizer();
+                        }}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Settings className="h-4 w-4 text-primary" />
+                          Configure custom template
+                        </span>
+                        <span className="text-neutral-400">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-md px-2 py-2 text-xs font-medium text-neutral-700 hover:bg-white"
+                        onClick={() => {
+                          setPrintMenuOpen(false);
+                          setLabelCustomizerOpen(true);
+                        }}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Printer className="h-4 w-4 text-neutral-500" />
+                          Printer setup
+                        </span>
+                        <span className="font-mono text-[10px] font-semibold text-emerald-600">Connected</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {!salonMode && (
-        <div className="mb-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
-          <Card className="flex items-center justify-between gap-2 p-3.5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+        <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
+          <Card className="flex items-center justify-between gap-2 p-3 sm:p-3.5">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 sm:text-[11px]">
                 Total SKUs
               </p>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold">{items.length}</span>
-                <span className="text-[11px] font-medium text-emerald-600">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="text-lg font-bold sm:text-xl">{items.length}</span>
+                <span className="text-[10px] font-medium text-emerald-600 sm:text-[11px]">
                   {items.filter((p) => p.available !== false).length} Active
                 </span>
               </div>
             </div>
-            <div className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600">
-              <Package className="h-[18px] w-[18px]" />
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600 sm:h-9 sm:w-9">
+              <Package className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </div>
           </Card>
 
-          <Card className="flex items-center justify-between gap-2 p-3.5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">
+          <Card className="flex items-center justify-between gap-2 p-3 sm:p-3.5">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 sm:text-[11px]">
                 In Stock
               </p>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold text-neutral-900">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="text-lg font-bold text-neutral-900 sm:text-xl">
                   {trackedProducts.length - outOfStockProducts.length}
                 </span>
-                <span className="text-[11px] font-medium text-neutral-400">
+                <span className="text-[10px] font-medium text-neutral-400 sm:text-[11px]">
                   Optimal
                 </span>
               </div>
             </div>
-            <div className="grid h-9 w-9 place-items-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600">
-              <CheckCircle2 className="h-[18px] w-[18px]" />
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600 sm:h-9 sm:w-9">
+              <CheckCircle2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </div>
           </Card>
 
-          <Card className="flex items-center justify-between gap-2 border-amber-200/80 bg-gradient-to-r from-amber-50/40 to-transparent p-3.5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                Low Stock Alert
+          <Card className="flex items-center justify-between gap-2 border-amber-200/80 bg-gradient-to-r from-amber-50/40 to-transparent p-3 sm:p-3.5">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 sm:text-[11px]">
+                Low Stock
               </p>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold text-amber-700">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="text-lg font-bold text-amber-700 sm:text-xl">
                   {lowStockProducts.length}
                 </span>
-                <span className="text-[11px] font-medium text-amber-600">
-                  Needs Restock
+                <span className="text-[10px] font-medium text-amber-600 sm:text-[11px]">
+                  Restock
                 </span>
               </div>
             </div>
-            <div className="grid h-9 w-9 place-items-center rounded-lg border border-amber-200 bg-amber-100/60 text-amber-700">
-              <AlertTriangle className="h-[18px] w-[18px]" />
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-amber-200 bg-amber-100/60 text-amber-700 sm:h-9 sm:w-9">
+              <AlertTriangle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </div>
           </Card>
 
-          <Card className="flex items-center justify-between gap-2 border-rose-200/80 bg-gradient-to-r from-rose-50/30 to-transparent p-3.5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600">
+          <Card className="flex items-center justify-between gap-2 border-rose-200/80 bg-gradient-to-r from-rose-50/30 to-transparent p-3 sm:p-3.5">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 sm:text-[11px]">
                 Out of Stock
               </p>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold text-rose-700">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="text-lg font-bold text-rose-700 sm:text-xl">
                   {outOfStockProducts.length}
                 </span>
-                <span className="max-w-[7rem] truncate text-[11px] font-medium text-neutral-400">
+                <span className="max-w-[6rem] truncate text-[10px] font-medium text-neutral-400 sm:max-w-[7rem] sm:text-[11px]">
                   {outOfStockProducts[0]?.name || "All stocked"}
                 </span>
               </div>
             </div>
-            <div className="grid h-9 w-9 place-items-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600">
-              <XCircle className="h-[18px] w-[18px]" />
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600 sm:h-9 sm:w-9">
+              <XCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </div>
           </Card>
 
-          <Card className="flex items-center justify-between gap-2 p-3.5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+          <Card className="col-span-2 flex items-center justify-between gap-2 p-3 sm:p-3.5 lg:col-span-1">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 sm:text-[11px]">
                 Inventory Value
               </p>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="text-lg font-bold sm:text-xl">
                   {inr(
                     items.reduce((sum, p) => {
                       const tracked =
@@ -2413,13 +2382,13 @@ function ProductsInner() {
                     }, 0),
                   )}
                 </span>
-                <span className="text-[11px] font-medium text-emerald-600">
+                <span className="text-[10px] font-medium text-emerald-600 sm:text-[11px]">
                   Retail
                 </span>
               </div>
             </div>
-            <div className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600">
-              <IndianRupee className="h-[18px] w-[18px]" />
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600 sm:h-9 sm:w-9">
+              <IndianRupee className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </div>
           </Card>
         </div>
@@ -2472,7 +2441,7 @@ function ProductsInner() {
           SEARCH
       ===================================================== */}
 
-      <Card className="mb-6 space-y-3 p-4">
+      <Card className="mb-6 space-y-3 p-3 sm:p-4">
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" />
           <Input
@@ -2483,10 +2452,10 @@ function ProductsInner() {
               salonMode
                 ? labels.search
                 : hasProductBarcode
-                  ? "Search by name, SKU, barcode or scan..."
+                  ? "Search name, SKU, barcode..."
                   : "Search by name or SKU..."
             }
-            className="h-11 pl-10 pr-28"
+            className={`h-11 pl-10 ${!salonMode && hasProductBarcode ? "pr-20 sm:pr-24" : "pr-16 sm:pr-20"}`}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !salonMode && hasProductBarcode) {
                 const match = scanMatch;
@@ -2508,7 +2477,7 @@ function ProductsInner() {
                 Clear
               </button>
             )}
-            <span className="rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] text-neutral-500">
+            <span className="hidden rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] text-neutral-500 sm:inline-flex">
               ⌘K
             </span>
             {!salonMode && hasProductBarcode && (
@@ -2527,11 +2496,11 @@ function ProductsInner() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-col gap-3 border-t border-neutral-100 pt-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
             <button
               onClick={() => setActiveCat("all")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${ activeCat === "all" ? "bg-primary text-primary-foreground shadow-sm" : "bg-white hover:bg-neutral-50 border border-neutral-200 text-neutral-700" }`}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${ activeCat === "all" ? "bg-primary text-primary-foreground shadow-sm" : "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50" }`}
             >
               All ({items.length})
             </button>
@@ -2540,10 +2509,10 @@ function ProductsInner() {
               <button
                 key={c.id}
                 onClick={() => setActiveCat(c.id)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors ${ activeCat === c.id ? "bg-primary text-primary-foreground font-semibold shadow-sm" : "bg-white hover:bg-neutral-50 border border-neutral-200 font-medium text-neutral-700" }`}
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors ${ activeCat === c.id ? "bg-primary font-semibold text-primary-foreground shadow-sm" : "border border-neutral-200 bg-white font-medium text-neutral-700 hover:bg-neutral-50" }`}
               >
                 <span>{c.icon}</span>
-                <span>
+                <span className="whitespace-nowrap">
                   {c.name} ({countFor(c.id)})
                 </span>
               </button>
@@ -2551,7 +2520,7 @@ function ProductsInner() {
 
             <Link
               href="/business/categories"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="flex shrink-0 items-center gap-1 rounded-lg border border-input bg-secondary px-2.5 py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
             >
               <Settings className="h-[15px] w-[15px]" />
               {labels.manageCategories}
@@ -2559,18 +2528,18 @@ function ProductsInner() {
           </div>
 
           {!salonMode && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center rounded-lg border border-neutral-200 bg-neutral-100 p-0.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex items-center overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-visible">
                 {[
-                  ["all", "All Stock"],
-                  ["low", `Low Stock (${lowStockProducts.length})`],
-                  ["out", `Out of Stock (${outOfStockProducts.length})`],
+                  ["all", "All"],
+                  ["low", `Low (${lowStockProducts.length})`],
+                  ["out", `Out (${outOfStockProducts.length})`],
                 ].map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
                     onClick={() => setStockFilter(value)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] transition-colors ${ stockFilter === value ? "bg-white font-semibold text-neutral-800 shadow-sm" : "font-medium text-neutral-600 hover:text-neutral-900" }`}
+                    className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] transition-colors ${ stockFilter === value ? "bg-white font-semibold text-neutral-800 shadow-sm" : "font-medium text-neutral-600 hover:text-neutral-900" }`}
                   >
                     {label}
                   </button>
@@ -2582,7 +2551,7 @@ function ProductsInner() {
                 variant="outline"
                 size="sm"
                 onClick={openBulkStock}
-                className="h-8 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="h-9 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 sm:w-auto"
               >
                 <RefreshCw className="mr-1.5 h-[15px] w-[15px] text-neutral-500" />
                 Bulk Stock Update
@@ -2733,7 +2702,7 @@ function ProductsInner() {
           open={labelCustomizerOpen}
           onOpenChange={setLabelCustomizerOpen}
         >
-          <DialogContent className="max-w-4xl overflow-hidden p-0">
+          <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl overflow-hidden p-0 sm:w-full">
             <div className="flex items-center justify-between bg-neutral-900 px-5 py-4 text-white">
               <div className="flex items-center gap-3">
                 <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
@@ -3156,7 +3125,7 @@ function ProductsInner() {
             if (!next) stopCamera();
           }}
         >
-          <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogContent className="w-[calc(100vw-1rem)] max-w-md overflow-hidden p-0 sm:w-full">
             <div className="flex items-center justify-between bg-neutral-900 px-5 py-4 text-white">
               <div className="flex items-center gap-3">
                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
@@ -3271,7 +3240,7 @@ function ProductsInner() {
 
       {/* BULK STOCK UPDATE */}
       <Dialog open={bulkStockOpen} onOpenChange={setBulkStockOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-lg sm:w-full">
           <DialogHeader>
             <DialogTitle>Bulk Stock Update</DialogTitle>
           </DialogHeader>
@@ -3323,7 +3292,7 @@ function ProductsInner() {
           setOpen(value);
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto sm:w-full">
           <DialogHeader>
             <DialogTitle>
               {editing ? `Edit ${labels.item.toLowerCase()}` : labels.newItem}
@@ -4046,19 +4015,10 @@ function ProductRow({
   adjusting = false,
 }) {
   const sku = useMemo(() => skuFor(p, cats), [p, cats]);
-  const outOfStock =
-    stockMode &&
-    (p.stockQty === null || p.stockQty === undefined
-      ? false
-      : Number(p.stockQty) <= 0);
-  const lowStock =
-    stockMode &&
-    (p.stockQty === null || p.stockQty === undefined
-      ? false
-      : Number(p.stockQty) > 0 && Number(p.stockQty) <= 3);
-  const isTracked =
-    stockMode && p.stockQty !== null && p.stockQty !== undefined;
+  const isTracked = stockMode && p.stockQty !== null && p.stockQty !== undefined;
   const qty = isTracked ? Math.max(0, Number(p.stockQty) || 0) : 0;
+  const outOfStock = isTracked && qty <= 0;
+  const lowStock = isTracked && qty > 0 && qty <= 3;
 
   const copy = async (text) => {
     try {
@@ -4069,234 +4029,160 @@ function ProductRow({
     }
   };
 
+  const price = inr(p.discountPrice || p.price);
+  const oldPrice = p.discountPrice ? inr(p.price) : null;
+
   return (
     <motion.div
       layout
-      initial={{
-        opacity: 0,
-        y: 6,
-      }}
-      animate={{
-        opacity: 1,
-        y: 0,
-      }}
-      exit={{
-        opacity: 0,
-        scale: 0.98,
-      }}
+      initial={{ opacity: 0, y: 3 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.985 }}
     >
       <Card
-        className={`group relative grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden p-3 transition hover:shadow-md ${salonMode ? "md:grid-cols-[auto_minmax(0,1fr)_auto]" : hasProductBarcode ? "md:grid-cols-[auto_minmax(220px,1fr)_minmax(120px,180px)_auto]" : "md:grid-cols-[auto_minmax(220px,1fr)_auto]"}`}
+        className={`overflow-hidden border-neutral-200/80 px-2.5 py-2 shadow-none transition hover:bg-neutral-50/60 sm:px-3 ${
+          outOfStock ? "bg-neutral-50/60" : "bg-white"
+        }`}
       >
-        <div className="relative h-14 w-14 shrink-0">
-          <img
-            src={p.images?.[0]}
-            onError={(e) => (e.currentTarget.style.opacity = "0.25")}
-            className={`h-14 w-14 rounded-lg bg-neutral-100 object-cover ${outOfStock ? "opacity-40 grayscale" : ""}`}
-            alt={p.name || (salonMode ? "Service" : "Product")}
-          />
-          {outOfStock && (
-            <div className="absolute inset-0 grid place-items-center rounded-lg bg-black/20">
-              <span className="rounded bg-black/70 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-white">
-                Sold Out
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {p.veg === true ? (
-              <span
-                className="grid h-4 w-4 place-items-center rounded-sm border border-emerald-600"
-                title="Vegetarian"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-              </span>
-            ) : p.veg === false ? (
-              <span
-                className="grid h-4 w-4 place-items-center rounded-sm border border-rose-600"
-                title="Non-Vegetarian"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
-              </span>
-            ) : null}
-            <div
-              className="truncate text-sm font-semibold text-neutral-900"
-              title={p.name}
-            >
-              {p.name}
-            </div>
-            {p.available === false && (
-              <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-600">
-                Unavailable
-              </span>
+        <div className="flex items-center gap-2.5">
+          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-neutral-100 ring-1 ring-black/5 sm:h-11 sm:w-11">
+            {p.images?.[0] ? (
+              <img
+                src={p.images[0]}
+                alt={p.name || (salonMode ? "Service" : "Product")}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+                className={`h-full w-full object-cover ${outOfStock ? "opacity-40 grayscale" : ""}`}
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center text-neutral-300">
+                <Package className="h-4 w-4" />
+              </div>
             )}
             {outOfStock && (
-              <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-600">
-                Out of stock
-              </span>
-            )}
-            {lowStock && (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700">
-                Low stock
+              <span className="absolute inset-x-0 bottom-0 bg-black/60 py-px text-center text-[7px] font-bold uppercase leading-tight text-white">
+                Out
               </span>
             )}
           </div>
 
-          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
-              {sku}
-            </span>
-            {hasProductBarcode && (
-              <>
-                <span className="h-2.5 w-px bg-neutral-200" />
-                <span className="font-mono text-[10px] text-neutral-500">
-                  {p.barcode ? `Barcode: ${p.barcode}` : "No barcode assigned"}
-                </span>
-              </>
-            )}
-            <span className="h-2.5 w-px bg-neutral-200" />
-            <span className="flex items-center gap-1">
-              <span className="font-medium text-neutral-800">
-                {inr(p.discountPrice || p.price)}
-              </span>
-              {p.discountPrice && (
-                <span className="line-through text-neutral-400">
-                  {inr(p.price)}
-                </span>
-              )}
-            </span>
-            {p.variants?.length > 0 && (
-              <>
-                <span className="h-2.5 w-px bg-neutral-200" />
-                <span>
-                  {p.variants.length} variant
-                  {p.variants.length !== 1 ? "s" : ""}
-                </span>
-              </>
-            )}
-            {p.addons?.length > 0 && (
-              <>
-                <span className="h-2.5 w-px bg-neutral-200" />
-                <span>
-                  {p.addons.length} add-on{p.addons.length !== 1 ? "s" : ""}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        {!salonMode && hasProductBarcode && (
-          <div className="hidden min-w-0 md:block">
-            {p.barcode ? (
-              <button
-                type="button"
-                onClick={() => copy(p.barcode)}
-                className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50/80 px-2 py-1.5 text-left transition hover:bg-white"
-                title="Click to copy barcode"
-              >
-                <Barcode className="h-3.5 w-3.5 text-neutral-400" />
-                <div className="min-w-0">
-                  <EanBarcode
-                    value={p.barcode}
-                    compact
-                    className="h-7 text-neutral-900"
-                  />
-                  <span className="block font-mono text-[9px] tracking-wide text-neutral-600">
-                    {p.barcode}
-                  </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-1">
+                  {p.veg === true ? (
+                    <span className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-emerald-600" title="Vegetarian">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                    </span>
+                  ) : p.veg === false ? (
+                    <span className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-rose-600" title="Non-Vegetarian">
+                      <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
+                    </span>
+                  ) : null}
+                  <p className="truncate text-[13px] font-semibold leading-5 text-neutral-900" title={p.name}>
+                    {p.name}
+                  </p>
                 </div>
-              </button>
-            ) : (
-              <span className="text-[11px] text-neutral-400">
-                No barcode assigned
-              </span>
-            )}
-          </div>
-        )}
 
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 md:gap-1.5">
-          {!salonMode && stockMode && (
-            <div className="hidden flex-col items-center gap-1 md:flex">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-400">
-                Stock
-              </p>
-              <div className="flex items-center rounded-lg border border-neutral-200 bg-white shadow-sm">
-                <button
-                  type="button"
-                  disabled={adjusting || !isTracked}
-                  onClick={() => onAdjustStock?.(p, qty - 1)}
-                  className="grid h-8 w-8 place-items-center text-neutral-500 transition hover:bg-neutral-50 disabled:opacity-40"
-                  aria-label={`Decrease stock for ${p.name}`}
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <div className="flex w-12 flex-col items-center">
-                  <span
-                    className={`text-sm font-bold ${outOfStock ? "text-rose-600" : lowStock ? "text-amber-600" : "text-neutral-900"}`}
-                  >
-                    {isTracked ? qty : "--"}
-                  </span>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-muted-foreground">
+                  <span className="font-semibold text-neutral-900">{price}</span>
+                  {oldPrice && <span className="text-[10px] text-neutral-400 line-through">{oldPrice}</span>}
+                  <span className="text-neutral-300">•</span>
+                  <span className="font-mono text-[10px] text-neutral-500">{sku}</span>
                   {isTracked && (
-                    <span className="text-[9px] uppercase tracking-wide text-neutral-400">
-                      {outOfStock ? "Out" : lowStock ? "Low" : "In"}
+                    <span className={outOfStock ? "font-medium text-rose-600" : lowStock ? "font-medium text-amber-600" : "text-neutral-500"}>
+                      • {outOfStock ? "Out of stock" : `${qty} in stock`}
                     </span>
                   )}
+                  {p.available === false && <span className="font-medium text-rose-600">• Unavailable</span>}
+                  {p.variants?.length > 0 && <span className="text-neutral-500">• {p.variants.length} var</span>}
+                  {p.addons?.length > 0 && <span className="text-neutral-500">• {p.addons.length} add-on</span>}
                 </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-0.5 self-start">
+                {!salonMode && hasProductBarcode && (
+                  <button
+                    type="button"
+                    onClick={() => onPrint?.(p)}
+                    className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                    aria-label={`Print label for ${p.name}`}
+                    title="Print label"
+                  >
+                    <Printer className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={adjusting || !isTracked}
-                  onClick={() => onAdjustStock?.(p, qty + 1)}
-                  className="grid h-8 w-8 place-items-center text-neutral-500 transition hover:bg-neutral-50 disabled:opacity-40"
-                  aria-label={`Increase stock for ${p.name}`}
+                  onClick={() => onEdit(p)}
+                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                  aria-label={`Edit ${p.name}`}
+                  title="Edit"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Edit className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(p)}
+                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-rose-50 hover:text-rose-600"
+                  aria-label={`Delete ${p.name}`}
+                  title="Delete"
+                >
+                  <Trash2 className="h-4 w-4" />
                 </button>
               </div>
             </div>
-          )}
-          <div className="flex shrink-0 items-center gap-1">
-            {!salonMode && hasProductBarcode && (
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => onEdit(p)}
-                aria-label={`Edit barcode for ${p.name}`}
-                title="Edit barcode"
-              >
-                <Barcode className="h-3.5 w-3.5 text-neutral-500" />
-              </Button>
+
+            {(isTracked || (hasProductBarcode && p.barcode)) && (
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  {hasProductBarcode && p.barcode ? (
+                    <button
+                      type="button"
+                      onClick={() => copy(p.barcode)}
+                      className="inline-flex max-w-full items-center gap-1 text-[10px] font-mono text-neutral-400 hover:text-neutral-700"
+                      title="Copy barcode"
+                    >
+                      <Barcode className="h-3 w-3 shrink-0" />
+                      <span className="truncate max-w-[140px] sm:max-w-[220px]">{p.barcode}</span>
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+
+                {isTracked && (
+                  <div className="flex shrink-0 items-center rounded-md border border-neutral-200 bg-white">
+                    <button
+                      type="button"
+                      disabled={adjusting}
+                      onClick={() => onAdjustStock?.(p, Math.max(0, qty - 1))}
+                      className="grid h-7 w-7 place-items-center text-neutral-500 transition hover:bg-neutral-50 disabled:opacity-40"
+                      aria-label={`Decrease stock for ${p.name}`}
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span
+                      className={`min-w-[1.5rem] px-0.5 text-center text-xs font-semibold ${
+                        outOfStock ? "text-rose-600" : lowStock ? "text-amber-600" : "text-neutral-900"
+                      }`}
+                    >
+                      {qty}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={adjusting}
+                      onClick={() => onAdjustStock?.(p, qty + 1)}
+                      className="grid h-7 w-7 place-items-center text-neutral-500 transition hover:bg-neutral-50 disabled:opacity-40"
+                      aria-label={`Increase stock for ${p.name}`}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
-            {!salonMode && hasProductBarcode && (
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => onPrint?.(p)}
-                aria-label={`Print label for ${p.name}`}
-                title="Print label"
-              >
-                <Printer className="h-3.5 w-3.5 text-neutral-500" />
-              </Button>
-            )}
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => onEdit(p)}
-              aria-label={`Edit ${p.name}`}
-              title="Edit"
-            >
-              <Edit className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => onDelete(p)}
-              aria-label={`Delete ${p.name}`}
-              title="Delete"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-red-500" />
-            </Button>
           </div>
         </div>
       </Card>
