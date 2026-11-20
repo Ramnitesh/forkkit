@@ -2206,8 +2206,21 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     0,
   );
 
+  /*
+   * iOS Safari sizes 100vh from the *large* viewport (toolbar hidden), while
+   * the business layout's <main> uses min-h-[calc(100vh-3.5rem)]. Sizing the
+   * register itself with 100dvh left the toolbar-height difference as blank,
+   * scrollable space underneath it: the POS box was short, but <main> still
+   * reserved the full 100vh. Keep the box at the 100vh height <main> expects
+   * so no gap is left behind, and absorb the toolbar-sized difference as
+   * bottom padding behind Safari's toolbar. The flex content box therefore
+   * stays exactly 100dvh - 3.5rem tall: the nav/bill bar still sits directly
+   * above the toolbar while it is visible, and the padding collapses to 0 as
+   * soon as Safari hides the toolbar on scroll. Android/desktop (where
+   * 100dvh === 100vh) see no change at all.
+   */
   return (
-    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:h-[calc(100vh-3.5rem)]">
+    <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-slate-100 pb-[calc(100vh-100dvh)] sm:-m-6 lg:pb-0">
       {charging && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px]">
           <div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-lg">
