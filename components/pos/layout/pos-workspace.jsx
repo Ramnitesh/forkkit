@@ -107,7 +107,11 @@ const DEFAULT_TAX_RATE = 0;
 const RESOURCE_MODES = ["booking", "appointment", "reservation"];
 
 const isResourceMode = (value) =>
-  RESOURCE_MODES.includes(String(value || "").trim().toLowerCase());
+  RESOURCE_MODES.includes(
+    String(value || "")
+      .trim()
+      .toLowerCase(),
+  );
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -582,7 +586,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
   const bookingRecord = useMemo(() => {
     if (draft) {
-      return getRecordKind({ ...draft, mode: mode || draft.mode }) === "booking";
+      return (
+        getRecordKind({ ...draft, mode: mode || draft.mode }) === "booking"
+      );
     }
 
     return isBookingRegister && isResourceMode(mode);
@@ -800,13 +806,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
        * configured type while no record exists yet.
        */
       const currentRecord = draftRef.current;
-      const booking =
-        currentRecord?.id
-          ? getRecordKind({
-              ...currentRecord,
-              mode: modeOverride || currentRecord.mode,
-            }) === "booking"
-          : isBookingRegister && isResourceMode(modeOverride);
+      const booking = currentRecord?.id
+        ? getRecordKind({
+            ...currentRecord,
+            mode: modeOverride || currentRecord.mode,
+          }) === "booking"
+        : isBookingRegister && isResourceMode(modeOverride);
       const resourceIds = booking ? resourceIdsFromCart(cartOverride) : [];
 
       return {
@@ -876,7 +881,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           if (
             latestDraft &&
             !canEditRecord(latestDraft) &&
-            !(String(latestDraft?.status || "").trim().toLowerCase() === "completed" && completedEditUnlocked)
+            !(
+              String(latestDraft?.status || "")
+                .trim()
+                .toLowerCase() === "completed" && completedEditUnlocked
+            )
           ) {
             throw new Error("This order can no longer be edited");
           }
@@ -886,7 +895,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
            * other resource it holds. Zero-priced resources count - the
            * link is the requirement, not the charge.
            */
-          if (resourceRequired && resourceIdsFromCart(latestCart).length === 0) {
+          if (
+            resourceRequired &&
+            resourceIdsFromCart(latestCart).length === 0
+          ) {
             throw new Error(
               "Select at least one resource for this booking or appointment",
             );
@@ -936,9 +948,15 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     (nextCart, { label = "cart", tokenize = true } = {}) => {
       const existingOrder = draftRef.current;
       const existingCompleted =
-        String(existingOrder?.status || "").trim().toLowerCase() === "completed";
+        String(existingOrder?.status || "")
+          .trim()
+          .toLowerCase() === "completed";
 
-      if (existingOrder && !canEditRecord(existingOrder) && !(existingCompleted && completedEditUnlocked)) {
+      if (
+        existingOrder &&
+        !canEditRecord(existingOrder) &&
+        !(existingCompleted && completedEditUnlocked)
+      ) {
         toast.error("This order can no longer be edited");
         return null;
       }
@@ -956,7 +974,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
           const latestOrder = draftRef.current;
           const latestCompleted =
-            String(latestOrder?.status || "").trim().toLowerCase() === "completed";
+            String(latestOrder?.status || "")
+              .trim()
+              .toLowerCase() === "completed";
           if (
             latestOrder &&
             !canEditRecord(latestOrder) &&
@@ -1105,23 +1125,20 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * modes removes their cart lines so an invisible resource cannot stay
    * charged on an order; the next save also clears resourceIds.
    */
-  const handleModeChange = useCallback(
-    (nextMode) => {
-      setMode(nextMode);
+  const handleModeChange = useCallback((nextMode) => {
+    setMode(nextMode);
 
-      if (isResourceMode(nextMode)) return;
+    if (isResourceMode(nextMode)) return;
 
-      const current = cartRef.current || [];
-      const nextCart = current.filter((item) => !item._resource);
+    const current = cartRef.current || [];
+    const nextCart = current.filter((item) => !item._resource);
 
-      if (nextCart.length === current.length) return;
+    if (nextCart.length === current.length) return;
 
-      saveGeneration.current += 1;
-      cartRef.current = nextCart;
-      setCart(nextCart);
-    },
-    [],
-  );
+    saveGeneration.current += 1;
+    cartRef.current = nextCart;
+    setCart(nextCart);
+  }, []);
 
   const handleKot = useCallback(async () => {
     if (busy || charging) return;
@@ -1228,7 +1245,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
     if (existingInvoiceToken) {
       const url = invoiceUrlForToken(existingInvoiceToken);
-      if (!url) throw new Error("Storefront link is unavailable for this business");
+      if (!url)
+        throw new Error("Storefront link is unavailable for this business");
       return url;
     }
 
@@ -1252,7 +1270,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       if (!invoiceUrl) invoiceUrl = await ensureInvoice(settledOrderId);
 
       if (!invoiceUrl) {
-        throw new Error("Invoice could not be created for this completed order.");
+        throw new Error(
+          "Invoice could not be created for this completed order.",
+        );
       }
 
       return invoiceUrl;
@@ -1263,7 +1283,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     if (!orderId) throw new Error("No order to open");
 
     const invoiceToken =
-      (await loadInvoiceToken(orderId)) || order.invoiceNumber || order.invoiceId;
+      (await loadInvoiceToken(orderId)) ||
+      order.invoiceNumber ||
+      order.invoiceId;
 
     if (!invoiceToken) {
       throw new Error(
@@ -1272,7 +1294,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     const url = invoiceUrlForToken(invoiceToken);
-    if (!url) throw new Error("Storefront link is unavailable for this business");
+    if (!url)
+      throw new Error("Storefront link is unavailable for this business");
     return url;
   }, [ensureDraft, draft, success, loadOrderId, tenant]);
 
@@ -1324,7 +1347,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     } catch (error) {
       toast.error(error.message || "Could not send invoice");
     }
-  }, [resolveInvoiceSharePath, draft, success, customer, pricing.total, tenant]);
+  }, [
+    resolveInvoiceSharePath,
+    draft,
+    success,
+    customer,
+    pricing.total,
+    tenant,
+  ]);
 
   const handleHold = useCallback(async () => {
     if (busy || charging) return;
@@ -1878,7 +1908,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     async (value) => {
       if (!canAssignStaff || assignmentSaving || assignmentLocked) return;
       const latest = draftRef.current;
-      if (latest && !canEditRecord(latest) && !(isCompletedDraft && completedEditUnlocked)) return;
+      if (
+        latest &&
+        !canEditRecord(latest) &&
+        !(isCompletedDraft && completedEditUnlocked)
+      )
+        return;
 
       const nextStaffId = value === "__unassigned" ? "" : value;
       const previousStaffId = assignedStaffId;
@@ -2220,7 +2255,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * 100dvh === 100vh) see no change at all.
    */
   return (
-    <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-slate-100 pb-[calc(100vh-100dvh)] sm:-m-6 lg:pb-0">
+    <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:pb-0">
       {charging && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px]">
           <div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-lg">
@@ -2314,7 +2349,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div
-          className={`${ mobilePane === "products" ? "flex" : "hidden" } min-h-0 flex-1 flex-col lg:flex lg:flex-1`}
+          className={`${mobilePane === "products" ? "flex" : "hidden"} min-h-0 flex-1 flex-col lg:flex lg:flex-1`}
         >
           <PosCatalog
             products={products}
@@ -2337,7 +2372,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         </div>
 
         <div
-          className={`${ mobilePane === "cart" ? "flex" : "hidden" } min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.08)] lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
+          className={`${mobilePane === "cart" ? "flex" : "hidden"} min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.08)] lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
         >
           <PosCart
             cart={cart}
@@ -2348,7 +2383,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             pricing={pricing}
             mode={mode}
             onModeChange={handleModeChange}
-            supportsDelivery={posConfig?.modes?.includes("delivery") || deliveryAvailable}
+            supportsDelivery={
+              posConfig?.modes?.includes("delivery") || deliveryAvailable
+            }
             bookingRecord={bookingRecord}
             taxRate={taxRate}
             onTaxRateChange={setTaxRate}
@@ -2398,7 +2435,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       <footer className="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-white px-3 py-1.5 text-[9px] text-slate-400 sm:px-4 lg:flex">
         <span className="inline-flex items-center gap-1">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${ printerReady ? "bg-emerald-500" : "bg-slate-300" }`}
+            className={`h-1.5 w-1.5 rounded-full ${printerReady ? "bg-emerald-500" : "bg-slate-300"}`}
           />
           <Printer className="h-3 w-3" />
           {printerReady ? "Thermal printer available" : "Browser print"}
@@ -2422,8 +2459,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         </span>
       </footer>
 
-      {mobilePane === "products" && cartItemCount > 0 && (
-        alreadyPaid && !isCancelledDraft ? (
+      {mobilePane === "products" &&
+        cartItemCount > 0 &&
+        (alreadyPaid && !isCancelledDraft ? (
           /*
            * A settled order opened from a deep link still has its lines in the
            * cart, so the usual "Current order / View bill" strip becomes a
@@ -2467,14 +2505,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               <ReceiptText className="h-3.5 w-3.5" />
             </span>
           </button>
-        )
-      )}
+        ))}
 
       <nav className="sticky bottom-0 z-30 flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
         <button
           type="button"
           onClick={() => setMobilePane("products")}
-          className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+          className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500"}`}
         >
           <LayoutGrid className="h-4 w-4" />
           Menu
@@ -2482,19 +2519,23 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         <button
           type="button"
           onClick={() => setMobilePane("cart")}
-          className={`flex h-12 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${ mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500" }`}
+          className={`flex h-12 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500"}`}
         >
           <span className="relative">
             <ReceiptText className="h-4 w-4" />
             {cartItemCount > 0 && (
-              <span className={`absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold ${ mobilePane === "cart" ? "bg-white text-primary" : "bg-primary text-primary-foreground" }`}>
+              <span
+                className={`absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold ${mobilePane === "cart" ? "bg-white text-primary" : "bg-primary text-primary-foreground"}`}
+              >
                 {cartItemCount}
               </span>
             )}
           </span>
           <span className="flex flex-col items-start leading-none">
             <span>Bill</span>
-            <span className={`text-[10px] font-bold tabular-nums ${ mobilePane === "cart" ? "text-primary-foreground" : "text-primary" }`}>
+            <span
+              className={`text-[10px] font-bold tabular-nums ${mobilePane === "cart" ? "text-primary-foreground" : "text-primary"}`}
+            >
               {inr(pricing.total)}
             </span>
           </span>
@@ -2672,7 +2713,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                                 className={cn(
                                   "h-2 w-2 rounded-full",
                                   STATUS_DOT_STYLES[statusKey] ||
-                                    "bg-slate-400"
+                                    "bg-slate-400",
                                 )}
                               />
                               <span>{option.label}</span>
