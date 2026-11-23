@@ -57,7 +57,7 @@ import {
 } from "lucide-react";
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useCart } from "@/lib/cart-store";
-import { getTenantUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
 import {
   openExternalUrl,
   whatsappNumber as waNumber,
@@ -357,9 +357,7 @@ export function HotelTemplate({
     { id: "contact", label: "Contact" },
   ].filter(Boolean);
 
-  const mapsUrl = t.address
-    ? `https://www.google.com/maps?q=${encodeURIComponent(t.address)}`
-    : null;
+  const mapsUrl = getGoogleMapsUrl(t.address) || null;
 
   return (
     <main className="min-h-screen overflow-x-clip bg-stone-50 pb-24 text-slate-900 md:pb-0">
@@ -470,10 +468,15 @@ export function HotelTemplate({
         </div>
 
         {t.address && (
-          <p className="mt-1.5 flex items-start gap-1.5 text-sm text-slate-500">
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1.5 flex items-start gap-1.5 text-sm text-slate-500 hover:underline"
+          >
             <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
             {t.address}
-          </p>
+          </a>
         )}
 
         {t.tagline && (
@@ -845,10 +848,15 @@ export function HotelTemplate({
             <div>
               {t.address ? (
                 <>
-                  <p className="flex items-start gap-2 text-sm leading-7 text-slate-600">
+                  <a
+                    href={mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-start gap-2 text-sm leading-7 text-slate-600 hover:underline"
+                  >
                     <MapPin className="mt-1 h-4 w-4 shrink-0 text-slate-400" />
                     {t.address}
-                  </p>
+                  </a>
 
                   {mapsUrl && (
                     <Button asChild variant="outline" className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">

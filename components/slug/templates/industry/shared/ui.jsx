@@ -28,7 +28,7 @@ import {
 import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { badgeList } from "@/lib/badges";
-import { getTenantUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
 import {
   normalizePhone,
   whatsappNumber as waNumber,
@@ -110,10 +110,15 @@ export function Hero({ t, fallback, children }) {
           )}
 
           {t.address && (
-            <div className="mt-3 flex items-start gap-2 text-xs text-white/75 md:text-sm">
+            <a
+              href={getGoogleMapsUrl(t.address)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 flex items-start gap-2 text-xs text-white/75 hover:underline md:text-sm"
+            >
               <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{t.address}</span>
-            </div>
+            </a>
           )}
 
           {children}
@@ -498,10 +503,15 @@ export function ContactCard({ t }) {
         )}
 
         {t.address && (
-          <div className="flex items-start gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm">
+          <a
+            href={getGoogleMapsUrl(t.address)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-start gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm hover:underline"
+          >
             <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{t.address}</span>
-          </div>
+          </a>
         )}
       </div>
     </div>

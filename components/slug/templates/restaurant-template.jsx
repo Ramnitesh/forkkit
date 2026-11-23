@@ -41,6 +41,7 @@ import {
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { getGoogleMapsUrl } from "@/lib/navigation";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -330,10 +331,15 @@ export default function RestaurantTemplate({
                 )}
 
                 {t.address && (
-                  <div className="mt-3 flex items-start gap-2 text-xs text-white/80 md:text-sm">
+                  <a
+                    href={getGoogleMapsUrl(t.address)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 flex items-start gap-2 text-xs text-white/80 hover:underline md:text-sm"
+                  >
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{t.address}</span>
-                  </div>
+                  </a>
                 )}
               </div>
             </div>
@@ -908,7 +914,12 @@ export default function RestaurantTemplate({
 
               <div className="mt-6 space-y-3">
                 {t.address && (
-                  <div className="flex gap-3 rounded-2xl bg-slate-50 p-4">
+                  <a
+                    href={getGoogleMapsUrl(t.address)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex gap-3 rounded-2xl bg-slate-50 p-4 hover:underline"
+                  >
                     <MapPin
                       className="mt-0.5 h-5 w-5 shrink-0"
                       style={{
@@ -925,7 +936,7 @@ export default function RestaurantTemplate({
                         {t.address}
                       </p>
                     </div>
-                  </div>
+                  </a>
                 )}
 
                 <div className="flex gap-3 rounded-2xl bg-slate-50 p-4">

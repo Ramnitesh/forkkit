@@ -17,7 +17,7 @@ import {
   Truck,
   MessageCircleMore,
 } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
 import {
   normalizePhone,
   whatsappNumber as waNumber,
@@ -48,6 +48,8 @@ export default function BusinessTemplate({
   businessType = "restaurant",
 }) {
   const t = data?.tenant || {};
+
+  const hasSocialLinks = Object.values(t.socialLinks || {}).some(Boolean);
 
   /* Featured cards open the product sheet instead of navigating. */
   const { openProduct } = useStorefrontSession();
@@ -1091,10 +1093,15 @@ export default function BusinessTemplate({
 
             <div className="mt-4 space-y-3 text-sm text-neutral-500">
               {t.address && (
-                <div className="flex gap-2">
+                <a
+                  href={getGoogleMapsUrl(t.address)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex gap-2 hover:underline"
+                >
                   <MapPin className="h-4 w-4 shrink-0" />
                   <span>{t.address}</span>
-                </div>
+                </a>
               )}
 
               {t.whatsappNumber && (
@@ -1127,33 +1134,35 @@ export default function BusinessTemplate({
             </div>
           </div>
 
-          <div>
-            <h3 className="font-bold">Follow us</h3>
+          {hasSocialLinks && (
+            <div>
+              <h3 className="font-bold">Follow us</h3>
 
-            <div className="mt-4 flex gap-3">
-              {t.socialLinks?.instagram && (
-                <a
-                  href={t.socialLinks.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  <Instagram className="h-4 w-4" />
-                </a>
-              )}
+              <div className="mt-4 flex gap-3">
+                {t.socialLinks?.instagram && (
+                  <a
+                    href={t.socialLinks.instagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    <Instagram className="h-4 w-4" />
+                  </a>
+                )}
 
-              {t.socialLinks?.facebook && (
-                <a
-                  href={t.socialLinks.facebook}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  <Facebook className="h-4 w-4" />
-                </a>
-              )}
+                {t.socialLinks?.facebook && (
+                  <a
+                    href={t.socialLinks.facebook}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105 bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    <Facebook className="h-4 w-4" />
+                  </a>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
         <IndociaFooter primaryColor={getReadableTextColor(t.primaryColor)} />
       </footer>

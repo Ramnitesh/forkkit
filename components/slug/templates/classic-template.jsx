@@ -18,7 +18,7 @@ import {
   Minus,
   MessageCircleMore,
 } from "lucide-react";
-import { getTenantUrl } from "@/lib/navigation";
+import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
 import {
   normalizePhone,
   whatsappNumber as waNumber,
@@ -86,6 +86,8 @@ export default function ClassicTemplate({
 }) {
   const t = data?.tenant || {};
   const isSalon = isServiceTemplate(t.template);
+
+  const hasSocialLinks = Object.values(t.socialLinks || {}).some(Boolean);
 
   /*
    * Whether the storefront shows a Veg / Non-Veg or Men / Women label is
@@ -258,7 +260,10 @@ export default function ClassicTemplate({
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full /20 px-3 py-1 backdrop-blur transition-opacity hover:opacity-85 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 >
                   <Clock className="h-3 w-3 shrink-0" />
-                  <TodayHours businessHours={t.businessHours} />
+                  <TodayHours
+                    businessHours={t.businessHours}
+                    variant="light"
+                  />
                 </button>
               </WeeklyHoursPopup>
             )}
@@ -276,13 +281,18 @@ export default function ClassicTemplate({
 
           <div className="mt-2 flex items-end justify-between gap-2">
             {t.address && (
-              <span className="inline-flex w-fit max-w-full items-start gap-1 rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur">
+              <a
+                href={getGoogleMapsUrl(t.address)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-fit max-w-full items-start gap-1 rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur hover:underline"
+              >
                 <MapPin className="mt-[2px] h-3 w-3 shrink-0" />
 
                 <span className="min-w-0 max-w-[calc(100vw-4rem)] break-words">
                   {t.address}
                 </span>
-              </span>
+              </a>
             )}
           </div>
         </div>
@@ -745,10 +755,15 @@ export default function ClassicTemplate({
             <p className="mt-2 text-sm">{t.tagline}</p>
 
             {t.address && (
-              <p className="mt-3 flex items-center gap-2">
+              <a
+                href={getGoogleMapsUrl(t.address)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 flex items-center gap-2 hover:underline"
+              >
                 <MapPin className="h-4 w-4" />
                 {t.address}
-              </p>
+              </a>
             )}
           </div>
 
@@ -787,35 +802,37 @@ export default function ClassicTemplate({
             </div>
           </div>
 
-          <div>
-            <h3 className="text-base font-semibold text-foreground">Follow</h3>
+          {hasSocialLinks && (
+            <div>
+              <h3 className="text-base font-semibold text-foreground">Follow</h3>
 
-            <div className="mt-3 space-y-2">
-              {t.socialLinks?.instagram && (
-                <a
-                  href={t.socialLinks.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 hover:underline"
-                >
-                  <Instagram className="h-4 w-4" />
-                  Instagram
-                </a>
-              )}
+              <div className="mt-3 space-y-2">
+                {t.socialLinks?.instagram && (
+                  <a
+                    href={t.socialLinks.instagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 hover:underline"
+                  >
+                    <Instagram className="h-4 w-4" />
+                    Instagram
+                  </a>
+                )}
 
-              {t.socialLinks?.facebook && (
-                <a
-                  href={t.socialLinks.facebook}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 hover:underline"
-                >
-                  <Facebook className="h-4 w-4" />
-                  Facebook
-                </a>
-              )}
+                {t.socialLinks?.facebook && (
+                  <a
+                    href={t.socialLinks.facebook}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 hover:underline"
+                  >
+                    <Facebook className="h-4 w-4" />
+                    Facebook
+                  </a>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <IndociaFooter primaryColor={t.primaryColor} />

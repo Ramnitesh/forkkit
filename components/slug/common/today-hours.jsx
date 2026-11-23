@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Coffee, Clock, Moon } from "lucide-react";
+import { Coffee, Moon } from "lucide-react";
 import {
   getDayHoursDetail,
   formatTimeShort,
@@ -43,9 +43,8 @@ export default function TodayHours({
     return (
       <span className={`inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 ${className}`}>
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ isLight ? "bg-emerald-50 text-emerald-600" : "bg-emerald-400/20 text-emerald-200" }`}
+          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${ isLight ? "text-emerald-600" : "text-emerald-200" }`}
         >
-          <Clock className="h-3 w-3" />
           Open 24 hours
         </span>
       </span>
@@ -54,8 +53,7 @@ export default function TodayHours({
 
   if (!segments.length) {
     return (
-      <span className={`inline-flex items-center gap-1 ${className}`}>
-        <Clock className="h-3.5 w-3.5" />
+      <span className={`inline-flex items-center ${className}`}>
         Closed today
       </span>
     );
@@ -69,8 +67,8 @@ export default function TodayHours({
       ? "bg-violet-50 text-violet-600"
       : "bg-violet-400/20 text-violet-200",
     shift: isLight
-      ? "bg-emerald-50 text-emerald-600"
-      : "bg-emerald-400/20 text-emerald-200",
+      ? "text-emerald-600"
+      : "text-emerald-200",
   };
 
   return (

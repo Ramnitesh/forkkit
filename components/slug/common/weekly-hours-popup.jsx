@@ -72,7 +72,7 @@ export default function WeeklyHoursPopup({ businessHours, children }) {
                 </span>
 
                 {allDay ? (
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-600">
+                  <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-emerald-600">
                     Open 24 hours
                   </span>
                 ) : detail.closed ? (
@@ -111,7 +111,7 @@ export default function WeeklyHoursPopup({ businessHours, children }) {
                       return (
                         <span
                           key={index}
-                          className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-600"
+                          className="rounded-full px-2 py-0.5 text-[11px] font-medium text-emerald-600"
                         >
                           {formatTimeShort(segment.open)} -{" "}
                           {formatTimeShort(segment.close)}
