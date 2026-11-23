@@ -27,12 +27,10 @@ import {
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
-  closeWhatsappPopup,
   getReadableColor,
   getReadableTextColor,
-  openWhatsappPopup,
-  primeWhatsappPopup,
 } from "@/lib/utils";
+import { openExternalUrl } from "@/lib/phone";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
@@ -1347,7 +1345,6 @@ export default function BookingPage({ data }) {
     openSoftLogin({
       initialPhone: target || phone || "",
       reason: "Verify your number to confirm your booking.",
-      opensWhatsapp: true,
 
       onVerified: ({ token, customer }) =>
         withVerifiedSession({ token, customer }),
@@ -1541,8 +1538,6 @@ export default function BookingPage({ data }) {
      */
     const cleanPhone = normalizePhone(identity.phone);
 
-    primeWhatsappPopup();
-
     setPlacing(true);
 
     try {
@@ -1694,7 +1689,6 @@ export default function BookingPage({ data }) {
            * in at all, so there is one way to prove a number here and one place
            * the retry comes from.
            */
-          closeWhatsappPopup();
           askForVerification(cleanPhone);
 
           return;
@@ -1707,7 +1701,6 @@ export default function BookingPage({ data }) {
          * page can say before the number has been proved.
          */
         if (response.status === 400 && result?.code === "name_required") {
-          closeWhatsappPopup();
           setNameAsked(true);
           toast.error("Please enter your name.");
 
@@ -1724,7 +1717,6 @@ export default function BookingPage({ data }) {
          * readable error beats a silent no-op.
          */
         if (response.status === 409 && result?.code === "phone_mismatch") {
-          closeWhatsappPopup();
           toast.error(
             result?.error ||
               "That number is not the one you're signed in with. Unlink and try again.",
@@ -1800,16 +1792,10 @@ export default function BookingPage({ data }) {
 
       setPlaced(true);
 
-      /*
-       * The blank tab is primed on the original click, before the async
-       * booking request. Navigating it here works after the browser has
-       * dropped the user gesture.
-       */
-      openWhatsappPopup(whatsapp);
+      openExternalUrl(whatsapp);
 
       router.push(`${getTenantUrl(slug, "/account")}?tab=orders`);
     } catch (error) {
-      closeWhatsappPopup();
       console.error(error);
 
       toast.error(

@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 
 import { getDayShifts, getDayHoursDetail } from "@/lib/business-hours";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, openExternalUrl } from "@/lib/phone";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
@@ -182,10 +182,8 @@ export default function RestaurantTemplate({
         `Hi ${t.name}, I would like to book a table.`,
       );
 
-      window.open(
+      openExternalUrl(
         `https://wa.me/91${t.whatsappNumber}?text=${message}`,
-        "_blank",
-        "noopener,noreferrer",
       );
 
       return;

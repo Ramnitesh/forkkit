@@ -1,5 +1,7 @@
 import { headers } from "next/headers";
 
+import brandTheme from "@/lib/brand-theme";
+
 export async function GET() {
   const requestHeaders = await headers();
 
@@ -63,7 +65,7 @@ export async function GET() {
       orientation: "portrait",
 
       background_color: primaryColor,
-      theme_color: primaryColor,
+      theme_color: brandTheme.headerBackground,
 
       icons: [
         {

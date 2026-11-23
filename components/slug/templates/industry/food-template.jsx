@@ -31,7 +31,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, openExternalUrl } from "@/lib/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import {
@@ -100,10 +100,8 @@ export function FoodTemplate({
 
   const whatsapp = (message) => {
     if (!t.whatsappNumber) return;
-    window.open(
+    openExternalUrl(
       `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer",
     );
   };
 

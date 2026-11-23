@@ -31,7 +31,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, openExternalUrl } from "@/lib/phone";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import {
   LabelChips,
@@ -93,12 +93,10 @@ export function LocalServicesTemplate({
 
   const quote = () => {
     if (t.whatsappNumber) {
-      window.open(
+      openExternalUrl(
         `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
           `Hi ${t.name}, I would like a quote.`,
         )}`,
-        "_blank",
-        "noopener,noreferrer",
       );
       return;
     }

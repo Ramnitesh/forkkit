@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 import { getReadableTextColor } from "@/lib/utils";
+import { openExternalUrl } from "@/lib/phone";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -55,8 +56,8 @@ const MODE_LABELS = {
  *
  * It is not decoration. The WhatsApp button on it is the only way back to the
  * message a customer may not have sent - the store is not told about the order
- * by anything else, and `window.open` was already used to open that tab once
- * before the navigation to here.
+ * by anything else, and the tab may have been lost when the page navigated
+ * here.
  *
  * `kind` discriminates the two things that can be confirmed here. An order has
  * line items and a money total; a booking has a date and a time. Both end up
@@ -262,9 +263,7 @@ export default function OrderSuccessBanner({
           {payload.whatsappUrl && (
             <Button
               type="button"
-              onClick={() => {
-                window.open(payload.whatsappUrl, "_blank");
-              }}
+              onClick={() => openExternalUrl(payload.whatsappUrl)}
               className="h-11 flex-1 font-bold"
               style={{ background: "#25D366", color: "#ffffff" }}
             >

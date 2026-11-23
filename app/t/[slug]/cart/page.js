@@ -43,18 +43,15 @@ import {
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getDayShifts, getDayKey, WEEK_DAYS } from "@/lib/business-hours";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, openExternalUrl } from "@/lib/phone";
 
 const DAY_LABELS = Object.fromEntries(
   WEEK_DAYS.map(({ key, label }) => [key, label]),
 );
 import {
-  closeWhatsappPopup,
   getCurrentLocation,
   getReadableTextColor,
   getReadableColor,
-  openWhatsappPopup,
-  primeWhatsappPopup,
 } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { resolveProductLabel } from "@/lib/storefront-settings";
@@ -1208,7 +1205,6 @@ export default function CartPage() {
       reason: isSalon
         ? "Verify your number to book your appointment."
         : "Verify your number to place your order.",
-      opensWhatsapp: true,
 
       onVerified: ({ token, customer }) =>
         withVerifiedSession({ token, customer }),
@@ -1366,8 +1362,6 @@ export default function CartPage() {
       return toast.error(`Minimum order is ${inr(tenant.minOrder)}`);
     }
 
-    primeWhatsappPopup();
-
     placingRef.current = true;
     setPlacing(true);
 
@@ -1465,7 +1459,6 @@ export default function CartPage() {
            * in at all, so there is one way to prove a number here and one place
            * the retry comes from.
            */
-          closeWhatsappPopup();
           askForVerification(form.phone);
 
           return;
@@ -1478,7 +1471,6 @@ export default function CartPage() {
          * the number is proved.
          */
         if (res.status === 400 && data.code === "name_required") {
-          closeWhatsappPopup();
           setNameAsked(true);
           toast.error("Please enter your name");
 
@@ -1495,7 +1487,6 @@ export default function CartPage() {
          * prefill, and an error the customer can read beats a silent no-op.
          */
         if (res.status === 409 && data.code === "phone_mismatch") {
-          closeWhatsappPopup();
           toast.error(
             data.error ||
               "That number is not the one you're signed in with. Unlink and try again.",
@@ -1588,16 +1579,10 @@ export default function CartPage() {
           : "Order created successfully!",
       );
 
-      /*
-       * The blank tab is primed on the original click, before the async
-       * checkout request. Navigating it here works after the browser has
-       * dropped the user gesture.
-       */
-      openWhatsappPopup(data.whatsappUrl);
+      openExternalUrl(data.whatsappUrl);
 
       router.push(getTenantUrl(slug, "/account?tab=orders"));
     } catch (error) {
-      closeWhatsappPopup();
       console.error(error);
 
       toast.error(

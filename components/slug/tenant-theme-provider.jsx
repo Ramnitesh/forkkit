@@ -23,8 +23,7 @@ const TenantThemeContext = createContext(null);
 
 /*
  * Neutral fallbacks for when the tenant lookup failed or the store has no
- * brand colours set. #111827 matches the themeColor the tenant layout falls
- * back to when metadata resolution fails.
+ * brand colours set.
  */
 const FALLBACK_THEME = {
   primary: "#111827",

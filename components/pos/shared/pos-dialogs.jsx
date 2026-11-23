@@ -39,7 +39,11 @@ import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
-import { buildWhatsAppUrl, whatsappNumber } from "@/lib/phone";
+import {
+  buildWhatsAppUrl,
+  openExternalUrl,
+  whatsappNumber,
+} from "@/lib/phone";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
@@ -1131,19 +1135,11 @@ export function PaymentSuccessDialog({
 
   const openInvoice = () => {
     if (!invoiceToken) return;
-
-    if (invoiceUrl && resolvedTenantSlug) {
-      window.open(`${invoiceUrl}?print=1`, "_blank", "noopener,noreferrer");
-      return;
-    }
-
-    if (invoiceToken) {
-      window.open(
-        `/t/invoice/${encodeURIComponent(invoiceToken)}?print=1`,
-        "_blank",
-        "noopener,noreferrer",
-      );
-    }
+    const href =
+      invoiceUrl && resolvedTenantSlug
+        ? `${new URL(invoiceUrl, window.location.origin).href}?print=1`
+        : `${window.location.origin}/t/invoice/${encodeURIComponent(invoiceToken)}?print=1`;
+    if (!openExternalUrl(href)) window.location.assign(href);
   };
 
   const sendWhatsAppInvoice = () => {
@@ -1157,12 +1153,11 @@ export function PaymentSuccessDialog({
         customerName: name,
         invoiceNumber: invoiceLabel,
         total: inr(order?.total),
-        invoiceLink: invoiceHref,
+        invoiceLink: new URL(invoiceHref, window.location.origin).href,
       },
     );
     const url = buildWhatsAppUrl(order?.customer?.phone, message);
-
-    window.open(url, "_blank", "noopener,noreferrer");
+    if (!openExternalUrl(url)) window.location.assign(url);
   };
 
   return (

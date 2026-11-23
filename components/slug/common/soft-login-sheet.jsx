@@ -21,11 +21,7 @@ import {
   clearPendingCouponCode,
   readPendingCouponCode,
 } from "@/lib/customer-session";
-import {
-  closeWhatsappPopup,
-  getReadableColor,
-  primeWhatsappPopup,
-} from "@/lib/utils";
+import { getReadableColor } from "@/lib/utils";
 import { normalizePhone } from "@/lib/phone";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 
@@ -185,8 +181,6 @@ export default function SoftLoginSheet({
       return;
     }
 
-    if (request?.opensWhatsapp) primeWhatsappPopup();
-
     setVerifying(true);
     setError(null);
 
@@ -242,8 +236,6 @@ export default function SoftLoginSheet({
         setStep("name");
       }
     } catch (verifyError) {
-      if (request?.opensWhatsapp) closeWhatsappPopup();
-
       setError(verifyError.message);
     } finally {
       setVerifying(false);
@@ -266,8 +258,6 @@ export default function SoftLoginSheet({
 
       return;
     }
-
-    if (request?.opensWhatsapp) primeWhatsappPopup();
 
     setSaving(true);
     setError(null);
@@ -303,8 +293,6 @@ export default function SoftLoginSheet({
         pending.coupon,
       );
     } catch (saveError) {
-      if (request?.opensWhatsapp) closeWhatsappPopup();
-
       setError(saveError.message);
     } finally {
       setSaving(false);

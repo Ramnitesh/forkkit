@@ -7,6 +7,7 @@ import StorefrontChrome from "@/components/slug/common/storefront-chrome";
 import { StorefrontSessionProvider } from "@/components/slug/common/storefront-session-provider";
 import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
 import VisitorTracker from "@/components/analytics/VisitorTracker";
+import brandTheme from "@/lib/brand-theme";
 import { PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
 
 const iconVersion = "v=20260918";
@@ -274,27 +275,8 @@ function buildStructuredData(tenant, canonicalUrl) {
    METADATA
 ========================================================= */
 
-export async function generateViewport({ params }) {
-  const { slug } = await params;
-
-  try {
-    const requestHeaders = await headers();
-    const host = requestHeaders.get("host");
-    const protocol = requestHeaders.get("x-forwarded-proto") || "https";
-
-    if (!host) {
-      return { themeColor: "#111827" };
-    }
-
-    const tenant = await getTenant(slug, host, protocol);
-
-    return {
-      themeColor: tenant?.primaryColor || "#111827",
-    };
-  } catch (error) {
-    console.error("Tenant viewport error:", error);
-    return { themeColor: "#111827" };
-  }
+export function generateViewport() {
+  return { themeColor: brandTheme.headerBackground };
 }
 
 export async function generateMetadata({ params }) {

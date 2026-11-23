@@ -31,7 +31,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, openExternalUrl } from "@/lib/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import {
@@ -88,12 +88,10 @@ export function HospitalityTemplate({
   const tour = () => {
     if (ent.bookings) window.location.href = getTenantUrl(slug, "/booking");
     else if (t.whatsappNumber)
-      window.open(
+      openExternalUrl(
         `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
           `Hi ${t.name}, I would like to book a tour.`,
         )}`,
-        "_blank",
-        "noopener,noreferrer",
       );
   };
 

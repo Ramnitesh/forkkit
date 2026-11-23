@@ -3,6 +3,7 @@ import { Providers } from "./providers";
 import { Toaster } from "sonner";
 import { PWARegister } from "@/components/pwa-register";
 import { BrandTheme } from "@/components/brand-theme";
+import brandTheme from "@/lib/brand-theme";
 import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/seo";
 
 const homeTitle = "Indocia - Your business, online in 60 seconds";
@@ -44,6 +45,10 @@ export const metadata = {
     description: homeDescription,
     images: [ogImageUrl(homeTitle)],
   },
+};
+
+export const viewport = {
+  themeColor: brandTheme.headerBackground,
 };
 
 export default function RootLayout({ children }) {

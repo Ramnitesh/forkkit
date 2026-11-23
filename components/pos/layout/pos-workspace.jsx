@@ -66,7 +66,7 @@ import { getPosConfig } from "@/lib/pos/industry-config";
 import { getRecordKind } from "@/lib/record-access";
 import { canEditRecord } from "@/lib/order-status";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
-import { buildWhatsAppUrl } from "@/lib/phone";
+import { buildWhatsAppUrl, openExternalUrl } from "@/lib/phone";
 import {
   formatInvoiceWhatsAppMessage,
   resolvePaymentSettings,
@@ -1302,11 +1302,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const handleOpenInvoice = useCallback(async () => {
     try {
       const invoiceUrl = await resolveInvoiceSharePath();
-      window.open(
-        `${invoiceUrl}${invoiceUrl.includes("?") ? "&" : "?"}print=1`,
-        "_blank",
-        "noopener,noreferrer",
-      );
+      const absolute = new URL(invoiceUrl, window.location.origin).href;
+      const href = `${absolute}${absolute.includes("?") ? "&" : "?"}print=1`;
+      if (!openExternalUrl(href)) window.location.assign(href);
     } catch (error) {
       toast.error(error.message || "Could not open invoice");
     }
@@ -1315,10 +1313,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const handleSendInvoice = useCallback(async () => {
     try {
       const invoicePath = await resolveInvoiceSharePath();
-      const invoiceHref =
-        typeof window !== "undefined"
-          ? `${window.location.origin}${invoicePath}`
-          : invoicePath;
+      const invoiceHref = new URL(invoicePath, window.location.origin).href;
       const order = draft || success || {};
       const name = order.customer?.name || customer?.name || "Customer";
       const invoiceLabel =
@@ -1343,7 +1338,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         message,
       );
 
-      window.open(url, "_blank", "noopener,noreferrer");
+      if (!openExternalUrl(url)) window.location.assign(url);
     } catch (error) {
       toast.error(error.message || "Could not send invoice");
     }

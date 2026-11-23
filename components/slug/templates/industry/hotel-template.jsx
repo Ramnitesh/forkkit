@@ -58,6 +58,7 @@ import {
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { openExternalUrl } from "@/lib/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   BookingButton,
@@ -321,14 +322,12 @@ export function HotelTemplate({
   const reserveRoom = (room) => {
     if (!ent.bookings) {
       if (t.whatsappNumber) {
-        window.open(
+        openExternalUrl(
           `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
             `Hi ${t.name}, I'd like to enquire about "${room.name}" from ${checkIn} to ${checkOut} for ${guests} ${
               guests === 1 ? "guest" : "guests"
             } (${roomsCount} ${roomsCount === 1 ? "room" : "rooms"}).`,
           )}`,
-          "_blank",
-          "noopener,noreferrer",
         );
 
         return;
