@@ -29,7 +29,10 @@ import { supportsBookings, supportsOrders } from "@/lib/business-capabilities";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { badgeList } from "@/lib/badges";
 import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import {
+  normalizePhone,
+  whatsappNumber as waNumber,
+} from "@/lib/phone";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { formatInr } from "../../common/format-currency";
 
@@ -474,7 +477,7 @@ export function ContactCard({ t }) {
       <div className="mt-4 space-y-2">
         {t.whatsappNumber && (
           <a
-            href={`https://wa.me/91${t.whatsappNumber}`}
+            href={`https://wa.me/${waNumber(t.whatsappNumber)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
@@ -551,7 +554,7 @@ export function BookingButton({
       <a
         href={
           t.whatsappNumber
-            ? `https://wa.me/${t.whatsappNumber}?text=${message}`
+            ? `https://wa.me/${waNumber(t.whatsappNumber)}?text=${message}`
             : getTenantUrl(slug, "/booking")
         }
         target={t.whatsappNumber ? "_blank" : undefined}

@@ -19,7 +19,10 @@ import {
   MessageCircleMore,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import {
+  normalizePhone,
+  whatsappNumber as waNumber,
+} from "@/lib/phone";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { isServiceTemplate, normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
@@ -29,7 +32,10 @@ import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
-import { isOpenAroundTheClock } from "@/lib/business-hours";
+import {
+  isDayOpenAllDay,
+  isOpenAroundTheClock,
+} from "@/lib/business-hours";
 
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -93,13 +99,17 @@ export default function ClassicTemplate({
 
   /*
    * Retail and hotels are effectively open around the clock (online orders and
-   * a 24-hour desk), so the "today's hours" chip is hidden for them - as it is
-   * for any store whose schedule already runs midnight to midnight.
+   * a 24-hour desk), so their "today's hours" chip is hidden by default. An
+   * explicitly configured 24-hour schedule is different: show the chip so the
+   * customer sees "Open 24 hours" instead of no hours information at all.
    */
+  const allDayToday = isDayOpenAllDay(t.businessHours, new Date());
+
   const hideHours =
-    isAlwaysOpenTemplate(t.template) ||
-    isAlwaysOpenTemplate(t.industry) ||
-    isOpenAroundTheClock(t.businessHours);
+    (isAlwaysOpenTemplate(t.template) ||
+      isAlwaysOpenTemplate(t.industry) ||
+      isOpenAroundTheClock(t.businessHours)) &&
+    !allDayToday;
 
   /*
    * The page wrapper behind this template is the tenant accent in web mode
@@ -748,7 +758,7 @@ export default function ClassicTemplate({
             <div className="mt-3 space-y-2">
               {t.whatsappNumber && (
                 <a
-                  href={`https://wa.me/91${t.whatsappNumber}`}
+                  href={`https://wa.me/${waNumber(t.whatsappNumber)}`}
                   className="flex items-center gap-2 hover:underline"
                 >
                   <MessageCircleMore className="h-4 w-4" />

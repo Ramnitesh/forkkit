@@ -51,6 +51,7 @@ import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
 import { isCodEnabled } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
+import { whatsappNumber as waNumber } from "@/lib/phone";
 import { useCartQty } from "./shared/cart-qty";
 import { WishlistRow } from "./shared/wishlist-row";
 import { ContactCard, ProductCard, SectionHeading } from "./shared/ui";
@@ -258,7 +259,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
               {t.whatsappNumber && (
                 <Button asChild size="lg" variant="secondary">
                   <a
-                    href={`https://wa.me/91${t.whatsappNumber}`}
+                    href={`https://wa.me/${waNumber(t.whatsappNumber)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

@@ -58,7 +58,10 @@ import {
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
-import { openExternalUrl } from "@/lib/phone";
+import {
+  openExternalUrl,
+  whatsappNumber as waNumber,
+} from "@/lib/phone";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import {
   BookingButton,
@@ -323,7 +326,7 @@ export function HotelTemplate({
     if (!ent.bookings) {
       if (t.whatsappNumber) {
         openExternalUrl(
-          `https://wa.me/91${t.whatsappNumber}?text=${encodeURIComponent(
+          `https://wa.me/${waNumber(t.whatsappNumber)}?text=${encodeURIComponent(
             `Hi ${t.name}, I'd like to enquire about "${room.name}" from ${checkIn} to ${checkOut} for ${guests} ${
               guests === 1 ? "guest" : "guests"
             } (${roomsCount} ${roomsCount === 1 ? "room" : "rooms"}).`,

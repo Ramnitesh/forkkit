@@ -33,7 +33,11 @@ import {
   getDayHoursDetail,
   isDayOpenAllDay,
 } from "@/lib/business-hours";
-import { normalizePhone, openExternalUrl } from "@/lib/phone";
+import {
+  normalizePhone,
+  openExternalUrl,
+  whatsappNumber as waNumber,
+} from "@/lib/phone";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
@@ -191,7 +195,7 @@ export default function RestaurantTemplate({
       );
 
       openExternalUrl(
-        `https://wa.me/91${t.whatsappNumber}?text=${message}`,
+        `https://wa.me/${waNumber(t.whatsappNumber)}?text=${message}`,
       );
 
       return;
@@ -975,7 +979,7 @@ export default function RestaurantTemplate({
 
                 {t.whatsappNumber && (
                   <a
-                    href={`https://wa.me/91${t.whatsappNumber}`}
+                    href={`https://wa.me/${waNumber(t.whatsappNumber)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-3 rounded-xl /10 px-4 py-3 text-sm font-semibold transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"

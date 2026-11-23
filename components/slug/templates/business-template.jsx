@@ -18,7 +18,10 @@ import {
   MessageCircleMore,
 } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
-import { normalizePhone } from "@/lib/phone";
+import {
+  normalizePhone,
+  whatsappNumber as waNumber,
+} from "@/lib/phone";
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { supportsBookings } from "@/lib/business-capabilities";
@@ -1096,7 +1099,7 @@ export default function BusinessTemplate({
 
               {t.whatsappNumber && (
                 <Link
-                  href={`https://wa.me/${normalizePhone(t.whatsappNumber).replace(/\D/g, "")}`}
+                  href={`https://wa.me/${waNumber(t.whatsappNumber)}`}
                   className="flex items-center gap-2"
                 >
                   <MessageCircleMore className="h-4 w-4" />

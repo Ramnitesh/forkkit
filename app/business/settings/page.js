@@ -24,6 +24,7 @@ import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
 import { getIndustriesByGroup } from "@/lib/industry-setup";
 import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
+import { normalizePhone } from "@/lib/phone";
 import {
   ALL_DAY_CLOSE,
   ALL_DAY_OPEN,
@@ -291,6 +292,14 @@ export default function BusinessSettings() {
     () => normalizeBusinessHours(t?.businessHours),
     [t?.businessHours],
   );
+
+  /*
+   * Legacy tenants store 10-digit numbers while PhoneInput emits E.164, so
+   * compare canonical values when linking the two contact fields.
+   */
+  const samePhoneAndWhatsapp =
+    Boolean(t?.whatsappNumber) &&
+    normalizePhone(t.phone) === normalizePhone(t.whatsappNumber);
 
   // =========================================================
   // LOAD BUSINESS + USER
@@ -629,28 +638,20 @@ export default function BusinessSettings() {
       return false;
     }
 
-    // WHATSAPP
-    if (!t.whatsappNumber?.trim()) {
-      toast.error("WhatsApp number is required");
-      setActiveTab("business");
-      return false;
-    }
+    // WHATSAPP - accept both legacy 10-digit numbers and E.164 from PhoneInput.
+    const cleanWhatsapp = normalizePhone(t.whatsappNumber);
 
-    if (!/^\d{10}$/.test(t.whatsappNumber.trim())) {
-      toast.error("WhatsApp number must contain exactly 10 digits");
+    if (!cleanWhatsapp) {
+      toast.error("Please enter a valid WhatsApp number");
       setActiveTab("business");
       return false;
     }
 
     // BUSINESS PHONE
-    if (!t.phone?.trim()) {
-      toast.error("Business phone is required");
-      setActiveTab("business");
-      return false;
-    }
+    const cleanPhone = normalizePhone(t.phone);
 
-    if (!/^\d{10}$/.test(t.phone.trim())) {
-      toast.error("Business phone must contain exactly 10 digits");
+    if (!cleanPhone) {
+      toast.error("Please enter a valid business phone number");
       setActiveTab("business");
       return false;
     }
@@ -893,9 +894,9 @@ export default function BusinessSettings() {
         name: t.name?.trim() || "",
         tagline: t.tagline?.trim() || "",
 
-        whatsappNumber: t.whatsappNumber?.trim() || "",
+        whatsappNumber: normalizePhone(t.whatsappNumber),
 
-        phone: t.phone?.trim() || "",
+        phone: normalizePhone(t.phone),
 
         businessEmail: t.businessEmail?.trim() || "",
 
@@ -1305,7 +1306,7 @@ export default function BusinessSettings() {
                   onChange={(value) => {
                     setBusinessField("whatsappNumber", value);
 
-                    if (t.phone === t.whatsappNumber) {
+                    if (samePhoneAndWhatsapp) {
                       setBusinessField("phone", value);
                     }
                   }}
@@ -1326,7 +1327,7 @@ export default function BusinessSettings() {
                 </Label>
 
                 <PhoneInput
-                  disabled={isBusy || t.phone === t.whatsappNumber}
+                  disabled={isBusy || samePhoneAndWhatsapp}
                   value={t.phone || ""}
                   onChange={(value) => setBusinessField("phone", value)}
                   className="mt-1.5"
@@ -1339,7 +1340,7 @@ export default function BusinessSettings() {
                 <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
                   <input
                     type="checkbox"
-                    checked={t.phone === t.whatsappNumber}
+                    checked={samePhoneAndWhatsapp}
                     disabled={isBusy || !t.whatsappNumber}
                     onChange={(event) => {
                       if (event.target.checked) {
