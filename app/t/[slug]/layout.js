@@ -276,7 +276,10 @@ function buildStructuredData(tenant, canonicalUrl) {
 ========================================================= */
 
 export function generateViewport() {
-  return { themeColor: brandTheme.headerBackground };
+  return {
+    themeColor: brandTheme.headerBackground,
+    colorScheme: "light",
+  };
 }
 
 export async function generateMetadata({ params }) {

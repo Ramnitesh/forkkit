@@ -49,6 +49,7 @@ export const metadata = {
 
 export const viewport = {
   themeColor: brandTheme.headerBackground,
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }) {

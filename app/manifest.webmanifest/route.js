@@ -39,8 +39,6 @@ export async function GET() {
 
   const description = tenant?.tagline || "Your business, online in 60 seconds.";
 
-  const primaryColor = tenant?.primaryColor || "#111827";
-
   const isTenantSubdomain = Boolean(slug);
 
   const iconVersion = "v=20260918";
@@ -64,7 +62,7 @@ export async function GET() {
       display: "standalone",
       orientation: "portrait",
 
-      background_color: primaryColor,
+      background_color: brandTheme.headerBackground,
       theme_color: brandTheme.headerBackground,
 
       icons: [
