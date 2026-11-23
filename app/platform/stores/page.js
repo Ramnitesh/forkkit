@@ -60,6 +60,7 @@ export default function PlatformTenantsPage() {
         tenant.email,
         tenant.whatsappNumber,
         tenant.phone,
+        tenant.address,
         tenant.status,
         getTemplateLabel(tenant.template),
         getIndustryLabel(tenant.industry, null),
@@ -107,7 +108,7 @@ export default function PlatformTenantsPage() {
         <PlatformSearch
           value={search}
           onChange={setSearch}
-          placeholder="Search stores, email, phone, business type..."
+          placeholder="Search stores, email, phone, location, business type..."
           className="relative max-w-xl"
         />
 

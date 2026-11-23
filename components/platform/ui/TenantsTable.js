@@ -1,10 +1,11 @@
 "use client";
 
-import { Eye, MessageCircle, Phone } from "lucide-react";
+import { Eye, MapPin, MessageCircle, Phone } from "lucide-react";
 
 import StatusBadge from "./StatusBadge";
 import EmptyState from "./EmptyState";
 import StoreSlugLink from "@/components/ui/store-slug-link";
+import { getGoogleMapsUrl } from "@/lib/navigation";
 import { getTemplateLabel } from "@/lib/templates";
 import { getBusinessTypeLabel, getIndustryLabel } from "@/lib/industry-setup";
 
@@ -88,6 +89,8 @@ export default function TenantsTable({ tenants, onView }) {
             <tr>
               <th className="text-left px-5 py-4 font-semibold">Store</th>
 
+              <th className="text-left px-5 py-4 font-semibold">Location</th>
+
               <th className="text-left px-5 py-4 font-semibold">Type</th>
 
               <th className="text-left px-5 py-4 font-semibold">Created</th>
@@ -115,6 +118,25 @@ export default function TenantsTable({ tenants, onView }) {
                   <div className="text-xs text-slate-400 mt-1">
                     <StoreSlugLink slug={tenant.slug} />
                   </div>
+                </td>
+
+                <td className="px-5 py-4">
+                  {tenant.address ? (
+                    <a
+                      href={getGoogleMapsUrl(tenant.address)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={tenant.address}
+                      className="flex items-start gap-1.5 text-xs text-slate-600 hover:text-indigo-600"
+                    >
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <span className="line-clamp-2 max-w-[16rem] break-words">
+                        {tenant.address}
+                      </span>
+                    </a>
+                  ) : (
+                    <span className="text-xs text-slate-400">-</span>
+                  )}
                 </td>
 
                 <td className="px-5 py-4">

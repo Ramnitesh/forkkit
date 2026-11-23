@@ -23,7 +23,7 @@ export default function Modal({ children, onClose, maxWidth = "max-w-2xl" }) {
       <button
         type="button"
         aria-label="Close modal"
-        className="absolute inset-0 /50 cursor-default bg-primary text-primary-foreground hover:bg-primary/90"
+        className="absolute inset-0 bg-black/50 cursor-default"
         onClick={onClose}
       />
 
