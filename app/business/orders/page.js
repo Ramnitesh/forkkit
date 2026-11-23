@@ -30,6 +30,8 @@ import { buildInvoiceShareUrl } from "@/lib/invoice-share";
 import { browserUtcOffsetMinutes, formatUtcOffset } from "@/lib/order-window";
 import { normalizePaymentSource } from "@/lib/payment-source";
 import { getOrderPaymentState } from "@/lib/order-payment-state";
+import { getUpiPaymentForOrder } from "@/lib/payment-settings";
+import UpiPayButton from "@/components/payment/upi-pay-button";
 import {
   getRecordCapabilities,
   supportsDelivery,
@@ -5990,6 +5992,7 @@ function OrdersWorkspace() {
                   ) || getOrderStatusLabel(o.status);
                 const resourceLabel = resourceLabelFor(o);
                 const payment = getPaymentState(o);
+                const upiPayment = getUpiPaymentForOrder(tenantInfo, o);
                 const paymentLabel =
                   payment.key === "paid"
                     ? "Paid"
@@ -6128,6 +6131,13 @@ function OrdersWorkspace() {
                         {getStageActionHint(o.status)}
                       </span>
                       <div className="inline-flex items-center gap-2">
+                        {upiPayment && (
+                          <UpiPayButton
+                            payment={upiPayment}
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                          />
+                        )}
                         {(rowStageKey === "completed" ||
                           (o.invoiceId && o.invoiceStatus === "issued")) && (
                           <button
@@ -6214,6 +6224,7 @@ function OrdersWorkspace() {
                     // the record was raised.
                     const rowTime = o.scheduledAt || o.createdAt;
                     const resourceLabel = resourceLabelFor(o);
+                    const upiPayment = getUpiPaymentForOrder(tenantInfo, o);
 
                     const rowStageKey = stageKeyForStatus(stages, o.status);
                     const rowTheme =
@@ -6412,6 +6423,14 @@ function OrdersWorkspace() {
                         </td>
                         <td className="py-4 px-3 text-right">
                           <div className="inline-flex items-center justify-end gap-1">
+                            {upiPayment && (
+                              <UpiPayButton
+                                payment={upiPayment}
+                                size="sm"
+                                variant="outline"
+                                className="h-8 px-2 text-[11px]"
+                              />
+                            )}
                             {(rowIsCompleted ||
                               (o.invoiceId && o.invoiceStatus === "issued")) && (
                               <button

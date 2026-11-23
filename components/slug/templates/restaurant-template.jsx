@@ -28,7 +28,11 @@ import {
   Info,
 } from "lucide-react";
 
-import { getDayShifts, getDayHoursDetail } from "@/lib/business-hours";
+import {
+  getDayShifts,
+  getDayHoursDetail,
+  isDayOpenAllDay,
+} from "@/lib/business-hours";
 import { normalizePhone, openExternalUrl } from "@/lib/phone";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import TodayHours from "@/components/slug/common/today-hours";
@@ -37,6 +41,8 @@ import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const formatTodayHours = (businessHours) => {
+  if (isDayOpenAllDay(businessHours, new Date())) return "Open 24 hours";
+
   const todayShifts = getDayShifts(businessHours, new Date());
 
   if (!todayShifts.length) return "Closed today";
@@ -152,6 +158,8 @@ export default function RestaurantTemplate({
    */
   const isStoreOpenNow = useMemo(() => {
     const now = new Date();
+
+    if (isDayOpenAllDay(t?.businessHours, now)) return true;
 
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
 

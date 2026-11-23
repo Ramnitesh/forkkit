@@ -17,7 +17,11 @@ import {
 import { useCart } from "@/lib/cart-store";
 import { useWishlistStore } from "@/lib/wishlist-store";
 import { getDefaultAddress } from "@/lib/addresses";
-import { formatTimeShort, getDayShifts, isOpenAroundTheClock } from "@/lib/business-hours";
+import {
+  formatTimeShort,
+  getDayShifts,
+  isDayOpenAllDay,
+} from "@/lib/business-hours";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import {
@@ -576,22 +580,24 @@ export default function StorefrontHeader({
   const businessHours = store?.businessHours || null;
 
   /*
-   * Opening hours are meaningless for storefronts that are open around the
-   * clock: retail takes online orders at any hour and a hotel desk never
-   * closes, so the subtitle would only ever add noise (or, worse, print a
-   * misleading "Closed today"). Skip it for those industries, and for any
-   * store whose schedule runs midnight to midnight.
+   * Always-open industries (retail, hotels) hide the hours subtitle unless a
+   * 24-hour schedule is explicitly configured - in that case showing
+   * "Open 24 hours" under the name is useful rather than noise.
    */
   const hideHours =
-    isAlwaysOpenTemplate(template) ||
-    isAlwaysOpenTemplate(industry) ||
-    isOpenAroundTheClock(businessHours);
+    isAlwaysOpenTemplate(template) || isAlwaysOpenTemplate(industry);
 
   const [todayHours, setTodayHours] = useState("");
 
   useEffect(() => {
     if (!businessHours || typeof businessHours !== "object") {
       setTodayHours("");
+
+      return;
+    }
+
+    if (isDayOpenAllDay(businessHours, new Date())) {
+      setTodayHours("Open 24 hours");
 
       return;
     }
@@ -656,23 +662,24 @@ export default function StorefrontHeader({
               {name}
             </span>
 
-            {showDeliveryAddress ? (
+            {showDeliveryAddress && todayHours !== "Open 24 hours" && (
               <span
                 className={`max-w-[8rem] whitespace-normal break-words text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
                 title={defaultAddress.line}
               >
                 Deliver to {defaultAddress.line}
               </span>
-            ) : (
-              todayHours &&
-              !hideHours && (
+            )}
+
+            {todayHours &&
+              ((!showDeliveryAddress && !hideHours) ||
+                todayHours === "Open 24 hours") && (
                 <span
                   className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
                 >
                   {todayHours}
                 </span>
-              )
-            )}
+              )}
           </span>
         </Link>
 

@@ -15,6 +15,7 @@ import {
   getDayHoursDetail,
   getDayKey,
   formatTimeShort,
+  isDayOpenAllDay,
 } from "@/lib/business-hours";
 
 /**
@@ -37,6 +38,7 @@ export default function WeeklyHoursPopup({ businessHours, children }) {
         key,
         short,
         detail: getDayHoursDetail(businessHours, key),
+        allDay: isDayOpenAllDay(businessHours, key),
       })),
     [businessHours],
   );
@@ -55,7 +57,7 @@ export default function WeeklyHoursPopup({ businessHours, children }) {
         </p>
 
         <ul className="space-y-0.5">
-          {rows.map(({ key, short, detail }) => {
+          {rows.map(({ key, short, detail, allDay }) => {
             const isToday = key === todayKey;
 
             return (
@@ -69,7 +71,11 @@ export default function WeeklyHoursPopup({ businessHours, children }) {
                   {short}
                 </span>
 
-                {detail.closed ? (
+                {allDay ? (
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-600">
+                    Open 24 hours
+                  </span>
+                ) : detail.closed ? (
                   <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-500">
                     Closed
                   </span>

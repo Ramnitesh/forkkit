@@ -139,6 +139,7 @@ export async function GET(request) {
           "discount",
           total,
           "paymentType",
+          "paymentAmount",
           "paymentStatus",
           "scheduledAt",
           "trackingNote",

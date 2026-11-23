@@ -24,7 +24,13 @@ import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
 import { getIndustriesByGroup } from "@/lib/industry-setup";
 import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
-import { normalizeBusinessHours, WEEK_DAYS } from "@/lib/business-hours";
+import {
+  ALL_DAY_CLOSE,
+  ALL_DAY_OPEN,
+  isAllDayHours,
+  normalizeBusinessHours,
+  WEEK_DAYS,
+} from "@/lib/business-hours";
 import { Switch } from "@/components/ui/switch";
 import {
   getStorefrontNature,
@@ -33,6 +39,7 @@ import {
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
+  isValidUpiId,
   resolvePaymentSettings,
 } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
@@ -86,6 +93,13 @@ export default function BusinessSettings() {
 
   // Weekday currently selected in the compact hours tab bar.
   const [activeDay, setActiveDay] = useState("monday");
+
+  /*
+   * Times a day had before it was switched to 24 hours, kept only in the
+   * browser so turning the toggle back off restores what was there rather
+   * than leaving an empty (and unsavable) shift.
+   */
+  const [hoursBeforeAllDay, setHoursBeforeAllDay] = useState({});
 
   // Delivery details (fee / minimum order) only apply to non-salon businesses.
   const isSalon = t?.template ? isServiceTemplate(t.template) : false;
@@ -163,6 +177,15 @@ export default function BusinessSettings() {
     setBusinessField("paymentSettings", {
       ...(t?.paymentSettings || {}),
       cod: { ...paymentSettings.cod, ...patch },
+      upi: paymentSettings.upi,
+      invoiceMessage: paymentSettings.invoiceMessage,
+    });
+
+  const setUpi = (patch) =>
+    setBusinessField("paymentSettings", {
+      ...(t?.paymentSettings || {}),
+      cod: paymentSettings.cod,
+      upi: { ...paymentSettings.upi, ...patch },
       invoiceMessage: paymentSettings.invoiceMessage,
     });
 
@@ -170,6 +193,7 @@ export default function BusinessSettings() {
     setBusinessField("paymentSettings", {
       ...(t?.paymentSettings || {}),
       cod: paymentSettings.cod,
+      upi: paymentSettings.upi,
       invoiceMessage,
     });
 
@@ -357,6 +381,53 @@ export default function BusinessSettings() {
         ...patch,
       },
     });
+  };
+
+  /*
+   * 24 hours is stored in the same shape every other consumer already
+   * understands: 00:00-23:59 with no break or second shift. The previous
+   * schedule is remembered client-side so the toggle can be undone neatly.
+   */
+  const setDayAllDay = (key, enabled) => {
+    const day = normalizedHours[key] || {};
+
+    if (enabled) {
+      setHoursBeforeAllDay((prev) => ({
+        ...prev,
+        [key]: {
+          closed: day.closed,
+          open: day.open || "",
+          close: day.close || "",
+          break: day.break || null,
+          shift2: day.shift2 || null,
+        },
+      }));
+
+      updateDayHours(key, {
+        closed: false,
+        open: ALL_DAY_OPEN,
+        close: ALL_DAY_CLOSE,
+        break: null,
+        shift2: null,
+      });
+
+      return;
+    }
+
+    const previous = hoursBeforeAllDay[key];
+
+    updateDayHours(
+      key,
+      previous
+        ? {
+            closed: previous.closed,
+            open: previous.open,
+            close: previous.close,
+            break: previous.break,
+            shift2: previous.shift2,
+          }
+        : { open: "09:00", close: "18:00", break: null, shift2: null },
+    );
   };
 
   /*
@@ -730,6 +801,21 @@ export default function BusinessSettings() {
       }
     }
 
+    // PAYMENTS - UPI can only be switched on with a usable UPI address.
+    if (paymentSettings.upi.enabled) {
+      if (!paymentSettings.upi.id) {
+        toast.error("Enter a UPI ID to collect payments after an order");
+        setActiveTab("payments");
+        return false;
+      }
+
+      if (!isValidUpiId(paymentSettings.upi.id)) {
+        toast.error("UPI ID must look like name@bank");
+        setActiveTab("payments");
+        return false;
+      }
+    }
+
     return true;
   };
 
@@ -857,8 +943,9 @@ export default function BusinessSettings() {
         },
 
         /*
-         * Checkout payment preferences (COD on/off + note). Sanitized to
-         * the canonical shape server-side. See lib/payment-settings.js.
+         * Checkout payment preferences (COD on/off + note, UPI ID for
+         * post-order payments). Sanitized to the canonical shape server-side.
+         * See lib/payment-settings.js.
          */
         paymentSettings: {
           ...(t.paymentSettings || {}),
@@ -1673,7 +1760,9 @@ export default function BusinessSettings() {
                     <h3 className="text-sm font-semibold">Weekly hours</h3>
 
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Pick a day to edit its shift, break and second shift.
+                      Pick a day to edit its shift, break and second shift, or
+                      set it open 24 hours. Use “Apply to all days” for the same
+                      schedule all week.
                     </p>
                   </div>
 
@@ -1723,28 +1812,47 @@ export default function BusinessSettings() {
                   const day = normalizedHours[activeDay] || {};
 
                   const updateDay = (patch) => updateDayHours(activeDay, patch);
+                  const is24Hours = isAllDayHours(day);
 
                   return (
                     <div className="mt-3 space-y-3 rounded-xl border bg-slate-50 p-4">
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <Label className="text-sm font-semibold">
                           {WEEK_DAYS.find((d) => d.key === activeDay)?.label}
                         </Label>
 
-                        <label className="flex items-center gap-2 text-xs text-slate-600">
-                          <input
-                            type="checkbox"
-                            checked={!day.closed}
-                            disabled={isBusy}
-                            onChange={(event) =>
-                              updateDay({ closed: !event.target.checked })
-                            }
-                          />
-                          Open
-                        </label>
+                        <div className="flex flex-wrap items-center gap-4">
+                          <label className="flex items-center gap-2 text-xs text-slate-600">
+                            <Switch
+                              checked={is24Hours}
+                              disabled={isBusy}
+                              onCheckedChange={(value) =>
+                                setDayAllDay(activeDay, value)
+                              }
+                            />
+                            24 hours
+                          </label>
+
+                          <label className="flex items-center gap-2 text-xs text-slate-600">
+                            <input
+                              type="checkbox"
+                              checked={!day.closed}
+                              disabled={isBusy}
+                              onChange={(event) =>
+                                updateDay({ closed: !event.target.checked })
+                              }
+                            />
+                            Open
+                          </label>
+                        </div>
                       </div>
 
-                      {day.closed ? (
+                      {is24Hours ? (
+                        <p className="text-xs text-muted-foreground">
+                          Open from 12:00 AM to 11:59 PM. Turn off 24 hours to
+                          edit the shift, break or second shift.
+                        </p>
+                      ) : day.closed ? (
                         <p className="text-xs text-muted-foreground">
                           This day is marked closed.
                         </p>
@@ -2094,11 +2202,12 @@ export default function BusinessSettings() {
         {canManageBusiness && activeTab === "payments" && (
           <div className="p-6">
             <div className="mb-6">
-              <h2 className="text-lg font-semibold">Checkout payments</h2>
+              <h2 className="text-lg font-semibold">Payments</h2>
 
               <p className="mt-1 text-sm text-muted-foreground">
-                How customers can settle an order. Online payment links are not
-                enabled yet - orders are confirmed over WhatsApp.
+                How customers can settle an order. Orders are confirmed over
+                WhatsApp; with UPI enabled, unpaid orders get a Pay Now button
+                customers can use to pay you directly.
               </p>
             </div>
 
@@ -2140,6 +2249,69 @@ export default function BusinessSettings() {
                 </p>
               </div>
             )}
+
+            <div className="mt-6 rounded-xl border p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label className="text-sm font-semibold">
+                    Collect payments with UPI
+                  </Label>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Add a Pay Now button to orders that are still unpaid. The
+                    customer pays your UPI ID directly - no gateway or
+                    commission. Confirm the payment and mark the order paid as
+                    usual.
+                  </p>
+                </div>
+
+                <Switch
+                  checked={paymentSettings.upi.enabled}
+                  disabled={isBusy}
+                  onCheckedChange={(value) => setUpi({ enabled: value })}
+                />
+              </div>
+
+              {paymentSettings.upi.enabled && (
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label>
+                      UPI ID <Required />
+                    </Label>
+
+                    <Input
+                      className="mt-1.5"
+                      maxLength={120}
+                      disabled={isBusy}
+                      value={paymentSettings.upi.id}
+                      onChange={(e) => setUpi({ id: e.target.value })}
+                      placeholder="yourname@bank"
+                    />
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      The address customers pay, e.g. 9876543210@okhdfcbank.
+                    </p>
+                  </div>
+
+                  <div>
+                    <Label>Payee name (optional)</Label>
+
+                    <Input
+                      className="mt-1.5"
+                      maxLength={80}
+                      disabled={isBusy}
+                      value={paymentSettings.upi.name}
+                      onChange={(e) => setUpi({ name: e.target.value })}
+                      placeholder={t?.name || "Your business name"}
+                    />
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Shown in the customer&apos;s UPI app before they pay.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="mt-8 border-t pt-6">
               <Label className="text-sm font-semibold">Invoice WhatsApp message</Label>

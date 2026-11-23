@@ -13,6 +13,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
+import { getUpiPaymentForOrder } from "@/lib/payment-settings";
+import UpiPayButton from "@/components/payment/upi-pay-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 const formatDateTime = (value) =>
@@ -348,6 +350,21 @@ export default function CustomerInvoicePage() {
   const membershipDeducted = Number(settlement?.membership?.deducted || 0);
   const separatelyPaid = Number(settlement?.paymentAmount || 0);
 
+  /*
+   * The invoice link is the one shareable URL customers keep, so the Pay Now
+   * button lives here too. It disappears once the business marks the order
+   * paid (or if the UPI ID has not been configured yet).
+   */
+  const upiPayment = getUpiPaymentForOrder(tenant, {
+    id: invoice.orderId,
+    status: invoice.status === "cancelled" ? "cancelled" : undefined,
+    total: invoice.total,
+    paymentAmount: settlement?.paymentAmount,
+    walletApplied: walletDeducted,
+    membershipWalletPaid: membershipDeducted,
+    paymentStatus: settlement?.paymentStatus,
+  });
+
   return (
     <main className="min-h-screen bg-neutral-800 px-3 py-6 font-mono text-neutral-900 print:bg-white print:px-0 print:py-0">
       <style>{`
@@ -387,6 +404,17 @@ export default function CustomerInvoicePage() {
           overflow-wrap: anywhere;
         }
       `}</style>
+
+      {upiPayment && (
+        <div className="no-print mx-auto mb-3 w-full max-w-[420px]">
+          <UpiPayButton
+            payment={upiPayment}
+            label={`Pay Now · ${inr(upiPayment.amount)}`}
+            size="lg"
+            className="w-full border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+          />
+        </div>
+      )}
 
       <div className="no-print mx-auto mb-4 grid w-full max-w-[420px] grid-cols-2 gap-2">
         <Button

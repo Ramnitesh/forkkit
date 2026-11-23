@@ -25,8 +25,10 @@ import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { getTenantUrl } from "@/lib/navigation";
 import { getStoredCustomer } from "@/lib/customer-session";
 import { getOrderStatusLabel } from "@/lib/order-status";
+import { getUpiPaymentForOrder } from "@/lib/payment-settings";
 import { canRequestReturn, resolveReturnSettings } from "@/lib/return-settings";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
+import UpiPayButton from "@/components/payment/upi-pay-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -312,6 +314,7 @@ export default function CustomerOrderDetailPage() {
 
   const returnEligibility = canRequestReturn(order, tenant);
   const returnSettings = resolveReturnSettings(tenant);
+  const upiPayment = getUpiPaymentForOrder(tenant, order);
   const openReturnStatuses = ["requested", "approved"];
   const hasLiveReturn =
     returnRequest && openReturnStatuses.includes(returnRequest.status);
@@ -360,6 +363,29 @@ export default function CustomerOrderDetailPage() {
               )}
             </div>
           </div>
+
+          {upiPayment && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-emerald-900">
+                    Pay {inr(upiPayment.amount)} now
+                  </p>
+                  <p className="mt-0.5 text-xs text-emerald-800">
+                    Pay by UPI to {upiPayment.name || upiPayment.id}, then share
+                    the UTR with the store to confirm your order.
+                  </p>
+                </div>
+
+                <UpiPayButton
+                  payment={upiPayment}
+                  label="Pay Now"
+                  size="sm"
+                  className="border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+                />
+              </div>
+            </div>
+          )}
 
           {(order.scheduledAt || order.checkOut) && (
             <div className="flex items-start gap-2 rounded-lg bg-neutral-50 p-3 text-xs text-muted-foreground">

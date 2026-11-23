@@ -2,7 +2,11 @@
 
 import { useMemo } from "react";
 import { Coffee, Clock, Moon } from "lucide-react";
-import { getDayHoursDetail, formatTimeShort } from "@/lib/business-hours";
+import {
+  getDayHoursDetail,
+  formatTimeShort,
+  isDayOpenAllDay,
+} from "@/lib/business-hours";
 
 /**
  * Compact, color-coded summary of TODAY's schedule for hero areas:
@@ -26,9 +30,27 @@ export default function TodayHours({
     [businessHours],
   );
 
+  const allDay = useMemo(
+    () => isDayOpenAllDay(businessHours, new Date()),
+    [businessHours],
+  );
+
   const segments = detail.closed ? [] : detail.segments;
 
   const isLight = variant === "light";
+
+  if (allDay) {
+    return (
+      <span className={`inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 ${className}`}>
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ isLight ? "bg-emerald-50 text-emerald-600" : "bg-emerald-400/20 text-emerald-200" }`}
+        >
+          <Clock className="h-3 w-3" />
+          Open 24 hours
+        </span>
+      </span>
+    );
+  }
 
   if (!segments.length) {
     return (

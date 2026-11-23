@@ -40,7 +40,9 @@ import { newAddressId, normalizeAddresses } from "@/lib/addresses";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { getOrderStatusLabel } from "@/lib/order-status";
+import { getUpiPaymentForOrder } from "@/lib/payment-settings";
 import { normalizePhone } from "@/lib/phone";
+import UpiPayButton from "@/components/payment/upi-pay-button";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate } from "@/lib/product-types";
@@ -1310,6 +1312,13 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
   const [orders, setOrders] = useState(null);
 
   /*
+   * The store's payment settings decide whether an unpaid order gets a Pay
+   * Now button here. Best-effort: if this public request fails, the order
+   * history still renders and simply hides the button.
+   */
+  const [tenant, setTenant] = useState(null);
+
+  /*
    * "Recent" is the default view: the last 30 days, which is what a shopper is
    * almost always looking for. "All" keeps the full history reachable without
    * making the common case scroll past old orders.
@@ -1432,6 +1441,25 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
     };
   }, [slug, attempt]);
 
+  useEffect(() => {
+    if (!slug) return undefined;
+
+    let cancelled = false;
+
+    fetch(`/api/tenant/${encodeURIComponent(slug)}`, { cache: "no-store" })
+      .then((r) => r.json().catch(() => ({})))
+      .then((data) => {
+        if (!cancelled) setTenant(data.tenant || null);
+      })
+      .catch(() => {
+        // The order list is the page; payment settings are an enhancement.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
   if (loadError) {
     return (
       <Card className="p-8 text-center">
@@ -1540,6 +1568,8 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         );
 
         const orderHref = getTenantUrl(slug, `/account/order/${order.id}`);
+
+        const upiPayment = getUpiPaymentForOrder(tenant, order);
 
         const isInteractiveTarget = (target) =>
           target instanceof Element && Boolean(target.closest("a, button"));
@@ -1694,6 +1724,21 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                 </div>
               </div>
             </div>
+
+            {upiPayment && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                <span className="text-xs font-medium text-emerald-700">
+                  Pay {inr(upiPayment.amount)} by UPI
+                </span>
+
+                <UpiPayButton
+                  payment={upiPayment}
+                  label="Pay Now"
+                  size="sm"
+                  className="h-7 border-emerald-600 bg-emerald-600 px-2 text-[11px] text-white hover:bg-emerald-700"
+                />
+              </div>
+            )}
 
             {/*
              * The invoice for this order, once one exists.

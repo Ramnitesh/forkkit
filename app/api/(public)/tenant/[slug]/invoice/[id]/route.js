@@ -54,7 +54,8 @@ export async function GET(request, { params }) {
           "primaryColor",
           template,
           industry,
-          "storefrontSettings"
+          "storefrontSettings",
+          "paymentSettings"
         FROM tenants
         WHERE id = $1
         LIMIT 1
