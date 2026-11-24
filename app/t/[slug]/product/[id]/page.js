@@ -17,6 +17,7 @@ import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { getReadableTextColor, getReadableColor } from "@/lib/utils";
 import { badgeList } from "@/lib/badges";
 import { resolveProductLabel } from "@/lib/storefront-settings";
+import { resolveProductMessage } from "@/lib/product-message";
 import { normalizeProductValue } from "@/lib/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
 
@@ -240,6 +241,8 @@ export default function ProductDetail() {
    * check.
    */
   const productLabel = resolveProductLabel(data?.tenant || {});
+
+  const productMessage = resolveProductMessage(data?.tenant || {});
 
   const diet = normalizeProductValue(p?.diet, productLabel.kind);
 
@@ -571,19 +574,19 @@ export default function ProductDetail() {
             )}
 
             {/* =================================================
-                CAKE MESSAGE
+                OPTIONAL PRODUCT NOTE
             ================================================= */}
 
             {p.allowCakeMessage && (
               <div className="mt-6">
                 <Label className="text-sm font-semibold">
-                  Message on cake / card (optional)
+                  {productMessage.label}
                 </Label>
 
                 <Textarea
                   value={cakeMsg}
                   onChange={(event) => setCakeMsg(event.target.value)}
-                  placeholder="e.g. Happy Birthday, Aarav!"
+                  placeholder={productMessage.placeholder}
                   maxLength={40}
                   className="mt-2"
                 />

@@ -73,6 +73,7 @@ import { toast } from "sonner";
 import { useOutletStore } from "@/lib/outlet-context";
 import { isServiceTemplate, normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
+import { resolveProductMessage } from "@/lib/product-message";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 
 /* =========================================================
@@ -546,6 +547,13 @@ function ProductsInner() {
    * lib/storefront-settings.js.
    */
   const productLabel = resolveProductLabel(t || {});
+
+  /*
+   * The optional product note customers see is named after the business
+   * type (cake message, gift note, appointment note, ...). Keep the admin
+   * toggle's description in sync with the storefront label.
+   */
+  const productMessage = resolveProductMessage(t || {});
 
   /*
    * Stock tracking. Only physical-goods businesses count inventory, so the
@@ -3852,8 +3860,7 @@ function ProductsInner() {
             </div>
 
             {/* =================================================
-                CAKE MESSAGE
-                RESTAURANT ONLY
+                OPTIONAL PRODUCT NOTE
             ================================================= */}
 
             {!salonMode && schema.showCakeMessage && (
@@ -3873,7 +3880,7 @@ function ProductsInner() {
                     <div className="text-sm font-medium">Custom message</div>
 
                     <div className="text-xs text-muted-foreground">
-                      Cake / card message field
+                      {productMessage.label}
                     </div>
                   </div>
                 </label>

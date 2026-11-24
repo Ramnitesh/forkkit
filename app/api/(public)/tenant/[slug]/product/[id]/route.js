@@ -24,6 +24,7 @@ export async function GET(request, { params }) {
         slug,
         template,
         industry,
+        "industrySetup",
         "storefrontSettings"
       FROM tenants
       WHERE slug=$1
@@ -84,6 +85,7 @@ export async function GET(request, { params }) {
         slug: tenant.slug,
         template: tenant.template,
         industry: tenant.industry,
+        industrySetup: tenant.industrySetup,
         storefrontSettings: tenant.storefrontSettings,
       },
     },
