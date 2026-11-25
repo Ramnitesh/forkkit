@@ -578,7 +578,7 @@ export default function OrderPage({
                                     ================================================= */}
 
                                 <div
-                                  className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 ${ product.available ? "transition duration-300 hover:scale-[1.03]" : "cursor-not-allowed" }`}
+                                  className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 p-1 ${ product.available ? "" : "cursor-not-allowed" }`}
                                 >
                                   <Link
                                     href={product.available ? productUrl : "#"}
@@ -603,7 +603,7 @@ export default function OrderPage({
                                           loading="lazy"
                                           src={product.images[0]}
                                           alt={product.name}
-                                          className={`h-full w-full object-cover ${ !product.available ? "grayscale" : "" }`}
+                                          className={`h-full w-full object-contain ${ !product.available ? "grayscale" : "" }`}
                                           onError={(event) => {
                                             event.currentTarget.style.display =
                                               "none";

@@ -30,14 +30,14 @@ export function WishlistRow({
         type="button"
         onClick={() => onOpen(product)}
         aria-label={`View ${product.name}`}
-        className="h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100"
+        className="h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100 p-1"
       >
         {product.images && product.images[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={product.images[0]}
             alt={product.name}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain"
           />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-2xl">

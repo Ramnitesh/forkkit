@@ -1730,7 +1730,7 @@ export default function CartPage() {
                   }}
                 >
                   <Card className="flex gap-4 p-4">
-                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-neutral-100">
+                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-neutral-100 p-1">
                       {!i.image || imageError ? (
                         <div className="flex h-full w-full items-center justify-center text-3xl">
                           {i.catIcon || "🍽️"}
@@ -1739,7 +1739,7 @@ export default function CartPage() {
                         <img
                           src={i.image}
                           alt={i.name}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain"
                           onError={() => setImageError(true)}
                         />
                       )}

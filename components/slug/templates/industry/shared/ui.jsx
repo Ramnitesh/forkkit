@@ -297,14 +297,14 @@ export function ProductCard({
       <button
         type="button"
         onClick={() => onOpen(p)}
-        className="relative h-44 w-full shrink-0 overflow-hidden bg-slate-100 text-left"
+        className="relative h-44 w-full shrink-0 overflow-hidden bg-slate-100 p-2 text-left"
         aria-label={`View ${p.name}`}
       >
         {p.images && p.images[0] ? (
           <img
             src={p.images[0]}
             alt={p.name}
-            className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${ outOfStock ? "grayscale" : "" }`}
+            className={`h-full w-full object-contain ${ outOfStock ? "grayscale" : "" }`}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-4xl">

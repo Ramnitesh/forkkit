@@ -726,12 +726,12 @@ export default function BusinessTemplate({
                   }}
                   className="group block w-full text-left"
                 >
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-neutral-100">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-neutral-100 p-2">
                     <img
                       src={product.images[0]}
                       alt={product.name}
                       loading="lazy"
-                      className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+                      className="h-full w-full object-contain"
                     />
 
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-4 pt-16">
@@ -818,14 +818,14 @@ export default function BusinessTemplate({
                   >
                     <motion.div
                       whileHover={{ y: -5 }}
-                      className="group relative aspect-[4/3] overflow-hidden rounded-3xl bg-neutral-100"
+                      className="group relative aspect-[4/3] overflow-hidden rounded-3xl bg-neutral-100 p-2"
                     >
                       {categoryImage ? (
                         <img
                           src={categoryImage}
                           alt={category.name}
                           loading="lazy"
-                          className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+                          className="h-full w-full object-contain"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-5xl">

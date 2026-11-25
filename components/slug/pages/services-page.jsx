@@ -226,13 +226,13 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                   key={service.id}
                   className="group flex overflow-hidden rounded-3xl bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
                 >
-                  <div className="h-40 w-36 shrink-0 overflow-hidden bg-neutral-100 md:h-48 md:w-44">
+                  <div className="h-40 w-36 shrink-0 overflow-hidden bg-neutral-100 p-2 md:h-48 md:w-44">
                     {image ? (
                       <img
                         src={image}
                         alt={service.name}
                         loading="lazy"
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        className="h-full w-full object-contain"
                       />
                     ) : (
                       <div className="grid h-full w-full place-items-center text-4xl">

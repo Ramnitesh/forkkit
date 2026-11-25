@@ -1426,14 +1426,14 @@ function MenuCard({
       <button
         type="button"
         onClick={() => onOpen(product)}
-        className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100"
+        className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100 p-1"
         aria-label={`View ${product.name}`}
       >
         {product.images?.[0] ? (
           <img
             src={product.images[0]}
             alt={product.name}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain"
           />
         ) : (
           <span className="grid h-full w-full place-items-center text-2xl">

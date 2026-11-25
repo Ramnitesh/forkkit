@@ -502,7 +502,7 @@ export default function ClassicTemplate({
                         >
                           <div className="grid h-full grid-cols-[125px_minmax(0,1fr)] items-center gap-3 p-[10px]">
                             <div
-                              className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 ${ p.available ? "transition duration-300 hover:scale-[1.03]" : "cursor-not-allowed" }`}
+                              className={`group relative block h-[120px] w-[120px] overflow-hidden rounded-xl bg-slate-100 p-1 ${ p.available ? "" : "cursor-not-allowed" }`}
                             >
                               <Link
                                 href={getTenantUrl(
@@ -521,7 +521,7 @@ export default function ClassicTemplate({
                                       loading="lazy"
                                       src={p.images[0]}
                                       alt={p.name}
-                                      className={`h-full w-full object-cover ${ !p.available ? "grayscale" : "" }`}
+                                      className={`h-full w-full object-contain ${ !p.available ? "grayscale" : "" }`}
                                       onError={(e) => {
                                         e.currentTarget.style.display = "none";
 

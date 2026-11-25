@@ -1157,13 +1157,13 @@ function PopularProduct({
       <div className="flex gap-3 p-3">
         <Link
           href={getProductUrl(slug, product.id)}
-          className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl bg-slate-100"
+          className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl bg-slate-100 p-1"
         >
           {product.images?.[0] ? (
             <img
               src={product.images[0]}
               alt={product.name}
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              className="h-full w-full object-contain"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-3xl">
@@ -1264,14 +1264,14 @@ function RestaurantProductCard({
 
           <Link
             href={getProductUrl(slug, product.id, category.icon)}
-            className="relative h-[125px] w-[125px] overflow-hidden rounded-2xl bg-slate-100"
+            className="relative h-[125px] w-[125px] overflow-hidden rounded-2xl bg-slate-100 p-1"
           >
             {product.images?.[0] ? (
               <img
                 loading="lazy"
                 src={product.images[0]}
                 alt={product.name}
-                className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${ !product.available ? "grayscale" : "" }`}
+                className={`h-full w-full object-contain ${ !product.available ? "grayscale" : "" }`}
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
 
