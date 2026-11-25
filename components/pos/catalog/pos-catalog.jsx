@@ -57,7 +57,6 @@ export default function PosCatalog({
   onProductQtyChange,
   onAddProduct,
   onAddResource,
-  onCustomItem,
   onOpenBarcode,
   onOpenScanner,
   posConfig,
@@ -149,9 +148,7 @@ export default function PosCatalog({
 
   const productsInCart = useMemo(
     () =>
-      products.filter(
-        (product) => Number(cartQuantities[product.id] || 0) > 0,
-      ),
+      products.filter((product) => Number(cartQuantities[product.id] || 0) > 0),
     [products, cartQuantities],
   );
 
@@ -195,19 +192,6 @@ export default function PosCatalog({
               </kbd>
             </div>
           </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9 shrink-0 gap-1 rounded-lg px-2 text-[10px] sm:gap-1.5 sm:px-2.5 sm:text-[11px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-            onClick={onCustomItem}
-            aria-label="Add custom item"
-            title="Add custom item"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span className="sm:hidden">Custom</span>
-            <span className="hidden sm:inline">Custom item</span>
-          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -232,8 +216,6 @@ export default function PosCatalog({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
-       
-
         <div className="mb-2 flex items-center justify-between text-[11px] text-slate-500">
           <span>
             <strong className="font-semibold text-slate-700">
@@ -253,7 +235,7 @@ export default function PosCatalog({
 
         {filtered.length === 0 ? (
           <div
-            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center ${ showResources ? "h-28" : "h-[45vh]" }`}
+            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center ${showResources ? "h-28" : "h-[45vh]"}`}
           >
             <PackageOpen className="h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
@@ -353,10 +335,10 @@ function PosAddonDialog({ product, onOpenChange, onAdd }) {
                     [key]: !current[key],
                   }))
                 }
-                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${ active ? "border-primary/30 bg-primary/5" : "border-slate-200 bg-white hover:border-slate-300" }`}
+                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${active ? "border-primary/30 bg-primary/5" : "border-slate-200 bg-white hover:border-slate-300"}`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${ active ? "border-primary bg-primary text-primary-foreground" : "border-slate-300 bg-white text-transparent" }`}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${active ? "border-primary bg-primary text-primary-foreground" : "border-slate-300 bg-white text-transparent"}`}
                 >
                   <Check className="h-3.5 w-3.5" />
                 </span>
@@ -437,7 +419,7 @@ function ResourceCard({ resource, quantity, onAdd }) {
     <button
       type="button"
       onClick={onAdd}
-      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${ quantity > 0 ? "border-sky-300 bg-sky-50/50 ring-1 ring-sky-200 hover:border-sky-300" : "border-slate-200 bg-white hover:border-sky-200" }`}
+      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${quantity > 0 ? "border-sky-300 bg-sky-50/50 ring-1 ring-sky-200 hover:border-sky-300" : "border-slate-200 bg-white hover:border-sky-200"}`}
     >
       <div className="relative h-[62px] overflow-hidden bg-gradient-to-br from-sky-50 via-indigo-50 to-slate-100">
         {image ? (
@@ -481,7 +463,7 @@ function ResourceCard({ resource, quantity, onAdd }) {
             )}
           </div>
           <span
-            className={`flex h-6 w-6 items-center justify-center rounded-lg text-white transition ${ quantity > 0 ? "bg-sky-500" : "bg-slate-900 group-hover:bg-sky-500" }`}
+            className={`flex h-6 w-6 items-center justify-center rounded-lg text-white transition ${quantity > 0 ? "bg-sky-500" : "bg-slate-900 group-hover:bg-sky-500"}`}
           >
             {quantity > 0 ? (
               <Check className="h-3.5 w-3.5" />
@@ -507,7 +489,7 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
 
   return (
     <div
-      className={`group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${ quantity > 0 ? "border-primary/30 bg-primary/5/50 ring-1 ring-primary/20" : "border-slate-200 bg-white hover:border-primary/20" }`}
+      className={`group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${quantity > 0 ? "border-primary/30 bg-primary/5/50 ring-1 ring-primary/20" : "border-slate-200 bg-white hover:border-primary/20"}`}
     >
       <button
         type="button"
@@ -572,9 +554,9 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
                 )}
             </div>
             {quantity === 0 && (
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90">
-                  <Plus className="h-3.5 w-3.5" />
-                </span>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90">
+                <Plus className="h-3.5 w-3.5" />
+              </span>
             )}
           </div>
         </div>

@@ -552,6 +552,7 @@ export function BarcodeDialog({
 }) {
   const [value, setValue] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
   const scannerRef = useRef(null);
   const regionId = "pos-barcode-camera";
 
@@ -566,6 +567,7 @@ export function BarcodeDialog({
     if (!open) {
       setValue("");
       setScanning(false);
+      setCameraError(null);
       scannerRef.current = null;
     }
   }, [open]);
@@ -651,9 +653,18 @@ export function BarcodeDialog({
         );
       } catch (error) {
         console.error("Barcode camera error:", error);
+
+        const message = String(error?.message || "");
+        const denied =
+          error?.name === "NotAllowedError" ||
+          error?.name === "PermissionDeniedError" ||
+          message.includes("Permission") ||
+          message.includes("NotAllowed");
+
+        setCameraError(denied ? "denied" : "failed");
         toast.error(
-          error?.message?.includes("Permission")
-            ? "Camera permission denied"
+          denied
+            ? "Camera permission blocked - see the steps below"
             : "Could not start the camera",
         );
         setScanning(false);
@@ -732,17 +743,47 @@ export function BarcodeDialog({
             className={`min-h-[190px] w-full ${scanning ? "" : "hidden"}`}
           />
           {!scanning && (
-            <div className="flex min-h-[190px] flex-col items-center justify-center text-center text-white/70">
+            <div className="flex min-h-[190px] flex-col items-center justify-center px-4 text-center text-white/70">
               <Camera className="h-8 w-8" />
-              <p className="mt-2 text-[11px]">Camera is off</p>
+
+              {cameraError === "denied" ? (
+                <>
+                  <p className="mt-2 text-[11px] font-semibold text-white">
+                    Camera permission is blocked
+                  </p>
+
+                  <div className="mt-1.5 space-y-0.5 text-[10px] leading-relaxed text-white/60">
+                    <p>
+                      Tap the lock icon in the address bar, set{" "}
+                      <strong className="text-white/80">Camera</strong> to
+                      Allow, then try again.
+                    </p>
+                    <p>
+                      iPhone: Settings → Safari → Camera, or Settings → this app
+                      → Camera.
+                    </p>
+                    <p>Camera also needs HTTPS or localhost.</p>
+                  </div>
+                </>
+              ) : (
+                <p className="mt-2 text-[11px]">
+                  {cameraError === "failed"
+                    ? "Camera could not start. Check that no other app is using it."
+                    : "Camera is off"}
+                </p>
+              )}
+
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
                 className="mt-2 h-7 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                onClick={() => setScanning(true)}
+                onClick={() => {
+                  setCameraError(null);
+                  setScanning(true);
+                }}
               >
-                Start camera
+                {cameraError ? "Try again" : "Start camera"}
               </Button>
             </div>
           )}

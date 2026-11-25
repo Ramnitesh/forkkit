@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  LayoutGrid,
   Loader2,
-  MessageCircle,
   MonitorSmartphone,
   Printer,
   ReceiptText,
@@ -21,7 +19,6 @@ import {
   BarcodeDialog,
   ConfirmDialog,
   CustomerPickerDialog,
-  CustomItemDialog,
   DiscountDialog,
   HeldOrdersDialog,
   OrderActivityDialog,
@@ -34,7 +31,6 @@ import {
   cartLineFromResource,
   computeCartPricing,
   inr,
-  lineId,
   orderItemsFromCart,
   productMatchesCode,
   resourceIdsFromCart,
@@ -267,13 +263,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [printerReady, setPrinterReady] = useState(false);
 
   const [customerOpen, setCustomerOpen] = useState(false);
-  const [customOpen, setCustomOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const [success, setSuccess] = useState(null);
   const [successOpen, setSuccessOpen] = useState(false);
+  /* Survives "New order" so the mobile menu keeps the paid-bill actions. */
+  const [lastPaidBill, setLastPaidBill] = useState(null);
   const [statusNote, setStatusNote] = useState("");
   // Status is staged here first: changing the dropdown must not write to the
   // server until the register's Save button is pressed.
@@ -782,23 +779,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [],
   );
 
-  const addCustomItem = useCallback(
-    (item) => {
-      const next = {
-        lineId: lineId(item.productId),
-        productId: item.productId,
-        name: item.name,
-        unitPrice: item.unitPrice,
-        qty: item.qty,
-        notes: item.notes || "",
-        _custom: true,
-      };
-
-      stageCart([...(cartRef.current || []), next]);
-    },
-    [stageCart],
-  );
-
   const changeNotes = useCallback((id, patch) => {
     const nextCart = (cartRef.current || []).map((item) =>
       item.lineId === id ? { ...item, ...patch } : item,
@@ -934,6 +914,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     previousOutlet.current = outletId;
     window.clearTimeout(refreshTimer.current);
     clearCart();
+    setLastPaidBill(null);
   }, [outletId, clearCart]);
 
   const selectCustomer = useCallback(async (nextCustomer) => {
@@ -1442,6 +1423,52 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   }, [draft]);
 
   /*
+   * Paid order kept for the mobile menu's right-hand Bill action. A fresh
+   * payment clears the cart but keeps `success`, while a paid order opened by
+   * deep link keeps its lines in `draft`. Either way the menu can reopen the
+   * payment/bill layout without going through the cart.
+   */
+  const paidBill = useMemo(() => {
+    if (alreadyPaid && !isCancelledDraft && draft?.id) return draft;
+    if (success) return success;
+    return lastPaidBill;
+  }, [alreadyPaid, isCancelledDraft, draft, success, lastPaidBill]);
+
+  const showMobilePaidStrip = Boolean(
+    paidBill &&
+      (alreadyPaid && !isCancelledDraft && draft?.id
+        ? true
+        : cart.length === 0),
+  );
+
+  /* Read-only lines/pricing for the paid bill's "View bill" action. */
+  const paidCart = useMemo(
+    () =>
+      Array.isArray(paidBill?.items)
+        ? paidBill.items.map((item, index) =>
+            cartLineFromOrderItem(item, index),
+          )
+        : [],
+    [paidBill],
+  );
+
+  const paidPricing = useMemo(() => {
+    if (!paidBill) return pricing;
+
+    return {
+      ...pricing,
+      subtotal: Number(paidBill.subtotal || 0),
+      deliveryFee: Number(paidBill.deliveryFee || 0),
+      membershipDiscount: Number(paidBill.membershipDiscount || 0),
+      manualDiscount: Number(paidBill.manualDiscount || 0),
+      taxAmount: Number(paidBill.taxAmount || 0),
+      total: Number(paidBill.total || 0),
+    };
+  }, [paidBill, pricing]);
+
+  const showingPaidBill = mobilePane === "cart" && showMobilePaidStrip;
+
+  /*
    * THE payment-state judge - the same resolver the orders list and the
    * detail view read. A cancelled record's wording ("Payment refunded" vs
    * "Nothing to pay") is decided here once, so the register can never say
@@ -1761,6 +1788,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
        */
       clearCart();
       setSuccess(successOrder);
+      setLastPaidBill(successOrder);
       setSuccessOpen(true);
 
       if (payments.some((payment) => payment.method === "cash")) {
@@ -2402,12 +2430,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         return;
       }
 
-      if (event.key === "F3") {
-        event.preventDefault();
-        setCustomOpen(true);
-        return;
-      }
-
       if (event.key === "F7") {
         event.preventDefault();
         handleKot();
@@ -2665,7 +2687,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onProductQtyChange={changeProductQty}
             onAddProduct={addProduct}
             onAddResource={addResource}
-            onCustomItem={() => setCustomOpen(true)}
             onOpenBarcode={() => setBarcodeOpen(true)}
             onOpenScanner={() => setBarcodeOpen(true)}
             posConfig={posConfig}
@@ -2676,12 +2697,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           className={`${mobilePane === "cart" ? "flex" : "hidden"} min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.08)] lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
         >
           <PosCart
-            cart={cart}
-            customer={customer}
+            cart={showingPaidBill && paidCart.length ? paidCart : cart}
+            customer={
+              showingPaidBill && !draft ? paidBill?.customer || null : customer
+            }
             membership={membership}
             walletInfo={walletInfo}
             applyMembership={membershipTender}
-            pricing={pricing}
+            pricing={showingPaidBill && paidCart.length ? paidPricing : pricing}
             mode={mode}
             onModeChange={handleModeChange}
             supportsDelivery={
@@ -2702,7 +2725,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               setPaymentMode(membershipTender ? "cash" : "membership");
             }}
             onOpenDiscount={() => setDiscountOpen(true)}
-            onOpenCustomItem={() => setCustomOpen(true)}
+            onOpenProducts={() => setMobilePane("products")}
             onKot={handleKot}
             onPrintBill={handlePrintBill}
             posConfig={posConfig}
@@ -2719,15 +2742,19 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onSendInvoice={handleSendInvoice}
             busy={busy}
             charging={charging}
-            alreadyPaid={alreadyPaid}
+            alreadyPaid={showingPaidBill || alreadyPaid}
             chargedMode={chargedMode}
             draftStatus={draft?.status || ""}
             paymentStateKey={draftPaymentStateKey}
             posAddress={posAddress}
             posSchedule={posSchedule}
             posNotes={posNotes}
-            editLocked={isCompletedDraft && !completedEditUnlocked}
-            canUnlockEdit={isCompletedDraft && !completedEditUnlocked}
+            editLocked={
+              showingPaidBill || (isCompletedDraft && !completedEditUnlocked)
+            }
+            canUnlockEdit={
+              !showingPaidBill && isCompletedDraft && !completedEditUnlocked
+            }
             onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
         </div>
@@ -2753,7 +2780,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         )}
         <span className="ml-auto hidden items-center gap-1 md:inline-flex">
           <MonitorSmartphone className="h-3 w-3" />
-          F1 Search · F2 Barcode · F3 Custom · F7 KOT · F8 Bill · F9 Hold
+          F1 Search · F2 Barcode · F7 KOT · F8 Bill · F9 Hold
         </span>
         <span className="hidden font-semibold text-slate-500 lg:inline">
           Ctrl+Enter to charge
@@ -2761,13 +2788,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       </footer>
 
       {mobilePane === "products" &&
-        cartItemCount > 0 &&
-        (alreadyPaid && !isCancelledDraft ? (
+        (showMobilePaidStrip ? (
           /*
-           * A settled order opened from a deep link still has its lines in the
-           * cart, so the usual "Current order / View bill" strip becomes a
-           * direct receipt action - the same pattern the Menu tab uses, but
-           * with the paid amount and WhatsApp invoice instead of a cart link.
+           * Keep both paid-bill actions together in the menu layout: "Bill"
+           * reopens the payment layout (slip, invoice, WhatsApp) and "View
+           * bill" shows the read-only itemized bill. Neither needs the live
+           * cart, which is cleared when payment is collected.
            */
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-emerald-200 bg-emerald-50/90 px-3 py-2 shadow-[0_-4px_14px_rgba(16,185,129,0.08)] lg:hidden">
             <span className="min-w-0">
@@ -2775,19 +2801,39 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 Payment charged
               </span>
               <span className="block truncate text-xs font-bold text-slate-900">
-                {inr(pricing.total)}
+                {inr(paidBill?.total ?? pricing.total)}
               </span>
             </span>
-            <button
-              type="button"
-              onClick={handleSendInvoice}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2 text-xs font-bold text-white hover:bg-[#1fb857] disabled:opacity-50"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              Send Invoice
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                title="Open payment details"
+                onClick={() => {
+                  if (!paidBill) return;
+
+                  setSuccess({
+                    ...paidBill,
+                    tenantSlug: paidBill?.tenantSlug || tenant?.slug || null,
+                  });
+                  setSuccessOpen(true);
+                }}
+                className="flex items-center gap-1 rounded-xl border border-primary/20 bg-primary/10 px-2.5 py-2 text-[11px] font-bold text-primary hover:bg-primary/15"
+              >
+                <ReceiptText className="h-3.5 w-3.5" />
+                Bill
+              </button>
+              <button
+                type="button"
+                title="View itemized bill"
+                onClick={() => setMobilePane("cart")}
+                className="flex items-center gap-1 rounded-xl bg-primary px-2.5 py-2 text-[11px] font-bold text-primary-foreground shadow-sm hover:opacity-90"
+              >
+                View bill
+                <ReceiptText className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
-        ) : (
+        ) : cartItemCount > 0 ? (
           <button
             type="button"
             onClick={() => setMobilePane("cart")}
@@ -2806,42 +2852,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               <ReceiptText className="h-3.5 w-3.5" />
             </span>
           </button>
-        ))}
-
-      <nav className="sticky bottom-0 z-30 flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white/95 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobilePane("products")}
-          className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${mobilePane === "products" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500"}`}
-        >
-          <LayoutGrid className="h-4 w-4" />
-          Menu
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobilePane("cart")}
-          className={`flex h-12 flex-[1.2] items-center justify-center gap-2 rounded-xl text-xs font-semibold transition ${mobilePane === "cart" ? "bg-primary text-primary-foreground shadow-sm" : "bg-slate-100 text-slate-500"}`}
-        >
-          <span className="relative">
-            <ReceiptText className="h-4 w-4" />
-            {cartItemCount > 0 && (
-              <span
-                className={`absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-bold ${mobilePane === "cart" ? "bg-white text-primary" : "bg-primary text-primary-foreground"}`}
-              >
-                {cartItemCount}
-              </span>
-            )}
-          </span>
-          <span className="flex flex-col items-start leading-none">
-            <span>Bill</span>
-            <span
-              className={`text-[10px] font-bold tabular-nums ${mobilePane === "cart" ? "text-primary-foreground" : "text-primary"}`}
-            >
-              {inr(pricing.total)}
-            </span>
-          </span>
-        </button>
-      </nav>
+        ) : null)}
 
       <CustomerPickerDialog
         open={customerOpen}
@@ -2855,12 +2866,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         onPosScheduleChange={setPosSchedule}
         posNotes={posNotes}
         onPosNotesChange={setPosNotes}
-      />
-
-      <CustomItemDialog
-        open={customOpen}
-        onOpenChange={setCustomOpen}
-        onAdd={addCustomItem}
       />
 
       <DiscountDialog
@@ -3019,7 +3024,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       </Dialog>
 
       {hasUnsavedChanges && (
-        <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-200 bg-white/95 px-3 py-1.5 shadow-lg backdrop-blur sm:bottom-4">
+        <div className="fixed bottom-3 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-amber-200 bg-white/95 px-3 py-1.5 shadow-lg backdrop-blur sm:bottom-4 lg:flex">
           <span className="whitespace-nowrap text-[10px] font-semibold text-amber-700">
             Unsaved changes
           </span>
