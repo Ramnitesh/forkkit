@@ -278,6 +278,23 @@ export function ProductCard({
   const badges = badgeList(p.badges);
 
   /*
+   * A variant name alone ("Size") says nothing about what can actually be
+   * ordered. Show the first few option labels as well, with a count for the
+   * rest, so the card hints at the choices without becoming a second PDP.
+   */
+  const variantSummaries = (p.variants || []).slice(0, 3).map((variant) => {
+    const options = (variant.options || [])
+      .map((option) => option?.label)
+      .filter(Boolean);
+
+    return { name: variant.name, options };
+  });
+
+  const needsDetails = Boolean(
+    p?.variants?.length || p?.addons?.length || p?.allowCakeMessage,
+  );
+
+  /*
    * Stock is only meaningful when the business tracks it (retail). A null /
    * undefined count means the product is always orderable, so food and
    * services are unaffected.
@@ -377,14 +394,21 @@ export function ProductCard({
             </p>
           )}
 
-          {p.variants?.length > 0 && (
+          {variantSummaries.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1">
-              {p.variants.slice(0, 3).map((v, vi) => (
+              {variantSummaries.map((variant, vi) => (
                 <span
                   key={vi}
-                  className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                  className="max-w-full rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                  title={variant.options.join(", ")}
                 >
-                  {v.name}
+                  {variant.name}
+                  {variant.options.length > 0 && (
+                    <span className="font-normal">: {variant.options.slice(0, 3).join(", ")}</span>
+                  )}
+                  {variant.options.length > 3 && (
+                    <span className="font-normal"> +{variant.options.length - 3}</span>
+                  )}
                 </span>
               ))}
             </div>
@@ -435,7 +459,7 @@ export function ProductCard({
                   className="h-8 px-2 text-[10px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                   onClick={() => onAdd(p)}
                 >
-                  Add
+                  {needsDetails ? "Select" : "Add"}
                 </Button>
               )
             )}

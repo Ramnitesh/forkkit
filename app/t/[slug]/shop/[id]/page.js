@@ -178,6 +178,7 @@ export default function RetailProductPage() {
   );
 
   const unitPrice = base + variantDelta + addonSum;
+  const total = unitPrice * qty;
 
   const tracked = p?.stockQty !== null && p?.stockQty !== undefined;
   const stockCount = tracked ? Number(p.stockQty) : null;
@@ -489,7 +490,7 @@ export default function RetailProductPage() {
                 type="button"
                 size="lg"
                 disabled={outOfStock}
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="flex-1 whitespace-nowrap border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 style={
                   outOfStock
                     ? undefined
@@ -498,7 +499,7 @@ export default function RetailProductPage() {
                 onClick={addToCart}
               >
                 <ShoppingBag className="h-5 w-5" />
-                {outOfStock ? "Out of stock" : "Add to cart"}
+                {outOfStock ? "Out of stock" : `Add to cart · ${formatInr(total)}`}
               </Button>
             </div>
 

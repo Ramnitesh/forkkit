@@ -155,7 +155,24 @@ export function RetailTemplate({ data, slug, quickAdd }) {
   /* Product taps open the dedicated product page (with related items). */
   const open = (p) => router.push(getTenantUrl(slug, `/shop/${p.id}`));
 
+  /*
+   * A product with variants, add-ons or a cake-message field cannot be added
+   * correctly from the card: those choices are made on the product page. Send
+   * the shopper there first; plain products keep the one-tap quick add.
+   */
+  const needsProductDetails = (p) =>
+    Boolean(
+      p?.variants?.length ||
+        p?.addons?.length ||
+        p?.allowCakeMessage,
+    );
+
   const add = (p) => {
+    if (needsProductDetails(p)) {
+      open(p);
+      return;
+    }
+
     if (quickAdd) quickAdd(p, catById[p.categoryId]?.icon || "🛍️");
     else open(p);
   };
