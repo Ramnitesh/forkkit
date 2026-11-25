@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
   CalendarClock,
@@ -49,6 +49,33 @@ import {
   formatInvoiceWhatsAppMessage,
 } from "@/lib/payment-settings";
 
+/*
+ * Register dialogs hold their in-progress rows in local state. Cancel,
+ * Escape and a backdrop click used to drop them silently, so every dialog
+ * that takes input asks once before discarding. Explicit commits (Use
+ * customer, Add item, Apply, Use split) call onOpenChange(false) directly
+ * and skip the guard - those are deliberate actions, not accidents.
+ */
+function useDiscardGuard(open, dirty, onClose) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) setConfirmOpen(false);
+  }, [open]);
+
+  const requestClose = useCallback(() => {
+    if (dirty && !confirmOpen) {
+      setConfirmOpen(true);
+      return;
+    }
+
+    setConfirmOpen(false);
+    onClose();
+  }, [confirmOpen, dirty, onClose]);
+
+  return { requestClose, confirmOpen, setConfirmOpen };
+}
+
 export function CustomerPickerDialog({
   open,
   onOpenChange,
@@ -74,6 +101,15 @@ export function CustomerPickerDialog({
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+
+  // Only the manual-entry rows are local; the order details below edit the
+  // workspace state directly and remain as pending changes on the register.
+  const dirty = Boolean(name.trim() || phone.trim());
+  const { requestClose, confirmOpen, setConfirmOpen } = useDiscardGuard(
+    open,
+    dirty,
+    () => onOpenChange(false),
+  );
 
   useEffect(() => {
     if (!open) {
@@ -123,7 +159,12 @@ export function CustomerPickerDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) requestClose();
+      }}
+    >
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Add customer</DialogTitle>
@@ -256,11 +297,7 @@ export function CustomerPickerDialog({
         </div>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" variant="outline" onClick={requestClose}>
             Cancel
           </Button>
           <Button type="button" onClick={addManual}>
@@ -268,6 +305,15 @@ export function CustomerPickerDialog({
             Use customer
           </Button>
         </DialogFooter>
+
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Discard this customer?"
+          description="The name and phone you entered have not been added to this bill."
+          confirmLabel="Discard"
+          onConfirm={requestClose}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -278,6 +324,18 @@ export function CustomItemDialog({ open, onOpenChange, onAdd }) {
   const [price, setPrice] = useState("");
   const [qty, setQty] = useState("1");
   const [notes, setNotes] = useState("");
+
+  const dirty = Boolean(
+    name.trim() ||
+      price.trim() ||
+      String(qty).trim() !== "1" ||
+      notes.trim(),
+  );
+  const { requestClose, confirmOpen, setConfirmOpen } = useDiscardGuard(
+    open,
+    dirty,
+    () => onOpenChange(false),
+  );
 
   useEffect(() => {
     if (!open) {
@@ -307,7 +365,12 @@ export function CustomItemDialog({ open, onOpenChange, onAdd }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) requestClose();
+      }}
+    >
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Custom item</DialogTitle>
@@ -349,11 +412,7 @@ export function CustomItemDialog({ open, onOpenChange, onAdd }) {
         </div>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" variant="outline" onClick={requestClose}>
             Cancel
           </Button>
           <Button type="button" onClick={submit}>
@@ -361,6 +420,15 @@ export function CustomItemDialog({ open, onOpenChange, onAdd }) {
             Add item
           </Button>
         </DialogFooter>
+
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Discard this item?"
+          description="The item details you entered will not be added to the bill."
+          confirmLabel="Discard"
+          onConfirm={requestClose}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -375,6 +443,13 @@ export function DiscountDialog({
 }) {
   const [mode, setMode] = useState("percent");
   const [value, setValue] = useState("");
+
+  const dirty = Boolean(String(value).trim());
+  const { requestClose, confirmOpen, setConfirmOpen } = useDiscardGuard(
+    open,
+    dirty,
+    () => onOpenChange(false),
+  );
 
   useEffect(() => {
     if (open) {
@@ -399,7 +474,12 @@ export function DiscountDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) requestClose();
+      }}
+    >
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Order discount</DialogTitle>
@@ -456,6 +536,15 @@ export function DiscountDialog({
             Apply discount
           </Button>
         </DialogFooter>
+
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Discard this discount?"
+          description="The discount you entered will not be applied to this bill."
+          confirmLabel="Discard"
+          onConfirm={requestClose}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -472,6 +561,13 @@ export function BarcodeDialog({
   const [scanning, setScanning] = useState(false);
   const scannerRef = useRef(null);
   const regionId = "pos-barcode-camera";
+
+  const dirty = Boolean(value.trim());
+  const { requestClose, confirmOpen, setConfirmOpen } = useDiscardGuard(
+    open,
+    dirty,
+    () => onOpenChange(false),
+  );
 
   useEffect(() => {
     if (!open) {
@@ -621,7 +717,12 @@ export function BarcodeDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) requestClose();
+      }}
+    >
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Scan or enter barcode</DialogTitle>
@@ -680,6 +781,15 @@ export function BarcodeDialog({
             Stop camera
           </Button>
         )}
+
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Discard this scan?"
+          description="The barcode you entered has not been added to the bill."
+          confirmLabel="Discard"
+          onConfirm={requestClose}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -693,21 +803,30 @@ export function SplitPaymentDialog({
   onSave,
 }) {
   const [rows, setRows] = useState([]);
+  const [baseline, setBaseline] = useState("");
 
   useEffect(() => {
     if (!open) return;
 
-    if (initial.length) {
-      setRows(initial.map((row) => ({ ...row, amount: String(row.amount) })));
-    } else {
-      setRows([
-        {
-          method: "cash",
-          amount: String(total),
-        },
-      ]);
-    }
+    const startingRows = initial.length
+      ? initial.map((row) => ({ ...row, amount: String(row.amount) }))
+      : [
+          {
+            method: "cash",
+            amount: String(total),
+          },
+        ];
+
+    setRows(startingRows);
+    setBaseline(JSON.stringify(startingRows));
   }, [open, initial, total]);
+
+  const dirty = JSON.stringify(rows) !== baseline;
+  const { requestClose, confirmOpen, setConfirmOpen } = useDiscardGuard(
+    open,
+    dirty,
+    () => onOpenChange(false),
+  );
 
   const allocated = rows.reduce(
     (sum, row) => sum + (Number(row.amount) || 0),
@@ -750,7 +869,12 @@ export function SplitPaymentDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) requestClose();
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Split payment</DialogTitle>
@@ -833,11 +957,7 @@ export function SplitPaymentDialog({
         </div>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" variant="outline" onClick={requestClose}>
             Cancel
           </Button>
           <Button type="button" onClick={save}>
@@ -845,6 +965,15 @@ export function SplitPaymentDialog({
             Use split
           </Button>
         </DialogFooter>
+
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Discard this split?"
+          description="The payment rows you entered will not be used."
+          confirmLabel="Discard"
+          onConfirm={requestClose}
+        />
       </DialogContent>
     </Dialog>
   );

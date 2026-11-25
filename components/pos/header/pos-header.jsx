@@ -5,9 +5,11 @@ import {
   ChevronRight,
   Expand,
   History,
+  Loader2,
   PauseCircle,
   Plus,
   ReceiptText,
+  Save,
   Shrink,
   Store,
 } from "lucide-react";
@@ -32,6 +34,11 @@ export default function PosHeader({
   activityEnabled = false,
   invoiceAvailable = false,
   onOpenInvoice = null,
+  saving = false,
+  hasUnsavedChanges = false,
+  saveDisabled = false,
+  saveDisabledTitle = "This order cannot be saved",
+  onSave = null,
   onExit,
   onNewOrder,
   onHeldOrders,
@@ -82,6 +89,12 @@ export default function PosHeader({
                 POS
               </span>
 
+              {hasUnsavedChanges && (
+                <span className="hidden rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-700 sm:inline-flex">
+                  Unsaved
+                </span>
+              )}
+
               {status ? (
                 <button
                   type="button"
@@ -116,6 +129,36 @@ export default function PosHeader({
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           Online
         </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
+          onClick={onSave}
+          disabled={!onSave || saving || !hasUnsavedChanges || saveDisabled}
+          aria-label="Save order changes"
+          title={
+            saveDisabled
+              ? saveDisabledTitle
+              : hasUnsavedChanges
+                ? "Save customer, address, schedule, notes and status note"
+                : "No unsaved changes"
+          }
+        >
+          {saving ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Save className="h-3.5 w-3.5" />
+          )}
+          <span>{saving ? "Saving" : "Save"}</span>
+          {hasUnsavedChanges && !saving && (
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-primary"
+              aria-hidden="true"
+            />
+          )}
+        </Button>
 
         {activityEnabled && (
           <Button

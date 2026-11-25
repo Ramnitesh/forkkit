@@ -9,6 +9,7 @@ import {
   MonitorSmartphone,
   Printer,
   ReceiptText,
+  Save,
   Wifi,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -132,6 +133,37 @@ const toLocalInput = (value) => {
   )}:${pad2(d.getMinutes())}`;
 };
 
+/*
+ * The customer and the order's optional details are edited straight into
+ * React state. They only reach the server on Save (or an action like KOT /
+ * bill / charge, which saves first). Comparing this snapshot with the values
+ * carried by the last successful write tells us whether leaving the register
+ * or clearing the bill would lose an edit.
+ *
+ * The status note is deliberately NOT part of this snapshot: no order write
+ * except the header's Save persists `trackingNote`, so it has its own
+ * dirty check against the saved order below.
+ */
+const orderEditSnapshot = (fields = {}) =>
+  JSON.stringify({
+    mode: fields.mode || "",
+    customerId: fields.customer?.id || null,
+    customerName: fields.customer?.name || "",
+    customerPhone: fields.customer?.phone || "",
+    address: String(fields.posAddress || "").trim(),
+    schedule: fields.posSchedule || "",
+    notes: String(fields.posNotes || "").trim(),
+    manualDiscount: Number(fields.manualDiscount || 0),
+    taxRate: Number(fields.taxRate || 0),
+  });
+
+/*
+ * Cart lines carry editor-only fields (like _editingNotes), so snapshot the
+ * same product the server receives rather than the raw cart objects.
+ */
+const cartSnapshot = (cart = []) =>
+  JSON.stringify(orderItemsFromCart(Array.isArray(cart) ? cart : []));
+
 export default function PosWorkspace({ orderIdOverride } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -220,6 +252,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     Boolean(draft) &&
     !canEditRecord(draft) &&
     !(isCompletedDraft && completedEditUnlocked);
+  const saveBlocked = assignmentLocked || (!draft && !cart.length);
 
   useEffect(() => {
     setCompletedEditUnlocked(false);
@@ -240,7 +273,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [success, setSuccess] = useState(null);
   const [successOpen, setSuccessOpen] = useState(false);
   const [statusNote, setStatusNote] = useState("");
-  const [statusUpdating, setStatusUpdating] = useState(false);
+  // Status is staged here first: changing the dropdown must not write to the
+  // server until the register's Save button is pressed.
+  const [pendingStatus, setPendingStatus] = useState("");
 
   /*
    * In-register confirmation, replacing the browser window.confirm(): the
@@ -250,18 +285,129 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    */
   const [confirmAction, setConfirmAction] = useState(null);
 
+  const [saving, setSaving] = useState(false);
+  const [savedEditSnapshot, setSavedEditSnapshot] = useState(() =>
+    orderEditSnapshot({ taxRate, mode }),
+  );
+  const [savedCartSnapshot, setSavedCartSnapshot] = useState(() =>
+    cartSnapshot([]),
+  );
+
+  /*
+   * The latest editable values are mirrored into a ref so a queued write can
+   * record exactly which snapshot it persisted - even when the user keeps
+   * typing while the request is in flight. Newer edits then stay dirty.
+   */
+  const editFieldsRef = useRef({});
+  editFieldsRef.current = {
+    mode,
+    customer,
+    posAddress,
+    posSchedule,
+    posNotes,
+    manualDiscount,
+    taxRate,
+  };
+  const statusNoteRef = useRef(statusNote);
+  statusNoteRef.current = statusNote;
+
+  const markSavedEditSnapshot = useCallback((snapshot) => {
+    setSavedEditSnapshot(snapshot);
+  }, []);
+  const markSavedCartSnapshot = useCallback((snapshot) => {
+    setSavedCartSnapshot(snapshot);
+  }, []);
+
+  const currentEditSnapshot = useMemo(
+    () =>
+      orderEditSnapshot({
+        mode,
+        customer,
+        posAddress,
+        posSchedule,
+        posNotes,
+        manualDiscount,
+        taxRate,
+      }),
+    [
+      mode,
+      customer,
+      posAddress,
+      posSchedule,
+      posNotes,
+      manualDiscount,
+      taxRate,
+    ],
+  );
+  const statusNoteDirty =
+    Boolean(draft?.id) &&
+    String(statusNote || "").trim() !==
+      String(draft?.trackingNote || "").trim();
+  const statusDirty =
+    Boolean(draft?.id) &&
+    String(canonicalStatusKey(pendingStatus) || pendingStatus || "") !==
+      String(canonicalStatusKey(draft?.status) || draft?.status || "");
+  const cartDirty = cartSnapshot(cart) !== savedCartSnapshot;
+  const hasUnsavedChanges =
+    cartDirty ||
+    currentEditSnapshot !== savedEditSnapshot ||
+    statusNoteDirty ||
+    statusDirty;
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+
+    // Native prompt for refreshes/tab closes; in-app exits use ConfirmDialog.
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedChanges]);
+
   const refreshTimer = useRef(null);
   const customerRequest = useRef(0);
   const currentOutlet = useRef(outletId);
   currentOutlet.current = outletId;
 
-  // Keep the latest cart/order available to queued autosaves without waiting
-  // for a React render, and serialize writes so rapid clicks cannot race.
+  // Keep the latest cart/order available to queued saves without waiting for
+  // a React render, and serialize writes so rapid clicks cannot race.
   const cartRef = useRef(cart);
   const draftRef = useRef(draft);
   const orderSaveQueue = useRef(Promise.resolve());
   const saveGeneration = useRef(0);
   const modeInitialized = useRef(false);
+
+  /*
+   * Cart edits are staged locally now. Adds, quantity changes, removals and
+   * item notes all stay pending until the header's Save button (or an action
+   * like KOT / bill / charge, which saves first) writes the whole order.
+   */
+  const stageCart = useCallback(
+    (nextCart) => {
+      const existingOrder = draftRef.current;
+      const completedUnlocked =
+        String(existingOrder?.status || "")
+          .trim()
+          .toLowerCase() === "completed" && completedEditUnlocked;
+
+      if (
+        existingOrder &&
+        !canEditRecord(existingOrder) &&
+        !completedUnlocked
+      ) {
+        toast.error("This order can no longer be edited");
+        return false;
+      }
+
+      cartRef.current = nextCart;
+      setCart(nextCart);
+      return true;
+    },
+    [completedEditUnlocked],
+  );
 
   /*
    * The initial mode was computed before the tenant (and therefore the
@@ -380,14 +526,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 }
 
                 setCart(nextCart);
+                markSavedCartSnapshot(cartSnapshot(nextCart));
                 setDraft(order);
                 setAssignedStaffId(order.assignedStaffId || "");
-                setMode(
+                const savedMode =
                   order.mode ||
-                    (getRecordKind(order) === "booking"
-                      ? "booking"
-                      : "dine-in"),
-                );
+                  (getRecordKind(order) === "booking" ? "booking" : "dine-in");
+                setMode(savedMode);
                 setManualDiscount(Number(order.manualDiscount || 0));
                 setTaxRate(Number(order.taxRate ?? DEFAULT_TAX_RATE));
                 setSplitPayments([]);
@@ -395,15 +540,33 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 setPaymentMode("cash");
                 // Same as applyRecall: the order's own location, slot and
                 // notes read back for editing.
-                setPosAddress(order.customer?.address || "");
-                setPosSchedule(toLocalInput(order.scheduledAt));
-                setPosNotes(order.notes || "");
+                const savedAddress = order.customer?.address || "";
+                const savedSchedule = toLocalInput(order.scheduledAt);
+                const savedNotes = order.notes || "";
                 const nextCustomer = order.customer
                   ? {
                       id: order.customerId || null,
                       ...order.customer,
                     }
                   : null;
+
+                setPosAddress(savedAddress);
+                setPosSchedule(savedSchedule);
+                setPosNotes(savedNotes);
+                setStatusNote(order.trackingNote || "");
+                setPendingStatus(String(order.status || ""));
+                markSavedEditSnapshot(
+                  orderEditSnapshot({
+                    mode: savedMode,
+                    customer: nextCustomer,
+                    posAddress: savedAddress,
+                    posSchedule: savedSchedule,
+                    posNotes: savedNotes,
+                    manualDiscount: Number(order.manualDiscount || 0),
+                    taxRate: Number(order.taxRate ?? DEFAULT_TAX_RATE),
+                  }),
+                );
+
                 if (nextCustomer) {
                   // Route through selectCustomer so the wallet balance and
                   // membership credit are fetched too, not just the name.
@@ -430,7 +593,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     return () => {
       active = false;
     };
-  }, [outletId, loadOrderId]);
+  }, [outletId, loadOrderId, markSavedCartSnapshot, markSavedEditSnapshot]);
 
   useEffect(() => {
     if (!canAssignStaff) {
@@ -617,19 +780,22 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [],
   );
 
-  const addCustomItem = useCallback((item) => {
-    const next = {
-      lineId: lineId(item.productId),
-      productId: item.productId,
-      name: item.name,
-      unitPrice: item.unitPrice,
-      qty: item.qty,
-      notes: item.notes || "",
-      _custom: true,
-    };
+  const addCustomItem = useCallback(
+    (item) => {
+      const next = {
+        lineId: lineId(item.productId),
+        productId: item.productId,
+        name: item.name,
+        unitPrice: item.unitPrice,
+        qty: item.qty,
+        notes: item.notes || "",
+        _custom: true,
+      };
 
-    setCart((current) => [...current, next]);
-  }, []);
+      stageCart([...(cartRef.current || []), next]);
+    },
+    [stageCart],
+  );
 
   const changeNotes = useCallback((id, patch) => {
     const nextCart = (cartRef.current || []).map((item) =>
@@ -642,161 +808,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     setCart(nextCart);
   }, []);
 
-  const saveItemNote = useCallback(
-    async (id) => {
-      if (busy || charging) return false;
-
-      const generation = saveGeneration.current;
-
-      const saveTask = orderSaveQueue.current
-        .catch(() => {})
-        .then(async () => {
-          if (generation !== saveGeneration.current) {
-            throw new Error("Cart has changed. Please try again.");
-          }
-
-          const latestCart = cartRef.current || [];
-          const item = latestCart.find((entry) => entry.lineId === id);
-
-          if (!item) {
-            throw new Error("Item no longer exists in the cart");
-          }
-
-          const latestOrder = draftRef.current;
-
-          if (latestOrder && !canEditRecord(latestOrder)) {
-            throw new Error("This order can no longer be edited");
-          }
-
-          const payload = buildPayload(latestCart);
-          let result;
-
-          if (latestOrder?.id) {
-            result = await updateOrder(latestOrder.id, payload);
-          } else {
-            result = await createOrder({
-              ...payload,
-              status: "pending",
-              tokenize: true,
-            });
-          }
-
-          const order = result.order || result;
-
-          if (!order?.id) {
-            throw new Error("Item note could not be saved");
-          }
-
-          if (generation !== saveGeneration.current) {
-            return false;
-          }
-
-          draftRef.current = order;
-          setDraft(order);
-          setAssignedStaffId(order.assignedStaffId || "");
-          scheduleHeldReload();
-
-          return true;
-        });
-
-      orderSaveQueue.current = saveTask;
-
-      try {
-        const saved = await saveTask;
-
-        if (saved) {
-          toast.success("Item note saved");
-        }
-
-        return saved;
-      } catch (error) {
-        console.error("POS item note save failed:", error);
-        toast.error(error?.message || "Could not save item note");
-        return false;
-      }
-    },
-    [busy, charging],
-  );
-
-  const clearCart = useCallback(() => {
-    customerRequest.current += 1;
-    setCart([]);
-    setSuccess(null);
-    setCustomer(null);
-    setMembership(null);
-    setWalletInfo(null);
-    setManualDiscount(0);
-    setTaxRate(DEFAULT_TAX_RATE);
-    setTender("");
-    setSplitPayments([]);
-    setPaymentMode("cash");
-    saveGeneration.current += 1;
-    cartRef.current = [];
-    draftRef.current = null;
-    setDraft(null);
-    setAssignedStaffId("");
-    setPosAddress("");
-    setPosSchedule("");
-    setPosNotes("");
-    setQuote(null);
-  }, []);
-
-  const previousOutlet = useRef(outletId);
-
-  useEffect(() => {
-    if (previousOutlet.current === outletId) return;
-
-    previousOutlet.current = outletId;
-    window.clearTimeout(refreshTimer.current);
-    clearCart();
-  }, [outletId, clearCart]);
-
-  const selectCustomer = useCallback(async (nextCustomer) => {
-    const requestId = customerRequest.current + 1;
-    customerRequest.current = requestId;
-
-    setCustomer(nextCustomer);
-    setMembership(null);
-    setWalletInfo(null);
-
-    if (nextCustomer?.id) {
-      try {
-        const token =
-          typeof window !== "undefined"
-            ? localStorage.getItem("indocia-token")
-            : null;
-        const res = await fetch(
-          `/api/business/customers/${nextCustomer.id}/wallet`,
-          {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          },
-        );
-        if (res.ok) {
-          const data = await res.json();
-          if (requestId === customerRequest.current) {
-            setWalletInfo(data.wallet || data);
-          }
-        }
-      } catch {}
-    }
-
-    if (!nextCustomer?.id || !modulesRef.current.includes("membership")) return;
-
-    const result = await lookupMembership(nextCustomer.id);
-
-    if (requestId === customerRequest.current && result?.membership) {
-      setMembership(result.membership);
-    }
-  }, []);
-
-  const clearCustomer = useCallback(() => {
-    customerRequest.current += 1;
-    setCustomer(null);
-    setMembership(null);
-    setWalletInfo(null);
-    setPaymentMode("cash");
-  }, []);
-
+  /*
+   * Declared before the save callbacks that depend on it: referencing a
+   * callback in a later useCallback dep array would otherwise read this
+   * const before initialization on the first render.
+   */
   const buildPayload = useCallback(
     (cartOverride = cart, modeOverride = mode) => {
       /*
@@ -863,11 +879,114 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     ],
   );
 
+  /*
+   * The note text is already staged on the cart line by the cart editor.
+   * "Done" only leaves the inline editor; nothing is written until the
+   * header's Save button is pressed.
+   */
+  const saveItemNote = useCallback(
+    (id) => {
+      if (busy || charging) return false;
+
+      return Boolean(
+        (cartRef.current || []).some((item) => item.lineId === id),
+      );
+    },
+    [busy, charging],
+  );
+
+  const clearCart = useCallback(() => {
+    customerRequest.current += 1;
+    setCart([]);
+    setSuccess(null);
+    setCustomer(null);
+    setMembership(null);
+    setWalletInfo(null);
+    setManualDiscount(0);
+    setTaxRate(DEFAULT_TAX_RATE);
+    setTender("");
+    setSplitPayments([]);
+    setPaymentMode("cash");
+    saveGeneration.current += 1;
+    cartRef.current = [];
+    draftRef.current = null;
+    setDraft(null);
+    setAssignedStaffId("");
+    setPosAddress("");
+    setPosSchedule("");
+    setPosNotes("");
+    setStatusNote("");
+    setPendingStatus("");
+    setQuote(null);
+    markSavedEditSnapshot(
+      orderEditSnapshot({ taxRate: DEFAULT_TAX_RATE, mode }),
+    );
+    markSavedCartSnapshot(cartSnapshot([]));
+  }, [markSavedCartSnapshot, markSavedEditSnapshot, mode]);
+
+  const previousOutlet = useRef(outletId);
+
+  useEffect(() => {
+    if (previousOutlet.current === outletId) return;
+
+    previousOutlet.current = outletId;
+    window.clearTimeout(refreshTimer.current);
+    clearCart();
+  }, [outletId, clearCart]);
+
+  const selectCustomer = useCallback(async (nextCustomer) => {
+    const requestId = customerRequest.current + 1;
+    customerRequest.current = requestId;
+
+    setCustomer(nextCustomer);
+    setMembership(null);
+    setWalletInfo(null);
+
+    if (nextCustomer?.id) {
+      try {
+        const token =
+          typeof window !== "undefined"
+            ? localStorage.getItem("indocia-token")
+            : null;
+        const res = await fetch(
+          `/api/business/customers/${nextCustomer.id}/wallet`,
+          {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          },
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (requestId === customerRequest.current) {
+            setWalletInfo(data.wallet || data);
+          }
+        }
+      } catch {}
+    }
+
+    if (!nextCustomer?.id || !modulesRef.current.includes("membership")) return;
+
+    const result = await lookupMembership(nextCustomer.id);
+
+    if (requestId === customerRequest.current && result?.membership) {
+      setMembership(result.membership);
+    }
+  }, []);
+
+  const clearCustomer = useCallback(() => {
+    customerRequest.current += 1;
+    setCustomer(null);
+    setMembership(null);
+    setWalletInfo(null);
+    setPaymentMode("cash");
+  }, []);
+
   const ensureDraft = useCallback(
     ({ tokenize = true } = {}) => {
-      // Join the same queue as product autosaves. This prevents KOT, bill,
-      // hold, or charge from creating/updating an order while an add is
-      // still being persisted.
+      const writtenSnapshot = orderEditSnapshot(editFieldsRef.current);
+      const writtenCartSnapshot = cartSnapshot(cartRef.current);
+
+      // Join the same queue so a save cannot race a preceding one. Actions
+      // like KOT, bill, hold or charge intentionally save the staged cart.
       const saveTask = orderSaveQueue.current
         .catch(() => {})
         .then(async () => {
@@ -927,6 +1046,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           draftRef.current = order;
           setDraft(order);
           setAssignedStaffId(order.assignedStaffId || "");
+          markSavedEditSnapshot(writtenSnapshot);
+          markSavedCartSnapshot(writtenCartSnapshot);
           scheduleHeldReload();
 
           return order;
@@ -935,94 +1056,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       orderSaveQueue.current = saveTask;
       return saveTask;
     },
-    [buildPayload, scheduleHeldReload, resourceRequired, completedEditUnlocked],
-  );
-
-  /*
-   * One write path for every cart change: add, +, - and remove all update
-   * the local cart immediately, then persist that exact snapshot in order.
-   * Writes are serialized so rapid taps cannot race each other or a
-   * subsequent charge/hold.
-   */
-  const persistCart = useCallback(
-    (nextCart, { label = "cart", tokenize = true } = {}) => {
-      const existingOrder = draftRef.current;
-      const existingCompleted =
-        String(existingOrder?.status || "")
-          .trim()
-          .toLowerCase() === "completed";
-
-      if (
-        existingOrder &&
-        !canEditRecord(existingOrder) &&
-        !(existingCompleted && completedEditUnlocked)
-      ) {
-        toast.error("This order can no longer be edited");
-        return null;
-      }
-
-      const generation = saveGeneration.current;
-      cartRef.current = nextCart;
-      setCart(nextCart);
-
-      const saveTask = orderSaveQueue.current
-        .catch(() => {})
-        .then(async () => {
-          // Ignore queued changes belonging to a cart that has since been
-          // cleared or replaced.
-          if (generation !== saveGeneration.current) return;
-
-          const latestOrder = draftRef.current;
-          const latestCompleted =
-            String(latestOrder?.status || "")
-              .trim()
-              .toLowerCase() === "completed";
-          if (
-            latestOrder &&
-            !canEditRecord(latestOrder) &&
-            !(latestCompleted && completedEditUnlocked)
-          ) {
-            throw new Error("This order can no longer be edited");
-          }
-
-          const payload = buildPayload(nextCart);
-          let result;
-
-          if (latestOrder?.id) {
-            result = await updateOrder(latestOrder.id, payload);
-          } else if (nextCart.length) {
-            result = await createOrder({
-              ...payload,
-              status: "pending",
-              tokenize,
-            });
-          } else {
-            return;
-          }
-
-          const order = result.order || result;
-
-          if (!order?.id) {
-            throw new Error("Order could not be saved");
-          }
-
-          if (generation !== saveGeneration.current) return;
-
-          draftRef.current = order;
-          setDraft(order);
-          setAssignedStaffId(order.assignedStaffId || "");
-          scheduleHeldReload();
-        });
-
-      orderSaveQueue.current = saveTask;
-      saveTask.catch((error) => {
-        console.error(`POS ${label} autosave failed:`, error);
-        toast.error(error?.message || `Could not save ${label} to order`);
-      });
-
-      return saveTask;
-    },
-    [buildPayload, scheduleHeldReload],
+    [
+      buildPayload,
+      scheduleHeldReload,
+      resourceRequired,
+      completedEditUnlocked,
+      markSavedCartSnapshot,
+      markSavedEditSnapshot,
+    ],
   );
 
   // Product cards, resource cards and barcode scans all enter this path.
@@ -1067,11 +1108,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 : item,
             );
 
-      persistCart(nextCart, {
-        label: next._resource ? "resource" : "product",
-      });
+      stageCart(nextCart);
     },
-    [persistCart],
+    [stageCart],
   );
 
   const changeQty = useCallback(
@@ -1092,11 +1131,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               item.lineId === id ? { ...item, qty: nextQty } : item,
             );
 
-      persistCart(nextCart, {
-        label: nextQty <= 0 ? "item removal" : "quantity update",
-      });
+      stageCart(nextCart);
     },
-    [persistCart],
+    [stageCart],
   );
 
   const changeProductQty = useCallback(
@@ -1751,13 +1788,20 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         }
       }
 
+      // A recall replaces the whole ticket: discard queued writes from the
+      // bill that was on screen, and treat the recalled record as clean.
+      saveGeneration.current += 1;
+      cartRef.current = nextCart;
+      draftRef.current = order;
+
       setCart(nextCart);
+      markSavedCartSnapshot(cartSnapshot(nextCart));
       setDraft(order);
       setMobilePane("cart");
-      setMode(
+      const savedMode =
         order.mode ||
-          (getRecordKind(order) === "booking" ? "booking" : "dine-in"),
-      );
+        (getRecordKind(order) === "booking" ? "booking" : "dine-in");
+      setMode(savedMode);
       setManualDiscount(Number(order.manualDiscount || 0));
       setTaxRate(Number(order.taxRate ?? DEFAULT_TAX_RATE));
       setSplitPayments([]);
@@ -1765,9 +1809,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       setPaymentMode("cash");
       // The recalled order's own optional details read back into the
       // register, so they can be edited and saved again unchanged.
-      setPosAddress(order.customer?.address || "");
-      setPosSchedule(toLocalInput(order.scheduledAt));
-      setPosNotes(order.notes || "");
+      const savedAddress = order.customer?.address || "";
+      const savedSchedule = toLocalInput(order.scheduledAt);
+      const savedNotes = order.notes || "";
+      setPosAddress(savedAddress);
+      setPosSchedule(savedSchedule);
+      setPosNotes(savedNotes);
+      setStatusNote(order.trackingNote || "");
+      setPendingStatus(String(order.status || ""));
 
       const nextCustomer = order.customer
         ? {
@@ -1775,6 +1824,18 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             ...order.customer,
           }
         : null;
+
+      markSavedEditSnapshot(
+        orderEditSnapshot({
+          mode: savedMode,
+          customer: nextCustomer,
+          posAddress: savedAddress,
+          posSchedule: savedSchedule,
+          posNotes: savedNotes,
+          manualDiscount: Number(order.manualDiscount || 0),
+          taxRate: Number(order.taxRate ?? DEFAULT_TAX_RATE),
+        }),
+      );
 
       if (nextCustomer) {
         selectCustomer(nextCustomer);
@@ -1798,7 +1859,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       return true;
     },
-    [resources, selectCustomer, router, searchParams],
+    [
+      resources,
+      selectCustomer,
+      router,
+      searchParams,
+      markSavedCartSnapshot,
+      markSavedEditSnapshot,
+    ],
   );
 
   /*
@@ -1809,12 +1877,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     (order) => {
       if (charging) return false;
 
-      if (cart.length) {
+      if (cart.length || hasUnsavedChanges) {
         setConfirmAction({
-          title: "Replace the current cart with this held order?",
-          description:
-            "Items currently in the register will be cleared and this held order loaded instead.",
-          confirmLabel: "Replace cart",
+          title: "Replace the current bill with this held order?",
+          description: cart.length
+            ? "Items currently in the register will be cleared and this held order loaded instead."
+            : "Your unsaved changes to this order will be lost when this held order is loaded.",
+          confirmLabel: "Replace bill",
           onConfirm: () => {
             setConfirmAction(null);
             setHeldOpen(false);
@@ -1827,7 +1896,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       return applyRecall(order);
     },
-    [applyRecall, cart.length, charging],
+    [applyRecall, cart.length, charging, hasUnsavedChanges],
   );
 
   const performDiscard = useCallback(
@@ -1867,32 +1936,131 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   /*
-   * The note field is independent of the status: a save here writes
-   * `trackingNote` on its own, so a note can be added or edited without
-   * moving the status. The status select carries the same field along so a
-   * status change with a fresh note uploads both in one call.
+   * The status dialog is an editor, not a save action. Choosing a status or
+   * typing a note stages it in local state; Apply keeps it pending, and the
+   * header's Save writes status + trackingNote with the rest of the order.
    */
-  const handleSaveStatusNote = useCallback(async () => {
-    const orderId = draft?.id;
+  const applyStatusDialog = useCallback(() => {
+    setStatusOpen(false);
+    setConfirmAction(null);
+  }, []);
 
-    if (!orderId || statusUpdating) return;
+  /*
+   * Save is the single manual commit for the whole staged bill: cart lines,
+   * customer, address, slot, order notes, status and the status note. It joins
+   * the same queue as other writes, and only the snapshots actually written
+   * are marked clean - edits typed during the request stay dirty.
+   */
+  const handleSave = useCallback(async () => {
+    if (saving || charging || busy || !hasUnsavedChanges) return;
 
-    setStatusUpdating(true);
+    const unlockedCompleted =
+      String(draftRef.current?.status || "")
+        .trim()
+        .toLowerCase() === "completed" && completedEditUnlocked;
 
-    try {
-      const result = await updateOrder(orderId, {
-        trackingNote: statusNote.trim(),
+    if (
+      draftRef.current &&
+      !canEditRecord(draftRef.current) &&
+      !unlockedCompleted
+    ) {
+      toast.error("This order can no longer be edited");
+      return;
+    }
+
+    if (!draftRef.current?.id && !(cartRef.current || []).length) {
+      toast.error("Add an item before saving this order");
+      return;
+    }
+
+    setSaving(true);
+    const generation = saveGeneration.current;
+    const note = String(statusNoteRef.current || "").trim();
+    const writtenSnapshot = orderEditSnapshot(editFieldsRef.current);
+    const writtenCartSnapshot = cartSnapshot(cartRef.current);
+
+    const saveTask = orderSaveQueue.current
+      .catch(() => {})
+      .then(async () => {
+        if (generation !== saveGeneration.current) {
+          throw new Error("This bill changed. Review it and save again.");
+        }
+
+        const latestCart = cartRef.current || [];
+        const latestOrder = draftRef.current;
+
+        if (latestOrder && !canEditRecord(latestOrder) && !unlockedCompleted) {
+          throw new Error("This order can no longer be edited");
+        }
+        if (!latestOrder?.id && !latestCart.length) {
+          throw new Error("Add an item before saving this order");
+        }
+
+        const payload = buildPayload(latestCart);
+
+        if (note !== String(latestOrder?.trackingNote || "").trim()) {
+          payload.trackingNote = note;
+        }
+        if (
+          String(canonicalStatusKey(pendingStatus) || pendingStatus || "") !==
+          String(
+            canonicalStatusKey(latestOrder?.status) ||
+              latestOrder?.status ||
+              "",
+          )
+        ) {
+          payload.status = pendingStatus;
+        }
+
+        const result = latestOrder?.id
+          ? await updateOrder(latestOrder.id, payload)
+          : await createOrder({
+              ...payload,
+              status: "pending",
+              tokenize: true,
+            });
+        const order = result.order || result;
+
+        if (!order?.id) throw new Error("Order could not be saved");
+        if (generation !== saveGeneration.current) return false;
+
+        draftRef.current = order;
+        setDraft(order);
+        setAssignedStaffId(order.assignedStaffId || "");
+
+        if (String(statusNoteRef.current || "").trim() === note) {
+          setStatusNote(order.trackingNote || "");
+        }
+        setPendingStatus(String(order.status || ""));
+        markSavedEditSnapshot(writtenSnapshot);
+        markSavedCartSnapshot(writtenCartSnapshot);
+        scheduleHeldReload();
+
+        return true;
       });
 
-      setDraft(result.order || result);
-      toast.success("Note saved");
-      setStatusOpen(false);
+    orderSaveQueue.current = saveTask;
+
+    try {
+      const saved = await saveTask;
+      if (saved) toast.success("Order saved");
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error?.message || "Could not save order");
     } finally {
-      setStatusUpdating(false);
+      setSaving(false);
     }
-  }, [draft?.id, statusUpdating, statusNote]);
+  }, [
+    saving,
+    charging,
+    busy,
+    hasUnsavedChanges,
+    completedEditUnlocked,
+    pendingStatus,
+    buildPayload,
+    markSavedCartSnapshot,
+    markSavedEditSnapshot,
+    scheduleHeldReload,
+  ]);
 
   /*
    * Assignment can be chosen before the first save (it rides along with the
@@ -2026,12 +2194,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const handleNewOrder = useCallback(() => {
     if (charging) return;
 
-    if (cart.length) {
+    if (cart.length || hasUnsavedChanges) {
       setConfirmAction({
-        title: "Clear the current cart?",
-        description:
-          "The items in the current order will be removed to start a new one.",
-        confirmLabel: "Clear cart",
+        title: "Start a new bill?",
+        description: cart.length
+          ? "The items in the current order will be removed to start a new one."
+          : "Your unsaved changes to this order will be lost.",
+        confirmLabel: "Start new bill",
         onConfirm: () => {
           setConfirmAction(null);
           performNewOrder();
@@ -2042,7 +2211,28 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     performNewOrder();
-  }, [cart.length, charging, performNewOrder]);
+  }, [cart.length, charging, hasUnsavedChanges, performNewOrder]);
+
+  const handleClearCart = useCallback(() => {
+    if (charging) return;
+
+    if (!cart.length && !hasUnsavedChanges) {
+      clearCart();
+      return;
+    }
+
+    setConfirmAction({
+      title: "Clear this bill?",
+      description: cart.length
+        ? "Every item on this bill will be removed. This cannot be undone."
+        : "Your unsaved changes to this order will be lost.",
+      confirmLabel: "Clear bill",
+      onConfirm: () => {
+        setConfirmAction(null);
+        clearCart();
+      },
+    });
+  }, [cart.length, charging, clearCart, hasUnsavedChanges]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -2056,7 +2246,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
   }, []);
 
-  const exit = useCallback(() => {
+  const exitNow = useCallback(() => {
     const returnResourceId = searchParams.get("resource");
 
     if (returnResourceId) {
@@ -2075,6 +2265,51 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     if (window.history.length > 1) router.back();
     else router.push("/business/orders");
   }, [router, searchParams]);
+
+  const exit = useCallback(() => {
+    if (!hasUnsavedChanges) {
+      exitNow();
+      return;
+    }
+
+    setConfirmAction({
+      title: "Leave without saving?",
+      description:
+        "Your customer, address, schedule, order notes or status note changes have not been saved yet.",
+      confirmLabel: "Leave without saving",
+      onConfirm: () => {
+        setConfirmAction(null);
+        exitNow();
+      },
+    });
+  }, [exitNow, hasUnsavedChanges]);
+
+  /*
+   * Closing the status dialog must not silently throw away a staged status
+   * or note. "Apply changes" keeps them pending for the header's Save; this
+   * path is the explicit discard.
+   */
+  const requestStatusClose = useCallback(() => {
+    const discard = () => {
+      setStatusOpen(false);
+      setStatusNote(String(draftRef.current?.trackingNote || ""));
+      setPendingStatus(String(draftRef.current?.status || ""));
+      setConfirmAction(null);
+    };
+
+    if (statusDirty || statusNoteDirty) {
+      setConfirmAction({
+        title: "Discard these changes?",
+        description:
+          "The status or note you entered has not been saved to this order.",
+        confirmLabel: "Discard changes",
+        onConfirm: discard,
+      });
+      return;
+    }
+
+    discard();
+  }, [statusDirty, statusNoteDirty]);
 
   const handlePrintSuccess = useCallback(async () => {
     if (!success?.invoiceId || printing) return;
@@ -2330,6 +2565,15 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         }
         heldCount={heldOrders.length}
         fullscreen={fullscreen}
+        saving={saving}
+        hasUnsavedChanges={hasUnsavedChanges}
+        saveDisabled={saveBlocked}
+        saveDisabledTitle={
+          assignmentLocked
+            ? "This order is locked"
+            : "Add an item before saving"
+        }
+        onSave={handleSave}
         activityEnabled={Boolean(draft?.id)}
         invoiceAvailable={
           !draft && cart.length === 0 && Boolean(success?.invoiceId)
@@ -2388,7 +2632,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onRemove={(id) => changeQty(id, 0)}
             onNotes={changeNotes}
             onSaveNotes={saveItemNote}
-            onClear={clearCart}
+            onClear={handleClearCart}
             onPickCustomer={() => setCustomerOpen(true)}
             onClearCustomer={clearCustomer}
             onToggleMembership={() => {
@@ -2609,31 +2853,22 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         }}
       />
 
-      {/*
-       * replaces window.confirm() for all destructive register actions -
-       * the pending action lives in confirmAction state.
-       */}
-      <ConfirmDialog
-        open={Boolean(confirmAction)}
-        onOpenChange={(open) => {
-          if (!open) setConfirmAction(null);
-        }}
-        title={confirmAction?.title}
-        description={confirmAction?.description}
-        confirmLabel={confirmAction?.confirmLabel}
-        onConfirm={confirmAction?.onConfirm}
-      />
-
       <Dialog
         open={statusOpen}
         onOpenChange={(open) => {
-          setStatusOpen(open);
+          if (!open) {
+            requestStatusClose();
+            return;
+          }
+
           /*
            * The saved note lives on the record, so opening the editor seeds
            * the textarea with it - the current note is visible (and editable)
            * right where it was written, instead of hanging in mid-air.
            */
-          setStatusNote(open ? draft?.trackingNote || "" : "");
+          setStatusOpen(true);
+          setStatusNote(String(draftRef.current?.trackingNote || ""));
+          setPendingStatus(String(draftRef.current?.status || ""));
         }}
       >
         <DialogContent className="max-w-md">
@@ -2644,7 +2879,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             {draft?.status && (
               <div className="flex justify-center py-2">
                 <OrderStatusStepper
-                  status={draft.status}
+                  status={pendingStatus || draft.status}
                   mode={draft.mode || mode}
                   kind="orders"
                   config={statusConfig}
@@ -2658,36 +2893,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                     Change Status
                   </label>
                   <Select
-                    value={currentStatusValue || draft.status}
-                    onValueChange={async (newStatus) => {
-                      if (!draft?.id) return;
-                      setStatusUpdating(true);
-                      try {
-                        const result = await updateOrder(draft.id, {
-                          status: newStatus,
-                          ...(statusNote.trim()
-                            ? { trackingNote: statusNote.trim() }
-                            : {}),
-                        });
-                        setDraft(result.order || result);
-                        toast.success(
-                          `Status updated to ${
-                            getStatusLabel(
-                              statusConfig,
-                              statusKind,
-                              newStatus,
-                            ) || newStatus
-                          }`,
-                        );
-                        setStatusNote("");
-                        reloadHeld();
-                      } catch (error) {
-                        toast.error(error.message);
-                      } finally {
-                        setStatusUpdating(false);
-                      }
-                    }}
-                    disabled={statusUpdating}
+                    value={pendingStatus || currentStatusValue || draft.status}
+                    onValueChange={(newStatus) => setPendingStatus(newStatus)}
                   >
                     <SelectTrigger className="h-9">
                       <SelectValue />
@@ -2736,27 +2943,62 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           <DialogFooter className="grid grid-cols-2 gap-2">
             <Button
               type="button"
-              onClick={handleSaveStatusNote}
-              disabled={
-                statusUpdating ||
-                !draft ||
-                (statusNote.trim() || "") ===
-                  String(draft?.trackingNote || "").trim()
-              }
-            >
-              Save note
-            </Button>
-            <Button
-              type="button"
               variant="outline"
-              onClick={() => setStatusOpen(false)}
-              disabled={statusUpdating}
+              onClick={requestStatusClose}
             >
-              Close
+              Discard
+            </Button>
+            <Button type="button" onClick={applyStatusDialog}>
+              {statusDirty || statusNoteDirty ? "Apply changes" : "Done"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {hasUnsavedChanges && (
+        <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-200 bg-white/95 px-3 py-1.5 shadow-lg backdrop-blur sm:bottom-4">
+          <span className="whitespace-nowrap text-[10px] font-semibold text-amber-700">
+            Unsaved changes
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            className="h-7 rounded-full px-3 text-[10px]"
+            onClick={handleSave}
+            disabled={saving || saveBlocked}
+            title={
+              saveBlocked
+                ? assignmentLocked
+                  ? "This order is locked"
+                  : "Add an item before saving"
+                : "Save all changes to this order"
+            }
+          >
+            {saving ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            Save order
+          </Button>
+        </div>
+      )}
+
+      {/*
+       * Last in the tree so it opens above the status editor and the held
+       * orders dialog too: it replaces window.confirm() for every destructive
+       * register action, with the pending action held in confirmAction.
+       */}
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        title={confirmAction?.title}
+        description={confirmAction?.description}
+        confirmLabel={confirmAction?.confirmLabel}
+        onConfirm={confirmAction?.onConfirm}
+      />
     </div>
   );
 }
