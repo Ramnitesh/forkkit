@@ -9,6 +9,7 @@ import { isKnownIndustry } from "@/lib/industry-setup";
 import { normalizeStorefrontSettings } from "@/lib/storefront-settings";
 import { normalizePosSettings } from "@/lib/pos-settings";
 import { normalizePaymentSettings } from "@/lib/payment-settings";
+import { normalizeWhatsappSettings } from "@/lib/whatsapp-settings";
 import { normalizeReturnSettings } from "@/lib/return-settings";
 import { normalizeOrderStatusSettings } from "@/lib/order-status-config";
 
@@ -123,6 +124,14 @@ export async function PUT(request) {
   }
 
   /*
+   * Cart WhatsApp options are clamped too: a bad client cannot switch on an
+   * auto-redirect or an enquiry button the business never enabled.
+   */
+  if (Object.prototype.hasOwnProperty.call(body, "whatsappSettings")) {
+    body.whatsappSettings = normalizeWhatsappSettings(body.whatsappSettings);
+  }
+
+  /*
    * Return policy is clamped the same way - enabled, a bounded window and a
    * trimmed policy string.
    */
@@ -170,6 +179,7 @@ export async function PUT(request) {
     "bgTint",
 
     "whatsappNumber",
+    "whatsappSettings",
     "phone",
     "email",
     "address",

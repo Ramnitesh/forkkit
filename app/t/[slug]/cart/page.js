@@ -43,7 +43,11 @@ import {
 } from "@/lib/customer-session";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getDayShifts, getDayKey, WEEK_DAYS } from "@/lib/business-hours";
-import { normalizePhone, openExternalUrl } from "@/lib/phone";
+import {
+  buildWhatsAppUrl,
+  normalizePhone,
+  openExternalUrl,
+} from "@/lib/phone";
 
 const DAY_LABELS = Object.fromEntries(
   WEEK_DAYS.map(({ key, label }) => [key, label]),
@@ -60,6 +64,10 @@ import { productLabelValueText } from "@/components/slug/common/product-label";
 import { supportsScheduling } from "@/lib/business-capabilities";
 import { isServiceTemplate } from "@/lib/product-types";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
+import {
+  formatEnquiryWhatsAppMessage,
+  resolveWhatsappSettings,
+} from "@/lib/whatsapp-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -818,6 +826,16 @@ export default function CartPage() {
   const cod = resolvePaymentSettings(tenant || {}).cod;
 
   /*
+   * Cart WhatsApp options from Settings -> Payments. The enquiry button is a
+   * separate, order-free action; `redirectToWhatsApp` only controls whether
+   * the order flow also opens WhatsApp once the order exists.
+   */
+  const whatsappSettings = useMemo(
+    () => resolveWhatsappSettings(tenant || {}),
+    [tenant],
+  );
+
+  /*
    * Storefront checkout follows the same order types the tenant selected in
    * Settings -> Store. Businesses that have never opened that setting keep
    * the long-standing pickup/delivery checkout; once a subset is saved the
@@ -851,7 +869,7 @@ export default function CartPage() {
         showTable: false,
         showDeliveryFee: false,
         showAddress: false,
-        submitLabel: "Book via WhatsApp",
+        submitLabel: "Book Now",
       }
     : {
         modes: storefrontModes,
@@ -870,7 +888,7 @@ export default function CartPage() {
         showTable: storefrontModes.includes("dine-in"),
         showDeliveryFee: storefrontModes.includes("delivery"),
         showAddress: storefrontModes.includes("delivery"),
-        submitLabel: "Place order via WhatsApp",
+        submitLabel: "Order Now",
       };
 
   /*
@@ -1267,6 +1285,59 @@ export default function CartPage() {
     return placeOrder();
   };
 
+  /*
+   * Enquiry is deliberately a different kind of action from checkout:
+   * no verification, no /api/checkout call, no stock change and no clearing
+   * of the cart. It only opens a WhatsApp chat with the cart details so the
+   * business can discuss customisation first.
+   */
+  const sendEnquiry = () => {
+    if (!tenant || !items.length) return;
+
+    const itemLines = items
+      .map((item) => {
+        const details = [];
+
+        if (item.variantLabel) details.push(item.variantLabel);
+
+        const addons = Array.isArray(item.addons)
+          ? item.addons
+              .map((addon) =>
+                typeof addon === "string" ? addon : addon?.name || addon?.label,
+              )
+              .filter(Boolean)
+          : [];
+
+        if (addons.length) details.push(addons.join(", "));
+
+        if (item.cakeMessage) details.push(`"${item.cakeMessage}"`);
+
+        const suffix = details.length ? ` (${details.join(", ")})` : "";
+
+        return `${Number(item.qty || 0)} × ${item.name || "Item"}${suffix} — ${inr(
+          Number(item.unitPrice || 0) * Number(item.qty || 0),
+        )}`;
+      })
+      .join("\n");
+
+    const message = formatEnquiryWhatsAppMessage(
+      whatsappSettings.enquiry.message,
+      {
+        storeName: tenant.name,
+        items: itemLines,
+        total: inr(total),
+        name: customerAuth?.customer?.name || form.name || "",
+        phone: normalizePhone(
+          form.phone || customerAuth?.customer?.phone || "",
+        ),
+        notes: form.notes || "",
+        mode: orderConfig.labels[mode] || "",
+      },
+    );
+
+    openExternalUrl(buildWhatsAppUrl(tenant.whatsappNumber, message));
+  };
+
   const placeOrder = async ({ authToken, customer } = {}) => {
     if (placingRef.current) return;
 
@@ -1579,7 +1650,14 @@ export default function CartPage() {
           : "Order created successfully!",
       );
 
-      openExternalUrl(data.whatsappUrl);
+      /*
+       * Auto-opening WhatsApp is a business opt-in. The message is still
+       * generated and stored either way, so the confirmation can offer an
+       * "Open WhatsApp" link when the customer is ready.
+       */
+      if (whatsappSettings.afterOrder.redirectToWhatsApp && data.whatsappUrl) {
+        openExternalUrl(data.whatsappUrl);
+      }
 
       router.push(getTenantUrl(slug, "/account?tab=orders"));
     } catch (error) {
@@ -2227,6 +2305,17 @@ export default function CartPage() {
                       : `Estimated ready in ~${tenant.prepTimeMins || 0} min`}
                 </div>
 
+                {whatsappSettings.enquiry.enabled && (
+                  <Button
+                    disabled={placing || !tenant}
+                    onClick={sendEnquiry}
+                    className="mt-4 hidden h-12 w-full font-semibold md:inline-flex border border-[#25D366] bg-white text-[#128C4A] hover:bg-[#25D366]/10"
+                  >
+                    <MessageCircle className="mr-2 h-5 w-5" />
+                    Enquiry on WhatsApp
+                  </Button>
+                )}
+
                 <Button
                   disabled={placing || belowMin || !tenant}
                   onClick={handlePlaceOrder}
@@ -2248,17 +2337,28 @@ export default function CartPage() {
                     </>
                   ) : (
                     <>
-                      <MessageCircle className="mr-2 h-5 w-5" />
+                      <ShoppingBag className="mr-2 h-5 w-5" />
 
                       {orderConfig.submitLabel}
                     </>
                   )}
                 </Button>
 
+                {whatsappSettings.enquiry.enabled && (
+                  <p className="mt-2 text-center text-xs text-muted-foreground">
+                    Enquiry opens WhatsApp with your cart to discuss
+                    customisation. No order is created.
+                  </p>
+                )}
+
                 <p className="mt-2 text-center text-xs text-muted-foreground">
-                  {isSalon
-                    ? "WhatsApp will open automatically after your appointment request is created."
-                    : "WhatsApp will open automatically after your order is created."}
+                  {whatsappSettings.afterOrder.redirectToWhatsApp
+                    ? isSalon
+                      ? "WhatsApp will open automatically after your appointment is created."
+                      : "WhatsApp will open automatically after your order is created."
+                    : isSalon
+                      ? "Your appointment is created instantly. You can open WhatsApp from the confirmation."
+                      : "Your order is created instantly. You can open WhatsApp from the confirmation."}
                 </p>
               </Card>
             </div>
@@ -2282,10 +2382,22 @@ export default function CartPage() {
               <div className="text-base font-black">{inr(payable)}</div>
             </div>
 
+            {whatsappSettings.enquiry.enabled && (
+              <Button
+                aria-label="Enquiry on WhatsApp"
+                disabled={placing || !tenant}
+                onClick={sendEnquiry}
+                className="h-12 shrink-0 border border-[#25D366] bg-white px-3 font-semibold text-[#128C4A] hover:bg-[#25D366]/10"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span className="ml-1.5 hidden sm:inline">Enquiry</span>
+              </Button>
+            )}
+
             <Button
               disabled={placing || belowMin}
               onClick={handlePlaceOrder}
-              className="h-12 shrink-0 px-6 font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="h-12 shrink-0 px-4 font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 sm:px-6"
 
             >
               {placing ? (
@@ -2295,7 +2407,7 @@ export default function CartPage() {
                 </>
               ) : (
                 <>
-                  <MessageCircle className="mr-2 h-4 w-4" />
+                  <ShoppingBag className="mr-2 h-4 w-4" />
                   {orderConfig.submitLabel}
                 </>
               )}

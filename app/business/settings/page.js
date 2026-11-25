@@ -50,6 +50,11 @@ import {
   isValidUpiId,
   resolvePaymentSettings,
 } from "@/lib/payment-settings";
+import {
+  DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
+  formatEnquiryWhatsAppMessage,
+  resolveWhatsappSettings,
+} from "@/lib/whatsapp-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import { getPosConfig } from "@/lib/pos/industry-config";
 import {
@@ -217,6 +222,29 @@ export default function BusinessSettings() {
       cod: paymentSettings.cod,
       upi: paymentSettings.upi,
       invoiceMessage,
+    });
+
+  /*
+   * Cart WhatsApp options, resolved through the same helper the storefront
+   * uses so a store that never opened this setting sees the documented
+   * defaults (both options off) here and in the cart.
+   */
+  const whatsappSettings = resolveWhatsappSettings(t || {});
+
+  const setWhatsappSettings = (patch) =>
+    setBusinessField("whatsappSettings", {
+      ...whatsappSettings,
+      ...patch,
+    });
+
+  const setEnquirySettings = (patch) =>
+    setWhatsappSettings({
+      enquiry: { ...whatsappSettings.enquiry, ...patch },
+    });
+
+  const setAfterOrderSettings = (patch) =>
+    setWhatsappSettings({
+      afterOrder: { ...whatsappSettings.afterOrder, ...patch },
     });
 
   /*
@@ -971,6 +999,15 @@ export default function BusinessSettings() {
          */
         paymentSettings: {
           ...(t.paymentSettings || {}),
+        },
+
+        /*
+         * Cart WhatsApp options (enquiry button + message, auto-redirect after
+         * an order). Sanitized to the canonical shape server-side. See
+         * lib/whatsapp-settings.js.
+         */
+        whatsappSettings: {
+          ...whatsappSettings,
         },
 
         /*
@@ -2417,6 +2454,117 @@ export default function BusinessSettings() {
                 >
                   Reset
                 </Button>
+              </div>
+            </div>
+
+            <div className="mt-8 border-t pt-6">
+              <Label className="text-sm font-semibold">
+                WhatsApp at checkout
+              </Label>
+
+              <p className="mt-1 text-xs text-muted-foreground">
+                Give cart customers two separate actions. An enquiry opens a
+                chat without creating an order; Order Now always creates one.
+              </p>
+
+              <div className="mt-4 flex items-start justify-between gap-4 rounded-xl border p-4">
+                <div>
+                  <Label className="text-sm font-semibold">
+                    Enquiry on WhatsApp button
+                  </Label>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Show an "Enquiry on WhatsApp" button in the cart for
+                    customisation requests. It opens WhatsApp with the cart
+                    details and creates no order.
+                  </p>
+                </div>
+
+                <Switch
+                  checked={whatsappSettings.enquiry.enabled}
+                  disabled={isBusy}
+                  onCheckedChange={(value) =>
+                    setEnquirySettings({ enabled: value })
+                  }
+                />
+              </div>
+
+              {whatsappSettings.enquiry.enabled && (
+                <div className="mt-4">
+                  <Label>Enquiry message</Label>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Prefilled when the customer taps the enquiry button.
+                    Available placeholders: {"{storeName}"}, {"{items}"},{" "}
+                    {"{total}"}, {"{name}"}, {"{phone}"}, {"{notes}"},{" "}
+                    {"{mode}"}.
+                  </p>
+
+                  <textarea
+                    className="mt-3 min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    maxLength={2000}
+                    disabled={isBusy}
+                    value={whatsappSettings.enquiry.message}
+                    onChange={(e) =>
+                      setEnquirySettings({ message: e.target.value })
+                    }
+                    placeholder={DEFAULT_ENQUIRY_WHATSAPP_MESSAGE}
+                  />
+
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <p className="text-[11px] text-muted-foreground">
+                      Preview:{" "}
+                      {formatEnquiryWhatsAppMessage(
+                        whatsappSettings.enquiry.message,
+                        {
+                          storeName: t?.name || "Your store",
+                          items: "2 × Samosa\n1 × Masala Dosa",
+                          total: "₹180",
+                          name: "Customer",
+                          phone: "+919876543210",
+                          notes: "Less spice please",
+                          mode: "Pickup",
+                        },
+                      )}
+                    </p>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() =>
+                        setEnquirySettings({
+                          message: DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
+                        })
+                      }
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-5 flex items-start justify-between gap-4 rounded-xl border p-4">
+                <div>
+                  <Label className="text-sm font-semibold">
+                    Open WhatsApp after an order
+                  </Label>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    When on, creating an order also opens WhatsApp with the
+                    order details. Off by default: the confirmation still has
+                    an "Open WhatsApp" link whenever you want it.
+                  </p>
+                </div>
+
+                <Switch
+                  checked={whatsappSettings.afterOrder.redirectToWhatsApp}
+                  disabled={isBusy}
+                  onCheckedChange={(value) =>
+                    setAfterOrderSettings({ redirectToWhatsApp: value })
+                  }
+                />
               </div>
             </div>
           </div>
