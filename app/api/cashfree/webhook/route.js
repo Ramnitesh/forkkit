@@ -1,6 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
+import { getDb, ensureSchema } from "@/lib/mongodb";
+import {
+  resolveStatusOnPayment,
+  resolveStatusOnPaymentSetting,
+} from "@/lib/pos-settings";
+
 /*
  * Cashfree webhook receiver.
  *
@@ -51,9 +57,71 @@ export async function POST(request) {
       event.data?.order_id || event.order_id || event.data?.order?.order_id;
 
     if (type === "PAYMENT_SUCCESS_WEBHOOK") {
-      // Payment is confirmed by Cashfree. The tenant's request is already
-      // on file with the order id as its payment reference, so no DB write
-      // is needed here - admin activation follows the normal flow.
+      const amount = Number(
+        event.data?.order_amount ??
+          event.data?.order?.order_amount ??
+          event.order_amount ??
+          0,
+      );
+
+      /*
+       * Feature purchases keep their approval flow. Storefront orders carry
+       * the Cashfree order id in `paymentReference`, so a successful webhook
+       * settles the same order the customer sees as "Pending payment" even
+       * when the browser was closed before verification.
+       */
+      if (orderId) {
+        await ensureSchema();
+
+        const db = getDb();
+
+        const { rows: orderRows } = await db.query(
+          `
+            SELECT id, "tenantId", status, mode
+            FROM orders
+            WHERE "paymentReference" = $1
+            LIMIT 1
+          `,
+          [orderId],
+        );
+
+        const order = orderRows[0];
+
+        /*
+         * The webhook is the authoritative settlement when the browser is
+         * closed. Apply the same status move the customer-facing completion
+         * endpoint uses, so both paths end in the same order status.
+         */
+        let statusAfterPayment = null;
+
+        if (order) {
+          const { rows: tenantRows } = await db.query(
+            `SELECT "posSettings" FROM tenants WHERE id = $1`,
+            [order.tenantId],
+          );
+
+          statusAfterPayment = resolveStatusOnPayment({
+            statusOnPayment: resolveStatusOnPaymentSetting(tenantRows[0]),
+            mode: order.mode,
+            currentStatus: order.status,
+          }).status;
+        }
+
+        await db.query(
+          `
+            UPDATE orders
+            SET "paymentStatus" = 'paid',
+                "paymentAmount" = CASE WHEN $2 > 0 THEN $2 ELSE "paymentAmount" END,
+                "paymentType" = 'online',
+                "paymentSource" = 'external',
+                status = COALESCE($3, status)
+            WHERE "paymentReference" = $1
+              AND coalesce("paymentStatus", '') != 'paid'
+          `,
+          [orderId, amount > 0 ? amount : null, statusAfterPayment],
+        );
+      }
+
       console.info("[cashfree-webhook] payment success", { orderId });
     } else {
       console.info("[cashfree-webhook] event", { type, orderId });

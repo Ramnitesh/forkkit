@@ -24,7 +24,12 @@ import {
   supportsScheduling,
   requiresScheduling,
 } from "@/lib/business-capabilities";
-import { isCodEnabled } from "@/lib/payment-settings";
+import {
+  buildUpiPaymentLink,
+  isCodEnabled,
+  isOnlinePaymentEnabled,
+  resolvePaymentSettings,
+} from "@/lib/payment-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
 import {
   createCustomerNotification,
@@ -205,10 +210,15 @@ export async function POST(request) {
    * cart can still check out and a hand-rolled request cannot make the team
    * collect cash for an order the storefront never offered.
    */
-  const paymentMethodValue =
-    String(paymentMethod || "").toLowerCase() === "cod" && isCodEnabled(tenant)
-      ? "cod"
-      : "whatsapp";
+  const requestedCod =
+    String(paymentMethod || "").toLowerCase() === "cod" && isCodEnabled(tenant);
+
+  /*
+   * Online collection is decided below, once discounts and wallet credits are
+   * known: there is no point opening a payment sheet for a fully settled
+   * order. COD always wins when the customer explicitly asked for it.
+   */
+  let paymentMethodValue = requestedCod ? "cod" : "whatsapp";
 
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0),
@@ -620,6 +630,57 @@ export async function POST(request) {
     }
   }
 
+  /*
+   * "Open payment on Order Now" is a business opt-in. A customer who chose COD
+   * keeps it, and an order already covered by credits has nothing to collect.
+   *
+   * When the store has its own UPI ID in Settings -> Payments, that is the
+   * payment method used: no Indocia/Cashfree gateway. The hosted gateway is only
+   * the fallback for stores that enabled online payment but did not add a UPI
+   * ID. The amount is the same server figure either way.
+   */
+  const amountDueForPayment = Math.max(
+    0,
+    total - pointsDiscount - walletApplied,
+  );
+
+  const onlinePayment =
+    !requestedCod &&
+    isOnlinePaymentEnabled(tenant) &&
+    amountDueForPayment > 0;
+
+  let upiPayment = null;
+
+  if (onlinePayment) {
+    const upi = resolvePaymentSettings(tenant).upi;
+    const note = `Order ${orderId.slice(0, 8).toUpperCase()}`;
+    const link = buildUpiPaymentLink(upi, amountDueForPayment, note);
+
+    if (link) {
+      upiPayment = {
+        id: upi.id,
+        name: upi.name,
+        amount: amountDueForPayment,
+        note,
+        link,
+      };
+    }
+  }
+
+  const gatewayPayment = Boolean(onlinePayment && !upiPayment);
+
+  if (onlinePayment) {
+    paymentMethodValue = "online";
+  }
+
+  /*
+   * `orders."paymentSource"` is NOT NULL. COD and WhatsApp orders belong to
+   * the membership pot; UPI and gateway collections belong to the external
+   * pot. Resolve it before the INSERT so a future edit cannot leave the
+   * column null and reject the whole order.
+   */
+  const paymentSourceValue = onlinePayment ? "external" : "membership";
+
   await db.query(
     `
       INSERT INTO orders (
@@ -649,11 +710,13 @@ export async function POST(request) {
         "membershipApplied",
         "membershipItems",
         "membershipEligibleAmount",
-        "paymentMethod"
+        "paymentMethod",
+        "paymentStatus",
+        "paymentSource"
       )
       VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,
-        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27
+        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29
       )
     `,
     [
@@ -697,6 +760,10 @@ export async function POST(request) {
       jsonValue(membershipItems),
       membershipEligibleAmount,
       paymentMethodValue,
+      /* Gateway money is confirmed by Cashfree. Store UPI stays unconfirmed
+       * until the business sees it arrive and marks the order paid. */
+      gatewayPayment ? "pending" : "unpaid",
+      paymentSourceValue,
     ],
   );
 
@@ -831,6 +898,10 @@ export async function POST(request) {
     lines.push(`💵 *Payment:* Cash on delivery`);
   }
 
+  if (onlinePayment) {
+    lines.push(`💳 *Payment:* Online (pending confirmation)`);
+  }
+
   if (occasion) {
     lines.push(`🎉 *Occasion:* ${occasion}`);
   }
@@ -934,6 +1005,9 @@ export async function POST(request) {
     orderId,
     whatsappUrl,
     message,
+    onlinePayment,
+    upiPayment,
+    gatewayPayment,
     total,
     walletApplied,
     couponBonusApplied,

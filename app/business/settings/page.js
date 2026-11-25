@@ -200,29 +200,47 @@ export default function BusinessSettings() {
    */
   const paymentSettings = resolvePaymentSettings(t || {});
 
+  /*
+   * Order Now payment is only offered on the store's own UPI rail. It cannot be
+   * switched on until UPI is enabled with a usable ID.
+   */
+  const upiReadyForPayment =
+    paymentSettings.upi.enabled && isValidUpiId(paymentSettings.upi.id);
+
+  /*
+   * All payment switches go through one functional updater. Two changes made in
+   * the same tick (turning UPI off and with it Order Now payment) must compose
+   * against the latest state, not overwrite each other with a stale snapshot.
+   */
+  const patchPaymentSettings = (patcher) =>
+    setT((prev) => ({
+      ...(prev || {}),
+      paymentSettings: {
+        ...(prev?.paymentSettings || {}),
+        ...patcher(resolvePaymentSettings(prev || {})),
+      },
+    }));
+
   const setCod = (patch) =>
-    setBusinessField("paymentSettings", {
-      ...(t?.paymentSettings || {}),
-      cod: { ...paymentSettings.cod, ...patch },
-      upi: paymentSettings.upi,
-      invoiceMessage: paymentSettings.invoiceMessage,
-    });
+    patchPaymentSettings((settings) => ({
+      ...settings,
+      cod: { ...settings.cod, ...patch },
+    }));
 
   const setUpi = (patch) =>
-    setBusinessField("paymentSettings", {
-      ...(t?.paymentSettings || {}),
-      cod: paymentSettings.cod,
-      upi: { ...paymentSettings.upi, ...patch },
-      invoiceMessage: paymentSettings.invoiceMessage,
-    });
+    patchPaymentSettings((settings) => ({
+      ...settings,
+      upi: { ...settings.upi, ...patch },
+    }));
+
+  const setOnline = (patch) =>
+    patchPaymentSettings((settings) => ({
+      ...settings,
+      online: { ...settings.online, ...patch },
+    }));
 
   const setInvoiceMessage = (invoiceMessage) =>
-    setBusinessField("paymentSettings", {
-      ...(t?.paymentSettings || {}),
-      cod: paymentSettings.cod,
-      upi: paymentSettings.upi,
-      invoiceMessage,
-    });
+    patchPaymentSettings((settings) => ({ ...settings, invoiceMessage }));
 
   /*
    * Cart WhatsApp options, resolved through the same helper the storefront
@@ -864,6 +882,14 @@ export default function BusinessSettings() {
         setActiveTab("payments");
         return false;
       }
+    }
+
+    if (paymentSettings.online.enabled && !paymentSettings.upi.enabled) {
+      toast.error(
+        "Enable Collect payments with UPI before turning on Open payment on Order Now",
+      );
+      setActiveTab("payments");
+      return false;
     }
 
     return true;
@@ -2270,44 +2296,77 @@ export default function BusinessSettings() {
               </p>
             </div>
 
-            <div className="flex items-start justify-between gap-4 rounded-xl border p-4">
-              <div>
-                <Label className="text-sm font-semibold">
-                  Cash on delivery
-                </Label>
+            <div className="rounded-xl border p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label className="text-sm font-semibold">
+                    Cash on delivery
+                  </Label>
 
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Let customers choose to pay in cash when a delivery arrives or
-                  at pickup. The chosen method is recorded on the order so your
-                  team knows what to collect.
-                </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Let customers choose to pay in cash when a delivery arrives
+                    or at pickup. The chosen method is recorded on the order so
+                    your team knows what to collect.
+                  </p>
+                </div>
+
+                <Switch
+                  checked={paymentSettings.cod.enabled}
+                  disabled={isBusy}
+                  onCheckedChange={(value) => setCod({ enabled: value })}
+                />
               </div>
 
-              <Switch
-                checked={paymentSettings.cod.enabled}
-                disabled={isBusy}
-                onCheckedChange={(value) => setCod({ enabled: value })}
-              />
+              {paymentSettings.cod.enabled && (
+                <div className="mt-4 border-t pt-4">
+                  <Label>COD message to customers (optional)</Label>
+
+                  <Input
+                    className="mt-1.5"
+                    maxLength={240}
+                    disabled={isBusy}
+                    value={paymentSettings.cod.note}
+                    onChange={(e) => setCod({ note: e.target.value })}
+                    placeholder="e.g. Please keep exact change ready"
+                  />
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Shown next to the cash-on-delivery option at checkout.
+                  </p>
+                </div>
+              )}
             </div>
 
-            {paymentSettings.cod.enabled && (
-              <div className="mt-5">
-                <Label>COD message to customers (optional)</Label>
+            <div className="mt-6 rounded-xl border p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label className="text-sm font-semibold">
+                    Open payment on Order Now
+                  </Label>
 
-                <Input
-                  className="mt-1.5"
-                  maxLength={240}
-                  disabled={isBusy}
-                  value={paymentSettings.cod.note}
-                  onChange={(e) => setCod({ note: e.target.value })}
-                  placeholder="e.g. Please keep exact change ready"
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    When a customer taps Order Now, the order is created and
+                    payment opens straight away. Your UPI ID below is used when
+                    available; otherwise the Cashfree gateway is used. Unpaid
+                    orders keep a Pay Now button on the account page.
+                  </p>
+
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Enable “Collect payments with UPI” and add a valid UPI ID
+                    first. Customers who choose Cash on delivery keep that
+                    option. This works alongside “Open WhatsApp after an
+                    order”: WhatsApp opens in a new tab while payment stays on
+                    this page.
+                  </p>
+                </div>
+
+                <Switch
+                  checked={paymentSettings.online.enabled}
+                  disabled={isBusy || !upiReadyForPayment}
+                  onCheckedChange={(value) => setOnline({ enabled: value })}
                 />
-
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Shown next to the cash-on-delivery option at checkout.
-                </p>
               </div>
-            )}
+            </div>
 
             <div className="mt-6 rounded-xl border p-4">
               <div className="flex items-start justify-between gap-4">
@@ -2317,17 +2376,23 @@ export default function BusinessSettings() {
                   </Label>
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Add a Pay Now button to orders that are still unpaid. The
-                    customer pays your UPI ID directly - no gateway or
-                    commission. Confirm the payment and mark the order paid as
-                    usual.
+                    Your UPI ID is the payment method used after Order Now and
+                    on every Pay Now button for unpaid orders. The customer pays
+                    you directly - no gateway or commission. Confirm the money
+                    arrived and mark the order paid as usual.
                   </p>
                 </div>
 
                 <Switch
                   checked={paymentSettings.upi.enabled}
                   disabled={isBusy}
-                  onCheckedChange={(value) => setUpi({ enabled: value })}
+                  onCheckedChange={(value) => {
+                    setUpi({ enabled: value });
+
+                    if (!value) {
+                      setOnline({ enabled: false });
+                    }
+                  }}
                 />
               </div>
 
@@ -2343,7 +2408,14 @@ export default function BusinessSettings() {
                       maxLength={120}
                       disabled={isBusy}
                       value={paymentSettings.upi.id}
-                      onChange={(e) => setUpi({ id: e.target.value })}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setUpi({ id: nextId });
+
+                        if (!nextId.trim()) {
+                          setOnline({ enabled: false });
+                        }
+                      }}
                       placeholder="yourname@bank"
                     />
 
@@ -2467,104 +2539,106 @@ export default function BusinessSettings() {
                 chat without creating an order; Order Now always creates one.
               </p>
 
-              <div className="mt-4 flex items-start justify-between gap-4 rounded-xl border p-4">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    Enquiry on WhatsApp button
-                  </Label>
+              <div className="mt-4 rounded-xl border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <Label className="text-sm font-semibold">
+                      Enquiry on WhatsApp button
+                    </Label>
 
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Show an "Enquiry on WhatsApp" button in the cart for
-                    customisation requests. It opens WhatsApp with the cart
-                    details and creates no order.
-                  </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Show an "Enquiry on WhatsApp" button in the cart for
+                      customisation requests. It opens WhatsApp with the cart
+                      details and creates no order.
+                    </p>
+                  </div>
+
+                  <Switch
+                    checked={whatsappSettings.enquiry.enabled}
+                    disabled={isBusy}
+                    onCheckedChange={(value) =>
+                      setEnquirySettings({ enabled: value })
+                    }
+                  />
                 </div>
 
-                <Switch
-                  checked={whatsappSettings.enquiry.enabled}
-                  disabled={isBusy}
-                  onCheckedChange={(value) =>
-                    setEnquirySettings({ enabled: value })
-                  }
-                />
-              </div>
+                {whatsappSettings.enquiry.enabled && (
+                  <div className="mt-4 border-t pt-4">
+                    <Label>Enquiry message</Label>
 
-              {whatsappSettings.enquiry.enabled && (
-                <div className="mt-4">
-                  <Label>Enquiry message</Label>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Prefilled when the customer taps the enquiry button.
-                    Available placeholders: {"{storeName}"}, {"{items}"},{" "}
-                    {"{total}"}, {"{name}"}, {"{phone}"}, {"{notes}"},{" "}
-                    {"{mode}"}.
-                  </p>
-
-                  <textarea
-                    className="mt-3 min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    maxLength={2000}
-                    disabled={isBusy}
-                    value={whatsappSettings.enquiry.message}
-                    onChange={(e) =>
-                      setEnquirySettings({ message: e.target.value })
-                    }
-                    placeholder={DEFAULT_ENQUIRY_WHATSAPP_MESSAGE}
-                  />
-
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <p className="text-[11px] text-muted-foreground">
-                      Preview:{" "}
-                      {formatEnquiryWhatsAppMessage(
-                        whatsappSettings.enquiry.message,
-                        {
-                          storeName: t?.name || "Your store",
-                          items: "2 × Samosa\n1 × Masala Dosa",
-                          total: "₹180",
-                          name: "Customer",
-                          phone: "+919876543210",
-                          notes: "Less spice please",
-                          mode: "Pickup",
-                        },
-                      )}
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Prefilled when the customer taps the enquiry button.
+                      Available placeholders: {"{storeName}"}, {"{items}"},{" "}
+                      {"{total}"}, {"{name}"}, {"{phone}"}, {"{notes}"},{" "}
+                      {"{mode}"}.
                     </p>
 
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
+                    <textarea
+                      className="mt-3 min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      maxLength={2000}
                       disabled={isBusy}
-                      onClick={() =>
-                        setEnquirySettings({
-                          message: DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
-                        })
+                      value={whatsappSettings.enquiry.message}
+                      onChange={(e) =>
+                        setEnquirySettings({ message: e.target.value })
                       }
-                    >
-                      Reset
-                    </Button>
+                      placeholder={DEFAULT_ENQUIRY_WHATSAPP_MESSAGE}
+                    />
+
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p className="text-[11px] text-muted-foreground">
+                        Preview:{" "}
+                        {formatEnquiryWhatsAppMessage(
+                          whatsappSettings.enquiry.message,
+                          {
+                            storeName: t?.name || "Your store",
+                            items: "2 × Samosa\n1 × Masala Dosa",
+                            total: "₹180",
+                            name: "Customer",
+                            phone: "+919876543210",
+                            notes: "Less spice please",
+                            mode: "Pickup",
+                          },
+                        )}
+                      </p>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() =>
+                          setEnquirySettings({
+                            message: DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
+                          })
+                        }
+                      >
+                        Reset
+                      </Button>
+                    </div>
                   </div>
+                )}
+
+                <div className="mt-4 flex items-start justify-between gap-4 border-t pt-4">
+                  <div>
+                    <Label className="text-sm font-semibold">
+                      Open WhatsApp after an order
+                    </Label>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      When on, creating an order also opens WhatsApp with the
+                      order details. Off by default: the confirmation still has
+                      an "Open WhatsApp" link whenever you want it.
+                    </p>
+                  </div>
+
+                  <Switch
+                    checked={whatsappSettings.afterOrder.redirectToWhatsApp}
+                    disabled={isBusy}
+                    onCheckedChange={(value) =>
+                      setAfterOrderSettings({ redirectToWhatsApp: value })
+                    }
+                  />
                 </div>
-              )}
-
-              <div className="mt-5 flex items-start justify-between gap-4 rounded-xl border p-4">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    Open WhatsApp after an order
-                  </Label>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    When on, creating an order also opens WhatsApp with the
-                    order details. Off by default: the confirmation still has
-                    an "Open WhatsApp" link whenever you want it.
-                  </p>
-                </div>
-
-                <Switch
-                  checked={whatsappSettings.afterOrder.redirectToWhatsApp}
-                  disabled={isBusy}
-                  onCheckedChange={(value) =>
-                    setAfterOrderSettings({ redirectToWhatsApp: value })
-                  }
-                />
               </div>
             </div>
           </div>

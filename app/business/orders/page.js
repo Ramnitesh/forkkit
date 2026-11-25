@@ -4121,11 +4121,20 @@ function OrdersWorkspace() {
    * typing must not settle the bill mid-keystroke; it lands here only once
    * the server has confirmed the payment.
    */
-  const externalCollected =
+  /*
+   * Older online-paid orders were created before paymentSource was set to
+   * "external" and carry the legacy "membership" default. Treat a paid record
+   * collected on the online rail as external too, so the counter never asks
+   * the customer for money Cashfree already took.
+   */
+  const paidExternally =
     String(selectedOrder?.paymentStatus || "").toLowerCase() === "paid" &&
-    normalizePaymentSource(selectedOrder?.paymentSource) === "external"
-      ? Math.max(0, Number(selectedOrder?.paymentAmount || 0))
-      : 0;
+    (normalizePaymentSource(selectedOrder?.paymentSource) === "external" ||
+      String(selectedOrder?.paymentType || "").toLowerCase() === "online");
+
+  const externalCollected = paidExternally
+    ? Math.max(0, Number(selectedOrder?.paymentAmount || 0))
+    : 0;
 
   /*
    * "Amount to be paid" - and THE FIGURE THE COMPLETION HINT READS.

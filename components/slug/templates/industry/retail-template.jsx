@@ -91,7 +91,10 @@ export function RetailTemplate({ data, slug, quickAdd }) {
   const announcements = [
     "New arrivals every week",
     ...(returnSettings.enabled
-      ? [`${returnSettings.windowDays}-day easy returns`]
+      ? [
+          `${returnSettings.windowDays}-day easy returns`,
+          ...(returnSettings.policy ? [returnSettings.policy] : []),
+        ]
       : []),
     ...(isCodEnabled(t) ? ["Cash on delivery"] : []),
   ];

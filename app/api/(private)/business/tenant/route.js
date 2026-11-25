@@ -8,7 +8,10 @@ import { ALLOWED_TEMPLATES } from "@/lib/templates";
 import { isKnownIndustry } from "@/lib/industry-setup";
 import { normalizeStorefrontSettings } from "@/lib/storefront-settings";
 import { normalizePosSettings } from "@/lib/pos-settings";
-import { normalizePaymentSettings } from "@/lib/payment-settings";
+import {
+  isValidUpiId,
+  normalizePaymentSettings,
+} from "@/lib/payment-settings";
 import { normalizeWhatsappSettings } from "@/lib/whatsapp-settings";
 import { normalizeReturnSettings } from "@/lib/return-settings";
 import { normalizeOrderStatusSettings } from "@/lib/order-status-config";
@@ -121,6 +124,18 @@ export async function PUT(request) {
    */
   if (Object.prototype.hasOwnProperty.call(body, "paymentSettings")) {
     body.paymentSettings = normalizePaymentSettings(body.paymentSettings);
+
+    /*
+     * Order Now payment rides on the store's own UPI rail. A payload that
+     * enables the switch without a usable UPI ID is treated as if it were off,
+     * so no stale gateway flag can survive a save.
+     */
+    if (
+      !body.paymentSettings.upi.enabled ||
+      !isValidUpiId(body.paymentSettings.upi.id)
+    ) {
+      body.paymentSettings.online.enabled = false;
+    }
   }
 
   /*

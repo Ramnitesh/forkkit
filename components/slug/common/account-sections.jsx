@@ -40,9 +40,14 @@ import { newAddressId, normalizeAddresses } from "@/lib/addresses";
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { getOrderStatusLabel } from "@/lib/order-status";
-import { getUpiPaymentForOrder } from "@/lib/payment-settings";
+import {
+  canPayOnline,
+  getOrderAmountDue,
+  getUpiPaymentForOrder,
+} from "@/lib/payment-settings";
 import { normalizePhone } from "@/lib/phone";
 import UpiPayButton from "@/components/payment/upi-pay-button";
+import OnlinePayButton from "@/components/payment/online-pay-button";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate } from "@/lib/product-types";
@@ -1570,6 +1575,8 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         const orderHref = getTenantUrl(slug, `/account/order/${order.id}`);
 
         const upiPayment = getUpiPaymentForOrder(tenant, order);
+        const onlinePayable = canPayOnline(tenant, order);
+        const onlineAmount = getOrderAmountDue(order);
 
         const isInteractiveTarget = (target) =>
           target instanceof Element && Boolean(target.closest("a, button"));
@@ -1703,8 +1710,14 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                     className={`ml-1 mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ PAYMENT_STYLES[order.paymentStatus] || "bg-neutral-100 text-neutral-600" }`}
                   >
                     {order.paymentType
-                      ? `${order.paymentType} · ${order.paymentStatus}`
-                      : order.paymentStatus}
+                      ? `${order.paymentType} · ${
+                          order.paymentStatus === "pending"
+                            ? "Pending payment"
+                            : order.paymentStatus
+                        }`
+                      : order.paymentStatus === "pending"
+                        ? "Pending payment"
+                        : order.paymentStatus}
                   </span>
                 )}
 
@@ -1725,7 +1738,23 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
               </div>
             </div>
 
-            {upiPayment && (
+            {onlinePayable && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 pt-3">
+                <span className="text-xs font-semibold text-amber-700">
+                  Pending payment · {inr(onlineAmount)}
+                </span>
+
+                <OnlinePayButton
+                  slug={slug}
+                  orderId={order.id}
+                  label="Pay Now"
+                  className="h-7 border-amber-600 bg-amber-600 px-2 text-[11px] text-white hover:bg-amber-700"
+                  onSuccess={() => setAttempt((n) => n + 1)}
+                />
+              </div>
+            )}
+
+            {!onlinePayable && upiPayment && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                 <span className="text-xs font-medium text-emerald-700">
                   Pay {inr(upiPayment.amount)} by UPI

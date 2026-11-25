@@ -20,6 +20,7 @@ import {
   Check,
   ChevronDown,
   Loader2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -64,11 +65,14 @@ import { productLabelValueText } from "@/components/slug/common/product-label";
 import { supportsScheduling } from "@/lib/business-capabilities";
 import { isServiceTemplate } from "@/lib/product-types";
 import { resolvePaymentSettings } from "@/lib/payment-settings";
+import { resolveReturnSettings } from "@/lib/return-settings";
 import {
   formatEnquiryWhatsAppMessage,
   resolveWhatsappSettings,
 } from "@/lib/whatsapp-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
+import { payForOrder } from "@/lib/order-payment-client";
+import { UpiPaymentDialog } from "@/components/payment/upi-pay-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -738,6 +742,21 @@ export default function CartPage() {
 
   const [placing, setPlacing] = useState(false);
   const placingRef = useRef(false);
+
+  /*
+   * The payment choice is kept in a ref as well as form state so an explicit
+   * COD click survives the verification detour: React state has not caught up
+   * by the time the just-verified session retries the order in the same tick.
+   */
+  const paymentMethodRef = useRef("whatsapp");
+
+  /*
+   * Store UPI is the payment rail when the business added a UPI ID in Settings
+   * -> Payments. The sheet opens straight after Order Now and the customer is
+   * sent to their account only after they close it.
+   */
+  const [checkoutUpiPayment, setCheckoutUpiPayment] = useState(null);
+  const [upiDialogOpen, setUpiDialogOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
 
@@ -754,6 +773,14 @@ export default function CartPage() {
    */
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [savingAddress, setSavingAddress] = useState(false);
+
+  /*
+   * Saved addresses are picked from a popup when delivery is chosen, then the
+   * chosen one is shown inside the delivery option itself. `useNewAddress`
+   * lets a signed-in shopper fall back to typing a fresh address there too.
+   */
+  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
+  const [useNewAddress, setUseNewAddress] = useState(false);
 
   /*
    * Wallet + loyalty options at checkout (wallet module plans only).
@@ -823,7 +850,55 @@ export default function CartPage() {
    * tenant; when it is off the cart never shows the choice and the order
    * keeps the default "whatsapp" method.
    */
-  const cod = resolvePaymentSettings(tenant || {}).cod;
+  const paymentSettings = useMemo(
+    () => resolvePaymentSettings(tenant || {}),
+    [tenant],
+  );
+
+  const cod = paymentSettings.cod;
+  const online = paymentSettings.online;
+  const upi = paymentSettings.upi;
+  const storeUpiReady = Boolean(upi.enabled && upi.id);
+
+  /*
+   * Checkout chrome follows the tenant's brand, with a violet fallback that
+   * matches the boutique layout. Inline styles are deliberate: the storefront
+   * theme is runtime data, not a Tailwind class known at build time.
+   */
+  const brandColor = tenant?.primaryColor || "#7c3aed";
+  const brandTextColor = getReadableColor(brandColor);
+  const brandSolidStyle = {
+    backgroundColor: brandColor,
+    borderColor: brandColor,
+    color: brandTextColor,
+  };
+  const brandSoftStyle = {
+    backgroundColor: `${brandColor}12`,
+    borderColor: `${brandColor}70`,
+    color: brandColor,
+  };
+
+  const toggleInstruction = (instruction) => {
+    setForm((prev) => {
+      const existing = prev.notes
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      const hasInstruction = existing.some(
+        (part) => part.toLowerCase() === instruction.toLowerCase(),
+      );
+
+      return {
+        ...prev,
+        notes: hasInstruction
+          ? existing.filter(
+              (part) => part.toLowerCase() !== instruction.toLowerCase(),
+            ).join(", ")
+          : [...existing, instruction].join(", "),
+      };
+    });
+  };
 
   /*
    * Cart WhatsApp options from Settings -> Payments. The enquiry button is a
@@ -832,6 +907,15 @@ export default function CartPage() {
    */
   const whatsappSettings = useMemo(
     () => resolveWhatsappSettings(tenant || {}),
+    [tenant],
+  );
+
+  /*
+   * The checkout trust strip advertises returns only for stores that actually
+   * accept them in Settings. The public tenant payload carries this object.
+   */
+  const returnSettings = useMemo(
+    () => resolveReturnSettings(tenant || {}),
     [tenant],
   );
 
@@ -1268,6 +1352,20 @@ export default function CartPage() {
   };
 
   /*
+   * Payment choice in the checkout sidebar. COD is an explicit opt-in so the
+   * UPI sheet is skipped when the customer picks it; every other choice uses
+   * the default "whatsapp" method the server treats as pay/confirm directly.
+   */
+  const selectPaymentMethod = (method) => {
+    if (!cod.enabled) return;
+
+    const next = method === "cod" ? "cod" : "whatsapp";
+
+    paymentMethodRef.current = next;
+    setForm((prev) => ({ ...prev, paymentMethod: next }));
+  };
+
+  /*
    * The submit button.
    *
    * A signed-in customer goes straight through. Everyone else proves their
@@ -1275,8 +1373,18 @@ export default function CartPage() {
    * second confirmation click, because the form and the WhatsApp message are
    * already filled in by then.
    */
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = (method) => {
     if (placingRef.current) return;
+
+    const requestedMethod = cod.enabled
+      ? method || paymentMethodRef.current || form.paymentMethod || "whatsapp"
+      : "whatsapp";
+
+    paymentMethodRef.current = requestedMethod;
+
+    if (requestedMethod !== form.paymentMethod) {
+      setForm((prev) => ({ ...prev, paymentMethod: requestedMethod }));
+    }
 
     if (!customerAuth?.token) {
       return askForVerification(form.phone);
@@ -1492,7 +1600,9 @@ export default function CartPage() {
            * against the tenant's settings so a hand-rolled request cannot
            * pick an option the business never enabled.
            */
-          paymentMethod: cod.enabled ? form.paymentMethod : "whatsapp",
+          paymentMethod: cod.enabled
+            ? paymentMethodRef.current || form.paymentMethod
+            : "whatsapp",
 
           cakeMessage: isSalon
             ? null
@@ -1514,7 +1624,22 @@ export default function CartPage() {
         }),
       });
 
-      const data = await res.json();
+      /*
+       * A failed route (or a proxy in front of it) can answer with an empty
+       * body. Calling res.json() on that throws a SyntaxError before the
+       * friendly error handling below ever runs, so parse defensively.
+       */
+      const rawBody = await res.text();
+
+      let data = {};
+
+      if (rawBody) {
+        try {
+          data = JSON.parse(rawBody);
+        } catch {
+          data = {};
+        }
+      }
 
       if (!res.ok) {
         /*
@@ -1566,7 +1691,12 @@ export default function CartPage() {
           return;
         }
 
-        throw new Error(data.error || "Failed to create order");
+        throw new Error(
+          data.error ||
+            (res.status >= 500
+              ? "The server could not create the order. Please try again."
+              : "Failed to create order"),
+        );
       }
 
       const createdOrder = {
@@ -1651,15 +1781,59 @@ export default function CartPage() {
       );
 
       /*
-       * Auto-opening WhatsApp is a business opt-in. The message is still
-       * generated and stored either way, so the confirmation can offer an
-       * "Open WhatsApp" link when the customer is ready.
+       * Auto-opening WhatsApp is a business opt-in and is independent of the
+       * payment step. A store can enable both: the chat opens in a new tab
+       * while the UPI sheet (or gateway checkout) stays on this one.
        */
-      if (whatsappSettings.afterOrder.redirectToWhatsApp && data.whatsappUrl) {
+      if (
+        whatsappSettings.afterOrder.redirectToWhatsApp &&
+        data.whatsappUrl
+      ) {
         openExternalUrl(data.whatsappUrl);
       }
 
-      router.push(getTenantUrl(slug, "/account?tab=orders"));
+      /*
+       * When the business collects money at checkout, open hosted payment
+       * straight after the order exists. If the customer abandons or the
+       * payment is not confirmed, the order stays "Pending payment" with a
+       * Pay Now button on the account screen - it is never silently marked
+       * as paid.
+       */
+      let paymentPrompted = false;
+
+      if (data.onlinePayment && createdOrder.id) {
+        /* Store UPI wins over the gateway. */
+        paymentPrompted = true;
+
+        if (data.upiPayment?.link) {
+          setCheckoutUpiPayment(data.upiPayment);
+          setUpiDialogOpen(true);
+        } else {
+          try {
+            const returnUrl = `${window.location.origin}/t/${slug}/account/order/${createdOrder.id}?payment=returned`;
+
+            const paymentResult = await payForOrder({
+              slug,
+              orderId: createdOrder.id,
+              returnUrl,
+            });
+
+            if (!paymentResult.paid && paymentResult.error) {
+              toast.error(paymentResult.error);
+            }
+          } catch (paymentError) {
+            console.error(paymentError);
+            toast.error(
+              paymentError.message || "Payment could not be opened. Please use Pay Now.",
+            );
+          }
+        }
+      }
+
+      /* The UPI sheet stays on this page until the customer closes it. */
+      if (!paymentPrompted || !data.upiPayment?.link) {
+        router.push(getTenantUrl(slug, "/account?tab=orders"));
+      }
     } catch (error) {
       console.error(error);
 
@@ -1673,713 +1847,1105 @@ export default function CartPage() {
     }
   };
 
+  /*
+   * Delivery address now lives inside the delivery option on the fulfillment
+   * card, so this card only shows fields that are genuinely left to fill:
+   * guest identity, a chosen slot, or a table number.
+   */
+  const showDetailsCard =
+    !isLinked || canSchedule || (!isSalon && mode === "dine-in");
+
+  /*
+   * Selecting delivery opens the saved-address picker for a signed-in shopper
+   * with addresses on file. The picker is also opened if delivery was already
+   * the active mode when those addresses finished loading.
+   */
+  useEffect(() => {
+    if (mode === "delivery" && isLinked && savedAddresses.length > 0) {
+      setAddressPickerOpen(true);
+    }
+  }, [mode, isLinked, savedAddresses.length]);
+
+  useEffect(() => {
+    if (!addressPickerOpen) return;
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setAddressPickerOpen(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [addressPickerOpen]);
+
+  const selectSavedAddress = (address) => {
+    setForm((prev) => ({ ...prev, address: address.line }));
+    setUseNewAddress(false);
+    setAddressPickerOpen(false);
+  };
+
+  const enterNewAddress = () => {
+    setUseNewAddress(true);
+    setAddressPickerOpen(false);
+
+    requestAnimationFrame(() => {
+      const addressCard = document.getElementById("delivery-address");
+
+      addressCard?.scrollIntoView({ behavior: "smooth", block: "center" });
+      addressCard?.querySelector("textarea")?.focus({ preventScroll: true });
+    });
+  };
+
+  const changeAddress = () => {
+    if (!storefrontModes.includes("delivery")) return;
+
+    if (mode !== "delivery") setMode("delivery");
+
+    if (isLinked && savedAddresses.length > 0) {
+      setAddressPickerOpen(true);
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      const addressCard = document.getElementById("delivery-address");
+
+      addressCard?.scrollIntoView({ behavior: "smooth", block: "center" });
+      addressCard?.querySelector("textarea")?.focus({ preventScroll: true });
+    });
+  };
+
+  const selectedPaymentMethod = cod.enabled ? form.paymentMethod : "whatsapp";
+  const primaryMethod =
+    selectedPaymentMethod === "cod"
+      ? "cod"
+      : online.enabled
+        ? "whatsapp"
+        : selectedPaymentMethod;
+  const primaryLabel =
+    online.enabled && primaryMethod !== "cod" ? "Pay Now" : "Order Now";
+
   return (
     <div
-      className="min-h-screen pb-24 md:pb-6"
+      className="min-h-screen pb-28 lg:pb-10"
       style={{
-        background: tenant?.bgTint || "#fafafa",
+        background: tenant?.bgTint || "#f8fafc",
       }}
     >
-      <div className="container mx-auto max-w-5xl px-4 py-6">
-        {/* Tenant-independent */}
-        <Link
-          href={slug ? getTenantUrl(slug, "/") : "/"}
-          className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {isSalon ? "Back to salon" : "Continue shopping"}
-        </Link>
+      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* Checkout header and progress */}
+        <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <Link
+              href={slug ? getTenantUrl(slug, "/") : "/"}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {isSalon ? "Back to salon" : "Continue shopping"}
+            </Link>
 
-        {/* Tenant-independent heading */}
-        <h1 className="mb-6 text-3xl font-black">
-          {isSalon ? "Book your appointment" : "Your order"}
-        </h1>
+            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              {isSalon ? "Book your appointment" : "Checkout & delivery"}
+            </h1>
+          </div>
+
+          <nav
+            aria-label="Checkout progress"
+            className="hidden items-center gap-4 text-xs font-semibold md:flex"
+          >
+            <span className="flex items-center gap-2 text-slate-400">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-[10px] text-slate-500">
+                ✓
+              </span>
+              Cart
+            </span>
+            <span className="text-slate-300">/</span>
+            <span className="flex items-center gap-2 text-slate-900">
+              <span
+                className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold"
+                style={brandSolidStyle}
+              >
+                2
+              </span>
+              Checkout &amp; Delivery
+            </span>
+            <span className="text-slate-300">/</span>
+            <span className="flex items-center gap-2 text-slate-400">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-[10px] text-slate-400">
+                3
+              </span>
+              Confirmation
+            </span>
+          </nav>
+        </div>
 
         {items.length === 0 ? (
-          <Card className="p-10 text-center">
-            <ShoppingBag className="mx-auto h-12 w-12 text-neutral-300" />
+          <section className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+            <ShoppingBag className="mx-auto h-12 w-12 text-slate-300" />
 
-            <p className="mt-4 text-muted-foreground">
+            <p className="mt-4 text-slate-500">
               {isSalon ? "No services selected" : "Your cart is empty"}
             </p>
 
             <Link href={slug ? getTenantUrl(slug, "/") : "/"}>
               <Button
-                className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="mt-4 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900 hover:bg-slate-100"
                 disabled={!tenant}
-
               >
                 {isSalon ? "Browse services" : "Browse menu"}
               </Button>
             </Link>
-          </Card>
+          </section>
         ) : (
-          <div className="grid gap-6 md:grid-cols-3">
-            {/* CART ITEMS - does not depend on tenant */}
-            <div className="space-y-3 md:col-span-2">
-              {items.map((i) => (
-                <motion.div
-                  key={i.lineId}
-                  initial={{
-                    opacity: 0,
-                    y: 8,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-                >
-                  <Card className="flex gap-4 p-4">
-                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-neutral-100 p-1">
-                      {!i.image || imageError ? (
-                        <div className="flex h-full w-full items-center justify-center text-3xl">
-                          {i.catIcon || "🍽️"}
-                        </div>
-                      ) : (
-                        <img
-                          src={i.image}
-                          alt={i.name}
-                          className="h-full w-full object-contain"
-                          onError={() => setImageError(true)}
-                        />
-                      )}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <section className="space-y-6 lg:col-span-8">
+              {/* Order review */}
+              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                    Order Review
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                      style={brandSoftStyle}
+                    >
+                      {items.reduce((sum, i) => sum + Number(i.qty || 0), 0)}{" "}
+                      item
+                      {items.reduce((sum, i) => sum + Number(i.qty || 0), 0) ===
+                      1
+                        ? ""
+                        : "s"}
+                    </span>
+                  </h2>
 
-                      {productLabel.enabled &&
-                        i.diet &&
-                        i.diet !== "all" &&
-                        (productLabel.kind === "gender" ? (
-                          <div className="absolute left-1 top-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
-                            {productLabelValueText(tenant, i.diet)}
+                  <Link
+                    href={slug ? getTenantUrl(slug, "/") : "/"}
+                    className="text-xs font-semibold hover:underline"
+                    style={{ color: brandColor }}
+                  >
+                    Edit cart
+                  </Link>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {items.map((i) => (
+                    <motion.div
+                      key={i.lineId}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex items-start gap-4 py-4 first:pt-4 last:pb-0"
+                    >
+                      <div className="relative h-24 w-20 shrink-0 rounded-xl border border-slate-200 bg-slate-100 p-1">
+                        {!i.image || imageError ? (
+                          <div className="flex h-full w-full items-center justify-center text-3xl">
+                            {i.catIcon || "🍽️"}
                           </div>
                         ) : (
-                          <div className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-lg bg-white/90 px-[0.15rem] py-[0.15rem] font-semibold text-slate-900 shadow-sm">
-                            <DietSymbol
-                              diet={normalizeProductValue(i.diet, "diet")}
-                              title={productLabelValueText(tenant, i.diet)}
-                            />
+                          <img
+                            src={i.image}
+                            alt={i.name}
+                            className="h-full w-full rounded-lg object-contain"
+                            onError={() => setImageError(true)}
+                          />
+                        )}
+
+                        {productLabel.enabled &&
+                          i.diet &&
+                          i.diet !== "all" &&
+                          (productLabel.kind === "gender" ? (
+                            <div className="absolute left-1 top-1 rounded-full bg-white/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-700 shadow-sm">
+                              {productLabelValueText(tenant, i.diet)}
+                            </div>
+                          ) : (
+                            <div className="absolute left-1 top-1 inline-flex items-center rounded-lg bg-white/90 p-[0.15rem] font-semibold text-slate-900 shadow-sm">
+                              <DietSymbol
+                                diet={normalizeProductValue(i.diet, "diet")}
+                                title={productLabelValueText(tenant, i.diet)}
+                              />
+                            </div>
+                          ))}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm font-bold text-slate-900">
+                          {i.name}
+                        </h3>
+
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {i.variantLabel && (
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                              {i.variantLabel}
+                            </span>
+                          )}
+
+                          {i.addons?.length > 0 && (
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                              + {i.addons.map((a) => a.name).join(", ")}
+                            </span>
+                          )}
+                        </div>
+
+                        {i.cakeMessage && !isSalon && (
+                          <p className="mt-1.5 text-xs italic text-slate-500">
+                            “{i.cakeMessage}”
+                          </p>
+                        )}
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50">
+                            <button
+                              type="button"
+                              aria-label="Decrease quantity"
+                              onClick={() => updateQty(i.lineId, i.qty - 1)}
+                              className="flex h-8 w-8 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+
+                            <span className="w-8 text-center text-sm font-bold text-slate-900">
+                              {i.qty}
+                            </span>
+
+                            <button
+                              type="button"
+                              aria-label="Increase quantity"
+                              onClick={() => updateQty(i.lineId, i.qty + 1)}
+                              className="flex h-8 w-8 items-center justify-center text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
                           </div>
-                        ))}
-                    </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold">{i.name}</div>
-
-                      {i.variantLabel && (
-                        <div className="text-xs text-muted-foreground">
-                          {i.variantLabel}
-                        </div>
-                      )}
-
-                      {i.addons?.length > 0 && (
-                        <div className="text-xs text-muted-foreground">
-                          + {i.addons.map((a) => a.name).join(", ")}
-                        </div>
-                      )}
-
-                      {i.cakeMessage && !isSalon && (
-                        <div className="text-xs italic text-muted-foreground">
-                          “{i.cakeMessage}”
-                        </div>
-                      )}
-
-                      <div className="mt-2 flex items-center justify-between">
-                        <div className="flex items-center gap-2 rounded-full border px-2 py-0.5">
-                          <button
-                            type="button"
-                            onClick={() => updateQty(i.lineId, i.qty - 1)}
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-
-                          <span className="w-6 text-center text-sm font-bold">
-                            {i.qty}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => updateQty(i.lineId, i.qty + 1)}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        <div className="font-bold">
-                          {inr(Number(i.unitPrice || 0) * Number(i.qty || 0))}
+                          <div className="text-right">
+                            <div className="text-base font-extrabold text-slate-900">
+                              {inr(Number(i.unitPrice || 0) * Number(i.qty || 0))}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              {inr(i.unitPrice)} each
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => removeItem(i.lineId)}
-                      className="self-start text-neutral-400 transition hover:text-red-500"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </Card>
-                </motion.div>
-              ))}
+                      <button
+                        type="button"
+                        aria-label="Remove item"
+                        onClick={() => removeItem(i.lineId)}
+                        className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-500"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </motion.div>
+                  ))}
+                </div>
+              </article>
 
-              {/* TENANT DEPENDENT DETAILS */}
+              {/* Tenant-dependent details */}
               {!tenant ? (
-                <Card className="flex min-h-[240px] items-center justify-center p-5">
+                <section className="flex min-h-[240px] items-center justify-center rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100">
-                      <Loader2 className="h-5 w-5 animate-spin text-neutral-600" />
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
+                      <Loader2 className="h-5 w-5 animate-spin text-slate-600" />
                     </div>
 
-                    <div className="mt-4 text-base font-bold text-neutral-900">
+                    <div className="mt-4 text-base font-bold text-slate-900">
                       Getting things ready…
                     </div>
 
-                    <div className="mt-1 text-sm text-neutral-500">
+                    <div className="mt-1 text-sm text-slate-500">
                       Loved by you, gathered by us.
                     </div>
                   </div>
-                </Card>
+                </section>
               ) : (
-                <Card className="mt-6 p-5">
-                  <h2 className="mb-4 font-bold">
-                    {isSalon ? "Appointment details" : "Order details"}
-                  </h2>
+                <>
+                  {/* Fulfillment */}
+                  <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="mb-4 flex items-center justify-between">
+                      <h2 className="text-base font-bold text-slate-900">
+                        Fulfillment Method
+                      </h2>
+                      <span className="text-xs font-medium text-slate-500">
+                        Select delivery or pickup
+                      </span>
+                    </div>
 
-                  <div className="mb-4 flex gap-2">
-                    {orderConfig.modes.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setMode(m)}
-                        className={`flex-1 rounded-lg border-2 py-3 text-sm font-semibold transition ${ mode === m ? "shadow-sm" : "border-neutral-200 bg-white text-neutral-700" }`}
-                        style={
-                          mode === m
-                            ? {
-                                background: tenant.primaryColor,
-                                borderColor: getReadableTextColor(
-                                  tenant.primaryColor,
-                                  "#ffffff",
-                                ),
-                                color: getReadableColor(tenant.primaryColor),
-                              }
-                            : {}
-                        }
-                      >
-                        <span className="flex items-center justify-center gap-2">
-                          <span>{orderConfig.icons[m]}</span>
-                          <span>{orderConfig.labels[m]}</span>
-                        </span>
+                    <div
+                      className="flex gap-2 overflow-x-auto pb-1"
+                      role="radiogroup"
+                      aria-label="Fulfillment type"
+                    >
+                      {orderConfig.modes.map((m) => {
+                        const active = mode === m;
 
-                        {isSalon && (
-                          <span
-                            className={`mt-0.5 block text-[10px] ${ mode === m ? "" : "text-muted-foreground" }`}
-                            style={
-                              mode === m
-                                ? {
-                                    color: getReadableColor(
-                                      tenant.primaryColor,
-                                    ),
-                                  }
-                                : undefined
-                            }
+                        return (
+                          <label
+                            key={m}
+                            className={`flex min-w-[150px] flex-1 shrink-0 cursor-pointer items-center rounded-xl border-2 p-3 transition ${
+                              active
+                                ? "shadow-sm"
+                                : "border-slate-200 hover:border-slate-300"
+                            }`}
+                            style={active ? brandSoftStyle : undefined}
                           >
-                            Select your preferred time
-                          </span>
-                        )}
-
-                        {!isSalon && m === "delivery" && (
-                          <span className="mt-0.5 block text-[10px] opacity-80">
-                            Contact store
-                          </span>
-                        )}
-
-                        {!isSalon && m === "dine-in" && (
-                          <span className="mt-0.5 block text-[10px] opacity-80">
-                            At the restaurant
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {/*
-                      A verified session has already answered both questions
-                      this form could ask, so it asks neither. The number comes
-                      from the token, which is why it cannot be edited here
-                      without breaking the identity the order is filed under.
-                    */}
-                    {isLinked ? (
-                      <div className="sm:col-span-2 flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-                        <CircleCheckBig className="h-3.5 w-3.5 text-emerald-600" />
-
-                        <span>
-                          Ordering as{" "}
-                          <span className="font-medium text-foreground">
-                            {customerAuth?.customer?.name || form.phone}
-                          </span>{" "}
-                          · {form.phone}
-                        </span>
-                      </div>
-                    ) : (
-                      <>
-                        <div>
-                          <Label>Phone*</Label>
-
-                          <PhoneInput
-                            value={form.phone}
-                            onChange={(value) => {
-                              setForm((prev) => ({ ...prev, phone: value }));
-                              setNameAsked(false);
-                            }}
-                            autoComplete="tel"
-                          />
-                        </div>
-
-                        {/*
-                          NAME - revealed only by the server.
-
-                          Sent empty on the first submit. /api/checkout either
-                          stamps the order from the account it finds or
-                          answers 400 `name_required`, and only that answer
-                          puts this field on screen. Nothing here checks
-                          whether the number is on file: asking that before
-                          the number is proved told anyone who mistyped into a
-                          real customer's number that it was one.
-                        */}
-                        {nameAsked && (
-                          <div>
-                            <Label>Name*</Label>
-
-                            <Input
-                              value={form.name}
-                              onChange={(e) =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  name: e.target.value,
-                                }))
-                              }
-                              placeholder="Your name"
-                              autoComplete="name"
+                            <input
+                              type="radio"
+                              name="fulfillment"
+                              checked={active}
+                              onChange={() => setMode(m)}
+                              className="h-4 w-4 shrink-0"
+                              style={{ accentColor: brandColor }}
                             />
+
+                            <span className="ml-3 flex min-w-0 flex-col">
+                              <span className="flex items-center whitespace-nowrap text-sm font-bold text-slate-900">
+                                <span className="mr-2 text-base">
+                                  {orderConfig.icons[m]}
+                                </span>
+                                {orderConfig.labels[m]}
+                              </span>
+
+                              <span className="mt-0.5 hidden truncate text-[11px] text-slate-500 sm:block">
+                                {isSalon
+                                  ? "Choose a time"
+                                  : m === "delivery"
+                                    ? "To your doorstep"
+                                    : m === "pickup"
+                                      ? "Collect in store"
+                                      : "At the restaurant"}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    {/*
+                     * The address belongs to the delivery option itself - not
+                     * to a second "Delivery Address" card further down. A
+                     * signed-in shopper picks a saved one from the popup; a
+                     * guest (or someone adding a new address) types it here.
+                     */}
+                    {!isSalon && mode === "delivery" && (
+                      <div
+                        id="delivery-address"
+                        className="mt-4 border-t border-slate-100 pt-4"
+                      >
+                        {isLinked && (
+                          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1">
+                              <CircleCheckBig className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                              <span>
+                                Ordering as{" "}
+                                <strong className="font-semibold text-slate-900">
+                                  {customerAuth?.customer?.name || "customer"}
+                                </strong>{" "}
+                                ({form.phone})
+                              </span>
+                            </span>
                           </div>
                         )}
-                      </>
-                    )}
 
-                    {canSchedule && (
-                      <SimpleDateTimePicker
-                        isSalon={isSalon}
-                        value={form.scheduledAt}
-                        businessHours={tenant.businessHours}
-                        stepMinutes={Math.min(
-                          120,
-                          Math.max(15, Number(tenant.prepTimeMins) || 15),
+                        {isLinked &&
+                        savedAddresses.length > 0 &&
+                        !useNewAddress ? (
+                          <button
+                            type="button"
+                            onClick={() => setAddressPickerOpen(true)}
+                            className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-left transition hover:bg-slate-50"
+                          >
+                            <MapPin
+                              className="h-4 w-4 shrink-0"
+                              style={{ color: brandColor }}
+                            />
+
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[11px] font-medium text-slate-400">
+                                Delivering to
+                              </span>
+                              <span className="block truncate text-sm font-semibold text-slate-900">
+                                {form.address.trim()
+                                  ? shortAddress(form.address, 90)
+                                  : "Choose a saved address"}
+                              </span>
+                            </span>
+
+                            <span
+                              className="shrink-0 text-xs font-bold hover:underline"
+                              style={{ color: brandColor }}
+                            >
+                              Change
+                            </span>
+                          </button>
+                        ) : (
+                          <div>
+                            <Label>Complete Delivery Address*</Label>
+
+                            <div className="mt-2 space-y-2">
+                              <Textarea
+                                value={form.address}
+                                onChange={(e) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    address: e.target.value,
+                                  }))
+                                }
+                                rows={3}
+                                placeholder="Flat, building, street, area, city and PIN code"
+                              />
+
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  type="button"
+                                  onClick={handleGetCurrentLocation}
+                                  disabled={loadingLocation}
+                                  className="w-full rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 sm:w-auto"
+                                >
+                                  {loadingLocation ? (
+                                    <>
+                                      <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                      Getting location...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <MapPin className="mr-2 h-4 w-4" />
+                                      Use Current Location
+                                    </>
+                                  )}
+                                </Button>
+
+                                {isLinked && savedAddresses.length > 0 && (
+                                  <Button
+                                    type="button"
+                                    onClick={() => setAddressPickerOpen(true)}
+                                    className="w-full rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 sm:w-auto"
+                                  >
+                                    Use a saved address
+                                  </Button>
+                                )}
+
+                                {isLinked &&
+                                  form.address.trim() &&
+                                  !savedAddresses.some(
+                                    (address) =>
+                                      address.line.trim() === form.address.trim(),
+                                  ) && (
+                                    <Button
+                                      type="button"
+                                      onClick={saveAddressToProfile}
+                                      disabled={savingAddress}
+                                      className="w-full rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100 sm:w-auto"
+                                    >
+                                      {savingAddress ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <Plus className="mr-2 h-4 w-4" />
+                                      )}
+                                      Save to my addresses
+                                    </Button>
+                                  )}
+                              </div>
+                            </div>
+                          </div>
                         )}
-                        onChange={(value) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            scheduledAt: value,
-                          }))
-                        }
-                      />
-                    )}
-
-                    {!isSalon && mode === "dine-in" && (
-                      <div className="sm:col-span-2">
-                        <Label>Table number*</Label>
-
-                        <Input
-                          value={form.tableNumber}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              tableNumber: e.target.value.slice(0, 40),
-                            }))
-                          }
-                          placeholder="Enter the table number shown at your table"
-                          className="mt-1.5"
-                        />
                       </div>
                     )}
+                  </article>
 
-                    {!isSalon && mode === "delivery" && (
-                      <div className="sm:col-span-2">
-                        <Label>Complete Delivery Address*</Label>
+                  {/* Contact / address */}
+                  {showDetailsCard && (
+                    <article
+                      id="contact-details"
+                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+                    >
+                      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <h2 className="text-base font-bold text-slate-900">
+                            {isSalon
+                              ? "Appointment details"
+                              : "Contact & booking details"}
+                          </h2>
 
-                        {isLinked && savedAddresses.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {savedAddresses.map((address) => {
-                              const active =
-                                address.line.trim() === form.address.trim();
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1">
+                              <CircleCheckBig className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                              <span>
+                                Ordering as{" "}
+                                <strong className="font-semibold text-slate-900">
+                                  {isLinked
+                                    ? customerAuth?.customer?.name || "customer"
+                                    : form.name || "guest"}
+                                </strong>{" "}
+                                {form.phone ? `(${form.phone})` : "(add your phone below)"}
+                              </span>
+                            </span>
 
-                              return (
-                                <button
-                                  key={address.id}
-                                  type="button"
-                                  onClick={() =>
+                            {!isSalon && storefrontModes.includes("delivery") && (
+                              <button
+                                type="button"
+                                onClick={changeAddress}
+                                className="text-xs font-semibold hover:underline"
+                                style={{ color: brandColor }}
+                              >
+                                Change address
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 pt-4 sm:grid-cols-2">
+                        {/*
+                          A verified session has already answered both questions
+                          this form could ask, so it asks neither. The number comes
+                          from the token, which is why it cannot be edited here
+                          without breaking the identity the order is filed under.
+                        */}
+                        {!isLinked && (
+                          <>
+                            <div>
+                              <Label>Phone*</Label>
+
+                              <PhoneInput
+                                value={form.phone}
+                                onChange={(value) => {
+                                  setForm((prev) => ({ ...prev, phone: value }));
+                                  setNameAsked(false);
+                                }}
+                                autoComplete="tel"
+                              />
+                            </div>
+
+                            {/*
+                              NAME - revealed only by the server.
+                            */}
+                            {nameAsked && (
+                              <div>
+                                <Label>Name*</Label>
+
+                                <Input
+                                  value={form.name}
+                                  onChange={(e) =>
                                     setForm((prev) => ({
                                       ...prev,
-                                      address: address.line,
+                                      name: e.target.value,
                                     }))
                                   }
-                                  className={`max-w-full truncate rounded-full border px-3 py-1 text-xs transition ${ active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-neutral-200 text-muted-foreground hover:bg-neutral-50" }`}
-                                  title={address.line}
-                                >
-                                  {address.label ? `${address.label} · ` : ""}
-                                  {shortAddress(address.line, 32)}
-                                </button>
-                              );
-                            })}
-                          </div>
+                                  placeholder="Your name"
+                                  autoComplete="name"
+                                />
+                              </div>
+                            )}
+                          </>
                         )}
 
-                        <div className="mt-2 space-y-2">
-                          <Textarea
-                            value={form.address}
+                      {canSchedule && (
+                        <SimpleDateTimePicker
+                          isSalon={isSalon}
+                          value={form.scheduledAt}
+                          businessHours={tenant.businessHours}
+                          stepMinutes={Math.min(
+                            120,
+                            Math.max(15, Number(tenant.prepTimeMins) || 15),
+                          )}
+                          onChange={(value) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              scheduledAt: value,
+                            }))
+                          }
+                        />
+                      )}
+
+                      {!isSalon && mode === "dine-in" && (
+                        <div className="sm:col-span-2">
+                          <Label>Table number*</Label>
+
+                          <Input
+                            value={form.tableNumber}
                             onChange={(e) =>
                               setForm((prev) => ({
                                 ...prev,
-                                address: e.target.value,
+                                tableNumber: e.target.value.slice(0, 40),
                               }))
                             }
-                            rows={3}
-                            placeholder="Enter complete address with area, city, state and PIN code"
+                            placeholder="Enter the table number shown at your table"
+                            className="mt-1.5"
                           />
-
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={handleGetCurrentLocation}
-                              disabled={loadingLocation}
-                              className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                            >
-                              {loadingLocation ? (
-                                <>
-                                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                  Getting location...
-                                </>
-                              ) : (
-                                <>
-                                  <MapPin className="mr-2 h-4 w-4" />
-                                  Use Current Location
-                                </>
-                              )}
-                            </Button>
-
-                            {isLinked &&
-                              form.address.trim() &&
-                              !savedAddresses.some(
-                                (address) =>
-                                  address.line.trim() === form.address.trim(),
-                              ) && (
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  onClick={saveAddressToProfile}
-                                  disabled={savingAddress}
-                                  className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                                >
-                                  {savingAddress ? (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                  ) : (
-                                    <Plus className="mr-2 h-4 w-4" />
-                                  )}
-                                  Save to my addresses
-                                </Button>
-                              )}
-                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {cod.enabled && (
-                      <div className="sm:col-span-2">
-                        <Label>Payment</Label>
-
-                        <div className="mt-1.5 grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                paymentMethod: "whatsapp",
-                              }))
-                            }
-                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${ form.paymentMethod !== "cod" ? "border-primary bg-primary/5 font-semibold text-primary" : "border-neutral-200 text-muted-foreground hover:bg-neutral-50" }`}
-                          >
-                            Confirm on WhatsApp
-                            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                              Pay the business directly
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                paymentMethod: "cod",
-                              }))
-                            }
-                            className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${ form.paymentMethod === "cod" ? "border-primary bg-primary/5 font-semibold text-primary" : "border-neutral-200 text-muted-foreground hover:bg-neutral-50" }`}
-                          >
-                            Cash on delivery
-                            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                              Pay when you receive the order
-                            </span>
-                          </button>
-                        </div>
-
-                        {cod.note && (
-                          <p className="mt-1.5 text-xs text-muted-foreground">
-                            {cod.note}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="sm:col-span-2">
-                      <Label>
-                        {isSalon ? "Additional notes" : "Special instructions"}
-                      </Label>
-
-                      <Textarea
-                        rows={2}
-                        value={form.notes}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            notes: e.target.value,
-                          }))
-                        }
-                        maxLength={100}
-                        placeholder={
-                          isSalon
-                            ? "Any preference or special request..."
-                            : "Any special instructions..."
-                        }
-                      />
                     </div>
-                  </div>
-                </Card>
-              )}
-            </div>
+                  </article>
+                  )}
 
-            {/* SUMMARY */}
-            <div>
-              <Card className="sticky top-4 p-5">
-                <h2 className="mb-3 font-bold">
-                  {isSalon ? "Appointment summary" : "Summary"}
+                  {/* Special instructions */}
+                  <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h2 className="text-base font-bold text-slate-900">
+                        {isSalon
+                          ? "Additional notes"
+                          : "Special Instructions"}
+                      </h2>
+                      <span className="text-xs text-slate-400">Optional</span>
+                    </div>
+
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      {[
+                        "Avoid ringing bell",
+                        "Leave at door",
+                        "Call before arrival",
+                      ].map((chip) => {
+                        const active = form.notes
+                          .toLowerCase()
+                          .includes(chip.toLowerCase());
+
+                        return (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => toggleInstruction(chip)}
+                            className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                              active
+                                ? "text-slate-900"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            }`}
+                            style={active ? brandSoftStyle : undefined}
+                          >
+                            🔔 {chip}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <Textarea
+                      rows={2}
+                      value={form.notes}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          notes: e.target.value,
+                        }))
+                      }
+                      maxLength={100}
+                      placeholder={
+                        isSalon
+                          ? "Any preference or special request..."
+                          : "Write any landmark, directions or customization note here..."
+                      }
+                    />
+                  </article>
+                </>
+              )}
+            </section>
+
+            {/* Sticky summary */}
+            <aside className="space-y-4 lg:sticky lg:top-6 lg:col-span-4">
+              <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="border-b border-slate-100 pb-3 text-lg font-bold text-slate-900">
+                  {isSalon ? "Appointment summary" : "Order Summary"}
                 </h2>
 
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span>{isSalon ? "Services" : "Subtotal"}</span>
-
-                    <span>{inr(subtotal)}</span>
+                <div className="space-y-3 border-b border-slate-100 py-4 text-sm">
+                  <div className="flex justify-between text-slate-600">
+                    <span>{isSalon ? "Services" : "Item Subtotal"}</span>
+                    <span className="font-medium text-slate-900">
+                      {inr(subtotal)}
+                    </span>
                   </div>
 
                   {!isSalon && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>{orderConfig.labels[mode] || "Pickup"}</span>
-
-                      <span>{inr(deliveryFee)}</span>
+                    <div className="flex justify-between text-slate-600">
+                      <span>
+                        {orderConfig.labels[mode] || "Pickup"}
+                        {mode === "delivery" && (
+                          <span className="ml-1 text-[11px] text-slate-400">
+                            (Standard)
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-medium text-slate-900">
+                        {inr(deliveryFee)}
+                      </span>
                     </div>
                   )}
 
-                  {useMembership && membershipDiscount > 0 && (
-                    <div className="flex justify-between text-sm font-semibold text-green-700">
-                      <span>Membership discount</span>
+                  <div className="flex justify-between text-slate-600">
+                    <span>GST &amp; taxes</span>
+                    <span className="font-medium text-emerald-600">
+                      Included
+                    </span>
+                  </div>
 
+                  {useMembership && membershipDiscount > 0 && (
+                    <div className="flex justify-between font-semibold text-emerald-700">
+                      <span>Membership discount</span>
                       <span>−{inr(membershipDiscount)}</span>
                     </div>
                   )}
+                </div>
 
-                  <div className="flex justify-between border-t pt-2 text-base font-bold">
-                    <span>Total</span>
-
-                    <span>{inr(totalAfterMembership)}</span>
+                {/* Payment method */}
+                <div className="border-b border-slate-100 py-4">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                      Payment Method
+                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-600">
+                      100% Secure
+                    </span>
                   </div>
 
-                  {/* MEMBERSHIP (opt-in) - logged-in members with balance left */}
-                  {customerAuth &&
-                    myMembership &&
-                    Number(myMembership.remaining || 0) > 0 && (
-                      <div className="mt-3 rounded-xl border bg-neutral-50 p-3">
+                  <div className="space-y-2" role="radiogroup">
+                    {online.enabled && (
+                      <label
+                        className={`flex items-center justify-between rounded-xl border-2 p-2.5 transition ${
+                          selectedPaymentMethod !== "cod"
+                            ? "shadow-sm"
+                            : "border-slate-200 hover:border-slate-300"
+                        }`}
+                        style={
+                          selectedPaymentMethod !== "cod"
+                            ? brandSoftStyle
+                            : undefined
+                        }
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="payment_method"
+                            checked={selectedPaymentMethod !== "cod"}
+                            onChange={() => selectPaymentMethod("whatsapp")}
+                            className="h-4 w-4"
+                            style={{ accentColor: brandColor }}
+                          />
+
+                          <span>
+                            <span className="block text-xs font-bold leading-tight text-slate-900">
+                              {storeUpiReady
+                                ? "Instant UPI (GPay/PhonePe)"
+                                : "Secure online payment"}
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              {storeUpiReady
+                                ? `${upi.id} • Verified ✓`
+                                : "Opens after Order Now"}
+                            </span>
+                          </span>
+                        </span>
+
+                        {storeUpiReady && (
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                            FASTEST
+                          </span>
+                        )}
+                      </label>
+                    )}
+
+                    {cod.enabled && (
+                      <label
+                        className={`flex items-center justify-between rounded-xl border-2 p-2.5 transition ${
+                          selectedPaymentMethod === "cod"
+                            ? "shadow-sm"
+                            : "border-slate-200 hover:border-slate-300"
+                        }`}
+                        style={
+                          selectedPaymentMethod === "cod"
+                            ? brandSoftStyle
+                            : undefined
+                        }
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="payment_method"
+                            checked={selectedPaymentMethod === "cod"}
+                            onChange={() => selectPaymentMethod("cod")}
+                            className="h-4 w-4"
+                            style={{ accentColor: brandColor }}
+                          />
+
+                          <span>
+                            <span className="block text-xs font-bold leading-tight text-slate-900">
+                              Cash on Delivery
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              Pay cash/UPI at the doorstep
+                            </span>
+                          </span>
+                        </span>
+
+                        <span className="text-[10px] font-medium text-slate-400">
+                          Available
+                        </span>
+                      </label>
+                    )}
+
+                    {!online.enabled && !cod.enabled && (
+                      <label className="flex items-center justify-between rounded-xl border-2 p-2.5 shadow-sm">
+                        <span className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="payment_method"
+                            checked
+                            readOnly
+                            className="h-4 w-4"
+                            style={{ accentColor: brandColor }}
+                          />
+
+                          <span>
+                            <span className="block text-xs font-bold leading-tight text-slate-900">
+                              Confirm on WhatsApp
+                            </span>
+                            <span className="block text-[10px] text-slate-500">
+                              Pay the business directly
+                            </span>
+                          </span>
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  {cod.note && (
+                    <p className="mt-2 text-[11px] leading-snug text-slate-500">
+                      {cod.note}
+                    </p>
+                  )}
+
+                  {online.enabled && (
+                    <p className="mt-2 text-[11px] leading-snug text-slate-500">
+                      {storeUpiReady
+                        ? "UPI opens automatically after Order Now."
+                        : "Secure payment opens after Order Now."}
+                      Cash on delivery skips it.
+                    </p>
+                  )}
+                </div>
+
+                {/* Membership / wallet (kept inside the summary) */}
+                {customerAuth &&
+                  myMembership &&
+                  Number(myMembership.remaining || 0) > 0 && (
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <label className="flex cursor-pointer items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 text-sm text-slate-800">
+                          <input
+                            type="checkbox"
+                            checked={useMembership}
+                            onChange={(e) =>
+                              setUseMembership(e.target.checked)
+                            }
+                            className="h-4 w-4 accent-emerald-600"
+                          />
+                          Use membership discount
+                        </span>
+
+                        <span className="text-sm font-bold text-emerald-700">
+                          −{inr(membershipDiscount)}
+                        </span>
+                      </label>
+
+                      <p className="mt-1 text-[10px] leading-snug text-slate-500">
+                        👑 {myMembership.planName || "Membership"} ·{" "}
+                        {inr(myMembership.remaining)} balance left · up to{" "}
+                        {inr(membershipDiscount)} off eligible items.
+                      </p>
+                    </div>
+                  )}
+
+                {customerAuth &&
+                  wallet &&
+                  (Number(wallet.balance) > 0 ||
+                    Number(wallet.points) > 0) && (
+                    <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      {Number(wallet.points) > 0 && (
                         <label className="flex cursor-pointer items-center justify-between gap-2">
-                          <span className="flex items-center gap-2 text-sm">
+                          <span className="flex items-center gap-2 text-sm text-slate-800">
                             <input
                               type="checkbox"
-                              checked={useMembership}
-                              onChange={(e) =>
-                                setUseMembership(e.target.checked)
-                              }
-                              className="h-4 w-4 accent-green-600"
+                              checked={usePoints}
+                              onChange={(e) => setUsePoints(e.target.checked)}
+                              className="h-4 w-4 accent-orange-500"
                             />
-                            Use membership discount
+                            Redeem {wallet.points} points
                           </span>
-
-                          <span className="text-sm font-bold text-green-700">
-                            −{inr(membershipDiscount)}
+                          <span className="text-sm font-bold text-emerald-700">
+                            −{inr(pointsValue)}
                           </span>
                         </label>
+                      )}
 
-                        <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                          👑 {myMembership.planName || "Membership"} ·{" "}
-                          {inr(myMembership.remaining)} balance left · up to{" "}
-                          {inr(membershipDiscount)} off eligible items. It is
-                          deducted only when the order is completed.
-                        </p>
-                      </div>
-                    )}
+                      {Number(wallet.balance) > 0 && (
+                        <label className="flex cursor-pointer items-center justify-between gap-2">
+                          <span className="flex items-center gap-2 text-sm text-slate-800">
+                            <input
+                              type="checkbox"
+                              checked={useWallet}
+                              onChange={(e) => setUseWallet(e.target.checked)}
+                              className="h-4 w-4 accent-orange-500"
+                            />
+                            {Number(wallet.couponBonus?.amount || 0) > 0
+                              ? `Apply coupon bonus (${inr(wallet.couponBonus.amount)})`
+                              : `Use wallet (${inr(wallet.balance)})`}
+                          </span>
+                          <span className="text-sm font-bold text-emerald-700">
+                            −{inr(walletApplied)}
+                          </span>
+                        </label>
+                      )}
 
-                  {/* WALLET + POINTS (logged-in customers on wallet plans) */}
-                  {customerAuth &&
-                    wallet &&
-                    (Number(wallet.balance) > 0 ||
-                      Number(wallet.points) > 0) && (
-                      <div className="mt-3 space-y-2 rounded-xl border bg-neutral-50 p-3">
-                        {Number(wallet.points) > 0 && (
-                          <label className="flex cursor-pointer items-center justify-between gap-2">
-                            <span className="flex items-center gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={usePoints}
-                                onChange={(e) => setUsePoints(e.target.checked)}
-                                className="h-4 w-4 accent-orange-500"
-                              />
-                              Redeem {wallet.points} points
-                            </span>
-                            <span className="text-sm font-bold text-green-700">
-                              −{inr(pointsValue)}
-                            </span>
-                          </label>
-                        )}
-
-                        {Number(wallet.balance) > 0 && (
-                          <label className="flex cursor-pointer items-center justify-between gap-2">
-                            <span className="flex items-center gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={useWallet}
-                                onChange={(e) => setUseWallet(e.target.checked)}
-                                className="h-4 w-4 accent-orange-500"
-                              />
-                              {Number(wallet.couponBonus?.amount || 0) > 0
-                                ? `Apply your coupon bonus (${inr(wallet.couponBonus.amount)})`
-                                : `Use wallet (${inr(wallet.balance)})`}
-                            </span>
-                            <span className="text-sm font-bold text-green-700">
-                              −{inr(walletApplied)}
-                            </span>
-                          </label>
-                        )}
-
-                        {Number(wallet.couponBonus?.amount || 0) > 0 && (
-                          <div className="text-xs text-muted-foreground">
-                            {useWallet
-                              ? "Your welcome bonus is covering this order."
-                              : "Untick to keep your welcome bonus for your next order."}
-                          </div>
-                        )}
-
-                        <div className="flex justify-between border-t pt-2 text-sm font-bold">
-                          <span>To pay</span>
-                          <span>{inr(payable)}</span>
+                      {Number(wallet.couponBonus?.amount || 0) > 0 && (
+                        <div className="text-[11px] text-slate-500">
+                          {useWallet
+                            ? "Your welcome bonus is covering this order."
+                            : "Untick to keep your welcome bonus for your next order."}
                         </div>
+                      )}
+
+                      <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-slate-900">
+                        <span>To pay</span>
+                        <span>{inr(payable)}</span>
                       </div>
-                    )}
+                    </div>
+                  )}
+
+                {/* Total and actions */}
+                <div className="py-5">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <div>
+                      <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Total Payable
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-slate-400">
+                        {!tenant
+                          ? "Getting things ready…"
+                          : isSalon
+                            ? "Choose your preferred time"
+                            : `Estimated ready in ~${tenant.prepTimeMins || 0} min`}
+                      </span>
+                    </div>
+                    <span className="text-2xl font-extrabold tracking-tight text-slate-900">
+                      {inr(payable)}
+                    </span>
+                  </div>
                 </div>
 
                 {belowMin && (
-                  <div className="mt-3 text-xs text-red-600">
+                  <p className="mb-3 text-xs text-rose-600">
                     Minimum order is {inr(tenant.minOrder)}. Add more items.
-                  </div>
-                )}
-
-                <div className="mt-3 text-xs text-muted-foreground">
-                  {!tenant
-                    ? "Getting things ready…"
-                    : isSalon
-                      ? "Choose your preferred appointment date and time."
-                      : `Estimated ready in ~${tenant.prepTimeMins || 0} min`}
-                </div>
-
-                {whatsappSettings.enquiry.enabled && (
-                  <Button
-                    disabled={placing || !tenant}
-                    onClick={sendEnquiry}
-                    className="mt-4 hidden h-12 w-full font-semibold md:inline-flex border border-[#25D366] bg-white text-[#128C4A] hover:bg-[#25D366]/10"
-                  >
-                    <MessageCircle className="mr-2 h-5 w-5" />
-                    Enquiry on WhatsApp
-                  </Button>
-                )}
-
-                <Button
-                  disabled={placing || belowMin || !tenant}
-                  onClick={handlePlaceOrder}
-                  className="mt-4 hidden h-12 w-full font-semibold md:inline-flex border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-
-                >
-                  {!tenant ? (
-                    <>
-                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                      Getting things ready…
-                    </>
-                  ) : placing ? (
-                    <>
-                      <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-
-                      {isSalon
-                        ? "Creating appointment..."
-                        : "Creating order..."}
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingBag className="mr-2 h-5 w-5" />
-
-                      {orderConfig.submitLabel}
-                    </>
-                  )}
-                </Button>
-
-                {whatsappSettings.enquiry.enabled && (
-                  <p className="mt-2 text-center text-xs text-muted-foreground">
-                    Enquiry opens WhatsApp with your cart to discuss
-                    customisation. No order is created.
                   </p>
                 )}
 
-                <p className="mt-2 text-center text-xs text-muted-foreground">
+                <div className="hidden space-y-2.5 lg:block">
+                  <Button
+                    disabled={placing || belowMin || !tenant}
+                    onClick={() => handlePlaceOrder(primaryMethod)}
+                    className="h-12 w-full rounded-xl text-sm font-extrabold shadow-lg transition hover:-translate-y-0.5"
+                    style={brandSolidStyle}
+                  >
+                    {!tenant ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Getting things ready…
+                      </>
+                    ) : placing ? (
+                      <>
+                        <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                        {isSalon ? "Booking…" : "Creating order…"}
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="mr-2 h-4 w-4" />
+                        {primaryLabel} • {inr(payable)}
+                      </>
+                    )}
+                  </Button>
+
+                </div>
+
+                {whatsappSettings.enquiry.enabled && (
+                  <div className="mt-4 hidden lg:block">
+                    <Button
+                      disabled={placing || !tenant}
+                      onClick={sendEnquiry}
+                      className="h-11 w-full rounded-xl border border-emerald-600 bg-white font-semibold text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <MessageCircle className="mr-2 h-4 w-4" />
+                      Enquiry on WhatsApp
+                    </Button>
+                    <p className="mt-2 text-center text-[11px] text-slate-400">
+                      Chat with our team for sizing &amp; customizations. No
+                      order is created.
+                    </p>
+                  </div>
+                )}
+
+                <p className="mt-3 text-center text-[11px] text-slate-400">
                   {whatsappSettings.afterOrder.redirectToWhatsApp
                     ? isSalon
-                      ? "WhatsApp will open automatically after your appointment is created."
-                      : "WhatsApp will open automatically after your order is created."
+                      ? "WhatsApp opens after your appointment is created."
+                      : "WhatsApp opens after your order is created."
                     : isSalon
-                      ? "Your appointment is created instantly. You can open WhatsApp from the confirmation."
+                      ? "Your appointment is created instantly."
                       : "Your order is created instantly. You can open WhatsApp from the confirmation."}
                 </p>
-              </Card>
-            </div>
+              </article>
+
+              {/* Trust strip */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div
+                  className={`grid gap-2 text-center ${returnSettings.enabled ? "grid-cols-3" : "grid-cols-2"}`}
+                >
+                  <div className="flex flex-col items-center">
+                    <span className="mb-1 text-base">🛡️</span>
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      Genuine
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Direct from us
+                    </span>
+                  </div>
+
+                  {returnSettings.enabled && (
+                    <div className="flex flex-col items-center">
+                      <span className="mb-1 text-base">🔄</span>
+                      <span className="text-[11px] font-semibold text-slate-700">
+                        Easy returns
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        Within {returnSettings.windowDays} days
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col items-center">
+                    <span className="mb-1 text-base">🔒</span>
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      Secure
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Private checkout
+                    </span>
+                  </div>
+                </div>
+
+                {returnSettings.enabled && returnSettings.policy && (
+                  <p className="mt-3 whitespace-pre-line border-t border-slate-200 pt-3 text-center text-[11px] leading-relaxed text-slate-500">
+                    {returnSettings.policy}
+                  </p>
+                )}
+              </div>
+            </aside>
           </div>
         )}
       </div>
 
-      {/*
-        Mobile is a single column, so the summary card's Place Order button
-        ends up far below the items. This pins the total and the same action to
-        the bottom of the screen instead, replacing the old global bottom bar.
-        The in-card button is hidden on phones (md:inline-flex) so there is only
-        ever one Place Order control in view.
-      */}
+      {/* Mobile action bar */}
       {items.length > 0 && tenant && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 border-t bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] md:hidden">
-          <div className="mx-auto flex max-w-5xl items-center gap-3">
+        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] lg:hidden">
+          <div className="mx-auto flex max-w-7xl items-center gap-2">
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-muted-foreground">To pay</div>
-
-              <div className="text-base font-black">{inr(payable)}</div>
+              <div className="text-[11px] text-slate-500">To pay</div>
+              <div className="text-base font-extrabold text-slate-900">
+                {inr(payable)}
+              </div>
             </div>
 
             {whatsappSettings.enquiry.enabled && (
@@ -2387,18 +2953,17 @@ export default function CartPage() {
                 aria-label="Enquiry on WhatsApp"
                 disabled={placing || !tenant}
                 onClick={sendEnquiry}
-                className="h-12 shrink-0 border border-[#25D366] bg-white px-3 font-semibold text-[#128C4A] hover:bg-[#25D366]/10"
+                className="h-12 shrink-0 rounded-xl border border-emerald-600 bg-white px-3 font-semibold text-emerald-700 hover:bg-emerald-50"
               >
                 <MessageCircle className="h-4 w-4" />
-                <span className="ml-1.5 hidden sm:inline">Enquiry</span>
               </Button>
             )}
 
             <Button
               disabled={placing || belowMin}
-              onClick={handlePlaceOrder}
-              className="h-12 shrink-0 px-4 font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 sm:px-6"
-
+              onClick={() => handlePlaceOrder(primaryMethod)}
+              className="h-12 shrink-0 rounded-xl px-4 text-xs font-extrabold sm:px-6"
+              style={brandSolidStyle}
             >
               {placing ? (
                 <>
@@ -2408,10 +2973,132 @@ export default function CartPage() {
               ) : (
                 <>
                   <ShoppingBag className="mr-2 h-4 w-4" />
-                  {orderConfig.submitLabel}
+                  {primaryLabel}
                 </>
               )}
             </Button>
+          </div>
+        </div>
+      )}
+
+      <UpiPaymentDialog
+        payment={checkoutUpiPayment}
+        open={upiDialogOpen}
+        onOpenChange={(open) => {
+          setUpiDialogOpen(open);
+
+          if (!open) {
+            setCheckoutUpiPayment(null);
+            router.push(getTenantUrl(slug, "/account?tab=orders"));
+          }
+        }}
+      />
+
+      {/* Saved addresses are picked here, then shown on the delivery option. */}
+      {addressPickerOpen && isLinked && savedAddresses.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
+          onClick={() => setAddressPickerOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="saved-address-title"
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="saved-address-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  Select a delivery address
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Choose one of the addresses saved to your account.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close address picker"
+                onClick={() => setAddressPickerOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {savedAddresses.map((address) => {
+                const active =
+                  address.line.trim() === form.address.trim();
+
+                return (
+                  <button
+                    key={address.id}
+                    type="button"
+                    onClick={() => selectSavedAddress(address)}
+                    className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
+                      active
+                        ? ""
+                        : "border-slate-200 hover:bg-slate-50"
+                    }`}
+                    style={active ? brandSoftStyle : undefined}
+                  >
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                      <MapPin
+                        className="h-4 w-4"
+                        style={{ color: brandColor }}
+                      />
+                    </span>
+
+                    <span className="min-w-0 flex-1">
+                      {address.label ? (
+                        <span className="block text-xs font-bold text-slate-900">
+                          {address.label}
+                        </span>
+                      ) : null}
+                      <span className="block text-sm text-slate-600">
+                        {address.line}
+                      </span>
+                    </span>
+
+                    {active ? (
+                      <Check
+                        className="mt-1 h-4 w-4 shrink-0"
+                        style={{ color: brandColor }}
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
+              <Button
+                type="button"
+                onClick={enterNewAddress}
+                className="w-full rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Use a new address
+              </Button>
+
+              <Button
+                type="button"
+                onClick={() => {
+                  setAddressPickerOpen(false);
+                  handleGetCurrentLocation();
+                }}
+                className="w-full rounded-xl text-sm font-semibold"
+                style={brandSolidStyle}
+              >
+                <MapPin className="mr-2 h-4 w-4" />
+                Use current location
+              </Button>
+            </div>
           </div>
         </div>
       )}

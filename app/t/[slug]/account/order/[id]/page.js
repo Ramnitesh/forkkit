@@ -25,10 +25,15 @@ import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { getTenantUrl } from "@/lib/navigation";
 import { getStoredCustomer } from "@/lib/customer-session";
 import { getOrderStatusLabel } from "@/lib/order-status";
-import { getUpiPaymentForOrder } from "@/lib/payment-settings";
+import {
+  canPayOnline,
+  getOrderAmountDue,
+  getUpiPaymentForOrder,
+} from "@/lib/payment-settings";
 import { canRequestReturn, resolveReturnSettings } from "@/lib/return-settings";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import UpiPayButton from "@/components/payment/upi-pay-button";
+import OnlinePayButton from "@/components/payment/online-pay-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -315,6 +320,8 @@ export default function CustomerOrderDetailPage() {
   const returnEligibility = canRequestReturn(order, tenant);
   const returnSettings = resolveReturnSettings(tenant);
   const upiPayment = getUpiPaymentForOrder(tenant, order);
+  const onlinePayable = canPayOnline(tenant, order);
+  const onlineAmount = getOrderAmountDue(order);
   const openReturnStatuses = ["requested", "approved"];
   const hasLiveReturn =
     returnRequest && openReturnStatuses.includes(returnRequest.status);
@@ -357,14 +364,44 @@ export default function CustomerOrderDetailPage() {
                   className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ PAYMENT_STYLES[order.paymentStatus] || "bg-neutral-100 text-neutral-600" }`}
                 >
                   {order.paymentType
-                    ? `${order.paymentType} · ${order.paymentStatus}`
-                    : order.paymentStatus}
+                    ? `${order.paymentType} · ${
+                        order.paymentStatus === "pending"
+                          ? "Pending payment"
+                          : order.paymentStatus
+                      }`
+                    : order.paymentStatus === "pending"
+                      ? "Pending payment"
+                      : order.paymentStatus}
                 </span>
               )}
             </div>
           </div>
 
-          {upiPayment && (
+          {onlinePayable && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">
+                    Pending payment · {inr(onlineAmount)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-amber-800">
+                    Your order is placed. Complete payment to confirm it, or
+                    pay by UPI if your store offers that option.
+                  </p>
+                </div>
+
+                <OnlinePayButton
+                  slug={slug}
+                  orderId={order.id}
+                  label="Pay Now"
+                  className="border-amber-600 bg-amber-600 text-white hover:bg-amber-700"
+                  onSuccess={load}
+                />
+              </div>
+            </div>
+          )}
+
+          {!onlinePayable && upiPayment && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -641,6 +678,12 @@ export default function CustomerOrderDetailPage() {
           {!returnRequest && !returnEligibility.allowed && returnSettings.enabled && (
             <p className="border-t pt-3 text-xs text-muted-foreground">
               {returnEligibility.reason}
+            </p>
+          )}
+
+          {returnSettings.enabled && returnSettings.policy && (
+            <p className="mt-3 whitespace-pre-line rounded-lg bg-neutral-50 p-2.5 text-xs leading-relaxed text-muted-foreground">
+              {returnSettings.policy}
             </p>
           )}
 
