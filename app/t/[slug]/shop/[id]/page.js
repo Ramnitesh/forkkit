@@ -279,13 +279,14 @@ export default function RetailProductPage() {
         <div className="mt-5 grid gap-8 md:grid-cols-2">
           {/* Gallery */}
           <div>
-            <div className="relative aspect-square overflow-hidden rounded-3xl border border-slate-200 bg-white">
+            {/* Square frame with padding + object-contain keeps every aspect ratio fully visible. */}
+            <div className="relative aspect-square overflow-hidden rounded-3xl border border-slate-200 bg-white p-2">
               {currentImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={currentImage}
                   alt={p.name || "Product"}
-                  className={`h-full w-full object-cover ${outOfStock ? "grayscale" : ""}`}
+                  className={`h-full w-full object-contain ${outOfStock ? "grayscale" : ""}`}
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-6xl">
@@ -323,13 +324,13 @@ export default function RetailProductPage() {
                     key={`${image}-${index}`}
                     type="button"
                     onClick={() => setImgIdx(index)}
-                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${ index === imgIdx ? "border-slate-900" : "border-transparent" }`}
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white ${ index === imgIdx ? "border-slate-900" : "border-transparent" }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={image}
                       alt=""
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   </button>
                 ))}

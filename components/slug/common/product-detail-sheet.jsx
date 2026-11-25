@@ -355,12 +355,13 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                   IMAGE
               =================================================== */}
 
-              <div className="relative aspect-square overflow-hidden rounded-2xl bg-white shadow-sm">
+              {/* Square frame with padding + object-contain: any uploaded aspect ratio stays whole. */}
+              <div className="relative aspect-square overflow-hidden rounded-2xl bg-white p-2 shadow-sm">
                 {currentImage && !imageErrors[imgIdx] ? (
                   <img
                     src={currentImage}
                     alt={p.name || "Product"}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                     onError={() =>
                       setImageErrors((previous) => ({
                         ...previous,
@@ -406,13 +407,13 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                           [index]: false,
                         }));
                       }}
-                      className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${ imgIdx === index ? "border-black" : "border-transparent" }`}
+                      className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white ${ imgIdx === index ? "border-black" : "border-transparent" }`}
                     >
                       {!imageErrors[index] ? (
                         <img
                           src={image}
                           alt=""
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain"
                           onError={() =>
                             setImageErrors((previous) => ({
                               ...previous,
