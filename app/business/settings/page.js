@@ -34,6 +34,13 @@ import {
 } from "@/lib/business-hours";
 import { Switch } from "@/components/ui/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   getStorefrontNature,
   resolveProductLabel,
 } from "@/lib/storefront-settings";
@@ -45,7 +52,13 @@ import {
 } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import { getPosConfig } from "@/lib/pos/industry-config";
-import { POS_FULFILLMENT_MODES, resolvePosModes } from "@/lib/pos-settings";
+import {
+  POS_FULFILLMENT_MODES,
+  POS_STATUS_ON_PAYMENT,
+  STATUS_ON_PAYMENT_LABELS,
+  resolvePosModes,
+  resolveStatusOnPaymentSetting,
+} from "@/lib/pos-settings";
 import {
   resolveOrderStatusSettings,
   hasBookingWorkflow,
@@ -145,6 +158,14 @@ export default function BusinessSettings() {
     t || {},
     posModeOptions.map((option) => option.id),
   );
+  const statusOnPayment = resolveStatusOnPaymentSetting(t || {});
+
+  const savePosSettings = (patch) =>
+    setBusinessField("posSettings", {
+      ...(t?.posSettings || {}),
+      modes: selectedPosModes,
+      ...patch,
+    });
 
   const togglePosMode = (mode, enabled) => {
     const allowed = posModeOptions.map((option) => option.id);
@@ -154,7 +175,7 @@ export default function BusinessSettings() {
 
     if (!next.length) return;
 
-    setBusinessField("posSettings", { modes: next });
+    savePosSettings({ modes: next });
   };
 
   const setProductLabel = (patch) =>
@@ -1148,7 +1169,7 @@ export default function BusinessSettings() {
       {/* ================================================= */}
 
       <div
-        className={`mb-6 grid gap-2 rounded-xl bg-slate-100 p-1 ${ canManageBusiness ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-1" }`}
+        className={`mb-6 grid gap-2 rounded-xl bg-slate-100 p-1 ${canManageBusiness ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-1"}`}
       >
         {/* BUSINESS */}
 
@@ -1158,7 +1179,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("business")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "business" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "business" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
             >
               <Store className="h-4 w-4" />
               <span>Business</span>
@@ -1170,7 +1191,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("store")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "store" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "store" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
             >
               <Settings className="h-4 w-4" />
               <span>Store</span>
@@ -1184,7 +1205,7 @@ export default function BusinessSettings() {
           type="button"
           disabled={isBusy}
           onClick={() => setActiveTab("profile")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "profile" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
+          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "profile" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
         >
           <User className="h-4 w-4" />
           <span>Profile</span>
@@ -1201,7 +1222,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("payments")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
             >
               <CreditCard className="h-4 w-4" />
               <span>Payments</span>
@@ -1216,7 +1237,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("statuses")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${ activeTab === "statuses" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "statuses" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
             >
               <ListOrdered className="h-4 w-4" />
               <span>Statuses</span>
@@ -1796,7 +1817,7 @@ export default function BusinessSettings() {
                             ? "Closed"
                             : `${day.open || "?"} - ${day.close || "?"}`
                         }
-                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${ isActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900" }`}
+                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${isActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
                       >
                         <span>{short}</span>
 
@@ -2315,9 +2336,52 @@ export default function BusinessSettings() {
             </div>
 
             <div className="mt-8 border-t pt-6">
-              <Label className="text-sm font-semibold">Invoice WhatsApp message</Label>
+              <Label className="text-sm font-semibold">
+                Order status on payment collection
+              </Label>
+
               <p className="mt-1 text-xs text-muted-foreground">
-                Used by POS "Send Invoice". Available placeholders: {"{customerName}"}, {"{invoiceNumber}"}, {"{total}"}, {"{invoiceLink}"}.
+                Payment and order status are separate. By default collecting
+                payment does not change whether the order is pending, ready, in
+                transit or delivered. Choose a status only if you want the
+                register to move it automatically.
+              </p>
+
+              <div className="mt-3 max-w-md">
+                <Select
+                  value={statusOnPayment}
+                  disabled={isBusy}
+                  onValueChange={(value) =>
+                    savePosSettings({ statusOnPayment: value })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {POS_STATUS_ON_PAYMENT.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {STATUS_ON_PAYMENT_LABELS[value]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                Delivery-only choices apply only to delivery orders. Other
+                orders keep their current status after payment.
+              </p>
+            </div>
+
+            <div className="mt-8 border-t pt-6">
+              <Label className="text-sm font-semibold">
+                Invoice WhatsApp message
+              </Label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Used by POS "Send Invoice". Available placeholders:{" "}
+                {"{customerName}"}, {"{invoiceNumber}"}, {"{total}"},{" "}
+                {"{invoiceLink}"}.
               </p>
 
               <textarea
@@ -2332,19 +2396,24 @@ export default function BusinessSettings() {
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="text-[11px] text-muted-foreground">
                   Preview:{" "}
-                  {formatInvoiceWhatsAppMessage(paymentSettings.invoiceMessage, {
-                    customerName: "Customer",
-                    invoiceNumber: "INV-001",
-                    total: "₹0",
-                    invoiceLink: "https://example.com/invoice",
-                  })}
+                  {formatInvoiceWhatsAppMessage(
+                    paymentSettings.invoiceMessage,
+                    {
+                      customerName: "Customer",
+                      invoiceNumber: "INV-001",
+                      total: "₹0",
+                      invoiceLink: "https://example.com/invoice",
+                    },
+                  )}
                 </p>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={isBusy}
-                  onClick={() => setInvoiceMessage(DEFAULT_INVOICE_WHATSAPP_MESSAGE)}
+                  onClick={() =>
+                    setInvoiceMessage(DEFAULT_INVOICE_WHATSAPP_MESSAGE)
+                  }
                 >
                   Reset
                 </Button>

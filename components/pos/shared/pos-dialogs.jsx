@@ -6,7 +6,6 @@ import {
   CalendarClock,
   Check,
   CircleAlert,
-  ExternalLink,
   History,
   Loader2,
   MapPin,
@@ -39,15 +38,12 @@ import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
-import {
-  buildWhatsAppUrl,
-  openExternalUrl,
-  whatsappNumber,
-} from "@/lib/phone";
+import { buildWhatsAppUrl, openExternalUrl, whatsappNumber } from "@/lib/phone";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
   formatInvoiceWhatsAppMessage,
 } from "@/lib/payment-settings";
+import { getOrderStatusLabel } from "@/lib/order-status";
 
 /*
  * Register dialogs hold their in-progress rows in local state. Cancel,
@@ -326,10 +322,7 @@ export function CustomItemDialog({ open, onOpenChange, onAdd }) {
   const [notes, setNotes] = useState("");
 
   const dirty = Boolean(
-    name.trim() ||
-      price.trim() ||
-      String(qty).trim() !== "1" ||
-      notes.trim(),
+    name.trim() || price.trim() || String(qty).trim() !== "1" || notes.trim(),
   );
   const { requestClose, confirmOpen, setConfirmOpen } = useDiscardGuard(
     open,
@@ -493,14 +486,14 @@ export function DiscountDialog({
           <button
             type="button"
             onClick={() => setMode("percent")}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${ mode === "percent" ? "bg-primary text-primary-foreground" : "text-slate-500" }`}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${mode === "percent" ? "bg-primary text-primary-foreground" : "text-slate-500"}`}
           >
             Percentage
           </button>
           <button
             type="button"
             onClick={() => setMode("flat")}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${ mode === "flat" ? "bg-primary text-primary-foreground" : "text-slate-500" }`}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${mode === "flat" ? "bg-primary text-primary-foreground" : "text-slate-500"}`}
           >
             Flat amount
           </button>
@@ -1236,7 +1229,8 @@ export function PaymentSuccessDialog({
   onOpenChange,
   order,
   onNewOrder,
-  onPrint,
+  onPrintInvoice,
+  onPrintSlip,
   printing,
   tenantSlug,
   invoiceMessage,
@@ -1317,6 +1311,12 @@ export function PaymentSuccessDialog({
               {order?.customer?.name || "Walk-in"}
             </span>
           </div>
+          <div className="flex justify-between">
+            <span>Order status</span>
+            <span className="font-semibold text-slate-800">
+              {getOrderStatusLabel(order?.status) || "Pending"}
+            </span>
+          </div>
           {order?.invoiceNumber && (
             <div className="flex justify-between">
               <span>Invoice</span>
@@ -1331,15 +1331,11 @@ export function PaymentSuccessDialog({
           <Button
             type="button"
             variant="outline"
-            onClick={onPrint}
+            onClick={onPrintSlip}
             disabled={printing}
           >
-            {printing ? (
-              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-            ) : (
-              <Printer className="mr-1.5 h-4 w-4" />
-            )}
-            Print bill
+            <Printer className="mr-1.5 h-4 w-4" />
+            Payment slip
           </Button>
           <Button type="button" onClick={onNewOrder}>
             New order
@@ -1350,11 +1346,11 @@ export function PaymentSuccessDialog({
             type="button"
             variant="outline"
             className="h-9 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-            onClick={openInvoice}
-            disabled={!order?.invoiceId}
+            onClick={onPrintInvoice}
+            disabled={printing || !order?.invoiceId}
           >
-            <ReceiptText className="mr-1.5 h-4 w-4" />
-            View Invoice
+            <Printer className="mr-1.5 h-4 w-4" />
+            Print invoice
           </Button>
           <Button
             type="button"
@@ -1363,8 +1359,8 @@ export function PaymentSuccessDialog({
             onClick={openInvoice}
             disabled={!order?.invoiceId}
           >
-            <ExternalLink className="mr-1.5 h-4 w-4" />
-            Open in new tab
+            <ReceiptText className="mr-1.5 h-4 w-4" />
+            View invoice
           </Button>
         </div>
         <Button
@@ -1374,7 +1370,9 @@ export function PaymentSuccessDialog({
           disabled={!invoiceHref}
         >
           <MessageCircle className="mr-1.5 h-4 w-4" />
-          {customerPhone ? "Send invoice on WhatsApp" : "Share invoice on WhatsApp"}
+          {customerPhone
+            ? "Send invoice on WhatsApp"
+            : "Share invoice on WhatsApp"}
         </Button>
       </DialogContent>
     </Dialog>

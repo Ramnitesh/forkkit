@@ -55,6 +55,7 @@ import {
   printInvoiceById,
   printKitchenTicket,
   printOrderBill,
+  printPaymentSlip,
 } from "@/lib/pos/print";
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { hasPermission } from "@/lib/permissions";
@@ -64,6 +65,7 @@ import { hasSavedPrinter } from "@/lib/printer-transport";
 import { useOutletStore } from "@/lib/outlet-context";
 import { Button } from "@/components/ui/button";
 import { getPosConfig } from "@/lib/pos/industry-config";
+import { resolveStatusOnPayment } from "@/lib/pos-settings";
 import { getRecordKind } from "@/lib/record-access";
 import { canEditRecord } from "@/lib/order-status";
 import { buildInvoiceShareUrl } from "@/lib/invoice-share";
@@ -1315,6 +1317,24 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       return invoiceUrl;
     }
 
+    /*
+     * A paid order can still be pending delivery when the owner keeps payment
+     * and fulfilment separate. It has no GST invoice yet, and must not fall
+     * through to ensureDraft with the now-empty post-payment cart.
+     */
+    const paidOrderId = success?.id || draft?.id;
+    if (paidOrderId && orderBalanceDue(draft || success) <= 0.01) {
+      const invoiceUrl = invoiceUrlForToken(
+        await loadInvoiceToken(paidOrderId),
+      );
+
+      if (invoiceUrl) return invoiceUrl;
+
+      throw new Error(
+        "Invoice will be available when this order is completed.",
+      );
+    }
+
     const order = await ensureDraft({ tokenize: true });
     const orderId = order.id || draft?.id;
     if (!orderId) throw new Error("No order to open");
@@ -1683,8 +1703,24 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         .filter((payment) => payment.method !== "membership")
         .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
-      const completed = await updateOrder(order.id, {
-        status: "completed",
+      /*
+       * Money and fulfilment are separate. The owner's Store setting decides
+       * whether collecting payment also moves the order status; by default it
+       * does not. A completed-but-unpaid bill keeps its status too.
+       */
+      const statusRule = resolveStatusOnPayment({
+        statusOnPayment: posConfig.statusOnPayment,
+        mode: order?.mode || draft?.mode || mode,
+        currentStatus: order?.status || draft?.status,
+      });
+
+      if (statusRule.skipped === "delivery-only") {
+        toast.info(
+          "Payment collected. The selected status only applies to delivery orders.",
+        );
+      }
+
+      const paymentWrite = {
         payments,
         paymentType: splitPayments.length > 0 ? "split" : paymentMode,
         paymentAmount: Math.round(externalPaid * 100) / 100,
@@ -1693,22 +1729,25 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           paymentMode === "membership" && splitPayments.length === 0
             ? "membership"
             : "external",
-      });
+      };
 
-      const completedOrder = completed.order || order;
+      if (statusRule.status) paymentWrite.status = statusRule.status;
+
+      const paidUpdate = await updateOrder(order.id, paymentWrite);
+      const paidOrder = paidUpdate.order || order;
       const successOrder = {
-        ...completedOrder,
-        tenantSlug: completedOrder?.tenantSlug || tenant?.slug || null,
+        ...paidOrder,
+        tenantSlug: paidOrder?.tenantSlug || tenant?.slug || null,
         customer: {
           ...(order?.customer || {}),
-          ...(completedOrder?.customer || {}),
+          ...(paidOrder?.customer || {}),
           name:
-            completedOrder?.customer?.name ||
+            paidOrder?.customer?.name ||
             order?.customer?.name ||
             customer?.name ||
             "Walk-in",
           phone:
-            completedOrder?.customer?.phone ||
+            paidOrder?.customer?.phone ||
             order?.customer?.phone ||
             customer?.phone ||
             null,
@@ -1750,6 +1789,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     membership?.remaining,
     draft,
     draft?.status,
+    mode,
+    posConfig.statusOnPayment,
     ensureDraft,
     clearCart,
     reloadHeld,
@@ -2324,6 +2365,27 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
   }, [success?.invoiceId, printing]);
 
+  const handlePrintPaymentSlip = useCallback(async () => {
+    if (!success || printing) return;
+    setPrinting(true);
+
+    try {
+      const result = await printPaymentSlip(success, tenant);
+
+      if (result.direct) setPrinterReady(true);
+
+      toast.success(
+        result.direct
+          ? `Payment slip printed on ${result.name}`
+          : "Payment slip sent to the print dialog",
+      );
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setPrinting(false);
+    }
+  }, [success, printing, tenant]);
+
   useEffect(() => {
     const handler = (event) => {
       if (charging) return;
@@ -2846,7 +2908,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         tenantSlug={tenant?.slug}
         invoiceMessage={resolvePaymentSettings(tenant).invoiceMessage}
         printing={printing}
-        onPrint={handlePrintSuccess}
+        onPrintInvoice={handlePrintSuccess}
+        onPrintSlip={handlePrintPaymentSlip}
         onNewOrder={() => {
           setSuccessOpen(false);
           clearCart();
