@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { getTenantUrl } from "@/lib/navigation";
 import { toast } from "sonner";
@@ -40,6 +41,7 @@ import {
   PackagePlus,
   CalendarPlus,
   FolderTree,
+  Armchair,
 } from "lucide-react";
 import { useTenantStore } from "@/lib/tenant-store";
 import { hasPermission } from "@/lib/permissions";
@@ -49,7 +51,7 @@ const DownloadMenuQR = dynamic(
   () => import("@/components/ui/download-menu-qr"),
   {
     ssr: false,
-    loading: () => <div className="h-10 w-32 rounded-lg bg-neutral-100" />,
+    loading: () => <div className="h-10 w-32 rounded-lg bg-muted" />,
   },
 );
 
@@ -57,7 +59,7 @@ const DashboardCharts = dynamic(
   () => import("@/components/business/dashboard-charts"),
   {
     ssr: false,
-    loading: () => <div className="h-56 rounded-lg bg-neutral-50" />,
+    loading: () => <div className="h-56 rounded-lg bg-muted" />,
   },
 );
 
@@ -350,6 +352,7 @@ export default function BusinessDashboard() {
   const canViewWallet = hasModule("customerWallet") && can("wallet");
   const canViewMembership = hasModule("membership") && can("membership");
   const canViewInventory = hasModule("inventory") && can("inventory");
+  const canViewResources = hasModule("resources") && can("resources");
   const showCustomers = canViewCustomers || overview.totalCustomers > 0;
   const returnsEnabled = Boolean(tenant?.returnSettings?.enabled);
 
@@ -411,8 +414,6 @@ export default function BusinessDashboard() {
       count: overview.openOrders,
       hint: "Still need action",
       href: "/business/orders",
-      tone: "bg-primary/5 text-primary ring-primary/20",
-      iconTone: "bg-primary text-primary-foreground",
     },
     {
       key: "today",
@@ -422,8 +423,6 @@ export default function BusinessDashboard() {
       count: overview.ordersToday,
       hint: "Review today's queue",
       href: "/business/orders",
-      tone: "bg-blue-50 text-blue-700 ring-blue-100",
-      iconTone: "bg-blue-500 text-white",
     },
     {
       key: "unpaid",
@@ -436,8 +435,6 @@ export default function BusinessDashboard() {
           ? `${inr(overview.unpaidAmount)} to collect`
           : "Unpaid or partly paid",
       href: "/business/orders?pay=unpaid",
-      tone: "bg-amber-50 text-amber-700 ring-amber-100",
-      iconTone: "bg-amber-500 text-white",
     },
     {
       key: "upcoming",
@@ -447,19 +444,6 @@ export default function BusinessDashboard() {
       count: overview.upcomingBookings,
       hint: "Not completed • Review schedule",
       href: "/business/orders?type=booking",
-      tone: "bg-violet-50 text-violet-700 ring-violet-100",
-      iconTone: "bg-violet-500 text-white",
-    },
-    {
-      key: "customers",
-      show: canViewCustomers && overview.newCustomers > 0,
-      icon: Users,
-      label: "New customers",
-      count: overview.newCustomers,
-      hint: "Joined this month",
-      href: "/business/customers",
-      tone: "bg-sky-50 text-sky-700 ring-sky-100",
-      iconTone: "bg-sky-500 text-white",
     },
     {
       key: "stock",
@@ -469,8 +453,6 @@ export default function BusinessDashboard() {
       count: inventoryAlertCount,
       hint: "Low stock or expiring",
       href: "/business/inventory",
-      tone: "bg-rose-50 text-rose-700 ring-rose-100",
-      iconTone: "bg-rose-500 text-white",
     },
     {
       key: "returns",
@@ -480,8 +462,6 @@ export default function BusinessDashboard() {
       count: overview.openReturns,
       hint: "Waiting for your reply",
       href: "/business/returns",
-      tone: "bg-violet-50 text-violet-700 ring-violet-100",
-      iconTone: "bg-violet-500 text-white",
     },
     {
       key: "topups",
@@ -491,47 +471,18 @@ export default function BusinessDashboard() {
       count: overview.pendingTopups,
       hint: "Approve or reject",
       href: "/business/wallet",
-      tone: "bg-emerald-50 text-emerald-700 ring-emerald-100",
-      iconTone: "bg-emerald-500 text-white",
     },
   ].filter((item) => item.show);
 
   const snapshotRows = [
     {
-      key: "customers",
-      show: showCustomers,
-      icon: Users,
-      label: "Customers",
-      value: overview.totalCustomers,
-      hint: canViewCustomers
-        ? `${overview.newCustomers} new this month`
-        : "From your order history",
-      href: canViewCustomers ? "/business/customers" : "/business/orders",
-    },
-    {
       key: "members",
       show: canViewMembership,
       icon: Crown,
-      label: "Active members",
+      label: "Membership",
       value: overview.activeMembers,
+      hint: "Active members",
       href: "/business/membership",
-    },
-    {
-      key: "wallet",
-      show: canViewWallet,
-      icon: Wallet,
-      label: "Wallet balance",
-      value: inr(overview.walletBalance),
-      hint: `${overview.loyaltyPoints} loyalty points`,
-      href: "/business/wallet",
-    },
-    {
-      key: "orders",
-      show: canViewOrders,
-      icon: ClipboardList,
-      label: labels.secondStat,
-      value: stats.orders,
-      href: "/business/orders",
     },
     {
       key: "products",
@@ -548,6 +499,15 @@ export default function BusinessDashboard() {
       label: labels.fourthStat,
       value: stats.categories,
       href: "/business/categories",
+    },
+    {
+      key: "resources",
+      show: canViewResources,
+      icon: Armchair,
+      label: "Resources",
+      value: stats.resources,
+      hint: "Tables, rooms, beds or seats",
+      href: "/business/resources",
     },
   ].filter((row) => row.show);
 
@@ -570,7 +530,6 @@ export default function BusinessDashboard() {
       label: labels.openRecords,
       value: overview.openOrders,
       hint: `${overview.ordersToday} today • ${overview.ordersThisMonth} this month`,
-      color: "bg-primary",
       href: canViewOrders ? "/business/orders" : null,
     },
     {
@@ -582,7 +541,6 @@ export default function BusinessDashboard() {
       hint: canViewCustomers
         ? `${overview.newCustomers} new this month`
         : "From your order history",
-      color: "bg-rose-500",
       href: canViewCustomers ? "/business/customers" : "/business/orders",
     },
     {
@@ -592,7 +550,6 @@ export default function BusinessDashboard() {
       label: "Wallet balance",
       value: inr(overview.walletBalance),
       hint: `${overview.loyaltyPoints} loyalty points`,
-      color: "bg-emerald-500",
       href: "/business/wallet",
     },
     {
@@ -602,7 +559,6 @@ export default function BusinessDashboard() {
       label: "This month",
       value: overview.ordersThisMonth,
       hint: `${scheduleCount} open`,
-      color: "bg-violet-500",
       href: monthRangeHref,
     },
     {
@@ -612,7 +568,6 @@ export default function BusinessDashboard() {
       label: labels.firstStat,
       value: stats.products,
       hint: `${stats.categories} ${labels.fourthStat.toLowerCase()}`,
-      color: "bg-blue-500",
       href: "/business/products",
     },
   ]
@@ -669,14 +624,14 @@ export default function BusinessDashboard() {
     if (expiry && !Number.isNaN(expiry.getTime()) && expiry < today) {
       return {
         label: "Expired",
-        tone: "bg-rose-100 text-rose-700",
+        tone: "bg-danger-surface text-danger",
       };
     }
 
     if (Number(item?.stockQty || 0) <= 0) {
       return {
         label: "Out of stock",
-        tone: "bg-rose-100 text-rose-700",
+        tone: "bg-danger-surface text-danger",
       };
     }
 
@@ -686,24 +641,22 @@ export default function BusinessDashboard() {
     ) {
       return {
         label: "Low stock",
-        tone: "bg-amber-100 text-amber-700",
+        tone: "bg-warning-surface text-warning-foreground",
       };
     }
 
     return {
       label: "Expiring soon",
-      tone: "bg-primary/10 text-primary",
+      tone: "bg-info-surface text-info",
     };
   };
 
-  const Stat = ({ icon: Icon, label, value, hint, color, href }) => {
+  const Stat = ({ icon: Icon, label, value, hint, href }) => {
     const body = (
-      <Card className="h-full rounded-xl p-2.5 shadow-sm transition hover:border-neutral-300 hover:shadow-md sm:p-3">
+      <Card className="h-full rounded-xl p-2.5 shadow-none transition-colors hover:bg-muted/30 sm:p-3">
         <div className="flex h-full min-h-[72px] items-center gap-2.5 sm:min-h-[96px] sm:gap-3">
-          <div
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-sm sm:h-10 sm:w-10 sm:rounded-xl ${color}`}
-          >
-            <Icon className="h-4 w-4 text-white sm:h-[18px] sm:w-[18px]" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-10 sm:w-10">
+            <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -788,17 +741,17 @@ ${storefrontUrl}
       ====================================================== */}
 
       {showWelcome && (
-        <Card className="relative mb-4 border-primary/20 bg-gradient-to-r from-primary/5 to-primary/5 p-4">
+        <Card className="relative mb-4 p-4 shadow-none">
           <button
             type="button"
             onClick={() => setShowWelcome(false)}
-            className="absolute right-3 top-3 text-neutral-400 hover:text-neutral-700"
+            className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
 
           <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <Sparkles className="h-4 w-4" />
             </div>
 
@@ -817,16 +770,13 @@ ${storefrontUrl}
 
               <div className="mt-2.5 flex gap-1.5">
                 <Link href="/business/products">
-                  <Button
-                    size="sm"
-                    className="bg-primary text-primary-foreground"
-                  >
+                  <Button size="sm" variant="primary">
                     {labels.addFirst}
                   </Button>
                 </Link>
 
                 <Link href="/business/settings">
-                  <Button size="sm" variant="outline">
+                  <Button size="sm" variant="secondary">
                     Customize branding
                   </Button>
                 </Link>
@@ -837,35 +787,33 @@ ${storefrontUrl}
       )}
 
       {dashboardError && (
-        <Card className="mb-4 flex flex-col gap-3 border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <Alert variant="danger" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger text-danger-foreground">
               <AlertTriangle className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-rose-900">
-                Dashboard data is not loading
-              </p>
-              <p className="text-xs text-rose-700">{dashboardError}</p>
+              <AlertTitle>Dashboard data is not loading</AlertTitle>
+              <AlertDescription>{dashboardError}</AlertDescription>
             </div>
           </div>
 
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={() => setReloadKey((key) => key + 1)}
           >
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             Retry
           </Button>
-        </Card>
+        </Alert>
       )}
 
       {/* =====================================================
           HEADER
       ====================================================== */}
 
-      <div className="mb-3 overflow-hidden rounded-2xl border border-primary/10/80 bg-primary/5 p-3 shadow-[0_18px_40px_-32px_rgba(244,63,94,0.6)]">
+      <Card className="mb-3 p-3 shadow-none">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-medium text-muted-foreground">
@@ -876,11 +824,8 @@ ${storefrontUrl}
 
               {tenant && (
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${!todayHours?.open || !todayHours?.close ? "bg-neutral-200 text-neutral-700" : isOpenNow ? "bg-emerald-100 text-emerald-700" : "bg-neutral-200 text-neutral-700"}`}
+                  className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
                 >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${ isOpenNow ? "bg-emerald-500" : "bg-neutral-500" }`}
-                  />
                   {!todayHours?.open || !todayHours?.close
                     ? "Hours not set"
                     : isOpenNow
@@ -897,7 +842,7 @@ ${storefrontUrl}
               )}
             </div>
 
-            <h1 className="mt-1 text-base font-bold tracking-tight text-neutral-900 sm:text-lg">
+            <h1 className="mt-1 text-base font-bold tracking-tight text-foreground sm:text-lg">
               {greeting}
               {firstName ? `, ${firstName}` : ""}
             </h1>
@@ -921,10 +866,7 @@ ${storefrontUrl}
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {canViewOrders && (
                 <Link href="/business/orders?view=pos" className="flex-1 sm:flex-none">
-                  <Button
-                    size="sm"
-                    className="w-full shadow-sm sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
-                  >
+                  <Button size="sm" variant="primary" className="w-full sm:w-auto">
                     <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
                     New {isSalon ? "appointment" : "order"}
                   </Button>
@@ -933,7 +875,7 @@ ${storefrontUrl}
 
               {can("products") && (
                 <Link href="/business/products" className="flex-1 sm:flex-none">
-                  <Button size="sm" variant="outline" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
                     <PackagePlus className="mr-1.5 h-3.5 w-3.5" />
                     {labels.addFirst}
                   </Button>
@@ -942,7 +884,7 @@ ${storefrontUrl}
 
               {canViewCustomers && (
                 <Link href="/business/customers" className="hidden sm:block">
-                  <Button size="sm" variant="outline" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
                     <Users className="mr-1.5 h-3.5 w-3.5" />
                     Customers
                   </Button>
@@ -951,7 +893,7 @@ ${storefrontUrl}
 
               {canViewInventory && (
                 <Link href="/business/inventory" className="hidden sm:block">
-                  <Button size="sm" variant="outline" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
                     <Boxes className="mr-1.5 h-3.5 w-3.5" />
                     Inventory
                   </Button>
@@ -962,35 +904,29 @@ ${storefrontUrl}
 
           <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap lg:max-w-[320px] lg:justify-end">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
-              className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="w-full sm:w-auto"
               onClick={() => setShowGoogleReview(true)}
             >
-              <Star className="mr-1.5 h-3.5 w-3.5 fill-yellow-400 text-yellow-500" />
+              <Star className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
               Google reviews
             </Button>
 
             {canManageFeatures && (
               <Link href="/business/features" className="block">
                 {planIsExpired ? (
-                  <Button
-                    size="sm"
-                    className="w-full bg-gradient-to-r sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
-                  >
+                  <Button size="sm" variant="danger" className="w-full sm:w-auto">
                     <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                     Renew plan
                   </Button>
                 ) : planIsFree ? (
-                  <Button
-                    size="sm"
-                    className="w-full bg-primary text-primary-foreground sm:w-auto"
-                  >
+                  <Button size="sm" variant="primary" className="w-full sm:w-auto">
                     <Crown className="mr-1.5 h-3.5 w-3.5" />
                     Browse features
                   </Button>
                 ) : (
-                  <Button variant="outline" size="sm" className="w-full sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                  <Button variant="secondary" size="sm" className="w-full sm:w-auto">
                     <Settings2 className="mr-1.5 h-3.5 w-3.5" />
                     Manage features
                   </Button>
@@ -999,33 +935,31 @@ ${storefrontUrl}
             )}
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* =====================================================
           PLAN EXPIRED NOTICE
       ====================================================== */}
 
       {planIsExpired && !hideExpiredBanner && (
-        <Card className="relative mb-4 border-red-200 bg-red-50 p-4">
+        <Alert variant="danger" className="mb-4">
           <button
             type="button"
             onClick={() => setHideExpiredBanner(true)}
-            className="absolute right-3 top-3 text-red-400 hover:text-red-700"
+            className="absolute right-3 top-3 text-danger hover:opacity-80"
           >
             <X className="h-4 w-4" />
           </button>
 
           <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500 text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-danger text-danger-foreground">
               <AlertTriangle className="h-4 w-4" />
-            </div>
+            </span>
 
             <div className="min-w-0">
-              <div className="text-sm font-bold text-red-900">
-                Your plan has expired
-              </div>
+              <AlertTitle>Your plan has expired</AlertTitle>
 
-              <p className="mt-0.5 text-xs text-red-700">
+              <AlertDescription>
                 Your {plan.planName || "paid"} plan expired
                 {plan.expiresAt
                   ? ` on ${new Date(plan.expiresAt).toLocaleString()}`
@@ -1034,19 +968,19 @@ ${storefrontUrl}
                 {canManageFeatures
                   ? "Renew now to keep your storefront and all features active."
                   : "Ask the account owner to renew it."}
-              </p>
+              </AlertDescription>
 
               {canManageFeatures && (
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   <Link href="/business/features">
-                    <Button size="sm" className="bg-destructive hover:bg-destructive/90">
+                    <Button size="sm" variant="danger">
                       <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                       Renew Plan
                     </Button>
                   </Link>
 
                   <Link href="/business/features">
-                    <Button size="sm" variant="outline">
+                    <Button size="sm" variant="secondary">
                       View plans
                     </Button>
                   </Link>
@@ -1054,7 +988,7 @@ ${storefrontUrl}
               )}
             </div>
           </div>
-        </Card>
+        </Alert>
       )}
       {/* GOOGLE REVIEW QR POPUP */}
       {showGoogleReview && (
@@ -1063,14 +997,14 @@ ${storefrontUrl}
           onClick={() => setShowGoogleReview(false)}
         >
           <div
-            className="relative max-h-[95vh] w-full max-w-md overflow-auto rounded-3xl bg-white p-4 shadow-2xl"
+            className="relative max-h-[95vh] w-full max-w-md overflow-auto rounded-2xl bg-card p-4 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close */}
             <button
               type="button"
               onClick={() => setShowGoogleReview(false)}
-              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-500 shadow hover:text-neutral-900"
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="h-5 w-5" />
             </button>
@@ -1100,7 +1034,8 @@ ${storefrontUrl}
               />
               <Button
                 type="button"
-                className="w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                variant="secondary"
+                className="w-full"
                 onClick={() => {
                   try {
                     const url = new URL(googleReviewUrl.trim());
@@ -1130,7 +1065,7 @@ ${storefrontUrl}
             )}
 
             {/* Bottom info */}
-            <div className="mt-4 rounded-xl bg-neutral-50 p-3 text-center">
+            <div className="mt-4 rounded-xl bg-muted p-3 text-center">
               <p className="text-xs text-muted-foreground">
                 Place this QR code at your counter, reception, billing desk, or
                 share it with customers.
@@ -1138,8 +1073,8 @@ ${storefrontUrl}
             </div>
 
             <Button
-              className="mt-3 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-              variant="outline"
+              className="mt-3 w-full"
+              variant="secondary"
               onClick={() => setShowGoogleReview(false)}
             >
               Close
@@ -1157,9 +1092,9 @@ ${storefrontUrl}
           <Stat key={key} {...item} />
         ))}
 
-        <Card className="flex h-full min-h-[72px] flex-col justify-center rounded-xl p-2.5 shadow-sm sm:min-h-[96px] sm:p-3">
+        <Card className="flex h-full min-h-[72px] flex-col justify-center rounded-xl p-2.5 shadow-none sm:min-h-[96px] sm:p-3">
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-500 text-white shadow-sm sm:h-10 sm:w-10 sm:rounded-xl">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-10 sm:w-10">
               <IndianRupee className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
             </div>
 
@@ -1171,7 +1106,7 @@ ${storefrontUrl}
 
                 {revenueDelta !== null && (
                   <span
-                    className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold sm:text-[10px] ${ revenueDelta >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700" }`}
+                    className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${ revenueDelta >= 0 ? "bg-success-surface text-success" : "bg-danger-surface text-danger" }`}
                   >
                     {revenueDelta >= 0 ? (
                       <TrendingUp className="h-2.5 w-2.5" />
@@ -1195,13 +1130,13 @@ ${storefrontUrl}
             </div>
           </div>
 
-          <div className="mt-2 flex gap-1 rounded-md bg-muted/60 p-0.5 sm:mt-2.5">
+          <div className="mt-2 flex gap-2 border-b sm:mt-2.5">
             {revenuePeriods.map((period) => (
               <button
                 key={period.key}
                 type="button"
                 onClick={() => setRevenuePeriod(period.key)}
-                className={`flex-1 rounded px-1 py-0.5 text-[9px] font-medium transition sm:py-1 sm:text-[10px] ${ revenuePeriod === period.key ? "bg-white text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground" }`}
+                className={`flex-1 border-b-2 px-1 pb-1 text-[9px] font-medium transition-colors sm:text-[10px] ${ revenuePeriod === period.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground" }`}
               >
                 {period.label}
               </button>
@@ -1218,12 +1153,11 @@ ${storefrontUrl}
           NEEDS ATTENTION
       ====================================================== */}
 
-      {(canViewOrders || canViewInventory || canViewWallet) && (
-        <Card className="mb-3 rounded-lg p-2.5 shadow-sm">
+      <Card className="mb-3 rounded-lg p-2.5 shadow-none">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-1.5 text-xs font-bold">
-                <AlertTriangle className="h-3.5 w-3.5 text-primary" />
+                <AlertTriangle className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>Needs your attention</span>
               </h3>
 
@@ -1234,7 +1168,7 @@ ${storefrontUrl}
             </div>
 
             {overview.unreadNotifications > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/5 px-2.5 py-1 text-[11px] font-semibold text-primary ring-1 ring-primary/20">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                 <Bell className="h-3 w-3" />
                 {overview.unreadNotifications} new notification
                 {overview.unreadNotifications === 1 ? "" : "s"}
@@ -1243,16 +1177,16 @@ ${storefrontUrl}
           </div>
 
           {attentionItems.length === 0 ? (
-            <div className="mt-2.5 flex items-center gap-2.5 rounded-lg bg-emerald-50 p-2.5 ring-1 ring-emerald-100">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500 text-white">
+            <div className="mt-2.5 flex items-center gap-2.5 rounded-lg border p-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5" />
               </span>
 
               <div>
-                <p className="text-xs font-semibold text-emerald-900">
+                <p className="text-xs font-semibold text-foreground">
                   {hasAnyActivity ? "All caught up" : "Ready when you are"}
                 </p>
-                <p className="text-[11px] text-emerald-700">
+                <p className="text-[11px] text-muted-foreground">
                   {hasAnyActivity
                     ? "No open orders, unpaid bills, stock alerts or pending requests right now."
                     : "Add your first product or service, then share your storefront link to start receiving orders."}
@@ -1268,34 +1202,31 @@ ${storefrontUrl}
                   <Link
                     key={item.key}
                     href={item.href}
-                    className={`group flex min-h-[68px] items-center gap-2.5 rounded-xl px-2.5 py-2.5 ring-1 transition hover:brightness-[0.98] sm:min-h-[84px] sm:gap-3 sm:px-3 sm:py-3 ${item.tone}`}
+                    className="group flex min-h-[68px] items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors hover:bg-muted/40 sm:min-h-[84px] sm:gap-3 sm:px-3 sm:py-3"
                   >
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-sm sm:h-10 sm:w-10 sm:rounded-xl ${item.iconTone}`}
-                    >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-10 sm:w-10">
                       <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                     </span>
 
                     <span className="flex min-w-0 flex-1 flex-col justify-center">
-                      <span className="truncate text-[10px] font-semibold leading-4 opacity-80 sm:text-[11px]">
-                        {item.label}
+                      <span className="inline-flex min-w-0 items-center text-[10px] font-medium leading-4 text-muted-foreground sm:text-[11px]">
+                        <span className="truncate">{item.label}</span>
                       </span>
                       <span className="mt-0.5 text-base font-bold leading-5 sm:text-lg">
                         {item.count}
                       </span>
-                      <span className="mt-0.5 truncate text-[10px] leading-4 opacity-70 sm:text-[11px]">
+                      <span className="mt-0.5 truncate text-[10px] leading-4 text-muted-foreground sm:text-[11px]">
                         {item.hint}
                       </span>
                     </span>
 
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 self-center opacity-40 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 self-center text-muted-foreground/60 transition group-hover:translate-x-0.5 group-hover:text-foreground" />
                   </Link>
                 );
               })}
             </div>
           )}
-        </Card>
-      )}
+      </Card>
 
       {/* =====================================================
           QR / UPCOMING / SNAPSHOT
@@ -1303,7 +1234,7 @@ ${storefrontUrl}
 
       <div className="mb-4 grid gap-3 lg:grid-cols-12">
         {tenant && (
-          <Card className="order-1 flex h-full flex-col overflow-hidden rounded-2xl p-3 shadow-sm sm:p-3.5 lg:col-span-6">
+          <Card className="order-1 flex h-full flex-col overflow-hidden rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-6">
             <div className="flex flex-1 items-start gap-2.5 sm:gap-4">
               <div className="w-[136px] shrink-0 sm:w-[280px] lg:w-[300px] xl:w-[320px]">
                 <DownloadMenuQR storefrontUrl={storefrontUrl} tenant={tenant} />
@@ -1319,7 +1250,7 @@ ${storefrontUrl}
                   {labels.shareDescription}
                 </p>
 
-                <div className="mt-1.5 break-all rounded-md border bg-neutral-50 px-1.5 py-1 font-mono text-[9px] leading-snug sm:mt-2 sm:px-2 sm:py-1.5 sm:text-[10px]">
+                <div className="mt-1.5 break-all rounded-md border bg-muted px-1.5 py-1 font-mono text-[9px] leading-snug sm:mt-2 sm:px-2 sm:py-1.5 sm:text-[10px]">
                   {storefrontUrl}
                 </div>
 
@@ -1327,9 +1258,9 @@ ${storefrontUrl}
                   <Button
                     size="sm"
                     onClick={copyLink}
-                    variant="outline"
+                    variant="secondary"
                     aria-label="Copy storefront link"
-                    className="h-8 w-8 shrink-0 px-0 sm:w-auto sm:px-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    className="h-8 w-8 shrink-0 px-0 sm:w-auto sm:px-3"
                   >
                     <Copy className="h-3.5 w-3.5 sm:mr-1" />
                     <span className="hidden sm:inline">Copy link</span>
@@ -1338,14 +1269,14 @@ ${storefrontUrl}
                   <Button
                     size="sm"
                     onClick={shareWA}
-                    className="px-1 sm:px-3 bg-[#25D366] text-white hover:bg-[#20bd5a]"
+                    className="bg-whatsapp px-1 text-whatsapp-foreground hover:bg-whatsapp/90 sm:px-3"
                   >
                     <MessageCircle className="mr-1 h-3.5 w-3.5" />
                     WhatsApp
                   </Button>
 
                   <Link href={getTenantUrl(tenant.slug, "/")} target="_blank" className="hidden sm:block">
-                    <Button size="sm" variant="ghost" className="px-1.5 sm:px-3 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                    <Button size="sm" variant="tertiary" className="px-1.5 sm:px-3">
                       <ExternalLink className="mr-1 h-3.5 w-3.5" />
                       {labels.openStorefront}
                     </Button>
@@ -1360,11 +1291,11 @@ ${storefrontUrl}
           </Card>
         )}
 
-        <Card className="order-3 rounded-2xl p-3 shadow-sm sm:p-3.5 lg:col-span-12">
+        <Card className="order-3 rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-12">
           <div className="mb-2.5 flex items-start justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-1.5 text-sm font-bold">
-                <CalendarClock className="h-4 w-4 text-violet-500" />
+                <CalendarClock className="h-4 w-4 text-muted-foreground" />
                 <span>{scheduleLabel}</span>
               </h3>
 
@@ -1376,7 +1307,7 @@ ${storefrontUrl}
             {canViewOrders && (
               <Link
                 href={scheduleHref}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary"
+                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 View all
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1385,13 +1316,13 @@ ${storefrontUrl}
           </div>
 
           {scheduleRecords.length === 0 ? (
-            <div className="flex items-start gap-3 rounded-xl border border-dashed border-violet-200 bg-violet-50/50 px-3 py-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-violet-600 ring-1 ring-violet-100">
+            <div className="flex items-start gap-3 rounded-xl border border-dashed px-3 py-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <CalendarPlus className="h-4 w-4" />
               </span>
 
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-neutral-800">
+                <p className="text-xs font-semibold text-foreground">
                   No open {isSalon ? "appointments" : "bookings"} or orders
                 </p>
                 <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
@@ -1403,8 +1334,8 @@ ${storefrontUrl}
                 <Link href="/business/orders?view=pos" className="shrink-0">
                   <Button
                     size="sm"
-                    variant="outline"
-                    className="h-8 px-2.5 text-[11px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    variant="secondary"
+                    className="h-8 px-2.5 text-[11px]"
                   >
                     <CalendarPlus className="mr-1 h-3.5 w-3.5" />
                     Add
@@ -1423,9 +1354,9 @@ ${storefrontUrl}
                   <Link
                     key={record.id}
                     href={`/business/orders?view=pos&orderId=${encodeURIComponent(record.id)}`}
-                    className="flex min-w-0 items-center gap-2.5 rounded-lg border p-2.5 transition hover:/30 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+                    className="flex min-w-0 items-center gap-2.5 rounded-lg border p-2.5 transition-colors hover:bg-muted/40"
                   >
-                    <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-md bg-violet-50 text-violet-700">
+                    <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-md bg-muted text-foreground">
                       <span className="text-xs font-bold leading-none">
                         {hasSlot
                           ? slot.toLocaleDateString("en-IN", {
@@ -1447,7 +1378,7 @@ ${storefrontUrl}
                         {record.customer?.name || "Customer"}
                       </span>
 
-                      <span className="flex items-center gap-1 text-[10px] font-medium text-violet-700">
+                      <span className="flex items-center gap-1 text-[10px] font-medium text-foreground">
                         <Clock className="h-3 w-3 shrink-0" />
                         <span className="truncate">
                           {formatSlot(recordTime)}
@@ -1466,7 +1397,7 @@ ${storefrontUrl}
                         {inr(record.total)}
                       </span>
 
-                      <span className="mt-0.5 inline-flex rounded-full bg-neutral-100 px-1.5 py-0.5 text-[9px] font-semibold capitalize text-neutral-600">
+                      <span className="mt-0.5 inline-flex rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium capitalize text-muted-foreground">
                         {String(record.status || "").replace("_", " ")}
                       </span>
                     </span>
@@ -1477,20 +1408,20 @@ ${storefrontUrl}
           )}
         </Card>
 
-        <Card className="order-2 flex h-full flex-col rounded-2xl p-3 shadow-sm sm:p-3.5 lg:col-span-6">
+        <Card className="order-2 flex h-full flex-col rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold">Business snapshot</h3>
+              <h3 className="text-sm font-bold">Catalogue &amp; business details</h3>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Your key totals in one place.
+                Products, categories, resources and memberships.
               </p>
             </div>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
             {snapshotRows.length === 0 && (
-              <p className="col-span-2 rounded-md bg-neutral-50 px-3 py-4 text-center text-[11px] text-muted-foreground">
-                Snapshot totals will appear here once your dashboard loads.
+              <p className="col-span-2 rounded-md bg-muted px-3 py-4 text-center text-[11px] text-muted-foreground">
+                Catalogue and business details will appear here once your dashboard loads.
               </p>
             )}
 
@@ -1536,7 +1467,7 @@ ${storefrontUrl}
 
                 <Link
                   href="/business/customers"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                 >
                   View all
                   <ArrowRight className="h-3 w-3" />
@@ -1556,7 +1487,7 @@ ${storefrontUrl}
                       href="/business/customers"
                       className="flex items-center gap-2 rounded-md px-1 py-1 transition hover:bg-muted/60"
                     >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-100 text-[10px] font-bold text-rose-700">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground">
                         {initial}
                       </span>
 
@@ -1572,11 +1503,6 @@ ${storefrontUrl}
                         </span>
                       </span>
 
-                      {canViewWallet && (
-                        <span className="shrink-0 text-right text-[9px] font-semibold text-emerald-700">
-                          {inr(customer.walletBalance)}
-                        </span>
-                      )}
                     </Link>
                   );
                 })}
@@ -1591,11 +1517,11 @@ ${storefrontUrl}
       ====================================================== */}
 
       {canViewInventory && inventoryAlertCount > 0 && (
-        <Card className="mb-4 rounded-xl p-4 shadow-sm">
+        <Card className="mb-4 rounded-xl p-4 shadow-none">
           <div className="mb-2.5 flex items-start justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-1.5 text-sm font-bold">
-                <Boxes className="h-4 w-4 text-rose-500" />
+                <Boxes className="h-4 w-4 text-danger" />
                 <span>Inventory alerts</span>
               </h3>
 
@@ -1623,7 +1549,7 @@ ${storefrontUrl}
 
             <Link
               href="/business/inventory"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               View all
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1638,7 +1564,7 @@ ${storefrontUrl}
                 <Link
                   key={`${item.name}-${item.expiryDate || "no-expiry"}`}
                   href="/business/inventory"
-                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5 transition hover:bg-muted/40 border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5 transition-colors hover:bg-muted/40"
                 >
                   <div className="min-w-0">
                     <div className="truncate text-xs font-semibold">
@@ -1654,7 +1580,7 @@ ${storefrontUrl}
                   </div>
 
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${state.tone}`}
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${state.tone}`}
                   >
                     {state.label}
                   </span>
@@ -1689,14 +1615,14 @@ ${storefrontUrl}
 
         {/* RECENT ORDERS / APPOINTMENTS */}
 
-        <Card className="rounded-xl p-4 shadow-sm">
+        <Card className="rounded-xl p-4 shadow-none">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold">{labels.recentTitle}</h3>
 
             {canViewOrders && (
               <Link
                 href="/business/orders"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
               >
                 View all
                 <ArrowRight className="h-3 w-3" />
@@ -1705,7 +1631,7 @@ ${storefrontUrl}
           </div>
 
           {recent.length === 0 ? (
-            <p className="rounded-md bg-neutral-50 px-3 py-4 text-center text-[11px] text-muted-foreground">
+            <p className="rounded-md bg-muted px-3 py-4 text-center text-[11px] text-muted-foreground">
               {labels.noRecent}
             </p>
           ) : (
@@ -1741,7 +1667,7 @@ ${storefrontUrl}
                         {inr(o.total)}
                       </div>
 
-                      <span className="inline-flex rounded-full bg-neutral-100 px-1.5 py-0.5 text-[9px] font-semibold capitalize text-neutral-600">
+                      <span className="inline-flex rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium capitalize text-muted-foreground">
                         {String(o.status || o.mode || "order").replace(
                           "_",
                           " ",

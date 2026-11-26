@@ -302,9 +302,6 @@ export default function RestaurantTemplate({
                     type="button"
                     className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold backdrop-blur-md transition-opacity hover:opacity-85 ${ isStoreOpenNow ? "/90" : " /15 } border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80`}
                   >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${ isStoreOpenNow ? "bg-white" : "bg-white/60" }`}
-                    />
                     {isStoreOpenNow ? "Open Now" : "Closed"}
 
                     <ChevronDown className="h-3.5 w-3.5" />

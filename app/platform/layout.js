@@ -223,11 +223,11 @@ export default function PlatformLayout({ children }) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
         <div className="text-center px-6">
-          <div className="h-12 w-12 rounded-xl bg-indigo-600 flex items-center justify-center mx-auto mb-4 overflow-hidden">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-white p-1">
             <img
               src="/indocia_logo.webp"
               alt="Indocia"
-              className="h-12 w-12 rounded-xl object-cover"
+              className="h-12 w-12 rounded-xl object-contain"
             />
           </div>
 
@@ -279,11 +279,11 @@ export default function PlatformLayout({ children }) {
               onClick={() => navigate("/platform")}
               className="flex items-center gap-3 min-w-0"
             >
-              <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center overflow-hidden shrink-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1">
                 <img
                   src="/indocia_logo.webp"
                   alt="Indocia"
-                  className="h-10 w-10 rounded-xl object-cover"
+                  className="h-10 w-10 rounded-xl object-contain"
                 />
               </div>
 
@@ -392,7 +392,7 @@ export default function PlatformLayout({ children }) {
               <img
                 src="/indocia_logo.webp"
                 alt="Indocia"
-                className="h-8 w-8 object-cover"
+                className="h-8 w-8 object-contain"
               />
             </div>
 

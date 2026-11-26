@@ -1369,14 +1369,13 @@ export default function FeaturesPage() {
               aria-label="Feature status"
             >
               {[
-                ["bg-emerald-500", "Available to add"],
-                ["bg-primary/50", "Added"],
-                ["bg-amber-500", "Awaiting"],
-                ["bg-slate-900", "Purchased"],
-                ["bg-slate-300", "Expired / off"],
-              ].map(([color, label]) => (
-                <span key={label} className="inline-flex items-center gap-1.5">
-                  <span className={`h-2 w-2 rounded-full ${color}`} />
+                "Available to add",
+                "Added",
+                "Awaiting",
+                "Purchased",
+                "Expired / off",
+              ].map((label) => (
+                <span key={label} className="inline-flex items-center">
                   {label}
                 </span>
               ))}
@@ -2047,8 +2046,7 @@ export default function FeaturesPage() {
                           </p>
                         </div>
                       </div>
-                      <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-50 px-2 py-1 text-[9px] font-semibold text-green-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                      <span className="flex shrink-0 items-center rounded-full bg-green-50 px-2 py-1 text-[9px] font-semibold text-green-700">
                         Example UI
                       </span>
                     </div>
@@ -2750,8 +2748,7 @@ export default function FeaturesPage() {
                         <div className="mt-3 overflow-hidden rounded-xl border border-slate-100 bg-white">
                           <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
                             <span className="text-xs font-bold text-slate-800">Stock health</span>
-                            <span className="flex items-center gap-1 text-[10px] font-semibold text-primary">
-                              <span className="h-1.5 w-1.5 rounded-full bg-primary/50" />
+                            <span className="flex items-center text-[10px] font-semibold text-primary">
                               6 need attention
                             </span>
                           </div>

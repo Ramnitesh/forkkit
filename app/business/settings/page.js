@@ -69,7 +69,7 @@ import {
   hasBookingWorkflow,
 } from "@/lib/order-status-config";
 
-const Required = () => <span className="ml-1 text-red-500">*</span>;
+const Required = () => <span className="ml-1 text-danger">*</span>;
 
 const POS_MODE_OPTIONS = [
   {
@@ -1208,31 +1208,26 @@ export default function BusinessSettings() {
   const canManageBusiness = ["owner", "super_admin"].includes(
     String(user?.role || "").toLowerCase(),
   );
+  const canSaveBusiness =
+    canManageBusiness &&
+    ["business", "store", "payments", "statuses"].includes(activeTab);
 
   // =========================================================
   // UI
   // =========================================================
 
   return (
-    <div className="w-full pb-10">
+    <div className="w-full pb-24 sm:pb-10">
       {/* ================================================= */}
       {/* HEADER */}
       {/* ================================================= */}
-
-      <div className="mb-6">
-        <p className="text-sm text-muted-foreground">
-          {canManageBusiness
-            ? "Manage how your business appears and operates on Indocia."
-            : "Manage your personal profile and login details."}
-        </p>
-      </div>
 
       {/* ================================================= */}
       {/* TABS */}
       {/* ================================================= */}
 
       <div
-        className={`mb-6 grid gap-2 rounded-xl bg-slate-100 p-1 ${canManageBusiness ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-1"}`}
+        className={`mb-6 grid gap-1.5 rounded-xl bg-muted p-1 ${canManageBusiness ? "grid-cols-5 sm:gap-2" : "grid-cols-1"}`}
       >
         {/* BUSINESS */}
 
@@ -1242,7 +1237,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("business")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "business" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "business" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               <Store className="h-4 w-4" />
               <span>Business</span>
@@ -1254,7 +1249,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("store")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "store" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "store" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               <Settings className="h-4 w-4" />
               <span>Store</span>
@@ -1268,7 +1263,7 @@ export default function BusinessSettings() {
           type="button"
           disabled={isBusy}
           onClick={() => setActiveTab("profile")}
-          className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "profile" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+          className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "profile" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
         >
           <User className="h-4 w-4" />
           <span>Profile</span>
@@ -1285,7 +1280,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("payments")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "payments" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               <CreditCard className="h-4 w-4" />
               <span>Payments</span>
@@ -1300,7 +1295,7 @@ export default function BusinessSettings() {
               type="button"
               disabled={isBusy}
               onClick={() => setActiveTab("statuses")}
-              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-medium transition-all ${activeTab === "statuses" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "statuses" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               <ListOrdered className="h-4 w-4" />
               <span>Statuses</span>
@@ -1309,13 +1304,41 @@ export default function BusinessSettings() {
         )}
       </div>
 
-      <Card className="overflow-hidden">
+      {canSaveBusiness && (
+        <div className="mb-5 hidden gap-2.5 sm:flex sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">
+            Save changes made in this settings section.
+          </p>
+          <Button
+            onClick={saveBusiness}
+            disabled={isBusy}
+            variant="primary"
+            className="w-full shrink-0 sm:min-w-[180px] sm:w-auto"
+          >
+            {savingBusiness ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : uploading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Uploading...
+              </>
+            ) : (
+              "Save business settings"
+            )}
+          </Button>
+        </div>
+      )}
+
+      <div>
         {/* ================================================= */}
         {/* BUSINESS TAB */}
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "business" && (
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">Business information</h2>
 
@@ -1330,8 +1353,8 @@ export default function BusinessSettings() {
               <div className="md:col-span-2">
                 <Label>Business type</Label>
 
-                <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
-                  <Store className="h-4 w-4 text-slate-400" />
+                <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-muted px-3 py-2.5 text-sm font-medium text-foreground">
+                  <Store className="h-4 w-4 text-muted-foreground" />
                   {t?.industrySetup?.businessType ||
                     getIndustry(t?.industry)?.label ||
                     getTemplateLabel(t?.template)}
@@ -1421,7 +1444,7 @@ export default function BusinessSettings() {
                   Customer-facing business phone.
                 </p>
 
-                <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <input
                     type="checkbox"
                     checked={samePhoneAndWhatsapp}
@@ -1517,8 +1540,8 @@ export default function BusinessSettings() {
                   <Required />
                 </Label>
 
-                <div className="mt-2 flex flex-col gap-4 rounded-xl border bg-slate-50 p-4 sm:flex-row">
-                  <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white">
+                <div className="mt-2 flex flex-col gap-4 rounded-xl border bg-muted p-4 sm:flex-row">
+                  <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-card">
                     {t.logo ? (
                       <img
                         src={t.logo}
@@ -1568,8 +1591,8 @@ export default function BusinessSettings() {
                   <Required />
                 </Label>
 
-                <div className="mt-2 space-y-3 rounded-xl border bg-slate-50 p-4">
-                  <div className="h-48 w-full overflow-hidden rounded-xl border bg-white">
+                <div className="mt-2 space-y-3 rounded-xl border bg-muted p-4">
+                  <div className="h-48 w-full overflow-hidden rounded-xl border bg-card">
                     {t.banner ? (
                       <img
                         src={t.banner}
@@ -1615,7 +1638,7 @@ export default function BusinessSettings() {
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "store" && (
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">Store settings</h2>
 
@@ -1660,12 +1683,12 @@ export default function BusinessSettings() {
                 </div>
 
                 {slugAvailable === true && (
-                  <p className="mt-1 text-xs text-emerald-600">
+                  <p className="mt-1 text-xs text-success">
                     Storefront name is available.
                   </p>
                 )}
                 {slugAvailable === false && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs text-danger">
                     Storefront name is not available.
                   </p>
                 )}
@@ -1812,7 +1835,7 @@ export default function BusinessSettings() {
                       return (
                         <label
                           key={option.id}
-                          className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 last:border-b-0 hover:bg-neutral-50"
+                          className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 last:border-b-0 hover:bg-muted"
                         >
                           <div>
                             <div className="text-sm font-medium">
@@ -1863,7 +1886,7 @@ export default function BusinessSettings() {
                 </div>
 
                 {/* DAY TABS */}
-                <div className="mt-3 grid grid-cols-7 gap-1 rounded-xl bg-slate-100 p-1">
+                <div className="mt-3 grid grid-cols-7 gap-1 rounded-xl bg-muted p-1">
                   {WEEK_DAYS.map(({ key, short }) => {
                     const day = normalizedHours[key] || {};
 
@@ -1880,13 +1903,9 @@ export default function BusinessSettings() {
                             ? "Closed"
                             : `${day.open || "?"} - ${day.close || "?"}`
                         }
-                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${isActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+                        className={`flex flex-col items-center rounded-lg px-1 py-2 text-xs font-medium transition-all ${isActive ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                       >
                         <span>{short}</span>
-
-                        <span
-                          className={`mt-1 h-1.5 w-1.5 rounded-full ${day.closed ? "bg-red-400" : day.open && day.close ? "bg-emerald-500" : "bg-slate-300"}`}
-                        />
                       </button>
                     );
                   })}
@@ -1900,14 +1919,14 @@ export default function BusinessSettings() {
                   const is24Hours = isAllDayHours(day);
 
                   return (
-                    <div className="mt-3 space-y-3 rounded-xl border bg-slate-50 p-4">
+                    <div className="mt-3 space-y-3 rounded-xl border bg-muted p-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <Label className="text-sm font-semibold">
                           {WEEK_DAYS.find((d) => d.key === activeDay)?.label}
                         </Label>
 
                         <div className="flex flex-wrap items-center gap-4">
-                          <label className="flex items-center gap-2 text-xs text-slate-600">
+                          <label className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Switch
                               checked={is24Hours}
                               disabled={isBusy}
@@ -1918,7 +1937,7 @@ export default function BusinessSettings() {
                             24 hours
                           </label>
 
-                          <label className="flex items-center gap-2 text-xs text-slate-600">
+                          <label className="flex items-center gap-2 text-xs text-muted-foreground">
                             <input
                               type="checkbox"
                               checked={!day.closed}
@@ -1977,7 +1996,7 @@ export default function BusinessSettings() {
                           </div>
 
                           {/* BREAK */}
-                          <div className="rounded-lg border bg-white p-3">
+                          <div className="rounded-lg border bg-card p-3">
                             <div className="flex items-center justify-between gap-2">
                               <Label className="text-xs font-medium">
                                 Break hours
@@ -1988,7 +2007,7 @@ export default function BusinessSettings() {
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => updateDay({ break: null })}
-                                  className="text-xs font-medium text-red-500 hover:underline"
+                                  className="text-xs font-medium text-danger hover:underline"
                                 >
                                   Remove
                                 </button>
@@ -2034,7 +2053,7 @@ export default function BusinessSettings() {
                           </div>
 
                           {/* SECOND SHIFT */}
-                          <div className="rounded-lg border bg-white p-3">
+                          <div className="rounded-lg border bg-card p-3">
                             <div className="flex items-center justify-between gap-2">
                               <Label className="text-xs font-medium">
                                 Second shift
@@ -2045,7 +2064,7 @@ export default function BusinessSettings() {
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => updateDay({ shift2: null })}
-                                  className="text-xs font-medium text-red-500 hover:underline"
+                                  className="text-xs font-medium text-danger hover:underline"
                                 >
                                   Remove
                                 </button>
@@ -2141,7 +2160,7 @@ export default function BusinessSettings() {
                 </p>
 
                 <div className="mt-3 rounded-lg border">
-                  <label className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 hover:bg-neutral-50">
+                  <label className="flex cursor-pointer items-center justify-between gap-3 border-b p-3 hover:bg-muted">
                     <div>
                       <div className="text-sm font-medium">
                         Show product label
@@ -2271,7 +2290,7 @@ export default function BusinessSettings() {
                           setReturnSettings({ policy: e.target.value })
                         }
                         placeholder="e.g. Items must be unused and in their original packaging."
-                        className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                        className="mt-1.5 w-full"
                       />
                     </div>
                   </div>
@@ -2285,7 +2304,7 @@ export default function BusinessSettings() {
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "payments" && (
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">Payments</h2>
 
@@ -2494,7 +2513,7 @@ export default function BusinessSettings() {
               </p>
 
               <textarea
-                className="mt-3 min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-3 min-h-[120px]  w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 maxLength={2000}
                 disabled={isBusy}
                 value={paymentSettings.invoiceMessage}
@@ -2653,7 +2672,7 @@ export default function BusinessSettings() {
         {/* ================================================= */}
 
         {canManageBusiness && activeTab === "statuses" && (
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">
                 Order & booking statuses
@@ -2700,7 +2719,7 @@ export default function BusinessSettings() {
                           aria-label="Move step up"
                           disabled={isBusy || index === 0}
                           onClick={() => moveStep(kind, index, -1)}
-                          className="rounded px-1 text-xs text-slate-400 disabled:opacity-30"
+                          className="rounded px-1 text-xs text-muted-foreground disabled:opacity-30"
                         >
                           ▲
                         </button>
@@ -2712,7 +2731,7 @@ export default function BusinessSettings() {
                             index === (statusConfig[kind] || []).length - 1
                           }
                           onClick={() => moveStep(kind, index, 1)}
-                          className="rounded px-1 text-xs text-slate-400 disabled:opacity-30"
+                          className="rounded px-1 text-xs text-muted-foreground disabled:opacity-30"
                         >
                           ▼
                         </button>
@@ -2728,7 +2747,7 @@ export default function BusinessSettings() {
                         }
                       />
 
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-muted-foreground">
                         #{row.key}
                       </span>
 
@@ -2803,7 +2822,7 @@ export default function BusinessSettings() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border bg-slate-50 p-5 text-sm text-muted-foreground">
+              <div className="rounded-xl border bg-muted p-5 text-sm text-muted-foreground">
                 Unable to load your profile.
               </div>
             )}
@@ -2814,47 +2833,13 @@ export default function BusinessSettings() {
         {/* FOOTER */}
         {/* ================================================= */}
 
-        <div className="flex flex-col gap-3 border-t bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-foreground">
-            Fields marked with <span className="text-red-500">*</span> are
-            required.
-          </p>
-
-          {/* BUSINESS / STORE SAVE */}
-
-          {canManageBusiness &&
-            (activeTab === "business" ||
-              activeTab === "store" ||
-              activeTab === "payments" ||
-              activeTab === "statuses") && (
-              <Button
-                onClick={saveBusiness}
-                disabled={isBusy}
-                className="min-w-[180px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-              >
-                {savingBusiness ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : uploading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Uploading...
-                  </>
-                ) : (
-                  "Save business settings"
-                )}
-              </Button>
-            )}
-
-          {/* PROFILE SAVE */}
-
-          {activeTab === "profile" && (
+        {activeTab === "profile" && (
+          <div className="flex flex-col gap-3 border-t bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
             <Button
               onClick={saveProfile}
               disabled={isBusy}
-              className="min-w-[150px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              variant="secondary"
+              className="w-full sm:min-w-[150px] sm:w-auto"
             >
               {savingProfile ? (
                 <>
@@ -2865,9 +2850,34 @@ export default function BusinessSettings() {
                 "Save profile"
               )}
             </Button>
-          )}
+          </div>
+        )}
+      </div>
+
+      {canSaveBusiness && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] backdrop-blur sm:hidden">
+          <Button
+            onClick={saveBusiness}
+            disabled={isBusy}
+            variant="primary"
+            className="h-11 w-full"
+          >
+            {savingBusiness ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving changes...
+              </>
+            ) : uploading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Uploading...
+              </>
+            ) : (
+              "Save business settings"
+            )}
+          </Button>
         </div>
-      </Card>
+      )}
     </div>
   );
 }

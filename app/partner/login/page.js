@@ -24,6 +24,7 @@ export default function PartnerLoginPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
 
   /* The plan headline is fetched from the admin's commission settings; the
    * default keeps the pitch on screen if the request fails. */
@@ -52,9 +53,10 @@ export default function PartnerLoginPage() {
 
   const sendOtp = async () => {
     setError("");
+    setFieldErrors({});
 
     if (!normalizePhone(cleanPhone)) {
-      setError("Enter a valid phone number.");
+      setFieldErrors({ phone: "Enter a valid phone number." });
       return;
     }
 
@@ -74,9 +76,15 @@ export default function PartnerLoginPage() {
     event.preventDefault();
 
     setError("");
+    setFieldErrors({});
 
     if (!otpSent) {
       await sendOtp();
+      return;
+    }
+
+    if (otp.length !== 6) {
+      setFieldErrors({ otp: "Enter the 6-digit code we sent you." });
       return;
     }
 
@@ -138,7 +146,7 @@ export default function PartnerLoginPage() {
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="text-sm font-medium text-slate-700">
+            <label htmlFor="partner-login-phone" className="text-sm font-medium text-slate-700">
               Phone number
             </label>
 
@@ -148,15 +156,20 @@ export default function PartnerLoginPage() {
                 setPhone(nextPhone);
                 setOtpSent(false);
                 setOtp("");
+                setFieldErrors((current) => ({ ...current, phone: undefined }));
               }}
               disabled={otpSent}
+              id="partner-login-phone"
+              aria-invalid={fieldErrors.phone ? "true" : undefined}
+              aria-describedby={fieldErrors.phone ? "partner-login-phone-error" : undefined}
               className="mt-1"
             />
+            {fieldErrors.phone ? <p id="partner-login-phone-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.phone}</p> : null}
           </div>
 
           {otpSent ? (
             <div>
-              <label className="text-sm font-medium text-slate-700">OTP</label>
+              <label htmlFor="partner-login-otp" className="text-sm font-medium text-slate-700">OTP</label>
 
               <input
                 type="text"
@@ -165,12 +178,17 @@ export default function PartnerLoginPage() {
                 maxLength={6}
                 pattern="[0-9]*"
                 value={otp}
-                onChange={(e) =>
-                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                }
+                onChange={(e) => {
+                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setFieldErrors((current) => ({ ...current, otp: undefined }));
+                }}
                 placeholder="6-digit code"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tracking-widest focus:border-emerald-500 focus:outline-none"
+                id="partner-login-otp"
+                aria-invalid={fieldErrors.otp ? "true" : undefined}
+                aria-describedby={fieldErrors.otp ? "partner-login-otp-error" : undefined}
+                className="mt-1 w-full tracking-widest"
               />
+              {fieldErrors.otp ? <p id="partner-login-otp-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.otp}</p> : null}
 
               <button
                 type="button"
@@ -183,7 +201,7 @@ export default function PartnerLoginPage() {
           ) : null}
 
           {error ? (
-            <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
             </div>
           ) : null}

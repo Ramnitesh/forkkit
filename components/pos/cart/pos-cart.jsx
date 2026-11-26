@@ -208,7 +208,8 @@ export default function PosCart({
   const chargeButton = (
     <Button
       type="button"
-      className="h-11 w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
+      variant="primary"
+      className="h-11 w-full rounded-xl text-sm font-bold disabled:opacity-50"
       disabled={!canCharge}
       onClick={onCharge}
     >
@@ -243,18 +244,16 @@ export default function PosCart({
     : FULFILLMENT;
 
   return (
-    <aside className="flex h-full min-h-0 w-full flex-1 flex-col border-t border-slate-200 bg-white lg:w-[430px] lg:flex-none lg:border-l lg:border-slate-200 lg:shadow-[-6px_0_20px_rgba(15,23,42,0.05)] xl:w-[480px] 2xl:w-[520px]">
-      <div className="shrink-0 border-b border-slate-100 px-3 py-1.5 sm:px-4 sm:py-2.5">
+    <aside className="flex h-full min-h-0 w-full flex-1 flex-col border-t border-border bg-card lg:w-[430px] lg:flex-none lg:border-l lg:border-border lg:shadow-none xl:w-[480px] 2xl:w-[520px]">
+      <div className="shrink-0 border-b border-border px-3 py-1.5 sm:px-4 sm:py-2.5">
         <div className="space-y-1 pb-1 sm:space-y-2 sm:pb-2.5">
           {lockEdits && canUnlockEdit && onUnlockEdit ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2 py-1.5">
-              <p className="text-[10px] font-semibold text-amber-800">
-                Completed order is locked
-              </p>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-warning/20 bg-warning-surface px-2 py-1.5">
+              <p className="text-[10px] font-semibold text-warning-foreground">Completed order is locked</p>
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 className="h-7 rounded-lg px-2 text-[10px] font-semibold"
                 onClick={onUnlockEdit}
               >
@@ -272,10 +271,10 @@ export default function PosCart({
                   .toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-semibold text-slate-800">
+                <p className="truncate text-[11px] font-semibold text-foreground">
                   {customer.name || "Customer"}
                 </p>
-                <p className="truncate text-[10px] text-slate-500">
+                <p className="truncate text-[10px] text-muted-foreground">
                   {customer.phone || "No phone"}
                   {customer.points !== undefined
                     ? ` · ${Number(customer.points || 0)} pts`
@@ -285,7 +284,7 @@ export default function PosCart({
                 {(posAddress || posSchedule || posNotes) && (
                   <div className="mt-1 space-y-0.5 border-t border-primary/20/70 pt-1">
                     {posAddress && (
-                      <p className="flex items-start gap-1 text-[9px] text-slate-600">
+                      <p className="flex items-start gap-1 text-[9px] text-muted-foreground">
                         <MapPin className="mt-0.5 h-2.5 w-2.5 shrink-0 text-primary" />
                         <span className="line-clamp-1 sm:line-clamp-2">
                           {posAddress}
@@ -294,7 +293,7 @@ export default function PosCart({
                     )}
 
                     {posSchedule && (
-                      <p className="flex items-center gap-1 text-[9px] text-slate-600">
+                      <p className="flex items-center gap-1 text-[9px] text-muted-foreground">
                         <CalendarClock className="h-2.5 w-2.5 shrink-0 text-primary" />
                         <span className="truncate">
                           {formatSchedule(posSchedule)}
@@ -303,7 +302,7 @@ export default function PosCart({
                     )}
 
                     {posNotes && (
-                      <p className="flex items-start gap-1 text-[9px] text-slate-600">
+                      <p className="flex items-start gap-1 text-[9px] text-muted-foreground">
                         <StickyNote className="mt-0.5 h-2.5 w-2.5 shrink-0 text-primary" />
                         <span className="line-clamp-1 sm:line-clamp-2">
                           {posNotes}
@@ -339,18 +338,16 @@ export default function PosCart({
               disabled={controlsDisabled}
               className="flex w-full items-center gap-2 rounded-xl border border-dashed border-input bg-secondary px-2 py-1 text-left text-secondary-foreground transition hover:border-primary/30 hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5 sm:py-2"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-400 sm:h-8 sm:w-8">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground/60 sm:h-8 sm:w-8">
                 <UserRound className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] font-semibold leading-tight text-slate-700">
+                <p className="truncate text-[11px] font-semibold leading-tight text-muted-foreground">
                   Walk-in / Add customer
                 </p>
-                <p className="hidden text-[10px] text-slate-400 sm:block">
-                  optional
-                </p>
+                <p className="hidden text-[10px] text-muted-foreground/60 sm:block">optional</p>
               </div>
-              <Plus className="h-4 w-4 text-slate-400" />
+              <Plus className="h-4 w-4 text-muted-foreground/60" />
             </button>
           )}
 
@@ -366,33 +363,33 @@ export default function PosCart({
               }`}
             >
               <div
-                className={`flex h-6 w-6 items-center justify-center rounded-lg ${applyMembership ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-500"}`}
+                className={`flex h-6 w-6 items-center justify-center rounded-lg ${ applyMembership ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground" }`}
               >
                 <Crown className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[10px] font-semibold text-slate-700">
+                <p className="truncate text-[10px] font-semibold text-muted-foreground">
                   {membership.planName || "Membership"} ·{" "}
                   {inr(membership.remaining)} left
                 </p>
-                <p className="text-[9px] text-slate-500">
+                <p className="text-[9px] text-muted-foreground">
                   {Number(membership.discountPercent || 0)}% off
                 </p>
               </div>
               <span
-                className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${applyMembership ? "bg-emerald-600 text-white" : "bg-white text-slate-500"}`}
+                className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${ applyMembership ? "bg-success text-success-foreground" : "bg-card text-muted-foreground" }`}
               >
                 {applyMembership ? "Applied" : "Apply"}
               </span>
             </button>
           )}
           {customer && walletInfo && Number(walletInfo.balance || 0) > 0 && (
-            <div className="flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/50 px-2 py-1 text-[9px]">
-              <span className="flex items-center gap-1 text-blue-700">
+            <div className="flex items-center justify-between rounded-lg border border-info/20 bg-info-surface px-2 py-1 text-[9px]">
+              <span className="flex items-center gap-1 text-info">
                 <Wallet className="h-3 w-3" />
                 Wallet
               </span>
-              <span className="font-semibold text-blue-700">
+              <span className="font-semibold text-imfo">
                 {inr(walletInfo.balance || 0)} ·{" "}
                 {Number(walletInfo.points || 0)} pts
               </span>
@@ -400,27 +397,24 @@ export default function PosCart({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-1 sm:pt-2.5">
+        <div className="flex items-center justify-between border-t border-border pt-1 sm:pt-2.5">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/5 text-primary sm:h-8 sm:w-8 sm:rounded-xl">
               <ReceiptText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold leading-tight text-slate-900 sm:text-sm">
-                Current order
-              </p>
-              <p className="truncate text-[10px] text-slate-500 sm:text-[11px]">
-                {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)}{" "}
-                items · {modeLabel(mode)}
+              <p className="text-xs font-bold leading-tight text-foreground sm:text-sm">Current order</p>
+              <p className="truncate text-[10px] text-muted-foreground sm:text-[11px]">
+                {cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)} items · {modeLabel(mode)}
               </p>
             </div>
           </div>
 
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
-            className="h-7 shrink-0 gap-1 rounded-lg px-2 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            className="h-7 shrink-0 gap-1 rounded-lg px-2 text-[10px]"
             onClick={onClear}
             disabled={!cart.length || controlsDisabled}
           >
@@ -430,9 +424,9 @@ export default function PosCart({
         </div>
 
         {posConfig?.showModes !== false && onModeChange && (
-          <div className="mt-1.5 flex h-8 items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 sm:mt-2">
+          <div className="mt-1.5 flex h-8 items-center rounded-xl border border-border bg-muted p-0.5 sm:mt-2">
             {bookingRecord ? (
-              <span className="flex h-full items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[10px] font-semibold text-primary-foreground shadow-sm">
+              <span className="flex h-full items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[10px] font-semibold text-primary-foreground shadow-none">
                 <CalendarClock className="h-3.5 w-3.5" />
                 Reservation
               </span>
@@ -452,8 +446,8 @@ export default function PosCart({
                     disabled={disabled}
                     className={`flex h-full flex-1 items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:gap-1.5 sm:px-2 ${
                       active
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-slate-500 hover:text-slate-700"
+                        ? "bg-primary text-primary-foreground shadow-none"
+                        : "text-muted-foreground hover:text-muted-foreground"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -475,15 +469,15 @@ export default function PosCart({
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-300">
                 <ReceiptText className="h-6 w-6" />
               </div>
-              <p className="mt-2 text-xs font-semibold text-slate-600">
+              <p className="mt-2 text-xs font-semibold text-muted-foreground">
                 Bill is empty
               </p>
-              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+              <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
                 Tap a product to start a bill.
               </p>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="mt-3 h-7 gap-1 rounded-lg text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 lg:hidden"
                 onClick={onOpenProducts}
@@ -517,403 +511,374 @@ export default function PosCart({
           )}
         </div>
 
-        {cart.length > 0 ? (
-          <div className="shrink-0 border-t border-slate-100 bg-white sm:max-h-none sm:overflow-visible">
-            <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-slate-50/60 px-3 pb-1.5 pt-1.5 sm:max-h-none sm:overflow-visible sm:pb-2 sm:pt-2">
-              <div className="hidden space-y-1 text-[11px] sm:block">
-                <SummaryRow label="Subtotal" value={inr(pricing.subtotal)} />
-                {pricing.deliveryFee > 0 && (
-                  <SummaryRow
-                    label="Delivery"
-                    value={inr(pricing.deliveryFee)}
-                  />
-                )}
-                {pricing.membershipDiscount > 0 && (
-                  <SummaryRow
-                    label="Membership"
-                    value={`-${inr(pricing.membershipDiscount)}`}
-                    accent="emerald"
-                  />
-                )}
-                <button
-                  type="button"
-                  onClick={onOpenDiscount}
-                  disabled={controlsDisabled}
-                  className="flex w-full items-center justify-between py-0.5 text-left text-secondary-foreground hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span className="flex items-center gap-1 text-slate-500">
-                    <BadgePercent className="h-3 w-3" />
-                    Discount
-                  </span>
-                  <span
-                    className={
-                      pricing.manualDiscount > 0
-                        ? "font-semibold text-emerald-600"
-                        : "text-slate-400"
+      {cart.length > 0 ? (
+      <div className="shrink-0 border-t border-border bg-card sm:max-h-none sm:overflow-visible">
+        <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-muted/60 px-3 pb-1.5 pt-1.5 sm:max-h-none sm:overflow-visible sm:pb-2 sm:pt-2">
+          <div className="hidden space-y-1 text-[11px] sm:block">
+            <SummaryRow label="Subtotal" value={inr(pricing.subtotal)} />
+            {pricing.deliveryFee > 0 && (
+              <SummaryRow label="Delivery" value={inr(pricing.deliveryFee)} />
+            )}
+            {pricing.membershipDiscount > 0 && (
+              <SummaryRow
+                label="Membership"
+                value={`-${inr(pricing.membershipDiscount)}`}
+                accent="emerald"
+              />
+            )}
+            <button
+              type="button"
+              onClick={onOpenDiscount}
+              disabled={controlsDisabled}
+              className="flex w-full items-center justify-between py-0.5 text-left text-secondary-foreground hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <BadgePercent className="h-3 w-3" />
+                Discount
+              </span>
+              <span
+                className={
+                  pricing.manualDiscount > 0
+                    ? "font-semibold text-success"
+                    : "text-muted-foreground/60"
+                }
+              >
+                {pricing.manualDiscount > 0
+                  ? `-${inr(pricing.manualDiscount)}`
+                  : "Add"}
+              </span>
+            </button>
+
+            <div className="flex items-center justify-between py-0.5">
+              <span className="text-muted-foreground">GST</span>
+              <div className="flex items-center gap-1">
+                <span className="font-medium text-muted-foreground">
+                  {inr(pricing.taxAmount)}
+                </span>
+                <div className="relative">
+                  <select
+                    value={taxRate}
+                    disabled={controlsDisabled}
+                    onChange={(event) =>
+                      onTaxRateChange(Number(event.target.value))
                     }
+                    className="h-6 appearance-none rounded-md border border-border bg-card pl-1.5 pr-5 text-[10px] font-semibold text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+                    aria-label="GST rate"
                   >
-                    {pricing.manualDiscount > 0
-                      ? `-${inr(pricing.manualDiscount)}`
-                      : "Add"}
-                  </span>
-                </button>
-
-                <div className="flex items-center justify-between py-0.5">
-                  <span className="text-slate-500">GST</span>
-                  <div className="flex items-center gap-1">
-                    <span className="font-medium text-slate-700">
-                      {inr(pricing.taxAmount)}
-                    </span>
-                    <div className="relative">
-                      <select
-                        value={taxRate}
-                        disabled={controlsDisabled}
-                        onChange={(event) =>
-                          onTaxRateChange(Number(event.target.value))
-                        }
-                        className="h-6 appearance-none rounded-md border border-slate-200 bg-white pl-1.5 pr-5 text-[10px] font-semibold text-slate-600 outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
-                        aria-label="GST rate"
-                      >
-                        {[0, 5, 12, 18, 28].map((rate) => (
-                          <option key={rate} value={rate}>
-                            {rate}%
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
-                    </div>
-                  </div>
+                    {[0, 5, 12, 18, 28].map((rate) => (
+                      <option key={rate} value={rate}>
+                        {rate}%
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground/60" />
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[11px] sm:hidden">
-                <button
-                  type="button"
-                  onClick={onOpenDiscount}
-                  disabled={controlsDisabled}
-                  className="flex items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-[10px] font-medium text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <BadgePercent className="h-3 w-3" />
-                  {pricing.manualDiscount > 0
-                    ? `-${inr(pricing.manualDiscount)}`
-                    : "Discount"}
-                </button>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500">GST</span>
-                  <span className="font-medium text-slate-700">
-                    {inr(pricing.taxAmount)}
-                  </span>
-                  <div className="relative">
-                    <select
-                      value={taxRate}
-                      disabled={controlsDisabled}
-                      onChange={(event) =>
-                        onTaxRateChange(Number(event.target.value))
-                      }
-                      className="h-6 appearance-none rounded-md border border-slate-200 bg-white pl-1.5 pr-4 text-[10px] font-semibold text-slate-600 outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
-                      aria-label="GST rate"
-                    >
-                      {[0, 5, 12, 18, 28].map((rate) => (
-                        <option key={rate} value={rate}>
-                          {rate}%
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-1 flex items-end justify-between rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm sm:mt-2 sm:py-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700 sm:text-sm">
-                  Total
-                </span>
-                <span className="text-xl font-black tracking-tight text-slate-900 sm:text-[28px]">
-                  {inr(pricing.total)}
-                </span>
               </div>
             </div>
+          </div>
 
-            {cart.length > 0 && !alreadyPaid && !isCancelledDraft ? (
-              <div
-                className={`grid ${posConfig?.showKot !== false ? "grid-cols-3" : "grid-cols-2"} gap-1 border-t border-slate-100 px-3 py-1 sm:gap-1.5 sm:py-2`}
-              >
-                {posConfig?.showKot !== false && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 sm:h-8 sm:px-2"
-                    onClick={onKot}
-                    disabled={!cart.length || controlsDisabled}
-                    title="Send to kitchen (F7)"
-                  >
-                    <ReceiptText className="h-3.5 w-3.5 shrink-0" />
-                    <span>KOT</span>
-                  </Button>
-                )}
+          <div className="flex items-center justify-between gap-2 text-[11px] sm:hidden">
+            <button
+              type="button"
+              onClick={onOpenDiscount}
+              disabled={controlsDisabled}
+              className="flex items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-[10px] font-medium text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <BadgePercent className="h-3 w-3" />
+              {pricing.manualDiscount > 0 ? `-${inr(pricing.manualDiscount)}` : "Discount"}
+            </button>
+            <div className="flex items-center gap-1">
+              <span className="text-muted-foreground">GST</span>
+              <span className="font-medium text-muted-foreground">{inr(pricing.taxAmount)}</span>
+              <div className="relative">
+                <select
+                  value={taxRate}
+                  disabled={controlsDisabled}
+                  onChange={(event) => onTaxRateChange(Number(event.target.value))}
+                  className="h-6 appearance-none rounded-md border border-border bg-card pl-1.5 pr-4 text-[10px] font-semibold text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="GST rate"
+                >
+                  {[0, 5, 12, 18, 28].map((rate) => (
+                    <option key={rate} value={rate}>{rate}%</option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground/60" />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-1 flex items-end justify-between rounded-xl border border-border bg-card px-2.5 py-1.5 shadow-none sm:mt-2 sm:py-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">
+              Total
+            </span>
+            <span className="text-xl font-black tracking-tight text-foreground sm:text-[28px]">
+              {inr(pricing.total)}
+            </span>
+          </div>
+        </div>
+
+        {cart.length > 0 && !alreadyPaid && !isCancelledDraft ? (
+        <div
+          className={`grid ${posConfig?.showKot !== false ? "grid-cols-3" : "grid-cols-2"} gap-1 border-t border-border px-3 py-1 sm:gap-1.5 sm:py-2`}
+        >
+          {posConfig?.showKot !== false && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold sm:h-8 sm:px-2"
+              onClick={onKot}
+              disabled={!cart.length || controlsDisabled}
+              title="Send to kitchen (F7)"
+            >
+              <ReceiptText className="h-3.5 w-3.5 shrink-0" />
+              <span>KOT</span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold sm:h-8 sm:px-2"
+            onClick={onPrintBill}
+            disabled={!cart.length || busy || charging}
+            title="Print bill / invoice (F8)"
+          >
+            <ReceiptText className="h-3.5 w-3.5 shrink-0" />
+            <span>Bill</span>
+            {cart.length ? <span className="tabular-nums text-[10px] font-bold text-foreground">{inr(pricing.total)}</span> : null}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold sm:h-8 sm:px-2"
+            onClick={onHold}
+            disabled={!cart.length || controlsDisabled}
+            title="Hold order (F9)"
+          >
+            <StickyNote className="h-3.5 w-3.5 shrink-0" />
+            <span>Hold</span>
+          </Button>
+        </div>
+        ) : null}
+
+        <div className={`border-t border-border px-3 ${alreadyPaid && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 pt-1.5 sm:space-y-2 sm:pb-3 sm:pt-2.5"}`}>
+          {alreadyPaid && !isCancelledDraft ? (
+            <>
+              <p className="flex items-center justify-center gap-1 rounded-lg bg-success-surface px-2 py-1.5 text-[9px] font-semibold text-success">
+                <CheckCircle2 className="h-3 w-3" />
+                Bill collected
+                {chargedMode ? ` • ${paymentLabel(chargedMode)}` : ""}
+              </p>
+              {/*
+               * On short phones this summary scrolls. Pin the two settlement
+               * actions to the bottom of that scroll area so "Send Invoice"
+               * can never be pushed below the fold behind the mobile nav.
+               */}
+              <div className="sticky bottom-0 z-10 -mx-3 mt-1 space-y-1 border-t border-border bg-card px-3 pb-1 pt-1.5 shadow-none sm:static sm:mx-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+                {chargeButton}
                 <Button
                   type="button"
-                  variant="outline"
-                  className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 sm:h-8 sm:px-2"
-                  onClick={onPrintBill}
-                  disabled={!cart.length || busy || charging}
-                  title="Print bill / invoice (F8)"
+                  className="h-9 w-full rounded-xl bg-whatsapp text-xs font-bold text-whatsapp-foreground hover:bg-whatsapp/90 disabled:opacity-50"
+                  onClick={onSendInvoice}
+                  disabled={!onSendInvoice}
                 >
-                  <ReceiptText className="h-3.5 w-3.5 shrink-0" />
-                  <span>Bill</span>
-                  {cart.length ? (
-                    <span className="tabular-nums text-[10px] font-bold text-slate-900">
-                      {inr(pricing.total)}
-                    </span>
-                  ) : null}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 sm:h-8 sm:px-2"
-                  onClick={onHold}
-                  disabled={!cart.length || controlsDisabled}
-                  title="Hold order (F9)"
-                >
-                  <StickyNote className="h-3.5 w-3.5 shrink-0" />
-                  <span>Hold</span>
+                  <MessageCircle className="mr-1.5 h-4 w-4" />
+                  Send Invoice
                 </Button>
               </div>
-            ) : null}
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+                  Payment
+                </p>
+                {splitPayments?.length > 0 && !alreadyPaid && !isCancelledDraft ? (
+                  <button
+                    type="button"
+                    onClick={onClearSplit}
+                    disabled={controlsDisabled}
+                    className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Clear split
+                  </button>
+                ) : null}
+              </div>
 
-            <div
-              className={`border-t border-slate-100 px-3 ${alreadyPaid && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 pt-1.5 sm:space-y-2 sm:pb-3 sm:pt-2.5"}`}
-            >
-              {alreadyPaid && !isCancelledDraft ? (
-                <>
-                  <p className="flex items-center justify-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-semibold text-emerald-700">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Bill collected
-                    {chargedMode ? ` • ${paymentLabel(chargedMode)}` : ""}
-                  </p>
-                  {/*
-                   * On short phones this summary scrolls. Pin the two settlement
-                   * actions to the bottom of that scroll area so "Send Invoice"
-                   * can never be pushed below the fold behind the mobile nav.
-                   */}
-                  <div className="sticky bottom-0 z-10 -mx-3 mt-1 space-y-1 border-t border-slate-100 bg-white px-3 pb-1 pt-1.5 shadow-[0_-4px_10px_rgba(255,255,255,0.9)] sm:static sm:mx-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
-                    {chargeButton}
-                    <Button
-                      type="button"
-                      className="h-9 w-full rounded-xl bg-[#25D366] text-xs font-bold text-white hover:bg-[#1fb857] disabled:opacity-50"
-                      onClick={onSendInvoice}
-                      disabled={!onSendInvoice}
-                    >
-                      <MessageCircle className="mr-1.5 h-4 w-4" />
-                      Send Invoice
-                    </Button>
+              {splitPayments?.length > 0 ? (
+                <div className="rounded-xl border border-border bg-muted p-2">
+                  <div className="space-y-1">
+                    {splitPayments.map((payment, index) => (
+                      <div
+                        key={`${payment.method}-${index}`}
+                        className="flex items-center justify-between text-[10px]"
+                      >
+                        <span className="font-medium text-muted-foreground">
+                          {paymentLabel(payment.method)}
+                        </span>
+                        <span className="font-bold text-foreground">
+                          {inr(payment.amount)}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                </>
+                  {!alreadyPaid && !isCancelledDraft ? (
+                    <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-8 rounded-lg text-[10px] font-semibold"
+                onClick={onOpenInvoice}
+                disabled={!cart.length || busy || charging || lockEdits}
+                title="Open invoice preview (same as invoice page)"
+              >
+                <ReceiptText className="mr-1 h-3.5 w-3.5" />
+                Invoice
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-8 rounded-lg text-[10px] font-semibold"
+                onClick={onHold}
+                disabled={!cart.length || busy || charging || lockEdits}
+                title="Hold order (F9)"
+              >
+                Edit split
+              </Button>
+                    </>
+                  ) : null}
+                  {splitMismatch && !alreadyPaid && !isCancelledDraft ? (
+                    <p className="mt-1.5 rounded-lg bg-danger-surface px-2 py-1 text-[9px] font-medium text-danger">
+                      Split totals {inr(splitTotal)}. Update it to{" "}
+                      {inr(pricing.total)}.
+                    </p>
+                  ) : null}
+                </div>
               ) : (
                 <>
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Payment
-                    </p>
-                    {splitPayments?.length > 0 &&
-                    !alreadyPaid &&
-                    !isCancelledDraft ? (
-                      <button
-                        type="button"
-                        onClick={onClearSplit}
-                        disabled={controlsDisabled}
-                        className="rounded-md border border-input bg-secondary px-2 py-0.5 text-[9px] font-semibold text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Clear split
-                      </button>
-                    ) : null}
+                  <div className="grid grid-cols-5 gap-1">
+                    {PAYMENT_METHODS.map((method) => {
+                      const Icon = method.icon;
+                      const walletBalance = Number(walletInfo?.balance || 0);
+                      const walletAvailable = walletBalance > 0;
+                      /*
+                       * The strip locks for a settled bill AND for a cancelled
+                       * one - the latter's money has gone back, so its rails
+                       * must not be editable either.
+                       */
+                      const stripLocked = alreadyPaid || isCancelledDraft || lockEdits;
+                      const disabled =
+                        stripLocked ||
+                        (method.id === "membership"
+                          ? !membershipAvailable
+                          : method.id === "wallet"
+                            ? !walletAvailable
+                            : false);
+                      /*
+                       * When the bill is already collected (or returned), the mode
+                       * strip turns into a readout: the rail the bill was paid on
+                       * is kept in the selected state and the others are inert.
+                       */
+                      const active = alreadyPaid || isCancelledDraft
+                        ? chargedMode === method.id
+                        : paymentMode === method.id;
+
+                      return (
+                        <button
+                          key={method.id}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => onPaymentModeChange(method.id)}
+                          className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[8px] font-semibold transition sm:text-[9px] ${active ? (isCancelledDraft ? "border-info/20 bg-info-surface text-info" : alreadyPaid ? "border-success/20 bg-success-surface text-success" : "border-primary/30 bg-primary/5 text-primary") : "border-border bg-card text-muted-foreground hover:border-primary/20"} ${stripLocked ? "disabled:opacity-35" : ""} disabled:cursor-not-allowed`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          <span className="w-full truncate text-center px-0.5">
+                            {method.label}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {splitPayments?.length > 0 ? (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-                      <div className="space-y-1">
-                        {splitPayments.map((payment, index) => (
-                          <div
-                            key={`${payment.method}-${index}`}
-                            className="flex items-center justify-between text-[10px]"
+                  {cancelledTookMoney ? (
+                    <p className="flex items-center justify-center gap-1 rounded-lg bg-info-surface px-2 py-1.5 text-[9px] font-semibold text-info">
+                      <RotateCcw className="h-3 w-3" />
+                      Payment refunded - money went back
+                    </p>
+                  ) : isCancelledDraft ? (
+                    <p className="flex items-center justify-center gap-1 rounded-lg bg-muted px-2 py-1.5 text-[9px] font-semibold text-muted-foreground">
+                      <XCircle className="h-3 w-3" />
+                      Nothing to pay - no payment was taken
+                    </p>
+                  ) : null}
+
+                  {paymentMode === "cash" && !isCancelledDraft ? (
+                    <div className="space-y-1 sm:space-y-1.5">
+                      <div className="hidden gap-1 sm:flex">
+                        {suggestions.map((amount) => (
+                          <button
+                            key={amount}
+                            type="button"
+                            onClick={() => onTenderChange(String(amount))}
+                            className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${(Number(tender) === amount || (tender === "" && amount === exactCash)) ? "border-primary/30 bg-primary/5 text-primary" : "border-border bg-card text-muted-foreground hover:border-primary/20"}`}
                           >
-                            <span className="font-medium text-slate-600">
-                              {paymentLabel(payment.method)}
-                            </span>
-                            <span className="font-bold text-slate-900">
-                              {inr(payment.amount)}
-                            </span>
-                          </div>
+                            {amount === exactCash ? "Exact" : `₹${amount}`}
+                          </button>
                         ))}
                       </div>
-                      {!alreadyPaid && !isCancelledDraft ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-8 rounded-lg text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                            onClick={onOpenInvoice}
-                            disabled={
-                              !cart.length || busy || charging || lockEdits
-                            }
-                            title="Open invoice preview (same as invoice page)"
-                          >
-                            <ReceiptText className="mr-1 h-3.5 w-3.5" />
-                            Invoice
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-8 rounded-lg text-[10px] font-semibold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                            onClick={onHold}
-                            disabled={
-                              !cart.length || busy || charging || lockEdits
-                            }
-                            title="Hold order (F9)"
-                          >
-                            Edit split
-                          </Button>
-                        </>
-                      ) : null}
-                      {splitMismatch && !alreadyPaid && !isCancelledDraft ? (
-                        <p className="mt-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[9px] font-medium text-rose-600">
-                          Split totals {inr(splitTotal)}. Update it to{" "}
-                          {inr(pricing.total)}.
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-5 gap-1">
-                        {PAYMENT_METHODS.map((method) => {
-                          const Icon = method.icon;
-                          const walletBalance = Number(
-                            walletInfo?.balance || 0,
-                          );
-                          const walletAvailable = walletBalance > 0;
-                          /*
-                           * The strip locks for a settled bill AND for a cancelled
-                           * one - the latter's money has gone back, so its rails
-                           * must not be editable either.
-                           */
-                          const stripLocked =
-                            alreadyPaid || isCancelledDraft || lockEdits;
-                          const disabled =
-                            stripLocked ||
-                            (method.id === "membership"
-                              ? !membershipAvailable
-                              : method.id === "wallet"
-                                ? !walletAvailable
-                                : false);
-                          /*
-                           * When the bill is already collected (or returned), the mode
-                           * strip turns into a readout: the rail the bill was paid on
-                           * is kept in the selected state and the others are inert.
-                           */
-                          const active =
-                            alreadyPaid || isCancelledDraft
-                              ? chargedMode === method.id
-                              : paymentMode === method.id;
-
-                          return (
-                            <button
-                              key={method.id}
-                              type="button"
-                              disabled={disabled}
-                              onClick={() => onPaymentModeChange(method.id)}
-                              className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border text-[8px] font-semibold transition sm:text-[9px] ${active ? (isCancelledDraft ? "border-violet-400 bg-violet-50 text-violet-700" : alreadyPaid ? "border-emerald-400 bg-emerald-50 text-emerald-700" : "border-primary/30 bg-primary/5 text-primary") : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"} ${stripLocked ? "disabled:opacity-35" : ""} disabled:cursor-not-allowed`}
-                            >
-                              <Icon className="h-3.5 w-3.5" />
-                              <span className="w-full truncate text-center px-0.5">
-                                {method.label}
-                              </span>
-                            </button>
-                          );
-                        })}
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={tender}
+                          onChange={(event) => onTenderChange(event.target.value)}
+                          className="h-8 rounded-lg text-xs"
+                          placeholder="Cash received"
+                        />
+                        {change > 0 && (
+                          <span className="whitespace-nowrap rounded-lg bg-success-surface px-2 py-1.5 text-[10px] font-bold text-success">
+                            Change {inr(change)}
+                          </span>
+                        )}
                       </div>
+                    </div>
+                  ) : null}
 
-                      {cancelledTookMoney ? (
-                        <p className="flex items-center justify-center gap-1 rounded-lg bg-violet-50 px-2 py-1.5 text-[9px] font-semibold text-violet-700">
-                          <RotateCcw className="h-3 w-3" />
-                          Payment refunded - money went back
-                        </p>
-                      ) : isCancelledDraft ? (
-                        <p className="flex items-center justify-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-semibold text-slate-600">
-                          <XCircle className="h-3 w-3" />
-                          Nothing to pay - no payment was taken
-                        </p>
-                      ) : null}
-
-                      {paymentMode === "cash" && !isCancelledDraft ? (
-                        <div className="space-y-1 sm:space-y-1.5">
-                          <div className="hidden gap-1 sm:flex">
-                            {suggestions.map((amount) => (
-                              <button
-                                key={amount}
-                                type="button"
-                                onClick={() => onTenderChange(String(amount))}
-                                className={`flex-1 rounded-md border px-1 py-1 text-[9px] font-semibold transition ${Number(tender) === amount || (tender === "" && amount === exactCash) ? "border-primary/30 bg-primary/5 text-primary" : "border-slate-200 bg-white text-slate-500 hover:border-primary/20"}`}
-                              >
-                                {amount === exactCash ? "Exact" : `₹${amount}`}
-                              </button>
-                            ))}
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <Input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              inputMode="decimal"
-                              value={tender}
-                              onChange={(event) =>
-                                onTenderChange(event.target.value)
-                              }
-                              className="h-8 rounded-lg text-xs"
-                              placeholder="Cash received"
-                            />
-                            {change > 0 && (
-                              <span className="whitespace-nowrap rounded-lg bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-700">
-                                Change {inr(change)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {paymentMode === "membership" && membershipShort ? (
-                        <p className="rounded-lg bg-rose-50 px-2 py-1.5 text-[9px] font-medium text-rose-600">
-                          Membership credit is short by{" "}
-                          {inr(pricing.total - membershipCredit)}. Use split
-                          payment or another method.
-                        </p>
-                      ) : null}
-                      {paymentMode === "membership" && membership ? (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[9px] text-emerald-700">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold">Membership</span>
-                            <span className="font-bold">
-                              {inr(membershipCredit)} credit
-                            </span>
-                          </div>
-                        </div>
-                      ) : null}
-                      {paymentMode === "wallet" && walletInfo ? (
-                        <div className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[9px] text-blue-700">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold">Wallet</span>
-                            <span className="font-bold">
-                              {inr(walletInfo.balance || 0)} balance
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-[8px]">
-                            Points: {Number(walletInfo.points || 0)}
-                          </div>
-                        </div>
-                      ) : null}
-                    </>
-                  )}
+                  {paymentMode === "membership" && membershipShort ? (
+                    <p className="rounded-lg bg-danger-surface px-2 py-1.5 text-[9px] font-medium text-danger">
+                      Membership credit is short by{" "}
+                      {inr(pricing.total - membershipCredit)}. Use split payment or
+                      another method.
+                    </p>
+                  ) : null}
+                  {paymentMode === "membership" && membership ? (
+                    <div className="rounded-lg border border-success/20 bg-success-surface px-2 py-1.5 text-[9px] text-success">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">Membership</span>
+                        <span className="font-bold">
+                          {inr(membershipCredit)} credit
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+                  {paymentMode === "wallet" && walletInfo ? (
+                    <div className="rounded-lg border border-info/20 bg-info-surface px-2 py-1.5 text-[9px] text-info">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">Wallet</span>
+                        <span className="font-bold">
+                          {inr(walletInfo.balance || 0)} balance
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[8px]">
+                        Points: {Number(walletInfo.points || 0)}
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              )}
 
                   {!alreadyPaid && !isCancelledDraft ? (
                     <button
@@ -929,30 +894,30 @@ export default function PosCart({
                 </>
               )}
 
-              {!alreadyPaid && !isCancelledDraft ? (
-                <div className="hidden lg:block">{chargeButton}</div>
-              ) : null}
-              {isCancelledDraft ? (
-                <>
-                  {chargeButton}
-                  <p
-                    className={`text-center text-[9px] font-medium ${cancelledTookMoney ? "text-violet-600" : "text-slate-500"}`}
-                  >
-                    {cancelledTookMoney
-                      ? "This order was cancelled after its payment was taken - the money went back (payment refunded). Reopen its status to charge again."
-                      : "This order was cancelled before any payment was taken - there is nothing to refund. Reopen its status to charge again."}
-                  </p>
-                </>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+          {!alreadyPaid && !isCancelledDraft ? (
+            <div className="hidden lg:block">{chargeButton}</div>
+          ) : null}
+          {isCancelledDraft ? (
+            <>
+              {chargeButton}
+              <p
+                className={`text-center text-[9px] font-medium ${ cancelledTookMoney ? "text-info" : "text-muted-foreground" }`}
+              >
+                {cancelledTookMoney
+                  ? "This order was cancelled after its payment was taken - the money went back (payment refunded). Reopen its status to charge again."
+                  : "This order was cancelled before any payment was taken - there is nothing to refund. Reopen its status to charge again."}
+              </p>
+            </>
+          ) : null}
+        </div>
+      </div>
+      ) : null}
       </div>
 
       {cart.length > 0 && !alreadyPaid && !isCancelledDraft ? (
-        <div className="shrink-0 border-t border-slate-200 bg-gradient-to-t from-white to-slate-50 px-3 pb-2 pt-2 shadow-[0_-4px_14px_rgba(15,23,42,0.06)] lg:hidden">
+        <div className="shrink-0 border-t border-border bg-card px-3 pb-2 pt-2 shadow-none lg:hidden">
           {change > 0 && (
-            <div className="mb-1.5 flex items-center justify-between rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">
+            <div className="mb-1.5 flex items-center justify-between rounded-lg bg-success-surface px-2 py-1 text-[10px] font-bold text-success">
               <span>Change</span>
               <span>{inr(change)}</span>
             </div>
@@ -967,12 +932,12 @@ export default function PosCart({
 function SummaryRow({ label, value, accent }) {
   return (
     <div className="flex items-center justify-between">
-      <span className="text-slate-500">{label}</span>
+      <span className="text-muted-foreground">{label}</span>
       <span
         className={
           accent === "emerald"
-            ? "font-medium text-emerald-600"
-            : "font-medium text-slate-700"
+            ? "font-medium text-success"
+            : "font-medium text-muted-foreground"
         }
       >
         {value}
@@ -1010,18 +975,18 @@ function CartLine({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div className="rounded-xl border border-border bg-card p-2 shadow-none">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-slate-800">
+            <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-foreground">
               {item.name}
             </p>
-            <span className="shrink-0 text-[11px] font-black text-slate-900">
+            <span className="shrink-0 text-[11px] font-black text-foreground">
               {inr(Number(item.unitPrice || 0) * Number(item.qty || 0))}
             </span>
           </div>
-          <p className="mt-0.5 text-[9px] text-slate-400">
+          <p className="mt-0.5 text-[9px] text-muted-foreground/60">
             {inr(item.unitPrice)} each
             {item.addons?.length > 0 &&
               ` · + ${item.addons.map((addon) => addon.name).join(", ")}`}
@@ -1039,26 +1004,26 @@ function CartLine({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50/80">
+          <div className="flex items-center rounded-lg border border-border bg-muted/80">
             <button
               type="button"
               disabled={disabled}
               onClick={() =>
                 onQtyChange(item.lineId, Math.max(0, Number(item.qty) - 1))
               }
-              className="flex h-6 w-6 items-center justify-center rounded-l-lg text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-6 w-6 items-center justify-center rounded-l-lg text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Decrease quantity"
             >
               <Minus className="h-3 w-3" />
             </button>
-            <span className="w-5 text-center text-[11px] font-bold text-slate-800">
+            <span className="w-5 text-center text-[11px] font-bold text-foreground">
               {item.qty}
             </span>
             <button
               type="button"
               disabled={disabled}
               onClick={() => onQtyChange(item.lineId, Number(item.qty) + 1)}
-              className="flex h-6 w-6 items-center justify-center rounded-r-lg text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-6 w-6 items-center justify-center rounded-r-lg text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Increase quantity"
             >
               <Plus className="h-3 w-3" />
@@ -1070,7 +1035,7 @@ function CartLine({
               onNotes(item.lineId, { _editingNotes: !editingNotes })
             }
             disabled={savingNotes || disabled}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-md p-1 text-muted-foreground/60 hover:bg-muted hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
             aria-label={item.notes ? "Edit note" : "Add note"}
             title={item.notes ? "Edit note" : "Add note"}
           >
@@ -1080,7 +1045,7 @@ function CartLine({
             type="button"
             disabled={disabled}
             onClick={() => onRemove(item.lineId)}
-            className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-md p-1 text-muted-foreground/60 hover:bg-danger-surface hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Remove item"
             title="Remove item"
           >
@@ -1113,15 +1078,15 @@ function CartLine({
           />
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
-            className="h-7 min-w-[48px] px-2 text-[9px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            className="h-7 min-w-[48px] px-2 text-[9px]"
             onClick={saveNotes}
             disabled={savingNotes}
           >
             {savingNotes ? (
               <span className="flex items-center gap-1">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-border border-t-foreground" />
                 Saving
               </span>
             ) : (

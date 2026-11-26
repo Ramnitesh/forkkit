@@ -3288,7 +3288,7 @@ export default function BookingPage({ data }) {
                             onChange={(event) =>
                               setUseMembership(event.target.checked)
                             }
-                            className="h-4 w-4 accent-green-600 disabled:cursor-not-allowed"
+                            className="h-4 w-4 accent-[var(--storefront-primary)] disabled:cursor-not-allowed"
                           />
 
                           <span className="text-sm">
@@ -3359,7 +3359,7 @@ export default function BookingPage({ data }) {
                             onChange={(event) =>
                               setUseWallet(event.target.checked)
                             }
-                            className="h-4 w-4 accent-orange-500"
+                            className="h-4 w-4 accent-[var(--storefront-primary)]"
                           />
 
                           <span className="text-sm">

@@ -153,11 +153,11 @@ export default function PosCatalog({
   );
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-slate-50 lg:h-auto lg:flex-1">
-      <div className="space-y-2 border-b border-slate-200/80 bg-slate-50 px-3 pb-2 pt-2 sm:px-4">
+    <section className="flex h-full min-h-0 flex-col bg-muted lg:h-auto lg:flex-1">
+      <div className="space-y-2 border-b border-border bg-muted px-3 pb-2 pt-2 sm:px-4">
         <div className="flex items-center gap-1.5">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
@@ -175,7 +175,7 @@ export default function PosCatalog({
                 onSearchChange("");
               }}
               placeholder="Search products..."
-              className="h-9 rounded-lg border-slate-200 bg-white pl-8 pr-14 text-[11px] shadow-sm"
+              className="h-9 rounded-lg border-border bg-card pl-8 pr-14 text-[11px] shadow-sm"
             />
             <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
               <button
@@ -187,7 +187,7 @@ export default function PosCatalog({
               >
                 <ScanLine className="h-3.5 w-3.5" />
               </button>
-              <kbd className="hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold text-slate-400 sm:inline-block">
+              <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground sm:inline-block">
                 F2
               </kbd>
             </div>
@@ -216,9 +216,11 @@ export default function PosCatalog({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
-        <div className="mb-2 flex items-center justify-between text-[11px] text-slate-500">
+       
+
+        <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
           <span>
-            <strong className="font-semibold text-slate-700">
+            <strong className="font-semibold text-muted-foreground">
               {filtered.length}
             </strong>{" "}
             products
@@ -235,13 +237,13 @@ export default function PosCatalog({
 
         {filtered.length === 0 ? (
           <div
-            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center ${showResources ? "h-28" : "h-[45vh]"}`}
+            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center ${ showResources ? "h-28" : "h-[45vh]" }`}
           >
-            <PackageOpen className="h-9 w-9 text-slate-300" />
-            <p className="mt-3 text-sm font-semibold text-slate-700">
+            <PackageOpen className="h-9 w-9 text-muted-foreground/40" />
+            <p className="mt-3 text-sm font-semibold text-muted-foreground">
               No products found
             </p>
-            <p className="mt-1 max-w-xs text-xs text-slate-500">
+            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
               Try another category or search term, or add a custom item.
             </p>
           </div>
@@ -260,13 +262,13 @@ export default function PosCatalog({
         )}
 
         {showResources && (
-          <div className="mt-5 border-t border-slate-200 pt-4">
-            <div className="mb-1.5 flex items-center justify-between text-[10px] text-slate-500">
-              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+          <div className="mt-5 border-t border-border pt-4">
+            <div className="mb-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 Resources
               </span>
               <span>
-                <strong className="font-semibold text-slate-700">
+                <strong className="font-semibold text-muted-foreground">
                   {filteredResources.length}
                 </strong>{" "}
                 available
@@ -335,17 +337,17 @@ function PosAddonDialog({ product, onOpenChange, onAdd }) {
                     [key]: !current[key],
                   }))
                 }
-                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${active ? "border-primary/30 bg-primary/5" : "border-slate-200 bg-white hover:border-slate-300"}`}
+                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${ active ? "border-primary/30 bg-primary/5" : "border-border bg-card hover:border-primary/20" }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${active ? "border-primary bg-primary text-primary-foreground" : "border-slate-300 bg-white text-transparent"}`}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${ active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card opacity-0" }`}
                 >
                   <Check className="h-3.5 w-3.5" />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-700">
+                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">
                   {addon.name}
                 </span>
-                <span className="shrink-0 text-xs font-bold text-slate-900">
+                <span className="shrink-0 text-xs font-bold text-foreground">
                   {Number(addon.price || 0) > 0
                     ? `+${inr(addon.price)}`
                     : "Free"}
@@ -365,7 +367,7 @@ function PosAddonDialog({ product, onOpenChange, onAdd }) {
           </Button>
           <Button
             type="button"
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
+            variant="primary"
             onClick={() =>
               onAdd(
                 selectedAddons.map((addon) => ({
@@ -397,7 +399,7 @@ function CategoryChip({ active, label, count, onClick }) {
       {label}
       <span
         className={`hidden rounded px-1 text-[9px] sm:inline-block ${
-          active ? "bg-primary/20 text-primary" : "bg-slate-100 text-slate-500"
+          active ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
         }`}
       >
         {count}
@@ -419,9 +421,9 @@ function ResourceCard({ resource, quantity, onAdd }) {
     <button
       type="button"
       onClick={onAdd}
-      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${quantity > 0 ? "border-sky-300 bg-sky-50/50 ring-1 ring-sky-200 hover:border-sky-300" : "border-slate-200 bg-white hover:border-sky-200"}`}
+      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-none transition hover:-translate-y-0.5 ${ quantity > 0 ? "border-primary/30 bg-primary/5 ring-1 ring-primary/20 hover:border-primary/30" : "border-border bg-card hover:border-primary/20" }`}
     >
-      <div className="relative h-[62px] overflow-hidden bg-gradient-to-br from-sky-50 via-indigo-50 to-slate-100">
+      <div className="relative h-[62px] overflow-hidden bg-muted">
         {image ? (
           <img
             src={image}
@@ -429,17 +431,17 @@ function ResourceCard({ resource, quantity, onAdd }) {
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-sky-300">
+          <div className="flex h-full items-center justify-center text-muted-foreground/40">
             <Icon className="h-7 w-7" />
           </div>
         )}
 
         {quantity > 0 && (
           <>
-            <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-white shadow">
+            <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground shadow-none">
               {quantity}
             </span>
-            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow-none">
               ×{quantity}
             </span>
           </>
@@ -447,23 +449,23 @@ function ResourceCard({ resource, quantity, onAdd }) {
       </div>
 
       <div className="flex flex-1 flex-col px-2.5 pb-2 pt-2">
-        <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-800">
+        <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-foreground">
           {resource.name}
         </p>
-        <p className="mt-0.5 line-clamp-1 text-[9px] capitalize text-slate-400">
+        <p className="mt-0.5 line-clamp-1 text-[9px] capitalize text-muted-foreground">
           {meta}
         </p>
         <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
           <div className="leading-none">
-            <span className="text-[13px] font-bold text-slate-900">
+            <span className="text-[13px] font-bold text-foreground">
               {inr(price)}
             </span>
             {price <= 0 && (
-              <span className="ml-1 text-[9px] text-slate-400">no charge</span>
+              <span className="ml-1 text-[9px] text-muted-foreground">no charge</span>
             )}
           </div>
           <span
-            className={`flex h-6 w-6 items-center justify-center rounded-lg text-white transition ${quantity > 0 ? "bg-sky-500" : "bg-slate-900 group-hover:bg-sky-500"}`}
+            className={`flex h-6 w-6 items-center justify-center rounded-lg text-primary-foreground transition ${ quantity > 0 ? "bg-primary" : "bg-primary group-hover:bg-primary/90" }`}
           >
             {quantity > 0 ? (
               <Check className="h-3.5 w-3.5" />
@@ -489,7 +491,7 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
 
   return (
     <div
-      className={`group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${quantity > 0 ? "border-primary/30 bg-primary/5/50 ring-1 ring-primary/20" : "border-slate-200 bg-white hover:border-primary/20"}`}
+      className={`group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border shadow-none transition hover:-translate-y-0.5 ${ quantity > 0 ? "border-primary/30 bg-primary/5/50 ring-1 ring-primary/20" : "border-border bg-card hover:border-primary/20" }`}
     >
       <button
         type="button"
@@ -497,7 +499,7 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
         onClick={onAdd}
         className="flex h-full w-full flex-col text-left disabled:cursor-not-allowed disabled:opacity-55 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
       >
-        <div className="relative h-[72px] overflow-hidden bg-gradient-to-br from-primary/5 via-primary/5 to-slate-100">
+        <div className="relative h-[72px] overflow-hidden bg-muted">
           {image ? (
             <img
               src={image}
@@ -515,14 +517,14 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
           )}
 
           {quantity > 0 && (
-            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow">
+            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow-none">
               ×{quantity}
             </span>
           )}
 
           {Number(product.discountPrice) > 0 &&
             Number(product.discountPrice) < original && (
-              <span className="absolute left-1.5 top-1.5 rounded-md bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+              <span className="absolute left-1.5 top-1.5 rounded-md bg-success px-1.5 py-0.5 text-[9px] font-bold text-success-foreground">
                 {Math.round(
                   ((original - Number(product.discountPrice)) / original) * 100,
                 )}
@@ -531,24 +533,24 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
             )}
 
           {outOfStock && (
-            <span className="absolute inset-0 flex items-center justify-center bg-slate-900/50 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="absolute inset-0 flex items-center justify-center bg-foreground/50 text-[10px] font-bold uppercase tracking-wider text-background">
               Out of stock
             </span>
           )}
         </div>
 
         <div className="flex flex-1 flex-col px-2.5 pb-2 pt-2">
-          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-slate-800">
+          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-foreground">
             {product.name}
           </p>
           <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
             <div className={`leading-none ${quantity > 0 ? "pr-14" : ""}`}>
-              <span className="text-[13px] font-bold text-slate-900">
+              <span className="text-[13px] font-bold text-foreground">
                 {inr(price)}
               </span>
               {Number(product.discountPrice) > 0 &&
                 Number(product.discountPrice) < original && (
-                  <span className="ml-1 text-[9px] text-slate-400 line-through">
+                  <span className="ml-1 text-[9px] text-muted-foreground line-through">
                     {inr(original)}
                   </span>
                 )}
@@ -563,16 +565,16 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
       </button>
 
       {quantity > 0 && (
-        <div className="absolute bottom-1.5 right-1.5 flex items-center rounded-lg border border-primary/20 bg-white shadow-sm">
+        <div className="absolute bottom-1.5 right-1.5 flex items-center rounded-lg border border-primary/20 bg-card shadow-none">
           <button
             type="button"
             onClick={() => onQtyChange?.(product.id, quantity - 1)}
-            className="flex h-6 w-6 items-center justify-center rounded-l-lg text-slate-600 hover:bg-primary/5"
+            className="flex h-6 w-6 items-center justify-center rounded-l-lg text-muted-foreground hover:bg-primary/5"
             aria-label={`Remove one ${product.name}`}
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
-          <span className="min-w-5 text-center text-[11px] font-bold text-slate-900">
+          <span className="min-w-5 text-center text-[11px] font-bold text-foreground">
             {quantity}
           </span>
           <button

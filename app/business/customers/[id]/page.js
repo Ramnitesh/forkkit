@@ -37,10 +37,10 @@ const date = (value) =>
       })
     : "-";
 
-function Metric({ label, value, icon: Icon, tone = "text-slate-900" }) {
+function Metric({ label, value, icon: Icon, tone = "text-foreground" }) {
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-none">
+      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <Icon className="h-3.5 w-3.5" />
         {label}
       </div>
@@ -252,26 +252,26 @@ export default function CustomerDetailsPage() {
     .toUpperCase();
 
   return (
-    <main className="w-full bg-slate-50/70 px-4 py-5 sm:px-6 lg:px-8">
+    <main className="w-full bg-muted px-4 py-5 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-5 flex items-center justify-between gap-3">
           <Link
             href="/business/customers"
-            className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950"
+            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" /> Customers
           </Link>
           <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${customer.isActive === false ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${customer.isActive === false ? "bg-danger-surface text-danger-foreground" : "bg-success-surface text-success-foreground"}`}
           >
             {customer.isActive === false ? "Inactive" : "Active"}
           </span>
         </div>
 
-        <Card className="overflow-hidden border-slate-200 shadow-sm">
+        <Card className="overflow-hidden border-border shadow-none">
           <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground text-xl font-bold text-white shadow-md">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-none">
                 {initials}
               </div>
               <div className="min-w-0">
@@ -298,10 +298,10 @@ export default function CustomerDetailsPage() {
                   </div>
                 ) : (
                   <>
-                    <h1 className="truncate text-2xl font-bold tracking-tight text-slate-950">
+                    <h1 className="truncate text-2xl font-bold tracking-tight text-foreground">
                       {customer.name || "Unnamed customer"}
                     </h1>
-                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         <Phone className="h-3.5 w-3.5" />
                         {customer.phone}
@@ -316,7 +316,7 @@ export default function CustomerDetailsPage() {
                   </>
                 )}
                 {activeMembership && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary">
                     <CheckCircle2 className="h-3.5 w-3.5" />{" "}
                     {activeMembership.planName} member · valid until{" "}
                     {date(activeMembership.expiresAt)}
@@ -354,8 +354,8 @@ export default function CustomerDetailsPage() {
                     size="sm"
                     className={
                       customer.isActive === false
-                        ? "text-emerald-700"
-                        : "text-rose-700"
+                        ? "text-success"
+                        : "text-danger"
                     }
                     onClick={toggleActive}
                   >
@@ -401,7 +401,7 @@ export default function CustomerDetailsPage() {
             label="Wallet balance"
             value={inr(customer.walletBalance)}
             icon={Wallet}
-            tone="text-emerald-700"
+            tone="text-success"
           />
           <Metric
             label="Reward points"
@@ -421,8 +421,8 @@ export default function CustomerDetailsPage() {
               <style>{`.membership-panel > .mt-4, .membership-panel > .mt-5 { display: none; }`}</style>
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-semibold text-slate-950">Memberships</h2>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <h2 className="font-semibold text-foreground">Memberships</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Plan benefits and membership credit.
                   </p>
                 </div>
@@ -460,7 +460,7 @@ export default function CustomerDetailsPage() {
                       onClick={() =>
                         setShowCancelledMemberships((value) => !value)
                       }
-                      className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      className="flex w-full items-center justify-between rounded-lg border border-border bg-muted px-3 py-2 text-xs font-semibold text-foreground hover:bg-accent"
                     >
                       Cancelled memberships (
                       {
@@ -490,11 +490,11 @@ export default function CustomerDetailsPage() {
                                     value === m.id ? null : m.id,
                                   )
                                 }
-                                className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs hover:bg-slate-50"
+                                className="flex w-full items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-left text-xs hover:bg-muted"
                               >
                                 <span>
                                   <b>{m.planName}</b>
-                                  <span className="ml-2 text-slate-500">
+                                  <span className="ml-2 text-muted-foreground">
                                     Cancelled · {date(m.expiresAt)}
                                   </span>
                                 </span>
@@ -598,19 +598,19 @@ export default function CustomerDetailsPage() {
                     return (
                       <div
                         key={m.id}
-                        className={`rounded-2xl border p-4 ${status === "active" ? "border-amber-200 bg-amber-50/40" : "border-slate-200"}`}
+                        className={`rounded-2xl border p-4 ${status === "active" ? "border-primary/20 bg-primary/5" : "border-border"}`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="flex items-center gap-2">
                               <h3 className="font-semibold">{m.planName}</h3>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${status === "active" ? "bg-success-surface text-success-foreground" : "bg-muted text-muted-foreground"}`}
                               >
                                 {status}
                               </span>
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-muted-foreground">
                               Member since {date(m.startedAt)} · valid until{" "}
                               {date(m.expiresAt)}
                             </p>
@@ -622,22 +622,22 @@ export default function CustomerDetailsPage() {
                           </span>
                         </div>
                         <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
-                          <div className="rounded-xl bg-white/80 p-2.5">
-                            <p className="text-[10px] uppercase text-slate-500">
+                          <div className="rounded-xl bg-card/80 p-2.5">
+                            <p className="text-[10px] uppercase text-muted-foreground">
                               Paid
                             </p>
                             <p className="mt-1 font-semibold">{inr(paid)}</p>
                           </div>
-                          <div className="rounded-xl bg-white/80 p-2.5">
-                            <p className="text-[10px] uppercase text-slate-500">
+                          <div className="rounded-xl bg-card/80 p-2.5">
+                            <p className="text-[10px] uppercase text-muted-foreground">
                               Credit left
                             </p>
                             <p className="mt-1 font-semibold">
                               {inr(remaining)}
                             </p>
                           </div>
-                          <div className="rounded-xl bg-white/80 p-2.5">
-                            <p className="text-[10px] uppercase text-slate-500">
+                          <div className="rounded-xl bg-card/80 p-2.5">
+                            <p className="text-[10px] uppercase text-muted-foreground">
                               Uses
                             </p>
                             <p className="mt-1 font-semibold">
@@ -657,20 +657,20 @@ export default function CustomerDetailsPage() {
               )}
             </Card>
             <Card className="p-5 sm:p-6">
-              <h2 className="font-semibold text-slate-950">Recent orders</h2>
+              <h2 className="font-semibold text-foreground">Recent orders</h2>
               {detail.orders?.length ? (
                 <div className="mt-4 divide-y">
                   {detail.orders.map((order) => (
                     <Link
                       key={order.id}
                       href={`/business/orders?view=pos&orderId=${encodeURIComponent(order.id)}`}
-                      className="flex items-center justify-between gap-3 py-3 transition hover:bg-slate-50"
+                      className="flex items-center justify-between gap-3 py-3 transition hover:bg-muted"
                     >
                       <div>
                         <p className="text-sm font-medium capitalize">
                           {order.mode || "Order"}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {date(order.createdAt)} ·{" "}
                           <span className="capitalize">{order.status}</span>
                         </p>
@@ -688,8 +688,8 @@ export default function CustomerDetailsPage() {
           </div>
           <div className="space-y-5">
             <Card className="p-5">
-              <h2 className="font-semibold text-slate-950">Wallet history</h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <h2 className="font-semibold text-foreground">Wallet history</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
                 Latest account adjustments.
               </p>
               {detail.walletTransactions?.length ? (
@@ -703,12 +703,12 @@ export default function CustomerDetailsPage() {
                         <p className="truncate text-sm font-medium">
                           {txn.reason || txn.type}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {date(txn.createdAt)}
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 text-sm font-semibold ${txn.type === "credit" ? "text-emerald-600" : "text-rose-600"}`}
+                        className={`shrink-0 text-sm font-semibold ${txn.type === "credit" ? "text-success" : "text-danger"}`}
                       >
                         {txn.type === "credit" ? "+" : "−"}
                         {inr(txn.amount)}
@@ -721,22 +721,22 @@ export default function CustomerDetailsPage() {
               )}
             </Card>
             <Card className="p-5">
-              <h2 className="font-semibold text-slate-950">Customer profile</h2>
+              <h2 className="font-semibold text-foreground">Customer profile</h2>
               <div className="mt-4 space-y-3 text-sm">
                 <div className="flex justify-between gap-3">
-                  <span className="text-slate-500">Joined</span>
+                  <span className="text-muted-foreground">Joined</span>
                   <span className="font-medium">
                     {date(customer.createdAt)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-slate-500">Source</span>
+                  <span className="text-muted-foreground">Source</span>
                   <span className="capitalize font-medium">
                     {customer.source || "-"}
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-slate-500">Last seen</span>
+                  <span className="text-muted-foreground">Last seen</span>
                   <span className="font-medium">
                     {date(customer.lastSeenAt)}
                   </span>
@@ -830,15 +830,15 @@ export default function CustomerDetailsPage() {
           </div>
         )}
       </div>
-      <style>{`.membership-new > button { border-color: rgb(254 202 202); background: rgb(255 241 242); padding: .75rem; } .membership-new > button:hover { background: rgb(255 228 230); } .membership-new > button + div { border: 1px solid rgb(254 202 202); border-top: 0; border-radius: 0 0 .75rem .75rem; margin-top: -0.5rem; padding: .75rem; background: rgb(255 250 250); }`}</style>
+      <style>{`.membership-new > button { border-color: hsl(var(--danger)); background: hsl(var(--danger-surface)); padding: .75rem; } .membership-new > button:hover { background: hsl(var(--danger)); } .membership-new > button + div { border: 1px solid hsl(var(--danger)); border-top: 0; border-radius: 0 0 .75rem .75rem; margin-top: -0.5rem; padding: .75rem; background: hsl(var(--card)); }`}</style>
     </main>
   );
 }
 
 function Empty({ text }) {
   return (
-    <div className="mt-4 rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-      <UserRound className="mx-auto mb-2 h-5 w-5 text-slate-300" />
+    <div className="mt-4 rounded-xl bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
+      <UserRound className="mx-auto mb-2 h-5 w-5 text-muted-foreground/40" />
       {text}
     </div>
   );
@@ -881,31 +881,31 @@ function MembershipDetail({
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") onOpen();
       }}
-      className={`cursor-pointer rounded-lg border p-2 text-sm transition hover:shadow-sm ${active ? "border-amber-300 bg-amber-50/50" : "border-slate-200 bg-white"}`}
+      className={`cursor-pointer rounded-lg border p-2 text-sm transition hover:shadow-none ${active ? "border-primary/20 bg-primary/5" : "border-border bg-card"}`}
     >
       <div className="flex flex-wrap items-center gap-1">
         <b className="text-xs">{m.planName}</b>
         <span
-          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold capitalize ${active ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}
+          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold capitalize ${active ? "bg-success-surface text-success-foreground" : "bg-danger-surface text-danger-foreground"}`}
         >
           {status}
         </span>
         {m.sharedRunId && (
-          <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-700">
+          <span className="rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold text-accent-foreground">
             Share · {inr(m.remaining)} left
           </span>
         )}
         {m.groupName && (
-          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px]">
+          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px]">
             {m.groupName}
           </span>
         )}
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-1 sm:grid-cols-4">
         {tiles.map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded bg-white/80 px-1.5 py-1">
+          <div key={label} className="min-w-0 rounded bg-card/80 px-1.5 py-1">
             <p
-              className="truncate text-[7px] uppercase tracking-wide text-slate-500"
+              className="truncate text-[7px] uppercase tracking-wide text-muted-foreground"
               title={label}
             >
               {label}
@@ -921,13 +921,13 @@ function MembershipDetail({
       </div>
       {paid > 0 && (
         <>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-200">
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-amber-500"
+              className="h-full rounded-full bg-primary"
               style={{ width: `${Math.min(100, (used / paid) * 100)}%` }}
             />
           </div>
-          <p className="mt-0.5 text-[9px] text-slate-500">
+          <p className="mt-0.5 text-[9px] text-muted-foreground">
             {inr(used)} of {inr(paid)} membership credit used
           </p>
         </>
@@ -971,7 +971,7 @@ function MembershipDetail({
         </div>
       )}
       {m.sharedRunId && topupAvailable <= 0 && (
-        <p className="mt-1.5 text-[9px] text-slate-500">
+        <p className="mt-1.5 text-[9px] text-muted-foreground">
           This shared plan is fully funded; no top up is available.
         </p>
       )}

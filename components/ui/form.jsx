@@ -83,7 +83,7 @@ const FormControl = React.forwardRef(({ ...props }, ref) => {
           ? `${formDescriptionId}`
           : `${formDescriptionId} ${formMessageId}`
       }
-      aria-invalid={!!error}
+      aria-invalid={error ? "true" : undefined}
       {...props} />
   );
 })
@@ -114,6 +114,7 @@ const FormMessage = React.forwardRef(({ className, children, ...props }, ref) =>
     <p
       ref={ref}
       id={formMessageId}
+      aria-live="polite"
       className={cn("text-[0.8rem] font-medium text-destructive", className)}
       {...props}>
       {body}

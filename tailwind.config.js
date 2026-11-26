@@ -37,6 +37,30 @@ module.exports = {
             DEFAULT: 'hsl(var(--destructive))',
             foreground: 'hsl(var(--destructive-foreground))'
           },
+          success: {
+            DEFAULT: 'hsl(var(--success))',
+            foreground: 'hsl(var(--success-foreground))',
+            surface: 'hsl(var(--success-surface))'
+          },
+          warning: {
+            DEFAULT: 'hsl(var(--warning))',
+            foreground: 'hsl(var(--warning-foreground))',
+            surface: 'hsl(var(--warning-surface))'
+          },
+          danger: {
+            DEFAULT: 'hsl(var(--danger))',
+            foreground: 'hsl(var(--danger-foreground))',
+            surface: 'hsl(var(--danger-surface))'
+          },
+          info: {
+            DEFAULT: 'hsl(var(--info))',
+            foreground: 'hsl(var(--info-foreground))',
+            surface: 'hsl(var(--info-surface))'
+          },
+          whatsapp: {
+            DEFAULT: 'hsl(var(--whatsapp))',
+            foreground: 'hsl(var(--whatsapp-foreground))'
+          },
           muted: {
             DEFAULT: 'hsl(var(--muted))',
             foreground: 'hsl(var(--muted-foreground))'

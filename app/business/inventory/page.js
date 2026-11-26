@@ -26,10 +26,10 @@ import { Card } from "@/components/ui/card";
 const UNITS = ["pcs", "kg", "g", "l", "ml", "pack", "box", "dozen"];
 
 const STATUS_STYLES = {
-  ok: "bg-green-100 text-green-700",
-  low: "bg-amber-100 text-amber-700",
-  out: "bg-red-100 text-red-700",
-  expired: "bg-red-100 text-red-700",
+  ok: "bg-success-surface text-success",
+  low: "bg-warning-surface text-warning",
+  out: "bg-danger-surface text-danger",
+  expired: "bg-danger-surface text-danger",
 };
 
 const STATUS_LABELS = {
@@ -135,7 +135,7 @@ export default function BusinessInventoryPage() {
           plan.
         </p>
         <Link href={featureUpgradeHref("inventory")}>
-          <Button className="mt-5 bg-primary text-primary-foreground">
+          <Button variant="primary" className="mt-5">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>
@@ -371,7 +371,7 @@ export default function BusinessInventoryPage() {
         </div>
 
         <Button
-          className="bg-primary text-primary-foreground"
+          variant="primary"
           onClick={() => setShowAdd(true)}
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -382,13 +382,13 @@ export default function BusinessInventoryPage() {
       {alerts.low + alerts.expiringSoon > 0 && (
         <div className="flex flex-wrap gap-2">
           {alerts.low > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-surface px-3 py-1 text-xs font-medium text-danger">
               <PackageX className="h-3.5 w-3.5" />
               {alerts.low} need attention
             </span>
           )}
           {alerts.expiringSoon > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-surface px-3 py-1 text-xs font-medium text-warning">
               <CalendarClock className="h-3.5 w-3.5" />
               {alerts.expiringSoon} expiring within 7 days
             </span>
@@ -426,7 +426,7 @@ export default function BusinessInventoryPage() {
                       </span>
 
                       {!item.isActive && (
-                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-500">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                           Disabled
                         </span>
                       )}
@@ -456,7 +456,7 @@ export default function BusinessInventoryPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => openHistory(item)}
-                      className="text-neutral-500"
+                      className="text-muted-foreground"
                       title="Stock history"
                     >
                       <History className="h-3.5 w-3.5" />
@@ -483,7 +483,7 @@ export default function BusinessInventoryPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => deleteItem(item)}
-                      className="text-red-600 hover:bg-red-50"
+                      className="text-danger hover:bg-danger-surface"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -502,7 +502,7 @@ export default function BusinessInventoryPage() {
           onClick={() => setShowAdd(false)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-bold">Add inventory item</h3>
@@ -522,7 +522,7 @@ export default function BusinessInventoryPage() {
                 <Label htmlFor="inv-product">Linked product (optional)</Label>
                 <select
                   id="inv-product"
-                  className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                   value={form.productId}
                   onChange={(e) =>
                     setForm({ ...form, productId: e.target.value })
@@ -546,7 +546,7 @@ export default function BusinessInventoryPage() {
                   <Label htmlFor="inv-unit">Unit</Label>
                   <select
                     id="inv-unit"
-                    className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                    className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                     value={form.unit}
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
                   >
@@ -615,13 +615,13 @@ export default function BusinessInventoryPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="flex-1"
                 onClick={() => setShowAdd(false)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-primary text-primary-foreground"
+                variant="primary" className="flex-1"
                 onClick={addItem}
                 disabled={adding}
               >
@@ -640,7 +640,7 @@ export default function BusinessInventoryPage() {
           onClick={() => setEditing(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-bold">Edit item</h3>
@@ -661,7 +661,7 @@ export default function BusinessInventoryPage() {
                 <Label htmlFor="edit-product">Linked product</Label>
                 <select
                   id="edit-product"
-                  className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                   value={editForm.productId}
                   onChange={(e) =>
                     setEditForm({ ...editForm, productId: e.target.value })
@@ -681,7 +681,7 @@ export default function BusinessInventoryPage() {
                   <Label htmlFor="edit-unit">Unit</Label>
                   <select
                     id="edit-unit"
-                    className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                    className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                     value={editForm.unit}
                     onChange={(e) =>
                       setEditForm({ ...editForm, unit: e.target.value })
@@ -747,13 +747,13 @@ export default function BusinessInventoryPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="flex-1"
                 onClick={() => setEditing(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-primary text-primary-foreground"
+                variant="primary" className="flex-1"
                 onClick={saveEdit}
                 disabled={savingEdit}
               >
@@ -774,7 +774,7 @@ export default function BusinessInventoryPage() {
           onClick={() => setAdjusting(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-bold">Adjust stock</h3>
@@ -787,7 +787,7 @@ export default function BusinessInventoryPage() {
                 <Label htmlFor="adj-type">Type</Label>
                 <select
                   id="adj-type"
-                  className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                   value={adjustForm.type}
                   onChange={(e) =>
                     setAdjustForm({ ...adjustForm, type: e.target.value })
@@ -832,13 +832,13 @@ export default function BusinessInventoryPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="flex-1"
                 onClick={() => setAdjusting(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-primary text-primary-foreground"
+                variant="primary" className="flex-1"
                 onClick={saveAdjust}
                 disabled={savingAdjust || !adjustForm.qty}
               >
@@ -859,7 +859,7 @@ export default function BusinessInventoryPage() {
           onClick={() => setHistoryItem(null)}
         >
           <div
-            className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+            className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2">
@@ -899,7 +899,7 @@ export default function BusinessInventoryPage() {
                     </div>
 
                     <span
-                      className={`text-sm font-bold ${ Number(movement.qty) >= 0 ? "text-green-600" : "text-red-600" }`}
+                      className={`text-sm font-bold ${ Number(movement.qty) >= 0 ? "text-success" : "text-danger" }`}
                     >
                       {Number(movement.qty) >= 0 ? "+" : ""}
                       {movement.qty}
@@ -911,7 +911,7 @@ export default function BusinessInventoryPage() {
 
             <Button
               variant="outline"
-              className="mt-4 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="mt-4 w-full"
               onClick={() => setHistoryItem(null)}
             >
               Close

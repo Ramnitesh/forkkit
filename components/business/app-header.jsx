@@ -112,7 +112,7 @@ const PAGE_ITEMS = [
   { match: /^\/business\/subscription/, name: "Subscription", icon: Sparkles },
 ];
 
-function pageMeta(pathname) {
+export function getBusinessPageMeta(pathname) {
   return PAGE_ITEMS.find(({ match }) => match.test(pathname)) || PAGE_ITEMS[0];
 }
 
@@ -223,9 +223,10 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const audioCtxRef = useRef(null);
 
   const serviceTemplate = isServiceTemplate(tenant?.template);
-  const page = pageMeta(pathname || "");
+  const page = getBusinessPageMeta(pathname || "");
   const PageIcon = page.icon;
   const title = serviceTemplate && page.service ? page.service : page.name;
+  const isDashboard = /^\/business\/?$/.test(pathname || "");
 
   /*
    * The bell and background push both expose order/customer activity, so
@@ -1054,23 +1055,23 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   return (
-    <header className="z-20 flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:px-5">
+    <header className="relative z-20 flex h-14 w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-neutral-200 bg-white/95 px-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur sm:px-5">
       {/* LEFT - menu (mobile), page icon + page name */}
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={onMenuClick}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition lg:hidden border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 shadow-sm transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 lg:hidden"
           aria-label="Open menu"
         >
           <Menu className="h-5 w-5" />
         </button>
 
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+        <span className={`${isDashboard ? "hidden sm:flex" : "flex"} h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm`}>
           <PageIcon className="h-4 w-4" />
         </span>
 
-        <span className="min-w-0">
+        <span className={`${isDashboard ? "hidden sm:block" : "block"} min-w-0`}>
           <span className="flex items-center gap-2">
             <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-neutral-900 sm:text-[15px]">
               {title}
@@ -1117,7 +1118,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           </button>
 
           {bellOpen && (
-            <div className="fixed left-2 right-2 top-16 z-50 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[400px]">
+            <div className="fixed left-3 right-3 top-[3.75rem] z-50 max-h-[calc(100dvh-4.5rem)] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:max-h-none sm:w-[400px]">
               <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl shadow-neutral-900/10">
                 <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
                   <div className="flex items-center gap-2">
@@ -1189,7 +1190,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                   </div>
                 )}
 
-                <div className="max-h-[62vh] overflow-y-auto sm:max-h-[420px]">
+                <div className="max-h-[calc(100dvh-11.5rem)] overflow-y-auto sm:max-h-[420px]">
                   {feed.notifications.length === 0 ? (
                     <div className="flex flex-col items-center py-10 text-center">
                       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100">
@@ -1416,6 +1417,24 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           )}
         </div>
       </div>
+
+      {isDashboard && (
+        <Link
+          href="/business"
+          className="absolute left-1/2 top-2 z-10 -translate-x-1/2 lg:hidden"
+          aria-label="Indocia dashboard"
+        >
+          <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
+            <img
+              src="/indocia.webp"
+              alt="Indocia"
+              className="h-12 w-28 rounded-xl object-cover"
+            />
+          </span>
+        </Link>
+      )}
+
+
 
       <Dialog
         open={pushPromptOpen}

@@ -513,7 +513,7 @@ ${storefrontUrl}
             previewRefs.current[campaign.id] = element;
           }
         }}
-        className={`relative mx-auto w-full overflow-hidden bg-white shadow-xl ${ hidden ? "pointer-events-none absolute -left-[99999px] top-0" : "" }`}
+        className={`relative mx-auto w-full overflow-hidden bg-card ${ hidden ? "pointer-events-none absolute -left-[99999px] top-0" : "" }`}
         style={{
           maxWidth: "520px",
           aspectRatio: "4 / 5",
@@ -614,7 +614,7 @@ ${storefrontUrl}
                 }}
               >
                 <div
-                  className="truncate font-bold text-slate-900"
+                  className="truncate font-bold text-foreground"
                   style={{
                     fontSize: "clamp(12px, 3.1vw, 20px)",
                     lineHeight: "1.15",
@@ -624,7 +624,7 @@ ${storefrontUrl}
                 </div>
 
                 <div
-                  className="text-slate-400"
+                  className="text-muted-foreground"
                   style={{
                     marginTop: "2%",
                     fontSize: "clamp(7px, 2vw, 12px)",
@@ -685,7 +685,7 @@ ${storefrontUrl}
             </h2>
 
             <p
-              className="mx-auto text-slate-500"
+              className="mx-auto text-muted-foreground"
               style={{
                 marginTop: "3%",
                 marginBottom: 0,
@@ -742,7 +742,7 @@ ${storefrontUrl}
           {/* VALID UNTIL */}
           {campaign.validUntil && (
             <div
-              className="flex shrink-0 items-center justify-center text-slate-500"
+              className="flex shrink-0 items-center justify-center text-muted-foreground"
               style={{
                 marginTop: "3.5%",
                 gap: "1.5%",
@@ -776,7 +776,7 @@ ${storefrontUrl}
             }}
           >
             <div
-              className="text-center font-bold uppercase text-slate-400"
+              className="text-center font-bold uppercase text-muted-foreground"
               style={{
                 fontSize: "clamp(6px, 1.7vw, 10px)",
                 lineHeight: "1.2",
@@ -802,7 +802,7 @@ ${storefrontUrl}
 
           {/* FOOTER */}
           <div
-            className="shrink-0 text-center font-medium text-slate-400"
+            className="shrink-0 text-center font-medium text-muted-foreground"
             style={{
               marginTop: "auto",
               paddingTop: "3%",
@@ -819,17 +819,17 @@ ${storefrontUrl}
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
+      <div className="min-h-screen bg-muted p-4 sm:p-6">
         <div className="mx-auto max-w-7xl">
-          <div className="h-10 w-64 animate-pulse rounded-xl bg-slate-200" />
+          <div className="h-10 w-64 animate-pulse rounded-xl bg-secondary" />
 
-          <div className="mt-3 h-5 w-96 max-w-full animate-pulse rounded-lg bg-slate-200" />
+          <div className="mt-3 h-5 w-96 max-w-full animate-pulse rounded-lg bg-secondary" />
 
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="h-72 animate-pulse rounded-2xl bg-white shadow-sm"
+                className="h-72 animate-pulse rounded-2xl bg-card shadow-none"
               />
             ))}
           </div>
@@ -842,11 +842,11 @@ ${storefrontUrl}
     return (
       <div className="flex min-h-[70vh] items-center justify-center p-6">
         <div className="text-center">
-          <Megaphone className="mx-auto h-10 w-10 text-slate-300" />
+          <Megaphone className="mx-auto h-10 w-10 text-muted-foreground/40" />
 
           <h2 className="mt-4 text-xl font-bold">Unable to load marketing</h2>
 
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-muted-foreground">
             Please refresh the page and try again.
           </p>
         </div>
@@ -855,22 +855,17 @@ ${storefrontUrl}
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
+    <div className="min-h-screen bg-muted p-4 sm:p-6">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm"
-                style={{
-                  backgroundColor: "#000000",
-                }}
-              >
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-none">
                 <Megaphone className="h-5 w-5" />
               </div>
 
               <div>
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-muted-foreground">
                   Create beautiful ads and share them individually or broadcast
                   them to all your customers on WhatsApp.
                 </p>
@@ -881,10 +876,7 @@ ${storefrontUrl}
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition hover:opacity-90 bg-primary text-primary-foreground hover:bg-primary/90"
-            style={{
-              backgroundColor: "#000000",
-            }}
+            className="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-none transition hover:bg-primary/90"
           >
             <Plus className="mr-2 h-4 w-4" />
             Create Advertisement
@@ -892,29 +884,18 @@ ${storefrontUrl}
         </div>
 
         {storefrontUrl && (
-          <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-none sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <div
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                style={{
-                  backgroundColor: "#d0c8c8",
-                  color: "#000000",
-                }}
-              >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
                 <ExternalLink className="h-4 w-4" />
               </div>
 
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-400">
+                <div className="text-xs font-semibold text-muted-foreground">
                   Your storefront
                 </div>
 
-                <div
-                  className="truncate text-sm font-semibold"
-                  style={{
-                    color: "#000000",
-                  }}
-                >
+                <div className="truncate text-sm font-semibold text-foreground">
                   {storefrontUrl}
                 </div>
               </div>
@@ -933,7 +914,7 @@ ${storefrontUrl}
         )}
 
         {campaigns.length === 0 ? (
-          <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+          <div className="mt-8 rounded-3xl border border-dashed border-border bg-card px-6 py-16 text-center">
             <div
               className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl"
               style={{
@@ -944,11 +925,11 @@ ${storefrontUrl}
               <Sparkles className="h-7 w-7" />
             </div>
 
-            <h2 className="mt-5 text-xl font-bold text-slate-900">
+            <h2 className="mt-5 text-xl font-bold text-foreground">
               Create your first advertisement
             </h2>
 
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
               Create festive offers, promotional campaigns, special events, or
               completely custom advertisements and share them with your
               customers.
@@ -957,10 +938,7 @@ ${storefrontUrl}
             <button
               type="button"
               onClick={openCreate}
-              className="mt-6 inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-              style={{
-                backgroundColor: "#000000",
-              }}
+              className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
               <Plus className="mr-2 h-4 w-4" />
               Create Advertisement
@@ -970,11 +948,11 @@ ${storefrontUrl}
           <div className="mt-8">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-foreground">
                   Your Advertisements
                 </h2>
 
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-muted-foreground">
                   {campaigns.length}{" "}
                   {campaigns.length === 1 ? "advertisement" : "advertisements"}{" "}
                   created
@@ -986,7 +964,7 @@ ${storefrontUrl}
               {campaigns.map((campaign) => (
                 <div
                   key={campaign.id}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                  className="overflow-hidden rounded-2xl border border-border bg-card shadow-none"
                 >
                   <div className="p-5">
                     <div className="flex items-start justify-between gap-3">
@@ -1001,11 +979,11 @@ ${storefrontUrl}
                         </div>
 
                         <div className="min-w-0">
-                          <h3 className="truncate font-bold text-slate-900">
+                          <h3 className="truncate font-bold text-foreground">
                             {getCampaignTitle(campaign)}
                           </h3>
 
-                          <p className="mt-0.5 text-xs text-slate-400">
+                          <p className="mt-0.5 text-xs text-muted-foreground">
                             {campaign.validUntil
                               ? `Valid until ${formatValidDate(
                                   campaign.validUntil,
@@ -1026,16 +1004,16 @@ ${storefrontUrl}
                       </div>
                     </div>
 
-                    <div className="mt-5 overflow-hidden rounded-2xl bg-slate-50">
+                    <div className="mt-5 overflow-hidden rounded-2xl bg-muted">
                       {renderAdvertisement(campaign)}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 border-t border-slate-100">
+                  <div className="grid grid-cols-3 border-t border-border">
                     <button
                       type="button"
                       onClick={() => handleCopy(campaign)}
-                      className="flex items-center justify-center gap-2 px-3 py-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                      className="flex items-center justify-center gap-2 px-3 py-3 text-xs font-semibold text-muted-foreground transition hover:bg-muted"
                     >
                       {copiedId === campaign.id ? (
                         <Check className="h-4 w-4" />
@@ -1049,7 +1027,7 @@ ${storefrontUrl}
                     <button
                       type="button"
                       onClick={() => openEdit(campaign)}
-                      className="flex items-center justify-center gap-2 border-l border-slate-100 px-3 py-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                      className="flex items-center justify-center gap-2 border-l border-border px-3 py-3 text-xs font-semibold text-muted-foreground transition hover:bg-muted"
                     >
                       <Pencil className="h-4 w-4" />
                       Edit
@@ -1058,19 +1036,19 @@ ${storefrontUrl}
                     <button
                       type="button"
                       onClick={() => deleteCampaign(campaign.id)}
-                      className="flex items-center justify-center gap-2 border-l border-slate-100 px-3 py-3 text-xs font-semibold text-red-500 transition hover:bg-red-50"
+                      className="flex items-center justify-center gap-2 border-l border-border px-3 py-3 text-xs font-semibold text-danger transition hover:bg-danger-surface"
                     >
                       <Trash2 className="h-4 w-4" />
                       Delete
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 border-t border-slate-100">
+                  <div className="grid grid-cols-2 border-t border-border">
                     <button
                       type="button"
                       disabled={downloadingId === campaign.id}
                       onClick={() => handleDownload(campaign)}
-                      className="flex items-center justify-center gap-2 px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                      className="flex items-center justify-center gap-2 px-3 py-3 text-sm font-semibold text-foreground transition hover:bg-muted disabled:opacity-50"
                     >
                       <Download className="h-4 w-4" />
 
@@ -1083,7 +1061,7 @@ ${storefrontUrl}
                       type="button"
                       disabled={sharingId === campaign.id}
                       onClick={() => handleWhatsApp(campaign)}
-                      className="flex items-center justify-center gap-2 border-l border-slate-100 px-3 py-3 text-sm font-semibold text-green-600 transition hover:bg-green-50 disabled:opacity-50"
+                      className="flex items-center justify-center gap-2 border-l border-border bg-whatsapp px-3 py-3 text-sm font-semibold text-whatsapp-foreground transition hover:bg-whatsapp/90 disabled:opacity-50"
                     >
                       <MessageCircle className="h-4 w-4" />
 
@@ -1099,16 +1077,16 @@ ${storefrontUrl}
         {showEditor && (
           <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-3 sm:p-6">
             <div className="mx-auto flex min-h-full max-w-6xl items-center justify-center">
-              <div className="w-full overflow-hidden rounded-3xl bg-white shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+              <div className="w-full overflow-hidden rounded-3xl bg-card shadow-sm">
+                <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
                   <div>
-                    <h2 className="text-lg font-bold text-slate-900">
+                    <h2 className="text-lg font-bold text-foreground">
                       {editingId
                         ? "Edit Advertisement"
                         : "Create Advertisement"}
                     </h2>
 
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       Create a branded image customers can share on WhatsApp.
                     </p>
                   </div>
@@ -1116,16 +1094,16 @@ ${storefrontUrl}
                   <button
                     type="button"
                     onClick={() => setShowEditor(false)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
                 <div className="grid lg:grid-cols-[420px_1fr]">
-                  <div className="border-b border-slate-100 p-5 lg:border-b-0 lg:border-r sm:p-6">
+                  <div className="border-b border-border p-5 lg:border-b-0 lg:border-r sm:p-6">
                     <div>
-                      <label className="mb-2 block text-sm font-semibold text-slate-700">
+                      <label className="mb-2 block text-sm font-semibold text-foreground">
                         Occasion
                       </label>
 
@@ -1160,7 +1138,7 @@ ${storefrontUrl}
 
                     {occasionId === "custom" && (
                       <div className="mt-5">
-                        <label className="mb-2 block text-sm font-semibold text-slate-700">
+                        <label className="mb-2 block text-sm font-semibold text-foreground">
                           Custom Occasion
                         </label>
 
@@ -1170,13 +1148,13 @@ ${storefrontUrl}
                             setCustomOccasion(event.target.value)
                           }
                           placeholder="e.g. Grand Opening"
-                          className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none transition focus:border-slate-400"
+                          className="h-11 w-full rounded-xl border border-border px-3 text-sm outline-none transition focus:border-primary"
                         />
                       </div>
                     )}
 
                     <div className="mt-5">
-                      <label className="mb-2 block text-sm font-semibold text-slate-700">
+                      <label className="mb-2 block text-sm font-semibold text-foreground">
                         Offer
                       </label>
 
@@ -1184,12 +1162,12 @@ ${storefrontUrl}
                         value={offer}
                         onChange={(event) => setOffer(event.target.value)}
                         placeholder="20% OFF"
-                        className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-slate-400"
+                        className="h-11 w-full rounded-xl border border-border px-3 text-sm font-semibold outline-none transition focus:border-primary"
                       />
                     </div>
 
                     <div className="mt-5">
-                      <label className="mb-2 block text-sm font-semibold text-slate-700">
+                      <label className="mb-2 block text-sm font-semibold text-foreground">
                         Message
                       </label>
 
@@ -1198,17 +1176,17 @@ ${storefrontUrl}
                         onChange={(event) => setMessage(event.target.value)}
                         rows={4}
                         placeholder="Write your promotional message..."
-                        className="w-full resize-none rounded-xl border border-slate-200 px-3 py-3 text-sm leading-6 outline-none transition focus:border-slate-400"
+                        className="w-full resize-none rounded-xl border border-border px-3 py-3 text-sm leading-6 outline-none transition focus:border-primary"
                       />
                     </div>
 
                     <div className="mt-5">
-                      <label className="mb-2 block text-sm font-semibold text-slate-700">
+                      <label className="mb-2 block text-sm font-semibold text-foreground">
                         Valid Until
                       </label>
 
                       <div className="relative">
-                        <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                         <input
                           type="date"
@@ -1216,20 +1194,20 @@ ${storefrontUrl}
                           onChange={(event) =>
                             setValidUntil(event.target.value)
                           }
-                          className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-3 text-sm outline-none transition focus:border-slate-400"
+                          className="h-11 w-full rounded-xl border border-border pl-10 pr-3 text-sm outline-none transition focus:border-primary"
                         />
                       </div>
 
                       <button
                         type="button"
                         onClick={() => setValidUntil("")}
-                        className="mt-2 text-xs font-medium text-slate-400 hover:text-slate-600"
+                        className="mt-2 text-xs font-medium text-muted-foreground hover:text-muted-foreground"
                       >
                         No expiry date
                       </button>
                     </div>
 
-                    <div className="mt-6 rounded-xl bg-slate-50 p-4">
+                    <div className="mt-6 rounded-xl bg-muted p-4">
                       <div className="flex items-start gap-3">
                         <Sparkles
                           className="mt-0.5 h-4 w-4 shrink-0"
@@ -1238,7 +1216,7 @@ ${storefrontUrl}
                           }}
                         />
 
-                        <p className="text-xs leading-5 text-slate-500">
+                        <p className="text-xs leading-5 text-muted-foreground">
                           Your business name, logo, brand colors, and storefront
                           link will automatically appear in the advertisement.
                         </p>
@@ -1249,7 +1227,7 @@ ${storefrontUrl}
                       <button
                         type="button"
                         onClick={() => setShowEditor(false)}
-                        className="h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                        className="h-11 flex-1 rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-muted"
                       >
                         Cancel
                       </button>
@@ -1269,14 +1247,14 @@ ${storefrontUrl}
                     </div>
                   </div>
 
-                  <div className="bg-slate-50 p-5 sm:p-8">
+                  <div className="bg-muted p-5 sm:p-8">
                     <div className="mb-4 flex items-center justify-between">
                       <div>
-                        <div className="text-sm font-bold text-slate-900">
+                        <div className="text-sm font-bold text-foreground">
                           Live Preview
                         </div>
 
-                        <div className="text-xs text-slate-400">
+                        <div className="text-xs text-muted-foreground">
                           This is the image customers will receive.
                         </div>
                       </div>

@@ -242,7 +242,7 @@ export default function BusinessResourcesPage() {
           Business plan and above.
         </p>
         <Link href={featureUpgradeHref("resources")}>
-          <Button className="mt-5 bg-primary text-primary-foreground">
+          <Button variant="primary" className="mt-5">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>
@@ -446,7 +446,7 @@ export default function BusinessResourcesPage() {
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-9 w-9 items-center justify-center rounded-lg ${ resource.isActive ? "bg-primary/10 text-primary" : "bg-neutral-100 text-neutral-400" }`}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg ${ resource.isActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground" }`}
                     >
                       <Icon className="h-4 w-4" />
                     </div>
@@ -455,7 +455,7 @@ export default function BusinessResourcesPage() {
                       <div className="text-sm font-bold">
                         {resource.name}
                         {resource.zone && (
-                          <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
+                          <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                             {resource.zone}
                           </span>
                         )}
@@ -485,7 +485,7 @@ export default function BusinessResourcesPage() {
                             {resource.amenities.slice(0, 5).map((amenity) => (
                               <span
                                 key={amenity}
-                                className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600"
+                                className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
                               >
                                 {amenity}
                               </span>
@@ -523,7 +523,7 @@ export default function BusinessResourcesPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => deleteResource(resource)}
-                      className="text-red-600 hover:bg-red-50"
+                      className="text-danger hover:bg-danger-surface"
                       aria-label={`Delete ${resource.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -543,7 +543,7 @@ export default function BusinessResourcesPage() {
           onClick={closeDialog}
         >
           <div
-            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-bold">
@@ -566,7 +566,7 @@ export default function BusinessResourcesPage() {
                   <Label htmlFor="res-type">Type</Label>
                   <select
                     id="res-type"
-                    className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                    className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value })}
                   >
@@ -666,13 +666,13 @@ export default function BusinessResourcesPage() {
                     {form.amenities.map((amenity) => (
                       <span
                         key={amenity}
-                        className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700"
+                        className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground"
                       >
                         {amenity}
                         <button
                           type="button"
                           onClick={() => removeAmenity(amenity)}
-                          className="text-neutral-400 hover:text-neutral-700"
+                          className="text-muted-foreground hover:text-foreground"
                           aria-label={`Remove ${amenity}`}
                         >
                           <X className="h-3 w-3" />
@@ -712,7 +712,7 @@ export default function BusinessResourcesPage() {
                   <Label htmlFor="res-outlet">Outlet</Label>
                   <select
                     id="res-outlet"
-                    className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                    className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                     value={form.outletId}
                     onChange={(e) =>
                       setForm({ ...form, outletId: e.target.value })
@@ -752,7 +752,7 @@ export default function BusinessResourcesPage() {
                               ),
                             })
                           }
-                          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-neutral-900 text-xs text-white"
+                          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-xs text-background"
                         >
                           ×
                         </button>
@@ -762,7 +762,7 @@ export default function BusinessResourcesPage() {
                 )}
 
                 {form.images.length < 8 && (
-                  <label className="flex h-16 cursor-pointer items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground hover:bg-neutral-50">
+                  <label className="flex h-16 cursor-pointer items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground hover:bg-muted">
                     {uploading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
@@ -789,13 +789,13 @@ export default function BusinessResourcesPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="flex-1"
                 onClick={closeDialog}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-primary text-primary-foreground"
+                variant="primary" className="flex-1"
                 onClick={saveResource}
                 disabled={adding}
               >

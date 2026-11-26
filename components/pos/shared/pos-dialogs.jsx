@@ -173,7 +173,7 @@ export function CustomerPickerDialog({
         {customersEnabled ? (
           <>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 autoFocus
                 value={query}
@@ -185,7 +185,7 @@ export function CustomerPickerDialog({
 
             <div className="max-h-[280px] space-y-1 overflow-y-auto">
               {loading ? (
-                <div className="flex justify-center py-8 text-slate-400">
+                <div className="flex justify-center py-8 text-muted-foreground">
                   <Loader2 className="h-5 w-5 animate-spin" />
                 </div>
               ) : results.length ? (
@@ -199,24 +199,24 @@ export function CustomerPickerDialog({
                     }}
                     className="flex w-full items-center gap-3 rounded-xl border border-transparent px-2 py-2 text-left transition hover:border-primary/10 hover:bg-primary/5/60"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-muted-foreground">
                       {(customer.name || customer.phone || "C")
                         .slice(0, 2)
                         .toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-slate-800">
+                      <span className="block truncate text-xs font-semibold text-foreground">
                         {customer.name || "Unnamed customer"}
                       </span>
-                      <span className="block truncate text-[10px] text-slate-500">
+                      <span className="block truncate text-[10px] text-muted-foreground">
                         {customer.phone || "No phone"}
                         {customer.membershipName
                           ? ` · ${customer.membershipName}`
                           : ""}
                       </span>
                     </span>
-                    <span className="text-right text-[10px] text-slate-500">
-                      <span className="block font-semibold text-slate-700">
+                    <span className="text-right text-[10px] text-muted-foreground">
+                      <span className="block font-semibold text-muted-foreground">
                         {inr(customer.walletBalance)}
                       </span>
                       <span>{Number(customer.points || 0)} pts</span>
@@ -224,21 +224,21 @@ export function CustomerPickerDialog({
                   </button>
                 ))
               ) : (
-                <p className="py-5 text-center text-xs text-slate-400">
+                <p className="py-5 text-center text-xs text-muted-foreground">
                   {query ? "No matching customers" : "No customers yet"}
                 </p>
               )}
             </div>
           </>
         ) : (
-          <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+          <p className="rounded-xl bg-muted px-3 py-2 text-[11px] text-muted-foreground">
             Customer directory is not enabled. You can still add a name and
             phone to this bill.
           </p>
         )}
 
-        <div className="border-t border-slate-100 pt-3">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <div className="border-t border-border pt-3">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             New customer
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -259,7 +259,7 @@ export function CustomerPickerDialog({
           */}
           <div className="mt-2 grid gap-2">
             <div className="relative">
-              <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={posAddress}
                 onChange={(event) => onPosAddressChange?.(event.target.value)}
@@ -270,7 +270,7 @@ export function CustomerPickerDialog({
             </div>
 
             <div className="relative">
-              <CalendarClock className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <CalendarClock className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="datetime-local"
                 value={posSchedule}
@@ -280,7 +280,7 @@ export function CustomerPickerDialog({
             </div>
 
             <div className="relative">
-              <StickyNote className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <StickyNote className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={posNotes}
                 onChange={(event) => onPosNotesChange?.(event.target.value)}
@@ -482,18 +482,18 @@ export function DiscountDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex rounded-xl border border-slate-200 p-1">
+        <div className="flex rounded-xl border border-border p-1">
           <button
             type="button"
             onClick={() => setMode("percent")}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${mode === "percent" ? "bg-primary text-primary-foreground" : "text-slate-500"}`}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${mode === "percent" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
             Percentage
           </button>
           <button
             type="button"
             onClick={() => setMode("flat")}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${mode === "flat" ? "bg-primary text-primary-foreground" : "text-slate-500"}`}
+            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${mode === "flat" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
             Flat amount
           </button>
@@ -509,9 +509,9 @@ export function DiscountDialog({
           placeholder={mode === "percent" ? "Discount %" : "Discount amount"}
         />
 
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
-          <span className="text-slate-500">Discount</span>
-          <span className="font-bold text-emerald-600">-{inr(amount)}</span>
+        <div className="flex items-center justify-between rounded-xl bg-muted px-3 py-2 text-xs">
+          <span className="text-muted-foreground">Discount</span>
+          <span className="font-bold text-success">-{inr(amount)}</span>
         </div>
 
         <DialogFooter>
@@ -737,13 +737,13 @@ export function BarcodeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="relative overflow-hidden rounded-xl bg-slate-950">
+        <div className="relative overflow-hidden rounded-xl bg-foreground">
           <div
             id={regionId}
             className={`min-h-[190px] w-full ${scanning ? "" : "hidden"}`}
           />
           {!scanning && (
-            <div className="flex min-h-[190px] flex-col items-center justify-center px-4 text-center text-white/70">
+            <div className="flex min-h-[190px] flex-col items-center justify-center text-center text-background/70">
               <Camera className="h-8 w-8" />
 
               {cameraError === "denied" ? (
@@ -925,7 +925,7 @@ export function SplitPaymentDialog({
                 onChange={(event) =>
                   updateRow(index, { method: event.target.value })
                 }
-                className="h-9 w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+                className="h-9 w-28 rounded-lg border border-border bg-card px-2 text-xs"
               >
                 {["cash", "upi", "card"].map((method) => (
                   <option key={method} value={method}>
@@ -945,9 +945,9 @@ export function SplitPaymentDialog({
               />
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 size="icon"
-                className="h-8 w-8 shrink-0 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="h-8 w-8 shrink-0"
                 onClick={() =>
                   setRows((current) =>
                     current.filter((_, rowIndex) => rowIndex !== index),
@@ -969,20 +969,20 @@ export function SplitPaymentDialog({
               { method: "upi", amount: String(Math.max(0, remaining)) },
             ])
           }
-          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-2 text-[11px] font-semibold text-slate-500 hover:border-primary/20 hover:text-primary"
+          className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-[11px] font-semibold text-muted-foreground hover:border-primary/20 hover:text-primary"
         >
           <Plus className="h-3.5 w-3.5" />
           Add payment
         </button>
 
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
-          <span className="text-slate-500">
+        <div className="flex items-center justify-between rounded-xl bg-muted px-3 py-2 text-xs">
+          <span className="text-muted-foreground">
             {remaining >= 0 ? "Remaining" : "Over"}
           </span>
           <span
             className={
               Math.abs(remaining) < 0.01
-                ? "font-bold text-emerald-600"
+                ? "font-bold text-success"
                 : "font-bold text-primary"
             }
           >
@@ -1057,7 +1057,7 @@ export function HeldOrdersDialog({
         </DialogHeader>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -1069,8 +1069,8 @@ export function HeldOrdersDialog({
         <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center py-10 text-center">
-              <History className="h-8 w-8 text-slate-300" />
-              <p className="mt-2 text-xs font-semibold text-slate-600">
+              <History className="h-8 w-8 text-muted-foreground/40" />
+              <p className="mt-2 text-xs font-semibold text-muted-foreground">
                 No held orders
               </p>
             </div>
@@ -1082,33 +1082,33 @@ export function HeldOrdersDialog({
               return (
                 <div
                   key={order.id}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-2"
+                  className="flex items-center gap-2 rounded-xl border border-border px-2.5 py-2"
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-[10px] font-bold text-primary">
                     {order.token || "—"}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-semibold text-slate-800">
+                    <p className="truncate text-[11px] font-semibold text-foreground">
                       {customer.name || "Walk-in"}
-                      <span className="ml-1 font-normal text-slate-400">
+                      <span className="ml-1 font-normal text-muted-foreground">
                         · {items.length} items
                       </span>
                     </p>
-                    <p className="truncate text-[10px] text-slate-500">
+                    <p className="truncate text-[10px] text-muted-foreground">
                       {new Date(order.createdAt).toLocaleString("en-IN", {
                         dateStyle: "short",
                         timeStyle: "short",
                       })}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-slate-900">
+                  <span className="text-xs font-bold text-foreground">
                     {inr(order.total)}
                   </span>
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
-                    className="h-7 px-2 text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    variant="secondary"
+                    className="h-7 px-2 text-[10px]"
                     onClick={() => {
                       if (onRecall(order) !== false) onOpenChange(false);
                     }}
@@ -1118,8 +1118,8 @@ export function HeldOrdersDialog({
                   <Button
                     type="button"
                     size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    variant="secondary"
+                    className="h-7 w-7"
                     onClick={() => onDiscard(order)}
                     aria-label="Discard held order"
                   >
@@ -1186,24 +1186,24 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
         </DialogHeader>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-500">
+          <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading activity…
           </div>
         ) : error ? (
-          <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          <p className="rounded-lg border border-danger/20 bg-danger-surface px-3 py-2 text-xs text-danger">
             {error}
           </p>
         ) : events.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-center">
-            <History className="h-8 w-8 text-slate-300" />
-            <p className="mt-2 text-xs text-slate-500">
+            <History className="h-8 w-8 text-muted-foreground/40" />
+            <p className="mt-2 text-xs text-muted-foreground">
               No activity recorded for this order yet.
             </p>
           </div>
         ) : (
           <div className="max-h-[60vh] overflow-y-auto pr-1">
-            <ol className="relative ml-2 space-y-3 border-l border-slate-200 pl-4">
+            <ol className="relative ml-2 space-y-3 border-l border-border pl-4">
               {events.map((event) => {
                 const walletRefunded = Number(
                   event.detail?.generalWalletRefunded || 0,
@@ -1220,22 +1220,22 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
                         event.eventType === "created"
                           ? "bg-primary"
                           : event.eventType === "status_changed"
-                            ? "bg-emerald-500"
+                            ? "bg-success"
                             : event.eventType === "payment_changed"
-                              ? "bg-amber-400"
+                              ? "bg-warning"
                               : event.eventType === "record_reset"
-                                ? "bg-rose-500"
-                                : "bg-slate-400",
+                                ? "bg-danger"
+                                : "bg-muted-foreground",
                       ].join(" ")}
                     />
 
-                    <p className="text-xs font-medium text-slate-800">
+                    <p className="text-xs font-medium text-foreground">
                       {event.summary || "Order updated"}
                     </p>
 
                     {event.eventType === "record_reset" &&
                       (walletRefunded > 0 || membershipReturned > 0) && (
-                        <p className="mt-0.5 text-[10px] text-slate-500">
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">
                           {walletRefunded > 0 && (
                             <>{inr(walletRefunded)} to the wallet</>
                           )}
@@ -1248,7 +1248,7 @@ export function OrderActivityDialog({ open, onOpenChange, orderId }) {
                         </p>
                       )}
 
-                    <p className="mt-0.5 text-[10px] text-slate-500">
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">
                       {event.changedByName || "System"}
                       {event.createdAt
                         ? ` · ${formatDateTime(event.createdAt)}`
@@ -1328,7 +1328,7 @@ export function PaymentSuccessDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm text-center">
         <DialogHeader>
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-surface text-success">
             <Check className="h-6 w-6" />
           </div>
           <DialogTitle className="mt-2 text-center">
@@ -1339,29 +1339,29 @@ export function PaymentSuccessDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-xl bg-slate-50 px-3 py-2 text-left text-[11px] text-slate-600">
+        <div className="rounded-xl bg-muted px-3 py-2 text-left text-[11px] text-muted-foreground">
           <div className="flex justify-between">
             <span>Order</span>
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-foreground">
               {String(order?.id || "").slice(0, 8)}
             </span>
           </div>
           <div className="flex justify-between">
             <span>Customer</span>
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-foreground">
               {order?.customer?.name || "Walk-in"}
             </span>
           </div>
           <div className="flex justify-between">
             <span>Order status</span>
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-foreground">
               {getOrderStatusLabel(order?.status) || "Pending"}
             </span>
           </div>
           {order?.invoiceNumber && (
             <div className="flex justify-between">
               <span>Invoice</span>
-              <span className="font-semibold text-slate-800">
+              <span className="font-semibold text-foreground">
                 {order.invoiceNumber}
               </span>
             </div>
@@ -1385,8 +1385,8 @@ export function PaymentSuccessDialog({
         <div className="mt-1 grid grid-cols-2 gap-2">
           <Button
             type="button"
-            variant="outline"
-            className="h-9 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            variant="secondary"
+            className="h-9"
             onClick={onPrintInvoice}
             disabled={printing || !order?.invoiceId}
           >
@@ -1395,8 +1395,8 @@ export function PaymentSuccessDialog({
           </Button>
           <Button
             type="button"
-            variant="ghost"
-            className="h-9 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            variant="secondary"
+            className="h-9"
             onClick={openInvoice}
             disabled={!order?.invoiceId}
           >
@@ -1406,7 +1406,7 @@ export function PaymentSuccessDialog({
         </div>
         <Button
           type="button"
-          className="mt-2 h-9 w-full bg-[#25D366] text-white hover:bg-[#1fb857] disabled:opacity-50"
+          className="mt-2 h-9 w-full bg-whatsapp text-whatsapp-foreground hover:bg-whatsapp/90 disabled:opacity-50"
           onClick={sendWhatsAppInvoice}
           disabled={!invoiceHref}
         >
@@ -1424,7 +1424,7 @@ export function PosErrorDialog({ open, onOpenChange, message }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger-surface text-danger">
           <CircleAlert className="h-6 w-6" />
         </div>
         <DialogTitle className="text-center">Could not complete</DialogTitle>

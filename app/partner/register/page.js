@@ -24,6 +24,7 @@ export default function PartnerRegisterPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [done, setDone] = useState(null);
 
   /* The pitch quotes the admin's live commission plan. */
@@ -50,18 +51,22 @@ export default function PartnerRegisterPage() {
 
   const cleanPhone = form.phone;
 
-  const update = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const update = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors((current) => ({ ...current, [key]: undefined }));
+  };
 
   const sendOtp = async () => {
     setError("");
+    setFieldErrors({});
 
     if (form.name.trim().length < 2) {
-      setError("Enter your name.");
+      setFieldErrors({ name: "Enter your full name." });
       return;
     }
 
     if (!normalizePhone(cleanPhone)) {
-      setError("Enter a valid phone number.");
+      setFieldErrors({ phone: "Enter a valid phone number." });
       return;
     }
 
@@ -81,9 +86,15 @@ export default function PartnerRegisterPage() {
     event.preventDefault();
 
     setError("");
+    setFieldErrors({});
 
     if (!otpSent) {
       await sendOtp();
+      return;
+    }
+
+    if (otp.length !== 6) {
+      setFieldErrors({ otp: "Enter the 6-digit code we sent you." });
       return;
     }
 
@@ -205,7 +216,7 @@ export default function PartnerRegisterPage() {
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="text-sm font-medium text-slate-700">
+            <label htmlFor="partner-register-name" className="text-sm font-medium text-slate-700">
               Your name
             </label>
 
@@ -215,12 +226,16 @@ export default function PartnerRegisterPage() {
               onChange={(e) => update("name", e.target.value)}
               disabled={otpSent}
               placeholder="Full name"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+              id="partner-register-name"
+              aria-invalid={fieldErrors.name ? "true" : undefined}
+              aria-describedby={fieldErrors.name ? "partner-register-name-error" : undefined}
+              className="mt-1 w-full"
             />
+            {fieldErrors.name ? <p id="partner-register-name-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.name}</p> : null}
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-700">
+            <label htmlFor="partner-register-phone" className="text-sm font-medium text-slate-700">
               Phone number
             </label>
 
@@ -232,12 +247,16 @@ export default function PartnerRegisterPage() {
                 setOtp("");
               }}
               disabled={otpSent}
+              id="partner-register-phone"
+              aria-invalid={fieldErrors.phone ? "true" : undefined}
+              aria-describedby={fieldErrors.phone ? "partner-register-phone-error" : undefined}
               className="mt-1"
             />
+            {fieldErrors.phone ? <p id="partner-register-phone-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.phone}</p> : null}
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-700">
+            <label htmlFor="partner-register-email" className="text-sm font-medium text-slate-700">
               Email <span className="text-slate-400">(optional)</span>
             </label>
 
@@ -247,13 +266,14 @@ export default function PartnerRegisterPage() {
               onChange={(e) => update("email", e.target.value)}
               disabled={otpSent}
               placeholder="you@example.com"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+              id="partner-register-email"
+              className="mt-1 w-full"
             />
           </div>
 
           {otpSent ? (
             <div>
-              <label className="text-sm font-medium text-slate-700">OTP</label>
+              <label htmlFor="partner-register-otp" className="text-sm font-medium text-slate-700">OTP</label>
 
               <input
                 type="text"
@@ -262,17 +282,22 @@ export default function PartnerRegisterPage() {
                 maxLength={6}
                 pattern="[0-9]*"
                 value={otp}
-                onChange={(e) =>
-                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                }
+                onChange={(e) => {
+                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setFieldErrors((current) => ({ ...current, otp: undefined }));
+                }}
                 placeholder="6-digit code"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tracking-widest focus:border-emerald-500 focus:outline-none"
+                id="partner-register-otp"
+                aria-invalid={fieldErrors.otp ? "true" : undefined}
+                aria-describedby={fieldErrors.otp ? "partner-register-otp-error" : undefined}
+                className="mt-1 w-full tracking-widest"
               />
+              {fieldErrors.otp ? <p id="partner-register-otp-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.otp}</p> : null}
             </div>
           ) : null}
 
           {error ? (
-            <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
             </div>
           ) : null}

@@ -65,9 +65,9 @@ function DeviceIcon({ device }) {
 
 function Kpi({ icon: Icon, label, value, sub, tone = "neutral" }) {
   const tones = {
-    neutral: "text-neutral-900",
-    good: "text-green-600",
-    warn: "text-amber-600",
+    neutral: "text-foreground",
+    good: "text-success",
+    warn: "text-warning",
   };
 
   return (
@@ -145,7 +145,7 @@ export default function BusinessActivityPage() {
           module.
         </p>
         <Link href={featureUpgradeHref("customers")}>
-          <Button className="mt-5 bg-primary text-primary-foreground">
+          <Button variant="primary" className="mt-5">
             <Crown className="mr-2 h-4 w-4" />
             Unlock Customers
           </Button>
@@ -177,13 +177,13 @@ export default function BusinessActivityPage() {
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <div className="grid w-full grid-cols-3 rounded-lg border border-neutral-200 bg-white p-0.5 sm:flex sm:w-auto">
+          <div className="grid w-full grid-cols-3 rounded-lg border border-border bg-muted p-0.5 sm:flex sm:w-auto">
             {RANGES.map((range) => (
               <button
                 key={range.value}
                 type="button"
                 onClick={() => setDays(range.value)}
-                className={`rounded-md px-2.5 py-2 text-xs font-semibold transition sm:px-3 sm:py-1.5 ${days === range.value ? "bg-primary text-primary-foreground" : "text-neutral-600 hover:bg-neutral-100"}`}
+                className={`rounded-md px-2.5 py-2 text-xs font-semibold transition sm:px-3 sm:py-1.5 ${days === range.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-card"}`}
               >
                 {range.label}
               </button>
@@ -252,14 +252,14 @@ export default function BusinessActivityPage() {
             {/* LOGINS */}
             <Card className="p-4 sm:p-5">
               <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
-                <LogIn className="h-4 w-4 text-green-600" />
+                <LogIn className="h-4 w-4 text-success" />
                 Recent logins
               </h2>
 
               {recentLogins.length === 0 ? (
                 <EmptyRow>No logins in this range.</EmptyRow>
               ) : (
-                <ul className="divide-y divide-neutral-100">
+                <ul className="divide-y divide-border">
                   {recentLogins.map((login) => (
                     <li
                       key={login.id}
@@ -286,14 +286,14 @@ export default function BusinessActivityPage() {
             {/* FAILED ATTEMPTS */}
             <Card className="p-4 sm:p-5">
               <h2 className="mb-3 flex items-center gap-2 text-sm font-bold sm:text-base">
-                <ShieldAlert className="h-4 w-4 text-amber-600" />
+                <ShieldAlert className="h-4 w-4 text-warning" />
                 Failed attempts
               </h2>
 
               {failedAttempts.length === 0 ? (
                 <EmptyRow>No failed attempts in this range.</EmptyRow>
               ) : (
-                <ul className="divide-y divide-neutral-100">
+                <ul className="divide-y divide-border">
                   {failedAttempts.map((attempt) => (
                     <li
                       key={attempt.id}
@@ -328,7 +328,7 @@ export default function BusinessActivityPage() {
             {recentVisitors.length === 0 ? (
               <EmptyRow>No storefront visits yet.</EmptyRow>
             ) : (
-              <ul className="divide-y divide-neutral-100">
+              <ul className="divide-y divide-border">
                 {recentVisitors.map((visitor) => {
                   const named = Boolean(visitor.customerId);
 

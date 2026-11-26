@@ -34,6 +34,32 @@ const FALLBACK_THEME = {
   storefrontPro: false,
 };
 
+function hexToHsl(color, fallback) {
+  const value = String(color || "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(value)) return fallback;
+
+  const channels = [0, 2, 4].map((offset) =>
+    parseInt(value.slice(offset, offset + 2), 16) / 255,
+  );
+  const max = Math.max(...channels);
+  const min = Math.min(...channels);
+  const lightness = (max + min) / 2;
+  const delta = max - min;
+  let hue = 0;
+  let saturation = 0;
+
+  if (delta) {
+    saturation = delta / (1 - Math.abs(2 * lightness - 1));
+    if (max === channels[0]) hue = ((channels[1] - channels[2]) / delta) % 6;
+    else if (max === channels[1]) hue = (channels[2] - channels[0]) / delta + 2;
+    else hue = (channels[0] - channels[1]) / delta + 4;
+    hue *= 60;
+    if (hue < 0) hue += 360;
+  }
+
+  return `${hue.toFixed(1)} ${(saturation * 100).toFixed(1)}% ${(lightness * 100).toFixed(1)}%`;
+}
+
 export function TenantThemeProvider({
   primary,
   accent,
@@ -55,9 +81,22 @@ export function TenantThemeProvider({
     [primary, accent, tint, template, industry, storefrontPro],
   );
 
+  const storefrontVars = {
+    "--storefront-primary": value.primary,
+    "--storefront-accent": value.accent,
+    "--primary": hexToHsl(value.primary, "222.2 47.4% 11.2%"),
+    "--primary-foreground": "0 0% 100%",
+    "--ring": hexToHsl(value.primary, "222.2 47.4% 11.2%"),
+    "--brand-1": hexToHsl(value.primary, "222.2 47.4% 11.2%"),
+    "--brand-2": hexToHsl(value.accent, "222.2 47.4% 11.2%"),
+    "--brand-gradient": value.primary,
+  };
+
   return (
     <TenantThemeContext.Provider value={value}>
-      {children}
+      <div data-storefront-theme="true" style={storefrontVars}>
+        {children}
+      </div>
     </TenantThemeContext.Provider>
   );
 }

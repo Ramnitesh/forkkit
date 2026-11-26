@@ -82,7 +82,7 @@ export default function BusinessOutletsPage() {
           Run multiple branches under one business on the Growth plan.
         </p>
         <Link href={featureUpgradeHref("multiOutlet")}>
-          <Button className="mt-5 bg-primary text-primary-foreground">
+          <Button variant="primary" className="mt-5">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
           </Button>
@@ -270,13 +270,13 @@ export default function BusinessOutletsPage() {
                     <span className="text-sm font-bold">{outlet.name}</span>
 
                     {outlet.slug && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                         {outlet.slug}
                       </span>
                     )}
 
                     {!outlet.isActive && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-500">
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground/70">
                         Disabled
                       </span>
                     )}
@@ -320,7 +320,7 @@ export default function BusinessOutletsPage() {
                     size="sm"
                     variant="ghost"
                     onClick={() => deleteOutlet(outlet)}
-                    className="text-red-600 hover:bg-red-50"
+                    className="text-danger hover:bg-danger-surface"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -338,7 +338,7 @@ export default function BusinessOutletsPage() {
           onClick={() => setShowAdd(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-bold">Add outlet</h3>
@@ -389,13 +389,13 @@ export default function BusinessOutletsPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="flex-1"
                 onClick={() => setShowAdd(false)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-primary text-primary-foreground"
+                variant="primary" className="flex-1"
                 onClick={addOutlet}
                 disabled={adding}
               >
@@ -414,7 +414,7 @@ export default function BusinessOutletsPage() {
           onClick={() => setEditing(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-bold">Edit outlet</h3>
@@ -468,13 +468,13 @@ export default function BusinessOutletsPage() {
             <div className="mt-5 flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="flex-1"
                 onClick={() => setEditing(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-primary text-primary-foreground"
+                variant="primary" className="flex-1"
                 onClick={saveEdit}
                 disabled={savingEdit}
               >

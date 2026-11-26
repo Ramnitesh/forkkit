@@ -151,6 +151,7 @@ export async function GET(request) {
       userResult,
       tenant,
       productStats,
+      resourceStats,
       orderStats,
       revenueBuckets,
       recentOrders,
@@ -181,6 +182,14 @@ export async function GET(request) {
             SELECT
               (SELECT COUNT(*)::int FROM products WHERE "tenantId" = $1) AS products,
               (SELECT COUNT(*)::int FROM categories WHERE "tenantId" = $1) AS categories
+          `,
+        [user.tenantId],
+      ),
+      db.query(
+        `
+            SELECT COUNT(*)::int AS resources
+            FROM resources
+            WHERE "tenantId" = $1
           `,
         [user.tenantId],
       ),
@@ -422,6 +431,7 @@ export async function GET(request) {
     }
 
     const stats = productStats.rows[0] || {};
+    const resources = resourceStats.rows[0] || {};
     const totals = orderStats.rows[0] || {}; // orders count stays a total
     const revenue = revenueBuckets.rows[0] || {};
     const analytics = buildAnalytics(analyticsOrders.rows);
@@ -508,6 +518,7 @@ export async function GET(request) {
       stats: {
         products: Number(stats.products || 0),
         categories: Number(stats.categories || 0),
+        resources: Number(resources.resources || 0),
         orders: Number(totals.orders || 0),
         revenue: {
           today: Number(revenue.today || 0),

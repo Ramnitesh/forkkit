@@ -11,6 +11,11 @@ const alertVariants = cva(
         default: "bg-background text-foreground",
         destructive:
           "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
+        danger: "border-danger/50 bg-danger-surface text-danger [&>svg]:text-danger",
+        warning:
+          "border-warning/50 bg-warning-surface text-warning [&>svg]:text-warning",
+        success: "border-success/50 bg-success-surface text-success [&>svg]:text-success",
+        info: "border-info/50 bg-info-surface text-info [&>svg]:text-info",
       },
     },
     defaultVariants: {

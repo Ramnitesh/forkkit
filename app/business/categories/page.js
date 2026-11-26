@@ -911,7 +911,7 @@ export default function BusinessCategories() {
               <>This action cannot be undone.</>
             ) : (
               <>
-                <span className="font-semibold text-red-600">
+                <span className="font-semibold text-danger">
                   "{confirmDelete.category?.name}"
                 </span>
                 ? This action cannot be undone.
@@ -960,7 +960,7 @@ export default function BusinessCategories() {
       ====================================================== */}
 
       {!loading && isFreePlan && hasReachedCategoryLimit && (
-        <div className="mb-6 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 via-white to-primary/5">
+        <div className="mb-6 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5">
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
@@ -968,11 +968,11 @@ export default function BusinessCategories() {
               </div>
 
               <div>
-                <p className="font-semibold text-orange-950">
+                <p className="font-semibold text-foreground">
                   {labels.limitTitle}
                 </p>
 
-                <p className="mt-1 text-sm text-orange-800">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {labels.limitDescription}
                 </p>
 
@@ -984,7 +984,8 @@ export default function BusinessCategories() {
 
             <Button
               onClick={() => router.push(catalogUpgradeHref)}
-              className="shrink-0 bg-primary text-white hover:bg-orange-700"
+              variant="primary"
+              className="shrink-0"
             >
               Browse catalog features
               <ArrowUpRight className="ml-2 h-4 w-4" />
@@ -1005,9 +1006,9 @@ export default function BusinessCategories() {
       ) : cats.length === 0 ? (
         <Card className="p-10 text-center">
           {isSalon ? (
-            <Scissors className="mx-auto h-12 w-12 text-neutral-300" />
+            <Scissors className="mx-auto h-12 w-12 text-muted-foreground/40" />
           ) : (
-            <FolderTree className="mx-auto h-12 w-12 text-neutral-300" />
+            <FolderTree className="mx-auto h-12 w-12 text-muted-foreground/40" />
           )}
 
           <div className="mt-3 font-medium">{labels.noCategories}</div>
@@ -1016,7 +1017,8 @@ export default function BusinessCategories() {
             {labels.noCategoriesDescription}
           </p>
 
-          <Button onClick={openNew} className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+          <Button onClick={openNew} variant="secondary"
+            className="mt-4">
             <Plus className="mr-2 h-4 w-4" />
             {labels.createFirst}
           </Button>
@@ -1037,7 +1039,7 @@ export default function BusinessCategories() {
                 key={c.id}
                 className="animate-in fade-in slide-in-from-bottom-2 duration-300"
               >
-                <Card className="group p-5 transition hover:shadow-md">
+                <Card className="group p-5 transition">
                   {/* =================================================
                       CATEGORY HEADER
                   ================================================= */}
@@ -1045,7 +1047,7 @@ export default function BusinessCategories() {
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
                       <div
-                        className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${ isSalon ? "bg-pink-50" : "bg-neutral-100" }`}
+                        className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl bg-muted`}
                       >
                         {c.icon || (isSalon ? "💇" : "🍽️")}
                       </div>
@@ -1083,7 +1085,7 @@ export default function BusinessCategories() {
                         variant="ghost"
                         onClick={() => del(c)}
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                        <Trash2 className="h-3.5 w-3.5 text-danger" />
                       </Button>
                     </div>
                   </div>
@@ -1097,27 +1099,27 @@ export default function BusinessCategories() {
                       {c.customVariants?.map((v, i) => (
                         <span
                           key={"v" + i}
-                          className={`rounded-full px-2 py-0.5 text-[10px] ${ isSalon ? "bg-purple-50 text-primary" : "bg-blue-50 text-blue-700" }`}
+                          className={`rounded-full px-2 py-0.5 text-[10px] bg-muted text-muted-foreground`}
                         >
                           {v.name}: {v.options?.length || 0} options
                         </span>
                       ))}
 
                       {c.customAddons?.length > 0 && (
-                        <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] text-pink-700">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
                           {c.customAddons.length} {isSalon ? "extra" : "add-on"}
                           {c.customAddons.length !== 1 ? "s" : ""}
                         </span>
                       )}
 
                       {isSalon && c.customFlags?.allowCustomerNote && (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700">
+                        <span className="rounded-full bg-warning-surface px-2 py-0.5 text-[10px] text-warning-foreground">
                           Customer note
                         </span>
                       )}
 
                       {!isSalon && c.customFlags?.allowCakeMessage && (
-                        <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] text-pink-700">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
                           Custom message
                         </span>
                       )}
@@ -1135,8 +1137,8 @@ export default function BusinessCategories() {
                     >
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="h-8 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                        variant="secondary"
+                        className="h-8 w-full"
                       >
                         {isSalon ? (
                           <Scissors className="mr-1.5 h-3 w-3" />
@@ -1152,7 +1154,7 @@ export default function BusinessCategories() {
                       href={`/business/products?new=1&category=${c.id}`}
                       className="flex-1"
                     >
-                      <Button size="sm" className="h-8 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+                      <Button size="sm" variant="secondary" className="h-8 w-full">
                         <Plus className="mr-1.5 h-3 w-3" />
 
                         {labels.addProductButton}
@@ -1174,7 +1176,7 @@ export default function BusinessCategories() {
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {isSalon && <Scissors className="h-4 w-4 text-purple-500" />}
+              {isSalon && <Scissors className="h-4 w-4 text-primary" />}
 
               {editing ? labels.dialogEdit : labels.dialogNew}
             </DialogTitle>
@@ -1235,7 +1237,7 @@ export default function BusinessCategories() {
                       icon: i,
                     })
                   }
-                  className={`h-8 w-8 rounded-lg text-lg hover:bg-neutral-100 ${ f.icon === i ? "bg-primary text-primary-foreground hover:bg-primary/90" : "" }`}
+                  className={`h-8 w-8 rounded-lg text-lg hover:bg-muted ${ f.icon === i ? "bg-primary text-primary-foreground hover:bg-primary/90" : "" }`}
                 >
                   {i}
                 </button>
@@ -1246,10 +1248,10 @@ export default function BusinessCategories() {
                 CUSTOMIZATION TEMPLATE
             ================================================== */}
 
-            <div className="rounded-xl border bg-gradient-to-br from-amber-50/50 to-rose-50/30 p-4">
+            <div className="rounded-xl border bg-muted p-4">
               <div className="mb-1 flex items-center gap-2">
                 {isSalon ? (
-                  <Sparkles className="h-4 w-4 text-purple-500" />
+                  <Sparkles className="h-4 w-4 text-primary" />
                 ) : (
                   <Sparkles className="h-4 w-4 text-primary" />
                 )}
@@ -1271,7 +1273,7 @@ export default function BusinessCategories() {
                 {flagDefs.map((fd) => (
                   <label
                     key={fd.key}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-white"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-card"
                   >
                     <Switch
                       checked={!!f.customFlags?.[fd.key]}
@@ -1318,9 +1320,9 @@ export default function BusinessCategories() {
                   {(f.customVariants || []).length === 0 && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={addVariant}
-                      className="h-7 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      className="h-7"
                     >
                       <Plus className="mr-1 h-3 w-3" />
 
@@ -1331,7 +1333,7 @@ export default function BusinessCategories() {
 
                 <div className="space-y-3">
                   {(f.customVariants || []).map((v, vi) => (
-                    <Card key={vi} className="bg-white p-3">
+                    <Card key={vi} className="bg-card p-3">
                       <div className="mb-2 flex items-center gap-2">
                         <Input
                           placeholder={labels.variantNamePlaceholder}
@@ -1351,11 +1353,11 @@ export default function BusinessCategories() {
                           onClick={() => removeVariant(vi)}
                           className="h-8 w-8"
                         >
-                          <X className="h-3.5 w-3.5 text-red-500" />
+                          <X className="h-3.5 w-3.5 text-danger" />
                         </Button>
                       </div>
 
-                      <div className="space-y-1.5 border-l-2 border-neutral-100 pl-2">
+                      <div className="space-y-1.5 border-l-2 border-border pl-2">
                         {v.options.map((o, oi) => (
                           <div key={oi} className="flex items-center gap-2">
                             <Input
@@ -1412,9 +1414,9 @@ export default function BusinessCategories() {
 
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={addAddon}
-                    className="h-7 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    className="h-7"
                   >
                     <Plus className="mr-1 h-3 w-3" />
 
@@ -1461,7 +1463,7 @@ export default function BusinessCategories() {
                 SAVE
             ================================================== */}
 
-            <Button onClick={save} disabled={saving} className="h-11 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+            <Button onClick={save} disabled={saving} variant="primary" className="h-11 w-full">
               {saving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

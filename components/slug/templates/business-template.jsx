@@ -495,9 +495,6 @@ export default function BusinessTemplate({
                     type="button"
                     className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-input bg-secondary px-4 py-2 text-xs font-semibold text-secondary-foreground backdrop-blur transition-opacity hover:bg-secondary/80 hover:opacity-85"
                   >
-                    <span
-                      className={`h-2 w-2 rounded-full ${businessStatus.state === "open" ? "bg-green-400" : businessStatus.state === "break" ? "bg-amber-400" : "bg-white/60"}`}
-                    />
                     {businessStatus.label}
 
                     <ChevronRight className="h-3.5 w-3.5 -rotate-90" />

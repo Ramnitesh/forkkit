@@ -36,9 +36,9 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const SOURCE_STYLES = {
   order: "bg-primary/10 text-primary",
-  booking: "bg-blue-100 text-blue-700",
-  signup: "bg-green-100 text-green-700",
-  walkin: "bg-neutral-100 text-neutral-600",
+  booking: "bg-info-surface text-info-foreground",
+  signup: "bg-success-surface text-success-foreground",
+  walkin: "bg-muted text-muted-foreground",
 };
 
 const SOURCE_LABELS = {
@@ -51,9 +51,9 @@ const SOURCE_LABELS = {
 /* Mirrors the badges on /business/membership so a member reads the same
    way on both pages. */
 const MEMBERSHIP_STATUS_STYLES = {
-  active: "bg-green-100 text-green-700",
-  expired: "bg-neutral-100 text-neutral-500",
-  cancelled: "bg-red-100 text-red-700",
+  active: "bg-success-surface text-success-foreground",
+  expired: "bg-muted text-muted-foreground",
+  cancelled: "bg-danger-surface text-danger-foreground",
 };
 
 const PAYMENT_TYPE_LABELS = {
@@ -61,7 +61,7 @@ const PAYMENT_TYPE_LABELS = {
   wallet: "Wallet",
 };
 
-const TILE = "rounded-lg bg-neutral-50 px-2.5 py-2";
+const TILE = "rounded-lg bg-muted px-2.5 py-2";
 
 /* Wallets are already paid in cash at the counter, so a renewal on
    "wallet" would double-charge the balance for a plan the customer is
@@ -634,13 +634,14 @@ export default function BusinessCustomersPage() {
       {/* Header */}
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             Everyone who orders or books is captured here automatically.
           </p>
         </div>
         <Button
+          variant="primary"
           onClick={() => setShowAdd(true)}
-          className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
+          className="h-11 w-full sm:w-auto"
         >
           <Plus className="mr-2 h-4 w-4" />
           Add customer
@@ -649,60 +650,60 @@ export default function BusinessCustomersPage() {
 
       {/* Stats */}
       <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-3">
-        <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
+        <Card className="min-h-[82px] overflow-hidden border-border bg-card p-2.5 shadow-none sm:min-h-[96px] sm:p-4">
           <div className="flex min-h-5 items-center gap-1.5">
-            <UserRound className="h-3.5 w-3.5 shrink-0 text-emerald-600 sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">
+            <UserRound className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]">
               Total
             </p>
           </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">
+          <p className="mt-1.5 text-2xl font-bold leading-none text-foreground sm:mt-2 sm:text-3xl">
             {stats.total || 0}
           </p>
         </Card>
-        <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
+        <Card className="min-h-[82px] overflow-hidden border-border bg-card p-2.5 shadow-none sm:min-h-[96px] sm:p-4">
           <div className="flex min-h-5 items-center gap-1.5">
             <Wallet className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]">
               Wallets
             </p>
           </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">
+          <p className="mt-1.5 text-2xl font-bold leading-none text-foreground sm:mt-2 sm:text-3xl">
             {stats.walletHolders || 0}
           </p>
         </Card>
-        <Card className="min-h-[82px] overflow-hidden border-slate-200 bg-white p-2.5 shadow-sm sm:min-h-[96px] sm:p-4">
+        <Card className="min-h-[82px] overflow-hidden border-border bg-card p-2.5 shadow-none sm:min-h-[96px] sm:p-4">
           <div className="flex min-h-5 items-center gap-1.5">
-            <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500 sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-500 sm:text-[11px]">
+            <Crown className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
+            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]">
               Gold club
             </p>
           </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-slate-950 sm:mt-2 sm:text-3xl">
+          <p className="mt-1.5 text-2xl font-bold leading-none text-foreground sm:mt-2 sm:text-3xl">
             {stats.members || 0}
           </p>
         </Card>
       </div>
 
       {/* Search */}
-      <div className="mb-4 rounded-xl border border-slate-200 bg-white p-2 shadow-sm sm:mb-5 sm:p-3">
+      <div className="mb-4 rounded-xl border border-border bg-card p-2 shadow-none sm:mb-5 sm:p-3">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, phone or email..."
-              className="h-11 border-slate-200 bg-slate-50 pl-9 text-sm shadow-none placeholder:text-slate-400 focus-visible:bg-white sm:h-12"
+              className="h-11 border-border bg-muted pl-9 text-sm shadow-none placeholder:text-muted-foreground/60 focus-visible:bg-card sm:h-12"
             />
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={exportCustomers}
-            className="h-11 shrink-0 gap-1.5 px-3 font-semibold shadow-sm sm:h-12 sm:gap-2 sm:px-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            className="h-11 shrink-0 gap-1.5 px-3 font-semibold sm:h-12 sm:gap-2 sm:px-4"
           >
-            <Download className="h-4 w-4 text-slate-500" />
+            <Download className="h-4 w-4 text-muted-foreground" />
             Export
           </Button>
         </div>
@@ -712,7 +713,7 @@ export default function BusinessCustomersPage() {
       {!visibleCustomers.length ? (
         <Card className="p-8 text-center sm:p-10">
           <Contact className="mx-auto h-10 w-10 text-muted-foreground/40" />
-          <h3 className="mt-3 font-semibold text-slate-900">
+          <h3 className="mt-3 font-semibold text-foreground">
             {data?.customers?.length
               ? "No matching customers"
               : "No customers yet"}
@@ -724,8 +725,8 @@ export default function BusinessCustomersPage() {
           </p>
         </Card>
       ) : (
-        <div className="space-y-2 md:space-y-0 md:overflow-hidden md:rounded-xl md:border md:border-slate-200 md:bg-white md:shadow-sm">
-          <div className="hidden grid-cols-[1.55fr_1fr_.75fr_.75fr] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:grid">
+        <div className="space-y-2 md:space-y-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-card md:shadow-none">
+          <div className="hidden grid-cols-[1.55fr_1fr_.75fr_.75fr] gap-4 border-b border-border bg-muted px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid">
             <span>Customer profile</span>
             <span>Activity & timeline</span>
             <span>Orders & spend</span>
@@ -749,7 +750,7 @@ export default function BusinessCustomersPage() {
                     router.push(`/business/customers/${customer.id}`);
                   }
                 }}
-                className="group cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-colors hover:border-primary/20 hover:bg-primary/5/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:p-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-slate-100 md:shadow-none md:last:border-b-0 md:grid md:grid-cols-[1.55fr_1fr_.75fr_.75fr] md:items-center md:gap-4 md:px-5"
+                className="group cursor-pointer rounded-xl border border-border bg-card p-3 text-left shadow-none transition-colors hover:border-primary/20 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:p-4 md:rounded-none md:border-x-0 md:border-t-0 md:border-b-border md:shadow-none md:last:border-b-0 md:grid md:grid-cols-[1.55fr_1fr_.75fr_.75fr] md:items-center md:gap-4 md:px-5"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <ProfileCircle
@@ -759,7 +760,7 @@ export default function BusinessCustomersPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <p className="max-w-full truncate text-sm font-bold text-slate-900 sm:text-base">
+                      <p className="max-w-full truncate text-sm font-bold text-foreground sm:text-base">
                         {customer.name || "Unnamed"}
                       </p>
                       <span
@@ -768,7 +769,7 @@ export default function BusinessCustomersPage() {
                         {SOURCE_LABELS[customer.source] || "Customer"}
                       </span>
                       {customer.membershipName && (
-                        <span className="hidden items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 md:inline-flex">
+                        <span className="hidden items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-semibold text-primary md:inline-flex">
                           <Crown className="h-3 w-3" />
                           {customer.membershipName}
                           {customer.membershipExpiresAt &&
@@ -777,13 +778,13 @@ export default function BusinessCustomersPage() {
                       )}
                     </div>
                     <div className="mt-1 flex min-w-0 items-center gap-2">
-                      <p className="truncate text-xs text-slate-500 sm:text-sm">
+                      <p className="truncate text-xs text-muted-foreground sm:text-sm">
                         {customer.phone || "No phone"}
                       </p>
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2 md:hidden">
                       {customer.membershipName ? (
-                        <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-semibold text-primary">
                           <Crown className="h-3 w-3 shrink-0" />
                           <span className="truncate">
                             {customer.membershipName}
@@ -794,7 +795,7 @@ export default function BusinessCustomersPage() {
                       ) : (
                         <span />
                       )}
-                      <span className="shrink-0 text-[10px] text-slate-500">
+                      <span className="shrink-0 text-[10px] text-muted-foreground">
                         Last seen{" "}
                         {formatDate(customer.lastSeenAt || customer.createdAt)}
                       </span>
@@ -802,32 +803,32 @@ export default function BusinessCustomersPage() {
                   </div>
                 </div>
 
-                <div className="hidden text-xs text-slate-500 md:block">
+                <div className="hidden text-xs text-muted-foreground md:block">
                   <p className="inline-flex items-center gap-1">
-                    <Clock3 className="h-3 w-3 text-slate-400" />
+                    <Clock3 className="h-3 w-3 text-muted-foreground/60" />
                     Last seen{" "}
                     {formatDate(customer.lastSeenAt || customer.createdAt)}
                   </p>
                   {customer.lastLoginAt && (
-                    <p className="mt-1 pl-4 text-[11px] text-slate-400">
+                    <p className="mt-1 pl-4 text-[11px] text-muted-foreground/60">
                       Logged in {formatDate(customer.lastLoginAt)}
                     </p>
                   )}
                 </div>
 
                 <div className="hidden md:block">
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-foreground">
                     {customer.ordersCount || 0} orders
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-foreground">
                     {inr(customer.lifetimeSpend)} spent
                   </p>
                 </div>
 
                 <div className="hidden items-center justify-end gap-2 text-right md:flex">
-                  <CreditCard className="h-3.5 w-3.5 text-emerald-600" />
+                  <CreditCard className="h-3.5 w-3.5 text-primary" />
                   <div>
-                    <p className="text-xs font-semibold text-emerald-700">
+                    <p className="text-xs font-semibold text-primary">
                       {inr(customer.walletBalance)}
                     </p>
                     <p className="text-xs text-primary">
@@ -836,23 +837,23 @@ export default function BusinessCustomersPage() {
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 md:hidden">
+                <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl bg-muted md:hidden">
                   <div className="px-3 py-2">
-                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">
+                    <p className="text-[9px] font-medium uppercase tracking-wide text-muted-foreground/60">
                       Orders & spend
                     </p>
-                    <p className="mt-0.5 text-xs font-semibold text-slate-900">
+                    <p className="mt-0.5 text-xs font-semibold text-foreground">
                       {customer.ordersCount || 0} orders ·{" "}
                       {inr(customer.lifetimeSpend)}
                     </p>
                   </div>
-                  <div className="border-l border-slate-200 px-3 py-2 text-right">
-                    <p className="text-[9px] font-medium uppercase tracking-wide text-slate-400">
+                  <div className="border-l border-border px-3 py-2 text-right">
+                    <p className="text-[9px] font-medium uppercase tracking-wide text-muted-foreground/60">
                       Wallet & points
                     </p>
                     <div className="mt-0.5 flex items-center justify-end gap-1">
-                      <CreditCard className="h-3 w-3 shrink-0 text-emerald-600" />
-                      <span className="text-xs font-semibold text-emerald-700">
+                      <CreditCard className="h-3 w-3 shrink-0 text-primary" />
+                      <span className="text-xs font-semibold text-primary">
                         {inr(customer.walletBalance)}
                       </span>
                       <span className="text-[10px] font-medium text-primary">
@@ -864,7 +865,7 @@ export default function BusinessCustomersPage() {
               </div>
             );
           })}
-          <div className="hidden items-center justify-between bg-slate-50 px-4 py-3 text-xs text-slate-500 md:flex sm:px-5">
+          <div className="hidden items-center justify-between bg-muted px-4 py-3 text-xs text-muted-foreground md:flex sm:px-5">
             <span>
               Showing {visibleCustomers.length} of{" "}
               {data?.customers?.length || 0} customers
@@ -983,7 +984,7 @@ export default function BusinessCustomersPage() {
                     <h2 className="text-lg font-bold">
                       {detail.customer.name || "Unnamed"}
                       {detail.customer.isActive === false && (
-                        <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-red-700">
+                        <span className="ml-2 rounded-full bg-danger-surface px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-danger-foreground">
                           deactivated
                         </span>
                       )}
@@ -1010,7 +1011,7 @@ export default function BusinessCustomersPage() {
                     </Button>
                     <Button
                       size="sm"
-                      className="bg-primary text-primary-foreground"
+                      variant="primary"
                       onClick={saveCustomer}
                       disabled={saving}
                     >
@@ -1043,19 +1044,19 @@ export default function BusinessCustomersPage() {
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-xl bg-neutral-50 p-3">
+              <div className="rounded-xl bg-muted p-3">
                 <p className="text-xs text-muted-foreground">Lifetime spend</p>
                 <p className="text-sm font-bold">
                   {inr(detail.customer.lifetimeSpend)}
                 </p>
               </div>
-              <div className="rounded-xl bg-neutral-50 p-3">
+              <div className="rounded-xl bg-muted p-3">
                 <p className="text-xs text-muted-foreground">Wallet</p>
                 <p className="text-sm font-bold">
                   {inr(detail.customer.walletBalance)}
                 </p>
               </div>
-              <div className="rounded-xl bg-neutral-50 p-3">
+              <div className="rounded-xl bg-muted p-3">
                 <p className="text-xs text-muted-foreground">Points</p>
                 <p className="text-sm font-bold">{detail.customer.points}</p>
               </div>
@@ -1071,11 +1072,11 @@ export default function BusinessCustomersPage() {
                   <span className="font-semibold">
                     Shared by {detail.sharedBy.sharerName || "a friend"}
                   </span>
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-600">
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
                     Code {detail.sharedBy.code}
                   </span>
                   {detail.sharedBy.boundBy === "staff" && (
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                    <span className="rounded-full bg-info-surface px-2 py-0.5 text-[10px] font-bold text-info-foreground">
                       Entered by staff
                     </span>
                   )}
@@ -1185,7 +1186,7 @@ export default function BusinessCustomersPage() {
                         {coupon.redeemerName || coupon.redeemerPhone || "-"}
                       </span>
                       <span
-                        className={`shrink-0 text-xs font-semibold ${ coupon.sharerCreditedAt ? "text-green-600" : "text-muted-foreground" }`}
+                        className={`shrink-0 text-xs font-semibold ${ coupon.sharerCreditedAt ? "text-success" : "text-muted-foreground" }`}
                       >
                         {coupon.sharerCreditedAt
                           ? `+${inr(coupon.sharerRewardAmount)}`
@@ -1318,12 +1319,12 @@ export default function BusinessCustomersPage() {
                           {status}
                         </span>
                         {membership.sharedRunId && (
-                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                          <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
                             Share · {inr(remaining)} left
                           </span>
                         )}
                         {membership.groupName && (
-                          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-600">
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
                             {membership.groupName}
                           </span>
                         )}
@@ -1344,9 +1345,9 @@ export default function BusinessCustomersPage() {
 
                       {paid > 0 && (
                         <div className="mt-2.5">
-                          <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
+                          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                             <div
-                              className="h-full rounded-full bg-amber-500"
+                              className="h-full rounded-full bg-primary"
                               style={{
                                 width: `${usedPercent(creditUsed, paid)}%`,
                               }}
@@ -1426,7 +1427,7 @@ export default function BusinessCustomersPage() {
                       {txn.reason || txn.type}
                     </span>
                     <span
-                      className={`font-semibold ${ txn.type === "credit" ? "text-green-600" : "text-red-600" }`}
+                      className={`font-semibold ${ txn.type === "credit" ? "text-success" : "text-danger" }`}
                     >
                       {txn.type === "credit" ? "+" : "−"}
                       {inr(txn.amount)}

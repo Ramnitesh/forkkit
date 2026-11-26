@@ -213,7 +213,7 @@ export default function BusinessInvoicesPage() {
                   <div className="flex items-center gap-2 text-sm font-bold">
                     {invoice.number}
                     {invoice.status === "cancelled" && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-danger-surface px-2 py-0.5 text-[10px] font-bold text-danger-foreground">
                         <XCircle className="h-3 w-3" />
                         Cancelled
                       </span>

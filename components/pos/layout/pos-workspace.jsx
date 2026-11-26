@@ -2468,10 +2468,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   if (loading) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-slate-100 sm:-m-6">
+      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted sm:-m-6">
         <div className="text-center">
           <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
-          <p className="mt-2 text-xs font-medium text-slate-500">
+          <p className="mt-2 text-xs font-medium text-muted-foreground">
             Opening the register...
           </p>
         </div>
@@ -2481,12 +2481,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   if (loadError) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-slate-100 p-6 sm:-m-6">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <p className="text-sm font-bold text-slate-900">
+      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted p-6 sm:-m-6">
+        <div className="max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-none">
+          <p className="text-sm font-bold text-foreground">
             Register could not open
           </p>
-          <p className="mt-2 text-xs text-slate-500">{loadError}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{loadError}</p>
           <div className="mt-4 flex justify-center gap-2">
             <Button type="button" variant="outline" onClick={exit}>
               Back
@@ -2502,18 +2502,18 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   if (!canUsePos) {
     return (
-      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-slate-100 p-6 sm:-m-6">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <p className="text-sm font-bold text-slate-900">
+      <div className="-m-4 flex min-h-[calc(100vh-1px)] items-center justify-center bg-muted p-6 sm:-m-6">
+        <div className="max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-none">
+          <p className="text-sm font-bold text-foreground">
             POS access required
           </p>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-muted-foreground">
             Ask an owner or manager for permission to use orders and products.
           </p>
           <Button
-            className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            className="mt-4"
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={exit}
           >
             Back to orders
@@ -2569,10 +2569,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * 100dvh === 100vh) see no change at all.
    */
   return (
-    <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-slate-100 sm:-m-6 lg:pb-0">
+    <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-muted sm:-m-6 lg:pb-0">
       {charging && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 backdrop-blur-[1px]">
-          <div className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-lg">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-foreground/40 backdrop-blur-[1px]">
+          <div className="flex items-center gap-2 rounded-xl bg-card px-4 py-3 text-xs font-semibold text-muted-foreground shadow-none">
             <Loader2 className="h-4 w-4 animate-spin text-primary" />
             Processing payment...
           </div>
@@ -2630,7 +2630,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 </Select>
               ) : (
                 <div
-                  className="inline-flex max-w-[128px] items-center rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-medium text-slate-600 sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
+                  className="inline-flex max-w-[128px] items-center rounded-lg border border-border px-2 py-1 text-[10px] font-medium text-muted-foreground sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
                   title="Assigned staff"
                 >
                   <span className="truncate">
@@ -2694,7 +2694,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         </div>
 
         <div
-          className={`${mobilePane === "cart" ? "flex" : "hidden"} min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.08)] lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
+          className={`${mobilePane === "cart" ? "flex" : "hidden"} min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-card shadow-none lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
         >
           <PosCart
             cart={showingPaidBill && paidCart.length ? paidCart : cart}
@@ -2760,11 +2760,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         </div>
       </div>
 
-      <footer className="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-white px-3 py-1.5 text-[9px] text-slate-400 sm:px-4 lg:flex">
+      <footer className="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-card px-3 py-1.5 text-[9px] text-muted-foreground sm:px-4 lg:flex">
         <span className="inline-flex items-center gap-1">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${printerReady ? "bg-emerald-500" : "bg-slate-300"}`}
-          />
           <Printer className="h-3 w-3" />
           {printerReady ? "Thermal printer available" : "Browser print"}
         </span>
@@ -2782,7 +2779,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           <MonitorSmartphone className="h-3 w-3" />
           F1 Search · F2 Barcode · F7 KOT · F8 Bill · F9 Hold
         </span>
-        <span className="hidden font-semibold text-slate-500 lg:inline">
+        <span className="hidden font-semibold text-muted-foreground lg:inline">
           Ctrl+Enter to charge
         </span>
       </footer>
@@ -2795,12 +2792,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
            * bill" shows the read-only itemized bill. Neither needs the live
            * cart, which is cleared when payment is collected.
            */
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-emerald-200 bg-emerald-50/90 px-3 py-2 shadow-[0_-4px_14px_rgba(16,185,129,0.08)] lg:hidden">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-success/20 bg-success-surface px-3 py-2 shadow-none lg:hidden">
             <span className="min-w-0">
-              <span className="block text-[9px] font-bold uppercase tracking-widest text-emerald-700">
+              <span className="block text-[9px] font-bold uppercase tracking-widest text-success">
                 Payment charged
               </span>
-              <span className="block truncate text-xs font-bold text-slate-900">
+              <span className="block truncate text-xs font-bold text-foreground">
                 {inr(paidBill?.total ?? pricing.total)}
               </span>
             </span>
@@ -2837,13 +2834,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           <button
             type="button"
             onClick={() => setMobilePane("cart")}
-            className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-[0_-4px_14px_rgba(249,115,22,0.06)] lg:hidden"
+            className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-none lg:hidden"
           >
             <span>
               <span className="block text-[9px] font-bold uppercase tracking-widest text-primary">
                 Current order
               </span>
-              <span className="block text-xs font-bold text-slate-800">
+              <span className="block text-xs font-bold text-foreground">
                 {cartItemCount} items · {inr(pricing.total)}
               </span>
             </span>
@@ -2957,7 +2954,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             {draft && (
               <>
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-muted-foreground">
                     Change Status
                   </label>
                   <Select
@@ -2983,7 +2980,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                                 className={cn(
                                   "h-2 w-2 rounded-full",
                                   STATUS_DOT_STYLES[statusKey] ||
-                                    "bg-slate-400",
+                                    "bg-muted-foreground",
                                 )}
                               />
                               <span>{option.label}</span>
@@ -2995,7 +2992,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-slate-700">
+                  <label className="text-xs font-medium text-muted-foreground">
                     Notes (optional)
                   </label>
                   <Textarea
@@ -3024,8 +3021,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       </Dialog>
 
       {hasUnsavedChanges && (
-        <div className="fixed bottom-3 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-amber-200 bg-white/95 px-3 py-1.5 shadow-lg backdrop-blur sm:bottom-4 lg:flex">
-          <span className="whitespace-nowrap text-[10px] font-semibold text-amber-700">
+        <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-warning/20 bg-card/95 px-3 py-1.5 shadow-lg backdrop-blur sm:bottom-4 lg:flex">
+          <span className="whitespace-nowrap text-[10px] font-semibold text-warning-foreground">
             Unsaved changes
           </span>
           <Button

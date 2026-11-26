@@ -23,6 +23,7 @@ import {
   Activity,
   RotateCcw,
   Headset,
+  ArrowLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
@@ -216,28 +217,28 @@ export default function BusinessLayout({ children }) {
    */
   if (suspended) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+      <div className="dashboard-scope flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
         <div className="w-full max-w-md text-center">
-          <div className="mx-auto h-14 w-14 rounded-full bg-red-100 flex items-center justify-center">
-            <ShieldOff className="h-7 w-7 text-red-600" />
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-danger-surface">
+            <ShieldOff className="h-7 w-7 text-danger" />
           </div>
 
-          <h1 className="mt-6 text-2xl font-bold text-slate-900">
+          <h1 className="mt-6 text-2xl font-bold text-foreground">
             This store is unavailable
           </h1>
 
-          <p className="mt-3 text-sm text-slate-600 leading-relaxed">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             {suspended.message}
           </p>
 
-          <p className="mt-4 text-xs text-slate-400">
+          <p className="mt-4 text-xs text-muted-foreground">
             Your data is safe and will be here when access is restored.
           </p>
 
           <div className="mt-7 flex items-center justify-center gap-3">
             <Link
               href="/legal/contact"
-              className="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
               Contact support
             </Link>
@@ -245,7 +246,7 @@ export default function BusinessLayout({ children }) {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center h-10 px-4 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               Check again
             </button>
@@ -297,10 +298,10 @@ export default function BusinessLayout({ children }) {
     return (
       <Link
         href={href}
-        className={`flex flex-1 items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+        className={`flex flex-1 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
           active
             ? "bg-primary text-primary-foreground"
-            : "border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground"
         }`}
       >
         <Icon className="h-4 w-4" />
@@ -310,7 +311,7 @@ export default function BusinessLayout({ children }) {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50">
+    <div className="dashboard-scope min-h-[100dvh] bg-background text-foreground">
       {/* Reports dashboard page views for tenant activity analytics. */}
       <ActivityTracker />
 
@@ -326,29 +327,34 @@ export default function BusinessLayout({ children }) {
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-transform duration-200 ease-out ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
-        <div className="flex items-center justify-between font-bold px-4 py-4 lg:py-5">
-          <Link href="/">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow">
-                <img
-                  src="/indocia.webp"
-                  alt="Indocia"
-                  className="h-12 w-28 rounded-xl object-cover"
-                />
-              </span>
-            </div>
+        <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3 font-bold lg:border-b-0 lg:py-5">
+          <Link href="/" className="hidden lg:flex lg:items-center">
+            <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
+              <img
+                src="/indocia.webp"
+                alt="Indocia"
+                className="h-12 w-28 rounded-xl object-cover"
+              />
+            </span>
           </Link>
+          <span className="flex items-center gap-2 text-sm font-bold text-neutral-800 lg:hidden">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <LayoutDashboard className="h-3.5 w-3.5" />
+            </span>
+            Menu
+          </span>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden h-8 w-8 flex items-center justify-center rounded-lg hover:bg-neutral-100"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 lg:hidden"
+            aria-label="Close menu"
           >
-            <X className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" />
           </button>
         </div>
         <nav className="space-y-1 flex-1 overflow-y-auto px-4">
           {/* OUTLET CONTEXT SWITCHER */}
           {outlets.length > 1 && (
-            <div className="mb-2 rounded-xl bg-neutral-100 p-2">
+            <div className="mb-2 rounded-xl bg-muted p-2">
               <p className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
                 Outlet
               </p>
@@ -495,14 +501,14 @@ export default function BusinessLayout({ children }) {
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <Link
               href="/business/features"
-              className={`mb-3 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold shadow-sm transition-all hover:brightness-105 ${ pathname === "/business/features" ? "bg-primary/90 text-primary-foreground ring-2 ring-primary/20" : "bg-primary text-primary-foreground" }`}
+              className="mb-3 flex items-center gap-2.5 rounded-lg bg-primary px-2.5 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white/20">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
               <span className="min-w-0">
                 <span className="block">Features</span>
-                <span className="block text-[10px] font-medium text-white/80">
+                <span className="block text-[10px] font-medium text-primary-foreground/80">
                   Plan &amp; add-on modules
                 </span>
               </span>
@@ -510,25 +516,29 @@ export default function BusinessLayout({ children }) {
           )}
           <Link
             href="/business/customer-support"
-            className={`mb-3 flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${
+            className={`mb-3 flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold shadow-sm transition-colors ${
               pathname === "/business/customer-support"
-                ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-slate-200 bg-white text-slate-900 hover:border-primary/40 hover:bg-primary/5"
             }`}
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+            <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+              pathname === "/business/customer-support"
+                ? "bg-white/15 text-primary-foreground"
+                : "bg-primary/10 text-primary ring-1 ring-primary/10"
+            }`}>
               <Headset className="h-4 w-4" />
             </span>
             <span className="min-w-0">
               <span className="block">Help &amp; Support</span>
-              <span className={`block text-[11px] font-medium ${pathname === "/business/customer-support" ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
+              <span className={`block text-[11px] font-medium ${pathname === "/business/customer-support" ? "text-primary-foreground/80" : "text-slate-500"}`}>
                 Get help on WhatsApp
               </span>
             </span>
           </Link>
           {tenant?.slug && (
             <Link href={getTenantUrl(tenant.slug)} target="_blank">
-              <Button variant="outline" size="sm" className="w-full mb-2 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+              <Button variant="secondary" size="sm" className="mb-2 w-full">
                 <Store className="h-3.5 w-3.5 mr-2" />
                 View storefront
               </Button>
@@ -540,7 +550,7 @@ export default function BusinessLayout({ children }) {
       {/* MAIN HEADER - one merged bar for every page: hamburger (mobile),
           the page's icon + name on the left, the live notification bell and
           profile on the right. The old mobile logo bar folded into this. */}
-      <div className="z-30 lg:ml-64 lg:sticky lg:top-0">
+      <div className="sticky top-0 z-30 lg:ml-64">
         <AppHeader
           user={user}
           tenant={tenant}
@@ -550,7 +560,7 @@ export default function BusinessLayout({ children }) {
       </div>
 
       {/* Main content */}
-      <main className="lg:ml-64 min-h-[calc(100vh-3.5rem)] p-4 sm:p-6 overflow-x-hidden">
+      <main className="lg:ml-64 min-h-[calc(100dvh-3.5rem)] overflow-x-hidden p-4 sm:p-6">
         {children}
       </main>
     </div>

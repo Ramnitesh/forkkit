@@ -130,24 +130,24 @@ const RESOURCE_TYPE_META = {
 
 const RESOURCE_LIVE_TONES = {
   reserved: {
-    badge: "border-violet-200 bg-violet-50 text-violet-700",
-    dot: "bg-violet-500",
+    badge: "border-primary/20 bg-primary/5 text-primary",
+    dot: "bg-primary",
   },
   partial: {
-    badge: "border-purple-200 bg-purple-50 text-primary",
-    dot: "bg-purple-500",
+    badge: "border-warning/30 bg-warning-surface text-warning-foreground",
+    dot: "bg-warning",
   },
   vacated: {
-    badge: "border-primary/20 bg-primary/5 text-primary",
-    dot: "bg-primary/50",
+    badge: "border-border bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground",
   },
   open: {
-    badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    dot: "bg-emerald-500",
+    badge: "border-success/30 bg-success-surface text-success-foreground",
+    dot: "bg-success",
   },
   inactive: {
-    badge: "border-slate-200 bg-slate-100 text-slate-500",
-    dot: "bg-slate-400",
+    badge: "border-border bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground/60",
   },
 };
 
@@ -168,14 +168,14 @@ function ResourceMultiPicker({
   if (!Array.isArray(resources) || resources.length === 0) return null;
 
   return (
-    <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-slate-200 bg-white p-1.5">
+    <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border bg-card p-1.5">
       {resources.map((resource) => {
         const checked = selected.has(resource.id);
 
         return (
           <label
             key={resource.id}
-            className={`flex items-center gap-2 rounded px-1.5 py-1 text-xs ${ disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-slate-50" }`}
+            className={`flex items-center gap-2 rounded px-1.5 py-1 text-xs ${ disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted" }`}
           >
             <input
               type="checkbox"
@@ -190,21 +190,21 @@ function ResourceMultiPicker({
                     : [...ids, resource.id],
                 );
               }}
-              className="h-3.5 w-3.5 rounded border-slate-300 accent-slate-900"
+              className="h-3.5 w-3.5 rounded border-border accent-primary"
             />
 
-            <span className="truncate font-medium text-slate-700">
+            <span className="truncate font-medium text-foreground">
               {resource.name}
             </span>
 
             {resource.zone ? (
-              <span className="truncate text-[10px] text-slate-400">
+              <span className="truncate text-[10px] text-muted-foreground/60">
                 {resource.zone}
               </span>
             ) : null}
 
             {resource.isActive === false ? (
-              <span className="ml-auto text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+              <span className="ml-auto text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                 Inactive
               </span>
             ) : null}
@@ -831,21 +831,15 @@ const formatRowDate = (date) => {
 const getPaymentState = getOrderPaymentState;
 
 const PAYMENT_STATE_STYLES = {
-  paid: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300",
-  refunded:
-    "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300",
-  nothing:
-    "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
-  partial:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300",
-  pending:
-    "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
-  wallet:
-    "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300",
+  paid: "border-success/30 bg-success-surface text-success-foreground",
+  refunded: "border-warning/30 bg-warning-surface text-warning-foreground",
+  nothing: "border-border bg-muted text-muted-foreground",
+  partial: "border-warning/30 bg-warning-surface text-warning-foreground",
+  pending: "border-border bg-muted text-muted-foreground",
+  wallet: "border-info/30 bg-info-surface text-info-foreground",
   membership: "border-primary/30 bg-primary/10 text-primary",
-  cod: "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300",
-  unpaid:
-    "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300",
+  cod: "border-border bg-muted text-muted-foreground",
+  unpaid: "border-danger/30 bg-danger-surface text-danger-foreground",
 };
 
 /*
@@ -856,94 +850,94 @@ const PAYMENT_STATE_STYLES = {
  */
 const STAGE_THEMES = {
   pending: {
-    dot: "bg-amber-500",
-    text: "text-amber-800",
-    activeBg: "bg-amber-50/70",
-    activeBorder: "border-amber-400",
-    hover: "hover:border-amber-300 hover:bg-slate-50",
-    badge: "bg-amber-50 text-amber-700 border-amber-200",
-    badgeActive: "bg-amber-200/80 text-amber-900 border-amber-300",
-    arrow: "text-amber-400",
+    dot: "bg-warning",
+    text: "text-warning-foreground",
+    activeBg: "bg-warning-surface",
+    activeBorder: "border-warning",
+    hover: "hover:border-warning/40 hover:bg-muted",
+    badge: "border-warning/30 bg-warning-surface text-warning-foreground",
+    badgeActive: "border-warning bg-warning text-warning-foreground",
+    arrow: "text-warning",
   },
   confirmed: {
-    dot: "bg-blue-500",
-    text: "text-blue-800",
-    activeBg: "bg-blue-50/70",
-    activeBorder: "border-blue-400",
-    hover: "hover:border-blue-300 hover:bg-slate-50",
-    badge: "bg-blue-50 text-blue-700 border-blue-200",
-    badgeActive: "bg-blue-200/80 text-blue-900 border-blue-300",
-    arrow: "text-blue-400",
+    dot: "bg-primary",
+    text: "text-primary",
+    activeBg: "bg-primary/5",
+    activeBorder: "border-primary",
+    hover: "hover:border-primary/30 hover:bg-muted",
+    badge: "border-primary/30 bg-primary/5 text-primary",
+    badgeActive: "border-primary bg-primary text-primary-foreground",
+    arrow: "text-primary",
   },
   preparing: {
-    dot: "bg-purple-500",
-    text: "text-purple-800",
-    activeBg: "bg-purple-50/70",
-    activeBorder: "border-purple-400",
-    hover: "hover:border-purple-300 hover:bg-slate-50",
-    badge: "bg-purple-50 text-primary border-purple-200",
-    badgeActive: "bg-purple-200/80 text-purple-900 border-purple-300",
-    arrow: "text-purple-400",
+    dot: "bg-info",
+    text: "text-info-foreground",
+    activeBg: "bg-info-surface",
+    activeBorder: "border-info",
+    hover: "hover:border-info/40 hover:bg-muted",
+    badge: "border-info/30 bg-info-surface text-info-foreground",
+    badgeActive: "border-info bg-info text-info-foreground",
+    arrow: "text-info",
   },
   ready: {
-    dot: "bg-indigo-500",
-    text: "text-indigo-800",
-    activeBg: "bg-indigo-50/70",
-    activeBorder: "border-indigo-400",
-    hover: "hover:border-indigo-300 hover:bg-slate-50",
-    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    badgeActive: "bg-indigo-200/80 text-indigo-900 border-indigo-300",
-    arrow: "text-indigo-400",
+    dot: "bg-primary",
+    text: "text-primary",
+    activeBg: "bg-primary/5",
+    activeBorder: "border-primary",
+    hover: "hover:border-primary/30 hover:bg-muted",
+    badge: "border-primary/30 bg-primary/5 text-primary",
+    badgeActive: "border-primary bg-primary text-primary-foreground",
+    arrow: "text-primary",
   },
   in_transit: {
-    dot: "bg-sky-500",
-    text: "text-sky-800",
-    activeBg: "bg-sky-50/70",
-    activeBorder: "border-sky-400",
-    hover: "hover:border-sky-300 hover:bg-slate-50",
-    badge: "bg-sky-50 text-sky-700 border-sky-200",
-    badgeActive: "bg-sky-200/80 text-sky-900 border-sky-300",
-    arrow: "text-sky-400",
+    dot: "bg-info",
+    text: "text-info-foreground",
+    activeBg: "bg-info-surface",
+    activeBorder: "border-info",
+    hover: "hover:border-info/40 hover:bg-muted",
+    badge: "border-info/30 bg-info-surface text-info-foreground",
+    badgeActive: "border-info bg-info text-info-foreground",
+    arrow: "text-info",
   },
   delivered: {
-    dot: "bg-teal-500",
-    text: "text-teal-800",
-    activeBg: "bg-teal-50/70",
-    activeBorder: "border-teal-400",
-    hover: "hover:border-teal-300 hover:bg-slate-50",
-    badge: "bg-teal-50 text-teal-700 border-teal-200",
-    badgeActive: "bg-teal-200/80 text-teal-900 border-teal-300",
-    arrow: "text-teal-400",
+    dot: "bg-success",
+    text: "text-success-foreground",
+    activeBg: "bg-success-surface",
+    activeBorder: "border-success",
+    hover: "hover:border-success/40 hover:bg-muted",
+    badge: "border-success/30 bg-success-surface text-success-foreground",
+    badgeActive: "border-success bg-success text-success-foreground",
+    arrow: "text-success",
   },
   completed: {
-    dot: "bg-emerald-500",
-    text: "text-emerald-800",
-    activeBg: "bg-emerald-50/70",
-    activeBorder: "border-emerald-400",
-    hover: "hover:border-emerald-300 hover:bg-slate-50",
-    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    badgeActive: "bg-emerald-200/80 text-emerald-900 border-emerald-300",
-    arrow: "text-emerald-400",
+    dot: "bg-success",
+    text: "text-success-foreground",
+    activeBg: "bg-success-surface",
+    activeBorder: "border-success",
+    hover: "hover:border-success/40 hover:bg-muted",
+    badge: "border-success/30 bg-success-surface text-success-foreground",
+    badgeActive: "border-success bg-success text-success-foreground",
+    arrow: "text-success",
   },
   cancelled: {
-    dot: "bg-rose-400",
-    text: "text-rose-700",
-    activeBg: "bg-rose-50/70",
-    activeBorder: "border-rose-400",
-    hover: "hover:border-rose-300 hover:bg-slate-50",
-    badge: "bg-slate-100 text-slate-600 border-slate-200",
-    badgeActive: "bg-rose-200/80 text-rose-900 border-rose-300",
-    arrow: "text-rose-400",
+    dot: "bg-danger",
+    text: "text-danger-foreground",
+    activeBg: "bg-danger-surface",
+    activeBorder: "border-danger",
+    hover: "hover:border-danger/40 hover:bg-muted",
+    badge: "border-border bg-muted text-muted-foreground",
+    badgeActive: "border-danger bg-danger text-danger-foreground",
+    arrow: "text-danger",
   },
   orphan: {
-    dot: "bg-slate-500",
-    text: "text-slate-700",
-    activeBg: "bg-slate-100/70",
-    activeBorder: "border-slate-400",
-    hover: "hover:border-slate-400 hover:bg-slate-50",
-    badge: "bg-slate-100 text-slate-700 border-slate-300",
-    badgeActive: "bg-slate-300/80 text-slate-900 border-slate-400",
-    arrow: "text-slate-500",
+    dot: "bg-muted-foreground/60",
+    text: "text-muted-foreground",
+    activeBg: "bg-muted",
+    activeBorder: "border-border",
+    hover: "hover:border-border hover:bg-muted",
+    badge: "border-border bg-muted text-muted-foreground",
+    badgeActive: "border-border bg-secondary text-secondary-foreground",
+    arrow: "text-muted-foreground",
   },
 };
 
@@ -1027,7 +1021,7 @@ function PaymentStateChip({ order, className = "" }) {
         actually moved.
       */}
       {membershipDiscount > 0 && (
-        <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+        <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-success/30 bg-success-surface px-1.5 py-0.5 text-[10px] font-medium text-success dark:border-success dark:bg-success-surface/60 dark:text-success">
           <Crown className="h-2.5 w-2.5" />−{inr(membershipDiscount)}
         </span>
       )}
@@ -1065,7 +1059,7 @@ function AvailabilityWarning({ availability, checking, compact = false }) {
 
   if (availability.available) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+      <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success-surface px-3 py-2 text-xs text-success">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
         Staff member is available at this time.
       </div>
@@ -1074,7 +1068,7 @@ function AvailabilityWarning({ availability, checking, compact = false }) {
 
   return (
     <div
-      className={`rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 ${compact ? "" : ""}`}
+      className={`rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs text-warning-foreground ${compact ? "" : ""}`}
     >
       <div className="flex items-center gap-2 font-medium">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -1088,7 +1082,7 @@ function AvailabilityWarning({ availability, checking, compact = false }) {
       </ul>
 
       {!compact && (
-        <div className="mt-1 text-[11px] text-amber-700/80">
+        <div className="mt-1 text-[11px] text-warning-foreground/80">
           You can still save - this is a heads-up, not a block.
         </div>
       )}
@@ -3555,18 +3549,15 @@ function OrdersWorkspace() {
    * under "Orders". Publish on every change, clear on the way out so
    * other pages don't inherit a stale count.
    */
-  const subtitleText = `Manage live ${isSalon ? "appointments" : "orders"}, client bookings, and fulfillment stages`;
-
   useEffect(() => {
     const detail = {
       count: loading ? "…" : Number(scopeTotal || 0).toLocaleString("en-IN"),
-      text: subtitleText,
     };
 
     window.__forkkitSubtitle = detail;
 
     window.dispatchEvent(new CustomEvent("forkkit:subtitle", { detail }));
-  }, [loading, scopeTotal, subtitleText]);
+  }, [loading, scopeTotal]);
 
   useEffect(
     () => () => {
@@ -4708,7 +4699,7 @@ function OrdersWorkspace() {
       {/* TYPE FILTER TABS (Orders vs Appointments) - the record count and
           description live in the shared header's subtitle; the actions sit
           on the right end of this tab line. */}
-      <nav className="flex flex-col gap-2 border-b border-slate-200/80 pb-1 sm:flex-row sm:items-end sm:justify-between">
+      <nav className="flex flex-col gap-2 border-b border-border/80 pb-1 sm:flex-row sm:items-end sm:justify-between">
         <div className="-mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:gap-2 sm:px-0">
           {[
             {
@@ -4758,18 +4749,18 @@ function OrdersWorkspace() {
                 className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-[13px] transition-all sm:px-3.5 sm:text-sm ${
                   isActive
                     ? tab.key === "booking"
-                      ? "border-violet-600 font-bold text-violet-700"
+                      ? "border-info font-bold text-info"
                       : tab.key === "order"
-                        ? "border-blue-600 text-blue-700"
-                        : "border-slate-900 text-slate-900"
-                    : "border-transparent font-semibold text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                        ? "border-info text-info-foreground"
+                        : "border-border text-foreground"
+                    : "border-transparent font-semibold text-muted-foreground hover:border-border hover:text-foreground"
                 }`}
               >
                 {Icon ? <Icon className="h-4 w-4 opacity-70" /> : null}
                 {tab.label}
                 {tab.count !== null && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ isActive ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-600" }`}
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ isActive ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground" }`}
                   >
                     {loading ? "…" : tab.count}
                   </span>
@@ -4779,8 +4770,8 @@ function OrdersWorkspace() {
           })}
         </div>
         <div className="flex items-center gap-2 pb-1.5 sm:pb-0">
-          <span className="hidden items-center gap-1.5 text-xs text-slate-500 md:flex">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
+          <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-success-surface0"></span>
             Live auto-refresh enabled
           </span>
 
@@ -4791,20 +4782,20 @@ function OrdersWorkspace() {
             onClick={() => loadOrders(false)}
             disabled={refreshing}
             title="Refresh records"
-            className="h-10 w-10 shrink-0 rounded-lg border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            className="h-10 w-10 shrink-0 rounded-lg border-border bg-card text-muted-foreground hover:bg-muted"
           >
             <RefreshCw
-              className={`h-4 w-4 text-slate-500 ${refreshing ? "animate-spin" : ""}`}
+              className={`h-4 w-4 text-muted-foreground ${refreshing ? "animate-spin" : ""}`}
             />
           </Button>
 
           {canUsePos && (
             <Button
               asChild
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-primary text-primary-foreground px-4 text-sm font-semibold shadow-md shadow-primary/25 transition hover:shadow-lg hover:shadow-primary/30 hover:brightness-105 sm:w-auto sm:flex-none hover:bg-primary/90"
+              className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-primary text-primary-foreground px-4 text-sm font-semibold shadow-none shadow-none transition hover:shadow-none hover:shadow-none hover:brightness-105 sm:w-auto sm:flex-none hover:bg-primary/90"
             >
               <Link href={posHref}>
-                <MonitorSmartphone className="mr-1.5 h-4 w-4 text-white" />
+                <MonitorSmartphone className="mr-1.5 h-4 w-4 text-primary-foreground" />
                 <span className="truncate">POS New Order / Appointment</span>
               </Link>
             </Button>
@@ -4815,7 +4806,7 @@ function OrdersWorkspace() {
       {typeFilter !== "resource" && (
         <>
           {/* WORKFLOW STEPPER TABS */}
-          <section className="bg-white rounded-xl border border-slate-200 p-2 sm:p-2.5 shadow-sm">
+          <section className="bg-card rounded-xl border border-border p-2 sm:p-2.5 shadow-none">
             <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:overflow-visible md:pb-0 xl:grid-cols-5">
               {stages
                 .filter(
@@ -4841,16 +4832,13 @@ function OrdersWorkspace() {
                       key={stage.key}
                       onClick={() => setActiveStage(stage.key)}
                       className={`relative flex min-w-[138px] shrink-0 flex-col rounded-lg p-2.5 text-left transition focus:outline-none group sm:min-w-[150px] md:min-w-0 md:p-3 ${ isActive ?`${theme.activeBg} border-2 ${theme.activeBorder}`
-                          : `bg-white border border-slate-200 ${theme.hover}`
+                          : `bg-card border border-border ${theme.hover}`
                       }`}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
                         <span
-                          className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider sm:text-xs ${ isActive ? theme.text : "text-slate-500" }`}
+                          className={`flex items-center text-[10px] font-semibold uppercase tracking-wider sm:text-xs ${ isActive ? theme.text : "text-muted-foreground" }`}
                         >
-                          <span
-                            className={`h-2 w-2 rounded-full ${theme.dot}`}
-                          />
                           {kicker}
                         </span>
                         <span
@@ -4859,11 +4847,11 @@ function OrdersWorkspace() {
                           {count}
                         </span>
                       </div>
-                      <span className="mt-1 break-words text-[13px] font-medium leading-snug text-slate-900 sm:text-sm">
+                      <span className="mt-1 break-words text-[13px] font-medium leading-snug text-foreground sm:text-sm">
                         {stage.label}
                       </span>
                       <span
-                        className={`mt-0.5 text-[10px] font-medium sm:text-[11px] ${isActive ? theme.text : "text-slate-500"}`}
+                        className={`mt-0.5 text-[10px] font-medium sm:text-[11px] ${isActive ? theme.text : "text-muted-foreground"}`}
                       >
                         {hint}
                       </span>
@@ -4892,10 +4880,10 @@ function OrdersWorkspace() {
 
           {/* FILTER TOOLBAR - one search field and one filter sheet, so
               mobile never stacks a separate box per filter. */}
-          <section className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3">
+          <section className="rounded-xl border border-border bg-card p-2.5 shadow-none sm:p-3">
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
                 <Input
                   value={searchTerm}
                   onChange={(e) =>
@@ -4906,7 +4894,7 @@ function OrdersWorkspace() {
                   }
                   placeholder="Search name, phone, order ID, or service..."
                   aria-label="Search by customer name, phone or order ID"
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="h-10 w-full rounded-lg border border-border bg-muted/50 pl-10 pr-4 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-info focus:border-info"
                 />
               </div>
 
@@ -4945,7 +4933,7 @@ function OrdersWorkspace() {
                     </svg>
                     Filters
                     {hasActiveFilters && (
-                      <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold">
+                      <span className="ml-1.5 rounded-full bg-card/20 px-1.5 py-0.5 text-[10px] font-bold">
                         {[dateFrom || dateTo, paymentFilter, searchTerm].filter(
                           Boolean,
                         ).length}
@@ -4979,7 +4967,7 @@ function OrdersWorkspace() {
                       }}
                     >
                       <SelectTrigger
-                        className="h-10 w-full rounded-lg border-slate-200 bg-white text-sm"
+                        className="h-10 w-full rounded-lg border-border bg-card text-sm"
                         aria-label="Date range"
                       >
                         <SelectValue />
@@ -5012,7 +5000,7 @@ function OrdersWorkspace() {
                       }
                     >
                       <SelectTrigger
-                        className="h-10 w-full rounded-lg border-slate-200 bg-white text-sm"
+                        className="h-10 w-full rounded-lg border-border bg-card text-sm"
                         aria-label="Payment Status"
                       >
                         <SelectValue placeholder="All Payments" />
@@ -5087,20 +5075,20 @@ function OrdersWorkspace() {
             </div>
 
             {hasActiveFilters && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
                 {searchTerm && (
-                  <span className="max-w-full truncate rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                  <span className="max-w-full truncate rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
                     Search: {searchTerm}
                   </span>
                 )}
                 {(dateFrom || dateTo) && (
-                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                  <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
                     {DATE_PRESETS.find((p) => p.key === activePreset)?.label ||
                       "Custom range"}
                   </span>
                 )}
                 {paymentFilter && (
-                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium capitalize text-slate-600">
+                  <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium capitalize text-muted-foreground">
                     {paymentFilter}
                   </span>
                 )}
@@ -5120,14 +5108,14 @@ function OrdersWorkspace() {
       {/* RESOURCE DIRECTORY — clicking a card swaps this directory for that
           resource's bookings in the same spot. */}
       {typeFilter === "resource" && !resourceBookingsOpen && (
-        <section className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <section className="bg-card rounded-xl border border-border shadow-none overflow-hidden">
           <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-medium text-slate-900">
-                <Armchair className="h-4 w-4 text-slate-500" />
+              <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Armchair className="h-4 w-4 text-muted-foreground" />
                 Resources
               </h2>
-              <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
+              <p className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">
                 <span className="sm:hidden">Tap a resource to see bookings.</span>
                 <span className="hidden sm:inline">
                   Live availability. Click a resource to see every booking,
@@ -5151,8 +5139,8 @@ function OrdersWorkspace() {
                       key: "unmapped",
                       label: "Unmapped",
                       detail: "Bookings not linked to a resource",
-                      badge: "border-amber-200 bg-amber-50 text-amber-700",
-                      dot: "bg-amber-500",
+                      badge: "border-warning/30 bg-warning-surface text-warning-foreground",
+                      dot: "bg-warning-surface0",
                     }
                   : getResourceLiveState(resource, resourceNow),
               }),
@@ -5254,17 +5242,17 @@ function OrdersWorkspace() {
 
             return (
               <>
-                <div className="flex snap-x gap-2 overflow-x-auto border-b border-slate-100 bg-slate-50/50 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>div]:w-[136px] [&>div]:min-w-[136px] [&>div]:shrink-0 [&>div]:snap-start [&>div]:p-2.5 [&>div>div>span]:hidden md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:p-3 md:[&>div]:w-auto md:[&>div]:min-w-0 md:[&>div]:p-3 md:[&>div>div>span]:flex xl:grid-cols-5">
-                  <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                <div className="flex snap-x gap-2 overflow-x-auto border-b border-border bg-muted/50 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>div]:w-[136px] [&>div]:min-w-[136px] [&>div]:shrink-0 [&>div]:snap-start [&>div]:p-2.5 [&>div>div>span]:hidden md:grid md:grid-cols-2 md:gap-2.5 md:overflow-visible md:p-3 md:[&>div]:w-auto md:[&>div]:min-w-0 md:[&>div]:p-3 md:[&>div>div>span]:flex xl:grid-cols-5">
+                  <div className="rounded-xl border border-border bg-card p-3 shadow-none">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                           Total resources
                         </p>
-                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
+                        <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
                           {resourceList.length}
                         </p>
-                        <p className="mt-1 hidden text-[10px] text-slate-500 md:block">
+                        <p className="mt-1 hidden text-[10px] text-muted-foreground md:block">
                           {floors.length
                             ? floors.length === 1
                               ? `Across ${floors[0]}`
@@ -5272,61 +5260,60 @@ function OrdersWorkspace() {
                             : "All locations"}
                         </p>
                       </div>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         <Armchair className="h-4 w-4" />
                       </span>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 shadow-sm">
+                  <div className="rounded-xl border border-success/30 bg-success-surface/60 p-3 shadow-none">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-success">
                           Available now
                         </p>
-                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
+                        <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
                           {availableCount}
                         </p>
-                        <p className="mt-1 hidden items-center gap-1 text-[10px] text-emerald-700 md:flex">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <p className="mt-1 hidden text-[10px] text-success md:block">
                           Ready to book
                         </p>
                       </div>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-success-surface text-success">
                         <CheckCircle2 className="h-4 w-4" />
                       </span>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3 shadow-sm">
+                  <div className="rounded-xl border border-info/30 bg-info-surface/70 p-3 shadow-none">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-700">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-info">
                           In use
                         </p>
-                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
+                        <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
                           {inUseResources.length}
                         </p>
-                        <p className="mt-1 hidden text-[10px] text-violet-700 md:block">
+                        <p className="mt-1 hidden text-[10px] text-info md:block">
                           Currently occupied
                         </p>
                       </div>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-info-surface text-info">
                         <Clock className="h-4 w-4" />
                       </span>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-primary/20 bg-primary/5/70 p-3 shadow-sm">
+                  <div className="rounded-xl border border-primary/20 bg-primary/5/70 p-3 shadow-none">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
                           Vacated
                         </p>
-                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
+                        <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
                           {vacatedResources.length}
                         </p>
-                        <p className="mt-1 hidden truncate text-[10px] text-orange-800 md:block">
+                        <p className="mt-1 hidden truncate text-[10px] text-warning-foreground md:block">
                           {vacatedSummary
                             ? `${vacatedSummary.resource.name} · ${vacatedTime}`
                             : "None recently"}
@@ -5338,82 +5325,82 @@ function OrdersWorkspace() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
+                  <div className="rounded-xl border border-border bg-muted p-3 shadow-none">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                           Inactive
                         </p>
-                        <p className="mt-1 text-lg font-bold leading-none text-slate-900 md:text-xl">
+                        <p className="mt-1 text-lg font-bold leading-none text-foreground md:text-xl">
                           {inactiveResources.length}
                         </p>
-                        <p className="mt-1 hidden text-[10px] text-slate-500 md:block">
+                        <p className="mt-1 hidden text-[10px] text-muted-foreground md:block">
                           Not taking bookings
                         </p>
                       </div>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-200 text-slate-600">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         <Armchair className="h-4 w-4" />
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 border-b border-slate-100 bg-slate-50/30 p-2.5 sm:gap-2.5 sm:p-3">
-                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 sm:p-3">
+                <div className="grid grid-cols-2 gap-2 border-b border-border bg-muted/30 p-2.5 sm:gap-2.5 sm:p-3">
+                  <div className="rounded-lg border border-info/30 bg-info-surface/50 p-2.5 sm:p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="w-full min-w-0">
-                        <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-indigo-700 sm:text-[10px]">
+                        <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-info-foreground sm:text-[10px]">
                           Today&apos;s occupancy
                         </p>
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-                          <span className="text-base font-bold leading-none text-slate-900 sm:text-lg">
+                          <span className="text-base font-bold leading-none text-foreground sm:text-lg">
                             {occupiedPercent}%
                           </span>
-                          <span className="text-[9px] font-medium text-slate-500 sm:text-[10px]">
+                          <span className="text-[9px] font-medium text-muted-foreground sm:text-[10px]">
                             {inUseResources.length}/{activeResources.length} in use
                           </span>
                         </div>
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-indigo-100">
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-info-surface">
                           <div
-                            className="h-full rounded-full bg-indigo-500 transition-all"
+                            className="h-full rounded-full bg-info-surface0 transition-all"
                             style={{ width: `${occupiedPercent}%` }}
                           />
                         </div>
                       </div>
-                      <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 sm:flex">
+                      <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-info-surface text-info-foreground sm:flex">
                         <CalendarDays className="h-3.5 w-3.5" />
                       </span>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-2.5 sm:p-3">
+                  <div className="rounded-lg border border-danger/30 bg-danger-surface/50 p-2.5 sm:p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-rose-700 sm:text-[10px]">
+                        <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-danger sm:text-[10px]">
                           Est. revenue
                         </p>
-                        <p className="mt-1 truncate text-base font-bold leading-none text-slate-900 sm:text-lg">
+                        <p className="mt-1 truncate text-base font-bold leading-none text-foreground sm:text-lg">
                           {inr(dailyPotential)}
                         </p>
-                        <p className="mt-1 text-[9px] text-slate-500 sm:text-[10px]">
+                        <p className="mt-1 text-[9px] text-muted-foreground sm:text-[10px]">
                           Daily potential
                         </p>
                       </div>
-                      <span className="hidden h-7 w-7 items-center justify-center rounded-lg bg-rose-100 text-rose-700 sm:flex">
+                      <span className="hidden h-7 w-7 items-center justify-center rounded-lg bg-danger-surface text-danger sm:flex">
                         <span className="text-base font-semibold">₹</span>
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 border-b border-slate-100 p-3">
+                <div className="flex items-center gap-2 border-b border-border p-3">
                   <div className="relative min-w-0 flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/60" />
                     <Input
                       value={resourceQuery}
                       onChange={(event) => setResourceQuery(event.target.value)}
                       placeholder="Search resources"
                       aria-label="Search resources"
-                      className="h-9 w-full rounded-lg border-slate-200 bg-slate-50 pl-8 text-xs"
+                      className="h-9 w-full rounded-lg border-border bg-muted pl-8 text-xs"
                     />
                   </div>
 
@@ -5455,7 +5442,7 @@ function OrdersWorkspace() {
                           resourceStatusFilter !== "all",
                           resourceSort !== "name",
                         ].filter(Boolean).length > 0 && (
-                          <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold">
+                          <span className="ml-1.5 rounded-full bg-card/20 px-1.5 py-0.5 text-[10px] font-bold">
                             {
                               [
                                 resourceFloorFilter !== "all",
@@ -5481,7 +5468,7 @@ function OrdersWorkspace() {
                           value={resourceFloorFilter}
                           onValueChange={setResourceFloorFilter}
                         >
-                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
                             <SelectValue placeholder="All floors" />
                           </SelectTrigger>
                           <SelectContent>
@@ -5503,7 +5490,7 @@ function OrdersWorkspace() {
                           value={resourceTypeFilter}
                           onValueChange={setResourceTypeFilter}
                         >
-                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
                             <SelectValue placeholder="All types" />
                           </SelectTrigger>
                           <SelectContent>
@@ -5525,7 +5512,7 @@ function OrdersWorkspace() {
                           value={resourceStatusFilter}
                           onValueChange={setResourceStatusFilter}
                         >
-                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
                             <SelectValue placeholder="All statuses" />
                           </SelectTrigger>
                           <SelectContent>
@@ -5553,7 +5540,7 @@ function OrdersWorkspace() {
                           Sort
                         </div>
                         <Select value={resourceSort} onValueChange={setResourceSort}>
-                          <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                          <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs">
                             <SelectValue placeholder="Sort resources" />
                           </SelectTrigger>
                           <SelectContent>
@@ -5572,7 +5559,7 @@ function OrdersWorkspace() {
                           setResourceStatusFilter("all");
                           setResourceSort("name");
                         }}
-                        className="h-9 w-full rounded-lg border-slate-200 text-xs text-slate-600"
+                        className="h-9 w-full rounded-lg border-border text-xs text-muted-foreground"
                       >
                         Reset filters
                       </Button>
@@ -5595,11 +5582,11 @@ function OrdersWorkspace() {
 
                 {visibleResources.length === 0 && (
                   <div className="px-6 py-12 text-center">
-                    <Armchair className="mx-auto h-8 w-8 text-slate-300" />
-                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                    <Armchair className="mx-auto h-8 w-8 text-muted-foreground/60" />
+                    <p className="mt-2 text-sm font-semibold text-foreground">
                       No resources found
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {directoryResources.length === 0
                         ? "Add tables, rooms, beds or seats in Resources first."
                         : "Nothing matches these filters."}
@@ -5646,24 +5633,24 @@ function OrdersWorkspace() {
                       return (
                         <div
                           key={resource.id}
-                          className={`group flex min-h-[164px] flex-col overflow-hidden rounded-xl border border-t-2 shadow-[0_2px_8px_rgba(15,23,42,0.07)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                          className={`group flex min-h-[164px] flex-col overflow-hidden rounded-xl border border-t-2 transition duration-200 hover:-translate-y-0.5 hover:shadow-none ${
                             isUnmapped
-                              ? "border-l-4 border-amber-500 border-t-amber-600 bg-amber-50"
+                              ? "border-l-4 border-warning border-t-warning bg-warning-surface"
                               : isVacated
-                                ? "border-primary border-t-orange-600 bg-primary/10"
+                                ? "border-primary border-t-warning bg-primary/10"
                                 : isInUse
-                                  ? "border-violet-500 border-t-violet-600 bg-violet-50"
-                                  : "border-t-[#c7e9e7] bg-white"
+                                  ? "border-info border-t-info bg-info-surface"
+                                  : "border-t-border bg-card"
                           } ${
                             isSelected
-                              ? "border-slate-900 ring-2 ring-slate-900/10"
+                              ? "border-border ring-2 ring-border/10"
                               : isUnmapped
-                                ? "hover:border-amber-600"
+                                ? "hover:border-warning"
                                 : isVacated
-                                  ? "hover:border-orange-600"
+                                  ? "hover:border-warning"
                                   : isInUse
-                                    ? "hover:border-violet-600"
-                                    : "border-[#dce7f8] hover:border-[#c8d8ef] hover:border-t-[#c7e9e7]"
+                                    ? "hover:border-info"
+                                    : "border-[#dce7f8] hover:border-[#c8d8ef] hover:border-t-border"
                           }`}
                         >
                           <button
@@ -5675,25 +5662,25 @@ function OrdersWorkspace() {
                             <div
                               className={`-mx-3 -mt-2 flex items-center gap-2 border-b px-3 py-2 ${
                                 isUnmapped
-                                  ? "border-amber-200 bg-amber-100"
+                                  ? "border-warning/30 bg-warning-surface"
                                   : isVacated
-                                    ? "border-primary/20 bg-orange-200"
+                                    ? "border-primary/20 bg-warning"
                                     : isInUse
-                                      ? "border-violet-200 bg-violet-100"
-                                      : "border-slate-100 bg-slate-50/70"
+                                      ? "border-info/30 bg-info-surface"
+                                      : "border-border bg-muted/70"
                               }`}
                             >
                               <div
                                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                                   isUnmapped
-                                    ? "bg-amber-600 text-white"
+                                    ? "bg-warning text-primary-foreground"
                                     : isVacated
                                       ? "bg-primary text-primary-foreground"
                                       : isInUse
-                                        ? "bg-violet-600 text-white"
+                                        ? "bg-info text-primary-foreground"
                                         : resource.isActive === false
-                                          ? "bg-slate-100 text-slate-400"
-                                          : "bg-slate-200 text-slate-700"
+                                          ? "bg-muted text-muted-foreground/60"
+                                          : "bg-muted text-foreground"
                                 }`}
                               >
                                 <Icon className="h-4 w-4" />
@@ -5704,25 +5691,25 @@ function OrdersWorkspace() {
                                   <span
                                     className={`truncate text-[13px] font-semibold ${
                                       isUnmapped
-                                        ? "text-amber-950"
+                                        ? "text-warning-foreground"
                                         : isVacated
-                                          ? "text-orange-950"
+                                          ? "text-warning-foreground"
                                           : isInUse
-                                            ? "text-violet-950"
-                                            : "text-slate-950"
+                                            ? "text-info-foreground"
+                                            : "text-foreground"
                                     }`}
                                   >
                                     {resource.name}
                                   </span>
 
                                   {resource.isActive === false && (
-                                    <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                                    <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
                                       Inactive
                                     </span>
                                   )}
                                 </div>
 
-                                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-slate-500">
+                                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
                                   <span className="truncate">
                                     {meta.label}
                                     {resource.zone ? ` · ${resource.zone}` : ""}
@@ -5743,12 +5730,12 @@ function OrdersWorkspace() {
                               <span
                                 className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                   isUnmapped
-                                    ? "bg-amber-200 text-amber-900"
+                                    ? "bg-warning text-warning-foreground"
                                     : isVacated
-                                      ? "bg-orange-200 text-orange-900"
+                                      ? "bg-warning text-warning-foreground"
                                       : isInUse
-                                        ? "bg-violet-200 text-violet-900"
-                                        : "bg-white text-slate-700"
+                                        ? "bg-info text-info-foreground"
+                                        : "bg-card text-foreground"
                                 }`}
                                 title={`${todayCount} booking${
                                   todayCount === 1 ? "" : "s"
@@ -5758,7 +5745,7 @@ function OrdersWorkspace() {
                                 {todayCount}
                               </span>
 
-                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+                              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
                             </div>
 
                             {resourceAmenities.length > 0 && (
@@ -5768,13 +5755,13 @@ function OrdersWorkspace() {
                                   .map((amenity) => (
                                     <span
                                       key={amenity}
-                                      className="max-w-[42%] truncate rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-700"
+                                      className="max-w-[42%] truncate rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium text-foreground"
                                     >
                                       {amenity}
                                     </span>
                                   ))}
                                 {resourceAmenities.length > 2 && (
-                                  <span className="shrink-0 text-[9px] font-medium text-slate-500">
+                                  <span className="shrink-0 text-[9px] font-medium text-muted-foreground">
                                     +{resourceAmenities.length - 2}
                                   </span>
                                 )}
@@ -5785,16 +5772,16 @@ function OrdersWorkspace() {
                               <span
                                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                                   isUnmapped
-                                    ? "border-amber-300 bg-amber-100 text-amber-900"
+                                    ? "border-warning bg-warning-surface text-warning-foreground"
                                     : isVacated
-                                      ? "border-primary/30 bg-primary/10 text-orange-900"
+                                      ? "border-primary/30 bg-primary/10 text-warning-foreground"
                                       : live.badge
                                 }`}
                               >
                                 <span
                                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                                     isUnmapped
-                                      ? "bg-amber-500"
+                                      ? "bg-warning-surface0"
                                       : isVacated
                                         ? "bg-primary/50"
                                         : live.dot
@@ -5806,29 +5793,29 @@ function OrdersWorkspace() {
                               {live.detail &&
                                 (hasVacateTime ? (
                                   <span
-                                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-white shadow-sm ${
+                                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-primary-foreground shadow-none ${
                                       isUnmapped
-                                        ? "border-amber-300 bg-amber-100 text-amber-900"
+                                        ? "border-warning bg-warning-surface text-warning-foreground"
                                         : isVacated
                                           ? "border-primary/30 bg-primary"
-                                          : "border-violet-300 bg-violet-600"
+                                          : "border-info bg-info"
                                     }`}
                                   >
                                     <Clock className="h-3.5 w-3.5" />
                                     <span className="text-[9px] font-bold uppercase tracking-wide">
                                       {vacateTimeLabel}
                                     </span>
-                                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+                                    <span className="rounded bg-card/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
                                       {vacateTime}
                                     </span>
                                   </span>
                                 ) : (
-                                  <span className="truncate text-[10px] font-medium text-slate-500">
+                                  <span className="truncate text-[10px] font-medium text-muted-foreground">
                                     {live.detail}
                                   </span>
                                 ))}
                               {live.upcoming && (
-                                <span className="truncate text-[10px] font-medium text-slate-500">
+                                <span className="truncate text-[10px] font-medium text-muted-foreground">
                                   {live.upcoming}
                                 </span>
                               )}
@@ -5838,18 +5825,18 @@ function OrdersWorkspace() {
                               <div className="flex min-w-0 items-baseline gap-1">
                                 {Number(resource.price || 0) > 0 ? (
                                   <>
-                                    <span className="text-sm font-bold text-slate-950">
+                                    <span className="text-sm font-bold text-foreground">
                                       ₹
                                       {Number(resource.price).toLocaleString(
                                         "en-IN",
                                       )}
                                     </span>
-                                    <span className="text-[10px] text-slate-500">
+                                    <span className="text-[10px] text-muted-foreground">
                                       / night
                                     </span>
                                   </>
                                 ) : (
-                                  <span className="text-xs font-semibold text-slate-500">
+                                  <span className="text-xs font-semibold text-muted-foreground">
                                     No rate set
                                   </span>
                                 )}
@@ -5860,12 +5847,12 @@ function OrdersWorkspace() {
                               <span
                                 className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                   isUnmapped
-                                    ? "border border-amber-200 bg-amber-50/70 text-amber-900"
+                                    ? "border border-warning/30 bg-warning-surface/70 text-warning-foreground"
                                     : isVacated
-                                      ? "bg-primary/10 text-orange-900"
+                                      ? "bg-primary/10 text-warning-foreground"
                                       : isInUse
-                                        ? "bg-violet-100 text-violet-900"
-                                        : "bg-slate-100 text-slate-700"
+                                        ? "bg-info-surface text-info-foreground"
+                                        : "bg-muted text-foreground"
                                 }`}
                               >
                                 {resource.bookingsTotal || 0} booking
@@ -5881,7 +5868,7 @@ function OrdersWorkspace() {
                               isVacated
                                 ? "border-primary/20 bg-primary/5"
                                 : isInUse
-                                  ? "border-violet-200 bg-violet-50/70"
+                                  ? "border-info/30 bg-info-surface/70"
                                   : "border-[#e6eefb]"
                             }`}
                           >
@@ -5899,7 +5886,7 @@ function OrdersWorkspace() {
                                 New booking
                               </Button>
                             ) : (
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-[10px] text-muted-foreground/60">
                                 View bookings
                               </span>
                             )}
@@ -5911,7 +5898,7 @@ function OrdersWorkspace() {
                                 )}`}
                                 className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-medium transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                               >
-                                <Pencil className="h-3 w-3 text-slate-900" />
+                                <Pencil className="h-3 w-3 text-foreground" />
                                 Edit
                               </Link>
                             )}
@@ -5930,24 +5917,24 @@ function OrdersWorkspace() {
       {/* LIST */}
       {typeFilter !== "resource" &&
         (stageOrders.length === 0 ? (
-          <Card className="p-8 text-center border-slate-200 shadow-sm">
-            <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-slate-50 text-slate-300 mb-3">
+          <Card className="p-8 text-center border-border shadow-none">
+            <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-muted text-muted-foreground/60 mb-3">
               <ShoppingBag className="h-6 w-6" />
             </div>
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-sm font-semibold text-foreground">
               No records in this stage
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               {activeStageDef && (stageCounts[activeStageDef.key] || 0) > 0
                 ? `${stageCounts[activeStageDef.key]} in ${activeStageDef.label}, but none match the selected date/payment filters.`
                 : "Nothing matches the current filters."}
             </p>
           </Card>
         ) : (
-          <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="flex flex-col gap-1 px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 sm:flex-row sm:items-center sm:justify-between">
+          <main className="bg-card rounded-xl border border-border shadow-none overflow-hidden">
+            <div className="flex flex-col gap-1 px-5 py-3.5 bg-muted/70 border-b border-border sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Current Stage:
                 </span>
                 <span className="text-xs font-semibold px-2 py-0.5 rounded">
@@ -5961,16 +5948,16 @@ function OrdersWorkspace() {
                   )}
                 </span>
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted-foreground">
                 Showing{" "}
-                <span className="font-semibold text-slate-700">
+                <span className="font-semibold text-foreground">
                   {stageOrders.length}
                 </span>{" "}
-                of <span className="font-semibold text-slate-700">{total}</span>{" "}
+                of <span className="font-semibold text-foreground">{total}</span>{" "}
                 matching items
                 {activeStageDef &&
                   total !== (stageCounts[activeStageDef.key] || 0) && (
-                    <span className="text-slate-400">
+                    <span className="text-muted-foreground/60">
                       {" "}
                       · {stageCounts[activeStageDef.key] || 0} total in this
                       stage
@@ -5979,7 +5966,7 @@ function OrdersWorkspace() {
               </div>
             </div>
             {/* Mobile Card View */}
-            <div className="divide-y divide-slate-100 lg:hidden">
+            <div className="divide-y divide-border lg:hidden">
               {stageOrders.map((o) => {
                 const type = getRecordType(o);
                 const customer = o.customer || {};
@@ -6030,10 +6017,10 @@ function OrdersWorkspace() {
                         openOrder(o);
                       }
                     }}
-                    className="w-full p-4 text-left transition hover:bg-slate-50"
+                    className="w-full p-4 text-left transition hover:bg-muted"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-none">
                         {type === "booking" ? (
                           <CalendarDays className="h-5 w-5" />
                         ) : (
@@ -6043,11 +6030,11 @@ function OrdersWorkspace() {
 
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-sm font-bold text-slate-900">
+                          <span className="truncate text-sm font-bold text-foreground">
                             {customer.name || "Unknown customer"}
                           </span>
                           <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${ type === "booking" ? "border-purple-200 bg-purple-50 text-primary" : "border-blue-200 bg-blue-50 text-blue-700" }`}
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${ type === "booking" ? "border-info/30 bg-info-surface text-primary" : "border-info/30 bg-info-surface text-info-foreground" }`}
                           >
                             {type === "booking"
                               ? isSalon
@@ -6059,8 +6046,8 @@ function OrdersWorkspace() {
                           </span>
                         </div>
 
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
-                          <span className="font-mono font-semibold text-slate-600">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                          <span className="font-mono font-semibold text-muted-foreground">
                             #{String(o.id).slice(0, 8).toUpperCase()}
                           </span>
                           <span>•</span>
@@ -6076,23 +6063,23 @@ function OrdersWorkspace() {
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                           Schedule
                         </p>
-                        <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                        <p className="mt-0.5 text-xs font-semibold text-foreground">
                           {rowTime ? formatRowTime(rowTime) : "-"}
                           {rowTime ? ` · ${formatRowDate(rowTime)}` : ""}
                         </p>
                         {o.scheduledAt && (
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-[10px] text-muted-foreground">
                             {getDurationMinutes(o)}m
                           </p>
                         )}
                       </div>
 
-                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                           {type === "booking"
                             ? isSalon
                               ? "Resource / Table"
@@ -6100,7 +6087,7 @@ function OrdersWorkspace() {
                             : "Table / Resource"}
                         </p>
                         <p
-                          className={`mt-0.5 flex items-center gap-1 truncate text-xs font-semibold ${ resourceLabel ? "text-slate-800" : "text-slate-400" }`}
+                          className={`mt-0.5 flex items-center gap-1 truncate text-xs font-semibold ${ resourceLabel ? "text-foreground" : "text-muted-foreground/60" }`}
                         >
                           <Armchair className="h-3 w-3 shrink-0" />
                           {resourceLabel ||
@@ -6108,23 +6095,23 @@ function OrdersWorkspace() {
                         </p>
                       </div>
 
-                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                           Items / Payment
                         </p>
-                        <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-white px-1 text-[10px] text-slate-700 ring-1 ring-slate-200">
+                        <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-card px-1 text-[10px] text-foreground ring-1 ring-border">
                             {itemCount > 0 ? itemCount : 0}
                           </span>
                           <span className="truncate">{paymentLabel}</span>
                         </p>
                       </div>
 
-                      <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 text-right">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2 text-right">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                           Total
                         </p>
-                        <p className="mt-0.5 text-sm font-bold text-slate-900">
+                        <p className="mt-0.5 text-sm font-bold text-foreground">
                           {inr(o.total)}
                         </p>
                       </div>
@@ -6132,11 +6119,8 @@ function OrdersWorkspace() {
 
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${rowTheme.text}`}
+                        className={`inline-flex items-center text-[11px] font-medium ${rowTheme.text}`}
                       >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${rowTheme.dot}`}
-                        />
                         {getStageActionHint(o.status)}
                       </span>
                       <div className="inline-flex items-center gap-2">
@@ -6155,13 +6139,13 @@ function OrdersWorkspace() {
                               event.stopPropagation();
                               openInvoice(o);
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-primary hover:text-primary"
+                            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-muted-foreground transition hover:border-primary hover:text-primary"
                           >
                             <Receipt className="h-3.5 w-3.5" />
                             Invoice
                           </button>
                         )}
-                        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500">
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-muted-foreground">
                           View details
                           <ChevronRight className="h-3.5 w-3.5" />
                         </span>
@@ -6173,8 +6157,8 @@ function OrdersWorkspace() {
             </div>
             {/* Desktop Table View */}
             <div className="hidden overflow-x-auto lg:block">
-              <table className="min-w-full divide-y divide-slate-200">
-                <thead className="bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <table className="min-w-full divide-y divide-border">
+                <thead className="bg-card text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="py-3 px-5 text-left w-72" scope="col">
                       Order / Customer Details
@@ -6202,7 +6186,7 @@ function OrdersWorkspace() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-border text-sm">
                   {stageOrders.map((o) => {
                     const type = getRecordType(o);
                     const customer = o.customer || {};
@@ -6255,11 +6239,11 @@ function OrdersWorkspace() {
                       <tr
                         key={o.id}
                         onClick={() => openOrder(o)}
-                        className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                        className="hover:bg-muted/80 transition-colors group cursor-pointer"
                       >
                         <td className="py-4 px-5">
                           <div className="flex items-center space-x-3">
-                            <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-sm">
+                            <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-none">
                               {type === "booking" ? (
                                 <CalendarDays className="w-5 h-5" />
                               ) : (
@@ -6268,11 +6252,11 @@ function OrdersWorkspace() {
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-slate-900">
+                                <span className="font-bold text-foreground">
                                   {customer.name || "Unknown customer"}
                                 </span>
                                 <span
-                                  className={`px-1.5 py-0.2 rounded text-[10px] font-medium border ${type === "booking" ? "bg-purple-50 text-primary border-purple-200" : "bg-blue-50 text-blue-700 border-blue-200"}`}
+                                  className={`px-1.5 py-0.2 rounded text-[10px] font-medium border ${type === "booking" ? "bg-info-surface text-primary border-info/30" : "bg-info-surface text-info-foreground border-info/30"}`}
                                 >
                                   {type === "booking"
                                     ? isSalon
@@ -6283,8 +6267,8 @@ function OrdersWorkspace() {
                                       : "Order"}
                                 </span>
                               </div>
-                              <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                                <span className="font-mono text-slate-600 font-semibold">
+                              <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                                <span className="font-mono text-muted-foreground font-semibold">
                                   #{String(o.id).slice(0, 8).toUpperCase()}
                                 </span>
                                 <span>•</span>
@@ -6317,7 +6301,7 @@ function OrdersWorkspace() {
                                   return (
                                     <div
                                       key={step.key}
-                                                          className={`h-1.5 rounded-full ${filled ? stepTheme.dot : rowIsCancelled ? "bg-rose-100" : "bg-slate-200"}`}
+                                                          className={`h-1.5 rounded-full ${filled ? stepTheme.dot : rowIsCancelled ? "bg-danger-surface" : "bg-muted"}`}
                                       title={step.label}
                                     />
                                   );
@@ -6325,39 +6309,36 @@ function OrdersWorkspace() {
                               </div>
                             ) : (
                               <div
-                                                  className={`h-1.5 rounded-full mb-1 ${rowIsCompleted ? "bg-emerald-500" : rowIsCancelled ? "bg-rose-200" : "bg-slate-300"}`}
+                                                  className={`h-1.5 rounded-full mb-1 ${rowIsCompleted ? "bg-success-surface0" : rowIsCancelled ? "bg-danger" : "bg-muted"}`}
                               />
                             )}
                             <span
-                              className={`text-[11px] font-medium flex items-center gap-1 ${rowTheme.text}`}
+                              className={`text-[11px] font-medium flex items-center ${rowTheme.text}`}
                             >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${rowTheme.dot}`}
-                              ></span>
                               {actionHint}
                             </span>
                           </div>
                         </td>
 
                         <td className="py-4 px-4">
-                          <div className="text-slate-900 font-semibold text-xs md:text-sm">
+                          <div className="text-foreground font-semibold text-xs md:text-sm">
                             {rowTime ? formatRowTime(rowTime) : "-"}
                           </div>
-                          <div className="text-xs text-slate-500">
+                          <div className="text-xs text-muted-foreground">
                             {rowTime ? formatRowDate(rowTime) : "No date"}
                             {o.scheduledAt
                               ? ` · ${getDurationMinutes(o)}m`
                               : ""}
                           </div>
                           {resourceLabel && (
-                            <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                               <Armchair className="h-3 w-3 shrink-0" />
                               <span className="truncate">{resourceLabel}</span>
                             </div>
                           )}
                         </td>
                         <td className="py-4 px-3 text-center">
-                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-muted text-xs font-semibold text-foreground">
                             {itemCount > 0 ? itemCount : 0}
                           </span>
                         </td>
@@ -6366,42 +6347,42 @@ function OrdersWorkspace() {
                             const ps = getPaymentState(o);
                             if (ps.key === "paid")
                               return (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-surface text-success border border-success/30">
                                   Paid
                                 </span>
                               );
                             if (ps.key === "refunded")
                               return (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-info-surface text-info border border-info/30">
                                   {ps.label}
                                 </span>
                               );
                             if (ps.key === "nothing")
                               return (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border">
                                   Nothing to pay
                                 </span>
                               );
                             if (ps.key === "partial")
                               return (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-surface text-warning-foreground border border-warning/30">
                                   Partial
                                 </span>
                               );
                             if (ps.key === "cod")
                               return (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
                                   COD
                                 </span>
                               );
                             if (ps.key === "wallet" || ps.key === "membership")
                               return (
-                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-info-surface text-info-foreground border border-info/30">
                                   {ps.label}
                                 </span>
                               );
                             return (
-                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger-surface text-danger border border-danger/30">
                                 Unpaid
                               </span>
                             );
@@ -6414,7 +6395,7 @@ function OrdersWorkspace() {
                             >
                               {statusLabel}
                             </span>
-                            <span className="text-[11px] text-slate-400 mt-0.5 ml-1">
+                            <span className="text-[11px] text-muted-foreground/60 mt-0.5 ml-1">
                               {type === "booking"
                                 ? isSalon
                                   ? "Appointments"
@@ -6426,7 +6407,7 @@ function OrdersWorkspace() {
                           </div>
                         </td>
                         <td className="py-4 px-5 text-right">
-                          <span className="text-base font-bold text-slate-900">
+                          <span className="text-base font-bold text-foreground">
                             {inr(o.total)}
                           </span>
                         </td>
@@ -6450,7 +6431,7 @@ function OrdersWorkspace() {
                                   event.stopPropagation();
                                   openInvoice(o);
                                 }}
-                                className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-primary hover:text-primary"
+                                className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground transition hover:border-primary hover:text-primary"
                               >
                                 <Receipt className="w-4 h-4" />
                               </button>
@@ -6478,11 +6459,11 @@ function OrdersWorkspace() {
                 </tbody>
               </table>
             </div>
-            <footer className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <footer className="px-5 py-3.5 bg-muted/50 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
               <div>
                 Showing page{" "}
-                <span className="font-semibold text-slate-800">{page}</span> of{" "}
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-foreground">{page}</span> of{" "}
+                <span className="font-semibold text-foreground">
                   {totalPages}
                 </span>
               </div>
@@ -6490,7 +6471,7 @@ function OrdersWorkspace() {
                 <button
                   onClick={() => setPage(page - 1)}
                   disabled={page <= 1 || loading}
-                  className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-400 bg-white disabled:cursor-not-allowed"
+                  className="px-3 py-1.5 border border-border rounded-md font-medium text-muted-foreground/60 bg-card disabled:cursor-not-allowed"
                 >
                   Previous
                 </button>
@@ -6500,7 +6481,7 @@ function OrdersWorkspace() {
                 <button
                   onClick={() => setPage(page + 1)}
                   disabled={page >= totalPages || loading}
-                  className="px-3 py-1.5 border border-slate-200 rounded-md font-medium text-slate-700 bg-white hover:bg-slate-50"
+                  className="px-3 py-1.5 border border-border rounded-md font-medium text-foreground bg-card hover:bg-muted"
                 >
                   Next
                 </button>
@@ -6511,8 +6492,8 @@ function OrdersWorkspace() {
 
       {/* PAGINATION */}
       {typeFilter !== "resource" && totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
-          <div className="flex items-center gap-2 text-sm text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-none">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span>
               Page {page} of {totalPages}
             </span>
@@ -6561,7 +6542,7 @@ function OrdersWorkspace() {
       {typeFilter === "resource" && resourceBookingsOpen && (
         <section
           ref={resourceDetailRef}
-          className="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+          className="scroll-mt-24 overflow-hidden rounded-xl border border-border bg-card shadow-none"
         >
           {(() => {
             const isUnmapped = Boolean(selectedResource?.isUnmapped);
@@ -6573,8 +6554,8 @@ function OrdersWorkspace() {
             const live = selectedResource
               ? isUnmapped
                 ? {
-                    badge: "border-amber-200 bg-amber-50 text-amber-700",
-                    dot: "bg-amber-500",
+                    badge: "border-warning/30 bg-warning-surface text-warning-foreground",
+                    dot: "bg-warning-surface0",
                     label: "Needs assignment",
                     detail: "No resource linked",
                   }
@@ -6862,7 +6843,7 @@ function OrdersWorkspace() {
 
             return (
               <>
-                <div className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-slate-50 via-white to-orange-50/60 px-5 pb-5 pt-4 sm:px-6">
+                <div className="relative overflow-hidden border-b border-border bg-gradient-to-br from-slate-50 via-white to-orange-50/60 px-5 pb-5 pt-4 sm:px-6">
                   <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-rose-500 to-orange-400" />
 
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -6873,44 +6854,41 @@ function OrdersWorkspace() {
                         onClick={closeResourceBookings}
                         title="Back to all resources"
                         aria-label="Back to all resources"
-                        className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-sm transition bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+                        className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-none transition bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                       >
                         <ArrowLeft className="h-4 w-4" />
                       </button>
 
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-none shadow-none">
                         <ResourceIcon className="h-5 w-5" />
                       </span>
 
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                        <h2 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                        <h2 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                           {selectedResource?.name || "Resource"}
                         </h2>
 
                         {live && (
                           <span
-                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${live.badge}`}
+                            className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${live.badge}`}
                           >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${live.dot}`}
-                            />
                             {live.label}
                           </span>
                         )}
 
-                        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px] font-medium text-slate-600 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px] font-medium text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                           <span className="capitalize">{meta.label}</span>
 
                           {selectedResource?.zone && (
                             <>
-                              <span className="text-slate-300">·</span>
+                              <span className="text-muted-foreground/60">·</span>
                               <span>{selectedResource.zone}</span>
                             </>
                           )}
 
                           {Number(selectedResource?.capacity) > 0 && (
                             <>
-                              <span className="text-slate-300">·</span>
+                              <span className="text-muted-foreground/60">·</span>
                               <span>
                                 {selectedResource.capacity} seat
                                 {Number(selectedResource.capacity) === 1
@@ -6922,14 +6900,14 @@ function OrdersWorkspace() {
 
                           {Number(selectedResource?.stockQty) > 1 && (
                             <>
-                              <span className="text-slate-300">·</span>
+                              <span className="text-muted-foreground/60">·</span>
                               <span>{selectedResource.stockQty} units</span>
                             </>
                           )}
 
                           {Number(selectedResource?.price || 0) > 0 && (
                             <>
-                              <span className="text-slate-300">·</span>
+                              <span className="text-muted-foreground/60">·</span>
                               <span className="font-semibold text-primary">
                                 ₹
                                 {Number(selectedResource.price).toLocaleString(
@@ -6942,8 +6920,8 @@ function OrdersWorkspace() {
 
                           {live?.detail && (
                             <>
-                              <span className="text-slate-300">·</span>
-                              <span className="text-slate-400">
+                              <span className="text-muted-foreground/60">·</span>
+                              <span className="text-muted-foreground/60">
                                 {live.detail}
                               </span>
                             </>
@@ -6961,7 +6939,7 @@ function OrdersWorkspace() {
                           onClick={() =>
                             openCreateBookingForResource(selectedResource)
                           }
-                          className="h-9 rounded-xl bg-primary text-primary-foreground px-3 text-xs text-white shadow-sm hover:bg-primary/90"
+                          className="h-9 rounded-xl bg-primary text-primary-foreground px-3 text-xs text-primary-foreground shadow-none hover:bg-primary/90"
                         >
                           <Plus className="mr-1.5 h-3.5 w-3.5" />
                           New booking
@@ -6973,7 +6951,7 @@ function OrdersWorkspace() {
                           href={`/business/resources?edit=${encodeURIComponent(
                             selectedResource.id,
                           )}`}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-sm transition bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-none transition bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           Edit resource
@@ -6984,29 +6962,29 @@ function OrdersWorkspace() {
 
                   <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-2 py-2 shadow-sm backdrop-blur md:px-3">
-                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-400 md:text-[10px]">
+                      <div className="rounded-xl border border-border/80 bg-card/80 px-2 py-2 shadow-none backdrop-blur md:px-3">
+                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground/60 md:text-[10px]">
                           Total bookings
                         </div>
-                        <div className="text-base font-bold text-slate-900 md:text-lg">
+                        <div className="text-base font-bold text-foreground md:text-lg">
                           {resourceBookings.length}
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-2 py-2 shadow-sm backdrop-blur md:px-3">
-                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-400 md:text-[10px]">
+                      <div className="rounded-xl border border-border/80 bg-card/80 px-2 py-2 shadow-none backdrop-blur md:px-3">
+                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground/60 md:text-[10px]">
                           Upcoming
                         </div>
-                        <div className="text-base font-bold text-emerald-600 md:text-lg">
+                        <div className="text-base font-bold text-success md:text-lg">
                           {overallUpcoming}
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200/80 bg-white/80 px-2 py-2 shadow-sm backdrop-blur md:px-3">
-                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-slate-400 md:text-[10px]">
+                      <div className="rounded-xl border border-border/80 bg-card/80 px-2 py-2 shadow-none backdrop-blur md:px-3">
+                        <div className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground/60 md:text-[10px]">
                           Past
                         </div>
-                        <div className="text-base font-bold text-slate-500 md:text-lg">
+                        <div className="text-base font-bold text-muted-foreground md:text-lg">
                           {overallPast}
                         </div>
                       </div>
@@ -7014,16 +6992,16 @@ function OrdersWorkspace() {
 
                     {/* DETAIL TABS - bookings list vs. calendar grid,
                         the two views the resource owns */}
-                    <div className="inline-flex w-full items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:w-auto">
+                    <div className="inline-flex w-full items-center gap-1 rounded-xl border border-border bg-card p-1 shadow-none lg:w-auto">
                       <button
                         type="button"
                         onClick={() => setResourceDetailTab("bookings")}
-                        className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${ resourceDetailTab === "bookings" ? "bg-primary text-primary-foreground shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800" }`}
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${ resourceDetailTab === "bookings" ? "bg-primary text-primary-foreground shadow-none" : "text-muted-foreground hover:bg-muted hover:text-foreground" }`}
                       >
                         <CalendarDays className="h-3.5 w-3.5" />
                         Bookings
                         <span
-                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${ resourceDetailTab === "bookings" ? "bg-white/15 text-white" : "bg-slate-100 text-slate-500" }`}
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${ resourceDetailTab === "bookings" ? "bg-card/15 text-primary-foreground" : "bg-muted text-muted-foreground" }`}
                         >
                           {resourceBookings.length}
                         </span>
@@ -7032,12 +7010,12 @@ function OrdersWorkspace() {
                       <button
                         type="button"
                         onClick={() => setResourceDetailTab("calendar")}
-                        className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${ resourceDetailTab === "calendar" ? "bg-primary text-primary-foreground shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800" }`}
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${ resourceDetailTab === "calendar" ? "bg-primary text-primary-foreground shadow-none" : "text-muted-foreground hover:bg-muted hover:text-foreground" }`}
                       >
                         <CalendarClock className="h-3.5 w-3.5" />
                         Calendar View
                         <span
-                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${ resourceDetailTab === "calendar" ? "bg-white/15 text-white" : "bg-slate-100 text-slate-500" }`}
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${ resourceDetailTab === "calendar" ? "bg-card/15 text-primary-foreground" : "bg-muted text-muted-foreground" }`}
                         >
                           {resourceBookings.length}
                         </span>
@@ -7058,12 +7036,12 @@ function OrdersWorkspace() {
                     resourceDetailTab === "bookings" &&
                     !resourceBookingsLoading &&
                     resourceBookings.length > 0 && (
-                      <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                      <section className="rounded-xl border border-border bg-card p-3 shadow-none">
                         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1 px-0.5">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                             Booking pipeline
                           </span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-muted-foreground/60">
                             Click a stage to filter
                           </span>
                         </div>
@@ -7102,17 +7080,14 @@ function OrdersWorkspace() {
                                     )
                                   }
                                   aria-pressed={isActive}
-                                  className={`relative flex min-w-[138px] shrink-0 flex-col overflow-hidden rounded-xl p-2.5 text-left transition duration-200 group hover:-translate-y-0.5 hover:shadow-md focus:outline-none sm:min-w-[150px] md:min-w-0 md:p-3 ${ isActive ?`${theme.activeBg} border-2 ${theme.activeBorder} shadow-sm`
-                                      : `bg-white border border-slate-200 ${theme.hover} shadow-sm`
+                                  className={`relative flex min-w-[138px] shrink-0 flex-col overflow-hidden rounded-xl p-2.5 text-left transition duration-200 group hover:-translate-y-0.5 hover:shadow-none focus:outline-none sm:min-w-[150px] md:min-w-0 md:p-3 ${ isActive ?`${theme.activeBg} border-2 ${theme.activeBorder} shadow-none`
+                                      : `bg-card border border-border ${theme.hover} shadow-none`
                                   }`}
                                 >
                                   <div className="flex w-full items-center justify-between gap-2">
                                     <span
-                                      className={`flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${ isActive ? theme.text : "text-slate-400" }`}
+                                      className={`flex items-center text-[10px] font-semibold uppercase tracking-wider ${ isActive ? theme.text : "text-muted-foreground/60" }`}
                                     >
-                                      <span
-                                        className={`h-1.5 w-1.5 rounded-full ${theme.dot}`}
-                                      />
                                       {kicker}
                                     </span>
                                     <span
@@ -7121,11 +7096,11 @@ function OrdersWorkspace() {
                                       {count}
                                     </span>
                                   </div>
-                                  <span className="mt-1.5 break-words text-sm font-semibold text-slate-900">
+                                  <span className="mt-1.5 break-words text-sm font-semibold text-foreground">
                                     {stage.label}
                                   </span>
                                   <span
-                                    className={`mt-0.5 line-clamp-1 text-[11px] font-medium ${ isActive ? theme.text : "text-slate-500" }`}
+                                    className={`mt-0.5 line-clamp-1 text-[11px] font-medium ${ isActive ? theme.text : "text-muted-foreground" }`}
                                   >
                                     {hint}
                                   </span>
@@ -7146,10 +7121,10 @@ function OrdersWorkspace() {
                   {resourceDetailTab === "bookings" &&
                     !resourceBookingsLoading &&
                     resourceBookings.length > 0 && (
-                      <section className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3">
+                      <section className="rounded-xl border border-border bg-card p-2.5 shadow-none sm:p-3">
                         <div className="flex items-center gap-2">
                           <div className="relative min-w-0 flex-1">
-                            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
                             <Input
                               value={resourceSearch}
                               onChange={(e) => {
@@ -7158,7 +7133,7 @@ function OrdersWorkspace() {
                               }}
                               placeholder="Search name, phone, or booking ID..."
                               aria-label="Search bookings for this resource"
-                              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm placeholder-slate-400 focus:border-primary/30 focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+                              className="h-10 w-full rounded-lg border border-border bg-card pl-10 pr-4 text-sm placeholder:text-muted-foreground/60 focus:border-primary/30 focus:outline-none focus:ring-2 focus:ring-warning/40"
                             />
                           </div>
 
@@ -7227,7 +7202,7 @@ function OrdersWorkspace() {
                                   }}
                                 >
                                   <SelectTrigger
-                                    className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs"
+                                    className="h-9 w-full rounded-lg border-border bg-card text-xs"
                                     aria-label="Date range"
                                   >
                                     <SelectValue placeholder="All time" />
@@ -7259,7 +7234,7 @@ function OrdersWorkspace() {
                                   onValueChange={setResourcePayFilter}
                                 >
                                   <SelectTrigger
-                                    className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs"
+                                    className="h-9 w-full rounded-lg border-border bg-card text-xs"
                                     aria-label="Payment filter"
                                   >
                                     <SelectValue placeholder="All Payments" />
@@ -7346,22 +7321,22 @@ function OrdersWorkspace() {
                         </div>
 
                         {resourceHasActiveFilters && (
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
                             {resourceSearch && (
-                              <span className="max-w-full truncate rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                              <span className="max-w-full truncate rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
                                 Search: {resourceSearch}
                               </span>
                             )}
                             {resourceDateRange?.key &&
                               resourceDateRange.key !== "all" && (
-                                <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                                <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
                                   {DATE_PRESETS.find(
                                     (p) => p.key === resourceDateRange.key,
                                   )?.label || "Custom range"}
                                 </span>
                               )}
                             {resourcePay !== "all" && (
-                              <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium capitalize text-slate-600">
+                              <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium capitalize text-muted-foreground">
                                 {resourcePay}
                               </span>
                             )}
@@ -7386,7 +7361,7 @@ function OrdersWorkspace() {
                         </div>
                       ) : resourceBookings.length === 0 ? (
                         <div className="py-10 text-center">
-                          <CalendarDays className="mx-auto h-8 w-8 text-slate-300" />
+                          <CalendarDays className="mx-auto h-8 w-8 text-muted-foreground/60" />
                           <p className="mt-2 text-sm font-semibold">
                             {isUnmapped
                               ? "No unlinked bookings"
@@ -7399,17 +7374,17 @@ function OrdersWorkspace() {
                           </p>
                         </div>
                       ) : visible.length === 0 ? (
-                        <div className="py-10 text-center text-sm text-slate-500">
+                        <div className="py-10 text-center text-sm text-muted-foreground">
                           {resourceHasActiveFilters
                             ? "No bookings match the selected stage, date or payment filters."
                             : `No ${resourceBookingView} bookings for this resource.`}
                         </div>
                       ) : (
                         <>
-                          <main className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                          <div className="flex flex-col justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
+                          <main className="bg-card rounded-xl border border-border shadow-none overflow-hidden">
+                          <div className="flex flex-col justify-between gap-2 border-b border-border bg-gradient-to-r from-white to-orange-50/40 px-5 py-3.5 sm:flex-row sm:items-center">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
+                              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground shrink-0">
                                 Current Stage:
                               </span>
                               <span className="text-xs font-semibold px-2 py-0.5 rounded">
@@ -7425,25 +7400,25 @@ function OrdersWorkspace() {
                                     : `All stages (${stageFiltered.length})`}
                                 </span>
                               </span>
-                              <span className="text-[11px] text-slate-400 truncate">
+                              <span className="text-[11px] text-muted-foreground/60 truncate">
                                 Bookings for{" "}
                                 {selectedResource?.name || "Resource"}
                               </span>
                             </div>
-                            <div className="text-xs text-slate-500 shrink-0 flex items-center gap-1">
+                            <div className="text-xs text-muted-foreground shrink-0 flex items-center gap-1">
                               <Briefcase className="h-3.5 w-3.5" />
                               Showing{" "}
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-foreground">
                                 {visible.length}
                               </span>{" "}
                               of{" "}
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-foreground">
                                 {stageFiltered.length}
                               </span>{" "}
                               matching items
                             </div>
                           </div>
-                          <div className="divide-y divide-slate-100 lg:hidden">
+                          <div className="divide-y divide-border lg:hidden">
                             {paged.map(({ booking: o }, index) => {
                               const customer = o.customer || {};
                               const recordId =
@@ -7513,24 +7488,24 @@ function OrdersWorkspace() {
                                   className="w-full p-4 text-left transition hover:bg-primary/5/40"
                                 >
                                   <div className="flex items-start gap-3">
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-none">
                                       <CalendarDays className="h-5 w-5" />
                                     </div>
 
                                     <div className="min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="truncate text-sm font-bold text-slate-900">
+                                        <span className="truncate text-sm font-bold text-foreground">
                                           {customer.name ||
                                             "Unknown customer"}
                                         </span>
-                                        <span className="rounded border border-purple-200 bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                                        <span className="rounded border border-info/30 bg-info-surface px-1.5 py-0.5 text-[10px] font-medium text-primary">
                                           {isSalon
                                             ? "Appointment"
                                             : "Booking"}
                                         </span>
                                       </div>
-                                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
-                                        <span className="font-mono font-semibold text-slate-600">
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                                        <span className="font-mono font-semibold text-muted-foreground">
                                           #
                                           {String(recordId)
                                             .slice(0, 8)
@@ -7551,11 +7526,11 @@ function OrdersWorkspace() {
                                   </div>
 
                                   <div className="mt-3 grid grid-cols-2 gap-2">
-                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
-                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                    <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                                         Schedule
                                       </p>
-                                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                                      <p className="mt-0.5 text-xs font-semibold text-foreground">
                                         {rowTime
                                           ? formatRowTime(rowTime)
                                           : "-"}
@@ -7563,7 +7538,7 @@ function OrdersWorkspace() {
                                           ? ` · ${formatRowDate(rowTime)}`
                                           : ""}
                                       </p>
-                                      <p className="text-[10px] text-slate-500">
+                                      <p className="text-[10px] text-muted-foreground">
                                         {o.scheduledAt
                                           ? `${getDurationMinutes(o)}m`
                                           : ""}
@@ -7580,12 +7555,12 @@ function OrdersWorkspace() {
                                       </p>
                                     </div>
 
-                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
-                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                    <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                                         Items / Payment
                                       </p>
-                                      <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-white px-1 text-[10px] text-slate-700 ring-1 ring-slate-200">
+                                      <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-card px-1 text-[10px] text-foreground ring-1 ring-border">
                                           {itemCount > 0 ? itemCount : 0}
                                         </span>
                                         <span className="truncate">
@@ -7594,25 +7569,22 @@ function OrdersWorkspace() {
                                       </p>
                                     </div>
 
-                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2">
-                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                    <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                                         Stage
                                       </p>
                                       <p
-                                        className={`mt-0.5 flex items-center gap-1 text-xs font-semibold ${rowTheme.text}`}
+                                        className={`mt-0.5 flex items-center text-xs font-semibold ${rowTheme.text}`}
                                       >
-                                        <span
-                                          className={`h-1.5 w-1.5 rounded-full ${rowTheme.dot}`}
-                                        />
                                         {getStageActionHint(statusValue)}
                                       </p>
                                     </div>
 
-                                    <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 text-right">
-                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                    <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2 text-right">
+                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                                         Total
                                       </p>
-                                      <p className="mt-0.5 text-sm font-bold text-slate-900">
+                                      <p className="mt-0.5 text-sm font-bold text-foreground">
                                         {inr(rowTotal)}
                                       </p>
                                     </div>
@@ -7622,8 +7594,8 @@ function OrdersWorkspace() {
                             })}
                           </div>
                           <div className="hidden overflow-x-auto lg:block">
-                            <table className="min-w-full divide-y divide-slate-200">
-                              <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            <table className="min-w-full divide-y divide-border">
+                              <thead className="bg-muted/80 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                 <tr>
                                   <th
                                     className="py-3 px-5 text-left w-72"
@@ -7675,7 +7647,7 @@ function OrdersWorkspace() {
                                   </th>
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-slate-100 text-sm">
+                              <tbody className="divide-y divide-border text-sm">
                                 {paged.map(
                                   ({ booking, start, end }, index) => {
                                     const o = booking;
@@ -7764,29 +7736,29 @@ function OrdersWorkspace() {
                                                 })
                                               : undefined
                                           }
-                                          className="group cursor-pointer transition-colors even:bg-slate-50/40 hover:bg-primary/5/40"
+                                          className="group cursor-pointer transition-colors even:bg-muted/40 hover:bg-primary/5/40"
                                         >
                                           <td className="py-4 px-5">
                                             <div className="flex items-center space-x-3">
-                                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-none">
                                                 <CalendarDays className="w-5 h-5" />
                                               </div>
                                               <div>
                                                 <div className="flex items-center gap-1.5">
-                                                  <span className="font-bold text-slate-900">
+                                                  <span className="font-bold text-foreground">
                                                     {customer.name ||
                                                       "Unknown customer"}
                                                   </span>
                                                   <span
-                                                    className={`px-1.5 py-0.2 rounded text-[10px] font-medium border bg-purple-50 text-primary border-purple-200`}
+                                                    className={`px-1.5 py-0.2 rounded text-[10px] font-medium border bg-info-surface text-primary border-info/30`}
                                                   >
                                                     {isSalon
                                                       ? "Appointment"
                                                       : "Booking"}
                                                   </span>
                                                 </div>
-                                                <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                                                  <span className="font-mono text-slate-600 font-semibold">
+                                                <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                                                  <span className="font-mono text-muted-foreground font-semibold">
                                                     #
                                                     {String(recordId)
                                                       .slice(0, 8)
@@ -7829,7 +7801,7 @@ function OrdersWorkspace() {
                                                       return (
                                                         <div
                                                           key={step.key}
-                                      className={`h-1.5 rounded-full ${filled ? stepTheme.dot : rowIsCancelled ? "bg-rose-100" : "bg-slate-200"}`}
+                                      className={`h-1.5 rounded-full ${filled ? stepTheme.dot : rowIsCancelled ? "bg-danger-surface" : "bg-muted"}`}
                                                           title={step.label}
                                                         />
                                                       );
@@ -7838,27 +7810,24 @@ function OrdersWorkspace() {
                                                 </div>
                                               ) : (
                                                 <div
-                                className={`h-1.5 rounded-full mb-1 ${rowIsCompleted ? "bg-emerald-500" : rowIsCancelled ? "bg-rose-200" : "bg-slate-300"}`}
+                                className={`h-1.5 rounded-full mb-1 ${rowIsCompleted ? "bg-success-surface0" : rowIsCancelled ? "bg-danger" : "bg-muted"}`}
                                                 />
                                               )}
                                               <span
-                                                className={`text-[11px] font-medium flex items-center gap-1 ${rowTheme.text}`}
+                                                className={`text-[11px] font-medium flex items-center ${rowTheme.text}`}
                                               >
-                                                <span
-                                                  className={`w-1.5 h-1.5 rounded-full ${rowTheme.dot}`}
-                                                ></span>
                                                 {actionHint}
                                               </span>
                                             </div>
                                           </td>
 
                                           <td className="py-4 px-4">
-                                            <div className="text-slate-900 font-semibold text-xs md:text-sm">
+                                            <div className="text-foreground font-semibold text-xs md:text-sm">
                                               {rowTime
                                                 ? formatRowTime(rowTime)
                                                 : "-"}
                                             </div>
-                                            <div className="text-xs text-slate-500">
+                                            <div className="text-xs text-muted-foreground">
                                               {rowTime
                                                 ? formatRowDate(rowTime)
                                                 : "No date"}
@@ -7878,7 +7847,7 @@ function OrdersWorkspace() {
                                             </div>
                                           </td>
                                           <td className="py-4 px-3 text-center">
-                                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 text-xs font-semibold text-slate-700">
+                                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-muted text-xs font-semibold text-foreground">
                                               {itemCount > 0 ? itemCount : 0}
                                             </span>
                                           </td>
@@ -7887,31 +7856,31 @@ function OrdersWorkspace() {
                                               const ps = getPaymentState(o);
                                               if (ps.key === "paid")
                                                 return (
-                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-surface text-success border border-success/30">
                                                     Paid
                                                   </span>
                                                 );
                                               if (ps.key === "refunded")
                                                 return (
-                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-info-surface text-info border border-info/30">
                                                     {ps.label}
                                                   </span>
                                                 );
                                               if (ps.key === "nothing")
                                                 return (
-                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border">
                                                     Nothing to pay
                                                   </span>
                                                 );
                                               if (ps.key === "partial")
                                                 return (
-                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-surface text-warning-foreground border border-warning/30">
                                                     Partial
                                                   </span>
                                                 );
                                               if (ps.key === "cod")
                                                 return (
-                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
                                                     COD
                                                   </span>
                                                 );
@@ -7920,12 +7889,12 @@ function OrdersWorkspace() {
                                                 ps.key === "membership"
                                               )
                                                 return (
-                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-info-surface text-info-foreground border border-info/30">
                                                     {ps.label}
                                                   </span>
                                                 );
                                               return (
-                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                                <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger-surface text-danger border border-danger/30">
                                                   Unpaid
                                                 </span>
                                               );
@@ -7938,7 +7907,7 @@ function OrdersWorkspace() {
                                               >
                                                 {statusLabel}
                                               </span>
-                                              <span className="text-[11px] text-slate-400 mt-0.5 ml-1">
+                                              <span className="text-[11px] text-muted-foreground/60 mt-0.5 ml-1">
                                                 {isSalon
                                                   ? "Appointments"
                                                   : "Bookings"}
@@ -7946,7 +7915,7 @@ function OrdersWorkspace() {
                                             </div>
                                           </td>
                                           <td className="py-4 px-5 text-right">
-                                            <span className="text-base font-bold text-slate-900">
+                                            <span className="text-base font-bold text-foreground">
                                               {inr(rowTotal)}
                                             </span>
                                           </td>
@@ -7964,7 +7933,7 @@ function OrdersWorkspace() {
                                                     event.stopPropagation();
                                                     openInvoice(o);
                                                   }}
-                                                  className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-primary hover:text-primary"
+                                                  className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground transition hover:border-primary hover:text-primary"
                                                 >
                                                   <Receipt className="w-4 h-4" />
                                                 </button>
@@ -7985,10 +7954,10 @@ function OrdersWorkspace() {
                                 </tbody>
                               </table>
                             </div>
-                            <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-5 py-3.5 text-xs text-slate-500 sm:flex-row">
+                            <footer className="flex flex-col items-center justify-between gap-3 border-t border-border bg-muted/50 px-5 py-3.5 text-xs text-muted-foreground sm:flex-row">
                               <div>
                                 Showing{" "}
-                                <span className="font-semibold text-slate-800">
+                                <span className="font-semibold text-foreground">
                                   {visible.length > 0
                                     ? (resourceSafePage - 1) *
                                         resourcePageSize +
@@ -8001,7 +7970,7 @@ function OrdersWorkspace() {
                                   )}
                                 </span>{" "}
                                 of{" "}
-                                <span className="font-semibold text-slate-800">
+                                <span className="font-semibold text-foreground">
                                   {visible.length}
                                 </span>{" "}
                                 bookings
@@ -8012,7 +7981,7 @@ function OrdersWorkspace() {
                                     setResourcePage(resourceSafePage - 1)
                                   }
                                   disabled={resourceSafePage <= 1}
-                                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
+                                  className="rounded-md border border-border bg-card px-3 py-1.5 font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:text-muted-foreground/60"
                                 >
                                   Previous
                                 </button>
@@ -8026,7 +7995,7 @@ function OrdersWorkspace() {
                                   disabled={
                                     resourceSafePage >= resourceTotalPages
                                   }
-                                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
+                                  className="rounded-md border border-border bg-card px-3 py-1.5 font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:text-muted-foreground/60"
                                 >
                                   Next
                                 </button>
@@ -8039,7 +8008,7 @@ function OrdersWorkspace() {
                   ) : (
                     <div className="space-y-2">
                       {/* COMPACT MONTH NAV */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-2 shadow-none">
                         <Button
                           variant="outline"
                           size="sm"
@@ -8060,7 +8029,7 @@ function OrdersWorkspace() {
                             <ChevronLeft className="h-3.5 w-3.5" />
                           </Button>
 
-                          <div className="min-w-[112px] text-center text-sm font-bold text-slate-900">
+                          <div className="min-w-[112px] text-center text-sm font-bold text-foreground">
                             {formatMonthYear(resourceCalendarMonth)}
                           </div>
 
@@ -8077,8 +8046,8 @@ function OrdersWorkspace() {
                       </div>
 
                       {/* MONTH GRID */}
-                      <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
+                      <Card className="overflow-hidden rounded-xl border border-border bg-card shadow-none">
+                        <div className="grid grid-cols-7 border-b border-border bg-muted/80">
                           {[
                             "Mon",
                             "Tue",
@@ -8090,7 +8059,7 @@ function OrdersWorkspace() {
                           ].map((day) => (
                             <div
                               key={day}
-                              className="border-r border-slate-200 px-1 py-1.5 text-center text-[9px] font-semibold uppercase tracking-wide text-slate-400 last:border-r-0 sm:text-[10px]"
+                              className="border-r border-border px-1 py-1.5 text-center text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60 last:border-r-0 sm:text-[10px]"
                             >
                               {day}
                             </div>
@@ -8103,7 +8072,7 @@ function OrdersWorkspace() {
                               return (
                                 <div
                                   key={`empty-${index}`}
-                                  className="min-h-[44px] border-b border-r border-slate-100 bg-slate-50/40 sm:min-h-[62px]"
+                                  className="min-h-[44px] border-b border-r border-border bg-muted/40 sm:min-h-[62px]"
                                 />
                               );
                             }
@@ -8124,10 +8093,10 @@ function OrdersWorkspace() {
                                 type="button"
                                 onClick={() => setResourceCalendarDate(dayKey)}
                                 className={[
-                                  "min-h-[44px] border-b border-r border-slate-100 p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
+                                  "min-h-[44px] border-b border-r border-border p-0.5 text-left transition sm:min-h-[62px] sm:p-1",
                                   "hover:bg-primary/5/60",
                                   dayIsSelected
-                                    ? "bg-primary/5 ring-2 ring-inset ring-orange-400"
+                                    ? "bg-primary/5 ring-2 ring-inset ring-warning"
                                     : "",
                                 ].join(" ")}
                               >
@@ -8136,8 +8105,8 @@ function OrdersWorkspace() {
                                     className={[
                                       "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold",
                                       dayIsToday
-                                        ? "bg-primary text-primary-foreground text-white shadow-sm"
-                                        : "text-slate-700",
+                                        ? "bg-primary text-primary-foreground text-primary-foreground shadow-none"
+                                        : "text-foreground",
                                     ].join(" ")}
                                   >
                                     {date.getDate()}
@@ -8164,7 +8133,7 @@ function OrdersWorkspace() {
                                           className={[
                                             "truncate rounded px-1 py-0.5 text-[9px] font-medium leading-tight",
                                             overlap
-                                              ? "bg-primary/10 text-orange-800 dark:bg-orange-950/60 dark:text-primary/70"
+                                              ? "bg-primary/10 text-warning-foreground dark:bg-warning-surface/60 dark:text-primary/70"
                                               : "border border-primary/10 bg-primary/5 text-primary",
                                           ].join(" ")}
                                         >
@@ -8177,7 +8146,7 @@ function OrdersWorkspace() {
                                     })}
 
                                     {dayList.length > 2 && (
-                                      <div className="px-1 text-[9px] text-slate-500">
+                                      <div className="px-1 text-[9px] text-muted-foreground">
                                         +{dayList.length - 2} more
                                       </div>
                                     )}
@@ -8191,19 +8160,19 @@ function OrdersWorkspace() {
 
                       {/* SELECTED DAY DETAIL - additional details for the
                           bookings that fall on the clicked day */}
-                      <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-white to-orange-50/50 px-3 py-2">
+                      <Card className="overflow-hidden rounded-xl border border-border bg-card shadow-none">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-gradient-to-r from-white to-orange-50/50 px-3 py-2">
                           <div className="flex min-w-0 items-center gap-2">
                             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                               <CalendarDays className="h-3.5 w-3.5" />
                             </span>
 
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-slate-900">
+                              <div className="truncate text-xs font-semibold text-foreground">
                                 {formatCalendarDate(resourceSelectedDate)}
                               </div>
 
-                              <div className="text-[10px] text-slate-500">
+                              <div className="text-[10px] text-muted-foreground">
                                 {formatDayName(resourceSelectedDate)}
                               </div>
                             </div>
@@ -8228,7 +8197,7 @@ function OrdersWorkspace() {
                               if (overlapCount === 0) return null;
 
                               return (
-                                <Badge className="bg-primary/10 px-1.5 py-0 text-[10px] text-orange-800 hover:bg-primary/10 dark:bg-orange-950 dark:text-primary/70">
+                                <Badge className="bg-primary/10 px-1.5 py-0 text-[10px] text-warning-foreground hover:bg-primary/10 dark:bg-warning-surface dark:text-primary/70">
                                   <AlertTriangle className="mr-1 h-3 w-3" />
                                   {overlapCount} overlap
                                 </Badge>
@@ -8239,13 +8208,13 @@ function OrdersWorkspace() {
 
                         {resourceDayBookings.length === 0 ? (
                           <div className="px-4 py-6 text-center">
-                            <CalendarDays className="mx-auto mb-1.5 h-6 w-6 text-slate-300" />
+                            <CalendarDays className="mx-auto mb-1.5 h-6 w-6 text-muted-foreground/60" />
 
-                            <p className="text-xs font-semibold text-slate-700">
+                            <p className="text-xs font-semibold text-foreground">
                               No bookings
                             </p>
 
-                            <p className="mt-0.5 text-[11px] text-slate-500">
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
                               Nothing scheduled for this day.
                             </p>
                           </div>
@@ -8281,7 +8250,7 @@ function OrdersWorkspace() {
                                     className={[
                                       "grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[76px_minmax(0,1fr)_auto]",
                                       hasOverlap
-                                        ? "border-l-2 border-l-orange-500 bg-primary/5/30 dark:bg-orange-950/10"
+                                        ? "border-l-2 border-l-warning bg-primary/5/30 dark:bg-warning-surface/10"
                                         : "border-l-2 border-l-transparent",
                                     ].join(" ")}
                                   >
@@ -8290,7 +8259,7 @@ function OrdersWorkspace() {
                                         {formatTime(record.scheduledAt)}
                                       </div>
 
-                                      <div className="text-[10px] text-slate-500">
+                                      <div className="text-[10px] text-muted-foreground">
                                         {record.checkOut
                                           ? `→ ${formatCalendarDate(record.checkOut)}`
                                           : end
@@ -8313,13 +8282,13 @@ function OrdersWorkspace() {
                                         />
 
                                         {hasOverlap && (
-                                          <Badge className="bg-primary/10 px-1.5 py-0 text-[9px] text-orange-800 hover:bg-primary/10 dark:bg-orange-950 dark:text-primary/70">
+                                          <Badge className="bg-primary/10 px-1.5 py-0 text-[9px] text-warning-foreground hover:bg-primary/10 dark:bg-warning-surface dark:text-primary/70">
                                             Overlap
                                           </Badge>
                                         )}
                                       </div>
 
-                                      <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-slate-500">
+                                      <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-muted-foreground">
                                         <span className="truncate">
                                           {customer.phone || "No phone"}
                                         </span>
@@ -8361,7 +8330,7 @@ function OrdersWorkspace() {
                                         {inr(record.total ?? record.orderTotal)}
                                       </div>
 
-                                      <ChevronRight className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
                                     </div>
                                   </div>
                                 </button>
@@ -8452,7 +8421,7 @@ function OrdersWorkspace() {
 
               {/* POS MEMBERSHIP CONSENT (opt-in off by default) */}
               {createCustomerMembership && (
-                <div className="mb-2 rounded-md border bg-neutral-50 px-2.5 py-2">
+                <div className="mb-2 rounded-md border bg-muted px-2.5 py-2">
                   <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
                     <span className="flex items-center gap-1.5">
                       <input
@@ -8461,12 +8430,12 @@ function OrdersWorkspace() {
                         onChange={(e) =>
                           setUseCreateMembership(e.target.checked)
                         }
-                        className="h-3.5 w-3.5 accent-green-600"
+                        className="h-3.5 w-3.5 accent-success"
                       />
                       Apply membership discount
                     </span>
 
-                    <span className="font-bold text-green-700">
+                    <span className="font-bold text-success">
                       −
                       {inr(
                         Math.min(

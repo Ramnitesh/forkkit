@@ -27,7 +27,7 @@ export default function DashboardCharts({
 
   if (type === "top") {
     return (
-      <Card className="rounded-xl p-4 shadow-sm">
+      <Card className="rounded-xl p-4 shadow-none">
         <h3 className="mb-1 text-sm font-bold">
           Top {isSalon ? "services" : "products"}
         </h3>
@@ -41,17 +41,10 @@ export default function DashboardCharts({
         ) : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
-              <defs>
-                <linearGradient id="brandPrimaryBar" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="hsl(var(--brand-1, 346.8 77.2% 49.8%))" />
-                  <stop offset="60%" stopColor="hsl(var(--brand-1, 346.8 77.2% 49.8%))" />
-                  <stop offset="100%" stopColor="hsl(var(--brand-2, 24.6 95% 53.1%))" />
-                </linearGradient>
-              </defs>
               <XAxis type="number" fontSize={11} allowDecimals={false} />
               <YAxis dataKey="name" type="category" fontSize={11} width={100} />
               <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-              <Bar dataKey="qty" fill="url(#brandPrimaryBar)" radius={[0, 6, 6, 0]} />
+              <Bar dataKey="qty" fill="hsl(var(--chart-1))" radius={[0, 6, 6, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -60,7 +53,7 @@ export default function DashboardCharts({
   }
 
   return (
-    <Card className="rounded-xl p-4 shadow-sm lg:col-span-2">
+    <Card className="rounded-xl p-4 shadow-none lg:col-span-2">
       <h3 className="mb-1 text-sm font-bold">Last 7 days</h3>
       <p className="mb-2 text-[11px] text-muted-foreground">
         {isSalon ? "Bookings" : "Orders"} &amp; revenue trend
@@ -76,7 +69,7 @@ export default function DashboardCharts({
             data={days}
             margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
             <XAxis dataKey="date" fontSize={11} />
             <YAxis
               yAxisId="orders"
@@ -113,7 +106,7 @@ export default function DashboardCharts({
               dataKey="orders"
               name="orders"
               yAxisId="orders"
-              stroke="hsl(var(--primary))"
+              stroke="hsl(var(--chart-1))"
               strokeWidth={2}
               dot={{ r: 4 }}
             />
@@ -122,7 +115,7 @@ export default function DashboardCharts({
               dataKey="revenue"
               name="revenue"
               yAxisId="revenue"
-              stroke="#059669"
+              stroke="hsl(var(--chart-2))"
               strokeWidth={2}
               dot={{ r: 4 }}
             />

@@ -29,10 +29,10 @@ const formatDateTime = (value) =>
     : "-";
 
 const STATUS_STYLES = {
-  requested: "bg-amber-100 text-amber-800",
-  approved: "bg-blue-100 text-blue-800",
-  rejected: "bg-red-100 text-red-800",
-  completed: "bg-emerald-100 text-emerald-800",
+  requested: "bg-warning-surface text-warning-foreground",
+  approved: "bg-info-surface text-info-foreground",
+  rejected: "bg-danger-surface text-danger-foreground",
+  completed: "bg-success-surface text-success-foreground",
 };
 
 const STATUS_LABELS = {
@@ -193,7 +193,7 @@ export default function BusinessReturnsPage() {
             When a customer asks to return an order it will show up here.
           </p>
 
-          <Button asChild variant="outline" className="mt-4 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80">
+          <Button asChild variant="secondary" className="mt-4">
             <Link href="/business/settings">Return settings</Link>
           </Button>
         </Card>

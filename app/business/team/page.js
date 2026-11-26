@@ -42,13 +42,13 @@ import {
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const ATTENDANCE_OPTIONS = [
-  { value: "present", label: "Present", cls: "bg-green-100 text-green-800" },
-  { value: "absent", label: "Absent", cls: "bg-red-100 text-red-800" },
-  { value: "leave", label: "Leave", cls: "bg-blue-100 text-blue-800" },
+  { value: "present", label: "Present", cls: "bg-success-surface text-success-foreground" },
+  { value: "absent", label: "Absent", cls: "bg-danger-surface text-danger-foreground" },
+  { value: "leave", label: "Leave", cls: "bg-info-surface text-info-foreground" },
   {
     value: "half_day",
     label: "Half day",
-    cls: "bg-yellow-100 text-yellow-800",
+    cls: "bg-warning-surface text-warning-foreground",
   },
 ];
 
@@ -149,14 +149,14 @@ function hoursBetween(checkIn, checkOut) {
 }
 
 const STATUS_CHIP = {
-  present: "bg-green-100 text-green-800",
-  absent: "bg-red-100 text-red-800",
-  leave: "bg-blue-100 text-blue-800",
-  half_day: "bg-yellow-100 text-yellow-800",
+  present: "bg-success-surface text-success-foreground",
+  absent: "bg-danger-surface text-danger-foreground",
+  leave: "bg-info-surface text-info-foreground",
+  half_day: "bg-warning-surface text-warning-foreground",
 };
 
 function statusChip(status) {
-  return STATUS_CHIP[status] || "bg-neutral-100 text-neutral-600";
+  return STATUS_CHIP[status] || "bg-muted text-muted-foreground";
 }
 
 /* ------------------------------------------------------------------ */
@@ -179,21 +179,21 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
   };
 
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-50/70">
+    <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/70">
       <div className="min-w-[620px]">
         {/* HEADER */}
         <div
-          className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 border-b bg-white px-3 ${ compact ? "py-2" : "py-2.5" }`}
+          className={`grid grid-cols-[minmax(180px,1fr)_repeat(4,5rem)] items-center gap-1 border-b bg-card px-3 ${ compact ? "py-2" : "py-2.5" }`}
         >
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-400">
+            <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Feature
             </span>
           </div>
 
           {PERMISSION_ACTIONS.map((action) => (
             <div key={action} className="text-center">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 {actionShortLabels[action]}
               </div>
             </div>
@@ -201,7 +201,7 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
         </div>
 
         {/* PERMISSION ROWS */}
-        <div className="divide-y divide-neutral-100">
+        <div className="divide-y divide-border">
           {GRANTABLE.map((mod) => (
             <div
               key={mod.key}
@@ -210,7 +210,7 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
               {/* FEATURE DESCRIPTION */}
               <div className="min-w-0 pr-2">
                 <div
-                  className="truncate text-xs font-semibold text-neutral-700"
+                  className="truncate text-xs font-semibold text-foreground"
                   title={mod.description}
                 >
                   {mod.label}
@@ -218,7 +218,7 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
 
                 {mod.description ? (
                   <div
-                    className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-neutral-400"
+                    className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-muted-foreground"
                     title={mod.description}
                   >
                     {mod.description}
@@ -245,12 +245,12 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
                         type="checkbox"
                         checked={checked}
                         onChange={() => onToggle(mod.key, action)}
-                        className={`cursor-pointer rounded border-neutral-300 accent-orange-500 ${ compact ? "h-3.5 w-3.5" : "h-4 w-4" }`}
+                        className={`cursor-pointer rounded border-border accent-primary ${ compact ? "h-3.5 w-3.5" : "h-4 w-4" }`}
                       />
                     </label>
 
                     {isRead && (
-                      <span className="mt-0.5 text-[8px] text-neutral-400">
+                      <span className="mt-0.5 text-[8px] text-muted-foreground">
                         base
                       </span>
                     )}
@@ -262,14 +262,14 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
         </div>
 
         {/* HELP */}
-        <div className="border-t bg-white px-3 py-2">
-          <p className="text-[10px] leading-relaxed text-neutral-400">
-            <strong className="text-neutral-500">View</strong> allows access to
-            the feature. <strong className="text-neutral-500">Add</strong>{" "}
+        <div className="border-t bg-card px-3 py-2">
+          <p className="text-[10px] leading-relaxed text-muted-foreground">
+            <strong className="text-muted-foreground">View</strong> allows access to
+            the feature. <strong className="text-muted-foreground">Add</strong>{" "}
             allows creating records.{" "}
-            <strong className="text-neutral-500">Edit</strong> allows changing
+            <strong className="text-muted-foreground">Edit</strong> allows changing
             existing records.{" "}
-            <strong className="text-neutral-500">Delete</strong> allows removing
+            <strong className="text-muted-foreground">Delete</strong> allows removing
             records.
           </p>
         </div>
@@ -877,7 +877,8 @@ export default function BusinessTeamPage() {
         {isOwner && (
           <Button
             size="sm"
-            className="h-8 bg-primary text-primary-foreground px-3 text-xs shadow-sm sm:h-9 sm:text-sm"
+            variant="primary"
+            className="h-8 px-3 text-xs sm:h-9 sm:text-sm"
             onClick={() => setShowAdd(true)}
           >
             <UserPlus className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -887,13 +888,13 @@ export default function BusinessTeamPage() {
       </div>
 
       {/* TABS */}
-      <div className="flex gap-1 rounded-xl bg-slate-100 p-1 sm:border sm:bg-white">
+      <div className="flex gap-1 rounded-xl bg-muted p-1 sm:border sm:bg-card">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm ${ tab === t.id ? "bg-primary text-primary-foreground" : "text-neutral-500 hover:bg-neutral-100" }`}
+            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm ${ tab === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted" }`}
           >
             <t.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span className="sm:hidden">
@@ -908,7 +909,7 @@ export default function BusinessTeamPage() {
       {tab === "members" && (
         <div className="space-y-3 sm:space-y-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-center justify-between text-[11px] text-slate-500 sm:block sm:text-sm sm:text-muted-foreground">
+            <p className="flex items-center justify-between text-[11px] text-muted-foreground sm:block sm:text-sm sm:text-muted-foreground">
               {members.filter((m) => m.role === "staff").length} staff ·{" "}
               {members.filter((m) => m.role === "manager").length} managers
               <span className="sm:hidden">
@@ -932,7 +933,7 @@ export default function BusinessTeamPage() {
                   return (
                     <div
                       key={member.id}
-                      className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-4 sm:shadow-none"
+                      className="rounded-xl border border-border bg-card p-3 shadow-sm sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-4 sm:shadow-none"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-2.5">
@@ -946,21 +947,21 @@ export default function BusinessTeamPage() {
                               <span className="text-sm font-bold">
                                 {member.name || "Unnamed"}
                                 {isSelf && (
-                                  <span className="ml-1.5 text-xs font-medium text-neutral-400">
+                                  <span className="ml-1.5 text-xs font-medium text-muted-foreground">
                                     (you)
                                   </span>
                                 )}
                               </span>
 
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${member.role === "owner" ? "bg-amber-100 text-amber-800" : member.role === "manager" ? "bg-blue-100 text-blue-800" : "bg-neutral-100 text-neutral-700"}`}
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${member.role === "owner" ? "bg-warning-surface text-warning-foreground" : member.role === "manager" ? "bg-info-surface text-info-foreground" : "bg-muted text-foreground"}`}
                               >
                                 {member.role}
                               </span>
 
                               {member.role !== "owner" &&
                                 member.isActive === false && (
-                                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                                  <span className="rounded-full bg-danger-surface px-2 py-0.5 text-[10px] font-bold text-danger-foreground">
                                     deactivated
                                   </span>
                                 )}
@@ -991,12 +992,12 @@ export default function BusinessTeamPage() {
                             </div>
 
                             {member.role === "manager" && (
-                              <p className="mt-1.5 text-xs font-medium text-blue-600">
+                              <p className="mt-1.5 text-xs font-medium text-info">
                                 Full access to every feature
                               </p>
                             )}
                             {member.role === "owner" && (
-                              <p className="mt-1.5 text-[10px] text-slate-400 sm:text-xs">
+                              <p className="mt-1.5 text-[10px] text-muted-foreground sm:text-xs">
                                 Full administrative permissions
                               </p>
                             )}
@@ -1036,9 +1037,9 @@ export default function BusinessTeamPage() {
 
                               <Button
                                 size="sm"
-                                variant="ghost"
-                                onClick={() => removeMember(member)}
-                                className="text-red-600 hover:bg-red-50"
+                                variant="secondary"
+                                className="ml-auto h-7 px-1 text-[9px] font-medium"
+                                onClick={() => openOverride(member)}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -1081,7 +1082,7 @@ export default function BusinessTeamPage() {
                             <button
                               type="button"
                               onClick={() => setExpandedId(member.id)}
-                              className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-600 transition hover:border-neutral-300 hover:text-neutral-900 sm:w-auto"
+                              className="mt-2 flex w-full items-center gap-1.5 rounded-lg border border-border bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-border hover:text-foreground sm:w-auto"
                             >
                               <ShieldCheck className="h-3.5 w-3.5" />
                               {grantedModuleCount(member.permissions)}{" "}
@@ -1098,34 +1099,34 @@ export default function BusinessTeamPage() {
 
                       {member.role !== "owner" &&
                         member.role !== "super_admin" && (
-                          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3 sm:hidden">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2.5 text-xs border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                              onClick={() => openEdit(member)}
-                            >
+                          <div className="mt-3 flex items-center gap-2 border-t border-border pt-3 sm:hidden">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                className="h-7 px-2.5 text-xs"
+                                onClick={() => openEdit(member)}
+                              >
                               <Pencil className="mr-1 h-3 w-3" />
                               Edit
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2.5 text-xs border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                              onClick={() => toggleActive(member)}
-                            >
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                className="h-7 px-2.5 text-xs"
+                                onClick={() => toggleActive(member)}
+                              >
                               <ShieldOff className="mr-1 h-3 w-3" />
                               {member.isActive === false
                                 ? "Activate"
                                 : "Deactivate"}
                             </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="ml-auto h-7 w-7 bg-primary text-primary-foreground hover:bg-primary/90"
-                              onClick={() => removeMember(member)}
-                              aria-label={`Delete ${member.name || "member"}`}
-                            >
+                              <Button
+                                size="icon"
+                                variant="danger"
+                                className="ml-auto h-7 w-7"
+                                onClick={() => removeMember(member)}
+                                aria-label={`Delete ${member.name || "member"}`}
+                              >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -1173,21 +1174,21 @@ export default function BusinessTeamPage() {
             />
           ) : (
             <div className="space-y-4 sm:space-y-6">
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm sm:w-fit">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-2 shadow-sm sm:w-fit">
                 <Label
                   htmlFor="att-date"
-                  className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                  className="px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
                 >
                   Date
                 </Label>
                 <div className="relative flex-1 sm:flex-none">
-                  <CalendarDays className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <CalendarDays className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="att-date"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="h-8 w-full border-0 bg-slate-50 pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40"
+                    className="h-8 w-full border-0 bg-muted pl-8 pr-1 text-[11px] font-semibold shadow-none focus-visible:ring-0 sm:w-40"
                   />
                 </div>
                 <Button
@@ -1211,7 +1212,7 @@ export default function BusinessTeamPage() {
                 </Card>
               ) : (
                 <section>
-                  <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Daily log ({staffData.staff.length}{" "}
                     {staffData.staff.length === 1 ? "member" : "members"})
                   </p>
@@ -1229,7 +1230,7 @@ export default function BusinessTeamPage() {
                       return (
                         <Card
                           key={member.id}
-                          className="overflow-hidden border-slate-200 p-3 shadow-sm sm:p-4"
+                          className="overflow-hidden border-border p-3 shadow-sm sm:p-4"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex min-w-0 gap-2.5">
@@ -1239,13 +1240,13 @@ export default function BusinessTeamPage() {
                                 className="h-7 w-7 text-[10px]"
                               />
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-bold text-slate-800">
+                                <div className="truncate text-xs font-bold text-foreground">
                                   {member.name || "Unnamed"}
-                                  <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-slate-500">
+                                  <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-muted-foreground">
                                     {member.role}
                                   </span>
                                   {member.responsibility ? (
-                                    <span className="ml-1 text-[11px] text-neutral-400">
+                                    <span className="ml-1 text-[11px] text-muted-foreground">
                                       · {member.responsibility}
                                     </span>
                                   ) : null}
@@ -1265,23 +1266,23 @@ export default function BusinessTeamPage() {
                             </div>
 
                             <div className="shrink-0 text-right">
-                              <div className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
+                              <div className="text-[8px] font-medium uppercase tracking-wide text-muted-foreground">
                                 {date}
                               </div>
-                              <div className="mt-1 text-[10px] font-bold text-slate-800">
+                              <div className="mt-1 text-[10px] font-bold text-foreground">
                                 {(a &&
                                   `${a.checkIn || "-:-"}–${a.checkOut || "-:-"}`) ||
                                   "Not marked"}
                               </div>
                               {hours ? (
-                                <div className="mt-0.5 text-[9px] text-slate-400">
+                                <div className="mt-0.5 text-[9px] text-muted-foreground">
                                   {hours} worked
                                 </div>
                               ) : null}
                             </div>
                           </div>
 
-                          <div className="mt-3 border-t border-slate-100 pt-2.5">
+                          <div className="mt-3 border-t border-border pt-2.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {ATTENDANCE_OPTIONS.map((option) => {
                                 const active = a?.status === option.value;
@@ -1294,7 +1295,7 @@ export default function BusinessTeamPage() {
                                       markAttendance(member, option.value)
                                     }
                                     className={`min-w-[48px] rounded-lg border px-2 py-1.5 text-[9px] font-semibold transition sm:text-[10px] ${ active ?`${option.cls} border-transparent`
-                                        : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 hover:bg-white"
+                                        : "border-border bg-muted text-muted-foreground hover:border-border hover:bg-card"
                                     }`}
                                   >
                                     {option.label}
@@ -1304,9 +1305,9 @@ export default function BusinessTeamPage() {
 
                               <Button
                                 size="sm"
-                                variant="ghost"
-                                className="ml-auto h-7 px-1 text-[9px] font-medium hover:bg-transparent border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                                onClick={() => openOverride(member)}
+                                variant="secondary"
+                                className="h-7 px-2.5 text-xs"
+                                onClick={() => toggleActive(member)}
                               >
                                 <Pencil className="mr-1 h-2.5 w-2.5" />
                                 Edit times
@@ -1321,23 +1322,23 @@ export default function BusinessTeamPage() {
               )}
 
               {/* HISTORY */}
-              <Card className="border-slate-200 p-3 shadow-sm sm:p-5">
-                <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100">
-                    <History className="h-3 w-3 text-slate-500" />
+              <Card className="border-border p-3 shadow-sm sm:p-5">
+                <div className="mb-3 flex items-center gap-2 border-b border-border pb-3">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted">
+                    <History className="h-3 w-3 text-muted-foreground" />
                   </span>
-                  <h3 className="text-xs font-bold text-slate-800">
+                  <h3 className="text-xs font-bold text-foreground">
                     Attendance history
                   </h3>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
                   <div className="space-y-1">
-                    <Label className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                    <Label className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
                       Member
                     </Label>
                     <select
-                      className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-[10px] text-slate-700 sm:w-40"
+                      className="h-8 w-full rounded-lg border border-border bg-card px-2 text-[10px] text-foreground sm:w-40"
                       value={historyUser}
                       onChange={(e) => setHistoryUser(e.target.value)}
                     >
@@ -1351,7 +1352,7 @@ export default function BusinessTeamPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                    <Label className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
                       From
                     </Label>
                     <Input
@@ -1363,7 +1364,7 @@ export default function BusinessTeamPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                    <Label className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
                       To
                     </Label>
                     <Input
@@ -1375,10 +1376,10 @@ export default function BusinessTeamPage() {
                   </div>
 
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     onClick={loadHistory}
                     disabled={loadingHistory}
-                    className="col-span-2 h-8 w-full text-[10px] sm:col-span-1 sm:w-auto border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    className="col-span-2 h-8 w-full text-[10px] sm:col-span-1 sm:w-auto"
                   >
                     {loadingHistory && (
                       <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -1390,17 +1391,17 @@ export default function BusinessTeamPage() {
                 {history && (
                   <div className="mt-4">
                     <div className="mb-2 flex items-center justify-between px-1 sm:hidden">
-                      <span className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                      <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
                         Logged shifts
                       </span>
-                      <span className="text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                      <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">
                         Duration
                       </span>
                     </div>
 
                     <div className="space-y-2 sm:hidden">
                       {history.length === 0 ? (
-                        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">
+                        <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
                           No records in this range.
                         </p>
                       ) : (
@@ -1410,7 +1411,7 @@ export default function BusinessTeamPage() {
                           return (
                             <article
                               key={r.id}
-                              className="rounded-lg border border-slate-100 bg-white p-2.5 shadow-sm"
+                              className="rounded-lg border border-border bg-card p-2.5 shadow-sm"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex min-w-0 items-center gap-2">
@@ -1418,12 +1419,12 @@ export default function BusinessTeamPage() {
                                     name={r.name}
                                     className="h-5 w-5 text-[8px]"
                                   />
-                                  <p className="truncate text-[10px] font-bold text-slate-800">
+                                  <p className="truncate text-[10px] font-bold text-foreground">
                                     {r.name || "Unnamed"}
-                                    <span className="mx-1 text-slate-300">
+                                    <span className="mx-1 text-muted-foreground/40">
                                       ·
                                     </span>
-                                    <span className="font-medium text-slate-400">
+                                    <span className="font-medium text-muted-foreground">
                                       {r.date}
                                     </span>
                                   </p>
@@ -1435,28 +1436,28 @@ export default function BusinessTeamPage() {
                                 </span>
                               </div>
 
-                              <div className="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-slate-100 pt-2">
+                              <div className="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-border pt-2">
                                 <div>
-                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">
+                                  <p className="text-[7px] font-bold uppercase tracking-wide text-muted-foreground">
                                     In
                                   </p>
-                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">
+                                  <p className="mt-0.5 text-[10px] font-semibold text-foreground">
                                     {r.checkIn || "-"}
                                   </p>
                                 </div>
                                 <div>
-                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">
+                                  <p className="text-[7px] font-bold uppercase tracking-wide text-muted-foreground">
                                     Out
                                   </p>
-                                  <p className="mt-0.5 text-[10px] font-semibold text-slate-700">
+                                  <p className="mt-0.5 text-[10px] font-semibold text-foreground">
                                     {r.checkOut || "-"}
                                   </p>
                                 </div>
                                 <div className="text-right">
-                                  <p className="text-[7px] font-bold uppercase tracking-wide text-slate-400">
+                                  <p className="text-[7px] font-bold uppercase tracking-wide text-muted-foreground">
                                     Total
                                   </p>
-                                  <p className="mt-0.5 text-[10px] font-bold text-slate-800">
+                                  <p className="mt-0.5 text-[10px] font-bold text-foreground">
                                     {duration || "-"}
                                   </p>
                                 </div>
@@ -1469,7 +1470,7 @@ export default function BusinessTeamPage() {
 
                     <div className="hidden overflow-x-auto rounded-lg border sm:block">
                       <table className="w-full min-w-[560px] text-left text-sm">
-                        <thead className="bg-neutral-50 text-[11px] uppercase tracking-wide text-neutral-400">
+                        <thead className="bg-muted text-[11px] uppercase tracking-wide text-muted-foreground">
                           <tr>
                             <th className="px-3 py-2">Date</th>
                             <th className="px-3 py-2">Member</th>
@@ -1535,7 +1536,7 @@ export default function BusinessTeamPage() {
               <Label htmlFor="add-role">Role</Label>
               <select
                 id="add-role"
-                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               >
@@ -1580,7 +1581,7 @@ export default function BusinessTeamPage() {
                 <Label htmlFor="add-outlet">Outlet</Label>
                 <select
                   id="add-outlet"
-                  className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                   value={form.outletId}
                   onChange={(e) =>
                     setForm({ ...form, outletId: e.target.value })
@@ -1623,14 +1624,15 @@ export default function BusinessTeamPage() {
 
           <div className="mt-5 flex gap-2">
             <Button
-              variant="outline"
-              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              variant="secondary"
+              className="flex-1"
               onClick={() => setShowAdd(false)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-primary text-primary-foreground"
+              variant="primary"
+              className="flex-1"
               onClick={addMember}
               disabled={adding}
             >
@@ -1649,7 +1651,7 @@ export default function BusinessTeamPage() {
               <Label htmlFor="edit-role">Role</Label>
               <select
                 id="edit-role"
-                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                 value={editForm.role}
                 onChange={(e) =>
                   setEditForm({ ...editForm, role: e.target.value })
@@ -1688,7 +1690,7 @@ export default function BusinessTeamPage() {
                 <Label htmlFor="edit-outlet">Outlet</Label>
                 <select
                   id="edit-outlet"
-                  className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                  className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                   value={editForm.outletId}
                   onChange={(e) =>
                     setEditForm({ ...editForm, outletId: e.target.value })
@@ -1719,14 +1721,15 @@ export default function BusinessTeamPage() {
 
           <div className="mt-5 flex gap-2">
             <Button
-              variant="outline"
-              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              variant="secondary"
+              className="flex-1"
               onClick={() => setEditFor(null)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-primary text-primary-foreground"
+              variant="primary"
+              className="flex-1"
               onClick={saveEdit}
               disabled={savingEdit}
             >
@@ -1748,7 +1751,7 @@ export default function BusinessTeamPage() {
               <Label htmlFor="ov-status">Status</Label>
               <select
                 id="ov-status"
-                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                 value={overrideForm.status}
                 onChange={(e) =>
                   setOverrideForm({ ...overrideForm, status: e.target.value })
@@ -1808,14 +1811,15 @@ export default function BusinessTeamPage() {
 
           <div className="mt-5 flex gap-2">
             <Button
-              variant="outline"
-              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              variant="secondary"
+              className="flex-1"
               onClick={() => setOverrideFor(null)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-primary text-primary-foreground"
+              variant="primary"
+              className="flex-1"
               onClick={saveOverride}
               disabled={savingOverride}
             >
@@ -1842,7 +1846,7 @@ function DialogShell({ title, onClose, children }) {
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-5 shadow-sm"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="font-bold">{title}</h3>
@@ -1904,11 +1908,11 @@ function ShiftsTab({
                   <div>
                     <div className="text-sm font-bold">
                       {member.name || "Unnamed"}
-                      <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
+                      <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
                         {member.role}
                       </span>
                       {member.responsibility ? (
-                        <span className="ml-1 text-[11px] text-neutral-400">
+                        <span className="ml-1 text-[11px] text-muted-foreground">
                           · {member.responsibility}
                         </span>
                       ) : null}
@@ -1921,7 +1925,7 @@ function ShiftsTab({
                   </div>
                 </div>
 
-                <div className="shrink-0 rounded-xl bg-neutral-50 p-2.5 text-right">
+                <div className="shrink-0 rounded-xl bg-muted p-2.5 text-right">
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
                     30-day
                   </div>
@@ -1956,7 +1960,7 @@ function ShiftsTab({
                               .join(", ")
                           : `Add ${day} shift`
                       }
-                      className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${ dayShifts.length ? "border-primary/20 bg-primary/5 text-orange-800" : "border-neutral-200 text-neutral-400" }`}
+                      className={`rounded-lg border px-2 py-1 text-[10px] font-medium ${ dayShifts.length ? "border-primary/20 bg-primary/5 text-foreground" : "border-border text-muted-foreground" }`}
                     >
                       {day}
                     </button>
@@ -1973,7 +1977,7 @@ function ShiftsTab({
                       endTime: "18:00",
                     });
                   }}
-                  className="rounded-lg border border-dashed px-1.5 py-1 text-neutral-400 hover:border-primary/30 hover:text-primary"
+                  className="rounded-lg border border-dashed px-1.5 py-1 text-muted-foreground hover:border-primary/30 hover:text-primary"
                   aria-label="Add shift"
                 >
                   <Plus className="h-3 w-3" />
@@ -2007,7 +2011,7 @@ function ShiftsTab({
                   <button
                     type="button"
                     onClick={() => deleteShift(shift.id)}
-                    className="text-red-500 hover:text-red-700"
+                    className="text-danger hover:text-danger-foreground"
                     aria-label="Delete shift"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -2026,7 +2030,7 @@ function ShiftsTab({
             <div className="space-y-1.5">
               <Label className="text-xs">Day</Label>
               <select
-                className="h-9 w-full rounded-lg border bg-white px-2 text-sm"
+                className="h-9 w-full rounded-lg border bg-card px-2 text-sm"
                 value={shiftForm.dayOfWeek}
                 onChange={(e) =>
                   setShiftForm({
@@ -2068,14 +2072,15 @@ function ShiftsTab({
 
           <div className="mt-5 flex gap-2">
             <Button
-              variant="outline"
-              className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              variant="secondary"
+              className="flex-1"
               onClick={() => setShiftFor(null)}
             >
               Close
             </Button>
             <Button
-              className="flex-1 bg-primary text-primary-foreground"
+              variant="primary"
+              className="flex-1"
               onClick={addShift}
             >
               <Plus className="mr-1 h-4 w-4" />
@@ -2134,7 +2139,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
 
         {/* TIMES */}
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-neutral-50 p-3 text-center">
+          <div className="rounded-xl bg-muted p-3 text-center">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
               Check in
             </div>
@@ -2143,7 +2148,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
             </div>
           </div>
 
-          <div className="rounded-xl bg-neutral-50 p-3 text-center">
+          <div className="rounded-xl bg-muted p-3 text-center">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
               Check out
             </div>
@@ -2152,7 +2157,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
             </div>
           </div>
 
-          <div className="rounded-xl bg-neutral-50 p-3 text-center">
+          <div className="rounded-xl bg-muted p-3 text-center">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
               Worked
             </div>
@@ -2163,8 +2168,8 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
         {/* ACTION BUTTONS */}
         <div className="mt-5 flex gap-2">
           <Button
-            className={`flex-1 ${checkedIn ? "" : "bg-gradient-to-r "} bg-primary text-primary-foreground hover:bg-primary/90`}
-            variant={checkedIn ? "outline" : "default"}
+            className="flex-1"
+            variant={checkedIn ? "secondary" : "primary"}
             disabled={checkedIn || selfBusy === "checkIn"}
             onClick={() => onCheck("checkIn")}
           >
@@ -2177,8 +2182,8 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
           </Button>
 
           <Button
-            className={`flex-1 ${!checkedIn || checkedOut ? "" : "bg-primary text-primary-foreground"} border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80`}
-            variant={!checkedIn || checkedOut ? "outline" : "default"}
+            className="flex-1"
+            variant={!checkedIn || checkedOut ? "secondary" : "primary"}
             disabled={!checkedIn || checkedOut || selfBusy === "checkOut"}
             onClick={() => onCheck("checkOut")}
           >
@@ -2206,7 +2211,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
             </p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="text-[11px] uppercase tracking-wide text-neutral-400">
+              <thead className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="pb-2">Date</th>
                   <th className="pb-2">Status</th>

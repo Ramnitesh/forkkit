@@ -27,6 +27,8 @@ export function PhoneInput({
   id,
   name,
   onKeyDown,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }) {
   const [country, setCountry] = useState("IN");
   const [nationalNumber, setNationalNumber] = useState("");
@@ -142,7 +144,7 @@ export function PhoneInput({
       <select
         aria-label="Country calling code"
         autoComplete="tel-country-code"
-        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-xs shadow-sm outline-none focus:ring-2 focus:ring-ring sm:px-2 sm:text-sm"
+        className="h-10 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-900 shadow-sm transition-[border-color,box-shadow] duration-150 outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:px-2 sm:text-sm"
         disabled={disabled}
         onChange={(event) => updateCountry(event.target.value)}
         value={country}
@@ -159,11 +161,13 @@ export function PhoneInput({
       </select>
       <input
         autoComplete={autoComplete}
-        className={`h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`h-10 w-full min-w-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-slate-400 focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-100 read-only:cursor-default read-only:bg-slate-50 ${className}`}
         disabled={disabled}
         id={id}
         inputMode="tel"
         name={name}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         onChange={(event) => updateNationalNumber(event.target.value)}
         onKeyDown={onKeyDown}
         placeholder="Phone number"

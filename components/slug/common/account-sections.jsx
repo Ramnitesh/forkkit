@@ -930,7 +930,7 @@ function AddressBook({ value, onChange }) {
         onChange={(e) =>
           setDraft((current) => ({ ...current, line: e.target.value }))
         }
-        className="w-full resize-none rounded-md border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="w-full resize-none"
       />
 
       <div className="flex justify-end gap-2">

@@ -405,14 +405,14 @@ export default function BusinessLogin() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/5 to-primary/5 p-4">
-      <Card className="w-full max-w-md p-8 shadow-xl">
+    <div className="flex min-h-screen items-center justify-center bg-muted p-4">
+      <Card className="w-full max-w-md p-8">
         <Link href="/" className="text-xs text-muted-foreground">
           ← Back home
         </Link>
 
         <div className="mt-4 mb-6 text-center">
-          <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground text-xl font-black shadow-lg">
+          <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground text-xl font-black">
             <img
               src="/indocia.webp"
               alt="Indocia"
@@ -503,7 +503,8 @@ export default function BusinessLogin() {
           <Button
             type="submit"
             disabled={loading || (otpSent && code.length !== OTP_LENGTH)}
-            className="w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            variant="secondary"
+            className="w-full"
           >
             {loading ? (
               "Please wait..."
@@ -523,7 +524,7 @@ export default function BusinessLogin() {
               {phoneLocked && (
                 <button
                   type="button"
-                  className="text-muted-foreground underline border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                  className="text-muted-foreground underline"
                   onClick={changeNumber}
                   disabled={loading}
                 >
@@ -533,7 +534,7 @@ export default function BusinessLogin() {
 
               <button
                 type="button"
-                className={`text-primary underline ${ !phoneLocked ? "ml-auto" : "" } border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80`}
+                  className={`text-primary underline ${ !phoneLocked ? "ml-auto" : "" }`}
                 onClick={resendOtp}
                 disabled={loading || timeLeft > 0}
               >
@@ -559,8 +560,8 @@ export default function BusinessLogin() {
 
             <Button
               type="button"
-              variant="outline"
-              className="mt-2 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              variant="secondary"
+              className="mt-2 w-full"
               onClick={() => router.push("/signup")}
             >
               Sign up
