@@ -27,6 +27,36 @@ body {
   color-scheme: light;
 }
 
+/* Scroll remains available on every panel, table and drawer; only the
+   browser/custom scrollbar rails are hidden to keep the UI clean. */
+html,
+body,
+* {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  scrollbar-color: transparent transparent !important;
+}
+
+*::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+  background: transparent !important;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-corner {
+  display: none !important;
+  background: transparent !important;
+}
+
+/* Radix scroll areas set inline rail styles, so hide their custom rails too. */
+[data-radix-scroll-area-scrollbar],
+[data-radix-scroll-area-corner] {
+  display: none !important;
+}
+
 code {
   font-family:
     source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
