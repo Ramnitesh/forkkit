@@ -48,7 +48,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: brandTheme.headerBackground,
+  themeColor: "#ffffff",
   colorScheme: "light",
   viewportFit: "cover",
 };
@@ -57,6 +57,10 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
+        {/* Keep mobile system/status areas aligned with the white dashboard header. */}
+        <meta name="theme-color" content="#ffffff" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
         <script
           dangerouslySetInnerHTML={{
             __html:

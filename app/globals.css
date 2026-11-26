@@ -12,6 +12,7 @@ body {
 
 html {
   height: 100%;
+  background-color: #ffffff;
 }
 
 body {
@@ -23,6 +24,7 @@ body {
   overscroll-behavior-y: none;
   min-height: 100svh;
   background-color: hsl(var(--background));
+  color-scheme: light;
 }
 
 code {
