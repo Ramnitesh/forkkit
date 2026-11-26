@@ -756,6 +756,7 @@ export default function CartPage() {
    * sent to their account only after they close it.
    */
   const [checkoutUpiPayment, setCheckoutUpiPayment] = useState(null);
+  const [checkoutProofUrl, setCheckoutProofUrl] = useState("");
   const [upiDialogOpen, setUpiDialogOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
@@ -1806,7 +1807,11 @@ export default function CartPage() {
         paymentPrompted = true;
 
         if (data.upiPayment?.link) {
-          setCheckoutUpiPayment(data.upiPayment);
+          setCheckoutProofUrl("");
+          setCheckoutUpiPayment({
+            ...data.upiPayment,
+            orderId: createdOrder.id,
+          });
           setUpiDialogOpen(true);
         } else {
           try {
@@ -2984,11 +2989,17 @@ export default function CartPage() {
       <UpiPaymentDialog
         payment={checkoutUpiPayment}
         open={upiDialogOpen}
+        orderId={checkoutUpiPayment?.orderId}
+        slug={slug}
+        phone={form.phone || customerAuth?.customer?.phone}
+        proofValue={checkoutProofUrl}
+        onProofChange={setCheckoutProofUrl}
         onOpenChange={(open) => {
           setUpiDialogOpen(open);
 
           if (!open) {
             setCheckoutUpiPayment(null);
+            setCheckoutProofUrl("");
             router.push(getTenantUrl(slug, "/account?tab=orders"));
           }
         }}

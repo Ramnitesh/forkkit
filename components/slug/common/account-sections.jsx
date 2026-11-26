@@ -41,6 +41,11 @@ import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor } from "@/lib/utils";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import {
+  getStatusLabel,
+  kindForMode,
+  resolveOrderStatusSettings,
+} from "@/lib/order-status-config";
+import {
   canPayOnline,
   getOrderAmountDue,
   getUpiPaymentForOrder,
@@ -51,6 +56,8 @@ import OnlinePayButton from "@/components/payment/online-pay-button";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { isServiceTemplate } from "@/lib/product-types";
+import { formatOrderItemOptions } from "@/lib/product-options";
+import { resolveProductMessage } from "@/lib/product-message";
 import {
   captureCouponCode,
   clearPendingCouponCode,
@@ -1612,16 +1619,14 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                     .slice(0, 3)
                     .map((item) => {
                       /*
-                       * Everything that qualifies the name: the chosen
-                       * variant, then any add-ons. Brackets follow the name
-                       * only when there is something to put in them.
+                       * Every option that qualifies the item - variant,
+                       * add-ons, message and note - folded under the name so
+                       * the card stays compact but still says what was sold.
                        */
-                      const qualifiers = [
-                        item.variantLabel,
-                        ...(Array.isArray(item.addons)
-                          ? item.addons.map((addon) => addon.name)
-                          : []),
-                      ].filter(Boolean);
+                      const qualifiers = formatOrderItemOptions(item, {
+                        messageLabel: resolveProductMessage(tenant).label,
+                        includeNotes: false,
+                      });
 
                       return `${item.qty || 1} × ${item.name}${
                         qualifiers.length > 0
@@ -1702,7 +1707,13 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                 <span
                   className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700" }`}
                 >
-                  {getOrderStatusLabel(order.status) || "Pending"}
+                  {getStatusLabel(
+                    resolveOrderStatusSettings(tenant),
+                    kindForMode(order.mode),
+                    order.status,
+                  ) ||
+                    getOrderStatusLabel(order.status) ||
+                    "Pending"}
                 </span>
 
                 {order.paymentStatus && (
@@ -1719,6 +1730,24 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                         ? "Pending payment"
                         : order.paymentStatus}
                   </span>
+                )}
+
+                {order.paymentScreenshot && (
+                  <a
+                    href={order.paymentScreenshot}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                    className="ml-1 mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 hover:underline"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={order.paymentScreenshot}
+                      alt=""
+                      className="h-4 w-4 rounded object-cover"
+                    />
+                    Proof
+                  </a>
                 )}
 
                 <div className="mt-1 text-[10px] text-muted-foreground capitalize">

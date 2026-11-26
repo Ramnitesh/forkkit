@@ -156,9 +156,9 @@ export async function PUT(request) {
 
   /*
    * Status workflows are clamped the same way as the other jsonb settings:
-   * only canonical keys survive, labels are capped, and a half-formed merge
-   * from whatever client sent it cannot widen the vocabulary the server
-   * settles bills against. See lib/order-status-config.js.
+   * canonical keys and owner-added `custom_*` keys survive, labels are capped,
+   * and a half-formed merge from whatever client sent it cannot widen the
+   * vocabulary the server settles bills against. See lib/order-status-config.js.
    */
   if (Object.prototype.hasOwnProperty.call(body, "orderStatusSettings")) {
     body.orderStatusSettings = normalizeOrderStatusSettings(

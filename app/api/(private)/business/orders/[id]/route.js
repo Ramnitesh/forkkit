@@ -50,7 +50,6 @@ import {
   clawbackRedeemerBonus,
 } from "@/lib/coupons";
 import {
-  ALLOWED_STATUSES,
   DEFAULT_ORDER_STATUS,
   DELIVERY_ONLY_STATUSES,
   canEditRecord,
@@ -58,6 +57,13 @@ import {
   isTerminalStatus,
   normalizeOrderStatus,
 } from "@/lib/order-status";
+import {
+  canonicalStatusKey,
+  getStatusLabel,
+  kindForMode,
+  resolveOrderStatusSettings,
+  resolveTenantStatus,
+} from "@/lib/order-status-config";
 import {
   PAYMENT_SOURCES,
   DEFAULT_PAYMENT_SOURCE,
@@ -166,6 +172,7 @@ const ORDER_PROJECTION = `
     "paymentType",
     "paymentAmount",
     "paymentStatus",
+    "paymentScreenshot",
     "walletApplied",
     "membershipWalletPaid",
     "pointsRedeemed",
@@ -1299,9 +1306,24 @@ export async function PATCH(request, { params }) {
   ------------------------------------------------------- */
 
   if (body.status !== undefined) {
-    const status = String(body.status || "").trim().toLowerCase();
+    const requestedStatus = String(body.status || "").trim().toLowerCase();
 
-    if (!ALLOWED_STATUSES.includes(status)) {
+    const { rows: statusTenantRows } = await db.query(
+      `
+        SELECT template, "orderStatusSettings"
+        FROM tenants
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [user.tenantId],
+    );
+
+    const statusConfig = resolveOrderStatusSettings(statusTenantRows[0] || {});
+    const statusKind = kindForMode(nextMode || beforeSnapshot.mode);
+    const status =
+      resolveTenantStatus(statusConfig, statusKind, requestedStatus) || null;
+
+    if (!status) {
       return err("Invalid status", 400);
     }
 
@@ -1311,8 +1333,10 @@ export async function PATCH(request, { params }) {
      * or a hand-crafted request must not put a dine-in bill "in transit".
      */
     if (
-      DELIVERY_ONLY_STATUSES.includes(status) &&
-      String(beforeSnapshot.mode || "").trim().toLowerCase() !== "delivery"
+      DELIVERY_ONLY_STATUSES.includes(canonicalStatusKey(status)) &&
+      String(nextMode || beforeSnapshot.mode || "")
+        .trim()
+        .toLowerCase() !== "delivery"
     ) {
       return err("Delivery statuses only apply to delivery orders", 400);
     }
@@ -1353,7 +1377,7 @@ export async function PATCH(request, { params }) {
        */
       events.push({
         eventType: "record_reset",
-        summary: `Record reset to ${getOrderStatusLabel(status)} by ${user.role}`,
+        summary: `Record reset to ${getStatusLabel(statusConfig, statusKind, status) || getOrderStatusLabel(status)} by ${user.role}`,
         detail: {
           before: beforeSnapshot.status || null,
           after: status,
@@ -1372,7 +1396,7 @@ export async function PATCH(request, { params }) {
     } else if (status !== String(beforeSnapshot.status || "").toLowerCase()) {
       events.push({
         eventType: "status_changed",
-        summary: `Status changed to ${getOrderStatusLabel(status)}`,
+        summary: `Status changed to ${getStatusLabel(statusConfig, statusKind, status) || getOrderStatusLabel(status)}`,
         detail: {
           before: beforeSnapshot.status || null,
           after: status,

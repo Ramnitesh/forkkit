@@ -6,6 +6,7 @@ import { Check, Copy, ExternalLink, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +22,16 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
  * post-order payment step. The store's own UPI ID from Settings -> Payments
  * is the payee; no gateway is involved.
  */
-export function UpiPaymentDialog({ payment, open, onOpenChange }) {
+export function UpiPaymentDialog({
+  payment,
+  open,
+  onOpenChange,
+  orderId,
+  slug,
+  phone,
+  proofValue,
+  onProofChange,
+}) {
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -91,6 +101,22 @@ export function UpiPaymentDialog({ payment, open, onOpenChange }) {
             store so they can confirm your order.
           </p>
         </div>
+
+        {orderId ? (
+          <div className="rounded-lg border bg-muted/20 p-3">
+            <p className="mb-2 text-xs font-semibold">Payment screenshot</p>
+
+            <PaymentProofUpload
+              orderId={orderId}
+              slug={slug}
+              phone={phone}
+              mode="customer"
+              value={proofValue}
+              onChange={onProofChange}
+              compact
+            />
+          </div>
+        ) : null}
 
         <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
           <div className="flex items-center justify-between gap-2">

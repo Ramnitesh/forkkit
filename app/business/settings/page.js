@@ -59,14 +59,17 @@ import { resolveReturnSettings } from "@/lib/return-settings";
 import { getPosConfig } from "@/lib/pos/industry-config";
 import {
   POS_FULFILLMENT_MODES,
-  POS_STATUS_ON_PAYMENT,
-  STATUS_ON_PAYMENT_LABELS,
   resolvePosModes,
   resolveStatusOnPaymentSetting,
 } from "@/lib/pos-settings";
+import { DELIVERY_ONLY_STATUSES } from "@/lib/order-status";
 import {
-  resolveOrderStatusSettings,
+  CUSTOM_STATUS_PREFIX,
+  canonicalStatusKey,
   hasBookingWorkflow,
+  resolveOrderStatusSettings,
+  statusOptionsForKind,
+  withCurrentStatusOption,
 } from "@/lib/order-status-config";
 
 const Required = () => <span className="ml-1 text-danger">*</span>;
@@ -159,11 +162,40 @@ export default function BusinessSettings() {
     );
   }, [posModeDefaults]);
 
+  const statusConfig = resolveOrderStatusSettings(t || {});
+
   const selectedPosModes = resolvePosModes(
     t || {},
     posModeOptions.map((option) => option.id),
   );
-  const statusOnPayment = resolveStatusOnPaymentSetting(t || {});
+  const statusOnPayment = resolveStatusOnPaymentSetting(t || {}, statusConfig);
+
+  /*
+   * Payment status options are the exact order workflow shown in the Statuses
+   * tab, with "keep" prepended. Renaming, hiding, reordering or adding a step
+   * there changes this dropdown too.
+   */
+  const paymentStatusOptions = withCurrentStatusOption(
+    [
+      { value: "keep", label: "Keep current status" },
+      ...(statusOptionsForKind(statusConfig, "orders") || [])
+        .filter((option) => option.value !== "cancelled")
+        .map((option) => {
+          const key = canonicalStatusKey(option.value);
+          const hint = DELIVERY_ONLY_STATUSES.includes(key)
+            ? " (delivery only)"
+            : "";
+
+          return {
+            value: option.value,
+            label: `Move to ${option.label}${hint}`,
+          };
+        }),
+    ],
+    statusConfig,
+    "orders",
+    statusOnPayment,
+  );
 
   const savePosSettings = (patch) =>
     setBusinessField("posSettings", {
@@ -265,14 +297,6 @@ export default function BusinessSettings() {
       afterOrder: { ...whatsappSettings.afterOrder, ...patch },
     });
 
-  /*
-   * Per-business-type status workflows (orders + bookings). Resolved to the
-   * template's defaults whenever nothing (or something unusable) is stored,
-   * so the editor always renders a full workflow even for a brand-new
-   * tenant. Saved inside businessData as part of "Save business settings".
-   */
-  const statusConfig = resolveOrderStatusSettings(t || {});
-
   const workflows = [
     {
       kind: "orders",
@@ -327,6 +351,44 @@ export default function BusinessSettings() {
         i === index ? { ...row, enabled } : row,
       ),
     );
+
+  /*
+   * Owner-added steps are stored in the same workflow list as the built-in
+   * steps. They get a `custom_*` key so every consumer can validate and render
+   * them as real statuses instead of a one-off label in this screen.
+   */
+  const addStep = (kind) => {
+    const rows = statusConfig[kind] || [];
+    const base = `${CUSTOM_STATUS_PREFIX}${kind === "bookings" ? "booking_status" : "order_status"}`;
+    let key = base;
+    let suffix = 2;
+
+    while (rows.some((row) => row.key === key)) {
+      key = `${base}_${suffix}`;
+      suffix += 1;
+    }
+
+    writeStatusConfig(kind, [
+      ...rows,
+      {
+        key,
+        label: kind === "bookings" ? "New booking status" : "New status",
+        enabled: true,
+        custom: true,
+      },
+    ]);
+  };
+
+  const removeStep = (kind, index) => {
+    const row = (statusConfig[kind] || [])[index];
+
+    if (!row?.custom) return;
+
+    writeStatusConfig(
+      kind,
+      (statusConfig[kind] || []).filter((_, i) => i !== index),
+    );
+  };
 
   const resetWorkflow = (kind) => {
     /*
@@ -2470,9 +2532,9 @@ export default function BusinessSettings() {
 
               <p className="mt-1 text-xs text-muted-foreground">
                 Payment and order status are separate. By default collecting
-                payment does not change whether the order is pending, ready, in
-                transit or delivered. Choose a status only if you want the
-                register to move it automatically.
+                payment does not move the order. Choose a status only if you
+                want the register to move it automatically. The choices follow
+                the workflow set in "Order & booking statuses".
               </p>
 
               <div className="mt-3 max-w-md">
@@ -2487,9 +2549,9 @@ export default function BusinessSettings() {
                     <SelectValue placeholder="Choose status" />
                   </SelectTrigger>
                   <SelectContent>
-                    {POS_STATUS_ON_PAYMENT.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {STATUS_ON_PAYMENT_LABELS[value]}
+                    {paymentStatusOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -2680,8 +2742,10 @@ export default function BusinessSettings() {
 
               <p className="mt-1 text-sm text-muted-foreground">
                 The workflow your team follows on each record type, set up for
-                your business type. Rename a step, hide one you don't use, or
-                reorder them. "Completed" and "Cancelled" are always the final
+                your business type. Rename a step, hide one you don't use,
+                reorder them, or add a status of your own. Added statuses appear
+                in the POS status picker, order steppers and payment status
+                choice too. "Completed" and "Cancelled" are always the final
                 steps.
               </p>
             </div>
@@ -2695,15 +2759,26 @@ export default function BusinessSettings() {
                       {note}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={() => resetWorkflow(kind)}
-                  >
-                    Reset to default
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => addStep(kind)}
+                    >
+                      Add status
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => resetWorkflow(kind)}
+                    >
+                      Reset to default
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="mt-3 space-y-2">
@@ -2758,6 +2833,18 @@ export default function BusinessSettings() {
                           toggleStep(kind, index, value)
                         }
                       />
+
+                      {row.custom ? (
+                        <button
+                          type="button"
+                          aria-label="Remove status"
+                          disabled={isBusy}
+                          onClick={() => removeStep(kind, index)}
+                          className="rounded px-1 text-xs font-medium text-red-500 hover:bg-red-50 disabled:opacity-30"
+                        >
+                          Remove
+                        </button>
+                      ) : null}
                     </div>
                   ))}
                 </div>

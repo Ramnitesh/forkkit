@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   Armchair,
   BedDouble,
@@ -17,14 +17,6 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   inr,
@@ -112,27 +104,11 @@ export default function PosCatalog({
   const showResources = bookingRecord && filteredResources.length > 0;
 
   /*
-   * A product that carries add-ons is not added on the first tap: the
-   * register has to know which extras the guest picked, so the card opens
-   * a short options sheet and the confirmed add-ons ride on the cart line.
+   * The workspace owns the options sheet so every entry point - this card,
+   * barcode entry and scanner - asks for variants/add-ons/messages the same
+   * way. The catalog only forwards the product here.
    */
-  const [optionProduct, setOptionProduct] = useState(null);
-
-  const handleAddProduct = (product) => {
-    if (Array.isArray(product?.addons) && product.addons.length > 0) {
-      setOptionProduct(product);
-      return;
-    }
-
-    onAddProduct(product);
-  };
-
-  const confirmProductOptions = (addons) => {
-    if (!optionProduct) return;
-
-    onAddProduct(optionProduct, { addons });
-    setOptionProduct(null);
-  };
+  const handleAddProduct = (product) => onAddProduct(product);
 
   const counts = useMemo(() => {
     const available = products.filter((product) => product.available !== false);
@@ -171,7 +147,7 @@ export default function PosCatalog({
                 if (!match) return;
 
                 event.preventDefault();
-                onAddProduct(match);
+                handleAddProduct(match);
                 onSearchChange("");
               }}
               placeholder="Search products..."
@@ -216,8 +192,6 @@ export default function PosCatalog({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
-       
-
         <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
           <span>
             <strong className="font-semibold text-muted-foreground">
@@ -237,7 +211,7 @@ export default function PosCatalog({
 
         {filtered.length === 0 ? (
           <div
-            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center ${ showResources ? "h-28" : "h-[45vh]" }`}
+            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center ${showResources ? "h-28" : "h-[45vh]"}`}
           >
             <PackageOpen className="h-9 w-9 text-muted-foreground/40" />
             <p className="mt-3 text-sm font-semibold text-muted-foreground">
@@ -288,100 +262,7 @@ export default function PosCatalog({
           </div>
         )}
       </div>
-
-      <PosAddonDialog
-        product={optionProduct}
-        onOpenChange={(open) => {
-          if (!open) setOptionProduct(null);
-        }}
-        onAdd={confirmProductOptions}
-      />
     </section>
-  );
-}
-
-function PosAddonDialog({ product, onOpenChange, onAdd }) {
-  const [picked, setPicked] = useState({});
-
-  useEffect(() => {
-    if (product) setPicked({});
-  }, [product]);
-
-  const addons = Array.isArray(product?.addons) ? product.addons : [];
-  const selectedAddons = addons.filter(
-    (addon, index) => picked[addon.id || `addon-${index}`],
-  );
-  const total =
-    productPrice(product) +
-    selectedAddons.reduce((sum, addon) => sum + Number(addon.price || 0), 0);
-
-  return (
-    <Dialog open={Boolean(product)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Add {product?.name || "item"}</DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-1.5">
-          {addons.map((addon, index) => {
-            const key = addon.id || `addon-${index}`;
-            const active = Boolean(picked[key]);
-
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() =>
-                  setPicked((current) => ({
-                    ...current,
-                    [key]: !current[key],
-                  }))
-                }
-                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${ active ? "border-primary/30 bg-primary/5" : "border-border bg-card hover:border-primary/20" }`}
-              >
-                <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${ active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card opacity-0" }`}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                </span>
-                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">
-                  {addon.name}
-                </span>
-                <span className="shrink-0 text-xs font-bold text-foreground">
-                  {Number(addon.price || 0) > 0
-                    ? `+${inr(addon.price)}`
-                    : "Free"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() =>
-              onAdd(
-                selectedAddons.map((addon) => ({
-                  name: addon.name,
-                  price: Number(addon.price || 0),
-                })),
-              )
-            }
-          >
-            Add {inr(total)}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -399,7 +280,9 @@ function CategoryChip({ active, label, count, onClick }) {
       {label}
       <span
         className={`hidden rounded px-1 text-[9px] sm:inline-block ${
-          active ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
+          active
+            ? "bg-primary/20 text-primary"
+            : "bg-muted text-muted-foreground"
         }`}
       >
         {count}
@@ -421,7 +304,7 @@ function ResourceCard({ resource, quantity, onAdd }) {
     <button
       type="button"
       onClick={onAdd}
-      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-none transition hover:-translate-y-0.5 ${ quantity > 0 ? "border-primary/30 bg-primary/5 ring-1 ring-primary/20 hover:border-primary/30" : "border-border bg-card hover:border-primary/20" }`}
+      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-none transition hover:-translate-y-0.5 ${quantity > 0 ? "border-primary/30 bg-primary/5 ring-1 ring-primary/20 hover:border-primary/30" : "border-border bg-card hover:border-primary/20"}`}
     >
       <div className="relative h-[62px] overflow-hidden bg-muted">
         {image ? (
@@ -461,11 +344,13 @@ function ResourceCard({ resource, quantity, onAdd }) {
               {inr(price)}
             </span>
             {price <= 0 && (
-              <span className="ml-1 text-[9px] text-muted-foreground">no charge</span>
+              <span className="ml-1 text-[9px] text-muted-foreground">
+                no charge
+              </span>
             )}
           </div>
           <span
-            className={`flex h-6 w-6 items-center justify-center rounded-lg text-primary-foreground transition ${ quantity > 0 ? "bg-primary" : "bg-primary group-hover:bg-primary/90" }`}
+            className={`flex h-6 w-6 items-center justify-center rounded-lg text-primary-foreground transition ${quantity > 0 ? "bg-primary" : "bg-primary group-hover:bg-primary/90"}`}
           >
             {quantity > 0 ? (
               <Check className="h-3.5 w-3.5" />
@@ -491,7 +376,7 @@ function ProductCard({ product, quantity, onAdd, onQtyChange }) {
 
   return (
     <div
-      className={`group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border shadow-none transition hover:-translate-y-0.5 ${ quantity > 0 ? "border-primary/30 bg-primary/5/50 ring-1 ring-primary/20" : "border-border bg-card hover:border-primary/20" }`}
+      className={`group relative flex min-h-[132px] flex-col overflow-hidden rounded-2xl border shadow-none transition hover:-translate-y-0.5 ${quantity > 0 ? "border-primary/30 bg-primary/5/50 ring-1 ring-primary/20" : "border-border bg-card hover:border-primary/20"}`}
     >
       <button
         type="button"

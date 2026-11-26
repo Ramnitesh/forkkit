@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ChevronRight, Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 
 import { toast } from "sonner";
@@ -21,6 +23,7 @@ import {
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
 import { useStorefrontCart } from "@/components/slug/templates/industry/shared/cart-add";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
+import { resolveProductMessage } from "@/lib/product-message";
 
 /**
  * One product, on its own page, with related products underneath.
@@ -55,6 +58,7 @@ export default function RetailProductPage() {
   const [imgIdx, setImgIdx] = useState(0);
   const [variantIdx, setVariantIdx] = useState({});
   const [selectedAddons, setSelectedAddons] = useState({});
+  const [cakeMsg, setCakeMsg] = useState("");
   const [qty, setQty] = useState(1);
 
   /* Theme colour + the label-relevant tenant fields the product API
@@ -63,6 +67,8 @@ export default function RetailProductPage() {
     () => ({ primaryColor: primary, ...(tenantInfo || {}) }),
     [primary, tenantInfo],
   );
+
+  const productMessage = resolveProductMessage(t);
 
   /* Load the product, then its category siblings. */
   useEffect(() => {
@@ -77,6 +83,7 @@ export default function RetailProductPage() {
     setImgIdx(0);
     setVariantIdx({});
     setSelectedAddons({});
+    setCakeMsg("");
     setQty(1);
 
     async function load() {
@@ -198,11 +205,12 @@ export default function RetailProductPage() {
         name: addon.name,
         price: Number(addon.price || 0),
       })),
+      cakeMessage: cakeMsg.trim() || null,
       unitPrice,
     });
 
     toast.success(`${p.name} added to cart`);
-  }, [add, addonsPicked, outOfStock, p, qty, unitPrice, variantLabels]);
+  }, [add, addonsPicked, cakeMsg, outOfStock, p, qty, unitPrice, variantLabels]);
 
   const bump = useCallback(
     (item) => {
@@ -452,6 +460,24 @@ export default function RetailProductPage() {
                       </label>
                     );
                   })}
+                </div>
+              </div>
+            )}
+
+            {p.allowCakeMessage && (
+              <div className="mt-5 rounded-2xl bg-white p-4">
+                <Label className="text-sm font-semibold">
+                  {productMessage.label}
+                </Label>
+                <Textarea
+                  value={cakeMsg}
+                  onChange={(event) => setCakeMsg(event.target.value)}
+                  placeholder={productMessage.placeholder}
+                  maxLength={40}
+                  className="mt-2"
+                />
+                <div className="mt-1 text-right text-xs text-muted-foreground">
+                  {cakeMsg.length}/40
                 </div>
               </div>
             )}

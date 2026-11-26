@@ -18,6 +18,8 @@ import { canAccess, hasPermission } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/utils";
 import PosWorkspace from "@/components/pos/layout/pos-workspace";
 import { isServiceTemplate } from "@/lib/product-types";
+import { formatOrderItemOptions } from "@/lib/product-options";
+import { resolveProductMessage } from "@/lib/product-message";
 import {
   ORDER_STATUS_OPTIONS,
   DEFAULT_ORDER_STATUS,
@@ -2664,8 +2666,14 @@ function OrdersWorkspace() {
         ...(selection?.variantLabel
           ? { variantLabel: selection.variantLabel }
           : {}),
+        ...(selection?.variantKey
+          ? { variantKey: selection.variantKey }
+          : {}),
         ...(Array.isArray(selection?.addons) && selection.addons.length > 0
           ? { addons: selection.addons }
+          : {}),
+        ...(selection?.cakeMessage
+          ? { cakeMessage: selection.cakeMessage }
           : {}),
       },
     ]);
@@ -3786,8 +3794,14 @@ function OrdersWorkspace() {
           ...(selection?.variantLabel
             ? { variantLabel: selection.variantLabel }
             : {}),
+          ...(selection?.variantKey
+            ? { variantKey: selection.variantKey }
+            : {}),
           ...(Array.isArray(selection?.addons) && selection.addons.length > 0
             ? { addons: selection.addons }
+            : {}),
+          ...(selection?.cakeMessage
+            ? { cakeMessage: selection.cakeMessage }
             : {}),
         },
       ],
@@ -6104,6 +6118,23 @@ function OrdersWorkspace() {
                             {itemCount > 0 ? itemCount : 0}
                           </span>
                           <span className="truncate">{paymentLabel}</span>
+                          {o.paymentScreenshot ? (
+                            <a
+                              href={o.paymentScreenshot}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(event) => event.stopPropagation()}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 hover:underline"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={o.paymentScreenshot}
+                                alt=""
+                                className="h-3.5 w-3.5 rounded object-cover"
+                              />
+                              Proof
+                            </a>
+                          ) : null}
                         </p>
                       </div>
 
@@ -6387,6 +6418,23 @@ function OrdersWorkspace() {
                               </span>
                             );
                           })()}
+                          {o.paymentScreenshot ? (
+                            <a
+                              href={o.paymentScreenshot}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(event) => event.stopPropagation()}
+                              className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 hover:underline"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={o.paymentScreenshot}
+                                alt=""
+                                className="h-3.5 w-3.5 rounded object-cover"
+                              />
+                              Proof
+                            </a>
+                          ) : null}
                         </td>
                         <td className="py-4 px-4">
                           <div className="inline-flex flex-col items-start">
@@ -7566,6 +7614,25 @@ function OrdersWorkspace() {
                                         <span className="truncate">
                                           {paymentLabel}
                                         </span>
+                                        {o.paymentScreenshot ? (
+                                          <a
+                                            href={o.paymentScreenshot}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(event) =>
+                                              event.stopPropagation()
+                                            }
+                                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 hover:underline"
+                                          >
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                              src={o.paymentScreenshot}
+                                              alt=""
+                                              className="h-3.5 w-3.5 rounded object-cover"
+                                            />
+                                            Proof
+                                          </a>
+                                        ) : null}
                                       </p>
                                     </div>
 
@@ -8737,26 +8804,15 @@ function OrdersWorkspace() {
                     (Number(item.unitPrice) || 0) * (Number(item.qty) || 1);
 
                   /*
-                   * The same qualifiers as the edit view - the variant and any
-                   * add-ons - folded under the name rather than given rows of
-                   * their own, so the item stays one row.
+                   * The same qualifiers as the stored order - variant, add-ons,
+                   * message and note - folded under the name so the item stays
+                   * one row while still saying exactly what was chosen.
                    */
-                  const itemMeta = [
-                    item.variantLabel,
-                    ...(Array.isArray(item.addons) && item.addons.length > 0
-                      ? [
-                          `+ ${item.addons
-                            .map((addon) =>
-                              addon.price
-                                ? `${addon.name} (${inr(addon.price)})`
-                                : addon.name,
-                            )
-                            .join(", ")}`,
-                        ]
-                      : []),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
+                  const itemMeta = formatOrderItemOptions(item, {
+                    messageLabel: resolveProductMessage(tenantInfo || {}).label,
+                    includePrices: true,
+                    includeNotes: false,
+                  }).join(" · ");
 
                   return (
                     <div
@@ -8906,6 +8962,7 @@ function OrdersWorkspace() {
         products={catalogProducts}
         categories={catalogCategories}
         title={`Add ${recordCaps.isService ? "service" : "product"}`}
+        messageLabel={resolveProductMessage(tenantInfo || {}).label}
         onSelect={addCreateItemFromCatalog}
       />
 

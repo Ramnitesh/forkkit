@@ -45,6 +45,7 @@ const ORDER_QUERY = `
     total,
     "paymentType",
     "paymentStatus",
+    "paymentScreenshot",
     "scheduledAt",
     "trackingNote",
     "checkOut",

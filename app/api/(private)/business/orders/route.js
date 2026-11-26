@@ -73,6 +73,7 @@ const ORDER_PROJECTION = `
     "paymentType",
     "paymentAmount",
     "paymentStatus",
+    "paymentScreenshot",
     "paymentMethod",
     "assignedStaffId",
     "resourceId",
@@ -116,15 +117,16 @@ const ORDER_PROJECTION = `
 `;
 
 import {
-  ALLOWED_STATUSES,
   ORDER_STAGE_STATUSES,
   normalizeOrderStatus,
 } from "@/lib/order-status";
 import {
   buildStageStatusMap,
   buildStages,
+  kindForMode,
   kindForRecordType,
   resolveOrderStatusSettings,
+  resolveTenantStatus,
   withOrphanStage,
 } from "@/lib/order-status-config";
 import { normalizeOrderItems } from "@/lib/order-items";
@@ -929,7 +931,7 @@ export async function POST(request) {
 
     const { rows: tenantRows } = await db.query(
       `
-        SELECT id, slug, template, "deliveryFee"
+        SELECT id, slug, template, "deliveryFee", "orderStatusSettings"
         FROM tenants
         WHERE id = $1
         LIMIT 1
@@ -1050,9 +1052,16 @@ export async function POST(request) {
       return err("Invalid scheduled time", 400);
     }
 
-    const status = String(body.status || "pending").trim().toLowerCase();
+    const statusConfig = resolveOrderStatusSettings(tenant);
+    const statusKind = kindForMode(mode);
+    const requestedStatus = String(body.status || "pending")
+      .trim()
+      .toLowerCase();
+    const status =
+      resolveTenantStatus(statusConfig, statusKind, requestedStatus) ||
+      (requestedStatus === "pending" ? "pending" : null);
 
-    if (!ALLOWED_STATUSES.includes(status)) {
+    if (!status) {
       return err("Invalid status", 400);
     }
 

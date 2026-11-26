@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -65,6 +66,7 @@ export default function ServiceProductPicker({
   onSelect,
   title = "Add item",
   emptyText = "No items found.",
+  messageLabel = "Message",
 }) {
   const [query, setQuery] = useState("");
 
@@ -86,6 +88,7 @@ export default function ServiceProductPicker({
    */
   const [stagedVariantIdx, setStagedVariantIdx] = useState({});
   const [stagedAddons, setStagedAddons] = useState({});
+  const [stagedMessage, setStagedMessage] = useState("");
 
   /*
    * Ids added during this visit, so each row can confirm itself. Reset with the
@@ -101,6 +104,7 @@ export default function ServiceProductPicker({
       setStagedQty(1);
       setStagedVariantIdx({});
       setStagedAddons({});
+      setStagedMessage("");
       setAddedIds([]);
     }
   }, [open]);
@@ -122,6 +126,7 @@ export default function ServiceProductPicker({
 
     setStagedVariantIdx(initialVariants);
     setStagedAddons({});
+    setStagedMessage("");
   };
 
   const categoryName = useMemo(() => {
@@ -212,6 +217,8 @@ export default function ServiceProductPicker({
     onSelect?.(staged, stagedQty, {
       unitPrice: stagedPrice,
       variantLabel: stagedVariantLabels.join(" | ") || null,
+      variantKey: stagedVariantLabels.join(" | ") || null,
+      cakeMessage: stagedMessage.trim() || null,
       addons: stagedPickedAddons.map((addon) => ({
         name: addon.name,
         price: Number(addon.price || 0),
@@ -223,6 +230,7 @@ export default function ServiceProductPicker({
     setStagedQty(1);
     setStagedVariantIdx({});
     setStagedAddons({});
+    setStagedMessage("");
   };
 
   return (
@@ -430,6 +438,21 @@ export default function ServiceProductPicker({
                 </div>
               )}
 
+              {staged?.allowCakeMessage && (
+                <div className="mt-2 space-y-1 border-t pt-2">
+                  <div className="text-[11px] font-semibold text-muted-foreground">
+                    {messageLabel}
+                  </div>
+                  <Textarea
+                    value={stagedMessage}
+                    maxLength={40}
+                    rows={2}
+                    onChange={(event) => setStagedMessage(event.target.value)}
+                    className="min-h-0 text-xs"
+                  />
+                </div>
+              )}
+
               <div className="mt-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1">
                   <span className="mr-1 text-xs text-muted-foreground">
@@ -490,6 +513,7 @@ export default function ServiceProductPicker({
                       setStagedQty(1);
                       setStagedVariantIdx({});
                       setStagedAddons({});
+                      setStagedMessage("");
                     }}
                     className="h-8 text-xs"
                   >

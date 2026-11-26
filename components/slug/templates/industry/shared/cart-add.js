@@ -31,6 +31,7 @@ export function useStorefrontCart(slug) {
         qty = 1,
         variantLabel = null,
         addons = [],
+        cakeMessage = null,
         unitPrice,
       } = options;
 
@@ -43,6 +44,7 @@ export function useStorefrontCart(slug) {
           unitPrice ?? Number(product.discountPrice ?? product.price ?? 0),
         variantLabel,
         addons,
+        cakeMessage,
         diet: product.diet || "veg",
         catIcon,
       });

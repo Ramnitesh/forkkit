@@ -141,6 +141,7 @@ export async function GET(request) {
           "paymentType",
           "paymentAmount",
           "paymentStatus",
+          "paymentScreenshot",
           "scheduledAt",
           "trackingNote",
           "checkOut",

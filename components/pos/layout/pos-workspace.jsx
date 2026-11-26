@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 
 import PosCatalog from "@/components/pos/catalog/pos-catalog";
+import PosProductOptionsDialog from "@/components/pos/catalog/pos-product-options-dialog";
 import PosCart from "@/components/pos/cart/pos-cart";
 import PosHeader from "@/components/pos/header/pos-header";
 import {
@@ -95,6 +96,10 @@ import {
   statusOptionsForKind,
   withCurrentStatusOption,
 } from "@/lib/order-status-config";
+import {
+  orderItemOptionSignature,
+  productHasOptions,
+} from "@/lib/product-options";
 
 const DEFAULT_TAX_RATE = 0;
 
@@ -265,6 +270,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [customerOpen, setCustomerOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
+  const [optionProduct, setOptionProduct] = useState(null);
   const [splitOpen, setSplitOpen] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
   const [success, setSuccess] = useState(null);
@@ -1059,13 +1065,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       // increments even if its cart-line key was generated differently.
       // Different add-ons are a different line, not extra quantity of the
       // plain item.
-      const optionSignature = (line) =>
-        [
-          line.variantId || "",
-          ...(line.addons || [])
-            .map((addon) => `${addon.name}:${Number(addon.price || 0)}`)
-            .sort(),
-        ].join("|");
+      const optionSignature = (line) => orderItemOptionSignature(line);
       const nextProductId = String(next.productId ?? next.resourceId ?? "");
       const nextSignature = optionSignature(next);
       const index = current.findIndex((item) => {
@@ -1130,8 +1130,23 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     [changeQty],
   );
 
+  /*
+   * Every product entry point - catalog card, barcode, scanner and quick
+   * search - lands here. If the product carries options and the caller did
+   * not already supply a selection, open the shared options sheet instead of
+   * silently adding the base product.
+   */
   const addProduct = useCallback(
-    (product, options) => addCartLine(cartLineFromProduct(product, options)),
+    (product, options) => {
+      if (!product) return;
+
+      if (productHasOptions(product) && !options) {
+        setOptionProduct(product);
+        return;
+      }
+
+      addCartLine(cartLineFromProduct(product, options));
+    },
     [addCartLine],
   );
 
@@ -1739,6 +1754,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         statusOnPayment: posConfig.statusOnPayment,
         mode: order?.mode || draft?.mode || mode,
         currentStatus: order?.status || draft?.status,
+        statusConfig,
+        kind: statusKind,
       });
 
       if (statusRule.skipped === "delivery-only") {
@@ -2414,6 +2431,40 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
   }, [success, printing, tenant]);
 
+  const successHasUpi = useMemo(() => {
+    const type = String(success?.paymentType || "").toLowerCase();
+
+    if (type.includes("upi")) return true;
+
+    return (success?.payments || []).some((payment) =>
+      String(payment?.method || "").toLowerCase().includes("upi"),
+    );
+  }, [success]);
+
+  const handleProofUploaded = useCallback((url, settled = {}) => {
+    const patch = { paymentScreenshot: url };
+
+    if (settled.paymentType) patch.paymentType = settled.paymentType;
+
+    if (settled.paymentStatus) patch.paymentStatus = settled.paymentStatus;
+
+    if (settled.paymentSource) patch.paymentSource = settled.paymentSource;
+
+    if (typeof settled.paymentAmount === "number") {
+      patch.paymentAmount = settled.paymentAmount;
+    }
+
+    if (Array.isArray(settled.payments)) patch.payments = settled.payments;
+
+    if (settled.orderStatus) patch.status = settled.orderStatus;
+
+    const apply = (prev) => (prev?.id ? { ...prev, ...patch } : prev);
+
+    setDraft(apply);
+    setSuccess(apply);
+    setLastPaidBill(apply);
+  }, []);
+
   useEffect(() => {
     const handler = (event) => {
       if (charging) return;
@@ -2697,6 +2748,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           className={`${mobilePane === "cart" ? "flex" : "hidden"} min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl bg-card shadow-none lg:flex lg:flex-none lg:rounded-none lg:shadow-none`}
         >
           <PosCart
+            tenant={tenant}
             cart={showingPaidBill && paidCart.length ? paidCart : cart}
             customer={
               showingPaidBill && !draft ? paidBill?.customer || null : customer
@@ -2744,6 +2796,17 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             charging={charging}
             alreadyPaid={showingPaidBill || alreadyPaid}
             chargedMode={chargedMode}
+            paymentType={
+              draft?.paymentType ||
+              paidBill?.paymentType ||
+              success?.paymentType ||
+              ""
+            }
+            orderId={draft?.id || paidBill?.id || null}
+            paymentScreenshot={
+              draft?.paymentScreenshot || paidBill?.paymentScreenshot || ""
+            }
+            onProofUploaded={handleProofUploaded}
             draftStatus={draft?.status || ""}
             paymentStateKey={draftPaymentStateKey}
             posAddress={posAddress}
@@ -2881,6 +2944,20 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         onScan={scanBarcode}
       />
 
+      <PosProductOptionsDialog
+        product={optionProduct}
+        tenant={tenant}
+        onOpenChange={(open) => {
+          if (!open) setOptionProduct(null);
+        }}
+        onConfirm={(selection) => {
+          if (!optionProduct) return;
+
+          addProduct(optionProduct, selection);
+          setOptionProduct(null);
+        }}
+      />
+
       <SplitPaymentDialog
         open={splitOpen}
         onOpenChange={setSplitOpen}
@@ -2912,6 +2989,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         printing={printing}
         onPrintInvoice={handlePrintSuccess}
         onPrintSlip={handlePrintPaymentSlip}
+        showUpiProof={successHasUpi || Boolean(success?.paymentScreenshot)}
+        onProofUploaded={handleProofUploaded}
+        statusConfig={statusConfig}
+        statusMode={success?.mode || draft?.mode || mode}
         onNewOrder={() => {
           setSuccessOpen(false);
           clearCart();

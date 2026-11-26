@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ import {
   formatInvoiceWhatsAppMessage,
 } from "@/lib/payment-settings";
 import { getOrderStatusLabel } from "@/lib/order-status";
+import { getStatusLabel, kindForMode } from "@/lib/order-status-config";
 
 /*
  * Register dialogs hold their in-progress rows in local state. Cancel,
@@ -1275,6 +1277,10 @@ export function PaymentSuccessDialog({
   printing,
   tenantSlug,
   invoiceMessage,
+  showUpiProof = false,
+  onProofUploaded,
+  statusConfig,
+  statusMode,
 }) {
   const invoiceToken = order?.invoiceNumber || order?.invoiceId;
   const resolvedTenantSlug = tenantSlug || order?.tenantSlug || "";
@@ -1355,7 +1361,13 @@ export function PaymentSuccessDialog({
           <div className="flex justify-between">
             <span>Order status</span>
             <span className="font-semibold text-foreground">
-              {getOrderStatusLabel(order?.status) || "Pending"}
+              {getStatusLabel(
+                statusConfig,
+                kindForMode(statusMode || order?.mode),
+                order?.status,
+              ) ||
+                getOrderStatusLabel(order?.status) ||
+                "Pending"}
             </span>
           </div>
           {order?.invoiceNumber && (
@@ -1367,6 +1379,22 @@ export function PaymentSuccessDialog({
             </div>
           )}
         </div>
+
+        {showUpiProof && order?.id ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-left">
+            <p className="mb-1.5 text-[11px] font-semibold text-emerald-800">
+              UPI payment screenshot
+            </p>
+
+            <PaymentProofUpload
+              mode="business"
+              orderId={order.id}
+              value={order.paymentScreenshot || ""}
+              onChange={onProofUploaded}
+              compact
+            />
+          </div>
+        ) : null}
 
         <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
           <Button

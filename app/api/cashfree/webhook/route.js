@@ -6,6 +6,10 @@ import {
   resolveStatusOnPayment,
   resolveStatusOnPaymentSetting,
 } from "@/lib/pos-settings";
+import {
+  kindForMode,
+  resolveOrderStatusSettings,
+} from "@/lib/order-status-config";
 
 /*
  * Cashfree webhook receiver.
@@ -96,14 +100,19 @@ export async function POST(request) {
 
         if (order) {
           const { rows: tenantRows } = await db.query(
-            `SELECT "posSettings" FROM tenants WHERE id = $1`,
+            `SELECT "posSettings", "orderStatusSettings", template FROM tenants WHERE id = $1`,
             [order.tenantId],
           );
 
+          const tenant = tenantRows[0] || {};
+          const statusConfig = resolveOrderStatusSettings(tenant);
+
           statusAfterPayment = resolveStatusOnPayment({
-            statusOnPayment: resolveStatusOnPaymentSetting(tenantRows[0]),
+            statusOnPayment: resolveStatusOnPaymentSetting(tenant, statusConfig),
             mode: order.mode,
             currentStatus: order.status,
+            statusConfig,
+            kind: kindForMode(order.mode),
           }).status;
         }
 

@@ -17,6 +17,10 @@ import {
   createCashfreeOrder,
   fetchCashfreeOrder,
 } from "@/lib/cashfree";
+import {
+  kindForMode,
+  resolveOrderStatusSettings,
+} from "@/lib/order-status-config";
 
 /*
  * Hosted checkout for storefront orders.
@@ -100,10 +104,14 @@ function returnUrlFor(value, order) {
  * untouched and ignores delivery-only steps on pickup/dine-in orders.
  */
 function configuredStatusMove(tenant, order) {
+  const statusConfig = resolveOrderStatusSettings(tenant);
+
   return resolveStatusOnPayment({
-    statusOnPayment: resolveStatusOnPaymentSetting(tenant),
+    statusOnPayment: resolveStatusOnPaymentSetting(tenant, statusConfig),
     mode: order.mode,
     currentStatus: order.status,
+    statusConfig,
+    kind: kindForMode(order.mode),
   }).status;
 }
 
@@ -144,7 +152,7 @@ export async function POST(request) {
     }
 
     const { rows: tenantRows } = await db.query(
-      `SELECT id, name, "paymentSettings", "posSettings" FROM tenants WHERE id = $1`,
+      `SELECT id, name, template, "paymentSettings", "posSettings", "orderStatusSettings" FROM tenants WHERE id = $1`,
       [customer.tenantId],
     );
 

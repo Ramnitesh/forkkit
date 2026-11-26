@@ -90,6 +90,7 @@ export async function getPublicTenantBySlug(db, slug) {
       t."posSettings",
       t."paymentSettings",
       t."returnSettings",
+      t."orderStatusSettings",
       t.status,
       t."suspensionReason"
 

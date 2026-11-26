@@ -1,4 +1,8 @@
 import { computeOrderPricing } from "@/lib/order-pricing";
+import {
+  buildProductSelection,
+  orderItemOptionSignature,
+} from "@/lib/product-options";
 
 export const inr = (value) =>
   `₹${Number(value || 0).toLocaleString("en-IN", {
@@ -74,27 +78,22 @@ export function lineId(productId, variantId) {
 }
 
 export function cartLineFromProduct(product, options = {}) {
-  const variant = options.variant || null;
-  const addons = options.addons || [];
-  const addonTotal = addons.reduce(
-    (sum, addon) => sum + Number(addon.price || 0),
-    0,
-  );
-  const basePrice = productPrice(product);
-  const unitPrice =
-    Number(variant?.price) > 0 ? Number(variant.price) : basePrice;
+  const selection = buildProductSelection(product, options);
 
   return {
-    lineId: lineId(product.id, variant?.id),
+    lineId: lineId(product.id, selection.variantKey),
     productId: product.id,
-    name: variant?.name ? `${product.name} · ${variant.name}` : product.name,
+    name: product.name,
     baseName: product.name,
-    unitPrice: unitPrice + addonTotal,
+    unitPrice: selection.unitPrice,
     qty: 1,
     notes: "",
     image: parseArray(product.images)[0] || null,
-    variantId: variant?.id || null,
-    addons,
+    variantLabel: selection.variantLabel,
+    variantKey: selection.variantKey,
+    addons: selection.addons,
+    cakeMessage: selection.cakeMessage,
+    diet: selection.diet,
   };
 }
 
@@ -158,7 +157,11 @@ export function cartLineFromOrderItem(item, index = 0) {
     qty: Number(source.qty || 1),
     notes: source.notes || "",
     ...(source.variantId ? { variantId: source.variantId } : {}),
+    ...(source.variantLabel ? { variantLabel: source.variantLabel } : {}),
+    ...(source.variantLabel ? { variantKey: source.variantLabel } : {}),
     ...(addons.length ? { addons } : {}),
+    ...(source.cakeMessage ? { cakeMessage: source.cakeMessage } : {}),
+    ...(source.diet ? { diet: source.diet } : {}),
     image: null,
   };
 }
@@ -195,7 +198,10 @@ export function orderItemsFromCart(cart) {
     unitPrice: Number(item.unitPrice || 0),
     ...(item.notes ? { notes: item.notes } : {}),
     ...(item.variantId ? { variantId: item.variantId } : {}),
+    ...(item.variantLabel ? { variantLabel: item.variantLabel } : {}),
     ...(item.addons?.length ? { addons: item.addons } : {}),
+    ...(item.cakeMessage ? { cakeMessage: item.cakeMessage } : {}),
+    ...(item.diet ? { diet: item.diet } : {}),
     ...(item._resource
       ? {
           resourceId: item.resourceId || item.productId,

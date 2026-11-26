@@ -16,7 +16,11 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { canonicalStatusKey } from "@/lib/order-status-config";
+import {
+  canonicalStatusKey,
+  getStatusLabel,
+  kindForMode,
+} from "@/lib/order-status-config";
 import {
   FALLBACK_STYLE,
   STATUS_STYLES,
@@ -50,9 +54,7 @@ export default function PosHeader({
     : null;
 
   const currentStatus =
-    status && typeof statusConfig?.[status] === "object"
-      ? statusConfig[status]?.label || status
-      : status;
+    getStatusLabel(statusConfig, kindForMode(statusMode), status) || status;
 
   const normalizedStatus = canonicalStatusKey(status) || String(status || "").trim().toLowerCase();
   const isCompleted = normalizedStatus === "completed";

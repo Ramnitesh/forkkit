@@ -26,13 +26,21 @@ import { getTenantUrl } from "@/lib/navigation";
 import { getStoredCustomer } from "@/lib/customer-session";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import {
+  getStatusLabel,
+  kindForMode,
+  resolveOrderStatusSettings,
+} from "@/lib/order-status-config";
+import {
   canPayOnline,
   getOrderAmountDue,
   getUpiPaymentForOrder,
 } from "@/lib/payment-settings";
 import { canRequestReturn, resolveReturnSettings } from "@/lib/return-settings";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
+import OrderItemOptions from "@/components/business/OrderItemOptions";
+import { resolveProductMessage } from "@/lib/product-message";
 import UpiPayButton from "@/components/payment/upi-pay-button";
+import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import OnlinePayButton from "@/components/payment/online-pay-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -315,11 +323,16 @@ export default function CustomerOrderDetailPage() {
 
   const items = order.items || [];
   const itemCount = items.reduce((sum, item) => sum + Number(item.qty || 1), 0);
+  const messageLabel = resolveProductMessage(tenant).label;
   const pending = String(order.status || "").toLowerCase() === "pending";
 
   const returnEligibility = canRequestReturn(order, tenant);
   const returnSettings = resolveReturnSettings(tenant);
   const upiPayment = getUpiPaymentForOrder(tenant, order);
+  const isUpiOrder =
+    Boolean(upiPayment) ||
+    Boolean(order.paymentScreenshot) ||
+    /upi/i.test(String(order.paymentType || ""));
   const onlinePayable = canPayOnline(tenant, order);
   const onlineAmount = getOrderAmountDue(order);
   const openReturnStatuses = ["requested", "approved"];
@@ -356,7 +369,13 @@ export default function CustomerOrderDetailPage() {
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700" }`}
               >
-                {getOrderStatusLabel(order.status) || "Pending"}
+                {getStatusLabel(
+                  resolveOrderStatusSettings(tenant),
+                  kindForMode(order.mode),
+                  order.status,
+                ) ||
+                  getOrderStatusLabel(order.status) ||
+                  "Pending"}
               </span>
 
               {order.paymentStatus && (
@@ -424,6 +443,48 @@ export default function CustomerOrderDetailPage() {
             </div>
           )}
 
+          {isUpiOrder && (
+            <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <p className="mb-2 text-sm font-semibold text-slate-900">
+                UPI payment screenshot
+              </p>
+
+              <PaymentProofUpload
+                orderId={order.id}
+                slug={slug}
+                phone={order.customer?.phone}
+                value={order.paymentScreenshot}
+                onChange={(url, settled = {}) =>
+                  setOrder((prev) => {
+                    if (!prev) return prev;
+
+                    const patch = { paymentScreenshot: url };
+
+                    if (settled.paymentType) {
+                      patch.paymentType = settled.paymentType;
+                    }
+                    if (settled.paymentStatus) {
+                      patch.paymentStatus = settled.paymentStatus;
+                    }
+                    if (settled.paymentSource) {
+                      patch.paymentSource = settled.paymentSource;
+                    }
+                    if (typeof settled.paymentAmount === "number") {
+                      patch.paymentAmount = settled.paymentAmount;
+                    }
+                    if (Array.isArray(settled.payments)) {
+                      patch.payments = settled.payments;
+                    }
+                    if (settled.orderStatus) patch.status = settled.orderStatus;
+
+                    return { ...prev, ...patch };
+                  })
+                }
+                compact
+              />
+            </div>
+          )}
+
           {(order.scheduledAt || order.checkOut) && (
             <div className="flex items-start gap-2 rounded-lg bg-neutral-50 p-3 text-xs text-muted-foreground">
               <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -446,13 +507,6 @@ export default function CustomerOrderDetailPage() {
               {items.map((item, index) => {
                 const unit = Number(item.unitPrice ?? item.price ?? 0);
 
-                const qualifiers = [
-                  item.variantLabel,
-                  ...(Array.isArray(item.addons)
-                    ? item.addons.map((addon) => addon.name)
-                    : []),
-                ].filter(Boolean);
-
                 return (
                   <div
                     key={`${item.productId || item.name}-${index}`}
@@ -465,11 +519,12 @@ export default function CustomerOrderDetailPage() {
                         <ProductLabelMarker t={tenant} value={item.diet} />
                       </div>
 
-                      {qualifiers.length > 0 && (
-                        <div className="text-xs text-muted-foreground">
-                          {qualifiers.join(", ")}
-                        </div>
-                      )}
+                      <OrderItemOptions
+                        item={item}
+                        messageLabel={messageLabel}
+                        includePrices
+                        className="mt-0.5"
+                      />
 
                       <div className="text-xs text-muted-foreground">
                         {item.qty || 1} × {inr(unit)}
@@ -483,6 +538,33 @@ export default function CustomerOrderDetailPage() {
                 );
               })}
             </div>
+
+            {(order.occasion || order.cakeMessage || order.notes) && (
+              <div className="mt-3 space-y-1 rounded-lg bg-muted/40 p-3 text-xs">
+                {order.occasion && (
+                  <div>
+                    <span className="font-semibold">Occasion: </span>
+                    <span className="whitespace-pre-wrap">{order.occasion}</span>
+                  </div>
+                )}
+
+                {order.cakeMessage && (
+                  <div>
+                    <span className="font-semibold">{messageLabel}: </span>
+                    <span className="whitespace-pre-wrap">
+                      {order.cakeMessage}
+                    </span>
+                  </div>
+                )}
+
+                {order.notes && (
+                  <div>
+                    <span className="font-semibold">Notes: </span>
+                    <span className="whitespace-pre-wrap">{order.notes}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="mt-3 space-y-1 border-t pt-3 text-sm">
               <div className="flex justify-between text-muted-foreground">
