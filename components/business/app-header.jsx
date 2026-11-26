@@ -231,6 +231,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   const PageIcon = page.icon;
   const title = serviceTemplate && page.service ? page.service : page.name;
   const isDashboard = /^\/business\/?$/.test(pathname || "");
+  const isOrdersPage = /^\/business\/orders\/?$/.test(pathname || "");
 
   /*
    * The bell and background push both expose order/customer activity, so
@@ -1144,7 +1145,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             <button
               type="button"
               onClick={posActions.onToggleFullscreen}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+              className="hidden h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900 sm:flex"
               title={posActions.fullscreen ? "Exit fullscreen" : "Fullscreen"}
               aria-label="Toggle fullscreen"
             >
@@ -1162,8 +1163,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           </>
         )}
 
-        {/* NEW POS */}
-        {canUsePos && (
+        {/* NEW POS - the Orders page only */}
+        {canUsePos && isOrdersPage && (
           <>
             <Link
               href="/business/orders?view=pos&newOrder=1"
