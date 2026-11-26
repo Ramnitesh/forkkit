@@ -72,7 +72,6 @@ import {
 } from "@/lib/whatsapp-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
 import { payForOrder } from "@/lib/order-payment-client";
-import { UpiPaymentDialog } from "@/components/payment/upi-pay-button";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -752,12 +751,9 @@ export default function CartPage() {
 
   /*
    * Store UPI is the payment rail when the business added a UPI ID in Settings
-   * -> Payments. The sheet opens straight after Order Now and the customer is
-   * sent to their account only after they close it.
+   * -> Payments. After Order Now the customer lands on the order's own
+   * checkout URL rather than an in-page popup.
    */
-  const [checkoutUpiPayment, setCheckoutUpiPayment] = useState(null);
-  const [checkoutProofUrl, setCheckoutProofUrl] = useState("");
-  const [upiDialogOpen, setUpiDialogOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [loadingLocation, setLoadingLocation] = useState(false);
 
@@ -1794,25 +1790,21 @@ export default function CartPage() {
       }
 
       /*
-       * When the business collects money at checkout, open hosted payment
-       * straight after the order exists. If the customer abandons or the
-       * payment is not confirmed, the order stays "Pending payment" with a
-       * Pay Now button on the account screen - it is never silently marked
-       * as paid.
+       * When the business collects money at checkout, take the customer to the
+       * order's own checkout URL straight after the order exists. If the
+       * customer abandons or the payment is not confirmed, the order stays
+       * "Pending payment" with a Pay Now button on the account screen - it is
+       * never silently marked as paid.
        */
-      let paymentPrompted = false;
+      let redirectedToCheckout = false;
 
       if (data.onlinePayment && createdOrder.id) {
         /* Store UPI wins over the gateway. */
-        paymentPrompted = true;
-
         if (data.upiPayment?.link) {
-          setCheckoutProofUrl("");
-          setCheckoutUpiPayment({
-            ...data.upiPayment,
-            orderId: createdOrder.id,
-          });
-          setUpiDialogOpen(true);
+          redirectedToCheckout = true;
+          router.push(
+            getTenantUrl(slug, `/account/order/${createdOrder.id}/checkout`),
+          );
         } else {
           try {
             const returnUrl = `${window.location.origin}/t/${slug}/account/order/${createdOrder.id}?payment=returned`;
@@ -1835,8 +1827,7 @@ export default function CartPage() {
         }
       }
 
-      /* The UPI sheet stays on this page until the customer closes it. */
-      if (!paymentPrompted || !data.upiPayment?.link) {
+      if (!redirectedToCheckout) {
         router.push(getTenantUrl(slug, "/account?tab=orders"));
       }
     } catch (error) {
@@ -2985,25 +2976,6 @@ export default function CartPage() {
           </div>
         </div>
       )}
-
-      <UpiPaymentDialog
-        payment={checkoutUpiPayment}
-        open={upiDialogOpen}
-        orderId={checkoutUpiPayment?.orderId}
-        slug={slug}
-        phone={form.phone || customerAuth?.customer?.phone}
-        proofValue={checkoutProofUrl}
-        onProofChange={setCheckoutProofUrl}
-        onOpenChange={(open) => {
-          setUpiDialogOpen(open);
-
-          if (!open) {
-            setCheckoutUpiPayment(null);
-            setCheckoutProofUrl("");
-            router.push(getTenantUrl(slug, "/account?tab=orders"));
-          }
-        }}
-      />
 
       {/* Saved addresses are picked here, then shown on the delivery option. */}
       {addressPickerOpen && isLinked && savedAddresses.length > 0 && (

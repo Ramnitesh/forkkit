@@ -1588,6 +1588,73 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
         const isInteractiveTarget = (target) =>
           target instanceof Element && Boolean(target.closest("a, button"));
 
+        /*
+         * Long custom labels (e.g. "Pending Payment Confirmation") used to sit
+         * in the right-hand amount column and squeeze the item summary into a
+         * narrow vertical stack. They now live directly under the order id and
+         * are clipped to one line, with the full value kept as a title.
+         */
+        const statusLabel =
+          getStatusLabel(
+            resolveOrderStatusSettings(tenant),
+            kindForMode(order.mode),
+            order.status,
+          ) ||
+          getOrderStatusLabel(order.status) ||
+          "Pending";
+
+        const paymentLabel = order.paymentStatus
+          ? order.paymentType
+            ? `${order.paymentType} · ${
+                order.paymentStatus === "pending"
+                  ? "Pending payment"
+                  : order.paymentStatus
+              }`
+            : order.paymentStatus === "pending"
+              ? "Pending payment"
+              : order.paymentStatus
+          : "";
+
+        const itemSummary = (order.items || [])
+          .slice(0, 3)
+          .map((item) => {
+            /*
+             * Every option that qualifies the item - variant, add-ons,
+             * message and note - folded into the summary so the card stays
+             * compact but still says what was sold.
+             */
+            const qualifiers = formatOrderItemOptions(item, {
+              messageLabel: resolveProductMessage(tenant).label,
+              includeNotes: false,
+            });
+
+            return `${item.qty || 1} × ${item.name}${
+              qualifiers.length > 0 ? ` (${qualifiers.join(", ")})` : ""
+            }`;
+          })
+          .join(", ");
+
+        const itemSummaryFull = `${itemSummary}${
+          (order.items || []).length > 3
+            ? ` +${order.items.length - 3} more`
+            : ""
+        }`;
+
+        const orderDate = order.createdAt
+          ? new Date(order.createdAt).toLocaleString("en-IN", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })
+          : "";
+
+        const modeLine = `${order.mode || "order"} · ${itemCount} item${
+          itemCount !== 1 ? "s" : ""
+        }${
+          Number(order.nights) > 0
+            ? ` · ${order.nights} night${Number(order.nights) === 1 ? "" : "s"}`
+            : ""
+        }`;
+
         return (
           <Card
             key={order.id}
@@ -1608,163 +1675,130 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
             }}
             className="cursor-pointer p-4 transition hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-primary"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-sm font-bold">
-                  #{String(order.id).slice(0, 8).toUpperCase()}
+            <div className="space-y-2">
+              {/* Status stays left; amount, payment mode, paid state and proof stay right. */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold">
+                    #{String(order.id).slice(0, 8).toUpperCase()}
+                  </div>
+
+                  <div className="mt-1.5 flex min-w-0 items-center">
+                    <span
+                      title={statusLabel}
+                      className={`min-w-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase leading-tight ${ STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700" }`}
+                    >
+                      <span className="block truncate">{statusLabel}</span>
+                    </span>
+                  </div>
                 </div>
 
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  {(order.items || [])
-                    .slice(0, 3)
-                    .map((item) => {
-                      /*
-                       * Every option that qualifies the item - variant,
-                       * add-ons, message and note - folded under the name so
-                       * the card stays compact but still says what was sold.
-                       */
-                      const qualifiers = formatOrderItemOptions(item, {
-                        messageLabel: resolveProductMessage(tenant).label,
-                        includeNotes: false,
-                      });
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <div className="text-sm font-bold">{inr(order.total)}</div>
 
-                      return `${item.qty || 1} × ${item.name}${
-                        qualifiers.length > 0
-                          ? ` (${qualifiers.join(", ")})`
-                          : ""
-                      }`;
-                    })
-                    .join(", ")}
-                  {(order.items || []).length > 3
-                    ? ` +${order.items.length - 3} more`
-                    : ""}
-                </div>
-
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {order.createdAt
-                    ? new Date(order.createdAt).toLocaleString("en-IN", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })
-                    : ""}
-                </div>
-              </div>
-
-              <div className="shrink-0 text-right">
-                <div className="text-sm font-bold">{inr(order.total)}</div>
-
-                {(Number(order.membershipDiscount || 0) > 0 ||
-                  Number(order.membershipWalletPaid || 0) > 0 ||
-                  Number(order.walletApplied || 0) > 0 ||
-                  Number(order.discount || 0) > 0 ||
-                  order.membershipApplied === false) && (
-                  <div className="mt-1 space-y-0.5 text-[10px] leading-none text-muted-foreground">
-                    {Number(order.membershipDiscount || 0) > 0 && (
-                      <div>
-                        Membership discount −{inr(order.membershipDiscount)}
-                        {(order.membershipItems || []).length > 0
-                          ? ` (${order.membershipItems.length} item${order.membershipItems.length !== 1 ? "s" : ""})`
-                          : ""}
-                      </div>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {paymentLabel && (
+                      <span
+                        title={paymentLabel}
+                        className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold uppercase leading-tight ${ PAYMENT_STYLES[order.paymentStatus] || "bg-neutral-100 text-neutral-600" }`}
+                      >
+                        {paymentLabel}
+                      </span>
                     )}
-                    {/*
-                      The discount above is the benefit on the bill; this is
-                      the credit actually drawn from the membership balance.
-                      They differ on a short allowance, so both are shown.
-                    */}
-                    {Number(order.membershipWalletPaid || 0) > 0 && (
-                      <div>
-                        Membership credit used {inr(order.membershipWalletPaid)}
-                      </div>
-                    )}
-                    {Number(order.membershipDiscount || 0) <= 0 &&
-                      Number(order.membershipWalletPaid || 0) <= 0 &&
-                      order.membershipApplied === false && (
-                        <div>Membership not applied</div>
-                      )}
-                    {/*
-                      walletApplied includes the membership draw, so the
-                      general-wallet line nets it out to avoid showing the
-                      same rupees twice.
-                    */}
-                    {Number(order.walletApplied || 0) -
-                      Number(order.membershipWalletPaid || 0) >
-                      0 && (
-                      <div>
-                        Wallet{" "}
-                        {inr(
-                          Number(order.walletApplied || 0) -
-                            Number(order.membershipWalletPaid || 0),
-                        )}
-                      </div>
-                    )}
-                    {Number(order.discount || 0) > 0 && (
-                      <div>Points −{inr(order.discount)}</div>
+
+                    {order.paymentScreenshot && (
+                      <a
+                        href={order.paymentScreenshot}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(event) => event.stopPropagation()}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 hover:underline"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={order.paymentScreenshot}
+                          alt=""
+                          className="h-4 w-4 rounded object-cover"
+                        />
+                        Proof
+                      </a>
                     )}
                   </div>
-                )}
-
-                <span
-                  className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ STATUS_STYLES[order.status] || "bg-neutral-100 text-neutral-700" }`}
-                >
-                  {getStatusLabel(
-                    resolveOrderStatusSettings(tenant),
-                    kindForMode(order.mode),
-                    order.status,
-                  ) ||
-                    getOrderStatusLabel(order.status) ||
-                    "Pending"}
-                </span>
-
-                {order.paymentStatus && (
-                  <span
-                    className={`ml-1 mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ PAYMENT_STYLES[order.paymentStatus] || "bg-neutral-100 text-neutral-600" }`}
-                  >
-                    {order.paymentType
-                      ? `${order.paymentType} · ${
-                          order.paymentStatus === "pending"
-                            ? "Pending payment"
-                            : order.paymentStatus
-                        }`
-                      : order.paymentStatus === "pending"
-                        ? "Pending payment"
-                        : order.paymentStatus}
-                  </span>
-                )}
-
-                {order.paymentScreenshot && (
-                  <a
-                    href={order.paymentScreenshot}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(event) => event.stopPropagation()}
-                    className="ml-1 mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 hover:underline"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={order.paymentScreenshot}
-                      alt=""
-                      className="h-4 w-4 rounded object-cover"
-                    />
-                    Proof
-                  </a>
-                )}
-
-                <div className="mt-1 text-[10px] text-muted-foreground capitalize">
-                  {order.mode || "order"} · {itemCount} item
-                  {itemCount !== 1 ? "s" : ""}
-                  {/*
-                    Stays carry a night count; slot bookings do not. Showing it
-                    here keeps the summary honest for a multi-night hotel stay
-                    where "1 item" alone reads like a one-night booking.
-                  */}
-                  {Number(order.nights) > 0
-                    ? ` · ${order.nights} night${
-                        Number(order.nights) === 1 ? "" : "s"
-                      }`
-                    : ""}
                 </div>
               </div>
+
+              {/* Items, variants and add-ons use the whole card width on one line. */}
+              {itemSummaryFull && (
+                <div
+                  title={itemSummaryFull}
+                  className="truncate text-xs leading-relaxed text-muted-foreground"
+                >
+                  {itemSummaryFull}
+                </div>
+              )}
+
+              {/* Mode, item count, nights and date share one full-width line. */}
+              <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[11px] text-muted-foreground">
+                <span className="shrink-0 capitalize">{modeLine}</span>
+
+                {orderDate && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="min-w-0 truncate">{orderDate}</span>
+                  </>
+                )}
+              </div>
+
+              {(Number(order.membershipDiscount || 0) > 0 ||
+                Number(order.membershipWalletPaid || 0) > 0 ||
+                Number(order.walletApplied || 0) > 0 ||
+                Number(order.discount || 0) > 0 ||
+                order.membershipApplied === false) && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+                  {Number(order.membershipDiscount || 0) > 0 && (
+                    <span>
+                      Membership discount −{inr(order.membershipDiscount)}
+                      {(order.membershipItems || []).length > 0
+                        ? ` (${order.membershipItems.length} item${order.membershipItems.length !== 1 ? "s" : ""})`
+                        : ""}
+                    </span>
+                  )}
+                  {/*
+                    The discount above is the benefit on the bill; this is the
+                    credit actually drawn from the membership balance. They
+                    differ on a short allowance, so both are shown.
+                  */}
+                  {Number(order.membershipWalletPaid || 0) > 0 && (
+                    <span>
+                      Membership credit used {inr(order.membershipWalletPaid)}
+                    </span>
+                  )}
+                  {Number(order.membershipDiscount || 0) <= 0 &&
+                    Number(order.membershipWalletPaid || 0) <= 0 &&
+                    order.membershipApplied === false && (
+                      <span>Membership not applied</span>
+                    )}
+                  {/*
+                    walletApplied includes the membership draw, so the
+                    general-wallet line nets it out to avoid showing the same
+                    rupees twice.
+                  */}
+                  {Number(order.walletApplied || 0) -
+                    Number(order.membershipWalletPaid || 0) >
+                    0 && (
+                    <span>
+                      Wallet{" "}
+                      {inr(
+                        Number(order.walletApplied || 0) -
+                          Number(order.membershipWalletPaid || 0),
+                      )}
+                    </span>
+                  )}
+                  {Number(order.discount || 0) > 0 && (
+                    <span>Points −{inr(order.discount)}</span>
+                  )}
+                </div>
+              )}
             </div>
 
             {onlinePayable && (
