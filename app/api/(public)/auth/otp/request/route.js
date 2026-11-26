@@ -25,6 +25,7 @@ export async function POST(request) {
       phone,
       requireUserExists = true,
       forPartner = false,
+      allowExistingUser = false,
     } = await request.json();
     const cleanPhone = normalizePhone(phone);
 
@@ -49,14 +50,7 @@ export async function POST(request) {
         [phoneLookupValues(phone)],
       );
 
-      if (requireUserExists && !rows.length) {
-        return NextResponse.json(
-          { error: "This number is not registered. Please sign up." },
-          { status: 400 },
-        );
-      }
-
-      if (!requireUserExists && rows.length) {
+      if (!requireUserExists && rows.length && !allowExistingUser) {
         return NextResponse.json(
           { error: "This number already exists. Please use another number." },
           { status: 400 },
@@ -72,8 +66,13 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    console.error("Business OTP request failed:", error);
     return NextResponse.json(
-      { error: error?.message || "Unable to send OTP" },
+      {
+        error:
+          error?.message ||
+          "OTP could not be sent. Please check the mobile number and try again.",
+      },
       { status: 400 },
     );
   }

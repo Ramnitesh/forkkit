@@ -11,6 +11,7 @@ import {
   HeartHandshake,
   PowerOff,
   CircleCheck,
+  CircleAlert,
   Sparkles,
   ChevronDown,
 } from "lucide-react";
@@ -31,6 +32,8 @@ const EVENT_ICONS = {
   page_view: Eye,
   plan_chooser_open: ShoppingCart,
   feature_manage_open: Settings2,
+  feature_interest: HeartHandshake,
+  dashboard_error: CircleAlert,
   payment_submitted: IndianRupee,
   feature_requested: HeartHandshake,
   feature_deactivated: PowerOff,
@@ -42,6 +45,8 @@ const EVENT_COLORS = {
   page_view: "bg-slate-100 text-slate-600",
   plan_chooser_open: "bg-primary/5 text-primary",
   feature_manage_open: "bg-violet-50 text-violet-700",
+  feature_interest: "bg-fuchsia-50 text-fuchsia-700",
+  dashboard_error: "bg-red-50 text-red-700",
   payment_submitted: "bg-rose-50 text-rose-700",
   feature_requested: "bg-fuchsia-50 text-fuchsia-700",
   feature_deactivated: "bg-amber-50 text-amber-700",
@@ -51,6 +56,7 @@ const EVENT_COLORS = {
 const INTEREST_TYPES = [
   "plan_chooser_open",
   "feature_manage_open",
+  "feature_interest",
   "payment_submitted",
   "feature_requested",
   "feature_deactivated",
@@ -83,6 +89,14 @@ function prettyDetail(eventType, detail) {
 
   if (eventType === "feature_deactivated" && detail.key) {
     return `Feature: ${detail.key}`;
+  }
+
+  if ((eventType === "feature_interest" || eventType === "feature_manage_open") && detail.featureKey) {
+    return `Feature: ${detail.featureKey}`;
+  }
+
+  if (eventType === "dashboard_error" && detail.message) {
+    return detail.message;
   }
 
   if (detail.planName) {

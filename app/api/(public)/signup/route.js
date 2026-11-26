@@ -361,7 +361,7 @@ export async function POST(request) {
 
   logTrafficEvent({
     tenantSlug: slug,
-    eventType: "signup_attempt",
+    eventType: "signup_completed",
     pagePath: "/signup",
     userAgent: request.headers.get("user-agent") || undefined,
     referrer: request.headers.get("referer") || undefined,

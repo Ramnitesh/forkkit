@@ -55,7 +55,10 @@ export async function POST(request) {
   const user = userRows[0];
 
   if (!user) {
-    return err("Invalid credentials", 401);
+    /* The phone has already passed Supabase OTP verification. Let the client
+       continue directly into business creation instead of exposing a
+       confusing “not registered” error or asking for OTP again. */
+    return json({ needsSignup: true, phone: cleanPhone });
   }
 
   /*

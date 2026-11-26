@@ -88,25 +88,34 @@ export default function CustomerSupportPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6 pb-8">
-      <section className="relative overflow-hidden rounded-3xl bg-primary px-6 py-8 text-primary-foreground shadow-none sm:px-9 sm:py-10">
-        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full" />
-        <div className="absolute -bottom-28 left-1/3 h-56 w-56 rounded-full" />
+      <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-900 px-4 py-4 text-white shadow-lg shadow-slate-900/10 sm:px-6 sm:py-5">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 -z-10 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
         <div className="relative max-w-2xl">
-          <div className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/5 ring-1 ring-primary/20">
-            <Headset className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <p className="text-sm font-semibold text-primary-foreground">Help &amp; Support</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">We&apos;re here to help your business run smoothly.</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-primary-foreground sm:text-base">
-            Get quick help with your Indocia dashboard, storefront, orders, and account. Share a few details with our team and we&apos;ll take it from there.
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-primary-foreground/90 backdrop-blur">
+            <Headset className="h-3.5 w-3.5" />
+            Help &amp; Support
+          </span>
+          <h1 className="mt-2 text-xl font-extrabold leading-tight tracking-tight sm:text-3xl">
+            We&apos;re here to help your <span className="bg-gradient-to-r from-rose-300 via-pink-200 to-rose-400 bg-clip-text text-transparent">business run smoothly.</span>
+          </h1>
+          <p className="mt-2 max-w-xl text-xs leading-5 text-white/70 sm:text-sm">
+            Get help with your dashboard, storefront, orders, payments, or account. Send the details to our support team on WhatsApp.
           </p>
-          <Button asChild variant="tertiary" className="mt-6 h-11 rounded-xl bg-whatsapp px-5 text-sm font-semibold text-whatsapp-foreground hover:bg-whatsapp/90">
+          <Button asChild variant="tertiary" className="mt-4 h-10 rounded-xl bg-whatsapp px-4 text-xs font-semibold text-whatsapp-foreground hover:bg-whatsapp/90 sm:text-sm">
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-              <WhatsAppIcon className="mr-2 h-5 w-5" />
+              <WhatsAppIcon className="mr-2 h-4 w-4" />
               Chat on WhatsApp
               <ArrowUpRight className="ml-2 h-4 w-4" />
             </a>
           </Button>
+        </div>
+        <div className="relative mt-3 grid grid-cols-3 gap-2">
+          {["Tell us the issue", "Share a screenshot", "Get the next step"].map((step, index) => (
+            <div key={step} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 py-2 backdrop-blur sm:gap-2.5 sm:px-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-extrabold text-primary-foreground shadow-md shadow-primary/20">{index + 1}</span>
+              <span className="min-w-0 text-[11px] font-bold leading-tight text-white/90 sm:text-xs">{step}</span>
+            </div>
+          ))}
         </div>
       </section>
 

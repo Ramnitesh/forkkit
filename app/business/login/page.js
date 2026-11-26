@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import LoadingScreen from "@/components/loading-screen";
 import { toast } from "sonner";
-import { LogIn } from "lucide-react";
+import { ArrowLeft, Check, LogIn, ShieldCheck } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone } from "@/lib/phone";
 
@@ -88,15 +88,11 @@ export default function BusinessLogin() {
     setLoading(true);
 
     try {
-      /*
-       * IMPORTANT:
-       * requestLoginOtp() should first check whether the
-       * number exists in your system.
-       *
-       * If it doesn't exist, it should throw:
-       * "This number is not registered. Please sign up."
-       */
-      await requestLoginOtp(phone);
+      /* One common OTP entry point: after verification the server decides
+         whether this number belongs to a business or should create one. */
+      await requestLoginOtp(phone, {
+        allowExistingUser: true,
+      });
 
       setOtpSent(true);
       setPhoneLocked(true);
@@ -156,6 +152,16 @@ export default function BusinessLogin() {
 
       if (!res.ok) {
         throw new Error(data.error || "Login failed");
+      }
+
+      if (data.needsSignup) {
+        sessionStorage.setItem(
+          "indocia-verified-signup",
+          JSON.stringify({ phone: normalizePhone(phone), accessToken }),
+        );
+        toast.success("Your number is verified. Let’s create your business.");
+        router.replace("/signup?verified=1");
+        return;
       }
 
       // Same storage as normal login
@@ -326,7 +332,9 @@ export default function BusinessLogin() {
     setLoading(true);
 
     try {
-      await requestLoginOtp(phone);
+      await requestLoginOtp(phone, {
+        allowExistingUser: true,
+      });
 
       setOtpPhone(phone);
       setCode("");
@@ -405,25 +413,36 @@ export default function BusinessLogin() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted p-4">
-      <Card className="w-full max-w-md p-8">
-        <Link href="/" className="text-xs text-muted-foreground">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 p-4 sm:p-8">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-[-8rem] h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
+      <div className="relative mx-auto grid min-h-[calc(100dvh-2rem)] max-w-5xl lg:min-h-[620px] lg:grid-cols-[1.05fr_0.95fr] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-xl lg:shadow-slate-900/10">
+        <section className="relative hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-10 text-white lg:flex lg:flex-col">
+          <Link href="/" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-white/70 transition hover:text-white"><ArrowLeft className="h-4 w-4" />Back to home</Link>
+          <div className="my-auto max-w-sm"><div className="inline-flex h-12 w-36 items-center justify-center overflow-hidden rounded-xl bg-primary p-1.5 shadow-lg shadow-primary/25"><img src="/indocia.webp" alt="Indocia" className="h-full w-full rounded-lg object-cover" /></div><p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-primary-foreground/80">Business owner portal</p><h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">Run your business from one place.</h1><p className="mt-4 text-sm leading-6 text-white/70">Manage your storefront, orders, customers, payments, team and more with Indocia.</p></div>
+          <div className="space-y-3 border-t border-white/10 pt-6 text-sm text-white/80">{["Use your mobile number to continue", "Verify securely with a one-time OTP", "New here? Create your business after verification"].map((item) => <div key={item} className="flex items-center gap-3"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20"><Check className="h-3 w-3 text-primary-foreground" /></span>{item}</div>)}</div>
+        </section>
+        <section className="flex items-center justify-center px-2 py-8 sm:p-6 lg:p-10">
+      <Card className="w-full max-w-md rounded-2xl border border-slate-200 bg-card p-5 shadow-lg shadow-slate-900/10 sm:p-7 lg:rounded-none lg:border-0 lg:bg-card lg:p-0 lg:shadow-none">
+        <Link href="/" className="hidden">
           ← Back home
         </Link>
 
-        <div className="mt-4 mb-6 text-center">
-          <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground text-xl font-black">
+        <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground lg:hidden"><ArrowLeft className="h-3.5 w-3.5" />Back to home</Link>
+
+        <div className="mb-7 mt-5 text-center lg:text-left">
+          <div className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary p-1 shadow-lg shadow-primary/20 lg:hidden">
             <img
               src="/indocia.webp"
               alt="Indocia"
-              className="h-12 w-28 rounded-xl object-cover"
+              className="h-full w-full rounded-lg object-cover"
             />
           </div>
 
-          <h1 className="mt-3 text-2xl font-bold">Indocia Owner</h1>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.14em] text-primary">Indocia Owner</p>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">Welcome back</h1>
 
-          <p className="text-sm text-muted-foreground">
-            Sign in to manage your storefront
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Enter your mobile number to access your business. New here? Create your business after OTP verification.
           </p>
         </div>
 
@@ -552,23 +571,11 @@ export default function BusinessLogin() {
             </p>
           )}
 
-          {/* SIGN UP */}
-          <div className="pt-2 text-center">
-            <p className="text-sm text-muted-foreground">
-              Don't have an account?
-            </p>
-
-            <Button
-              type="button"
-              variant="secondary"
-              className="mt-2 w-full"
-              onClick={() => router.push("/signup")}
-            >
-              Sign up
-            </Button>
-          </div>
         </form>
+        <div className="mt-7 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-success" />Secure OTP verification</div>
       </Card>
+        </section>
+      </div>
     </div>
   );
 }

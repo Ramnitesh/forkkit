@@ -39,6 +39,8 @@ import { canAccess } from "@/lib/permissions";
 import { canAccessBusinessRoute } from "@/lib/business-route-access";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
+import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
+import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
 import AppHeader from "@/components/business/app-header";
 
 export default function BusinessLayout({ children }) {
@@ -217,7 +219,7 @@ export default function BusinessLayout({ children }) {
    */
   if (suspended) {
     return (
-      <div className="dashboard-scope flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
+      <div className="dashboard-scope flex min-h-[100dvh] items-center justify-center bg-background p-6 text-foreground">
         <div className="w-full max-w-md text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-danger-surface">
             <ShieldOff className="h-7 w-7 text-danger" />
@@ -311,9 +313,11 @@ export default function BusinessLayout({ children }) {
   };
 
   return (
-    <div className="dashboard-scope min-h-[100dvh] bg-background text-foreground">
+    <div className="dashboard-scope min-h-[100dvh] bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
       {/* Reports dashboard page views for tenant activity analytics. */}
       <ActivityTracker />
+      <BusinessErrorTracker />
+      <MicrosoftClarity />
 
       {/* Backdrop (mobile only) */}
       {sidebarOpen && (
@@ -560,7 +564,7 @@ export default function BusinessLayout({ children }) {
       </div>
 
       {/* Main content */}
-      <main className="lg:ml-64 min-h-[calc(100dvh-3.5rem)] overflow-x-hidden p-4 sm:p-6">
+      <main className="lg:ml-64 min-h-[calc(100dvh-3.5rem)] overflow-x-hidden bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
         {children}
       </main>
     </div>

@@ -56,11 +56,66 @@ const RECENT_LABELS = {
   page_view: "Viewed a page",
   plan_chooser_open: "Opened the plan chooser",
   feature_manage_open: "Opened feature settings",
+  feature_interest: "Showed interest in a feature",
+  dashboard_error: "Dashboard error",
   payment_submitted: "Submitted a plan payment",
   feature_requested: "Requested a feature",
   feature_deactivated: "Turned off a feature",
   free_plan_activated: "Activated the free plan",
 };
+
+const VISITOR_EVENT_LABELS = {
+  page_view: "Opened a page",
+  signup_attempt: "Started signup",
+  signup_otp_sent: "OTP sent",
+  signup_verification_attempt: "Entered OTP verification",
+  signup_completed: "Business created",
+  signup_failed: "Signup failed",
+  login_attempt: "Started customer login",
+};
+
+function visitorJourneyStatus(visitor) {
+  switch (visitor?.lastEventType) {
+    case "signup_completed":
+      return {
+        title: "Business created",
+        detail: visitor.tenantSlug
+          ? `Created store: ${visitor.tenantSlug}`
+          : "Signup completed successfully",
+        tone: "bg-emerald-50 text-emerald-700",
+      };
+    case "signup_failed":
+      return {
+        title: "Signup problem",
+        detail: "Stopped during OTP verification or business creation",
+        tone: "bg-rose-50 text-rose-700",
+      };
+    case "signup_verification_attempt":
+      return {
+        title: "Waiting after OTP",
+        detail: "Entered OTP verification but did not complete business creation",
+        tone: "bg-amber-50 text-amber-700",
+      };
+    case "signup_otp_sent":
+      return {
+        title: "Stopped at OTP",
+        detail: "OTP was sent, but verification did not happen",
+        tone: "bg-amber-50 text-amber-700",
+      };
+    case "signup_attempt":
+      return {
+        title: "Signup started",
+        detail: "Did not reach the OTP-sent step",
+        tone: "bg-orange-50 text-orange-700",
+      };
+    default:
+      return {
+        title: "Only browsing",
+        detail: "Viewed pages but did not start signup",
+        tone: "bg-slate-100 text-slate-700",
+      };
+  }
+}
 
 function shortDate(value) {
   try {
@@ -610,6 +665,17 @@ export default function PlatformAnalyticsPage() {
 
   const topCountries = traffic?.topCountries || [];
 
+  const signupStarts = Number(kpis.signupAttempts || 0);
+  const signupCompleted = Number(kpis.signupCompleted || 0);
+  const signupFailed = Number(kpis.signupFailed || 0);
+  const signupDropOffs = Math.max(0, signupStarts - signupCompleted);
+  const signupCompletionRate = signupStarts
+    ? Math.round((signupCompleted / signupStarts) * 100)
+    : 0;
+  const topSource = traffic?.sources?.[0] || null;
+  const sourceConversion = traffic?.sourceConversion || [];
+  const attention = traffic?.attention || { tenantErrors: [], featureInterest: [] };
+
   const maxViews = useMemo(() => {
     return Math.max(
       1,
@@ -733,7 +799,7 @@ export default function PlatformAnalyticsPage() {
           <div className="flex flex-wrap items-center gap-2">
             {[
               { key: "overview", label: "Overview" },
-              { key: "visitors", label: "Visitors" },
+              { key: "visitors", label: "Visitor journeys" },
             ].map((view) => (
               <button
                 key={view.key}
@@ -749,7 +815,7 @@ export default function PlatformAnalyticsPage() {
           {trafficView === "overview" ? (
             <>
               {/* KPI cards */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
                 <Kpi icon={Eye} label="Views in period" value={kpis.views} />
                 <Kpi
                   icon={Users}
@@ -771,16 +837,143 @@ export default function PlatformAnalyticsPage() {
                 />
                 <Kpi
                   icon={UserPlus}
-                  label="Signups"
+                  label="Signup starts"
                   value={kpis.signupAttempts}
                   accent="text-fuchsia-500"
                 />
                 <Kpi
-                  icon={Eye}
-                  label={`Views · ${days}d`}
-                  value={kpis.views}
+                  icon={UserPlus}
+                  label="Signup completed"
+                  value={signupCompleted}
+                  accent="text-emerald-500"
+                />
+                <Kpi
+                  icon={UserPlus}
+                  label="Signup drop-offs"
+                  value={signupDropOffs}
                   accent="text-rose-500"
                 />
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Signup funnel</p>
+                      <h3 className="mt-1 text-lg font-bold text-slate-900">Are visitors becoming businesses?</h3>
+                    </div>
+                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-700">{signupCompletionRate}% completed</span>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-3 gap-2">
+                    {[
+                      { label: "Started", value: signupStarts, tone: "bg-indigo-500" },
+                      { label: "Created", value: signupCompleted, tone: "bg-emerald-500" },
+                      { label: "Did not finish", value: signupDropOffs, tone: "bg-rose-500" },
+                    ].map((step) => (
+                      <div key={step.label} className="rounded-xl bg-slate-50 p-3">
+                        <span className={`block h-1.5 rounded-full ${step.tone}`} />
+                        <div className="mt-3 text-xl font-bold text-slate-900">{step.value.toLocaleString("en-IN")}</div>
+                        <div className="mt-0.5 text-xs text-slate-500">{step.label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-4 text-sm text-slate-600">
+                    {signupStarts === 0
+                      ? "No one has started signup in this period yet. Focus first on traffic and signup-page visits."
+                      : signupDropOffs === 0
+                        ? "Everyone who started has completed signup so far. Keep the current flow simple."
+                        : `${signupDropOffs} visitor${signupDropOffs === 1 ? "" : "s"} left before creating a business. Check the signup flow, OTP delivery, and recent failed-signup events.`}
+                    {signupFailed > 0 && ` ${signupFailed} signup request${signupFailed === 1 ? " was" : "s were"} recorded as failed.`}
+                  </p>
+                </section>
+
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">What to focus on</p>
+                  <h3 className="mt-1 text-lg font-bold text-slate-900">Traffic quality and next step</h3>
+                  <div className="mt-4 space-y-3 text-sm">
+                    <div className="rounded-xl bg-slate-50 p-3 text-slate-700">
+                      <span className="font-semibold text-slate-900">Best source: </span>
+                      {topSource
+                        ? `${topSource.source} brought ${topSource.visitors} unique visitor${topSource.visitors === 1 ? "" : "s"}${topSource.campaign ? ` via ${topSource.campaign}` : ""}.`
+                        : "Source data will appear after visitors arrive from a referrer or UTM campaign."}
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3 text-slate-700">
+                      <span className="font-semibold text-slate-900">Interest: </span>
+                      {topPages.length
+                        ? `${topPages[0].path} is the most opened page with ${topPages[0].views} views.`
+                        : "Page interest will appear after traffic is recorded."}
+                    </div>
+                    <div className="rounded-xl bg-amber-50 p-3 text-amber-800">
+                      <span className="font-semibold">Recommended action: </span>
+                      {signupStarts > 0 && signupCompletionRate < 50
+                        ? "Review OTP delivery and signup steps—less than half of starters have completed."
+                        : topSource
+                          ? "Use the same UTM campaign/source pattern in your next promotion so results stay comparable."
+                          : "Add UTM links to ads, Instagram, WhatsApp, and partner links to see exactly what drives signups."}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleTrafficViewChange("visitors")}
+                      className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
+                    >
+                      Open visitor journeys and see where people stopped
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Needs attention</p>
+                    <h3 className="mt-1 text-lg font-bold text-slate-900">Problems that need a decision</h3>
+                    <p className="mt-1 text-sm text-slate-500">Only signup drop-offs and actual dashboard errors are shown here.</p>
+                  </div>
+                  <button type="button" onClick={() => handleTrafficViewChange("visitors")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    Open journeys
+                  </button>
+                </div>
+                <div className="mt-4 grid gap-3 lg:grid-cols-3">
+                  {signupDropOffs > 0 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                      <div className="font-semibold text-amber-900">{signupDropOffs} signup drop-off{signupDropOffs === 1 ? "" : "s"}</div>
+                      <p className="mt-1 text-xs leading-5 text-amber-800">People started signup but did not create a business. Open visitor journeys to see whether they stopped at OTP or verification.</p>
+                    </div>
+                  )}
+                  {signupFailed > 0 && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+                      <div className="font-semibold text-rose-900">{signupFailed} failed signup request{signupFailed === 1 ? "" : "s"}</div>
+                      <p className="mt-1 text-xs leading-5 text-rose-800">Review the journey timeline for the affected visitor to identify the failed stage.</p>
+                    </div>
+                  )}
+                  {(attention.tenantErrors || []).slice(0, 3).map((item) => (
+                    <div key={item.tenantId} className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+                      <div className="font-semibold text-rose-900">{item.name}: {item.errors} dashboard error{item.errors === 1 ? "" : "s"}</div>
+                      <p className="mt-1 text-xs leading-5 text-rose-800">Last reported on {item.lastPagePath || "an unknown dashboard page"}. Open Tenant activity to investigate.</p>
+                    </div>
+                  ))}
+                  {!signupDropOffs && !signupFailed && !(attention.tenantErrors || []).length && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">No signup failures or dashboard errors were recorded in this period.</div>
+                  )}
+                </div>
+              </section>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900">Which source creates businesses?</h3>
+                  <p className="mt-1 text-xs text-slate-500">Compare visitors with people who actually completed signup.</p>
+                  {sourceConversion.length === 0 ? <p className="mt-4 text-sm text-slate-400">Source conversion data appears after tracked signup journeys are collected.</p> : (
+                    <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-xs text-slate-400"><tr><th className="pb-2 font-medium">Source</th><th className="pb-2 text-right font-medium">Visitors</th><th className="pb-2 text-right font-medium">Started</th><th className="pb-2 text-right font-medium">Created</th><th className="pb-2 text-right font-medium">Rate</th></tr></thead><tbody className="divide-y divide-slate-100">{sourceConversion.map((item) => { const rate = item.signupStarts ? Math.round((item.signupCompleted / item.signupStarts) * 100) : 0; return <tr key={item.source}><td className="py-2.5 font-medium text-slate-700">{item.source}</td><td className="py-2.5 text-right">{item.visitors}</td><td className="py-2.5 text-right">{item.signupStarts}</td><td className="py-2.5 text-right font-semibold text-emerald-700">{item.signupCompleted}</td><td className="py-2.5 text-right">{rate}%</td></tr>; })}</tbody></table></div>
+                  )}
+                </section>
+
+                <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-slate-900">What tenants want next</h3>
+                  <p className="mt-1 text-xs text-slate-500">Features tenants opened or added from the Features page.</p>
+                  {(attention.featureInterest || []).length === 0 ? <p className="mt-4 text-sm text-slate-400">Feature interest appears after tenants explore the Features page.</p> : <div className="mt-4 space-y-2">{attention.featureInterest.map((item, index) => <div key={item.featureKey} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5"><span className="w-5 text-xs font-bold text-slate-400">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700">{item.featureKey}</span><span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-bold text-violet-700">{item.count} interest action{item.count === 1 ? "" : "s"}</span></div>)}</div>}
+                </section>
               </div>
 
               {/* Chart */}
@@ -1207,7 +1400,7 @@ export default function PlatformAnalyticsPage() {
                         </h3>
 
                         <p className="mt-1 text-xs text-slate-400">
-                          {visitorViewsTotal} page views · first seen{" "}
+                          {visitorViewsTotal} journey events · first seen{" "}
                           {formatLastActivity(selectedVisitor.firstSeenAt)}
                         </p>
                       </div>
@@ -1264,11 +1457,11 @@ export default function PlatformAnalyticsPage() {
                   <div className="rounded-2xl border border-slate-200 bg-white">
                     <div className="border-b border-slate-200 px-5 py-4">
                       <h3 className="font-bold text-slate-900">
-                        View timeline
+                        Journey timeline
                       </h3>
 
                       <p className="text-xs text-slate-400">
-                        Every page this visitor opened, newest first
+                        Every page and signup event, newest first
                       </p>
                     </div>
 
@@ -1278,7 +1471,7 @@ export default function PlatformAnalyticsPage() {
                       </div>
                     ) : visitorViews.length === 0 ? (
                       <div className="px-5 py-8 text-center text-sm text-slate-400">
-                        No page views recorded for this visitor.
+                        No tracked journey events for this visitor.
                       </div>
                     ) : (
                       <>
@@ -1291,8 +1484,8 @@ export default function PlatformAnalyticsPage() {
                               <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-indigo-400" />
 
                               <div className="min-w-0 flex-1">
-                                <div className="truncate font-mono text-xs text-slate-800">
-                                  {view.pagePath}
+                                <div className="truncate text-xs font-semibold text-slate-800">
+                                  {VISITOR_EVENT_LABELS[view.eventType] || view.eventType}
                                 </div>
 
                                 <div className="truncate text-[11px] text-slate-400">
@@ -1308,6 +1501,7 @@ export default function PlatformAnalyticsPage() {
                                       ))}
                                   </span>
 
+                                  {view.pagePath && ` · ${view.pagePath}`}
                                   {view.referrer
                                     ? ` · via ${referrerHost(view.referrer)}`
                                     : " · direct"}
@@ -1390,9 +1584,7 @@ export default function PlatformAnalyticsPage() {
                     </div>
                   ) : visitors.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-400">
-                      No page-view visitors in this window yet. Traffic starts
-                      collecting location and time details for every unique
-                      viewer automatically.
+                      No visitors or signup journeys were recorded in this window yet.
                     </div>
                   ) : (
                     <>
@@ -1400,7 +1592,11 @@ export default function PlatformAnalyticsPage() {
                         <table className="w-full text-left text-sm">
                           <thead>
                             <tr className="border-b border-slate-200 text-xs text-slate-400">
-                              <th className="px-4 py-3 font-medium">Visitor</th>
+                              <th className="px-4 py-3 font-medium">Visitor journey</th>
+
+                              <th className="px-4 py-3 font-medium">Current status</th>
+
+                              <th className="px-4 py-3 font-medium">Came from</th>
 
                               <th className="px-4 py-3 font-medium">
                                 Location
@@ -1409,22 +1605,16 @@ export default function PlatformAnalyticsPage() {
                               <th className="px-4 py-3 font-medium">Device</th>
 
                               <th className="px-4 py-3 font-medium text-right">
-                                Pages
-                              </th>
-
-                              <th className="px-4 py-3 font-medium text-right">
-                                Views
-                              </th>
-
-                              <th className="px-4 py-3 font-medium text-right">
-                                Last seen
+                                Last activity
                               </th>
                             </tr>
                           </thead>
 
                           <tbody>
-                            {visitors.map((visitor) => (
-                              <tr
+                            {visitors.map((visitor) => {
+                              const status = visitorJourneyStatus(visitor);
+
+                              return <tr
                                 key={visitor.visitorId}
                                 onClick={() => openVisitor(visitor)}
                                 className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
@@ -1438,6 +1628,19 @@ export default function PlatformAnalyticsPage() {
                                     first seen{" "}
                                     {formatLastActivity(visitor.firstSeenAt)}
                                   </div>
+                                </td>
+
+                                <td className="px-4 py-3">
+                                  <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${status.tone}`}>
+                                    {status.title}
+                                  </span>
+                                  <div className="mt-1 max-w-56 text-[11px] leading-4 text-slate-500">
+                                    {status.detail}
+                                  </div>
+                                </td>
+
+                                <td className="px-4 py-3 text-xs font-medium text-slate-600">
+                                  {visitor.source || "Direct / unknown"}
                                 </td>
 
                                 <td className="px-4 py-3 text-xs text-slate-600">
@@ -1455,21 +1658,11 @@ export default function PlatformAnalyticsPage() {
                                   {visitor.deviceType || "-"}
                                 </td>
 
-                                <td className="px-4 py-3 text-right text-slate-700">
-                                  {visitor.pages}
-                                </td>
-
-                                <td className="px-4 py-3 text-right">
-                                  <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                                    {visitor.views}
-                                  </span>
-                                </td>
-
                                 <td className="px-4 py-3 text-right text-xs text-slate-500">
                                   {formatLastActivity(visitor.lastSeenAt)}
                                 </td>
-                              </tr>
-                            ))}
+                              </tr>;
+                            })}
                           </tbody>
                         </table>
                       </div>

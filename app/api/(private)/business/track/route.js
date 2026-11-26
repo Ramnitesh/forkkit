@@ -25,9 +25,27 @@ const CLIENT_EVENT_TYPES = {
   page_view: TENANT_ACTIVITY_EVENT_TYPES.page_view,
   plan_chooser_open: TENANT_ACTIVITY_EVENT_TYPES.plan_chooser_open,
   feature_manage_open: TENANT_ACTIVITY_EVENT_TYPES.feature_manage_open,
+  feature_interest: TENANT_ACTIVITY_EVENT_TYPES.feature_interest,
+  dashboard_error: TENANT_ACTIVITY_EVENT_TYPES.dashboard_error,
 };
 
 const MAX_PAGE_PATH = 500;
+
+function safeDetail(eventType, detail) {
+  if (!detail || typeof detail !== "object") return null;
+
+  if (eventType === "feature_manage_open" || eventType === "feature_interest") {
+    const featureKey = String(detail.featureKey || "").slice(0, 80);
+    return featureKey ? { featureKey } : null;
+  }
+
+  if (eventType === "dashboard_error") {
+    const message = String(detail.message || "").replace(/\s+/g, " ").slice(0, 180);
+    return message ? { message } : null;
+  }
+
+  return null;
+}
 
 export async function POST(request) {
   try {
@@ -75,6 +93,7 @@ export async function POST(request) {
       actorName: user.name || null,
       eventType,
       pagePath: String(body.pagePath || "").slice(0, MAX_PAGE_PATH),
+      detail: safeDetail(eventType, body.detail),
     });
 
     return json({ ok: true });

@@ -146,7 +146,7 @@ export default function IndustryPicker({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
             {industriesByGroup.map((group) => {
               const GroupIcon = INDUSTRY_GROUP_ICONS[group.key] || Sparkles;
               const groupSelected = selectedGroupKey === group.key;
@@ -156,7 +156,7 @@ export default function IndustryPicker({
                   key={group.key}
                   type="button"
                   onClick={() => chooseGroup(group.key)}
-                  className="flex flex-col items-start gap-2 rounded-xl border-2 p-3 text-left transition hover:border-neutral-300"
+                  className="flex min-h-[88px] flex-row items-center gap-3 rounded-xl border-2 p-3 text-left transition hover:border-neutral-300 sm:min-h-[132px] sm:flex-col sm:items-start sm:gap-2"
                   style={{
                     borderColor: groupSelected ? "#ea580c" : "#e5e5e5",
                   }}
@@ -166,21 +166,7 @@ export default function IndustryPicker({
                     <GroupIcon className="h-4 w-4" />
                   </span>
 
-                  <span className="text-sm font-semibold leading-tight">
-                    {group.label}
-                  </span>
-
-                  <span className="text-[11px] leading-tight text-muted-foreground">
-                    {group.blurb}
-                  </span>
-
-                  <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {group.key === CUSTOM_INDUSTRY_SLUG
-                      ? "Custom type"
-                      : `${group.industries.length} business ${
-                          group.industries.length === 1 ? "type" : "types"
-                        }`}
-                  </span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight">{group.label}</span><span className="mt-1 block text-[11px] leading-tight text-muted-foreground">{group.blurb}</span><span className="mt-2 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{group.key === CUSTOM_INDUSTRY_SLUG ? "Custom type" : `${group.industries.length} business ${group.industries.length === 1 ? "type" : "types"}`}</span></span>
                 </button>
               );
             })}
@@ -235,7 +221,7 @@ export default function IndustryPicker({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
               {activeGroupMeta.industries.map((item) => {
                 const itemSetup = getIndustrySetup(item.slug);
                 const selected = industry === item.slug;
@@ -245,7 +231,7 @@ export default function IndustryPicker({
                     key={item.slug}
                     type="button"
                     onClick={() => chooseIndustry(item.slug)}
-                    className={`relative flex items-center gap-2 rounded-xl border-2 p-3 text-left transition ${ selected ? "shadow-md" : "hover:border-neutral-300" }`}
+                    className={`relative flex min-h-[68px] items-center gap-3 rounded-xl border-2 p-3 text-left transition ${ selected ? "shadow-md" : "hover:border-neutral-300" }`}
                     style={
                       selected
                         ? {

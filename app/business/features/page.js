@@ -1351,7 +1351,7 @@ export default function FeaturesPage() {
           </section>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b pb-2">
+          <div className="flex items-center gap-2 border-b pb-2">
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold sm:text-base">
                 {featureTab === "manage"
@@ -1363,22 +1363,6 @@ export default function FeaturesPage() {
               <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
                 {visibleCount}
               </span>
-            </div>
-            <div
-              className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-600 sm:flex"
-              aria-label="Feature status"
-            >
-              {[
-                "Available to add",
-                "Added",
-                "Awaiting",
-                "Purchased",
-                "Expired / off",
-              ].map((label) => (
-                <span key={label} className="inline-flex items-center">
-                  {label}
-                </span>
-              ))}
             </div>
           </div>
 
@@ -1807,7 +1791,9 @@ export default function FeaturesPage() {
                               variant="outline"
                               className="shrink-0 rounded-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                               onClick={() => {
-                                trackBusinessEvent("feature_manage_open", "/business/features");
+                                trackBusinessEvent("feature_manage_open", "/business/features", {
+                                  featureKey: feature.key,
+                                });
 
                                 setManageKey(feature.key);
                               }}
@@ -1829,7 +1815,14 @@ export default function FeaturesPage() {
                             className={`ml-auto shrink-0 rounded-xl px-4 ${
                               isSelected ? "" : "shadow-sm"
                             }`}
-                            onClick={() => toggleSelect(feature.key)}
+                            onClick={() => {
+                              if (!isSelected) {
+                                trackBusinessEvent("feature_interest", "/business/features", {
+                                  featureKey: feature.key,
+                                });
+                              }
+                              toggleSelect(feature.key);
+                            }}
                           >
                             {isSelected ? (
                               <>

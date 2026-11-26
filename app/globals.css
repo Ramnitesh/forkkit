@@ -5,8 +5,13 @@
 html,
 body {
   margin: 0;
-  min-height: 100%;
-  background: #ffffff;
+  width: 100%;
+  min-height: 100svh;
+  background-color: hsl(var(--background));
+}
+
+html {
+  height: 100%;
 }
 
 body {
@@ -16,6 +21,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior-y: none;
+  min-height: 100svh;
+  background-color: hsl(var(--background));
 }
 
 code {
@@ -235,13 +242,16 @@ code {
    browsers with dynamic browser chrome and a bottom safe area. */
 @media (max-width: 1023px) {
   .dashboard-scope {
-    min-height: 100dvh;
+    min-height: 100svh;
     background: hsl(var(--background));
   }
+}
 
-  .dashboard-scope > main {
-    min-height: calc(100dvh - 7.25rem);
-    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+@supports (min-height: 100dvh) {
+  html,
+  body,
+  .dashboard-scope {
+    min-height: 100dvh;
   }
 }
 

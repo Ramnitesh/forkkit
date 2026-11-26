@@ -83,6 +83,8 @@ export async function POST(request) {
 
       /* PARTNER REFERRAL (optional) */
       ref,
+      visitorId,
+      attribution,
     } = body;
 
     if (!ownerName?.trim()) {
@@ -338,11 +340,15 @@ export async function POST(request) {
     });
 
     logTrafficEvent({
+      visitorId,
       tenantSlug: cleanSlug,
-      eventType: "signup_attempt",
+      eventType: "signup_completed",
       pagePath: "/signup",
       userAgent: request.headers.get("user-agent") || undefined,
       referrer: request.headers.get("referer") || undefined,
+      utmSource: attribution?.utmSource,
+      utmMedium: attribution?.utmMedium,
+      utmCampaign: attribution?.utmCampaign,
       ip: clientIpFromRequest(request),
     });
 
@@ -370,6 +376,14 @@ export async function POST(request) {
     });
   } catch (error) {
     console.error("Phone signup error:", error);
+
+    logTrafficEvent({
+      eventType: "signup_failed",
+      pagePath: "/signup",
+      userAgent: request.headers.get("user-agent") || undefined,
+      referrer: request.headers.get("referer") || undefined,
+      ip: clientIpFromRequest(request),
+    });
 
     return err(error?.message || "Signup failed", 500);
   }

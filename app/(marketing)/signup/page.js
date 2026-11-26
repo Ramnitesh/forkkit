@@ -33,6 +33,11 @@ import IndustryPicker, {
 } from "@/components/ui/industry-picker";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone } from "@/lib/phone";
+import {
+  getFirstTouchAttribution,
+  getVisitorId,
+  sendVisitorEvent,
+} from "@/lib/visitor-tracking";
 
 const OTP_EXPIRY_SECONDS = 60;
 
@@ -89,6 +94,8 @@ function SignupForm() {
     .toUpperCase();
 
   const [referralName, setReferralName] = useState(null);
+  const [verifiedSignup, setVerifiedSignup] = useState(null);
+  const isVerifiedFromLogin = searchParams.get("verified") === "1";
 
   const [step, setStep] = useState(isIndustrySignup ? 2 : 1);
   const [loading, setLoading] = useState(false);
@@ -552,8 +559,22 @@ function SignupForm() {
     setLoading(true);
 
     try {
-      if (!otpSent) {
+      let accessToken = verifiedSignup?.accessToken || null;
+
+      if (!accessToken && !otpSent) {
+        sendVisitorEvent("signup_attempt", {
+          visitorId: getVisitorId(),
+          pagePath: "/signup",
+          ...getFirstTouchAttribution(),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        });
         await requestLoginOtp(cleanPhone, { requireUserExists: false });
+        sendVisitorEvent("signup_otp_sent", {
+          visitorId: getVisitorId(),
+          pagePath: "/signup/otp",
+          ...getFirstTouchAttribution(),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        });
         setOtpSent(true);
         setOtpPhone(cleanPhone);
         setOtp("");
@@ -562,7 +583,16 @@ function SignupForm() {
         return;
       }
 
-      const accessToken = await verifyLoginOtp(cleanPhone, otp);
+      if (!accessToken) {
+        sendVisitorEvent("signup_verification_attempt", {
+          visitorId: getVisitorId(),
+          pagePath: "/signup/verify",
+          ...getFirstTouchAttribution(),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        });
+
+        accessToken = await verifyLoginOtp(cleanPhone, otp);
+      }
 
       const res = await fetch("/api/signup/phone", {
         method: "POST",
@@ -582,6 +612,8 @@ function SignupForm() {
           phone: cleanPhone,
           address: currentForm.address,
           ref: referralCode || undefined,
+          visitorId: getVisitorId(),
+          attribution: getFirstTouchAttribution(),
         }),
       });
 
@@ -593,6 +625,7 @@ function SignupForm() {
 
       localStorage.removeItem(DRAFT_KEY);
       localStorage.removeItem(STEP_KEY);
+      sessionStorage.removeItem("indocia-verified-signup");
 
       localStorage.setItem("indocia-token", data.token);
 
@@ -605,6 +638,13 @@ function SignupForm() {
       router.replace("/business?welcome=1");
     } catch (error) {
       console.error("Phone signup error:", error);
+
+      sendVisitorEvent("signup_failed", {
+        visitorId: getVisitorId(),
+        pagePath: verifiedSignup ? "/signup/create" : otpSent ? "/signup/verify" : "/signup/otp",
+        ...getFirstTouchAttribution(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+      });
 
       toast.error(error instanceof Error ? error.message : "Signup failed");
     } finally {
@@ -675,6 +715,20 @@ function SignupForm() {
 
       /* IMPORTANT: if industry is provided in the URL, it always wins over
        * anything stored in localStorage. */
+      let verified = null;
+      if (isVerifiedFromLogin) {
+        try {
+          verified = JSON.parse(
+            sessionStorage.getItem("indocia-verified-signup") || "null",
+          );
+        } catch {}
+      }
+
+      if (verified?.phone && verified?.accessToken) {
+        restoredForm.phone = verified.phone;
+        setVerifiedSignup(verified);
+      }
+
       if (isIndustrySignup) {
         restoredForm.industry = industryFromUrl;
         restoredForm.template = templateFromUrl;
@@ -689,7 +743,9 @@ function SignupForm() {
 
       /* Industry signup always starts at Step 2.
        * Normal signup continues restoring the saved step. */
-      if (isIndustrySignup) {
+      if (verified?.phone && verified?.accessToken) {
+        setStep(1);
+      } else if (isIndustrySignup) {
         setStep(2);
       } else if (savedStep) {
         const parsedStep = Number(savedStep);
@@ -703,7 +759,7 @@ function SignupForm() {
     } finally {
       setIsHydrated(true);
     }
-  }, [industryFromUrl, isIndustrySignup, templateFromUrl]);
+  }, [industryFromUrl, isIndustrySignup, templateFromUrl, isVerifiedFromLogin]);
 
   // ============================================================
   // SAVE FORM AUTOMATICALLY
@@ -854,7 +910,11 @@ function SignupForm() {
     const needsCustomType = isCustomIndustry && customBusinessType.length < 2;
 
     if (step === 1) {
-      return Boolean(f.industry) && !needsCustomType;
+      return (
+        Boolean(f.industry) &&
+        !needsCustomType &&
+        (!verifiedSignup || f.ownerName.trim().length > 0)
+      );
     }
 
     if (step === 2) {
@@ -877,8 +937,8 @@ function SignupForm() {
 
   return (
     <>
-      <div className="min-h-screen bg-gradient-to-br from-primary/5 via-white to-primary/5 p-4">
-        <div className="container mx-auto max-w-2xl py-8">
+      <div className="min-h-screen bg-gradient-to-br from-primary/5 via-white to-primary/5 px-3 py-4 sm:p-6">
+        <div className="mx-auto w-full max-w-2xl py-4 sm:py-8">
           {/* BACK HOME */}
 
           <button
@@ -900,9 +960,9 @@ function SignupForm() {
               />
             </div>
 
-            <h1 className="mt-3 text-3xl font-black">Create your business</h1>
+            <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">Create your business</h1>
 
-            <p className="text-sm text-muted-foreground">Step {step} of 3</p>
+            <p className="text-sm text-muted-foreground">Step {step} of {verifiedSignup ? 2 : 3}</p>
 
             {referralName ? (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
@@ -915,7 +975,7 @@ function SignupForm() {
           {/* PROGRESS */}
 
           <div className="flex items-center gap-2 mb-6">
-            {[1, 2, 3].map((s) => (
+            {(verifiedSignup ? [1, 2] : [1, 2, 3]).map((s) => (
               <div
                 key={s}
                 className={`h-1.5 flex-1 rounded-full ${ s <= step ? "bg-primary text-primary-foreground" : "bg-neutral-200" }`}
@@ -925,7 +985,7 @@ function SignupForm() {
 
           {/* CARD */}
 
-          <Card className="p-6 md:p-8">
+          <Card className="w-full p-4 sm:p-6 md:p-8">
             <AnimatePresence mode="wait">
               {/* STEP 1 - INDUSTRY PICKER */}
 
@@ -936,6 +996,20 @@ function SignupForm() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
                 >
+                  {verifiedSignup && (
+                    <div className="mb-6 space-y-2">
+                      <Label>Your name *</Label>
+                      <Input
+                        placeholder="Your name"
+                        value={f.ownerName}
+                        maxLength={20}
+                        onChange={(e) => set("ownerName", e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Your mobile number is already verified. Now choose the type of business you want to create.
+                      </p>
+                    </div>
+                  )}
                   <IndustryPicker
                     value={{ industry: f.industry, setup: f.setup }}
                     onChange={applyIndustrySelection}
@@ -1173,9 +1247,10 @@ function SignupForm() {
                   </p>
 
                   <div className="space-y-4">
-                    {/* YOUR NAME */}
-
-                    <div>
+                    {/* A direct signup still verifies both name and phone here.
+                        Login-originated signup already captured number via OTP
+                        and asks for name before the business steps. */}
+                    {!verifiedSignup && <div>
                       <Label>Your name *</Label>
 
                       <Input
@@ -1184,9 +1259,9 @@ function SignupForm() {
                         maxLength={20}
                         onChange={(e) => set("ownerName", e.target.value)}
                       />
-                    </div>
+                    </div>}
 
-                    <div>
+                    {!verifiedSignup && <div>
                       <Label>Phone number *</Label>
                       <PhoneInput
                         value={f.phone}
@@ -1199,9 +1274,9 @@ function SignupForm() {
                         }}
                         required
                       />
-                    </div>
+                    </div>}
 
-                    {otpSent && (
+                    {!verifiedSignup && otpSent && (
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <Label>Enter OTP</Label>
@@ -1282,11 +1357,17 @@ function SignupForm() {
                 <Button
                   type="button"
                   disabled={!canNext()}
-                  onClick={() => setStep(step + 1)}
+                  onClick={() => {
+                    if (verifiedSignup && step === 2) {
+                      handlePhoneSignup();
+                      return;
+                    }
+                    setStep(step + 1);
+                  }}
                   className="bg-primary text-primary-foreground"
                 >
-                  Continue
-                  <ArrowRight className="h-4 w-4 ml-2" />
+                  {verifiedSignup && step === 2 ? "Create your business" : "Continue"}
+                  {!(verifiedSignup && step === 2) && <ArrowRight className="h-4 w-4 ml-2" />}
                 </Button>
               )}
 
@@ -1303,12 +1384,14 @@ function SignupForm() {
                   >
                     {loading
                       ? "Please wait..."
-                      : otpSent
+                      : verifiedSignup
+                        ? "Create your business"
+                        : otpSent
                         ? "Verify and create business"
                         : "Send OTP"}
                   </Button>
 
-                  {otpSent && (
+                  {!verifiedSignup && otpSent && (
                     <div className="absolute top-full right-0 mt-2 flex gap-3 text-xs">
                       <button
                         type="button"
