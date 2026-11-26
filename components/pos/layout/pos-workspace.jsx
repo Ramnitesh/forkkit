@@ -2253,7 +2253,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   }, [clearCart, loadOrderId, router, searchParams]);
 
   /*
-   * Arriving via "POS New Order / Appointment": the whole point of that
+   * Arriving via the header's "New POS" button: the whole point of that
    * button is to start a bill, so the Add customer dialog opens on
    * landing. The param is stripped immediately, so a refresh does not
    * keep popping the dialog back open. A recalled order (?orderId=)
@@ -2280,6 +2280,16 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const handleNewOrder = useCallback(() => {
     if (charging) return;
 
+    /*
+     * The header's New POS button is the only "new bill" entry now, so it
+     * matches the old landing behaviour: clear the ticket, then ask for the
+     * customer. Keep that after a confirmation too.
+     */
+    const startFresh = () => {
+      performNewOrder();
+      setCustomerOpen(true);
+    };
+
     if (cart.length || hasUnsavedChanges) {
       setConfirmAction({
         title: "Start a new bill?",
@@ -2289,14 +2299,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         confirmLabel: "Start new bill",
         onConfirm: () => {
           setConfirmAction(null);
-          performNewOrder();
+          startFresh();
         },
       });
 
       return;
     }
 
-    performNewOrder();
+    startFresh();
   }, [cart.length, charging, hasUnsavedChanges, performNewOrder]);
 
   const handleClearCart = useCallback(() => {
@@ -2331,6 +2341,36 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       toast.error("Fullscreen is not available");
     }
   }, []);
+
+  /*
+   * The shared business header carries Held / fullscreen for the register.
+   * Publish the live callbacks while this workspace is mounted and clear them
+   * on the way out, so the controls never linger on unrelated pages.
+   */
+  useEffect(() => {
+    const actions = {
+      heldCount: heldOrders.length,
+      fullscreen,
+      onNewOrder: handleNewOrder,
+      onHeldOrders: () => setHeldOpen(true),
+      onToggleFullscreen: toggleFullscreen,
+    };
+
+    window.__forkkitPosActions = actions;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:pos-actions", { detail: actions }),
+    );
+
+    return () => {
+      if (window.__forkkitPosActions === actions) {
+        window.__forkkitPosActions = null;
+      }
+
+      window.dispatchEvent(
+        new CustomEvent("forkkit:pos-actions", { detail: null }),
+      );
+    };
+  }, [fullscreen, heldOrders.length, handleNewOrder, toggleFullscreen]);
 
   const exitNow = useCallback(() => {
     const returnResourceId = searchParams.get("resource");
@@ -2619,6 +2659,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    * soon as Safari hides the toolbar on scroll. Android/desktop (where
    * 100dvh === 100vh) see no change at all.
    */
+  const clearDisabled =
+    charging ||
+    busy ||
+    !cart.length ||
+    showingPaidBill ||
+    (isCompletedDraft && !completedEditUnlocked);
+
   return (
     <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-muted sm:-m-6 lg:pb-0">
       {charging && (
@@ -2698,8 +2745,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             </div>
           ) : null
         }
-        heldCount={heldOrders.length}
-        fullscreen={fullscreen}
         saving={saving}
         hasUnsavedChanges={hasUnsavedChanges}
         saveDisabled={saveBlocked}
@@ -2709,16 +2754,15 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             : "Add an item before saving"
         }
         onSave={handleSave}
+        onClear={handleClearCart}
+        clearDisabled={clearDisabled}
         activityEnabled={Boolean(draft?.id)}
         invoiceAvailable={
           !draft && cart.length === 0 && Boolean(success?.invoiceId)
         }
         onOpenInvoice={handleOpenInvoice}
         onExit={exit}
-        onNewOrder={handleNewOrder}
-        onHeldOrders={() => setHeldOpen(true)}
         onActivity={() => setActivityOpen(true)}
-        onToggleFullscreen={toggleFullscreen}
       />
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -2769,7 +2813,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onRemove={(id) => changeQty(id, 0)}
             onNotes={changeNotes}
             onSaveNotes={saveItemNote}
-            onClear={handleClearCart}
             onPickCustomer={() => setCustomerOpen(true)}
             onClearCustomer={clearCustomer}
             onToggleMembership={() => {

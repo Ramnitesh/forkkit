@@ -1274,6 +1274,58 @@ export default function BusinessSettings() {
     canManageBusiness &&
     ["business", "store", "payments", "statuses"].includes(activeTab);
 
+  /*
+   * One button definition for every tenant-wide tab. On desktop it sits in the
+   * tab title row; on phones the fixed bottom bar reuses it so the action is
+   * still thumb-reachable.
+   */
+  const renderBusinessSaveButton = (className = "") => (
+    <Button
+      onClick={saveBusiness}
+      disabled={isBusy}
+      variant="primary"
+      className={className}
+    >
+      {savingBusiness ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Saving...
+        </>
+      ) : uploading ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Uploading...
+        </>
+      ) : (
+        "Save business settings"
+      )}
+    </Button>
+  );
+
+  /* The profile save follows the same header / mobile-bar pattern. */
+  const renderProfileSaveButton = (className = "") => (
+    <Button
+      onClick={saveProfile}
+      disabled={isBusy}
+      variant="primary"
+      className={className}
+    >
+      {savingProfile ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Saving...
+        </>
+      ) : uploading ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Uploading...
+        </>
+      ) : (
+        "Save profile"
+      )}
+    </Button>
+  );
+
   // =========================================================
   // UI
   // =========================================================
@@ -1319,18 +1371,6 @@ export default function BusinessSettings() {
           </>
         )}
 
-        {/* PROFILE */}
-
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => setActiveTab("profile")}
-          className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "profile" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-        >
-          <User className="h-4 w-4" />
-          <span>Profile</span>
-        </button>
-
         {canManageBusiness && (
           <>
             {/*
@@ -1364,35 +1404,19 @@ export default function BusinessSettings() {
             </button>
           </>
         )}
-      </div>
 
-      {canSaveBusiness && (
-        <div className="mb-5 hidden gap-2.5 sm:flex sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-foreground">
-            Save changes made in this settings section.
-          </p>
-          <Button
-            onClick={saveBusiness}
-            disabled={isBusy}
-            variant="primary"
-            className="w-full shrink-0 sm:min-w-[180px] sm:w-auto"
-          >
-            {savingBusiness ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : uploading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Uploading...
-              </>
-            ) : (
-              "Save business settings"
-            )}
-          </Button>
-        </div>
-      )}
+        {/* PROFILE stays at the far right of every tab layout. */}
+
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => setActiveTab("profile")}
+          className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-all sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm ${activeTab === "profile" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          <User className="h-4 w-4" />
+          <span>Profile</span>
+        </button>
+      </div>
 
       <div>
         {/* ================================================= */}
@@ -1401,12 +1425,19 @@ export default function BusinessSettings() {
 
         {canManageBusiness && activeTab === "business" && (
           <div className="p-4 sm:p-6">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold">Business information</h2>
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">Business information</h2>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                Information your customers will see on your storefront.
-              </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Information your customers will see on your storefront.
+                </p>
+              </div>
+
+              {canSaveBusiness &&
+                renderBusinessSaveButton(
+                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
+                )}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1701,12 +1732,19 @@ export default function BusinessSettings() {
 
         {canManageBusiness && activeTab === "store" && (
           <div className="p-4 sm:p-6">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold">Store settings</h2>
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">Store settings</h2>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                Configure your store timings, colors and ordering rules.
-              </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Configure your store timings, colors and ordering rules.
+                </p>
+              </div>
+
+              {canSaveBusiness &&
+                renderBusinessSaveButton(
+                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
+                )}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -2367,14 +2405,21 @@ export default function BusinessSettings() {
 
         {canManageBusiness && activeTab === "payments" && (
           <div className="p-4 sm:p-6">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold">Payments</h2>
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">Payments</h2>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                How customers can settle an order. Orders are confirmed over
-                WhatsApp; with UPI enabled, unpaid orders get a Pay Now button
-                customers can use to pay you directly.
-              </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  How customers can settle an order. Orders are confirmed over
+                  WhatsApp; with UPI enabled, unpaid orders get a Pay Now button
+                  customers can use to pay you directly.
+                </p>
+              </div>
+
+              {canSaveBusiness &&
+                renderBusinessSaveButton(
+                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
+                )}
             </div>
 
             <div className="rounded-xl border p-4">
@@ -2735,19 +2780,26 @@ export default function BusinessSettings() {
 
         {canManageBusiness && activeTab === "statuses" && (
           <div className="p-4 sm:p-6">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold">
-                Order & booking statuses
-              </h2>
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">
+                  Order & booking statuses
+                </h2>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                The workflow your team follows on each record type, set up for
-                your business type. Rename a step, hide one you don't use,
-                reorder them, or add a status of your own. Added statuses appear
-                in the POS status picker, order steppers and payment status
-                choice too. "Completed" and "Cancelled" are always the final
-                steps.
-              </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  The workflow your team follows on each record type, set up for
+                  your business type. Rename a step, hide one you don't use,
+                  reorder them, or add a status of your own. Added statuses
+                  appear in the POS status picker, order steppers and payment
+                  status choice too. "Completed" and "Cancelled" are always the
+                  final steps.
+                </p>
+              </div>
+
+              {canSaveBusiness &&
+                renderBusinessSaveButton(
+                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
+                )}
             </div>
 
             {workflows.map(({ kind, title, note }) => (
@@ -2859,13 +2911,19 @@ export default function BusinessSettings() {
         )}
 
         {activeTab === "profile" && (
-          <div className="p-6">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold">My profile</h2>
+          <div className="p-4 sm:p-6">
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">My profile</h2>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                Manage your personal details and login information.
-              </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Manage your personal details and login information.
+                </p>
+              </div>
+
+              {renderProfileSaveButton(
+                "hidden shrink-0 sm:inline-flex sm:min-w-[120px]",
+              )}
             </div>
 
             {user ? (
@@ -2916,53 +2974,17 @@ export default function BusinessSettings() {
           </div>
         )}
 
-        {/* ================================================= */}
-        {/* FOOTER */}
-        {/* ================================================= */}
-
-        {activeTab === "profile" && (
-          <div className="flex flex-col gap-3 border-t bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              onClick={saveProfile}
-              disabled={isBusy}
-              variant="secondary"
-              className="w-full sm:min-w-[150px] sm:w-auto"
-            >
-              {savingProfile ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Save profile"
-              )}
-            </Button>
-          </div>
-        )}
       </div>
 
       {canSaveBusiness && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] backdrop-blur sm:hidden">
-          <Button
-            onClick={saveBusiness}
-            disabled={isBusy}
-            variant="primary"
-            className="h-11 w-full"
-          >
-            {savingBusiness ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving changes...
-              </>
-            ) : uploading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Uploading...
-              </>
-            ) : (
-              "Save business settings"
-            )}
-          </Button>
+          {renderBusinessSaveButton("h-11 w-full")}
+        </div>
+      )}
+
+      {activeTab === "profile" && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] backdrop-blur sm:hidden">
+          {renderProfileSaveButton("h-11 w-full")}
         </div>
       )}
     </div>

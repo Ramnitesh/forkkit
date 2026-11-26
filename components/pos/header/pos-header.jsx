@@ -3,14 +3,11 @@
 import {
   ArrowLeft,
   ChevronRight,
-  Expand,
   History,
   Loader2,
-  PauseCircle,
-  Plus,
   ReceiptText,
+  RotateCcw,
   Save,
-  Shrink,
   Store,
 } from "lucide-react";
 
@@ -33,8 +30,6 @@ export default function PosHeader({
   statusConfig,
   onStatusClick,
   staffControl,
-  heldCount = 0,
-  fullscreen = false,
   activityEnabled = false,
   invoiceAvailable = false,
   onOpenInvoice = null,
@@ -43,11 +38,10 @@ export default function PosHeader({
   saveDisabled = false,
   saveDisabledTitle = "This order cannot be saved",
   onSave = null,
+  onClear = null,
+  clearDisabled = false,
   onExit,
-  onNewOrder,
-  onHeldOrders,
   onActivity,
-  onToggleFullscreen,
 }) {
   const shortOrderId = orderId
     ? String(orderId).slice(0, 8).toUpperCase()
@@ -63,8 +57,8 @@ export default function PosHeader({
   const statusStyle = STATUS_STYLES[normalizedStatus] || FALLBACK_STYLE;
 
   return (
-    <header className="flex flex-col gap-1 border-b border-border bg-card px-2 py-1.5 sm:flex-row sm:items-center sm:gap-2 sm:px-4 sm:py-1.5">
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+    <header className="relative flex flex-col gap-1 border-b border-border bg-card px-2 py-1.5 sm:flex-row sm:items-center sm:gap-2 sm:px-4 sm:py-1.5">
+      <div className="flex min-w-0 items-center gap-1.5 pr-32 sm:flex-1 sm:gap-2 sm:pr-0">
         <Button
           type="button"
           variant="secondary"
@@ -124,18 +118,67 @@ export default function PosHeader({
         </div>
       </div>
 
-      <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:ml-auto sm:w-auto sm:flex-1 sm:justify-end sm:overflow-visible">
+      <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto pr-32 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:ml-auto sm:w-auto sm:flex-1 sm:justify-end sm:overflow-visible sm:pr-0">
         {staffControl && <div className="flex shrink-0 items-center">{staffControl}</div>}
 
         <div className="mr-0.5 hidden items-center rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[9px] font-semibold text-success sm:flex">
           Online
         </div>
 
+        {activityEnabled && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px]"
+            onClick={onActivity}
+            aria-label="Order activity history"
+            title="Order activity history"
+          >
+            <History className="h-3.5 w-3.5" />
+            <span>Activity</span>
+          </Button>
+        )}
+
+        {(isCompleted || invoiceAvailable) && onOpenInvoice && (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px]"
+            onClick={onOpenInvoice}
+            title="Open invoice"
+          >
+            <ReceiptText className="h-3.5 w-3.5" />
+            <span>Invoice</span>
+          </Button>
+        )}
+      </div>
+
+      {/*
+       * Clear and Save stay pinned to the right on phones and sit last in the
+       * desktop header, so neither disappears with the scrolling actions.
+       */}
+      <div className="absolute right-2 top-1.5 z-10 flex shrink-0 items-center gap-1 sm:static sm:right-auto sm:top-auto sm:ml-2">
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px] disabled:opacity-50"
+          className="h-7 gap-1 rounded-lg px-1.5 text-[10px] disabled:opacity-50"
+          onClick={onClear}
+          disabled={!onClear || clearDisabled}
+          aria-label="Clear bill"
+          title="Remove every item from this bill"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>Clear</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="h-7 gap-1 rounded-lg px-1.5 text-[10px] disabled:opacity-50"
           onClick={onSave}
           disabled={!onSave || saving || !hasUnsavedChanges || saveDisabled}
           aria-label="Save order changes"
@@ -154,79 +197,6 @@ export default function PosHeader({
           )}
           <span>{saving ? "Saving" : "Save"}</span>
         </Button>
-
-        {activityEnabled && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px]"
-            onClick={onActivity}
-            aria-label="Order activity history"
-            title="Order activity history"
-          >
-            <History className="h-3.5 w-3.5" />
-            <span>Activity</span>
-          </Button>
-        )}
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px]"
-          onClick={onHeldOrders}
-          title="Held orders"
-        >
-          <PauseCircle className="h-3.5 w-3.5" />
-          <span>Held</span>
-          {heldCount > 0 && (
-            <span className="rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
-              {heldCount}
-            </span>
-          )}
-        </Button>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px]"
-          onClick={onNewOrder}
-          title="New order"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>New</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          className="hidden h-7 w-7 shrink-0 rounded-lg sm:inline-flex"
-          onClick={onToggleFullscreen}
-          aria-label="Toggle fullscreen"
-        >
-          {fullscreen ? (
-            <Shrink className="h-3.5 w-3.5" />
-          ) : (
-            <Expand className="h-3.5 w-3.5" />
-          )}
-        </Button>
-
-        {(isCompleted || invoiceAvailable) && onOpenInvoice && (
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            className="h-7 shrink-0 gap-1 rounded-lg px-1.5 text-[10px]"
-            onClick={onOpenInvoice}
-            title="Open invoice"
-          >
-            <ReceiptText className="h-3.5 w-3.5" />
-            <span>Invoice</span>
-          </Button>
-        )}
       </div>
     </header>
   );

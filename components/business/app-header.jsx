@@ -14,6 +14,7 @@ import {
   ClipboardList,
   Contact,
   Crown,
+  Expand,
   ExternalLink,
   FolderTree,
   Gift,
@@ -22,10 +23,13 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  MonitorSmartphone,
   Package,
+  PauseCircle,
   ReceiptText,
   RotateCcw,
   Settings,
+  Shrink,
   Sparkles,
   Store,
   Users,
@@ -413,8 +417,8 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
   };
 
   /*
-   * A page can publish a one-line subtitle (the orders screen shows its
-   * live record count there). The page sets `window.__forkkitSubtitle`
+   * A page can publish a one-line subtitle under its title. The page sets
+   * `window.__forkkitSubtitle`
    * and fires a `forkkit:subtitle` event; the header mirrors it under
    * the title and forgets it the moment the page navigates away.
    */
@@ -429,6 +433,38 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
 
     return () => window.removeEventListener("forkkit:subtitle", onSubtitle);
   }, []);
+
+  /*
+   * The POS register publishes its Held / fullscreen callbacks here so the
+   * shared header can carry those controls. It clears them on unmount, which
+   * keeps them off every other business page.
+   */
+  const [posActions, setPosActions] = useState(null);
+
+  useEffect(() => {
+    setPosActions(window.__forkkitPosActions || null);
+
+    const onPosActions = (event) => setPosActions(event.detail || null);
+
+    window.addEventListener("forkkit:pos-actions", onPosActions);
+
+    return () => window.removeEventListener("forkkit:pos-actions", onPosActions);
+  }, []);
+
+  /*
+   * Same POS entitlement the Orders screen uses: read + create + edit orders
+   * and read products, with the owner/manager roles always allowed.
+   */
+  const privilegedRole = ["owner", "manager", "super_admin"].includes(
+    String(user?.role || "").toLowerCase(),
+  );
+
+  const canUsePos =
+    privilegedRole ||
+    (canAccess(user?.permissions, "orders", "read") &&
+      canAccess(user?.permissions, "orders", "create") &&
+      canAccess(user?.permissions, "orders", "edit") &&
+      canAccess(user?.permissions, "products", "read"));
 
   /*
    * One shared AudioContext, woken up by the first tap anywhere on the
@@ -1076,12 +1112,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
             <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-neutral-900 sm:text-[15px]">
               {title}
             </h1>
-
-            {subtitle?.count !== undefined && (
-              <span className="shrink-0 rounded-full bg-primary text-primary-foreground px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm">
-                {subtitle.count} Records
-              </span>
-            )}
           </span>
 
           {subtitle?.text && (
@@ -1093,6 +1123,70 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+        {/* POS-only controls, published by the register while it is mounted. */}
+        {posActions && (
+          <>
+            <button
+              type="button"
+              onClick={posActions.onHeldOrders}
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+              title="Held orders"
+              aria-label="Held orders"
+            >
+              <PauseCircle className="h-[17px] w-[17px]" />
+              {posActions.heldCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                  {posActions.heldCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={posActions.onToggleFullscreen}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900"
+              title={posActions.fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              aria-label="Toggle fullscreen"
+            >
+              {posActions.fullscreen ? (
+                <Shrink className="h-[17px] w-[17px]" />
+              ) : (
+                <Expand className="h-[17px] w-[17px]" />
+              )}
+            </button>
+
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-5 w-px bg-neutral-200 sm:mx-1"
+            />
+          </>
+        )}
+
+        {/* NEW POS */}
+        {canUsePos && (
+          <>
+            <Link
+              href="/business/orders?view=pos&newOrder=1"
+              onClick={(event) => {
+                if (posActions?.onNewOrder) {
+                  event.preventDefault();
+                  posActions.onNewOrder();
+                }
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-2 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90"
+              title="Start a new POS order"
+            >
+              <MonitorSmartphone className="h-3.5 w-3.5" />
+              <span>New POS</span>
+            </Link>
+
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-5 w-px bg-neutral-200 sm:mx-1"
+            />
+          </>
+        )}
+
         {/* NOTIFICATIONS */}
         {canViewNotifications && (
         <div className="relative" ref={bellRef}>
@@ -1337,6 +1431,11 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
           )}
         </div>
         )}
+
+        <span
+          aria-hidden="true"
+          className="mx-0.5 h-5 w-px bg-neutral-200 sm:mx-1"
+        />
 
         {/* PROFILE */}
         <div className="relative" ref={profileRef}>

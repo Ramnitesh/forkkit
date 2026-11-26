@@ -24,7 +24,6 @@ import {
   ORDER_STATUS_OPTIONS,
   DEFAULT_ORDER_STATUS,
   normalizeOrderStatus,
-  getOrderStatusLabel,
   canEditMembership,
   canEditRecord,
 } from "@/lib/order-status";
@@ -47,7 +46,6 @@ import {
   withOrphanStage,
   buildStageStatusMap,
   stageKeyForStatus,
-  getStatusLabel,
   canonicalStatusKey,
   withCurrentStatusOption,
 } from "@/lib/order-status-config";
@@ -77,7 +75,6 @@ import {
   MapPin,
   Monitor,
   ShoppingBag,
-  ShoppingCart,
   User,
   Utensils,
   X,
@@ -88,8 +85,8 @@ import {
   CreditCard,
   Crown,
   History,
+  LayoutGrid,
   Loader2,
-  MonitorSmartphone,
   Pencil,
   Receipt,
   RefreshCw,
@@ -2363,20 +2360,10 @@ function OrdersWorkspace() {
     ["owner", "manager", "super_admin"].includes(me?.role) ||
     canAccess(me?.permissions, "orders", "edit");
 
-  const canReadOrders =
-    ["owner", "manager", "super_admin"].includes(me?.role) ||
-    canAccess(me?.permissions, "orders", "read");
-
-  const canReadProducts =
-    ["owner", "manager", "super_admin"].includes(me?.role) ||
-    canAccess(me?.permissions, "products", "read");
 
   const canEditResources =
     ["owner", "manager", "super_admin"].includes(me?.role) ||
     canAccess(me?.permissions, "resources", "edit");
-
-  const canUsePos =
-    canReadOrders && canCreateOrders && canEditOrders && canReadProducts;
 
   /*
    * The tenant's resolved status workflows (lib/order-status-config.js):
@@ -2430,13 +2417,6 @@ function OrdersWorkspace() {
     recordStatusKind,
     draftStatus || selectedOrder?.status,
   );
-
-  const posParams = new URLSearchParams(searchParams.toString());
-  posParams.set("view", "pos");
-  // The button's whole point is starting a bill, so the register is told
-  // to land with the Add customer dialog already open.
-  posParams.set("newOrder", "1");
-  const posHref = `/business/orders?${posParams.toString()}`;
 
   /* --------------------------------------------------------
      SETTLED RECORDS ARE READ-ONLY
@@ -3500,24 +3480,6 @@ function OrdersWorkspace() {
     [stages],
   );
 
-  const getStageActionHint = (status) => {
-    const s = String(status || "").toLowerCase();
-    if (s === "pending") return "Action needed: Confirm";
-    if (s === "confirmed") return "Ready to prepare";
-    if (s === "preparing") return "In progress";
-    if (s === "ready") return "Ready for pickup/service";
-    if (s === "in_transit") return "Out for delivery";
-    if (s === "delivered") return "Awaiting completion";
-    if (s === "completed") return "Delivered & checked out";
-    if (s === "cancelled") return "Void or refunded";
-    if (["on_hold", "hold"].includes(s)) return "On hold";
-    if (["processing", "in_progress"].includes(s)) return "In progress";
-    if (["out_for_delivery", "dispatched"].includes(s))
-      return "Out for delivery";
-    if (["awaiting", "review"].includes(s)) return "Needs review";
-    return "Other status";
-  };
-
   // ============================================================
   // COUNTS
   // ============================================================
@@ -3551,22 +3513,7 @@ function OrdersWorkspace() {
 
   const orderLabel = isSalon ? "Service Orders" : "Orders";
 
-  /*
-   * The record count and its one-line description used to sit in a card
-   * on this page; now the shared header carries them as the subtitle
-   * under "Orders". Publish on every change, clear on the way out so
-   * other pages don't inherit a stale count.
-   */
-  useEffect(() => {
-    const detail = {
-      count: loading ? "…" : Number(scopeTotal || 0).toLocaleString("en-IN"),
-    };
-
-    window.__forkkitSubtitle = detail;
-
-    window.dispatchEvent(new CustomEvent("forkkit:subtitle", { detail }));
-  }, [loading, scopeTotal]);
-
+  /* Clear any subtitle a previous page published so it doesn't leak here. */
   useEffect(
     () => () => {
       window.__forkkitSubtitle = null;
@@ -3640,18 +3587,6 @@ function OrdersWorkspace() {
       .map((id) => resourceList.find((resource) => resource.id === id)?.name)
       .filter(Boolean)
       .join(", ");
-
-  const resourceLabelFor = (order) => {
-    const ids =
-      Array.isArray(order?.resourceIds) && order.resourceIds.length > 0
-        ? order.resourceIds
-        : order?.resourceId
-          ? [order.resourceId]
-          : [];
-    const names = resourceNamesForIds(ids);
-
-    return names || String(order?.customer?.tableNumber || "").trim();
-  };
 
   const openCreateDialog = () => {
     setCreateForm({
@@ -4710,9 +4645,8 @@ function OrdersWorkspace() {
 
   return (
     <div className="space-y-3">
-      {/* TYPE FILTER TABS (Orders vs Appointments) - the record count and
-          description live in the shared header's subtitle; the actions sit
-          on the right end of this tab line. */}
+      {/* TYPE FILTER TABS - icon-led on every size, stacked on mobile, with
+          the count badged onto the icon. */}
       <nav className="flex flex-col gap-2 border-b border-border/80 pb-1 sm:flex-row sm:items-end sm:justify-between">
         <div className="-mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:gap-2 sm:px-0">
           {[
@@ -4720,7 +4654,7 @@ function OrdersWorkspace() {
               key: "all",
               label: "All",
               count: scopeTotal,
-              icon: null,
+              icon: LayoutGrid,
             },
             ...(access.hasOrders
               ? [
@@ -4728,7 +4662,7 @@ function OrdersWorkspace() {
                     key: "order",
                     label: orderLabel,
                     count: typeCounts.order,
-                    icon: null,
+                    icon: ShoppingBag,
                   },
                 ]
               : []),
@@ -4747,7 +4681,7 @@ function OrdersWorkspace() {
                   {
                     key: "resource",
                     label: "Resources",
-                    count: null,
+                    count: resourceList.length,
                     icon: Armchair,
                   },
                 ]
@@ -4760,67 +4694,73 @@ function OrdersWorkspace() {
               <button
                 key={tab.key}
                 onClick={() => setTypeFilter(tab.key)}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-[13px] transition-all sm:px-3.5 sm:text-sm ${
+                className={`flex shrink-0 flex-col items-center justify-center gap-1 border-b-2 px-3 py-2 text-[12px] transition-all sm:flex-row sm:gap-2 sm:px-3.5 sm:py-2.5 sm:text-sm ${
                   isActive
-                    ? tab.key === "booking"
+                    ? tab.key === "booking" || tab.key === "order"
                       ? "border-info font-bold text-info"
-                      : tab.key === "order"
-                        ? "border-info text-info-foreground"
-                        : "border-border text-foreground"
+                      : "border-border text-foreground"
                     : "border-transparent font-semibold text-muted-foreground hover:border-border hover:text-foreground"
                 }`}
               >
-                {Icon ? <Icon className="h-4 w-4 opacity-70" /> : null}
-                {tab.label}
-                {tab.count !== null && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ isActive ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground" }`}
-                  >
-                    {loading ? "…" : tab.count}
-                  </span>
-                )}
+                <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+                  <Icon className={`h-4 w-4 ${isActive ? "" : "opacity-70"}`} />
+                  {tab.count !== null && (
+                    <span
+                      className={`absolute -right-1.5 -top-1 flex min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-[14px] ${
+                        isActive
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {loading ? "…" : tab.count}
+                    </span>
+                  )}
+                </span>
+
+                <span className="flex items-center gap-1 whitespace-nowrap">
+                  {tab.label}
+                  {tab.key === "all" && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (!refreshing) loadOrders(false);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          if (!refreshing) loadOrders(false);
+                        }
+                      }}
+                      aria-label="Refresh records"
+                      title="Refresh records"
+                      className={`ml-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition hover:bg-muted ${
+                        refreshing ? "cursor-wait" : ""
+                      }`}
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${
+                          refreshing
+                            ? "animate-spin text-primary"
+                            : "text-muted-foreground"
+                        }`}
+                      />
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}
         </div>
-        <div className="flex items-center gap-2 pb-1.5 sm:pb-0">
-          <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-success-surface0"></span>
-            Live auto-refresh enabled
-          </span>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => loadOrders(false)}
-            disabled={refreshing}
-            title="Refresh records"
-            className="h-10 w-10 shrink-0 rounded-lg border-border bg-card text-muted-foreground hover:bg-muted"
-          >
-            <RefreshCw
-              className={`h-4 w-4 text-muted-foreground ${refreshing ? "animate-spin" : ""}`}
-            />
-          </Button>
-
-          {canUsePos && (
-            <Button
-              asChild
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-primary text-primary-foreground px-4 text-sm font-semibold shadow-none shadow-none transition hover:shadow-none hover:shadow-none hover:brightness-105 sm:w-auto sm:flex-none hover:bg-primary/90"
-            >
-              <Link href={posHref}>
-                <MonitorSmartphone className="mr-1.5 h-4 w-4 text-primary-foreground" />
-                <span className="truncate">POS New Order / Appointment</span>
-              </Link>
-            </Button>
-          )}
-        </div>
       </nav>
 
       {typeFilter !== "resource" && (
         <>
           {/* WORKFLOW STEPPER TABS */}
-          <section className="bg-card rounded-xl border border-border p-2 sm:p-2.5 shadow-none">
+          <section>
             <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:overflow-visible md:pb-0 xl:grid-cols-5">
               {stages
                 .filter(
@@ -4894,7 +4834,7 @@ function OrdersWorkspace() {
 
           {/* FILTER TOOLBAR - one search field and one filter sheet, so
               mobile never stacks a separate box per filter. */}
-          <section className="rounded-xl border border-border bg-card p-2.5 shadow-none sm:p-3">
+          <section>
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
@@ -5951,16 +5891,13 @@ function OrdersWorkspace() {
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Current Stage:
                 </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded">
-                  {activeStageDef && (
-                    <span
-                      className={`px-2 py-0.5 rounded border ${ ( STAGE_THEMES[activeStageDef.key] || DEFAULT_STAGE_THEME ).badgeActive }`}
-                    >
-                      {activeStageDef.label} (
-                      {stageCounts[activeStageDef.key] || 0})
-                    </span>
-                  )}
-                </span>
+                {activeStageDef && (
+                  <span
+                    className={`px-2 py-0.5 rounded border text-xs font-semibold ${ ( STAGE_THEMES[activeStageDef.key] || DEFAULT_STAGE_THEME ).badgeActive }`}
+                  >
+                    {STAGE_HINTS[activeStageDef.key] || activeStageDef.label}
+                  </span>
+                )}
               </div>
               <div className="text-xs text-muted-foreground">
                 Showing{" "}
@@ -5984,23 +5921,18 @@ function OrdersWorkspace() {
               {stageOrders.map((o) => {
                 const type = getRecordType(o);
                 const customer = o.customer || {};
+                const isBookingRow = type === "booking";
+                const rowTime = isBookingRow
+                  ? o.scheduledAt || o.createdAt
+                  : o.createdAt || o.scheduledAt;
+                const timeLabel = isBookingRow ? "Schedule" : "Ordered on";
+                const rowStageKey = stageKeyForStatus(stages, o.status);
                 const itemCount = Array.isArray(o.items)
                   ? o.items.reduce(
                       (sum, item) => sum + Number(item?.qty || 1),
                       0,
                     )
                   : 0;
-                const rowTime = o.scheduledAt || o.createdAt;
-                const rowStageKey = stageKeyForStatus(stages, o.status);
-                const rowTheme =
-                  STAGE_THEMES[rowStageKey] || DEFAULT_STAGE_THEME;
-                const statusLabel =
-                  getStatusLabel(
-                    resolvedStatusConfig,
-                    getRecordKind(o) === "booking" ? "bookings" : "orders",
-                    o.status,
-                  ) || getOrderStatusLabel(o.status);
-                const resourceLabel = resourceLabelFor(o);
                 const payment = getPaymentState(o);
                 const upiPayment = getUpiPaymentForOrder(tenantInfo, o);
                 const paymentLabel =
@@ -6033,20 +5965,22 @@ function OrdersWorkspace() {
                     }}
                     className="w-full p-4 text-left transition hover:bg-muted"
                   >
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-none">
-                        {type === "booking" ? (
-                          <CalendarDays className="h-5 w-5" />
-                        ) : (
-                          <ShoppingCart className="h-5 w-5" />
-                        )}
-                      </div>
-
+                    <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="truncate text-sm font-bold text-foreground">
                             {customer.name || "Unknown customer"}
                           </span>
+                          <span className="text-xs text-muted-foreground">
+                            {customer.phone || "No phone"}
+                          </span>
+                        </div>
+
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                          <span className="font-mono font-semibold text-muted-foreground">
+                            #{String(o.id).slice(0, 8).toUpperCase()}
+                          </span>
+                          <span>•</span>
                           <span
                             className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${ type === "booking" ? "border-info/30 bg-info-surface text-primary" : "border-info/30 bg-info-surface text-info-foreground" }`}
                           >
@@ -6059,65 +5993,18 @@ function OrdersWorkspace() {
                                 : "Order"}
                           </span>
                         </div>
+                      </div>
 
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                          <span className="font-mono font-semibold text-muted-foreground">
-                            #{String(o.id).slice(0, 8).toUpperCase()}
+                      <div className="flex shrink-0 items-start gap-2">
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="text-sm font-bold text-foreground">
+                            {inr(o.total)}
                           </span>
-                          <span>•</span>
-                          <span>{customer.phone || "No phone"}</span>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${rowTheme.badge}`}
-                      >
-                        {statusLabel}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                          Schedule
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-foreground">
-                          {rowTime ? formatRowTime(rowTime) : "-"}
-                          {rowTime ? ` · ${formatRowDate(rowTime)}` : ""}
-                        </p>
-                        {o.scheduledAt && (
-                          <p className="text-[10px] text-muted-foreground">
-                            {getDurationMinutes(o)}m
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                          {type === "booking"
-                            ? isSalon
-                              ? "Resource / Table"
-                              : "Resource"
-                            : "Table / Resource"}
-                        </p>
-                        <p
-                          className={`mt-0.5 flex items-center gap-1 truncate text-xs font-semibold ${ resourceLabel ? "text-foreground" : "text-muted-foreground/60" }`}
-                        >
-                          <Armchair className="h-3 w-3 shrink-0" />
-                          {resourceLabel ||
-                            (type === "booking" ? "Not assigned" : "—")}
-                        </p>
-                      </div>
-
-                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
-                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                          Items / Payment
-                        </p>
-                        <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-card px-1 text-[10px] text-foreground ring-1 ring-border">
-                            {itemCount > 0 ? itemCount : 0}
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${ PAYMENT_STATE_STYLES[payment.key] || PAYMENT_STATE_STYLES.unpaid }`}
+                          >
+                            {paymentLabel}
                           </span>
-                          <span className="truncate">{paymentLabel}</span>
                           {o.paymentScreenshot ? (
                             <a
                               href={o.paymentScreenshot}
@@ -6135,52 +6022,59 @@ function OrdersWorkspace() {
                               Proof
                             </a>
                           ) : null}
+                        </div>
+                        <ChevronRight className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
+                        <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
+                          {timeLabel}
                         </p>
+                        <p className="mt-0.5 text-xs font-semibold text-foreground">
+                          {rowTime ? formatRowTime(rowTime) : "-"}
+                          {rowTime ? ` · ${formatRowDate(rowTime)}` : ""}
+                        </p>
+                        {o.scheduledAt && (
+                          <p className="text-[10px] text-muted-foreground">
+                            {getDurationMinutes(o)}m
+                          </p>
+                        )}
                       </div>
 
-                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2 text-right">
+                      <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
                         <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                          Total
+                          Items
                         </p>
-                        <p className="mt-0.5 text-sm font-bold text-foreground">
-                          {inr(o.total)}
+                        <p className="mt-0.5 text-xs font-semibold text-foreground">
+                          {itemCount}
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center text-[11px] font-medium ${rowTheme.text}`}
-                      >
-                        {getStageActionHint(o.status)}
-                      </span>
-                      <div className="inline-flex items-center gap-2">
-                        {upiPayment && (
-                          <UpiPayButton
-                            payment={upiPayment}
-                            size="sm"
-                            className="h-7 px-2 text-[11px]"
-                          />
-                        )}
-                        {(rowStageKey === "completed" ||
-                          (o.invoiceId && o.invoiceStatus === "issued")) && (
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openInvoice(o);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-muted-foreground transition hover:border-primary hover:text-primary"
-                          >
-                            <Receipt className="h-3.5 w-3.5" />
-                            Invoice
-                          </button>
-                        )}
-                        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-muted-foreground">
-                          View details
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
+                    <div className="mt-2 flex items-center justify-end gap-2">
+                      {upiPayment && (
+                        <UpiPayButton
+                          payment={upiPayment}
+                          size="sm"
+                          className="h-7 px-2 text-[11px]"
+                        />
+                      )}
+                      {(rowStageKey === "completed" ||
+                        (o.invoiceId && o.invoiceStatus === "issued")) && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openInvoice(o);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-muted-foreground transition hover:border-primary hover:text-primary"
+                        >
+                          <Receipt className="h-3.5 w-3.5" />
+                          Invoice
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -6198,16 +6092,13 @@ function OrdersWorkspace() {
                       Lifecycle Progression
                     </th>
                     <th className="py-3 px-4 text-left" scope="col">
-                      Schedule &amp; Duration
+                      Date &amp; Duration
                     </th>
                     <th className="py-3 px-3 text-center" scope="col">
                       Items
                     </th>
-                    <th className="py-3 px-3 text-center" scope="col">
+                    <th className="py-3 px-3 text-right" scope="col">
                       Payment
-                    </th>
-                    <th className="py-3 px-4 text-left" scope="col">
-                      Status Badge
                     </th>
                     <th className="py-3 px-5 text-right" scope="col">
                       Total Amount
@@ -6244,28 +6135,22 @@ function OrdersWorkspace() {
                         ),
                       ) > 0;
 
-                    // Bookings lead with their slot; orders fall back to when
-                    // the record was raised.
-                    const rowTime = o.scheduledAt || o.createdAt;
-                    const resourceLabel = resourceLabelFor(o);
+                    // Bookings show their slot; orders and services show
+                    // when the record was placed.
+                    const isBookingRow = type === "booking";
+                    const rowTime = isBookingRow
+                      ? o.scheduledAt || o.createdAt
+                      : o.createdAt || o.scheduledAt;
+                    const timeLabel = isBookingRow ? "Schedule" : "Ordered on";
                     const upiPayment = getUpiPaymentForOrder(tenantInfo, o);
 
                     const rowStageKey = stageKeyForStatus(stages, o.status);
-                    const rowTheme =
-                      STAGE_THEMES[rowStageKey] || DEFAULT_STAGE_THEME;
                     const rowStageIndex = workflowStages.findIndex(
                       (step) => step.key === rowStageKey,
                     );
                     const rowIsCompleted = rowStageKey === "completed";
                     const rowIsCancelled = rowStageKey === "cancelled";
                     const rowIsOrphan = rowStageKey === "orphan";
-                    const actionHint = getStageActionHint(o.status);
-                    const statusLabel =
-                      getStatusLabel(
-                        resolvedStatusConfig,
-                        getRecordKind(o) === "booking" ? "bookings" : "orders",
-                        o.status,
-                      ) || getOrderStatusLabel(o.status);
                     return (
                       <tr
                         key={o.id}
@@ -6273,38 +6158,31 @@ function OrdersWorkspace() {
                         className="hover:bg-muted/80 transition-colors group cursor-pointer"
                       >
                         <td className="py-4 px-5">
-                          <div className="flex items-center space-x-3">
-                            <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-none">
-                              {type === "booking" ? (
-                                <CalendarDays className="w-5 h-5" />
-                              ) : (
-                                <ShoppingCart className="w-5 h-5" />
-                              )}
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-foreground">
+                                {customer.name || "Unknown customer"}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {customer.phone || "No phone"}
+                              </span>
                             </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-foreground">
-                                  {customer.name || "Unknown customer"}
-                                </span>
-                                <span
-                                  className={`px-1.5 py-0.2 rounded text-[10px] font-medium border ${type === "booking" ? "bg-info-surface text-primary border-info/30" : "bg-info-surface text-info-foreground border-info/30"}`}
-                                >
-                                  {type === "booking"
-                                    ? isSalon
-                                      ? "Appointment"
-                                      : "Booking"
-                                    : isSalon
-                                      ? "Service Order"
-                                      : "Order"}
-                                </span>
-                              </div>
-                              <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                                <span className="font-mono text-muted-foreground font-semibold">
-                                  #{String(o.id).slice(0, 8).toUpperCase()}
-                                </span>
-                                <span>•</span>
-                                <span>{customer.phone || "No phone"}</span>
-                              </div>
+                            <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                              <span className="font-mono text-muted-foreground font-semibold">
+                                #{String(o.id).slice(0, 8).toUpperCase()}
+                              </span>
+                              <span>•</span>
+                              <span
+                                className={`px-1.5 py-0.2 rounded text-[10px] font-medium border ${type === "booking" ? "bg-info-surface text-primary border-info/30" : "bg-info-surface text-info-foreground border-info/30"}`}
+                              >
+                                {type === "booking"
+                                  ? isSalon
+                                    ? "Appointment"
+                                    : "Booking"
+                                  : isSalon
+                                    ? "Service Order"
+                                    : "Order"}
+                              </span>
                             </div>
                           </div>
                         </td>
@@ -6343,15 +6221,13 @@ function OrdersWorkspace() {
                                                   className={`h-1.5 rounded-full mb-1 ${rowIsCompleted ? "bg-success-surface0" : rowIsCancelled ? "bg-danger" : "bg-muted"}`}
                               />
                             )}
-                            <span
-                              className={`text-[11px] font-medium flex items-center ${rowTheme.text}`}
-                            >
-                              {actionHint}
-                            </span>
                           </div>
                         </td>
 
                         <td className="py-4 px-4">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60">
+                            {timeLabel}
+                          </div>
                           <div className="text-foreground font-semibold text-xs md:text-sm">
                             {rowTime ? formatRowTime(rowTime) : "-"}
                           </div>
@@ -6361,19 +6237,13 @@ function OrdersWorkspace() {
                               ? ` · ${getDurationMinutes(o)}m`
                               : ""}
                           </div>
-                          {resourceLabel && (
-                            <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                              <Armchair className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{resourceLabel}</span>
-                            </div>
-                          )}
                         </td>
                         <td className="py-4 px-3 text-center">
                           <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-muted text-xs font-semibold text-foreground">
                             {itemCount > 0 ? itemCount : 0}
                           </span>
                         </td>
-                        <td className="py-4 px-3 text-center">
+                        <td className="py-4 px-3 text-right">
                           {(() => {
                             const ps = getPaymentState(o);
                             if (ps.key === "paid")
@@ -6435,24 +6305,6 @@ function OrdersWorkspace() {
                               Proof
                             </a>
                           ) : null}
-                        </td>
-                        <td className="py-4 px-4">
-                          <div className="inline-flex flex-col items-start">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rowTheme.badge}`}
-                            >
-                              {statusLabel}
-                            </span>
-                            <span className="text-[11px] text-muted-foreground/60 mt-0.5 ml-1">
-                              {type === "booking"
-                                ? isSalon
-                                  ? "Appointments"
-                                  : "Bookings"
-                                : isSalon
-                                  ? "Service Orders"
-                                  : "Orders"}
-                            </span>
-                          </div>
                         </td>
                         <td className="py-4 px-5 text-right">
                           <span className="text-base font-bold text-foreground">
@@ -7169,7 +7021,7 @@ function OrdersWorkspace() {
                   {resourceDetailTab === "bookings" &&
                     !resourceBookingsLoading &&
                     resourceBookings.length > 0 && (
-                      <section className="rounded-xl border border-border bg-card p-2.5 shadow-none sm:p-3">
+                      <section>
                         <div className="flex items-center gap-2">
                           <div className="relative min-w-0 flex-1">
                             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60" />
@@ -7435,18 +7287,13 @@ function OrdersWorkspace() {
                               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground shrink-0">
                                 Current Stage:
                               </span>
-                              <span className="text-xs font-semibold px-2 py-0.5 rounded">
-                                <span
-                                  className={`px-2 py-0.5 rounded border ${ ( STAGE_THEMES[ resourceActiveStage?.key ] || DEFAULT_STAGE_THEME ).badgeActive }`}
-                                >
-                                  {resourceActiveStage
-                                    ? `${resourceActiveStage.label} (${
-                                        stageCountsLocal[
-                                          resourceActiveStage.key
-                                        ] || 0
-                                      })`
-                                    : `All stages (${stageFiltered.length})`}
-                                </span>
+                              <span
+                                className={`px-2 py-0.5 rounded border text-xs font-semibold ${ ( STAGE_THEMES[ resourceActiveStage?.key ] || DEFAULT_STAGE_THEME ).badgeActive }`}
+                              >
+                                {resourceActiveStage
+                                  ? STAGE_HINTS[resourceActiveStage.key] ||
+                                    resourceActiveStage.label
+                                  : "All stages"}
                               </span>
                               <span className="text-[11px] text-muted-foreground/60 truncate">
                                 Bookings for{" "}
@@ -7471,13 +7318,6 @@ function OrdersWorkspace() {
                               const customer = o.customer || {};
                               const recordId =
                                 o.bookingId || o.orderId || o.id || "";
-                              const itemCount = Array.isArray(o.items)
-                                ? o.items.reduce(
-                                    (sum, item) =>
-                                      sum + Number(item?.qty || 1),
-                                    0,
-                                  )
-                                : 0;
                               const rowTime =
                                 o.scheduledAt || o.createdAt;
                               const statusValue =
@@ -7489,16 +7329,6 @@ function OrdersWorkspace() {
                                 stages,
                                 statusValue,
                               );
-                              const rowTheme =
-                                STAGE_THEMES[rowStageKey] ||
-                                DEFAULT_STAGE_THEME;
-                              const statusLabel =
-                                getStatusLabel(
-                                  resolvedStatusConfig,
-                                  "bookings",
-                                  statusValue,
-                                ) ||
-                                getOrderStatusLabel(statusValue);
                               const rowTotal = Number(
                                 o.total ||
                                   o.orderTotal ||
@@ -7535,21 +7365,14 @@ function OrdersWorkspace() {
                                   }
                                   className="w-full p-4 text-left transition hover:bg-primary/5/40"
                                 >
-                                  <div className="flex items-start gap-3">
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-none">
-                                      <CalendarDays className="h-5 w-5" />
-                                    </div>
-
+                                  <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-1.5">
                                         <span className="truncate text-sm font-bold text-foreground">
-                                          {customer.name ||
-                                            "Unknown customer"}
+                                          {customer.name || "Unknown customer"}
                                         </span>
-                                        <span className="rounded border border-info/30 bg-info-surface px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                                          {isSalon
-                                            ? "Appointment"
-                                            : "Booking"}
+                                        <span className="text-xs text-muted-foreground">
+                                          {customer.phone || "No phone"}
                                         </span>
                                       </div>
                                       <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
@@ -7560,20 +7383,47 @@ function OrdersWorkspace() {
                                             .toUpperCase()}
                                         </span>
                                         <span>•</span>
-                                        <span>
-                                          {customer.phone || "No phone"}
+                                        <span className="rounded border border-info/30 bg-info-surface px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                                          {isSalon ? "Appointment" : "Booking"}
                                         </span>
                                       </div>
                                     </div>
 
-                                    <span
-                                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${rowTheme.badge}`}
-                                    >
-                                      {statusLabel}
-                                    </span>
+                                    <div className="flex shrink-0 items-start gap-2">
+                                      <div className="flex flex-col items-end gap-1">
+                                        <span className="text-sm font-bold text-foreground">
+                                          {inr(rowTotal)}
+                                        </span>
+                                        <span
+                                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${ PAYMENT_STATE_STYLES[payment.key] || PAYMENT_STATE_STYLES.unpaid }`}
+                                        >
+                                          {paymentLabel}
+                                        </span>
+                                        {o.paymentScreenshot ? (
+                                          <a
+                                            href={o.paymentScreenshot}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(event) =>
+                                              event.stopPropagation()
+                                            }
+                                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 hover:underline"
+                                          >
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                              src={o.paymentScreenshot}
+                                              alt=""
+                                              className="h-3.5 w-3.5 rounded object-cover"
+                                            />
+                                            Proof
+                                          </a>
+                                        ) : null}
+                                      </div>
+                                      <ChevronRight className="mt-0.5 h-4 w-4 text-muted-foreground" />
+                                    </div>
                                   </div>
 
-                                  <div className="mt-3 grid grid-cols-2 gap-2">
+                                  <div className="mt-3 grid grid-cols-1 gap-2">
                                     <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
                                       <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
                                         Schedule
@@ -7600,59 +7450,6 @@ function OrdersWorkspace() {
                                                 : "s"
                                             }`
                                           : ""}
-                                      </p>
-                                    </div>
-
-                                    <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
-                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                                        Items / Payment
-                                      </p>
-                                      <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-card px-1 text-[10px] text-foreground ring-1 ring-border">
-                                          {itemCount > 0 ? itemCount : 0}
-                                        </span>
-                                        <span className="truncate">
-                                          {paymentLabel}
-                                        </span>
-                                        {o.paymentScreenshot ? (
-                                          <a
-                                            href={o.paymentScreenshot}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            onClick={(event) =>
-                                              event.stopPropagation()
-                                            }
-                                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 hover:underline"
-                                          >
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img
-                                              src={o.paymentScreenshot}
-                                              alt=""
-                                              className="h-3.5 w-3.5 rounded object-cover"
-                                            />
-                                            Proof
-                                          </a>
-                                        ) : null}
-                                      </p>
-                                    </div>
-
-                                    <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2">
-                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                                        Stage
-                                      </p>
-                                      <p
-                                        className={`mt-0.5 flex items-center text-xs font-semibold ${rowTheme.text}`}
-                                      >
-                                        {getStageActionHint(statusValue)}
-                                      </p>
-                                    </div>
-
-                                    <div className="rounded-lg border border-border bg-muted/70 px-2.5 py-2 text-right">
-                                      <p className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground/60">
-                                        Total
-                                      </p>
-                                      <p className="mt-0.5 text-sm font-bold text-foreground">
-                                        {inr(rowTotal)}
                                       </p>
                                     </div>
                                   </div>
@@ -7689,16 +7486,10 @@ function OrdersWorkspace() {
                                     Items
                                   </th>
                                   <th
-                                    className="py-3 px-3 text-center"
+                                    className="py-3 px-3 text-right"
                                     scope="col"
                                   >
                                     Payment
-                                  </th>
-                                  <th
-                                    className="py-3 px-4 text-left"
-                                    scope="col"
-                                  >
-                                    Status Badge
                                   </th>
                                   <th
                                     className="py-3 px-5 text-right"
@@ -7757,9 +7548,6 @@ function OrdersWorkspace() {
                                           o.orderStatus ||
                                           o.status,
                                       );
-                                      const rowTheme =
-                                        STAGE_THEMES[rowStageKey] ||
-                                        DEFAULT_STAGE_THEME;
                                       const rowStageIndex =
                                         bookingSteps.findIndex(
                                           (step) => step.key === rowStageKey,
@@ -7770,22 +7558,6 @@ function OrdersWorkspace() {
                                         rowStageKey === "cancelled";
                                       const rowIsOrphan =
                                         rowStageKey === "orphan";
-                                      const actionHint = getStageActionHint(
-                                        o.bookingStatus ||
-                                          o.orderStatus ||
-                                          o.status,
-                                      );
-                                      const statusValue =
-                                        o.bookingStatus ||
-                                        o.orderStatus ||
-                                        o.status ||
-                                        "";
-                                      const statusLabel =
-                                        getStatusLabel(
-                                          resolvedStatusConfig,
-                                          "bookings",
-                                          statusValue,
-                                        ) || getOrderStatusLabel(statusValue);
                                       const rowTotal = Number(
                                         o.total ||
                                           o.orderTotal ||
@@ -7806,37 +7578,31 @@ function OrdersWorkspace() {
                                           className="group cursor-pointer transition-colors even:bg-muted/40 hover:bg-primary/5/40"
                                         >
                                           <td className="py-4 px-5">
-                                            <div className="flex items-center space-x-3">
-                                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-none">
-                                                <CalendarDays className="w-5 h-5" />
+                                            <div>
+                                              <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="font-bold text-foreground">
+                                                  {customer.name ||
+                                                    "Unknown customer"}
+                                                </span>
+                                                <span className="text-xs text-muted-foreground">
+                                                  {customer.phone || "No phone"}
+                                                </span>
                                               </div>
-                                              <div>
-                                                <div className="flex items-center gap-1.5">
-                                                  <span className="font-bold text-foreground">
-                                                    {customer.name ||
-                                                      "Unknown customer"}
-                                                  </span>
-                                                  <span
-                                                    className={`px-1.5 py-0.2 rounded text-[10px] font-medium border bg-info-surface text-primary border-info/30`}
-                                                  >
-                                                    {isSalon
-                                                      ? "Appointment"
-                                                      : "Booking"}
-                                                  </span>
-                                                </div>
-                                                <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                                                  <span className="font-mono text-muted-foreground font-semibold">
-                                                    #
-                                                    {String(recordId)
-                                                      .slice(0, 8)
-                                                      .toUpperCase()}
-                                                  </span>
-                                                  <span>•</span>
-                                                  <span>
-                                                    {customer.phone ||
-                                                      "No phone"}
-                                                  </span>
-                                                </div>
+                                              <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                                                <span className="font-mono text-muted-foreground font-semibold">
+                                                  #
+                                                  {String(recordId)
+                                                    .slice(0, 8)
+                                                    .toUpperCase()}
+                                                </span>
+                                                <span>•</span>
+                                                <span
+                                                  className={`px-1.5 py-0.2 rounded text-[10px] font-medium border bg-info-surface text-primary border-info/30`}
+                                                >
+                                                  {isSalon
+                                                    ? "Appointment"
+                                                    : "Booking"}
+                                                </span>
                                               </div>
                                             </div>
                                           </td>
@@ -7880,11 +7646,6 @@ function OrdersWorkspace() {
                                 className={`h-1.5 rounded-full mb-1 ${rowIsCompleted ? "bg-success-surface0" : rowIsCancelled ? "bg-danger" : "bg-muted"}`}
                                                 />
                                               )}
-                                              <span
-                                                className={`text-[11px] font-medium flex items-center ${rowTheme.text}`}
-                                              >
-                                                {actionHint}
-                                              </span>
                                             </div>
                                           </td>
 
@@ -7918,7 +7679,7 @@ function OrdersWorkspace() {
                                               {itemCount > 0 ? itemCount : 0}
                                             </span>
                                           </td>
-                                          <td className="py-4 px-3 text-center">
+                                          <td className="py-4 px-3 text-right">
                                             {(() => {
                                               const ps = getPaymentState(o);
                                               if (ps.key === "paid")
@@ -7966,20 +7727,6 @@ function OrdersWorkspace() {
                                                 </span>
                                               );
                                             })()}
-                                          </td>
-                                          <td className="py-4 px-4">
-                                            <div className="inline-flex flex-col items-start">
-                                              <span
-                                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rowTheme.badge}`}
-                                              >
-                                                {statusLabel}
-                                              </span>
-                                              <span className="text-[11px] text-muted-foreground/60 mt-0.5 ml-1">
-                                                {isSalon
-                                                  ? "Appointments"
-                                                  : "Bookings"}
-                                              </span>
-                                            </div>
                                           </td>
                                           <td className="py-4 px-5 text-right">
                                             <span className="text-base font-bold text-foreground">

@@ -104,7 +104,6 @@ export default function PosCart({
   onRemove,
   onNotes,
   onSaveNotes,
-  onClear,
   onPickCustomer,
   onClearCustomer,
   onToggleMembership,
@@ -441,17 +440,19 @@ export default function PosCart({
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-7 shrink-0 gap-1 rounded-lg px-2 text-[10px]"
-            onClick={onClear}
-            disabled={!cart.length || controlsDisabled}
-          >
-            <RotateCcw className="h-3 w-3" />
-            Clear
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="h-7 gap-1 rounded-lg px-2 text-[10px]"
+              onClick={onOpenProducts}
+              disabled={controlsDisabled}
+            >
+              <LayoutGrid className="h-3 w-3" />
+              Add item
+            </Button>
+          </div>
         </div>
 
         {posConfig?.showModes !== false && onModeChange && (
@@ -506,16 +507,6 @@ export default function PosCart({
               <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/60">
                 Tap a product to start a bill.
               </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="mt-3 h-7 gap-1 rounded-lg text-[10px] border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 lg:hidden"
-                onClick={onOpenProducts}
-              >
-                <LayoutGrid className="h-3 w-3" />
-                Add item
-              </Button>
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -531,14 +522,6 @@ export default function PosCart({
                   disabled={controlsDisabled}
                 />
               ))}
-              <button
-                type="button"
-                onClick={onOpenProducts}
-                className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-secondary py-1.5 text-[10px] font-medium text-secondary-foreground transition hover:bg-secondary/80 lg:hidden"
-              >
-                <LayoutGrid className="h-3 w-3" />
-                Add item
-              </button>
             </div>
           )}
         </div>
@@ -1133,13 +1116,14 @@ function CartLine({
             messageLabel={messageLabel}
             includePrices
             includeNotes={false}
-            className="mt-0.5 space-y-0.5"
+            inline
+            className="mt-0.5 w-full min-w-0"
           />
           {item.notes && !editingNotes && (
             <button
               type="button"
               onClick={() => onNotes(item.lineId, { _editingNotes: true })}
-              className="mt-0.5 block max-w-full truncate text-left text-[9px] italic text-primary"
+              className="mt-0.5 block w-full min-w-0 whitespace-normal break-words text-left text-[9px] italic leading-tight text-primary"
               title="Edit item note"
             >
               {item.notes}
