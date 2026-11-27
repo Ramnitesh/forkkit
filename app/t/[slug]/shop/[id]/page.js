@@ -16,6 +16,7 @@ import IndociaFooter from "@/components/slug/indocia-footer";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 import {
   ProductCard,
   formatInr,
@@ -221,7 +222,7 @@ export default function RetailProductPage() {
 
   const openRelated = useCallback(
     (item) => {
-      router.push(getTenantUrl(slug, `/shop/${item.id}`));
+      router.push(getTenantUrl(slug, `/shop/${productRef(item)}`));
     },
     [router, slug],
   );

@@ -49,6 +49,7 @@ import {
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 import { isCodEnabled } from "@/lib/payment-settings";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import { whatsappNumber as waNumber } from "@/lib/phone";
@@ -153,7 +154,7 @@ export function RetailTemplate({ data, slug, quickAdd }) {
   const preview = useMemo(() => available.slice(0, PREVIEW_COUNT), [available]);
 
   /* Product taps open the dedicated product page (with related items). */
-  const open = (p) => router.push(getTenantUrl(slug, `/shop/${p.id}`));
+  const open = (p) => router.push(getTenantUrl(slug, `/shop/${productRef(p)}`));
 
   /*
    * A product with variants, add-ons or a cake-message field cannot be added

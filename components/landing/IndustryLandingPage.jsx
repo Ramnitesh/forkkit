@@ -788,6 +788,22 @@ export function Footer({ config, reserveSupportSpace = false }) {
               </li>
               <li>
                 <Link
+                  href="/stores"
+                  className="text-white/50 transition hover:text-white"
+                >
+                  All stores
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/products"
+                  className="text-white/50 transition hover:text-white"
+                >
+                  Products
+                </Link>
+              </li>
+              <li>
+                <Link
                   href={config.primaryHref || "/signup"}
                   className="text-white/50 transition hover:text-white"
                 >

@@ -4,8 +4,8 @@ import { publicJson, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
 
 /**
- * GET /api/tenant/:slug/product/:id - public product detail with a minimal
- * tenant snippet for theming.
+ * GET /api/tenant/:slug/product/:product - public product detail. Accepts
+ * the name-based slug or the legacy UUID.
  */
 export async function GET(request, { params }) {
   const db = getDb();
@@ -49,6 +49,7 @@ export async function GET(request, { params }) {
         "tenantId",
         "categoryId",
         name,
+        slug,
         description,
         images,
         price,
@@ -60,10 +61,13 @@ export async function GET(request, { params }) {
         "allowCakeMessage",
         variants,
         addons,
-        "stockQty"
+        "stockQty",
+        "slugAliases"
       FROM products
-      WHERE id=$1
+      WHERE (slug = $1 OR id = $1 OR "slugAliases" ? $1)
       AND "tenantId"=$2
+      ORDER BY (slug = $1) DESC
+      LIMIT 1
     `,
     [id, tenant.id],
   );

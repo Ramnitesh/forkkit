@@ -27,6 +27,7 @@ import {
 } from "@/components/slug/common/product-label";
 
 import { getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -545,7 +546,7 @@ export default function OrderPage({
 
                         const productUrl = getTenantUrl(
                           slug,
-                          `/product/${product.id}?cat=${encodeURIComponent(
+                          `/product/${productRef(product)}?cat=${encodeURIComponent(
                             category.icon || "",
                           )}`,
                         );

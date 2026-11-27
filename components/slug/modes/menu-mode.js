@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { normalizeProductValue } from "@/lib/product-types";
@@ -151,7 +152,7 @@ function CategorySection({
 
           const productUrl = getTenantUrl(
             slug,
-            `/product/${p.id}?cat=${encodeURIComponent(category.name || "")}`,
+            `/product/${productRef(p)}?cat=${encodeURIComponent(category.name || "")}`,
           );
 
           return (

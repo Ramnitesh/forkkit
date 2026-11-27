@@ -15,6 +15,7 @@ import {
   WHATSAPP_MESSAGE_STATUSES,
 } from "@/lib/whatsapp-messaging";
 import { normalizeProductValue } from "@/lib/product-types";
+import { backfillProductSlugs, migrateProductSlugs } from "@/lib/product-slug";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { requirePlatformAdmin as requirePlatformAdminUser } from "@/lib/platformAuth";
 import {
@@ -1946,6 +1947,9 @@ export async function POST(request) {
         }
 
         await client.query("COMMIT");
+
+        await backfillProductSlugs(getDb());
+        await migrateProductSlugs(getDb());
 
         return json({
           success: true,

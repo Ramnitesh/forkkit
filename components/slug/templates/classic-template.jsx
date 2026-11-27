@@ -19,6 +19,7 @@ import {
   MessageCircleMore,
 } from "lucide-react";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 import {
   normalizePhone,
   whatsappNumber as waNumber,
@@ -507,7 +508,7 @@ export default function ClassicTemplate({
                               <Link
                                 href={getTenantUrl(
                                   slug,
-                                  `/product/${p.id}?cat=${encodeURIComponent(
+                                  `/product/${productRef(p)}?cat=${encodeURIComponent(
                                     c.icon || "",
                                   )}`,
                                 )}
@@ -593,7 +594,7 @@ export default function ClassicTemplate({
                                     <Link
                                       href={getTenantUrl(
                                         slug,
-                                        `/product/${p.id}?cat=${encodeURIComponent(
+                                        `/product/${productRef(p)}?cat=${encodeURIComponent(
                                           c.icon || "",
                                         )}`,
                                       )}
@@ -642,7 +643,7 @@ export default function ClassicTemplate({
                                     <Link
                                       href={getTenantUrl(
                                         slug,
-                                        `/product/${p.id}?cat=${encodeURIComponent(
+                                        `/product/${productRef(p)}?cat=${encodeURIComponent(
                                           c.icon || "",
                                         )}`,
                                       )}

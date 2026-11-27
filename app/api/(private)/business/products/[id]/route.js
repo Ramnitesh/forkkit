@@ -3,6 +3,10 @@ import { normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { normalizeBadges } from "@/lib/badges";
 import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
+import {
+  rememberProductSlug,
+  uniqueProductSlug,
+} from "@/lib/product-slug";
 
 import { json, err, buildUpdate } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
@@ -93,9 +97,59 @@ export async function PUT(request, { params }) {
     return err("Expiry date cannot be before manufacturing date", 400);
   }
 
+  const { rows: existingRows } = await db.query(
+    `
+      SELECT
+        name, slug, description, price, "discountPrice", variants
+      FROM products
+      WHERE id=$1 AND "tenantId"=$2
+      LIMIT 1
+    `,
+    [productId, user.tenantId],
+  );
+
+  if (!existingRows[0]) {
+    return err("Product not found", 404);
+  }
+
+  const current = existingRows[0];
+  const nameChanged =
+    Object.prototype.hasOwnProperty.call(body, "name") &&
+    String(body.name || "").trim() !== String(current.name || "").trim();
+
+  const descriptiveFieldsChanged = [
+    "description",
+    "price",
+    "discountPrice",
+    "variants",
+  ].some((field) => Object.prototype.hasOwnProperty.call(body, field));
+
+  if (
+    nameChanged ||
+    descriptiveFieldsChanged ||
+    Object.prototype.hasOwnProperty.call(body, "slug")
+  ) {
+    await rememberProductSlug(db, productId, current.slug);
+
+    body.slug = await uniqueProductSlug(
+      db,
+      user.tenantId,
+      nameChanged ? body.name : current.name,
+      {
+        excludeId: productId,
+        id: productId,
+        description: body.description ?? current.description,
+        price: body.price ?? current.price,
+        discountPrice: body.discountPrice ?? current.discountPrice,
+        variant: body.variants ?? current.variants,
+      },
+    );
+  }
+
   const allowed = [
     "categoryId",
     "name",
+    "slug",
     "description",
     "images",
     "price",

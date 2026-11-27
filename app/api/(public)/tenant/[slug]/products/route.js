@@ -183,6 +183,7 @@ export async function GET(request, { params }) {
           p."categoryId",
           p."outletId",
           p.name,
+          p.slug,
           p.description,
           p.images,
           p.price,

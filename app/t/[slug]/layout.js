@@ -268,7 +268,29 @@ function buildStructuredData(tenant, canonicalUrl) {
       : {}),
   };
 
-  return structuredData;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      structuredData,
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Indocia",
+            item: `https://${ROOT_DOMAIN}`,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: tenant.name,
+            item: canonicalUrl,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 /* =========================================================
@@ -317,10 +339,6 @@ export async function generateMetadata({ params }) {
 
     const seoDescription = tenant.seoDesc?.trim() || tagline;
 
-    const isStorefrontPro =
-      tenant.enabledModules?.includes(PREMIUM_STOREFRONT_KEY) ||
-      tenant.storefrontPro === true;
-
     const hostname = host.split(":")[0].toLowerCase();
 
     const isTenantSubdomain =
@@ -332,16 +350,25 @@ export async function generateMetadata({ params }) {
 
     const canonicalUrl = `https://${slug}.${ROOT_DOMAIN}`;
 
-    const title =
-      seoTitle ||
-      (isStorefrontPro
-        ? `${businessName} - ${tagline}`
-        : `${businessName} - Indocia`);
+    const title = seoTitle
+      ? /indocia/i.test(seoTitle)
+        ? seoTitle
+        : `${seoTitle} | Indocia`
+      : `${businessName} - ${tagline} | Indocia`;
+
+    const keywords = [
+      businessName,
+      tagline,
+      typeof tenant.industry === "string" ? tenant.industry : null,
+      "Indocia",
+    ].filter(Boolean);
 
     return {
       title,
 
       description: seoDescription,
+
+      keywords,
 
       alternates: {
         canonical: canonicalUrl,
@@ -359,7 +386,7 @@ export async function generateMetadata({ params }) {
         title,
         description: seoDescription,
         url: canonicalUrl,
-        siteName: businessName,
+        siteName: `${businessName} | Indocia`,
         type: "website",
 
         ...(tenant.banner
@@ -453,7 +480,7 @@ export default async function TenantLayout({ children, params }) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structuredData),
+            __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
           }}
         />
       )}
