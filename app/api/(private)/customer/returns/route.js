@@ -138,7 +138,7 @@ export async function POST(request) {
       return err("An order is required to request a return", 400);
     }
 
-    const phone = normalizePhone(customer.phone);
+    const phone = phoneLookupDigits(customer.phone);
 
     const order = await ownedOrder(db, {
       id: orderId,

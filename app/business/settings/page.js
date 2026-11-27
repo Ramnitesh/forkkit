@@ -123,6 +123,14 @@ export default function BusinessSettings() {
    */
   const [hoursBeforeAllDay, setHoursBeforeAllDay] = useState({});
 
+  /*
+   * Label drafts for the Statuses tab. The resolver restores a canonical
+   * label for an empty or whitespace-only value, which makes it impossible
+   * to clear a field and type a new one. Keep the raw keystrokes locally
+   * while editing and let the resolver take over again on blur / save.
+   */
+  const [statusLabelDrafts, setStatusLabelDrafts] = useState({});
+
   // Delivery details (fee / minimum order) only apply to non-salon businesses.
   const isSalon = t?.template ? isServiceTemplate(t.template) : false;
 
@@ -333,6 +341,26 @@ export default function BusinessSettings() {
       ),
     );
 
+  const statusLabelDraftKey = (kind, key) => `${kind}:${key}`;
+
+  const statusLabelValue = (kind, row) =>
+    statusLabelDrafts[statusLabelDraftKey(kind, row.key)] ?? row.label;
+
+  const updateStatusLabelDraft = (kind, key, value) =>
+    setStatusLabelDrafts((prev) => ({
+      ...prev,
+      [statusLabelDraftKey(kind, key)]: value,
+    }));
+
+  const clearStatusLabelDraft = (kind, key) =>
+    setStatusLabelDrafts((prev) => {
+      const next = { ...prev };
+
+      delete next[statusLabelDraftKey(kind, key)];
+
+      return next;
+    });
+
   const moveStep = (kind, index, direction) => {
     const rows = [...(statusConfig[kind] || [])];
     const target = index + direction;
@@ -400,6 +428,7 @@ export default function BusinessSettings() {
 
     delete stored[kind];
 
+    setStatusLabelDrafts({});
     setBusinessField("orderStatusSettings", stored);
   };
 
@@ -988,8 +1017,8 @@ export default function BusinessSettings() {
       return false;
     }
 
-    if (!/^\d{10}$/.test(user.phone.trim())) {
-      toast.error("Personal phone must contain exactly 10 digits");
+    if (!normalizePhone(user.phone)) {
+      toast.error("Enter a valid personal phone number");
       setActiveTab("profile");
       return false;
     }
@@ -2864,19 +2893,25 @@ export default function BusinessSettings() {
                         </button>
                       </div>
 
-                      <Input
-                        className="h-8 min-w-0 flex-1 text-sm"
-                        maxLength={40}
-                        disabled={isBusy}
-                        value={row.label}
-                        onChange={(e) =>
-                          renameStep(kind, row.key, e.target.value)
-                        }
-                      />
+                      <div className="flex w-full min-w-0 flex-1 flex-col gap-1 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+                        <Input
+                          className="h-8 w-full min-w-0 text-sm sm:flex-1"
+                          maxLength={40}
+                          disabled={isBusy}
+                          value={statusLabelValue(kind, row)}
+                          onChange={(e) => {
+                            const value = e.target.value;
 
-                      <span className="text-[11px] text-muted-foreground">
-                        #{row.key}
-                      </span>
+                            updateStatusLabelDraft(kind, row.key, value);
+                            renameStep(kind, row.key, value);
+                          }}
+                          onBlur={() => clearStatusLabelDraft(kind, row.key)}
+                        />
+
+                        <span className="text-[11px] text-muted-foreground">
+                          #{row.key}
+                        </span>
+                      </div>
 
                       <Switch
                         checked={row.enabled !== false}
