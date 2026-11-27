@@ -9,11 +9,15 @@ import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { storePartnerSession } from "@/components/partner/partnerApi";
 import { DEFAULT_PARTNER_RATES } from "@/components/partner/commission-plan";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { PinInput } from "@/components/ui/pin-input";
 import { normalizePhone } from "@/lib/phone";
+
+const PIN_LENGTH = 4;
+const PIN_PATTERN = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 
 /**
  * Partner portal login. OTP verifies first-time PIN setup and PIN recovery;
- * returning users can sign in directly with their phone and 6-digit PIN.
+ * returning users can sign in directly with their phone and 4-digit PIN.
  */
 export default function PartnerLoginPage() {
   const router = useRouter();
@@ -22,6 +26,7 @@ export default function PartnerLoginPage() {
   const [otp, setOtp] = useState("");
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [pinVisible, setPinVisible] = useState(false);
   const [flow, setFlow] = useState("pin");
   const [resetPin, setResetPin] = useState(false);
   const [verifiedAccessToken, setVerifiedAccessToken] = useState("");
@@ -54,6 +59,31 @@ export default function PartnerLoginPage() {
   }, []);
 
   const cleanPhone = phone;
+
+  const backToPin = () => {
+    setFlow("pin");
+    setResetPin(false);
+    setOtpSent(false);
+    setOtp("");
+    setPin("");
+  };
+
+  const backToLogin = () => {
+    setFlow("otp");
+    setResetPin(false);
+    setVerifiedAccessToken("");
+    setOtpSent(false);
+    setOtp("");
+    setPin("");
+    setConfirmPin("");
+  };
+
+  const changeOtpPhone = () => {
+    setOtpSent(false);
+    setOtp("");
+    setFieldErrors({});
+    setError("");
+  };
 
   const sendOtp = async () => {
     setError("");
@@ -142,8 +172,8 @@ export default function PartnerLoginPage() {
       setFieldErrors({ phone: "Enter a valid phone number." });
       return;
     }
-    if (!/^\d{6}$/.test(pin)) {
-      setFieldErrors({ pin: "Enter your 6-digit PIN." });
+    if (!PIN_PATTERN.test(pin)) {
+      setFieldErrors({ pin: "Enter your 4-digit PIN." });
       return;
     }
 
@@ -157,7 +187,13 @@ export default function PartnerLoginPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        if (data.code === "pin_not_set") setFlow("otp");
+        if (data.code === "pin_not_set") {
+          setFlow("otp");
+          setResetPin(true);
+          setOtpSent(false);
+          setError("No PIN is set yet. Verify your mobile with an OTP, then create a 4-digit PIN.");
+          return;
+        }
         throw new Error(data.error || "Sign in failed.");
       }
       finishLogin(data);
@@ -173,8 +209,8 @@ export default function PartnerLoginPage() {
     setError("");
     setFieldErrors({});
 
-    if (!/^\d{6}$/.test(pin)) {
-      setFieldErrors({ pin: "PIN must contain exactly 6 digits." });
+    if (!PIN_PATTERN.test(pin)) {
+      setFieldErrors({ pin: "PIN must contain exactly 4 digits." });
       return;
     }
     if (pin !== confirmPin) {
@@ -207,6 +243,12 @@ export default function PartnerLoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
+        <Link
+          href="/"
+          className="mb-5 inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          <span aria-hidden="true">←</span> Back to home
+        </Link>
         <div className="text-center">
           <h1 className="text-2xl font-black text-slate-900">
             Indocia <span className="text-emerald-600">Partners</span>
@@ -214,8 +256,14 @@ export default function PartnerLoginPage() {
 
           <p className="mt-1 text-sm text-slate-500">
             {flow === "set-pin"
-              ? "Create a 6-digit PIN for future sign-ins"
-              : "Sign in to your partner dashboard"}
+              ? "OTP verified. Create and confirm a 4-digit PIN. Next time, sign in without requesting an OTP."
+              : flow === "otp" && otpSent
+                ? `Enter the 6-digit OTP sent to ${cleanPhone}.`
+                : flow === "otp"
+                  ? resetPin
+                    ? "Forgot your PIN? Verify your mobile with an OTP to create a new PIN."
+                    : "First time signing in? Choose “Sign in with OTP” below to verify your mobile and create a PIN."
+                  : "Enter your mobile number and 4-digit PIN to sign in. New partner? Use the OTP option or sign up below."}
           </p>
 
           <div className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-left text-xs text-emerald-800 ring-1 ring-emerald-100">
@@ -254,10 +302,14 @@ export default function PartnerLoginPage() {
                 setOtp("");
                 setPin("");
                 setConfirmPin("");
+                setResetPin(false);
+                setError("");
                 setFieldErrors((current) => ({ ...current, phone: undefined }));
               }}
               disabled={otpSent || flow === "set-pin"}
               id="partner-login-phone"
+              name="tel-national"
+              autoComplete="tel-national"
               aria-invalid={fieldErrors.phone ? "true" : undefined}
               aria-describedby={fieldErrors.phone ? "partner-login-phone-error" : undefined}
               className="mt-1"
@@ -266,54 +318,17 @@ export default function PartnerLoginPage() {
           </div>
 
           {flow === "pin" ? (
-            <div>
-              <label htmlFor="partner-login-pin" className="text-sm font-medium text-slate-700">6-digit PIN</label>
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="current-password"
-                maxLength={6}
-                value={pin}
-                onChange={(event) => {
-                  setPin(event.target.value.replace(/\D/g, "").slice(0, 6));
-                  setFieldErrors((current) => ({ ...current, pin: undefined }));
-                }}
-                id="partner-login-pin"
-                className="mt-1 w-full tracking-widest"
-              />
+            <>
+              <PinInput id="partner-login-pin" label="4-digit PIN" value={pin} onChange={(value) => { setPin(value); setFieldErrors((current) => ({ ...current, pin: undefined })); }} visible={pinVisible} onVisibleChange={setPinVisible} autoComplete="current-password" />
               {fieldErrors.pin ? <p className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.pin}</p> : null}
-            </div>
+            </>
           ) : null}
 
           {flow === "set-pin" ? (
             <>
-              <div>
-                <label htmlFor="partner-new-pin" className="text-sm font-medium text-slate-700">Create 6-digit PIN</label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  maxLength={6}
-                  value={pin}
-                  onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                  id="partner-new-pin"
-                  className="mt-1 w-full tracking-widest"
-                />
-              </div>
-              <div>
-                <label htmlFor="partner-confirm-pin" className="text-sm font-medium text-slate-700">Confirm PIN</label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  maxLength={6}
-                  value={confirmPin}
-                  onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                  id="partner-confirm-pin"
-                  className="mt-1 w-full tracking-widest"
-                />
-                {fieldErrors.confirmPin ? <p className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.confirmPin}</p> : null}
-              </div>
+              <PinInput id="partner-new-pin" label="Create 4-digit PIN" value={pin} onChange={setPin} visible={pinVisible} onVisibleChange={setPinVisible} />
+              <PinInput id="partner-confirm-pin" label="Confirm PIN" value={confirmPin} onChange={(value) => { setConfirmPin(value); setFieldErrors((current) => ({ ...current, confirmPin: undefined })); }} visible={pinVisible} onVisibleChange={setPinVisible} />
+              {fieldErrors.confirmPin ? <p className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.confirmPin}</p> : null}
             </>
           ) : null}
 
@@ -360,8 +375,9 @@ export default function PartnerLoginPage() {
             type="submit"
             disabled={
               loading ||
-              (flow === "pin" && pin.length !== 6) ||
-              (flow === "set-pin" && (pin.length !== 6 || confirmPin.length !== 6)) ||
+              (flow === "pin" && pin.length !== PIN_LENGTH) ||
+              (flow === "set-pin" &&
+                (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH)) ||
               (flow === "otp" && otpSent && otp.length !== 6)
             }
             className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
@@ -378,14 +394,49 @@ export default function PartnerLoginPage() {
         </form>
 
         {flow === "pin" ? (
-          <div className="mt-4 flex justify-between text-xs">
-            <button type="button" className="text-emerald-700 underline" onClick={() => { setFlow("otp"); setResetPin(false); }}>
-              Sign in with OTP
+          <div className="mt-4 space-y-3">
+            <button
+              type="button"
+              className="w-full rounded-lg border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+              onClick={() => { setError(""); setResetPin(false); setOtpSent(false); setFlow("otp"); }}
+            >
+              First time? Sign in with OTP
             </button>
-            <button type="button" className="text-emerald-700 underline" onClick={() => { setFlow("otp"); setResetPin(true); }}>
+            <button type="button" className="block w-full text-center text-sm text-slate-600 underline" onClick={() => { setError(""); setFlow("otp"); setResetPin(true); setOtpSent(false); }}>
               Forgot PIN?
             </button>
           </div>
+        ) : null}
+        {flow === "otp" && !otpSent ? (
+          <div className="mt-4 flex justify-between text-sm">
+            <button type="button" className="text-emerald-700 underline" onClick={() => setFlow("pin")}>
+              Already have a PIN? Sign in
+            </button>
+            {resetPin ? (
+              <Link href="/partner/register" className="text-emerald-700 underline">
+                New Here? Sign up with OTP
+              </Link>
+            ) : (
+              <button type="button" className="text-emerald-700 underline" onClick={() => { setResetPin(true); }}>
+                Forgot PIN?
+              </button>
+            )}
+          </div>
+        ) : null}
+        {flow === "otp" && otpSent ? (
+          <div className="mt-4 flex justify-between text-sm">
+            <button type="button" className="text-emerald-700 underline" onClick={changeOtpPhone} disabled={loading}>
+              Change number
+            </button>
+            <button type="button" className="text-emerald-700 underline" onClick={backToPin} disabled={loading}>
+              Back to PIN sign-in
+            </button>
+          </div>
+        ) : null}
+        {flow === "set-pin" ? (
+          <button type="button" className="mt-4 w-full text-sm text-emerald-700 underline" onClick={backToLogin} disabled={loading}>
+            Back to sign in
+          </button>
         ) : null}
 
         <p className="mt-6 text-center text-sm text-slate-500">
@@ -394,7 +445,7 @@ export default function PartnerLoginPage() {
             href="/partner/register"
             className="font-semibold text-emerald-600 hover:underline"
           >
-            Become a partner
+            Sign up with OTP
           </Link>
         </p>
       </div>

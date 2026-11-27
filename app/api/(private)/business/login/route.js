@@ -52,7 +52,7 @@ export async function POST(request) {
       return err(verificationError.message || "Phone verification failed", 401);
     }
   } else if (!isValidLoginPin(pin)) {
-    return err("Enter your 6-digit PIN", 400);
+    return err("Enter your 4-digit PIN", 400);
   }
 
   const { rows: userRows } = await db.query(
@@ -114,7 +114,7 @@ export async function POST(request) {
 
     if (pin !== undefined) {
       if (!isValidLoginPin(pin)) {
-        return err("PIN must contain exactly 6 digits", 400);
+        return err("PIN must contain exactly 4 digits", 400);
       }
 
       await db.query(

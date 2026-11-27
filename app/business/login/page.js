@@ -12,8 +12,11 @@ import { toast } from "sonner";
 import { ArrowLeft, Check, LogIn, ShieldCheck } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone } from "@/lib/phone";
+import { PinInput } from "@/components/ui/pin-input";
 
 const OTP_LENGTH = 6;
+const PIN_LENGTH = 4;
+const PIN_PATTERN = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 const OTP_EXPIRY_SECONDS = 60;
 
 export default function BusinessLogin() {
@@ -23,7 +26,9 @@ export default function BusinessLogin() {
   const [code, setCode] = useState("");
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [pinVisible, setPinVisible] = useState(false);
   const [flow, setFlow] = useState("pin");
+  const [pinMessage, setPinMessage] = useState("");
   const [resetPin, setResetPin] = useState(false);
   const [verifiedAccessToken, setVerifiedAccessToken] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -184,7 +189,7 @@ export default function BusinessLogin() {
         setPin("");
         setConfirmPin("");
         setFlow("set-pin");
-        toast.success("OTP verified. Create a 6-digit PIN for future sign-ins.");
+        toast.success("OTP verified. Create a 4-digit PIN for future sign-ins.");
         return;
       }
 
@@ -199,8 +204,8 @@ export default function BusinessLogin() {
   const signInWithPin = async (e) => {
     e.preventDefault();
 
-    if (!normalizePhone(phone) || !/^\d{6}$/.test(pin)) {
-      toast.error("Enter a valid mobile number and 6-digit PIN");
+    if (!normalizePhone(phone) || !PIN_PATTERN.test(pin)) {
+      toast.error("Enter a valid mobile number and 4-digit PIN");
       return;
     }
 
@@ -217,6 +222,11 @@ export default function BusinessLogin() {
         if (data.code === "pin_not_set") {
           setFlow("otp");
           setResetPin(false);
+          setOtpSent(false);
+          setPinMessage(
+            "PIN abhi set nahi hai. OTP se mobile verify karke apna PIN banayein.",
+          );
+          return;
         }
         throw new Error(data.error || "Login failed");
       }
@@ -232,8 +242,8 @@ export default function BusinessLogin() {
   const savePin = async (e) => {
     e.preventDefault();
 
-    if (!/^\d{6}$/.test(pin)) {
-      toast.error("PIN must contain exactly 6 digits");
+    if (!PIN_PATTERN.test(pin)) {
+      toast.error("PIN must contain exactly 4 digits");
       return;
     }
     if (pin !== confirmPin) {
@@ -443,9 +453,7 @@ export default function BusinessLogin() {
   const changeNumber = () => {
     setPhoneLocked(false);
     setOtpSent(false);
-    setFlow("pin");
-    setResetPin(false);
-    setVerifiedAccessToken("");
+    setFlow("otp");
     setCode("");
     setPin("");
     setConfirmPin("");
@@ -454,6 +462,28 @@ export default function BusinessLogin() {
     setTimeout(() => {
       document.getElementById("business-phone")?.focus();
     }, 100);
+  };
+
+  const backToPin = () => {
+    setFlow("pin");
+    setResetPin(false);
+    setVerifiedAccessToken("");
+    setOtpSent(false);
+    setPhoneLocked(false);
+    setCode("");
+    setTimeLeft(0);
+  };
+
+  const backToLogin = () => {
+    setFlow("otp");
+    setResetPin(false);
+    setVerifiedAccessToken("");
+    setOtpSent(false);
+    setPhoneLocked(false);
+    setCode("");
+    setPin("");
+    setConfirmPin("");
+    setTimeLeft(0);
   };
 
   // --------------------------------------------------
@@ -527,10 +557,20 @@ export default function BusinessLogin() {
           </div>
 
           <p className="mt-5 text-xs font-bold uppercase tracking-[0.14em] text-primary">Indocia Owner</p>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">Welcome back</h1>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">
+            {flow === "set-pin" ? "Create your PIN" : "Welcome"}
+          </h1>
 
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Sign in with your 6-digit PIN, or verify your phone with OTP to set or reset your PIN.
+            {flow === "set-pin"
+              ? "OTP verified. Create and confirm a 4-digit PIN. Next time, sign in without requesting an OTP."
+              : flow === "otp" && otpSent
+                ? `Enter the 6-digit OTP sent to ${otpPhone}.`
+                : flow === "otp"
+                  ? resetPin
+                    ? "Forgot your PIN? Verify your mobile with an OTP to create a new PIN."
+                    : "First time here? Choose “Sign up with OTP” below. Verify your mobile, then create your PIN."
+                  : "Enter your mobile number and 4-digit PIN to sign in. First time here? Use “Sign up with OTP” below."}
           </p>
         </div>
 
@@ -553,7 +593,8 @@ export default function BusinessLogin() {
 
             <PhoneInput
               id="business-phone"
-              autoComplete="tel"
+              name="tel-national"
+              autoComplete="tel-national"
               value={phone}
               disabled={phoneLocked || flow === "set-pin" || loading}
               onChange={setPhone}
@@ -562,49 +603,16 @@ export default function BusinessLogin() {
           </div>
 
           {flow === "pin" && (
-            <div>
-              <Label htmlFor="business-pin">6-digit PIN</Label>
-              <Input
-                id="business-pin"
-                type="password"
-                inputMode="numeric"
-                autoComplete="current-password"
-                maxLength={6}
-                value={pin}
-                onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                required
-              />
-            </div>
+            <PinInput id="business-pin" label="4-digit PIN" value={pin} onChange={setPin} visible={pinVisible} onVisibleChange={setPinVisible} autoComplete="current-password" />
+          )}
+          {flow !== "set-pin" && pinMessage && (
+            <p role="status" className="text-sm text-amber-700">{pinMessage}</p>
           )}
 
           {flow === "set-pin" && (
             <>
-              <div>
-                <Label htmlFor="business-new-pin">Create 6-digit PIN</Label>
-                <Input
-                  id="business-new-pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  maxLength={6}
-                  value={pin}
-                  onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="business-confirm-pin">Confirm PIN</Label>
-                <Input
-                  id="business-confirm-pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  maxLength={6}
-                  value={confirmPin}
-                  onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                  required
-                />
-              </div>
+              <PinInput id="business-new-pin" label="Create 4-digit PIN" value={pin} onChange={setPin} visible={pinVisible} onVisibleChange={setPinVisible} />
+              <PinInput id="business-confirm-pin" label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} visible={pinVisible} onVisibleChange={setPinVisible} />
             </>
           )}
 
@@ -666,9 +674,9 @@ export default function BusinessLogin() {
             type="submit"
             disabled={
               loading ||
-              (flow === "pin" && pin.length !== OTP_LENGTH) ||
+              (flow === "pin" && pin.length !== PIN_LENGTH) ||
               (flow === "set-pin" &&
-                (pin.length !== OTP_LENGTH || confirmPin.length !== OTP_LENGTH)) ||
+                (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH)) ||
               (flow === "otp" && otpSent && code.length !== OTP_LENGTH)
             }
             variant="secondary"
@@ -728,18 +736,51 @@ export default function BusinessLogin() {
 
         </form>
         {flow === "pin" && (
-          <div className="mt-4 flex justify-between text-xs">
-            <button type="button" className="text-primary underline" onClick={() => { setFlow("otp"); setResetPin(false); }}>
-              Sign in with OTP
+          <div className="mt-4 space-y-3">
+            <button
+              type="button"
+              className="w-full rounded-lg border border-primary px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary/5"
+              onClick={() => { setPinMessage(""); setResetPin(false); setOtpSent(false); setFlow("otp"); }}
+            >
+              New here? Sign up with OTP
             </button>
-            <button type="button" className="text-primary underline" onClick={() => { setFlow("otp"); setResetPin(true); }}>
+            <button type="button" className="block w-full text-center text-sm text-muted-foreground underline" onClick={() => { setPinMessage(""); setFlow("otp"); setResetPin(true); setOtpSent(false); setPhoneLocked(false); }}>
               Forgot PIN?
             </button>
           </div>
         )}
+        {flow === "otp" && !otpSent && (
+          <div className="mt-4 flex justify-between text-sm">
+            <button type="button" className="text-primary underline" onClick={() => { setResetPin(false); setFlow("pin"); }}>
+              Already have a PIN? Sign in
+            </button>
+            {resetPin ? (
+              <button
+                type="button"
+                className="text-primary underline"
+                onClick={() => setResetPin(false)}
+              >
+                New Here? Sign up with OTP
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="text-primary underline"
+                onClick={() => setResetPin(true)}
+              >
+                Forgot PIN?
+              </button>
+            )}
+          </div>
+        )}
+        {flow === "otp" && otpSent && (
+          <button type="button" className="mt-4 w-full text-center text-sm font-medium text-primary underline" onClick={backToPin} disabled={loading}>
+            Back to PIN sign-in
+          </button>
+        )}
         {flow === "set-pin" && (
-          <button type="button" className="mt-4 w-full text-xs text-primary underline" onClick={changeNumber} disabled={loading}>
-            Use a different phone number
+          <button type="button" className="mt-4 w-full text-sm text-primary underline" onClick={backToLogin} disabled={loading}>
+            Back to sign in
           </button>
         )}
         <div className="mt-7 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-success" />{flow === "pin" ? "Sign in securely with your PIN" : "Secure OTP verification"}</div>
