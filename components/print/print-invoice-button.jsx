@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { buildReceiptBytes } from "@/lib/escpos";
+import { withInvoiceReturnTo } from "@/lib/invoice-share";
 import {
   isDirectPrintSupported,
   printToDevice,
@@ -59,12 +60,11 @@ export default function PrintInvoiceButton({
         }
       }
 
-      window.open(
-        `${window.location.origin}${payload.shareUrl}${
-          payload.shareUrl.includes("?") ? "&" : "?"
-        }print=1`,
-        "_blank",
-      );
+      const printUrl = `${window.location.origin}${payload.shareUrl}${
+        payload.shareUrl.includes("?") ? "&" : "?"
+      }print=1`;
+
+      window.location.assign(withInvoiceReturnTo(printUrl));
     } catch (error) {
       toast.error(error.message);
     } finally {

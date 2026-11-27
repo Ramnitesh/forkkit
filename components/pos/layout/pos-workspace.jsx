@@ -65,7 +65,11 @@ import { getPosConfig } from "@/lib/pos/industry-config";
 import { resolveStatusOnPayment } from "@/lib/pos-settings";
 import { getRecordKind } from "@/lib/record-access";
 import { canEditRecord } from "@/lib/order-status";
-import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import {
+  buildInvoiceShareUrl,
+  safeInvoiceReturnTo,
+  withInvoiceReturnTo,
+} from "@/lib/invoice-share";
 import { buildWhatsAppUrl, openExternalUrl } from "@/lib/phone";
 import {
   formatInvoiceWhatsAppMessage,
@@ -1357,7 +1361,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       const invoiceUrl = await resolveInvoiceSharePath();
       const absolute = new URL(invoiceUrl, window.location.origin).href;
       const href = `${absolute}${absolute.includes("?") ? "&" : "?"}print=1`;
-      if (!openExternalUrl(href)) window.location.assign(href);
+      window.location.assign(withInvoiceReturnTo(href));
     } catch (error) {
       toast.error(error.message || "Could not open invoice");
     }
@@ -2374,6 +2378,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   const exitNow = useCallback(() => {
     const returnResourceId = searchParams.get("resource");
+    const explicitReturnTo = safeInvoiceReturnTo(searchParams.get("returnTo"));
+
+    if (explicitReturnTo) {
+      if (window.history.length > 1) router.back();
+      else router.push(explicitReturnTo);
+      return;
+    }
 
     if (returnResourceId) {
       const params = new URLSearchParams(searchParams.toString());

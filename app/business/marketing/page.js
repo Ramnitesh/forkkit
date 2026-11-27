@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl, openAppRoute } from "@/lib/navigation";
 import { toast } from "sonner";
 
 import {
@@ -901,15 +901,14 @@ ${storefrontUrl}
               </div>
             </div>
 
-            <a
-              href={storefrontUrl}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={() => openAppRoute(storefrontUrl)}
               className="inline-flex shrink-0 items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition bg-secondary text-secondary-foreground hover:bg-secondary/80"
             >
               Open Storefront
               <ExternalLink className="ml-2 h-4 w-4" />
-            </a>
+            </button>
           </div>
         )}
 

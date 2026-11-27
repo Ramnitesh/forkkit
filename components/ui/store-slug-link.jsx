@@ -1,6 +1,6 @@
 "use client";
 
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl, openAppRoute } from "@/lib/navigation";
 
 /**
  * A store slug rendered as a link that opens the public storefront in a new
@@ -33,18 +33,17 @@ export default function StoreSlugLink({
   }
 
   return (
-    <a
-      href={getTenantUrl(slug)}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={`Open ${prefix}${slug} in a new tab`}
-      /* Rows in some tables are themselves clickable - don't also trigger
-         them when the admin just wants to open the store. */
-      onClick={(event) => event.stopPropagation()}
+    <button
+      type="button"
+      title={`Open ${prefix}${slug}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        openAppRoute(getTenantUrl(slug));
+      }}
       className={`underline decoration-dotted underline-offset-2 hover:text-indigo-600 hover:decoration-indigo-600 ${className}`.trim()}
     >
       {prefix}
       {slug}
-    </a>
+    </button>
   );
 }

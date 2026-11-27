@@ -26,6 +26,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { normalizePhone } from "@/lib/phone";
+import { withReturnTo } from "@/lib/invoice-share";
+import { goBackInApp } from "@/lib/navigation";
 
 const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 const date = (value) =>
@@ -237,7 +239,7 @@ export default function CustomerDetailsPage() {
       <div className="p-6">
         <Button
           variant="outline"
-          onClick={() => router.push("/business/customers")}
+          onClick={() => goBackInApp("/business/customers")}
         >
           Back to customers
         </Button>
@@ -663,7 +665,10 @@ export default function CustomerDetailsPage() {
                   {detail.orders.map((order) => (
                     <Link
                       key={order.id}
-                      href={`/business/orders?view=pos&orderId=${encodeURIComponent(order.id)}`}
+                      href={withReturnTo(
+                        `/business/orders?view=pos&orderId=${encodeURIComponent(order.id)}`,
+                        `/business/customers/${encodeURIComponent(id)}`,
+                      )}
                       className="flex items-center justify-between gap-3 py-3 transition hover:bg-muted"
                     >
                       <div>

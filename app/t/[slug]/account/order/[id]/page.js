@@ -23,6 +23,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { getTenantUrl } from "@/lib/navigation";
+import { withInvoiceReturnTo } from "@/lib/invoice-share";
 import { getStoredCustomer } from "@/lib/customer-session";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import {
@@ -632,14 +633,14 @@ export default function CustomerOrderDetailPage() {
 
           {order.invoiceId && order.invoiceStatus === "issued" && (
             <Link
-              href={getTenantUrl(
-                slug,
-                `/invoice/${encodeURIComponent(
-                  order.invoiceNumber || order.invoiceId,
-                )}`,
+              href={withInvoiceReturnTo(
+                getTenantUrl(
+                  slug,
+                  `/invoice/${encodeURIComponent(
+                    order.invoiceNumber || order.invoiceId,
+                  )}`,
+                ),
               )}
-              target="_blank"
-              rel="noopener noreferrer"
               className="flex items-center justify-between gap-2 border-t pt-3 text-xs font-medium text-primary hover:underline"
             >
               <span className="inline-flex min-w-0 items-center gap-1.5">

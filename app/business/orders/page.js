@@ -27,7 +27,10 @@ import {
   canEditMembership,
   canEditRecord,
 } from "@/lib/order-status";
-import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import {
+  buildInvoiceShareUrl,
+  withInvoiceReturnTo,
+} from "@/lib/invoice-share";
 import { browserUtcOffsetMinutes, formatUtcOffset } from "@/lib/order-window";
 import { normalizePaymentSource } from "@/lib/payment-source";
 import { getOrderPaymentState } from "@/lib/order-payment-state";
@@ -4445,7 +4448,7 @@ function OrdersWorkspace() {
       return;
     }
 
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.location.assign(withInvoiceReturnTo(url));
   };
 
   // ============================================================

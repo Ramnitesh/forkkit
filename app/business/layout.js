@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl, openAppRoute } from "@/lib/navigation";
 import { useTenantStore } from "@/lib/tenant-store";
 import {
   useOutletStore,
@@ -539,12 +539,15 @@ export default function BusinessLayout({ children }) {
             </span>
           </Link>
           {tenant?.slug && (
-            <Link href={getTenantUrl(tenant.slug)} target="_blank">
-              <Button variant="secondary" size="sm" className="mb-2 w-full">
-                <Store className="h-3.5 w-3.5 mr-2" />
-                View storefront
-              </Button>
-            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mb-2 w-full"
+              onClick={() => openAppRoute(getTenantUrl(tenant.slug))}
+            >
+              <Store className="h-3.5 w-3.5 mr-2" />
+              View storefront
+            </Button>
           )}
         </div>
       </aside>
