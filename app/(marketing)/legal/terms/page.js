@@ -19,7 +19,7 @@ export default function TermsPage() {
           <Link href="/" className="flex items-center">
             <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
-                src="/indocia.webp"
+                src="/indocia.webp?v=2"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />

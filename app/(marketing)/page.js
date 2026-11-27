@@ -59,7 +59,7 @@ export default async function Landing() {
         }}
       />
       <IndustryLandingPage config={config} />
-      <FeaturedLinks stores={stores} products={products.slice(0, 18)} />
+      <FeaturedLinks stores={stores.slice(0, 4)} products={products.slice(0, 8)} />
     </>
   );
 }

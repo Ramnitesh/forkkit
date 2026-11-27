@@ -26,9 +26,7 @@ export default function BlogPage() {
           </p>
           <h1 className="text-4xl font-black leading-tight tracking-tight md:text-6xl">
             Growing a local business,{" "}
-            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-              one guide at a time.
-            </span>
+            <span className="text-primary">one guide at a time.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-white/60">
             Practical playbooks for bakeries, restaurants, salons, hotels and
@@ -44,13 +42,13 @@ export default function BlogPage() {
             <Link
               key={post.slug}
               href={`/blog/${post.slug}`}
-              className="group flex flex-col rounded-2xl border border-white/10 /5 p-6 transition hover:border-primary/40/40 /[0.07] border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="group flex flex-col rounded-2xl border border-white/10 bg-white/5 p-6 text-white transition hover:border-primary/40 hover:bg-white/[0.07]"
             >
               <div className="flex flex-wrap gap-2">
                 {post.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/50"
+                    className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary/80"
                   >
                     {tag}
                   </span>
@@ -61,7 +59,7 @@ export default function BlogPage() {
                 {post.title}
               </h2>
 
-              <p className="mt-3 flex-1 text-sm leading-6 text-white/55">
+              <p className="mt-3 flex-1 text-sm leading-6 text-white/60">
                 {post.description}
               </p>
 
@@ -82,7 +80,7 @@ export default function BlogPage() {
         </div>
       </section>
 
-      <div className="pb-16">
+      <div>
         <Footer config={config} />
       </div>
     </div>

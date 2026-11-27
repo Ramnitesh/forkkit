@@ -3,10 +3,13 @@ import Link from "next/link";
 import { firstImage } from "@/lib/seo-directory";
 
 export default function FeaturedLinks({ stores, products }) {
-  if (!stores.length && !products.length) return null;
+  const featuredStores = stores.slice(0, 4);
+  const popularProducts = products.slice(0, 8);
+
+  if (!featuredStores.length && !popularProducts.length) return null;
 
   return (
-    <section className="border-t border-white/10 bg-neutral-950 px-5 py-16 text-white sm:px-8">
+    <section className="border-t border-white/10 bg-neutral-950 px-5 py-10 text-white sm:px-8 md:py-16">
       <div className="mx-auto max-w-6xl">
         <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
           Explore stores and products on Indocia
@@ -16,13 +19,13 @@ export default function FeaturedLinks({ stores, products }) {
           can find exactly what they are looking for on Google.
         </p>
 
-        <div className="mt-10 grid gap-10 md:grid-cols-2">
+        <div className="mt-6 grid gap-8 md:mt-10 md:grid-cols-2">
           <div>
             <h3 className="text-sm font-semibold uppercase tracking-widest text-white/50">
               Featured stores
             </h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {stores.map((store) => (
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {featuredStores.map((store) => (
                 <Link
                   key={store.slug}
                   href={`/stores/${store.slug}`}
@@ -48,7 +51,7 @@ export default function FeaturedLinks({ stores, products }) {
             </div>
             <Link
               href="/stores"
-              className="mt-5 inline-block text-sm font-semibold text-indigo-300 hover:text-white"
+              className="mt-5 inline-block text-sm font-semibold text-primary hover:text-primary/80"
             >
               See all stores →
             </Link>
@@ -59,7 +62,7 @@ export default function FeaturedLinks({ stores, products }) {
               Popular products
             </h3>
             <div className="mt-4 flex flex-wrap gap-2">
-              {products.map((product) => (
+              {popularProducts.map((product) => (
                 <Link
                   key={product.slug}
                   href={`/products/${encodeURIComponent(product.slug)}`}
@@ -71,7 +74,7 @@ export default function FeaturedLinks({ stores, products }) {
             </div>
             <Link
               href="/products"
-              className="mt-5 inline-block text-sm font-semibold text-indigo-300 hover:text-white"
+              className="mt-5 inline-block text-sm font-semibold text-primary hover:text-primary/80"
             >
               Browse all products →
             </Link>

@@ -25,7 +25,7 @@ export default function AboutPage() {
           <Link href="/" className="flex items-center">
             <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
-                src="/indocia.webp"
+                src="/indocia.webp?v=2"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />
@@ -56,7 +56,7 @@ export default function AboutPage() {
           <h1 className="text-5xl font-black tracking-tight md:text-7xl">
             We help local businesses
             <br />
-            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+            <span className="text-primary">
               get online faster.
             </span>
           </h1>
@@ -164,7 +164,7 @@ export default function AboutPage() {
             <Link href="/signup">
               <Button
                 size="lg"
-                className="mt-8 shadow-xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="mt-8 bg-white text-neutral-900 shadow-xl hover:bg-white/90"
               >
                 Start free
                 <ArrowRight className="ml-2 h-4 w-4" />

@@ -536,7 +536,7 @@ export default function BusinessLogin() {
       <div className="relative mx-auto grid min-h-[calc(100dvh-2rem)] max-w-5xl lg:min-h-[620px] lg:grid-cols-[1.05fr_0.95fr] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-xl lg:shadow-slate-900/10">
         <section className="relative hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-10 text-white lg:flex lg:flex-col">
           <Link href="/" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-white/70 transition hover:text-white"><ArrowLeft className="h-4 w-4" />Back to home</Link>
-          <div className="my-auto max-w-sm"><div className="inline-flex h-12 w-36 items-center justify-center overflow-hidden rounded-xl bg-primary p-1.5 shadow-lg shadow-primary/25"><img src="/indocia.webp" alt="Indocia" className="h-full w-full rounded-lg object-cover" /></div><p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-primary-foreground/80">Business owner portal</p><h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">Run your business from one place.</h1><p className="mt-4 text-sm leading-6 text-white/70">Manage your storefront, orders, customers, payments, team and more with Indocia.</p></div>
+          <div className="my-auto max-w-sm"><div className="primary-solid inline-flex h-12 w-36 items-center justify-center overflow-hidden rounded-xl bg-primary p-1.5 shadow-lg shadow-primary/25"><img src="/indocia.webp?v=2" alt="Indocia" className="h-full w-full rounded-lg object-cover" /></div><p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-primary-foreground/80">Business owner portal</p><h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">Run your business from one place.</h1><p className="mt-4 text-sm leading-6 text-white/70">Manage your storefront, orders, customers, payments, team and more with Indocia.</p></div>
           <div className="space-y-3 border-t border-white/10 pt-6 text-sm text-white/80">{["Use your mobile number to continue", "Use your PIN or verify with OTP", "New here? Create your business after verification"].map((item) => <div key={item} className="flex items-center gap-3"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20"><Check className="h-3 w-3 text-primary-foreground" /></span>{item}</div>)}</div>
         </section>
         <section className="flex items-center justify-center px-2 py-8 sm:p-6 lg:p-10">
@@ -548,9 +548,9 @@ export default function BusinessLogin() {
         <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground lg:hidden"><ArrowLeft className="h-3.5 w-3.5" />Back to home</Link>
 
         <div className="mb-7 mt-5 text-center lg:text-left">
-          <div className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary p-1 shadow-lg shadow-primary/20 lg:hidden">
+          <div className="primary-solid inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary p-1 shadow-lg shadow-primary/20 lg:hidden">
             <img
-              src="/indocia.webp"
+              src="/indocia.webp?v=2"
               alt="Indocia"
               className="h-full w-full rounded-lg object-cover"
             />

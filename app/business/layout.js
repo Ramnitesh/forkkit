@@ -40,7 +40,6 @@ import { canAccessBusinessRoute } from "@/lib/business-route-access";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
-import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
 import AppHeader from "@/components/business/app-header";
 
 export default function BusinessLayout({ children }) {
@@ -317,7 +316,6 @@ export default function BusinessLayout({ children }) {
       {/* Reports dashboard page views for tenant activity analytics. */}
       <ActivityTracker />
       <BusinessErrorTracker />
-      <MicrosoftClarity />
 
       {/* Backdrop (mobile only) */}
       {sidebarOpen && (
@@ -335,7 +333,7 @@ export default function BusinessLayout({ children }) {
           <Link href="/" className="hidden lg:flex lg:items-center">
             <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
-                src="/indocia.webp"
+                src="/indocia.webp?v=2"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />

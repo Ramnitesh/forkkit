@@ -1,27 +1,69 @@
 "use client";
 
-import Script from "next/script";
+import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
-/*
- * Mounted only by authenticated business and platform layouts. This records
- * dashboard journeys without loading Clarity on customer storefront pages.
- */
+const SCRIPT_ID = "microsoft-clarity-business-website";
+
+function isExcludedRoute(pathname) {
+  return (
+    pathname === "/platform" ||
+    pathname.startsWith("/platform/") ||
+    pathname === "/partner" ||
+    pathname.startsWith("/partner/")
+  );
+}
+
+function stopClarity() {
+  if (typeof window === "undefined") return;
+
+  if (typeof window.clarity === "function") {
+    window.clarity("stop");
+  }
+
+  delete window.clarity;
+}
+
+function unloadClarity() {
+  stopClarity();
+  document.getElementById(SCRIPT_ID)?.remove();
+}
+
+function loadClarity(projectId) {
+  if (document.getElementById(SCRIPT_ID)) return;
+
+  const script = document.createElement("script");
+  script.id = SCRIPT_ID;
+  script.async = true;
+  script.src = `https://www.clarity.ms/tag/${encodeURIComponent(projectId)}`;
+  script.onload = () => {
+    if (isExcludedRoute(window.location.pathname)) {
+      unloadClarity();
+    }
+  };
+  document.head.appendChild(script);
+}
+
 export default function MicrosoftClarity() {
-  // This is Clarity's public project identifier, configured per deployment.
+  const pathname = usePathname();
   const projectId = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
 
-  if (!projectId) return null;
+  useEffect(() => {
+    if (!projectId) return;
 
-  const trackingCode =
-    '(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",' +
-    JSON.stringify(projectId) +
-    ");";
+    if (isExcludedRoute(pathname)) {
+      unloadClarity();
+      return;
+    }
 
-  return (
-    <Script
-      id="microsoft-clarity-platform"
-      strategy="afterInteractive"
-      dangerouslySetInnerHTML={{ __html: trackingCode }}
-    />
-  );
+    loadClarity(projectId);
+  }, [pathname, projectId]);
+
+  useEffect(() => {
+    return () => {
+      unloadClarity();
+    };
+  }, []);
+
+  return null;
 }

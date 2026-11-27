@@ -20,7 +20,7 @@ export default function ContactPage() {
           <Link href="/" className="flex items-center">
             <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
-                src="/indocia.webp"
+                src="/indocia.webp?v=2"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />
@@ -50,7 +50,7 @@ export default function ContactPage() {
 
           <h1 className="text-5xl font-black md:text-7xl">
             Let's
-            <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+            <span className="text-primary">
               {" "}
               talk.
             </span>

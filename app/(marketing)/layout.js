@@ -1,4 +1,19 @@
 import VisitorTracker from "@/components/analytics/VisitorTracker";
+import brandTheme from "@/lib/brand-theme";
+
+/* Match the dark website header in the mobile status and bottom bars. */
+export const viewport = {
+  themeColor: brandTheme.siteHeaderBackground,
+  colorScheme: "light",
+  viewportFit: "cover",
+};
+
+export const metadata = {
+  manifest: "/manifest.webmanifest?variant=site",
+  other: {
+    "apple-mobile-web-app-status-bar-style": "black-translucent",
+  },
+};
 
 /* =========================================================
    Marketing group layout
@@ -13,7 +28,7 @@ export default function MarketingLayout({ children }) {
     <>
       <VisitorTracker scope="site" />
 
-      {children}
+      <div className="marketing-scope">{children}</div>
     </>
   );
 }

@@ -3,6 +3,7 @@ import { Providers } from "./providers";
 import { Toaster } from "sonner";
 import { PWARegister } from "@/components/pwa-register";
 import { BrandTheme } from "@/components/brand-theme";
+import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
 import brandTheme from "@/lib/brand-theme";
 import { ROOT_DOMAIN, SITE_NAME, ogImageUrl } from "@/lib/seo";
 
@@ -45,10 +46,13 @@ export const metadata = {
     description: homeDescription,
     images: [ogImageUrl(homeTitle)],
   },
+  other: {
+    "apple-mobile-web-app-status-bar-style": "default",
+  },
 };
 
 export const viewport = {
-  themeColor: "#ffffff",
+  themeColor: brandTheme.headerBackground,
   colorScheme: "light",
   viewportFit: "cover",
 };
@@ -57,9 +61,6 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
-        {/* Keep mobile system/status areas aligned with the white dashboard header. */}
-        <meta name="theme-color" content="#ffffff" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <script
           dangerouslySetInnerHTML={{
@@ -69,9 +70,10 @@ export default function RootLayout({ children }) {
         />
       </head>
 
-      <body className="dashboard-scope">
+      <body>
         <BrandTheme />
         <PWARegister />
+        <MicrosoftClarity />
 
         <Providers>{children}</Providers>
 
