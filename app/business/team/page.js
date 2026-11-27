@@ -514,7 +514,7 @@ export default function BusinessTeamPage() {
 
       if (!res.ok) throw new Error(payload.error || "Failed to add member");
 
-      toast.success(`${form.name} added - they can log in with phone OTP`);
+      toast.success(`${form.name} added - they can sign in with OTP and set a PIN`);
 
       setShowAdd(false);
       setForm({

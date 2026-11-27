@@ -12,15 +12,19 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { normalizePhone } from "@/lib/phone";
 
 /**
- * Partner portal login. Phone-OTP only, matching the merchant dashboard.
- * After the OTP is verified the same access token is exchanged at
- * /api/partner/login for a partner-scoped JWT.
+ * Partner portal login. OTP verifies first-time PIN setup and PIN recovery;
+ * returning users can sign in directly with their phone and 6-digit PIN.
  */
 export default function PartnerLoginPage() {
   const router = useRouter();
 
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [flow, setFlow] = useState("pin");
+  const [resetPin, setResetPin] = useState(false);
+  const [verifiedAccessToken, setVerifiedAccessToken] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -72,9 +76,13 @@ export default function PartnerLoginPage() {
     }
   };
 
-  const submit = async (event) => {
-    event.preventDefault();
+  const finishLogin = (data) => {
+    storePartnerSession(data.token, data.account);
+    router.replace("/partner");
+  };
 
+  const submitOtp = async (event) => {
+    event.preventDefault();
     setError("");
     setFieldErrors({});
 
@@ -96,7 +104,11 @@ export default function PartnerLoginPage() {
       const res = await fetch("/api/partner/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: cleanPhone, accessToken }),
+        body: JSON.stringify({
+          phone: cleanPhone,
+          accessToken,
+          setupPin: resetPin,
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -105,11 +117,88 @@ export default function PartnerLoginPage() {
         throw new Error(data.error || "Sign in failed.");
       }
 
-      storePartnerSession(data.token, data.account);
+      if (data.requiresPinSetup) {
+        setVerifiedAccessToken(accessToken);
+        setPin("");
+        setConfirmPin("");
+        setFlow("set-pin");
+        return;
+      }
 
-      router.replace("/partner");
+      finishLogin(data);
     } catch (err) {
       setError(err?.message || "Sign in failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submitPin = async (event) => {
+    event.preventDefault();
+    setError("");
+    setFieldErrors({});
+
+    if (!normalizePhone(cleanPhone)) {
+      setFieldErrors({ phone: "Enter a valid phone number." });
+      return;
+    }
+    if (!/^\d{6}$/.test(pin)) {
+      setFieldErrors({ pin: "Enter your 6-digit PIN." });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/partner/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: cleanPhone, pin }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        if (data.code === "pin_not_set") setFlow("otp");
+        throw new Error(data.error || "Sign in failed.");
+      }
+      finishLogin(data);
+    } catch (err) {
+      setError(err?.message || "Sign in failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const savePin = async (event) => {
+    event.preventDefault();
+    setError("");
+    setFieldErrors({});
+
+    if (!/^\d{6}$/.test(pin)) {
+      setFieldErrors({ pin: "PIN must contain exactly 6 digits." });
+      return;
+    }
+    if (pin !== confirmPin) {
+      setFieldErrors({ confirmPin: "PINs do not match." });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/partner/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: cleanPhone,
+          accessToken: verifiedAccessToken,
+          pin,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) throw new Error(data.error || "Could not save your PIN.");
+      finishLogin(data);
+    } catch (err) {
+      setError(err?.message || "Could not save your PIN.");
     } finally {
       setLoading(false);
     }
@@ -124,7 +213,9 @@ export default function PartnerLoginPage() {
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Sign in to your partner dashboard
+            {flow === "set-pin"
+              ? "Create a 6-digit PIN for future sign-ins"
+              : "Sign in to your partner dashboard"}
           </p>
 
           <div className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-left text-xs text-emerald-800 ring-1 ring-emerald-100">
@@ -144,7 +235,12 @@ export default function PartnerLoginPage() {
           </div>
         </div>
 
-        <form onSubmit={submit} className="mt-6 space-y-4">
+        <form
+          onSubmit={
+            flow === "pin" ? submitPin : flow === "set-pin" ? savePin : submitOtp
+          }
+          className="mt-6 space-y-4"
+        >
           <div>
             <label htmlFor="partner-login-phone" className="text-sm font-medium text-slate-700">
               Phone number
@@ -156,9 +252,11 @@ export default function PartnerLoginPage() {
                 setPhone(nextPhone);
                 setOtpSent(false);
                 setOtp("");
+                setPin("");
+                setConfirmPin("");
                 setFieldErrors((current) => ({ ...current, phone: undefined }));
               }}
-              disabled={otpSent}
+              disabled={otpSent || flow === "set-pin"}
               id="partner-login-phone"
               aria-invalid={fieldErrors.phone ? "true" : undefined}
               aria-describedby={fieldErrors.phone ? "partner-login-phone-error" : undefined}
@@ -167,7 +265,59 @@ export default function PartnerLoginPage() {
             {fieldErrors.phone ? <p id="partner-login-phone-error" className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.phone}</p> : null}
           </div>
 
-          {otpSent ? (
+          {flow === "pin" ? (
+            <div>
+              <label htmlFor="partner-login-pin" className="text-sm font-medium text-slate-700">6-digit PIN</label>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete="current-password"
+                maxLength={6}
+                value={pin}
+                onChange={(event) => {
+                  setPin(event.target.value.replace(/\D/g, "").slice(0, 6));
+                  setFieldErrors((current) => ({ ...current, pin: undefined }));
+                }}
+                id="partner-login-pin"
+                className="mt-1 w-full tracking-widest"
+              />
+              {fieldErrors.pin ? <p className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.pin}</p> : null}
+            </div>
+          ) : null}
+
+          {flow === "set-pin" ? (
+            <>
+              <div>
+                <label htmlFor="partner-new-pin" className="text-sm font-medium text-slate-700">Create 6-digit PIN</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  maxLength={6}
+                  value={pin}
+                  onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  id="partner-new-pin"
+                  className="mt-1 w-full tracking-widest"
+                />
+              </div>
+              <div>
+                <label htmlFor="partner-confirm-pin" className="text-sm font-medium text-slate-700">Confirm PIN</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  maxLength={6}
+                  value={confirmPin}
+                  onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  id="partner-confirm-pin"
+                  className="mt-1 w-full tracking-widest"
+                />
+                {fieldErrors.confirmPin ? <p className="mt-1.5 text-xs font-medium text-destructive">{fieldErrors.confirmPin}</p> : null}
+              </div>
+            </>
+          ) : null}
+
+          {flow === "otp" && otpSent ? (
             <div>
               <label htmlFor="partner-login-otp" className="text-sm font-medium text-slate-700">OTP</label>
 
@@ -208,13 +358,35 @@ export default function PartnerLoginPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={
+              loading ||
+              (flow === "pin" && pin.length !== 6) ||
+              (flow === "set-pin" && (pin.length !== 6 || confirmPin.length !== 6)) ||
+              (flow === "otp" && otpSent && otp.length !== 6)
+            }
             className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-60 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {otpSent ? "Verify & sign in" : "Send OTP"}
+            {flow === "pin"
+              ? "Sign in with PIN"
+              : flow === "set-pin"
+                ? "Save PIN & sign in"
+                : otpSent
+                  ? "Verify OTP"
+                  : "Send OTP"}
           </button>
         </form>
+
+        {flow === "pin" ? (
+          <div className="mt-4 flex justify-between text-xs">
+            <button type="button" className="text-emerald-700 underline" onClick={() => { setFlow("otp"); setResetPin(false); }}>
+              Sign in with OTP
+            </button>
+            <button type="button" className="text-emerald-700 underline" onClick={() => { setFlow("otp"); setResetPin(true); }}>
+              Forgot PIN?
+            </button>
+          </div>
+        ) : null}
 
         <p className="mt-6 text-center text-sm text-slate-500">
           Want to join?{" "}

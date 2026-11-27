@@ -20,6 +20,10 @@ import { resolveProductLabel } from "@/lib/storefront-settings";
 import { resolveProductMessage } from "@/lib/product-message";
 import { normalizeProductValue } from "@/lib/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
+import {
+  selectionFromVariantQuery,
+  variantQueryFromSelection,
+} from "@/lib/variant-query";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -101,7 +105,15 @@ export default function ProductDetail() {
           initialVariants[key] = 0;
         });
 
-        setVariantIdx(initialVariants);
+        const selectedFromUrl = selectionFromVariantQuery(
+          window.location.search,
+          result.product.variants || [],
+        );
+
+        setVariantIdx({
+          ...initialVariants,
+          ...(selectedFromUrl || {}),
+        });
       } catch (err) {
         console.error("PRODUCT DETAIL:", err);
 
@@ -121,6 +133,36 @@ export default function ProductDetail() {
       cancelled = true;
     };
   }, [slug, id, setTenant]);
+
+  useEffect(() => {
+    if (!data?.product || typeof window === "undefined") return;
+
+    const value = variantQueryFromSelection(
+      data.product.variants || [],
+      variantIdx,
+    );
+
+    const url = new URL(window.location.href);
+    const canonicalRef = data.product.slug || data.product.id;
+
+    if (canonicalRef && canonicalRef !== id) {
+      const parts = url.pathname.split("/");
+      parts[parts.length - 1] = encodeURIComponent(canonicalRef);
+      url.pathname = parts.join("/");
+    }
+
+    if (value) {
+      url.searchParams.set("variant", value);
+    } else {
+      url.searchParams.delete("variant");
+    }
+
+    window.history.replaceState(
+      null,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [data, variantIdx, id]);
 
   /* =========================================================
      READ ?cat=... WITHOUT useSearchParams

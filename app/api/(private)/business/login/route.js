@@ -14,24 +14,45 @@ import {
 } from "@/lib/permissions";
 import { logTenantActivity } from "@/lib/platform-analytics";
 import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import {
+  clearLoginPinFailures,
+  hashLoginPin,
+  isLoginPinLocked,
+  isValidLoginPin,
+  recordLoginPinFailure,
+  verifyLoginPin,
+} from "@/lib/login-pin";
 
-/** POST /api/business/login - OTP-verified phone login for owners/admins. */
+/** POST /api/business/login - OTP setup/reset or phone-and-PIN sign-in. */
 export async function POST(request) {
   const db = getDb();
 
   await ensureSchema();
 
-  const { phone, accessToken } = await request.json();
-  const cleanPhone = normalizePhone(phone);
-
-  if (!cleanPhone || !accessToken) {
-    return err("Verified phone number is required", 400);
-  }
+  let body;
 
   try {
-    await verifyPhoneAccessToken(accessToken, cleanPhone);
-  } catch (verificationError) {
-    return err(verificationError.message || "Phone verification failed", 401);
+    body = await request.json();
+  } catch {
+    return err("Invalid request body", 400);
+  }
+
+  const { phone, accessToken, pin, setupPin = false } = body || {};
+  const cleanPhone = normalizePhone(phone);
+  const otpLogin = Boolean(accessToken);
+
+  if (!cleanPhone) {
+    return err("A valid phone number is required", 400);
+  }
+
+  if (otpLogin) {
+    try {
+      await verifyPhoneAccessToken(accessToken, cleanPhone);
+    } catch (verificationError) {
+      return err(verificationError.message || "Phone verification failed", 401);
+    }
+  } else if (!isValidLoginPin(pin)) {
+    return err("Enter your 6-digit PIN", 400);
   }
 
   const { rows: userRows } = await db.query(
@@ -40,6 +61,9 @@ export async function POST(request) {
         id,
         "tenantId",
         "passwordHash",
+        "loginPinHash",
+        "loginPinFailedAttempts",
+        "loginPinLockedUntil",
         name,
         phone,
         role,
@@ -55,6 +79,7 @@ export async function POST(request) {
   const user = userRows[0];
 
   if (!user) {
+    if (!otpLogin) return err("Invalid phone number or PIN", 401);
     /* The phone has already passed Supabase OTP verification. Let the client
        continue directly into business creation instead of exposing a
        confusing “not registered” error or asking for OTP again. */
@@ -80,6 +105,44 @@ export async function POST(request) {
    */
   if (!canLogin(user)) {
     return err("Invalid credentials", 401);
+  }
+
+  if (otpLogin) {
+    if (setupPin || (!user.loginPinHash && pin === undefined)) {
+      return json({ requiresPinSetup: true });
+    }
+
+    if (pin !== undefined) {
+      if (!isValidLoginPin(pin)) {
+        return err("PIN must contain exactly 6 digits", 400);
+      }
+
+      await db.query(
+        `
+          UPDATE users
+          SET "loginPinHash" = $1,
+              "loginPinFailedAttempts" = 0,
+              "loginPinLockedUntil" = NULL
+          WHERE id = $2
+        `,
+        [hashLoginPin(pin), user.id],
+      );
+    }
+  } else {
+    if (!user.loginPinHash) {
+      return err("PIN not set. Sign in with OTP to create one.", 400, "pin_not_set");
+    }
+
+    if (isLoginPinLocked(user)) {
+      return err("Too many incorrect PIN attempts. Try again in 15 minutes.", 429);
+    }
+
+    if (!verifyLoginPin(pin, user.loginPinHash)) {
+      await recordLoginPinFailure(db, "users", user.id);
+      return err("Invalid phone number or PIN", 401);
+    }
+
+    await clearLoginPinFailures(db, "users", user.id);
   }
 
   /*
