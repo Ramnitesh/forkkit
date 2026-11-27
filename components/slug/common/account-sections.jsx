@@ -52,6 +52,11 @@ import {
   getUpiPaymentForOrder,
 } from "@/lib/payment-settings";
 import { normalizePhone } from "@/lib/phone";
+import {
+  formatStaySummary,
+  hasStayDetails,
+  stayDetailsFromOrder,
+} from "@/lib/stay-details";
 import UpiPayButton from "@/components/payment/upi-pay-button";
 import OnlinePayButton from "@/components/payment/online-pay-button";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
@@ -1650,11 +1655,13 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
 
         const modeLine = `${order.mode || "order"} · ${itemCount} item${
           itemCount !== 1 ? "s" : ""
-        }${
-          Number(order.nights) > 0
-            ? ` · ${order.nights} night${Number(order.nights) === 1 ? "" : "s"}`
-            : ""
         }`;
+
+        const staySummary = hasStayDetails(order)
+          ? formatStaySummary(stayDetailsFromOrder(order), {
+              includeTimes: true,
+            })
+          : "";
 
         return (
           <Card
@@ -1738,7 +1745,7 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                 </div>
               )}
 
-              {/* Mode, item count, nights and date share one full-width line. */}
+              {/* Mode, item count and date share one full-width line. */}
               <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[11px] text-muted-foreground">
                 <span className="shrink-0 capitalize">{modeLine}</span>
 
@@ -1749,6 +1756,15 @@ function OrdersTab({ slug, scope: scopeProp, onScopeChange }) {
                   </>
                 )}
               </div>
+
+              {staySummary && (
+                <div
+                  title={staySummary}
+                  className="truncate text-[11px] text-muted-foreground"
+                >
+                  {staySummary}
+                </div>
+              )}
 
               {(Number(order.membershipDiscount || 0) > 0 ||
                 Number(order.membershipWalletPaid || 0) > 0 ||

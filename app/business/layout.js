@@ -407,7 +407,7 @@ export default function BusinessLayout({ children }) {
                 Returns
               </NavItem>
             )}
-          {canAccess(permissions, "resources", "read") && hasModule("resources") && (
+          {canAccess(permissions, "resources", "read") && hasModule("bookings") && (
             <NavItem href="/business/resources" icon={Armchair}>
               Resources
             </NavItem>

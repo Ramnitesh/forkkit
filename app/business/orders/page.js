@@ -16,10 +16,16 @@ import { toast } from "sonner";
 import { useOutletStore } from "@/lib/outlet-context";
 import { canAccess, hasPermission } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/utils";
+import { formatTimeShort } from "@/lib/business-hours";
 import PosWorkspace from "@/components/pos/layout/pos-workspace";
 import { isServiceTemplate } from "@/lib/product-types";
 import { formatOrderItemOptions } from "@/lib/product-options";
 import { resolveProductMessage } from "@/lib/product-message";
+import {
+  formatStaySummary,
+  hasStayDetails,
+  stayDetailsFromOrder,
+} from "@/lib/stay-details";
 import {
   ORDER_STATUS_OPTIONS,
   DEFAULT_ORDER_STATUS,
@@ -356,8 +362,12 @@ const getResourceLiveState = (resource, now) => {
       current.end.getTime() < soonest.end.getTime() ? current : soonest,
     );
 
-    const detail = primary.booking.checkOut
-      ? `Check-out ${formatCalendarDate(primary.booking.checkOut)}`
+    const stay = stayDetailsFromOrder(primary.booking);
+
+    const detail = stay.checkOut
+      ? `Check-out ${formatCalendarDate(stay.checkOut)}${
+          stay.checkOutTime ? ` ${formatTimeShort(stay.checkOutTime)}` : ""
+        }`
       : `Vacates ${formatTime(primary.end)}`;
 
     if (active.length >= capacity) {
@@ -2274,7 +2284,7 @@ function OrdersWorkspace() {
               : [];
 
           setTeamsEnabled(modules.includes("teams"));
-          setResourcesEnabled(modules.includes("resources"));
+          setResourcesEnabled(modules.includes("bookings"));
         }
 
         const staffData = await staffRes.json();
@@ -3749,10 +3759,10 @@ function OrdersWorkspace() {
   const submitCreateOrder = async () => {
     if (creating) return;
 
-    // Bookings and appointments require the Resources feature.
+    // Bookings and their resources are one feature now.
     if (bookingModes.includes(createForm.mode) && !resourcesEnabled) {
       toast.error(
-        "The Resources feature must be enabled to create bookings or appointments",
+        "Enable Bookings, Appointments & Resources to create bookings or appointments",
       );
       setCreating(false);
       return;
@@ -7319,6 +7329,11 @@ function OrdersWorkspace() {
                           <div className="divide-y divide-border lg:hidden">
                             {paged.map(({ booking: o }, index) => {
                               const customer = o.customer || {};
+                              const staySummary = hasStayDetails(o)
+                                ? formatStaySummary(stayDetailsFromOrder(o), {
+                                    includeTimes: true,
+                                  })
+                                : "";
                               const recordId =
                                 o.bookingId || o.orderId || o.id || "";
                               const rowTime =
@@ -7454,6 +7469,14 @@ function OrdersWorkspace() {
                                             }`
                                           : ""}
                                       </p>
+                                      {staySummary && (
+                                        <p
+                                          title={staySummary}
+                                          className="truncate text-[10px] text-muted-foreground"
+                                        >
+                                          {staySummary}
+                                        </p>
+                                      )}
                                     </div>
                                   </div>
                                 </button>
@@ -7513,6 +7536,12 @@ function OrdersWorkspace() {
                                   ({ booking, start, end }, index) => {
                                     const o = booking;
                                     const customer = o.customer || {};
+                                    const staySummary = hasStayDetails(o)
+                                      ? formatStaySummary(
+                                          stayDetailsFromOrder(o),
+                                          { includeTimes: true },
+                                        )
+                                      : "";
 
                                       // Same columns/placeholders as the main
                                       // Orders / Bookings roster, populated from
@@ -7676,6 +7705,14 @@ function OrdersWorkspace() {
                                                   }`
                                                 : ""}
                                             </div>
+                                            {staySummary && (
+                                              <div
+                                                title={staySummary}
+                                                className="truncate text-[10px] text-muted-foreground"
+                                              >
+                                                {staySummary}
+                                              </div>
+                                            )}
                                           </td>
                                           <td className="py-4 px-3 text-center">
                                             <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-muted text-xs font-semibold text-foreground">
@@ -8039,6 +8076,12 @@ function OrdersWorkspace() {
                           <div className="divide-y">
                             {resourceDayBookings.map((record, rowIndex) => {
                               const customer = record.customer || {};
+                              const staySummary = hasStayDetails(record)
+                                ? formatStaySummary(
+                                    stayDetailsFromOrder(record),
+                                    { includeTimes: true },
+                                  )
+                                : "";
                               const end = getScheduledEnd(record);
                               const hasOverlap =
                                 getOverlapCount(record, resourceDayBookings) >
@@ -8129,7 +8172,14 @@ function OrdersWorkspace() {
                                           </span>
                                         )}
 
-                                        {Number(record.nights) > 0 ? (
+                                        {staySummary ? (
+                                          <span
+                                            title={staySummary}
+                                            className="truncate"
+                                          >
+                                            {staySummary}
+                                          </span>
+                                        ) : Number(record.nights) > 0 ? (
                                           <span>
                                             {record.nights} night
                                             {record.nights === 1 ? "" : "s"}

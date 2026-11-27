@@ -23,9 +23,9 @@ import {
   getRecordAccess,
 } from "@/lib/record-access";
 import {
+  applyResourcePricing,
   createBooking,
   normalizeBookingType,
-  normalizeResourceIds,
 } from "@/lib/bookings";
 import { PAYMENT_SOURCES, normalizePaymentSource } from "@/lib/payment-source";
 import { bindFulfillmentInstant } from "@/lib/order-window";
@@ -570,6 +570,28 @@ export async function GET(request) {
               ELSE NULL
             END
           ) AS "resourceIds",
+          COALESCE(
+            (
+              SELECT json_object_agg(
+                br."resourceId",
+                COALESCE(br.quantity, 1)
+              )
+              FROM booking_resources br
+              WHERE br."bookingId" = orders."bookingId"
+                AND br."tenantId" = orders."tenantId"
+            ),
+            CASE
+              WHEN orders."resourceId" IS NOT NULL
+                THEN json_build_object(
+                  orders."resourceId",
+                  COALESCE(
+                    (orders.customer->'resourceQuantities'->>orders."resourceId")::int,
+                    1
+                  )
+                )
+              ELSE NULL
+            END
+          ) AS "resourceQuantities",
           inv."invoiceId",
           inv."invoiceNumber",
           inv."invoiceStatus"
@@ -918,9 +940,38 @@ export async function POST(request) {
      * in the shape the booking route used to store cannot be written
      * back at ₹0.
      */
-    const items = normalizeOrderItems(body.items).filter(
+    let items = normalizeOrderItems(body.items).filter(
       (item) => item.name,
     );
+
+    /*
+     * A POS resource line is billable, but its cart price and quantity are
+     * display values: re-derive both from the tenant's resource row so a
+     * stale cart cannot under-charge or claim more units than `stockQty`.
+     */
+    const resourcePricing = await applyResourcePricing(db, {
+      tenantId: user.tenantId,
+      items,
+      resourceQuantities: body.resourceQuantities,
+      resourceIds: [
+        body.resourceId,
+        ...(Array.isArray(body.resourceIds) ? body.resourceIds : []),
+      ],
+      scheduledAt: body.scheduledAt,
+      checkOut: body.checkOut,
+      nights: body.nights,
+      outletId: body.outletId,
+    });
+
+    if (!resourcePricing.ok) {
+      return err(resourcePricing.error, 400);
+    }
+
+    items = resourcePricing.items;
+
+    const resourceIds = resourcePricing.resourceIds;
+    const resourceId = resourcePricing.resourceId;
+    const validatedResourceQuantities = resourcePricing.resourceQuantities;
 
     const subtotal = items.reduce(
       (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 1),
@@ -1090,45 +1141,11 @@ export async function POST(request) {
     ------------------------------------------------------- */
 
     /*
-     * The chosen table/room/bed/seat, validated to belong to this tenant
-     * and still active - the same rules the storefront booking route uses,
-     * so a walk-in booking and a guest booking cannot disagree about what
-     * is bookable.
+     * `applyResourcePricing` above already validated every id, active flag,
+     * quantity and price. The first selection remains the legacy
+     * `orders.resourceId` / `bookings.resourceId`; the complete list and
+     * per-unit counts are written below.
      */
-    /*
-     * A booking may hold several resources (joined tables, a room plus
-     * parking, multiple chairs). The first selection remains the legacy
-     * `orders.resourceId` / `bookings.resourceId`; the complete list lives
-     * in `booking_resources`.
-     */
-    const requestedResourceIds = normalizeResourceIds([
-      body.resourceId,
-      ...(Array.isArray(body.resourceIds) ? body.resourceIds : []),
-    ]);
-
-    let resourceIds = [];
-    let resourceId = null;
-
-    if (requestedResourceIds.length > 0) {
-      const { rows: resourceRows } = await db.query(
-        `
-          SELECT id FROM resources
-          WHERE "tenantId" = $1
-            AND "isActive" = true
-            AND id = ANY($2::text[])
-        `,
-        [user.tenantId, requestedResourceIds],
-      );
-
-      const found = new Set(resourceRows.map((row) => row.id));
-
-      if (requestedResourceIds.some((id) => !found.has(id))) {
-        return err("One or more selected resources are not available", 400);
-      }
-
-      resourceIds = requestedResourceIds;
-      resourceId = resourceIds[0] || null;
-    }
 
     /* -------------------------------------------------------
        POS TOKEN
@@ -1158,6 +1175,15 @@ export async function POST(request) {
     const bookingMode = BOOKING_MODES.includes(normalizedMode);
 
     /*
+     * The customer snapshot is what account, business and POS surfaces read
+     * for stay/resource details, so carry the same per-resource counts the
+     * booking layer receives.
+     */
+    if (Object.keys(validatedResourceQuantities).length) {
+      customer.resourceQuantities = validatedResourceQuantities;
+    }
+
+    /*
      * Keep the reservation layer in step with the order. A booking-like
      * record gets a `bookings` row before the order is written, so the
      * complete resource list is persisted even if a later read happens
@@ -1178,6 +1204,7 @@ export async function POST(request) {
         customer,
         resourceId,
         resourceIds,
+        resourceQuantities: validatedResourceQuantities,
         assignedStaffId,
         scheduledAt,
         checkOut: String(body.checkOut || "").trim() || null,

@@ -134,6 +134,56 @@ export function resourceIdsFromCart(cart) {
   return ids;
 }
 
+/*
+ * Quantity per resource line. The ids alone cannot express "two of this
+ * room", so the same map travels from the register to the order API as it
+ * does from the storefront booking page.
+ */
+export function resourceQuantitiesFromCart(cart) {
+  const quantities = {};
+
+  for (const item of Array.isArray(cart) ? cart : []) {
+    const resourceId = item?._resource
+      ? item.resourceId || item.productId
+      : null;
+
+    if (!resourceId) continue;
+
+    quantities[resourceId] =
+      (quantities[resourceId] || 0) + Math.max(1, Number(item.qty || 1));
+  }
+
+  return quantities;
+}
+
+/*
+ * How many identical units one resource row represents. `stockQty` is the
+ * advertised count (one table, five rooms of the same type); the server
+ * re-checks it on every write, so this is only the register's live guard.
+ */
+export function resourceStockLimit(resource) {
+  if (!resource) return 1;
+
+  const stock = Number(resource.stockQty);
+
+  return Number.isFinite(stock) && stock >= 1 ? Math.floor(stock) : 1;
+}
+
+/*
+ * Units still bookable at the register's chosen date/time. The private
+ * availability endpoint subtracts overlapping bookings from `stockQty`; a
+ * stale/failed fetch falls back to the advertised total rather than hiding
+ * the resource entirely.
+ */
+export function resourceAvailableLimit(resource, availability = {}) {
+  const stock = resourceStockLimit(resource);
+  const info = resource?.id ? availability[resource.id] : null;
+
+  if (!info || typeof info.remaining !== "number") return stock;
+
+  return Math.max(0, Math.floor(info.remaining));
+}
+
 /* Rebuild a cart line from an order item, preserving its resource marker. */
 export function cartLineFromOrderItem(item, index = 0) {
   const source = item || {};

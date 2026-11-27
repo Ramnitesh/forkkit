@@ -717,12 +717,12 @@ export default function PosCart({
                     </p>
                   )}
                   {/*
-                   * On short phones this summary scrolls. Pin the two settlement
+                   * On short phones this summary scrolls. Pin the settlement
                    * actions to the bottom of that scroll area so "Send Invoice"
-                   * can never be pushed below the fold behind the mobile nav.
+                   * stays above the charged state, with the menu shortcut
+                   * beside it - never pushed below the fold behind the nav.
                    */}
                   <div className="sticky bottom-0 z-10 -mx-3 mt-1 space-y-1 border-t border-border bg-card px-3 pb-1 pt-1.5 shadow-none sm:static sm:mx-0 sm:mt-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
-                    {chargeButton}
                     <Button
                       type="button"
                       className="h-9 w-full rounded-xl bg-whatsapp text-xs font-bold text-whatsapp-foreground hover:bg-whatsapp/90 disabled:opacity-50"
@@ -732,6 +732,24 @@ export default function PosCart({
                       <MessageCircle className="mr-1.5 h-4 w-4" />
                       Send Invoice
                     </Button>
+                    {/*
+                     * The paid state is read-only, but returning to the menu
+                     * is navigation, not an edit: keep this button enabled so
+                     * a completed order never traps the operator in the bill.
+                     */}
+                    <div className="flex items-stretch gap-2">
+                      <button
+                        type="button"
+                        onClick={onOpenProducts}
+                        disabled={busy || charging || !onOpenProducts}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-input bg-secondary text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
+                        aria-label="Menu"
+                        title="Menu"
+                      >
+                        <LayoutGrid className="h-4 w-4" />
+                      </button>
+                      <div className="min-w-0 flex-1">{chargeButton}</div>
+                    </div>
                   </div>
                 </>
               ) : (
@@ -999,7 +1017,25 @@ export default function PosCart({
               <span>{inr(change)}</span>
             </div>
           )}
-          {chargeButton}
+          {/*
+            * Mobile settlement bar: the grid button jumps back to the catalog
+            * (same as "Add item" in the cart header), placed immediately to
+            * the left of Charge so the operator can leave the bill without
+            * losing it. It stays reachable on a locked/settled record too.
+            */}
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              onClick={onOpenProducts}
+              disabled={busy || charging || !onOpenProducts}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-input bg-secondary text-secondary-foreground transition hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label="Menu"
+              title="Menu"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+            <div className="min-w-0 flex-1">{chargeButton}</div>
+          </div>
         </div>
       ) : null}
 

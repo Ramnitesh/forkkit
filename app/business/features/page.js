@@ -166,22 +166,14 @@ const FEATURE_GUIDES = {
       "Invoice delivery by WhatsApp or email",
     ],
   },
-  resources: {
-    bestFor: "Choose this if your bookings need to be assigned to a specific space or asset, such as a room, table, seat, or parking spot.",
-    helps: "Keep track of bookable physical resources so they can be managed alongside your booking workflow.",
-    example: "A hotel can maintain rooms as resources, while a restaurant can manage tables for reservations.",
+  bookings: {
+    bestFor: "Choose this if customers need to reserve a time, table, room, or appointment rather than simply place an order.",
+    helps: "Manage bookable assets (tables, rooms, beds, seats) and let customers reserve them, pick time slots and book appointments from your storefront.",
+    example: "A hotel maintains rooms as resources and a guest books one online; a salon customer picks an appointment slot.",
     includes: [
       "Manage bookable assets such as tables, rooms, beds, seats, and parking",
-      "A resource list to use with your booking workflow",
-    ],
-  },
-  bookings: {
-    bestFor: "Choose this if customers need to reserve a time, table, or appointment rather than simply place an order.",
-    helps: "Let customers request reservations, time slots, and appointments from your storefront.",
-    example: "A customer can request a table reservation or choose an appointment slot online.",
-    includes: [
-      "Customer reservations from your storefront",
-      "Table bookings, time slots, and appointments",
+      "Customer reservations, time slots, and appointments",
+      "Resource availability tied to the booking schedule",
     ],
   },
   teams: {
@@ -312,24 +304,14 @@ const FEATURE_PREVIEWS = {
       ["Saved in sales", "Open the record whenever needed", "View invoice", "Wallet"],
     ],
   },
-  resources: {
-    section: "Bookable resources",
-    title: "See which spaces are being used",
-    stats: [["8", "Rooms"], ["12", "Tables"], ["5", "Available now"]],
-    rows: [
-      ["Room 01", "2 seats · Available today", "Available", "Building2"],
-      ["Table 08", "Dinner reservation · 7:30 PM", "Reserved", "Armchair"],
-      ["Room 04", "Guest stay · 12–14 Nov", "Booked", "Building2"],
-    ],
-  },
   bookings: {
-    section: "Bookings & appointments",
-    title: "Let customers book a convenient time",
-    stats: [["12", "Today's bookings"], ["3", "Need confirmation"], ["5", "Open slots"]],
+    section: "Bookings, appointments & resources",
+    title: "Let customers book a convenient time and space",
+    stats: [["12", "Today's bookings"], ["8", "Bookable resources"], ["5", "Open slots"]],
     rows: [
       ["Table for two", "Today · 7:30 PM", "Confirm", "Armchair"],
       ["Haircut appointment", "Tomorrow · 11:00 AM", "Requested", "CalendarClock"],
-      ["Next available", "Customer chooses a free time", "12:30 PM", "Clock3"],
+      ["Room 04", "Guest stay · 12–14 Nov", "Booked", "Building2"],
     ],
   },
   teams: {
@@ -433,7 +415,7 @@ const FEATURE_CATEGORIES = [
     key: "operations",
     label: "Bookings & operations",
     description: "Coordinate appointments, staff, resources, and branches.",
-    featureKeys: ["bookings", "resources", "teams", "multiOutlet"],
+    featureKeys: ["bookings", "teams", "multiOutlet"],
   },
 ];
 
@@ -2015,7 +1997,6 @@ export default function FeaturesPage() {
                   detailsFeature.key === "unlimitedCatalog";
                 const isBooking =
                   detailsFeature.key === "bookings";
-                const isResources = detailsFeature.key === "resources";
                 const isRelationshipFeature =
                   detailsFeature.key === "customerWallet" ||
                   detailsFeature.key === "membership" ||
@@ -2702,39 +2683,6 @@ export default function FeaturesPage() {
                                 </div>
                               );
                             })}
-                          </div>
-                        </div>
-                      ) : isResources ? (
-                        <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
-                          <div className="flex items-center justify-between border-b bg-slate-50 px-3 py-2.5">
-                            <span>
-                              <span className="block text-xs font-bold text-slate-800">Bookable resources</span>
-                              <span className="mt-0.5 block text-[9px] text-slate-500">Customers choose an available resource when booking</span>
-                            </span>
-                            <span className="rounded-md bg-primary px-2 py-1.5 text-[9px] font-semibold text-white">+ Add resource</span>
-                          </div>
-                          <div className="divide-y divide-slate-100 px-2.5">
-                            {preview.rows.map(([name, detail, status], index) => (
-                              <div key={name} className="flex items-center gap-2.5 py-3">
-                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${index === 0 ? "bg-primary/5 text-primary" : "bg-slate-100 text-slate-500"}`}>
-                                  {index === 1 ? <Armchair className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="flex items-center gap-1.5">
-                                    <span className="truncate text-xs font-bold text-slate-800">{name}</span>
-                                    {index === 0 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-semibold text-slate-500">1st floor</span>}
-                                  </span>
-                                  <span className="mt-1 block truncate text-[9px] text-slate-500">{detail}</span>
-                                  <span className="mt-1 block text-[8px] text-slate-400">Sample shop · Qty {index + 1} · ₹1,200 / night</span>
-                                </span>
-                                <span className={`rounded-md px-2 py-1 text-[9px] font-semibold ${status === "Available" ? "bg-green-50 text-green-700" : status === "Reserved" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{status}</span>
-                                <Settings2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                              </div>
-                            ))}
-                          </div>
-                          <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-[9px] text-slate-500">
-                            <span>Resources connect to your booking schedule</span>
-                            <span className="font-semibold text-primary">8 active</span>
                           </div>
                         </div>
                       ) : detailsFeature.key === "inventory" ? (

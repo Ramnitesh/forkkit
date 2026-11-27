@@ -14,6 +14,7 @@ import {
   Receipt,
   RotateCcw,
   Truck,
+  Users,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -35,11 +36,17 @@ import {
   canPayOnline,
   getOrderAmountDue,
   getUpiPaymentForOrder,
+  isUpiEnabled,
 } from "@/lib/payment-settings";
 import { canRequestReturn, resolveReturnSettings } from "@/lib/return-settings";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import OrderItemOptions from "@/components/business/OrderItemOptions";
 import { resolveProductMessage } from "@/lib/product-message";
+import {
+  formatStaySummary,
+  hasStayDetails,
+  stayDetailsFromOrder,
+} from "@/lib/stay-details";
 import UpiPayButton from "@/components/payment/upi-pay-button";
 import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import OnlinePayButton from "@/components/payment/online-pay-button";
@@ -334,6 +341,9 @@ export default function CustomerOrderDetailPage() {
     Boolean(upiPayment) ||
     Boolean(order.paymentScreenshot) ||
     /upi/i.test(String(order.paymentType || ""));
+  /* The screenshot option follows the store's UPI setting: turning UPI off in
+   * Settings must stop asking customers for proof as well. */
+  const showUpiProof = isUpiEnabled(tenant) && isUpiOrder;
   const onlinePayable = canPayOnline(tenant, order);
   const onlineAmount = getOrderAmountDue(order);
   const openReturnStatuses = ["requested", "approved"];
@@ -444,7 +454,7 @@ export default function CustomerOrderDetailPage() {
             </div>
           )}
 
-          {isUpiOrder && (
+          {showUpiProof && (
             <div className="rounded-xl border border-slate-200 bg-white p-3">
               <p className="mb-2 text-sm font-semibold text-slate-900">
                 UPI payment screenshot
@@ -486,16 +496,27 @@ export default function CustomerOrderDetailPage() {
             </div>
           )}
 
-          {(order.scheduledAt || order.checkOut) && (
+          {(() => {
+            const staySummary = hasStayDetails(order)
+              ? formatStaySummary(stayDetailsFromOrder(order), {
+                  includeTimes: true,
+                })
+              : "";
+
+            if (!staySummary) return null;
+
+            return (
+              <div className="flex items-start gap-2 rounded-lg bg-neutral-50 p-3 text-xs text-muted-foreground">
+                <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{staySummary}</span>
+              </div>
+            );
+          })()}
+
+          {order.staffName && (
             <div className="flex items-start gap-2 rounded-lg bg-neutral-50 p-3 text-xs text-muted-foreground">
-              <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                {order.scheduledAt ? formatDateTime(order.scheduledAt) : "-"}
-                {Number(order.nights) > 0
-                  ? ` · ${order.nights} night${Number(order.nights) === 1 ? "" : "s"}`
-                  : ""}
-                {order.checkOut ? ` · check-out ${order.checkOut}` : ""}
-              </span>
+              <Users className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>Team member: {order.staffName}</span>
             </div>
           )}
 

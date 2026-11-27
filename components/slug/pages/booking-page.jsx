@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   CalendarDays,
+  Check,
   Clock,
   Users,
   Phone,
@@ -19,6 +20,7 @@ import {
 
 import { toast } from "sonner";
 import { getTenantUrl } from "@/lib/navigation";
+import { resolveTeamSettings } from "@/lib/team-settings";
 import {
   customerKey,
   getStoredCustomer,
@@ -32,7 +34,12 @@ import {
 } from "@/lib/utils";
 import { openExternalUrl } from "@/lib/phone";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { getDayShifts, WEEK_DAYS, getDayKey } from "@/lib/business-hours";
+import {
+  getDayShifts,
+  WEEK_DAYS,
+  getDayKey,
+  resolveStayTimes,
+} from "@/lib/business-hours";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import {
   estimateMembershipDiscount,
@@ -87,6 +94,80 @@ function parseLocalDate(dateString) {
   if (!dateString) return null;
 
   return new Date(`${dateString}T00:00:00`);
+}
+
+function parseStayDate(value) {
+  const text = String(value || "");
+
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+}
+
+function parsePositiveInt(value) {
+  const number = Number(value);
+
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : null;
+}
+
+/*
+ * `?resourceQuantities=room-a:2,room-b:1` comes from room cards that already
+ * know how many units the guest wants. A plain `?quantity=2` applies that
+ * count to every linked resource id.
+ */
+function parseResourceQuantities(rawValue, ids, fallback = 1) {
+  const parsed = {};
+
+  for (const part of String(rawValue || "").split(",")) {
+    const separator = part.lastIndexOf(":");
+
+    if (separator < 1) continue;
+
+    const id = part.slice(0, separator).trim();
+    const quantity = parsePositiveInt(part.slice(separator + 1));
+
+    if (id && quantity) parsed[id] = quantity;
+  }
+
+  for (const id of ids) {
+    if (!parsed[id]) parsed[id] = fallback;
+  }
+
+  return parsed;
+}
+
+/* Canonical `{ [resourceId]: quantity }`, dropping zero/negative entries. */
+function normalizeQuantityMap(value) {
+  const map = {};
+
+  const add = (rawId, rawQuantity) => {
+    const id = String(rawId || "").trim();
+    const quantity = parsePositiveInt(rawQuantity);
+
+    if (id && quantity) map[id] = quantity;
+  };
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (item && typeof item === "object") {
+        add(item.id || item.resourceId, item.quantity ?? item.qty ?? 1);
+      } else {
+        add(item, 1);
+      }
+    }
+  } else if (value && typeof value === "object") {
+    for (const [id, quantity] of Object.entries(value)) add(id, quantity);
+  }
+
+  return map;
+}
+
+function nightsBetween(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return 0;
+
+  const nights =
+    (parseLocalDate(checkOut).getTime() - parseLocalDate(checkIn).getTime()) /
+    86400000;
+
+  return Number.isFinite(nights) && nights > 0 ? Math.round(nights) : 0;
 }
 
 function formatDateNumber(dateString) {
@@ -313,6 +394,9 @@ export default function BookingPage({ data }) {
 
   const t = data?.tenant || {};
 
+  /* Off unless Team & Staff explicitly switched it on. */
+  const showStaffPreference = resolveTeamSettings(t).showStaffPreference;
+
   const template = t.template || "restaurant";
 
   const config = bookingConfigs[template] || bookingConfigs.restaurant;
@@ -320,6 +404,53 @@ export default function BookingPage({ data }) {
   const slug = t.slug || data?.slug || "";
 
   const serviceId = searchParams.get("serviceId");
+
+  /*
+   * Hotel search values travel in the URL from the room cards. They are the
+   * authoritative starting point for a stay: a guest who searched for two
+   * rooms for four guests must not land on a form that silently resets to one
+   * room for two.
+   */
+  const requestedCheckIn = parseStayDate(searchParams.get("checkIn"));
+  const requestedCheckOut = parseStayDate(searchParams.get("checkOut"));
+  const requestedGuests = parsePositiveInt(searchParams.get("guests"));
+  const requestedRooms = parsePositiveInt(
+    searchParams.get("rooms") || searchParams.get("roomsCount"),
+  );
+
+  /*
+   * How many rooms the hotel search asked for. This only filters the room
+   * list; the booking form does not render a second room-count control.
+   */
+  const roomsFilter = requestedRooms || 1;
+  const requestedRoomIds = [
+    ...new Set(
+      [
+        searchParams.get("resourceId"),
+        ...(searchParams.get("resourceIds") || "").split(","),
+      ]
+        .map((value) => String(value || "").trim())
+        .filter(Boolean),
+    ),
+  ];
+  const requestedRoomIdsKey = requestedRoomIds.join(",");
+
+  const requestedRoomQuantities = useMemo(
+    () =>
+      parseResourceQuantities(
+        searchParams.get("resourceQuantities"),
+        requestedRoomIds,
+        parsePositiveInt(
+          searchParams.get("quantity") || searchParams.get("resourceQuantity"),
+        ) || 1,
+      ),
+    [requestedRoomIdsKey, searchParams],
+  );
+
+  const stayTimes = useMemo(
+    () => resolveStayTimes(t.businessHours),
+    [t.businessHours],
+  );
 
   const selectedService = useMemo(() => {
     if (!serviceId) return null;
@@ -372,20 +503,31 @@ export default function BookingPage({ data }) {
    */
   const [nameAsked, setNameAsked] = useState(false);
 
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => {
+    if (requestedCheckIn && requestedCheckIn >= today) return requestedCheckIn;
+    return today;
+  });
   const [time, setTime] = useState("");
 
   /*
    * Check-out date for a stay (hotel/guest house). Only used when
-   * `config.stay`; defaults to the night after check-in.
+   * `config.stay`; defaults to the night after check-in, or to the date the
+   * hotel search actually picked.
    */
   const [checkOut, setCheckOut] = useState(() => {
-    const next = new Date();
+    if (requestedCheckOut && requestedCheckOut > (requestedCheckIn || today)) {
+      return requestedCheckOut;
+    }
+
+    const next = new Date(`${requestedCheckIn || today}T00:00:00`);
     next.setDate(next.getDate() + 1);
     return getLocalDateString(next);
   });
 
-  const [guests, setGuests] = useState("2");
+  const [guests, setGuests] = useState(() =>
+    String(requestedGuests || 2),
+  );
+
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -426,6 +568,13 @@ export default function BookingPage({ data }) {
    */
   const [slotAvailability, setSlotAvailability] = useState({});
 
+  /*
+   * Per-resource unit counts for the selected date, keyed by resource id:
+   * `{ [id]: { stockQty, booked, remaining, available } }`. Used to cap the
+   * quantity steppers without letting a guest reserve more units than exist.
+   */
+  const [resourceAvailability, setResourceAvailability] = useState({});
+
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
   /*
@@ -440,18 +589,112 @@ export default function BookingPage({ data }) {
    * id), so "Reserve" on a room card lands here with that room selected.
    */
   const requestedRoomId =
-    searchParams.get("resourceId") || searchParams.get("room");
+    searchParams.get("resourceId") ||
+    searchParams.get("room") ||
+    requestedRoomIds[0] ||
+    "";
 
   /*
    * Bookable resources (tables/rooms/beds). Loaded once; the customer
    * optionally picks one - availability then scopes to that single
    * resource, and the effect below clears a chosen time the new pick
    * just closed.
+   *
+   * Stays can select several rooms. `selectedResourceIds` is the full list;
+   * `selectedResourceId` stays the first/primary one for every legacy reader.
    */
   const [resources, setResources] = useState([]);
-  const [selectedResourceId, setSelectedResourceId] = useState("");
+  const [selectedResourceId, setSelectedResourceId] = useState(
+    () => requestedRoomId || "",
+  );
+  const [selectedResourceIds, setSelectedResourceIds] = useState(() =>
+    requestedRoomId ? [requestedRoomId] : [],
+  );
+
+  /*
+   * Units claimed per resource. One resource row can represent several
+   * identical rooms/tables/chairs through `stockQty`, so ids alone are not
+   * enough to price or reserve the booking correctly.
+   */
+  const [selectedResourceQuantities, setSelectedResourceQuantities] = useState(
+    () => ({ ...requestedRoomQuantities }),
+  );
+
+  const applyResourceSelection = useCallback((selection) => {
+    const next = normalizeQuantityMap(selection);
+
+    setSelectedResourceQuantities(next);
+
+    const ids = Object.keys(next);
+
+    setSelectedResourceIds(ids);
+    setSelectedResourceId(ids[0] || "");
+
+    return ids;
+  }, []);
+
+  /*
+   * Arriving from a room card shows only the rooms the guest already picked,
+   * with an explicit "Add another room" action rather than a wall of rooms.
+   */
+  const [showAllRooms, setShowAllRooms] = useState(() => !requestedRoomId);
 
   const resourceNoun = resources[0]?.type === "table" ? "table" : "space";
+
+  /*
+   * One price line for the whole stay: every selected room, for every night.
+   * The API re-derives the same total from the resource ids and dates, so this
+   * is only what the guest sees in the payment summary.
+   */
+  const stayNights = config.stay ? nightsBetween(date, checkOut) : 0;
+
+  const stayRooms = useMemo(
+    () =>
+      selectedResourceIds
+        .map((id) => {
+          const resource = resources.find((item) => item.id === id);
+
+          return resource
+            ? { ...resource, quantity: selectedResourceQuantities[id] || 1 }
+            : null;
+        })
+        .filter(Boolean),
+    [resources, selectedResourceIds, selectedResourceQuantities],
+  );
+
+  const selectedResourceUnits = selectedResourceIds.reduce(
+    (sum, id) => sum + (selectedResourceQuantities[id] || 1),
+    0,
+  );
+
+  const stayTotal = stayRooms.reduce(
+    (sum, room) =>
+      sum +
+      Math.max(0, Number(room.price || 0) || 0) *
+        Math.max(1, stayNights) *
+        room.quantity,
+    0,
+  );
+
+  /*
+   * The Rooms value that arrived from the hotel search is a filter, not a
+   * second quantity control. Only room types that can satisfy that many
+   * units are offered; the per-room steppers remain the only room count on
+   * this page.
+   */
+  const visibleStayResources = useMemo(
+    () =>
+      resources.filter((resource) => {
+        const info = roomAvailability[resource.id];
+        const available =
+          info && typeof info.remaining === "number"
+            ? info.remaining
+            : Math.max(1, Number(resource.stockQty || 1) || 1);
+
+        return available >= roomsFilter;
+      }),
+    [resources, roomAvailability, roomsFilter],
+  );
 
   /*
    * Staff preference: the customer can request a specific team member
@@ -559,6 +802,8 @@ export default function BookingPage({ data }) {
           setBookedSlots(result?.bookedSlots || []);
 
           setSlotAvailability(result?.slotAvailability || {});
+
+          setResourceAvailability(result?.resourceAvailability || {});
         }
       } catch (error) {
         console.error("Availability loading error:", error);
@@ -567,6 +812,8 @@ export default function BookingPage({ data }) {
           setBookedSlots([]);
 
           setSlotAvailability({});
+
+          setResourceAvailability({});
         }
       } finally {
         if (!cancelled) {
@@ -643,15 +890,61 @@ export default function BookingPage({ data }) {
   }, [slug, config.stay, date, checkOut]);
 
   /*
-   * Preselect the room a storefront card linked to (`?resourceId=`).
+   * Preselect the rooms a storefront card linked to (`?resourceId=`).
+   * Also re-syncs when the same page is navigated to with a new search, so a
+   * second room card does not keep the first card's selection.
    */
   useEffect(() => {
-    if (!requestedRoomId) return;
+    if (!config.stay || !requestedRoomId || resources.length === 0) return;
 
-    if (resources.some((resource) => resource.id === requestedRoomId)) {
-      setSelectedResourceId((current) => current || requestedRoomId);
+    const linked = requestedRoomIds.filter((id) =>
+      resources.some((resource) => resource.id === id),
+    );
+
+    if (linked.length === 0) return;
+
+    applyResourceSelection(
+      Object.fromEntries(
+        linked.map((id) => [id, requestedRoomQuantities[id] || 1]),
+      ),
+    );
+    setShowAllRooms(false);
+  }, [
+    applyResourceSelection,
+    config.stay,
+    requestedRoomId,
+    requestedRoomIdsKey,
+    requestedRoomQuantities,
+    resources,
+  ]);
+
+  /*
+   * Apply the hotel search filters when they arrive as query params. The
+   * initial state already handles the first render; this covers a client-side
+   * navigation from another room card on the same booking route.
+   */
+  useEffect(() => {
+    if (!config.stay) return;
+
+    if (requestedCheckIn && requestedCheckIn >= today) {
+      setDate(requestedCheckIn);
     }
-  }, [requestedRoomId, resources]);
+
+    if (
+      requestedCheckOut &&
+      (!requestedCheckIn || requestedCheckOut > requestedCheckIn)
+    ) {
+      setCheckOut(requestedCheckOut);
+    }
+
+    if (requestedGuests) setGuests(String(requestedGuests));
+  }, [
+    config.stay,
+    requestedCheckIn,
+    requestedCheckOut,
+    requestedGuests,
+    today,
+  ]);
 
   /*
    * Load bookable resources for this store (empty when the business
@@ -675,26 +968,31 @@ export default function BookingPage({ data }) {
         }
       });
     /*
-     * Staff for the "choose your expert" picker. Empty response or
-     * error simply means the picker doesn't render.
+     * Staff for the "choose your expert" picker. No request at all while the
+     * Team & Staff switch is off, so a hidden picker cannot leak staff names.
      */
-    fetch(`/api/tenant/${encodeURIComponent(slug)}/staff`)
-      .then((r) => (r.ok ? r.json() : { staff: [] }))
-      .then((result) => {
-        if (!cancelled) {
-          setStaffList(result?.staff || []);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setStaffList([]);
-        }
-      });
+    if (showStaffPreference) {
+      fetch(`/api/tenant/${encodeURIComponent(slug)}/staff`)
+        .then((r) => (r.ok ? r.json() : { staff: [] }))
+        .then((result) => {
+          if (!cancelled) {
+            setStaffList(result?.staff || []);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setStaffList([]);
+          }
+        });
+    } else {
+      setStaffList([]);
+      setSelectedStaffId("");
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, showStaffPreference]);
 
   /*
    * Wallet balance and active membership for the summary below. Display only -
@@ -921,8 +1219,18 @@ export default function BookingPage({ data }) {
           }
         }
 
-        if (parsed.guests !== undefined) {
+        if (parsed.guests !== undefined && !requestedGuests) {
           setGuests(parsed.guests);
+        }
+
+        if (
+          (parsed.selectedResourceQuantities ||
+            Array.isArray(parsed.selectedResourceIds)) &&
+          !requestedRoomId
+        ) {
+          applyResourceSelection(
+            parsed.selectedResourceQuantities || parsed.selectedResourceIds,
+          );
         }
 
         if (parsed.address !== undefined) {
@@ -946,7 +1254,13 @@ export default function BookingPage({ data }) {
     }
 
     setFormLoaded(true);
-  }, [slug, storageKey]);
+  }, [
+    applyResourceSelection,
+    slug,
+    storageKey,
+    requestedGuests,
+    requestedRoomId,
+  ]);
 
   /*
    * Save incomplete booking form, so a half-filled one survives a reload or a
@@ -969,6 +1283,8 @@ export default function BookingPage({ data }) {
           checkOut,
           time,
           guests,
+          selectedResourceIds,
+          selectedResourceQuantities,
           address,
           notes,
           activePeriod,
@@ -988,6 +1304,8 @@ export default function BookingPage({ data }) {
     checkOut,
     time,
     guests,
+    selectedResourceIds,
+    selectedResourceQuantities,
     address,
     notes,
     activePeriod,
@@ -1314,6 +1632,54 @@ export default function BookingPage({ data }) {
     });
   }
 
+  /*
+   * How many units of one resource the guest may claim. Live availability
+   * wins over the advertised stock so two guests cannot both pick the last
+   * room; stock is the fallback before availability returns.
+   */
+  function maxResourceUnits(id) {
+    const resource = resources.find((item) => item.id === id);
+    const info = config.stay
+      ? roomAvailability[id]
+      : resourceAvailability[id];
+
+    const stock = Math.max(
+      1,
+      Number(resource?.stockQty ?? info?.stockQty ?? 1) || 1,
+    );
+
+    if (!info || typeof info.remaining !== "number") return stock;
+
+    return Math.max(0, Math.min(stock, info.remaining));
+  }
+
+  function setStayRoomQuantity(id, quantity) {
+    const next = { ...selectedResourceQuantities };
+    const capped = Math.min(
+      Math.max(0, Math.trunc(Number(quantity) || 0)),
+      maxResourceUnits(id),
+    );
+
+    if (capped < 1) {
+      delete next[id];
+    } else {
+      next[id] = capped;
+    }
+
+    applyResourceSelection(next);
+  }
+
+  function toggleStayRoom(id) {
+    setStayRoomQuantity(id, selectedResourceQuantities[id] ? 0 : 1);
+  }
+
+  function bumpResourceQuantity(id, direction) {
+    setStayRoomQuantity(
+      id,
+      (selectedResourceQuantities[id] || 1) + direction,
+    );
+  }
+
   function clearSavedForm() {
     try {
       sessionStorage.removeItem(storageKey);
@@ -1437,7 +1803,7 @@ export default function BookingPage({ data }) {
         return false;
       }
 
-      if (!selectedResourceId) {
+      if (selectedResourceIds.length === 0) {
         toast.error("Please select a room.");
         return false;
       }
@@ -1541,21 +1907,7 @@ export default function BookingPage({ data }) {
     setPlacing(true);
 
     try {
-      const selectedRoom = config.stay
-        ? resources.find((resource) => resource.id === selectedResourceId) ||
-          null
-        : null;
-
-      const stayNightsValue = config.stay
-        ? Math.max(
-            1,
-            Math.round(
-              (new Date(`${checkOut}T00:00:00`).getTime() -
-                new Date(`${date}T00:00:00`).getTime()) /
-                86400000,
-            ),
-          )
-        : null;
+      const selectedRoom = config.stay ? stayRooms[0] || null : null;
 
       const payload = {
         tenantSlug: slug,
@@ -1570,9 +1922,40 @@ export default function BookingPage({ data }) {
 
         resourceId: selectedResourceId || undefined,
 
-        staffId: selectedStaffId || undefined,
+        /*
+         * The first resource remains primary for older readers. The quantity
+         * map is authoritative: it decides how many units are reserved and
+         * what the tenant-side price is for every booking type.
+         */
+        ...(selectedResourceIds.length > 0
+          ? {
+              resourceIds: selectedResourceIds,
+              resourceQuantities: selectedResourceQuantities,
+            }
+          : {}),
 
-        scheduledAt: config.stay ? `${date}T12:00:00` : `${date}T${time}:00`,
+        ...(config.stay
+          ? {
+              stay: {
+                checkIn: date,
+                checkOut,
+                nights: stayNights,
+                guests: Number(guests || 0),
+                rooms: selectedResourceUnits,
+                resourceIds: selectedResourceIds,
+                resourceQuantities: selectedResourceQuantities,
+                resourceNames: stayRooms.map((room) => room.name).filter(Boolean),
+                checkInTime: stayTimes.checkIn,
+                checkOutTime: stayTimes.checkOut,
+              },
+            }
+          : {}),
+
+        staffId: showStaffPreference ? selectedStaffId || undefined : undefined,
+
+        scheduledAt: config.stay
+          ? `${date}T${stayTimes.checkIn}:00`
+          : `${date}T${time}:00`,
 
         ...(config.stay ? { checkOut } : {}),
 
@@ -1608,23 +1991,25 @@ export default function BookingPage({ data }) {
             ? {
                 id: selectedRoom.id,
 
-                name: selectedRoom.name || "Room",
+                name: stayRooms.length
+                  ? stayRooms.map((room) => room.name || "Room").join(", ")
+                  : selectedRoom.name || "Room",
 
                 /*
-                 * The resource stores a per-night price; the booking line
-                 * carries the full stay (price × nights) so the WhatsApp
-                 * message and the invoice show what the guest actually pays.
+                 * Each resource stores a per-night price; the booking line
+                 * carries the full stay (price × nights × rooms) so the
+                 * WhatsApp message and the invoice show what the guest pays.
                  */
-                price:
-                  Math.max(0, Number(selectedRoom.price || 0) || 0) *
-                  (stayNightsValue || 1),
+                price: stayTotal,
 
                 duration: null,
 
-                variantLabel:
-                  (stayNightsValue || 1) > 1
-                    ? `${stayNightsValue} nights`
-                    : "1 night",
+                variantLabel: [
+                  `${Math.max(1, stayNights)} ${stayNights === 1 ? "night" : "nights"}`,
+                  `${selectedResourceUnits} ${
+                    selectedResourceUnits === 1 ? "room" : "rooms"
+                  }`,
+                ].join(" · "),
 
                 addons: [],
               }
@@ -1635,7 +2020,7 @@ export default function BookingPage({ data }) {
                   name:
                     selectedService.name || selectedService.title || "Service",
 
-                  price: servicePrice,
+                  price: submittedServicePrice,
 
                   duration:
                     selectedService.duration ||
@@ -1757,23 +2142,29 @@ export default function BookingPage({ data }) {
         whatsappUrl: whatsapp || null,
 
         serviceName: config.stay
-          ? resources.find((r) => r.id === selectedResourceId)?.name || null
+          ? stayRooms.map((room) => room.name).filter(Boolean).join(", ") || null
           : selectedService?.name || selectedService?.title || null,
 
         serviceVariant: config.stay
-          ? checkOut
-            ? `Stay until ${checkOut}`
-            : null
+          ? [
+              `${date} → ${checkOut}`,
+              `${Math.max(1, stayNights)} ${stayNights === 1 ? "night" : "nights"}`,
+              `${selectedResourceUnits} ${
+                selectedResourceUnits === 1 ? "room" : "rooms"
+              }`,
+              `${guests} guests`,
+            ].join(" · ")
           : variantSelection.label || null,
 
         serviceAddons: config.stay ? [] : variantSelection.addons,
 
-        staffName:
-          staffList.find((member) => member.id === selectedStaffId)?.name ||
-          null,
+        staffName: showStaffPreference
+          ? staffList.find((member) => member.id === selectedStaffId)?.name ||
+            null
+          : null,
 
         date: date || null,
-        time: config.stay ? "12:00" : time || null,
+        time: config.stay ? stayTimes.checkIn : time || null,
 
         /*
          * Stored as a real timestamp rather than left as a date and a time
@@ -1785,7 +2176,7 @@ export default function BookingPage({ data }) {
         scheduledAt:
           date && (time || config.stay)
             ? new Date(
-                `${date}T${config.stay ? "12:00" : time}:00`,
+                `${date}T${config.stay ? stayTimes.checkIn : time}:00`,
               ).toISOString()
             : null,
       });
@@ -1900,11 +2291,32 @@ export default function BookingPage({ data }) {
    * and the submitted price agree - /api/booking recomputes the membership
    * discount from whatever this submits.
    */
-  const servicePrice = selectedService
+  const serviceOnlyPrice = selectedService
     ? Number(selectedService.discountPrice || selectedService.price || 0) +
       variantSelection.delta +
       variantSelection.addonTotal
     : 0;
+
+  /*
+   * Non-stay resources (tables, chairs, equipment) can carry their own price.
+   * The server adds that charge as its own order line, so the submitted
+   * service price must stay service-only even though the guest sees the
+   * combined amount here.
+   */
+  const extraResourceCharge = config.stay
+    ? 0
+    : stayRooms.reduce(
+        (sum, resource) =>
+          sum +
+          Math.max(0, Number(resource.price || 0) || 0) * resource.quantity,
+        0,
+      );
+
+  const servicePrice = config.stay
+    ? stayTotal
+    : serviceOnlyPrice + extraResourceCharge;
+
+  const submittedServicePrice = config.stay ? stayTotal : serviceOnlyPrice;
 
   /*
    * The link only counts while the form phone still matches the linked
@@ -2309,7 +2721,7 @@ export default function BookingPage({ data }) {
 
                 <p className="mt-0.5 text-xs text-neutral-500">
                   {config.stay
-                    ? "Pick the day you arrive (check-in 12:00 PM)"
+                    ? `Pick the day you arrive (check-in ${formatTime(stayTimes.checkIn)})`
                     : "Select a convenient day"}
                 </p>
               </div>
@@ -2547,19 +2959,12 @@ export default function BookingPage({ data }) {
                   </h2>
 
                   <p className="mt-0.5 text-xs text-neutral-500">
-                    Check-out is 12:00 PM ·{" "}
-                    {(() => {
-                      const nights = Math.max(
-                        0,
-                        Math.round(
-                          (new Date(`${checkOut}T00:00:00`).getTime() -
-                            new Date(`${date}T00:00:00`).getTime()) /
-                            86400000,
-                        ),
-                      );
-
-                      return `${nights} ${nights === 1 ? "night" : "nights"}`;
-                    })()}
+                    Check-in {formatTime(stayTimes.checkIn)} · Check-out{" "}
+                    {formatTime(stayTimes.checkOut)} · {stayNights}{" "}
+                    {stayNights === 1 ? "night" : "nights"} · {guests}{" "}
+                    {Number(guests) === 1 ? "guest" : "guests"} ·{" "}
+                    {selectedResourceUnits}{" "}
+                    {selectedResourceUnits === 1 ? "room" : "rooms"}
                   </p>
                 </div>
 
@@ -2575,7 +2980,7 @@ export default function BookingPage({ data }) {
                   <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-3 text-sm font-medium text-neutral-900">
                     {date}
                     <span className="mt-0.5 block text-[10px] font-normal text-neutral-500">
-                      12:00 PM
+                      {formatTime(stayTimes.checkIn)}
                     </span>
                   </div>
                 </div>
@@ -2592,111 +2997,260 @@ export default function BookingPage({ data }) {
                     onChange={(event) => setCheckOut(event.target.value)}
                     className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm font-medium text-neutral-900 outline-none transition focus:border-neutral-400"
                   />
+
+                  <span className="mt-0.5 block text-[10px] font-normal text-neutral-500">
+                    {formatTime(stayTimes.checkOut)}
+                  </span>
                 </div>
+              </div>
+
+              {/* Guests from the hotel search; room count lives per room below */}
+              <div className="mt-4">
+                <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
+                  Guests
+                </label>
+
+                <select
+                  value={guests}
+                  onChange={(event) => setGuests(event.target.value)}
+                  className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-3 text-sm font-medium text-neutral-900 outline-none transition focus:border-neutral-400"
+                >
+                  {Array.from({ length: 20 }, (_, index) => index + 1).map(
+                    (value) => (
+                      <option key={value} value={value}>
+                        {value} {value === 1 ? "guest" : "guests"}
+                      </option>,
+                    ),
+                  )}
+                </select>
               </div>
 
               {/* Room selection */}
               <div className="mt-5">
-                <p className="mb-2 text-xs font-semibold text-neutral-700">
-                  Choose a room
-                </p>
+                {/*
+                 * Arriving from a room card shows just that room, marked as
+                 * selected. The explicit action reveals the full list; a guest
+                 * who arrived with no selection sees every room as before.
+                 */}
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <p className="text-xs font-semibold text-neutral-700">
+                    {showAllRooms
+                      ? "Choose rooms"
+                      : `${selectedResourceUnits} selected ${
+                          selectedResourceUnits === 1 ? "room" : "rooms"
+                        }`}
+                  </p>
+
+                  {!showAllRooms &&
+                    visibleStayResources.some(
+                      (room) => !selectedResourceIds.includes(room.id),
+                    ) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllRooms(true)}
+                      className="text-xs font-semibold underline underline-offset-2 hover:opacity-70"
+                      style={{ color: getReadableTextColor(t.primaryColor) }}
+                    >
+                      Add more rooms
+                    </button>
+                  )}
+                </div>
 
                 {resources.length === 0 ? (
                   <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
                     No rooms are listed yet.
                   </div>
+                ) : visibleStayResources.length === 0 ? (
+                  <div className="rounded-xl bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">
+                    No room types have {roomsFilter}{" "}
+                    {roomsFilter === 1 ? "room" : "rooms"} available for these
+                    dates.
+                  </div>
                 ) : (
-                  <div className="space-y-2.5">
-                    {resources.map((room) => {
-                      const info = roomAvailability[room.id];
+                  <>
+                    {showAllRooms && (
+                      <p className="mb-2 text-[11px] text-neutral-500">
+                        Only room types with {roomsFilter}{" "}
+                        {roomsFilter === 1 ? "room" : "rooms"} available are
+                        shown. Tap one to add it, then choose how many.
+                      </p>
+                    )}
 
-                      const remaining =
-                        info && typeof info.remaining === "number"
-                          ? info.remaining
-                          : null;
+                    <div className="space-y-2.5">
+                      {(showAllRooms
+                        ? visibleStayResources
+                        : resources.filter((room) =>
+                            selectedResourceIds.includes(room.id),
+                          )
+                      ).map((room) => {
+                        const info = roomAvailability[room.id];
 
-                      const soldOut = remaining !== null && remaining <= 0;
+                        const remaining =
+                          info && typeof info.remaining === "number"
+                            ? info.remaining
+                            : null;
 
-                      const selected = selectedResourceId === room.id;
+                        const soldOut = remaining !== null && remaining <= 0;
 
-                      const price = Number(room.price || 0);
+                        const selected = selectedResourceIds.includes(room.id);
 
-                      return (
-                        <button
-                          key={room.id}
-                          type="button"
-                          disabled={soldOut}
-                          onClick={() =>
-                            !soldOut && setSelectedResourceId(room.id)
-                          }
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition ${selected ? "border-transparent shadow-sm" : "border-neutral-200 bg-white"} ${soldOut ? "cursor-not-allowed opacity-60" : ""}`}
-                          style={
-                            selected
-                              ? {
-                                  backgroundColor: `${
-                                    t.primaryColor || "#111827"
-                                  }14`,
-                                  borderColor: t.primaryColor || "#111827",
-                                }
-                              : undefined
-                          }
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-neutral-900">
-                              {room.name}
-                            </p>
+                        const price = Number(room.price || 0);
 
-                            <p className="mt-0.5 text-[11px] text-neutral-500">
-                              {room.type || "room"}
-                              {Number(room.capacity) > 1
-                                ? ` · up to ${room.capacity} guests`
-                                : ""}
-                            </p>
+                        const quantity = selectedResourceQuantities[room.id] || 0;
+                        const maxUnits = maxResourceUnits(room.id);
 
-                            {room.description && (
-                              <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-500">
-                                {room.description}
-                              </p>
-                            )}
+                        return (
+                          <div
+                            key={room.id}
+                            className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 transition ${selected ? "border-transparent shadow-sm" : "border-neutral-200 bg-white"} ${soldOut ? "cursor-not-allowed opacity-60" : ""}`}
+                            style={
+                              selected
+                                ? {
+                                    backgroundColor: `${
+                                      t.primaryColor || "#111827"
+                                    }14`,
+                                    borderColor: t.primaryColor || "#111827",
+                                  }
+                                : undefined
+                            }
+                          >
+                            <button
+                              type="button"
+                              disabled={soldOut}
+                              onClick={() =>
+                                !soldOut && !selected && toggleStayRoom(room.id)
+                              }
+                              className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${selected ? "border-transparent" : "border-neutral-300"}`}
+                                    style={
+                                      selected
+                                        ? {
+                                            backgroundColor:
+                                              t.primaryColor || "#111827",
+                                            color: getReadableColor(
+                                              t.primaryColor || "#111827",
+                                            ),
+                                          }
+                                        : undefined
+                                    }
+                                  >
+                                    {selected ? <Check size={11} /> : null}
+                                  </span>
 
-                            {Array.isArray(room.amenities) &&
-                              room.amenities.length > 0 && (
-                                <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-400">
-                                  {room.amenities.slice(0, 3).join(" · ")}
-                                  {room.amenities.length > 3
-                                    ? ` · +${room.amenities.length - 3}`
+                                  <p className="truncate text-sm font-semibold text-neutral-900">
+                                    {room.name}
+                                  </p>
+
+                                  {selected &&
+                                    selectedResourceIds[0] === room.id && (
+                                      <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-neutral-500">
+                                        Primary
+                                      </span>
+                                    )}
+                                </div>
+
+                                <p className="mt-0.5 pl-6 text-[11px] text-neutral-500">
+                                  {room.type || "room"}
+                                  {Number(room.capacity) > 1
+                                    ? ` · up to ${room.capacity} guests`
                                     : ""}
                                 </p>
-                              )}
 
-                            <span
-                              className={`mt-1 inline-block text-[11px] font-semibold ${soldOut ? "text-rose-600" : remaining !== null && remaining <= 3 ? "text-amber-600" : "text-emerald-600"}`}
-                            >
-                              {soldOut
-                                ? "Sold out for these dates"
-                                : remaining !== null && remaining <= 3
-                                  ? `Only ${remaining} left`
-                                  : "Available"}
-                            </span>
-                          </div>
+                                {room.description && (
+                                  <p className="mt-0.5 line-clamp-1 pl-6 text-[11px] text-neutral-500">
+                                    {room.description}
+                                  </p>
+                                )}
 
-                          <div className="shrink-0 text-right">
-                            {price > 0 && (
-                              <>
-                                <p className="text-sm font-bold text-neutral-900">
-                                  ₹{price.toLocaleString("en-IN")}
-                                </p>
+                                {Array.isArray(room.amenities) &&
+                                  room.amenities.length > 0 && (
+                                    <p className="mt-0.5 line-clamp-1 pl-6 text-[11px] text-neutral-400">
+                                      {room.amenities.slice(0, 3).join(" · ")}
+                                      {room.amenities.length > 3
+                                        ? ` · +${room.amenities.length - 3}`
+                                        : ""}
+                                    </p>
+                                  )}
 
-                                <p className="text-[10px] text-neutral-400">
-                                  per night
-                                </p>
-                              </>
+                                <span
+                                  className={`mt-1 inline-block pl-6 text-[11px] font-semibold ${soldOut ? "text-rose-600" : remaining !== null && remaining <= 3 ? "text-amber-600" : "text-emerald-600"}`}
+                                >
+                                  {soldOut
+                                    ? "Sold out for these dates"
+                                    : remaining !== null && remaining <= 3
+                                      ? `Only ${remaining} left`
+                                      : "Available"}
+                                </span>
+                              </div>
+
+                              <div className="shrink-0 text-right">
+                                {price > 0 && (
+                                  <>
+                                    <p className="text-sm font-bold text-neutral-900">
+                                      ₹{price.toLocaleString("en-IN")}
+                                    </p>
+
+                                    <p className="text-[10px] text-neutral-400">
+                                      per night
+                                    </p>
+                                  </>
+                                )}
+                              </div>
+                            </button>
+
+                            {selected && (
+                              <div className="flex shrink-0 items-center gap-1.5 border-l border-black/10 pl-3">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    bumpResourceQuantity(room.id, -1)
+                                  }
+                                  className="grid h-6 w-6 place-items-center rounded-full border border-neutral-300 bg-white text-sm font-bold text-neutral-600"
+                                  aria-label={`Remove one ${room.name}`}
+                                >
+                                  −
+                                </button>
+
+                                <span className="w-5 text-center text-sm font-bold text-neutral-900">
+                                  {quantity}
+                                </span>
+
+                                <button
+                                  type="button"
+                                  disabled={quantity >= maxUnits || soldOut}
+                                  onClick={() =>
+                                    bumpResourceQuantity(room.id, 1)
+                                  }
+                                  className="grid h-6 w-6 place-items-center rounded-full border border-neutral-300 bg-white text-sm font-bold text-neutral-600 disabled:cursor-not-allowed disabled:opacity-40"
+                                  aria-label={`Add one ${room.name}`}
+                                >
+                                  +
+                                </button>
+                              </div>
                             )}
                           </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+
+                    {showAllRooms && selectedResourceIds.length === 0 && (
+                      <p className="mt-2 text-[11px] text-amber-700">
+                        Pick at least one room to continue.
+                      </p>
+                    )}
+
+                    {selectedResourceUnits > 1 && (
+                      <p className="mt-2 text-[11px] text-neutral-500">
+                        {selectedResourceUnits} rooms selected ·{" "}
+                        ₹{stayTotal.toLocaleString("en-IN")} for {Math.max(1, stayNights)}{" "}
+                        {stayNights === 1 ? "night" : "nights"}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             </section>
@@ -3068,30 +3622,79 @@ export default function BookingPage({ data }) {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setSelectedResourceId("")}
+                      onClick={() => applyResourceSelection({})}
                       className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedResourceId === "" ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
                     >
                       Any
                     </button>
 
-                    {resources.map((resource) => (
-                      <button
-                        key={resource.id}
-                        type="button"
-                        onClick={() => setSelectedResourceId(resource.id)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${ selectedResourceId === resource.id ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
-                      >
-                        {resource.name}
+                    {resources.map((resource) => {
+                      const selected =
+                        selectedResourceId === resource.id;
 
-                        {Number(resource.bookingsToday) > 0 && (
-                          <span
-                            className={`ml-1 text-[10px] ${ selectedResourceId === resource.id ? "text-white/70" : "text-neutral-400" }`}
+                      const quantity =
+                        selectedResourceQuantities[resource.id] || 0;
+
+                      const maxUnits = maxResourceUnits(resource.id);
+
+                      return (
+                        <div
+                          key={resource.id}
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${ selected ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-600" }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyResourceSelection({
+                                [resource.id]: quantity || 1,
+                              })
+                            }
+                            className="flex min-w-0 items-center text-left"
                           >
-                            {resource.bookingsToday} booked today
-                          </span>
-                        )}
-                      </button>
-                    ))}
+                            {resource.name}
+
+                            {Number(resource.bookingsToday) > 0 && (
+                              <span
+                                className={`ml-1 text-[10px] ${ selected ? "text-white/70" : "text-neutral-400" }`}
+                              >
+                                {resource.bookingsToday} booked today
+                              </span>
+                            )}
+                          </button>
+
+                          {selected && (
+                            <span className="flex shrink-0 items-center gap-1 border-l border-white/20 pl-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  bumpResourceQuantity(resource.id, -1)
+                                }
+                                className="grid h-5 w-5 place-items-center rounded-full border border-white/30 text-xs font-bold"
+                                aria-label={`Remove one ${resource.name}`}
+                              >
+                                −
+                              </button>
+
+                              <span className="w-4 text-center font-bold">
+                                {quantity}
+                              </span>
+
+                              <button
+                                type="button"
+                                disabled={quantity >= maxUnits}
+                                onClick={() =>
+                                  bumpResourceQuantity(resource.id, 1)
+                                }
+                                className="grid h-5 w-5 place-items-center rounded-full border border-white/30 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                                aria-label={`Add one ${resource.name}`}
+                              >
+                                +
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Photo gallery of the selected resource */}
@@ -3122,8 +3725,8 @@ export default function BookingPage({ data }) {
                 </div>
               )}
 
-              {/* STAFF PICKER (when the business has team members) */}
-              {staffList.length > 0 && (
+              {/* STAFF PICKER (Team & Staff setting + active staff) */}
+              {showStaffPreference && staffList.length > 0 && (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
                     Prefer a team member?{" "}
@@ -3155,8 +3758,8 @@ export default function BookingPage({ data }) {
                 </div>
               )}
 
-              {/* Guests */}
-              {config.showGuests && (
+              {/* Guests - stays collect this with the check-in/out details */}
+              {config.showGuests && !config.stay && (
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-neutral-700">
                     {config.guestsLabel}
@@ -3237,19 +3840,16 @@ export default function BookingPage({ data }) {
             </div>
           </section>
 
-          {/* PAYMENT SUMMARY (logged-in members) */}
+          {/* PAYMENT SUMMARY (room bookings + logged-in members) */}
           {/*
-           * Gated on the link matching the form phone - NOT on
-           * `servicePrice > 0`. That old condition hid the whole summary
-           * for every restaurant/cafe booking (no service step, so no
-           * price), which is exactly why a member's discount toggle
-           * "disappeared". The card now renders whenever there is a
-           * membership or a wallet to show, and the price rows render
-           * only when there's an amount.
+           * A room booking always gets a payment summary, even for a guest:
+           * the nightly rate x nights is the price they are about to pay.
+           * Other booking types keep the original rule - show the card only
+           * when there is a membership or wallet benefit to explain.
            */}
           {customerAuthResolved &&
-            isCustomerLinked &&
-            (myMembership || wallet) && (
+            (config.stay ||
+              (isCustomerLinked && (myMembership || wallet))) && (
               <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5">
                 <h2 className="text-sm font-bold text-neutral-900">
                   Payment summary
@@ -3258,7 +3858,9 @@ export default function BookingPage({ data }) {
                 <div className="mt-3 space-y-2 text-sm">
                   {servicePrice > 0 && (
                     <div className="flex items-center justify-between">
-                      <span className="text-neutral-500">Service price</span>
+                      <span className="text-neutral-500">
+                        {config.stay ? "Room charges" : "Service price"}
+                      </span>
 
                       <span className="font-semibold text-neutral-900">
                         ₹{servicePrice.toLocaleString("en-IN")}
@@ -3273,7 +3875,7 @@ export default function BookingPage({ data }) {
                    * the checkbox is disabled with the reason spelled out,
                    * rather than the whole card silently vanishing.
                    */}
-                  {myMembership && (
+                  {isCustomerLinked && myMembership && (
                     <div
                       className={`rounded-xl p-3 ${ membershipBlocker ? "bg-neutral-50 opacity-70" : "bg-neutral-50" }`}
                     >
@@ -3379,7 +3981,7 @@ export default function BookingPage({ data }) {
                       </label>
                     )}
 
-                  {wallet && Number(wallet.couponBonus?.amount || 0) > 0 && (
+                  {isCustomerLinked && wallet && Number(wallet.couponBonus?.amount || 0) > 0 && (
                     <div className="text-xs text-neutral-500">
                       {useWallet
                         ? "Your welcome bonus is covering this booking."

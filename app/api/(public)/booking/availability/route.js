@@ -166,17 +166,52 @@ export async function GET(request) {
        */
       const { rows: stayRows } = await db.query(
         `
-          SELECT "resourceId", COUNT(*)::int AS count
-          FROM orders
-          WHERE "tenantId" = $1
-            AND mode = 'booking'
-            AND status NOT IN ('cancelled')
-            AND "resourceId" IS NOT NULL
-            AND LEFT("scheduledAt", 10) < $2
-            AND COALESCE(
-                  "checkOut",
-                  (LEFT("scheduledAt", 10)::date + 1)::text
-                ) > $3
+          SELECT "resourceId", COALESCE(SUM(units), 0)::int AS count
+          FROM (
+            SELECT
+              br."resourceId",
+              COALESCE(br.quantity, 1)::int AS units
+            FROM orders o
+            JOIN booking_resources br
+              ON br."bookingId" = o."bookingId"
+             AND br."tenantId" = o."tenantId"
+            WHERE o."tenantId" = $1
+              AND o.mode = 'booking'
+              AND o.status NOT IN ('cancelled')
+              AND LEFT(o."scheduledAt", 10) < $2
+              AND COALESCE(
+                    o."checkOut",
+                    (LEFT(o."scheduledAt", 10)::date + 1)::text
+                  ) > $3
+
+            UNION ALL
+
+            SELECT
+              o."resourceId",
+              COALESCE(
+                (o.customer->'resourceQuantities'->>o."resourceId")::int,
+                1
+              )::int AS units
+            FROM orders o
+            WHERE o."tenantId" = $1
+              AND o.mode = 'booking'
+              AND o.status NOT IN ('cancelled')
+              AND o."resourceId" IS NOT NULL
+              AND LEFT(o."scheduledAt", 10) < $2
+              AND COALESCE(
+                    o."checkOut",
+                    (LEFT(o."scheduledAt", 10)::date + 1)::text
+                  ) > $3
+              AND (
+                o."bookingId" IS NULL
+                OR NOT EXISTS (
+                  SELECT 1
+                  FROM booking_resources legacy_br
+                  WHERE legacy_br."bookingId" = o."bookingId"
+                    AND legacy_br."tenantId" = o."tenantId"
+                )
+              )
+          ) booked
           GROUP BY "resourceId"
         `,
         [tenant.id, stayCheckOut, stayCheckIn],
@@ -213,6 +248,17 @@ export async function GET(request) {
         checkOut: stayCheckOut,
         nights,
         rooms,
+        resourceAvailability: Object.fromEntries(
+          rooms.map((room) => [
+            room.id,
+            {
+              stockQty: room.stockQty,
+              booked: room.booked,
+              remaining: room.remaining,
+              available: room.available,
+            },
+          ]),
+        ),
       });
     }
 
@@ -234,7 +280,7 @@ export async function GET(request) {
 
     const { rows: resourceRows } = await db.query(
       `
-        SELECT id
+        SELECT id, COALESCE("stockQty", 1) AS "stockQty"
         FROM resources
         WHERE "tenantId" = $1
           AND "isActive" = true
@@ -263,7 +309,21 @@ export async function GET(request) {
 
     const hasResources = resourceCount > 0;
 
-    const capacity = hasResources ? (resourceId ? 1 : resourceCount) : 1;
+    const stockByResource = Object.fromEntries(
+      resourceRows.map((resource) => [
+        resource.id,
+        Math.max(1, Number(resource.stockQty || 1) || 1),
+      ]),
+    );
+
+    const capacity = hasResources
+      ? resourceId
+        ? stockByResource[resourceId] || 1
+        : Object.values(stockByResource).reduce(
+            (sum, stock) => sum + stock,
+            0,
+          )
+      : 1;
 
     /* -------------------------------------------------------
       SAME-DAY ACTIVE BOOKINGS
@@ -275,13 +335,52 @@ export async function GET(request) {
      */
     const { rows: bookings } = await db.query(
       `
-        SELECT id, "resourceId", "scheduledAt"
-        FROM orders
-        WHERE "tenantId"=$1
-          AND mode='booking'
-          AND status NOT IN ('cancelled')
-          AND "scheduledAt" IS NOT NULL
-          AND "scheduledAt" LIKE $2
+        SELECT id, "resourceId", "scheduledAt", customer, units
+        FROM (
+          SELECT
+            o.id,
+            br."resourceId",
+            o."scheduledAt",
+            o.customer,
+            COALESCE(br.quantity, 1)::int AS units
+          FROM orders o
+          JOIN booking_resources br
+            ON br."bookingId" = o."bookingId"
+           AND br."tenantId" = o."tenantId"
+          WHERE o."tenantId" = $1
+            AND o.mode = 'booking'
+            AND o.status NOT IN ('cancelled')
+            AND o."scheduledAt" IS NOT NULL
+            AND o."scheduledAt" LIKE $2
+
+          UNION ALL
+
+          SELECT
+            o.id,
+            o."resourceId",
+            o."scheduledAt",
+            o.customer,
+            COALESCE(
+              (o.customer->'resourceQuantities'->>o."resourceId")::int,
+              1
+            )::int AS units
+          FROM orders o
+          WHERE o."tenantId" = $1
+            AND o.mode = 'booking'
+            AND o.status NOT IN ('cancelled')
+            AND o."resourceId" IS NOT NULL
+            AND o."scheduledAt" IS NOT NULL
+            AND o."scheduledAt" LIKE $2
+            AND (
+              o."bookingId" IS NULL
+              OR NOT EXISTS (
+                SELECT 1
+                FROM booking_resources legacy_br
+                WHERE legacy_br."bookingId" = o."bookingId"
+                  AND legacy_br."tenantId" = o."tenantId"
+              )
+            )
+        ) bookings
         ORDER BY "scheduledAt" ASC
     `,
       [tenant.id, `${date}%`],
@@ -310,15 +409,17 @@ export async function GET(request) {
 
       const window = { start, end: start + slotMinutes };
 
+      const quantity = Math.max(1, Number(booking.units || 1) || 1);
+
       if (!booking.resourceId) {
-        unattributed.push(window);
+        unattributed.push({ ...window, quantity });
 
         continue;
       }
 
       const windows = occupied.get(booking.resourceId) || [];
 
-      windows.push(window);
+      windows.push({ ...window, quantity });
 
       occupied.set(booking.resourceId, windows);
     }
@@ -347,9 +448,12 @@ export async function GET(request) {
       let count = 0;
 
       for (const id of poolIds) {
-        const windows = occupied.get(id) || [];
+        const windows = (occupied.get(id) || []).filter(overlaps);
 
-        if (windows.some(overlaps)) count += 1;
+        count += windows.reduce(
+          (sum, window) => sum + (window.quantity || 1),
+          0,
+        );
       }
 
       return count;
@@ -362,6 +466,8 @@ export async function GET(request) {
     const slotAvailability = {};
 
     const bookedSlots = [];
+
+    const slotStarts = [];
 
     for (const shift of getDayShifts(tenant.businessHours, date)) {
       const openMinutes = timeToMinutes(shift.open);
@@ -377,6 +483,8 @@ export async function GET(request) {
         minutes <= lastSlot;
         minutes += slotMinutes
       ) {
+        slotStarts.push(minutes);
+
         const booked = bookedCount(minutes);
 
         const remaining = Math.max(0, capacity - booked);
@@ -396,12 +504,38 @@ export async function GET(request) {
       }
     }
 
+    const resourceAvailability = Object.fromEntries(
+      resourceRows.map((resource) => {
+        const stockQty = stockByResource[resource.id];
+
+        const booked = slotStarts.reduce((max, start) => {
+          const overlaps = (window) =>
+            window.start < start + slotMinutes &&
+            window.end > start;
+
+          const taken = (occupied.get(resource.id) || [])
+            .filter(overlaps)
+            .reduce((sum, window) => sum + (window.quantity || 1), 0);
+
+          return Math.max(max, taken);
+        }, 0);
+
+        const remaining = Math.max(0, stockQty - booked);
+
+        return [
+          resource.id,
+          { stockQty, booked, remaining, available: remaining > 0 },
+        ];
+      }),
+    );
+
     return json({
       date,
       capacity,
       hasResources,
       resourceCount,
       slotMinutes,
+      resourceAvailability,
       /*
        * Fully-booked slot times only. Kept for existing consumers; the
        * storefront reads `slotAvailability` to show how many tables are

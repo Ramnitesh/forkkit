@@ -27,6 +27,21 @@ const INVOICE_JOIN = `
   ) inv ON TRUE
 `;
 
+/*
+ * The customer may have requested a team member at checkout. Resolve the name
+ * server-side so the order row keeps only the id and the detail page never has
+ * to call the staff endpoint (which is intentionally not customer-facing).
+ */
+const STAFF_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT u.name AS "staffName"
+    FROM users u
+    WHERE u.id = orders."assignedStaffId"
+      AND u."tenantId" = orders."tenantId"
+    LIMIT 1
+  ) st ON TRUE
+`;
+
 const ORDER_QUERY = `
   SELECT
     id,
@@ -47,6 +62,11 @@ const ORDER_QUERY = `
     "paymentStatus",
     "paymentScreenshot",
     "scheduledAt",
+    "assignedStaffId",
+    st."staffName",
+    occasion,
+    "cakeMessage",
+    notes,
     "trackingNote",
     "checkOut",
     nights,
@@ -56,6 +76,7 @@ const ORDER_QUERY = `
     inv."invoiceStatus"
   FROM orders
   ${INVOICE_JOIN}
+  ${STAFF_JOIN}
   WHERE id = $1
     AND "tenantId" = $2
     AND (

@@ -115,7 +115,13 @@ export default function StorefrontHeader({
   activeSection,
   overlay = false,
 }) {
-  const { primary, template, industry, storefrontPro } = useTenantTheme();
+  const {
+    primary,
+    template,
+    industry,
+    storefrontPro,
+    bookingsEnabled,
+  } = useTenantTheme();
 
   const { items } = useCart();
 
@@ -618,7 +624,8 @@ export default function StorefrontHeader({
 
   const onCartPage = activeSection === "cart";
   const showCart = !onCartPage;
-  const showBooking = onCartPage && supportsBookings(template);
+  const showBooking =
+    onCartPage && bookingsEnabled && supportsBookings(template, industry);
 
   const iconButton = `grid h-10 w-10 shrink-0 place-items-center rounded-full transition ${
     onLight ? "hover:bg-neutral-100" : "text-white hover:bg-white/15"

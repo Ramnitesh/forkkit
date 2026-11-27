@@ -106,6 +106,23 @@ export default function CustomerAccountPage() {
   }, [slug]);
 
   /*
+   * The confirmation is a short-lived acknowledgement, not a permanent badge.
+   * It goes away on its own a minute after the account page sees it, whether
+   * the customer dismisses it or not; the order itself stays in the list.
+   */
+  useEffect(() => {
+    if (!bootstrapped || !successPayload) return;
+
+    const timer = window.setTimeout(() => {
+      clearStoredOrderSuccess(slug);
+
+      setSuccessPayload(null);
+    }, 60 * 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [bootstrapped, successPayload, slug]);
+
+  /*
    * Honour ?tab= so the membership page's "View members" link lands on
    * the Membership tab instead of the default Orders list. Read from
    * window.location rather than useSearchParams to keep the page out of

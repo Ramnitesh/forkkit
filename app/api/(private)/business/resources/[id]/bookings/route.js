@@ -31,7 +31,8 @@ import {
 export async function GET(request, { params }) {
   const { user, error } = await requireModule(
     request,
-    "resources",
+    /* One feature covers bookings and the resources behind them. */
+    "bookings",
     "orders",
     "read",
   );

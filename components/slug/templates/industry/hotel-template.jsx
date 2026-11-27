@@ -33,6 +33,10 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
+  formatTimeShort,
+  resolveStayTimes,
+} from "@/lib/business-hours";
+import {
   CalendarDays,
   Car,
   Check,
@@ -85,15 +89,11 @@ import {
    CONSTANTS
 ========================================================= */
 
-/* Generic room features. Real property amenities would come from the
-   dashboard; these keep the room card honest without inventing a pool. */
-const ROOM_FEATURES = [
-  { icon: Wifi, label: "Free Wi-Fi" },
-  { icon: Snowflake, label: "Air conditioning" },
-  { icon: Tv, label: "Flat-screen TV" },
-  { icon: Coffee, label: "Room service" },
-];
-
+/*
+ * Last-resort property amenities for stores that have not configured any
+ * common amenities yet. Once the owner saves a list on the Resources page it
+ * wins everywhere on this template.
+ */
 const PROPERTY_AMENITIES = [
   { icon: Wifi, label: "Free Wi-Fi" },
   { icon: Car, label: "Free parking" },
@@ -129,6 +129,22 @@ export function HotelTemplate({
   const categories = data?.categories || [];
   const products = data?.products || [];
   const ent = useEntitlements(t);
+
+  /* One property-wide pair of times, configured in Business settings. */
+  const stayTimes = useMemo(() => resolveStayTimes(t.businessHours), [t.businessHours]);
+
+  /*
+   * Common amenities are kept in tenant settings and merged into every room by
+   * the resources API. If the owner has not configured a list yet, keep the
+   * template's generic facilities so the section is not blank.
+   */
+  const propertyAmenities = useMemo(() => {
+    const saved = t.resourceSettings?.commonAmenities;
+
+    return Array.isArray(saved) && saved.length > 0
+      ? saved.map((label) => ({ icon: Sparkles, label }))
+      : PROPERTY_AMENITIES;
+  }, [t.resourceSettings?.commonAmenities]);
 
   const { openProduct } = useStorefrontSession();
 
@@ -173,6 +189,34 @@ export function HotelTemplate({
   const [rooms, setRooms] = useState([]);
   const [roomAvailability, setRoomAvailability] = useState({});
   const [roomsLoading, setRoomsLoading] = useState(true);
+
+  /*
+   * How many units of each room type the guest wants. A room row can stand
+   * for several identical rooms through `stockQty`, so the reserve link has
+   * to carry a count and the booking page can price it accordingly.
+   */
+  const [roomQuantities, setRoomQuantities] = useState({});
+
+  function maxRoomUnits(room, remaining) {
+    const stock = Math.max(1, Number(room.stockQty || 1));
+
+    return Math.max(
+      1,
+      Math.min(stock, remaining === null ? stock : Number(remaining) || 0),
+    );
+  }
+
+  function bumpRoomQuantity(room, direction, remaining) {
+    const cap = maxRoomUnits(room, remaining);
+
+    setRoomQuantities((current) => ({
+      ...current,
+      [room.id]: Math.max(
+        1,
+        Math.min(cap, (current[room.id] || roomsCount) + direction),
+      ),
+    }));
+  }
 
   useEffect(() => {
     if (!slug) return;
@@ -231,6 +275,26 @@ export function HotelTemplate({
       cancelled = true;
     };
   }, [slug, checkIn, checkOut, nights]);
+
+  /*
+   * The Rooms filter is a request for N identical rooms, not a cosmetic
+   * count. A room type only qualifies when its remaining stock can satisfy
+   * that whole request; before availability resolves, its advertised
+   * stockQty is the best available answer.
+   */
+  const visibleRooms = useMemo(
+    () =>
+      rooms.filter((room) => {
+        const info = roomAvailability[room.id];
+        const available =
+          info && typeof info.remaining === "number"
+            ? info.remaining
+            : Math.max(1, Number(room.stockQty || 1) || 1);
+
+        return available >= roomsCount;
+      }),
+    [rooms, roomAvailability, roomsCount],
+  );
 
   /* ---------------------------------------------------------------
      FOOD MENU = non-room products. Rooms live in `resources`, so a
@@ -322,14 +386,16 @@ export function HotelTemplate({
    * aren't entitled the card degrades to a WhatsApp enquiry, both in
    * preview (the upgrade pitch) and on a free storefront.
    */
-  const reserveRoom = (room) => {
+  const reserveRoom = (room, quantity = 1) => {
+    const units = Math.max(1, Math.trunc(Number(quantity) || 1));
+
     if (!ent.bookings) {
       if (t.whatsappNumber) {
         openExternalUrl(
           `https://wa.me/${waNumber(t.whatsappNumber)}?text=${encodeURIComponent(
             `Hi ${t.name}, I'd like to enquire about "${room.name}" from ${checkIn} to ${checkOut} for ${guests} ${
               guests === 1 ? "guest" : "guests"
-            } (${roomsCount} ${roomsCount === 1 ? "room" : "rooms"}).`,
+            } (${units} ${units === 1 ? "room" : "rooms"}).`,
           )}`,
         );
 
@@ -337,9 +403,22 @@ export function HotelTemplate({
       }
     }
 
-    window.location.href = `${getTenantUrl(slug, "/booking")}?resourceId=${encodeURIComponent(
-      room.id,
-    )}`;
+    /*
+     * Carry the whole search into booking: the room stays selected, the
+     * number of identical rooms is explicit, and none of the guest's picks
+     * reset on the next page.
+     */
+    const params = new URLSearchParams({
+      resourceId: room.id,
+      quantity: String(units),
+      resourceQuantities: `${room.id}:${units}`,
+      checkIn,
+      checkOut,
+      guests: String(guests),
+      rooms: String(Math.max(roomsCount, units)),
+    });
+
+    window.location.href = `${getTenantUrl(slug, "/booking")}?${params.toString()}`;
   };
 
   const scrollToRooms = (event) => {
@@ -486,19 +565,13 @@ export function HotelTemplate({
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {[
-            "Free Wi-Fi",
-            "Restaurant",
-            "Parking",
-            "Front desk",
-            "Daily housekeeping",
-          ].map((highlight) => (
+          {propertyAmenities.slice(0, 5).map((amenity) => (
             <span
-              key={highlight}
+              key={amenity.label}
               className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700"
             >
               <Check className="h-3.5 w-3.5" />
-              {highlight}
+              {amenity.label}
             </span>
           ))}
         </div>
@@ -569,7 +642,7 @@ export function HotelTemplate({
           </div>
         )}
 
-        {nights > 0 && rooms.length > 0 && (
+        {nights > 0 && visibleRooms.length > 0 && (
           <p className="mb-5 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-slate-900/5 px-4 py-2 text-xs font-semibold text-slate-600">
             <CalendarDays className="h-3.5 w-3.5" />
             {checkIn} → {checkOut}
@@ -591,13 +664,17 @@ export function HotelTemplate({
               />
             ))}
           </div>
-        ) : rooms.length === 0 ? (
+        ) : visibleRooms.length === 0 ? (
           <p className="py-12 text-center text-sm text-slate-500">
-            Rooms are being added. Please check back soon.
+            {rooms.length === 0
+              ? "Rooms are being added. Please check back soon."
+              : `No room types have ${roomsCount} ${
+                  roomsCount === 1 ? "room" : "rooms"
+                } available for these dates.`}
           </p>
         ) : (
           <div className="space-y-4">
-            {rooms.map((room, index) => {
+            {visibleRooms.map((room, index) => {
               const info = roomAvailability[room.id];
 
               const remaining =
@@ -609,7 +686,12 @@ export function HotelTemplate({
 
               const price = Number(room.price || 0);
 
-              const total = price * Math.max(1, nights);
+              const quantity = Math.min(
+                roomQuantities[room.id] || roomsCount,
+                maxRoomUnits(room, remaining),
+              );
+
+              const total = price * quantity * Math.max(1, nights);
 
               return (
                 <motion.div
@@ -672,33 +754,30 @@ export function HotelTemplate({
                           </p>
                         )}
 
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {/*
-                           * Real amenities come from the dashboard room
-                           * editor. Until an owner adds any, fall back to a
-                           * generic set so the card is never empty.
-                           */}
-                          {(Array.isArray(room.amenities) &&
-                          room.amenities.length > 0
-                            ? room.amenities.map((label) => ({
-                                icon: Sparkles,
-                                label,
-                              }))
-                            : ROOM_FEATURES
-                          ).map((feature) => (
-                            <span
-                              key={feature.label}
-                              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
-                            >
-                              <feature.icon className="h-3.5 w-3.5" />
-                              {feature.label}
-                            </span>
-                          ))}
-                        </div>
+                        {Array.isArray(room.amenities) &&
+                          room.amenities.length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {/*
+                               * Only what this room actually owns, plus the
+                               * shared list when the owner opted in - both
+                               * already merged by the resources API.
+                               */}
+                              {room.amenities.map((label) => (
+                                <span
+                                  key={label}
+                                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
+                                >
+                                  <Sparkles className="h-3.5 w-3.5" />
+                                  {label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
 
                         <p className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400">
                           <Clock className="h-3.5 w-3.5" />
-                          Check-in 12:00 PM · Check-out 12:00 PM
+                          Check-in {formatTimeShort(stayTimes.checkIn)} · Check-out{" "}
+                          {formatTimeShort(stayTimes.checkOut)}
                         </p>
 
                         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
@@ -715,6 +794,9 @@ export function HotelTemplate({
                                 {nights > 1 && (
                                   <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                                     {formatInr(total)} for {nights} nights
+                                    {quantity > 1
+                                      ? ` · ${quantity} rooms`
+                                      : ""}
                                   </p>
                                 )}
                               </>
@@ -725,20 +807,57 @@ export function HotelTemplate({
                             )}
                           </div>
 
-                          <Button
-                            disabled={soldOut}
-                            onClick={() => !soldOut && reserveRoom(room)}
-                            style={{
-                              backgroundColor: t.primaryColor || "#1e293b",
-                              color: "#fff",
-                            }}
-                          >
-                            {soldOut
-                              ? "Sold out"
-                              : ent.bookings
-                                ? "Select room"
-                                : "Enquire"}
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            {!soldOut && (
+                              <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-1.5 py-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    bumpRoomQuantity(room, -1, remaining)
+                                  }
+                                  className="grid h-6 w-6 place-items-center rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100"
+                                  aria-label={`Fewer ${room.name} rooms`}
+                                >
+                                  −
+                                </button>
+
+                                <span className="w-5 text-center text-sm font-bold text-slate-900">
+                                  {quantity}
+                                </span>
+
+                                <button
+                                  type="button"
+                                  disabled={
+                                    quantity >= maxRoomUnits(room, remaining)
+                                  }
+                                  onClick={() =>
+                                    bumpRoomQuantity(room, 1, remaining)
+                                  }
+                                  className="grid h-6 w-6 place-items-center rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                  aria-label={`More ${room.name} rooms`}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            )}
+
+                            <Button
+                              disabled={soldOut}
+                              onClick={() =>
+                                !soldOut && reserveRoom(room, quantity)
+                              }
+                              style={{
+                                backgroundColor: t.primaryColor || "#1e293b",
+                                color: "#fff",
+                              }}
+                            >
+                              {soldOut
+                                ? "Sold out"
+                                : ent.bookings
+                                  ? "Select room"
+                                  : "Enquire"}
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -820,7 +939,7 @@ export function HotelTemplate({
         <SectionHeading eyebrow="Facilities" title="Amenities & facilities" />
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {PROPERTY_AMENITIES.map((amenity) => (
+          {propertyAmenities.map((amenity) => (
             <div
               key={amenity.label}
               className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"
@@ -910,12 +1029,12 @@ export function HotelTemplate({
           {[
             {
               title: "Check-in",
-              body: "From 12:00 PM",
+              body: `From ${formatTimeShort(stayTimes.checkIn)}`,
               icon: Clock,
             },
             {
               title: "Check-out",
-              body: "Until 12:00 PM",
+              body: `Until ${formatTimeShort(stayTimes.checkOut)}`,
               icon: Clock,
             },
             {

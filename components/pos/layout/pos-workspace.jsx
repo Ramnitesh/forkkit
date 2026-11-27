@@ -34,7 +34,9 @@ import {
   inr,
   orderItemsFromCart,
   productMatchesCode,
+  resourceAvailableLimit,
   resourceIdsFromCart,
+  resourceQuantitiesFromCart,
 } from "@/components/pos/shared/pos-utils";
 import {
   apiJson,
@@ -96,6 +98,7 @@ import { STATUS_DOT_STYLES } from "@/components/business/OrderStatusBadge";
 import {
   canonicalStatusKey,
   getStatusLabel,
+  kindForMode,
   resolveOrderStatusSettings,
   statusOptionsForKind,
   withCurrentStatusOption,
@@ -186,6 +189,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [resources, setResources] = useState([]);
+  /*
+   * Per-resource units still free at the register's chosen slot. `/api/
+   * business/resources` supplies the catalog; this endpoint answers the
+   * narrower "what is free at THIS date/time" question.
+   */
+  const [resourceAvailability, setResourceAvailability] = useState({});
   const [heldOrders, setHeldOrders] = useState([]);
   const [statusOpen, setStatusOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
@@ -225,6 +234,28 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const [tender, setTender] = useState("");
   const [splitPayments, setSplitPayments] = useState([]);
   const [draft, setDraft] = useState(null);
+
+  /*
+   * A record runs the workflow its own mode belongs to: pickup/delivery/
+   * dine-in use "orders", while bookings, appointments and reservations use
+   * "bookings". Both are configured in Settings, so the status stepper and
+   * its change dialog read the same tenant labels/steps the Orders screen
+   * does - the title stays "Update Order Status" either way.
+   */
+  const statusKind = kindForMode(draft?.mode || mode);
+
+  /*
+   * The record currently open in the register is not a bill waiting to be
+   * recalled - recalling it again would replace the same draft with itself.
+   * Hide it from the held list (and its header count), whether it was opened
+   * by a deep link or has already been loaded into `draft`.
+   */
+  const visibleHeldOrders = useMemo(() => {
+    const openIds = new Set([draft?.id, loadOrderId].filter(Boolean));
+
+    return heldOrders.filter((order) => !openIds.has(order.id));
+  }, [heldOrders, draft?.id, loadOrderId]);
+
   /*
    * The two optional details the register's own order card edits - where
    * the order happens and its schedule slot. Held on the workspace rather
@@ -282,9 +313,10 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   /* Survives "New order" so the mobile menu keeps the paid-bill actions. */
   const [lastPaidBill, setLastPaidBill] = useState(null);
   const [statusNote, setStatusNote] = useState("");
-  // Status is staged here first: changing the dropdown must not write to the
-  // server until the register's Save button is pressed.
+  // Edited inside the status dialog; that dialog's own save button commits
+  // them immediately, so they are no longer waiting on the header Save.
   const [pendingStatus, setPendingStatus] = useState("");
+  const [statusSaving, setStatusSaving] = useState(false);
 
   /*
    * In-register confirmation, replacing the browser window.confirm(): the
@@ -509,6 +541,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                         order.resourceId,
                       ].filter(Boolean)
                     : [];
+                const storedResourceQuantities = {
+                  ...(order.customer?.resourceQuantities || {}),
+                  ...(order.resourceQuantities || {}),
+                };
+
                 const represented = new Set(
                   nextCart
                     .filter((item) => item._resource)
@@ -529,7 +566,15 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                   );
 
                   if (resource) {
-                    nextCart.push(cartLineFromResource(resource));
+                    nextCart.push({
+                      ...cartLineFromResource(resource),
+                      qty: Math.max(
+                        1,
+                        Math.floor(
+                          Number(storedResourceQuantities[resourceId] || 1),
+                        ),
+                      ),
+                    });
                     represented.add(resourceId);
                   }
                 }
@@ -658,17 +703,36 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     paymentMode === "membership" && splitPayments.length === 0;
 
   const quoteItems = useMemo(() => orderItemsFromCart(cart), [cart]);
+  const quoteResourceQuantities = useMemo(
+    () => resourceQuantitiesFromCart(cart),
+    [cart],
+  );
   const quoteKey = useMemo(
     () =>
       JSON.stringify({
         items: quoteItems,
+        resourceQuantities: quoteResourceQuantities,
+        scheduledAt: posSchedule,
+        outletId,
+        excludeOrderId: draft?.id || null,
         customerId: customer?.id || null,
         applyMembership: membershipTender,
         manualDiscount,
         taxRate,
         mode,
       }),
-    [quoteItems, customer?.id, membershipTender, manualDiscount, taxRate, mode],
+    [
+      quoteItems,
+      quoteResourceQuantities,
+      posSchedule,
+      outletId,
+      draft?.id,
+      customer?.id,
+      membershipTender,
+      manualDiscount,
+      taxRate,
+      mode,
+    ],
   );
 
   useEffect(() => {
@@ -685,6 +749,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       try {
         const payload = await quoteOrder({
           items: quoteItems,
+          resourceQuantities: quoteResourceQuantities,
+          scheduledAt: posSchedule
+            ? new Date(posSchedule).toISOString()
+            : null,
+          outletId: outletId && outletId !== "all" ? outletId : null,
+          excludeOrderId: draft?.id || null,
           customerId: customer?.id || null,
           applyMembership: membershipTender,
           manualDiscount,
@@ -767,6 +837,49 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   }, [draft, isBookingRegister, mode]);
   const resourceRequired = bookingRecord && hasActiveResources;
 
+  /*
+   * Refresh the live count whenever the operator changes the booking time,
+   * branch or the record being edited. The same slot is sent to the write
+   * path, so what the card shows and what the server accepts agree.
+   */
+  useEffect(() => {
+    if (resources.length === 0) {
+      setResourceAvailability({});
+      return undefined;
+    }
+
+    let active = true;
+    const params = new URLSearchParams();
+    const scheduledAt = posSchedule
+      ? new Date(posSchedule).toISOString()
+      : new Date().toISOString();
+
+    params.set("scheduledAt", scheduledAt);
+
+    if (outletId && outletId !== "all") {
+      params.set("outletId", outletId);
+    }
+
+    if (draft?.id) {
+      params.set("excludeOrderId", draft.id);
+    }
+
+    const timer = window.setTimeout(() => {
+      apiJson(`/api/business/resources/availability?${params.toString()}`)
+        .then((data) => {
+          if (active) setResourceAvailability(data.resourceAvailability || {});
+        })
+        .catch(() => {
+          if (active) setResourceAvailability({});
+        });
+    }, 180);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [resources.length, posSchedule, outletId, draft?.id]);
+
   const reloadHeld = useCallback(() => {
     const targetOutlet = outletId;
 
@@ -821,6 +934,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           }) === "booking"
         : isBookingRegister && isResourceMode(modeOverride);
       const resourceIds = booking ? resourceIdsFromCart(cartOverride) : [];
+      const resourceQuantities = booking
+        ? resourceQuantitiesFromCart(cartOverride)
+        : {};
 
       return {
         items: orderItemsFromCart(cartOverride),
@@ -851,6 +967,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         paymentSource: membershipTender ? "membership" : "external",
         resourceId: resourceIds[0] || null,
         resourceIds,
+        resourceQuantities,
         ...(canAssignStaff ? { assignedStaffId: assignedStaffId || null } : {}),
       };
     },
@@ -1083,6 +1200,21 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         return sameLine || sameProduct;
       });
 
+      if (next._resource) {
+        const resourceId = next.resourceId || next.productId;
+        const resource = resources.find((item) => item.id === resourceId);
+        const limit = resourceAvailableLimit(resource, resourceAvailability);
+        const currentQty =
+          index === -1 ? 0 : Number(current[index].qty || 1);
+
+        if (currentQty + Number(next.qty || 1) > limit) {
+          toast.error(
+            `Only ${limit} ${resource?.name || "resource"} can be added`,
+          );
+          return;
+        }
+      }
+
       const nextCart =
         index === -1
           ? [...current, next]
@@ -1097,7 +1229,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       stageCart(nextCart);
     },
-    [stageCart],
+    [resources, resourceAvailability, stageCart],
   );
 
   const changeQty = useCallback(
@@ -1111,6 +1243,19 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       if (nextQty === Number(line.qty || 0)) return;
 
+      if (line._resource) {
+        const resourceId = line.resourceId || line.productId;
+        const resource = resources.find((item) => item.id === resourceId);
+        const limit = resourceAvailableLimit(resource, resourceAvailability);
+
+        if (nextQty > limit) {
+          toast.error(
+            `Only ${limit} ${resource?.name || "resource"} can be added`,
+          );
+          return;
+        }
+      }
+
       const nextCart =
         nextQty <= 0
           ? current.filter((item) => item.lineId !== id)
@@ -1120,7 +1265,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       stageCart(nextCart);
     },
-    [stageCart],
+    [resources, resourceAvailability, stageCart],
   );
 
   const changeProductQty = useCallback(
@@ -1157,6 +1302,24 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   const addResource = useCallback(
     (resource) => addCartLine(cartLineFromResource(resource)),
     [addCartLine],
+  );
+
+  /*
+   * Resource quantities are changed from both the catalog card and the cart
+   * stepper. Both routes land in `changeQty`, which caps the count at the
+   * resource's own `stockQty`.
+   */
+  const changeResourceQty = useCallback(
+    (resourceId, qty) => {
+      const line = (cartRef.current || []).find(
+        (item) =>
+          item._resource &&
+          (item.resourceId || item.productId) === resourceId,
+      );
+
+      if (line) changeQty(line.lineId, qty);
+    },
+    [changeQty],
   );
 
   /*
@@ -1750,9 +1913,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
       /*
-       * Money and fulfilment are separate. The owner's Store setting decides
-       * whether collecting payment also moves the order status; by default it
-       * does not. A completed-but-unpaid bill keeps its status too.
+       * An explicit Store setting still wins, but a register payment is a
+       * completed sale unless the record is already terminal: the order id on
+       * screen (and the POS header) must show completed once the charge is
+       * saved, not merely paid. A completed-but-unpaid bill keeps its status
+       * because collecting the balance cannot move a settled record.
        */
       const statusRule = resolveStatusOnPayment({
         statusOnPayment: posConfig.statusOnPayment,
@@ -1779,7 +1944,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             : "external",
       };
 
-      if (statusRule.status) paymentWrite.status = statusRule.status;
+      if (statusRule.status) {
+        paymentWrite.status = statusRule.status;
+      } else if (
+        canEditRecord({ status: order?.status || draft?.status || "" })
+      ) {
+        paymentWrite.status = "completed";
+      }
 
       const paidUpdate = await updateOrder(order.id, paymentWrite);
       const paidOrder = paidUpdate.order || order;
@@ -1803,11 +1974,19 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       };
 
       /*
-       * Clear first (which also drops any previous success) so the freshly
-       * paid order is the one the header's invoice button points at, without
-       * needing a page refresh.
+       * Keep the paid record on screen instead of resetting the register:
+       * the header must show this order id with the status the payment save
+       * produced, and the cart/pricing/customer details must still describe
+       * that same bill. Only the unsaved editing state is cleared.
        */
-      clearCart();
+      saveGeneration.current += 1;
+      draftRef.current = paidOrder;
+      setDraft(paidOrder);
+      setAssignedStaffId(paidOrder.assignedStaffId || "");
+      setStatusNote(paidOrder.trackingNote || "");
+      setPendingStatus(String(paidOrder.status || ""));
+      markSavedEditSnapshot(orderEditSnapshot(editFieldsRef.current));
+      markSavedCartSnapshot(cartSnapshot(cartRef.current));
       setSuccess(successOrder);
       setLastPaidBill(successOrder);
       setSuccessOpen(true);
@@ -1839,9 +2018,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     draft,
     draft?.status,
     mode,
+    statusConfig,
+    statusKind,
     posConfig.statusOnPayment,
     ensureDraft,
-    clearCart,
+    markSavedEditSnapshot,
+    markSavedCartSnapshot,
     reloadHeld,
   ]);
 
@@ -1861,6 +2043,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               order.resourceId,
             ].filter(Boolean)
           : [];
+      const storedResourceQuantities = {
+        ...(order.customer?.resourceQuantities || {}),
+        ...(order.resourceQuantities || {}),
+      };
+
       const represented = new Set(
         nextCart
           .filter((item) => item._resource)
@@ -1873,7 +2060,13 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         const resource = resources.find((item) => item.id === resourceId);
 
         if (resource) {
-          nextCart.push(cartLineFromResource(resource));
+          nextCart.push({
+            ...cartLineFromResource(resource),
+            qty: Math.max(
+              1,
+              Math.floor(Number(storedResourceQuantities[resourceId] || 1)),
+            ),
+          });
           represented.add(resourceId);
         }
       }
@@ -2026,19 +2219,94 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   /*
-   * The status dialog is an editor, not a save action. Choosing a status or
-   * typing a note stages it in local state; Apply keeps it pending, and the
-   * header's Save writes status + trackingNote with the rest of the order.
+   * The status dialog saves itself. Its button writes only status and the
+   * tracking note - other staged bill edits stay dirty - then refreshes the
+   * draft so the header badge changes without another Save click. It joins
+   * the same write queue as Save so the two cannot land out of order.
    */
-  const applyStatusDialog = useCallback(() => {
-    setStatusOpen(false);
-    setConfirmAction(null);
-  }, []);
+  const saveStatusDialog = useCallback(async () => {
+    const latest = draftRef.current;
+
+    if (!latest?.id) {
+      setStatusOpen(false);
+      setConfirmAction(null);
+      return;
+    }
+
+    const unlockedCompleted =
+      String(latest.status || "").trim().toLowerCase() === "completed" &&
+      completedEditUnlocked;
+
+    if (!canEditRecord(latest) && !unlockedCompleted) {
+      toast.error("This order can no longer be edited");
+      return;
+    }
+
+    const nextStatus = String(
+      canonicalStatusKey(pendingStatus) || pendingStatus || "",
+    ).trim();
+    const nextNote = String(statusNoteRef.current || "").trim();
+    const currentStatus = String(
+      canonicalStatusKey(latest.status) || latest.status || "",
+    ).trim();
+
+    const changes = {};
+
+    if (nextStatus && nextStatus !== currentStatus) {
+      changes.status = nextStatus;
+    }
+    if (nextNote !== String(latest.trackingNote || "").trim()) {
+      changes.trackingNote = nextNote;
+    }
+
+    if (Object.keys(changes).length === 0) {
+      setStatusOpen(false);
+      setConfirmAction(null);
+      return;
+    }
+
+    setStatusSaving(true);
+
+    const saveTask = orderSaveQueue.current
+      .catch(() => {})
+      .then(async () => {
+        const result = await updateOrder(latest.id, changes);
+        const order = result.order || result;
+
+        if (!order?.id) throw new Error("Status could not be saved");
+
+        draftRef.current = order;
+        setDraft(order);
+        setStatusNote(order.trackingNote || "");
+        setPendingStatus(String(order.status || ""));
+        setStatusOpen(false);
+        setConfirmAction(null);
+        scheduleHeldReload();
+
+        return order;
+      });
+
+    orderSaveQueue.current = saveTask;
+
+    try {
+      await saveTask;
+      toast.success("Status updated");
+    } catch (error) {
+      toast.error(error?.message || "Could not update status");
+    } finally {
+      setStatusSaving(false);
+    }
+  }, [
+    completedEditUnlocked,
+    pendingStatus,
+    scheduleHeldReload,
+  ]);
 
   /*
-   * Save is the single manual commit for the whole staged bill: cart lines,
-   * customer, address, slot, order notes, status and the status note. It joins
-   * the same queue as other writes, and only the snapshots actually written
+   * Save commits the rest of the staged bill: cart lines, customer, address,
+   * slot and order notes. Status and the tracking note have their own save
+   * button in the status dialog, though a still-pending edit can ride along
+   * here. Both writes share this queue, and only snapshots actually written
    * are marked clean - edits typed during the request stay dirty.
    */
   const handleSave = useCallback(async () => {
@@ -2353,7 +2621,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
    */
   useEffect(() => {
     const actions = {
-      heldCount: heldOrders.length,
+      heldCount: visibleHeldOrders.length,
       fullscreen,
       onNewOrder: handleNewOrder,
       onHeldOrders: () => setHeldOpen(true),
@@ -2374,7 +2642,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         new CustomEvent("forkkit:pos-actions", { detail: null }),
       );
     };
-  }, [fullscreen, heldOrders.length, handleNewOrder, toggleFullscreen]);
+  }, [fullscreen, visibleHeldOrders.length, handleNewOrder, toggleFullscreen]);
 
   const exitNow = useCallback(() => {
     const returnResourceId = searchParams.get("resource");
@@ -2422,9 +2690,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   }, [exitNow, hasUnsavedChanges]);
 
   /*
-   * Closing the status dialog must not silently throw away a staged status
-   * or note. "Apply changes" keeps them pending for the header's Save; this
-   * path is the explicit discard.
+   * Closing the status dialog without using its Save button must not silently
+   * throw away an edited status or note. The button commits both directly;
+   * this path is the explicit discard.
    */
   const requestStatusClose = useCallback(() => {
     const discard = () => {
@@ -2626,21 +2894,12 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   }
 
   /*
-   * The register always works to the ORDER workflow, even when the record
-   * opened here is an appointment/booking. The POS is an order surface: its
-   * own title says "Update Order Status", and this is the rail it showed
-   * before the workflows became configurable. Booking records still use
-   * their own workflow in the Orders screen; opening one here must not
-   * silently swap to a shorter booking rail.
-   */
-  const statusKind = "orders";
-
-  /*
    * The change dialog's options come from the same workflow as the stepper:
-   * every enabled step in Settings order, plus the terminal states. The
-   * record mode does not restrict the list - an owner can move a pickup or
-   * dine-in record into in-transit/delivered too. Hide unused steps in
-   * Settings if a business does not deliver.
+   * every enabled step in Settings order, plus the terminal states. The mode
+   * only chooses the workflow (orders vs bookings/appointments); it does not
+   * restrict individual steps - an owner can still move a pickup record into
+   * an order step left visible in Settings, or a booking into any booking
+   * step. Hide unused steps in Settings instead.
    *
    * If the record still carries a step that was hidden later, it is added as
    * a disabled current value so the Select never renders blank.
@@ -2784,6 +3043,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             products={products}
             categories={categories}
             resources={resources}
+            resourceAvailability={resourceAvailability}
             search={search}
             onSearchChange={setSearch}
             categoryId={categoryId}
@@ -2793,6 +3053,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             onProductQtyChange={changeProductQty}
             onAddProduct={addProduct}
             onAddResource={addResource}
+            onResourceQtyChange={changeResourceQty}
             onOpenBarcode={() => setBarcodeOpen(true)}
             onOpenScanner={() => setBarcodeOpen(true)}
             posConfig={posConfig}
@@ -2867,10 +3128,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             posSchedule={posSchedule}
             posNotes={posNotes}
             editLocked={
-              showingPaidBill || (isCompletedDraft && !completedEditUnlocked)
+              showingPaidBill ||
+              ((alreadyPaid || isCompletedDraft) && !completedEditUnlocked)
             }
             canUnlockEdit={
-              !showingPaidBill && isCompletedDraft && !completedEditUnlocked
+              (alreadyPaid || isCompletedDraft) && !completedEditUnlocked
             }
             onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
@@ -3023,7 +3285,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       <HeldOrdersDialog
         open={heldOpen}
         onOpenChange={setHeldOpen}
-        orders={heldOrders}
+        orders={visibleHeldOrders}
         onRecall={recallOrder}
         onDiscard={discardHeld}
       />
@@ -3081,7 +3343,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 <OrderStatusStepper
                   status={pendingStatus || draft.status}
                   mode={draft.mode || mode}
-                  kind="orders"
+                  kind={statusKind}
                   config={statusConfig}
                 />
               </div>
@@ -3148,8 +3410,21 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             >
               Discard
             </Button>
-            <Button type="button" onClick={applyStatusDialog}>
-              {statusDirty || statusNoteDirty ? "Apply changes" : "Done"}
+            <Button
+              type="button"
+              onClick={saveStatusDialog}
+              disabled={statusSaving || saving}
+            >
+              {statusSaving ? (
+                <>
+                  <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                  Saving...
+                </>
+              ) : statusDirty || statusNoteDirty ? (
+                "Save changes"
+              ) : (
+                "Done"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -353,7 +353,7 @@ export default function BusinessDashboard() {
   const canViewWallet = hasModule("customerWallet") && can("wallet");
   const canViewMembership = hasModule("membership") && can("membership");
   const canViewInventory = hasModule("inventory") && can("inventory");
-  const canViewResources = hasModule("resources") && can("resources");
+  const canViewResources = hasModule("bookings") && can("resources");
   const showCustomers = canViewCustomers || overview.totalCustomers > 0;
   const returnsEnabled = Boolean(tenant?.returnSettings?.enabled);
 

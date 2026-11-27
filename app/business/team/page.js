@@ -21,6 +21,7 @@ import {
   History,
   ChevronDown,
   ChevronUp,
+  Settings,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -29,8 +30,13 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { normalizePhone } from "@/lib/phone";
+import {
+  DEFAULT_TEAM_SETTINGS,
+  resolveTeamSettings,
+} from "@/lib/team-settings";
 import {
   PERMISSIONS,
   OWNER_ONLY_KEYS,
@@ -337,6 +343,10 @@ export default function BusinessTeamPage() {
   const [self, setSelf] = useState(null);
   const [selfBusy, setSelfBusy] = useState(null); /* "checkIn" | "checkOut" */
 
+  /* storefront preference (Team & Staff settings tab) */
+  const [teamSettings, setTeamSettings] = useState({ ...DEFAULT_TEAM_SETTINGS });
+  const [savingTeamSettings, setSavingTeamSettings] = useState(false);
+
   const role = me?.role;
 
   const isOwner = ["owner", "super_admin"].includes(role);
@@ -445,6 +455,7 @@ export default function BusinessTeamPage() {
         const user = payload.user;
 
         setMe(user);
+        setTeamSettings(resolveTeamSettings(payload.tenant || payload.business));
 
         if (["owner", "super_admin"].includes(user.role)) {
           await loadMembers();
@@ -653,6 +664,42 @@ export default function BusinessTeamPage() {
     }
   };
 
+  /*
+   * This one setting lives on the tenant row instead of a team member, so it
+   * goes through the same owner/manager tenant save route as Settings. The
+   * optimistic value is rolled back if the server refuses the write.
+   */
+  const saveTeamSettings = async (patch) => {
+    const previous = teamSettings;
+    const next = { ...teamSettings, ...patch };
+
+    setTeamSettings(next);
+    setSavingTeamSettings(true);
+
+    try {
+      const res = await fetch("/api/business/tenant", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify({ teamSettings: next }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+
+      if (!res.ok) throw new Error(payload.error || "Failed to save setting");
+
+      setTeamSettings(resolveTeamSettings(payload.tenant || next));
+      toast.success("Storefront team preference saved");
+    } catch (error) {
+      setTeamSettings(previous);
+      toast.error(error.message);
+    } finally {
+      setSavingTeamSettings(false);
+    }
+  };
+
   const removeMember = async (member) => {
     if (
       !window.confirm(
@@ -851,6 +898,9 @@ export default function BusinessTeamPage() {
       : []),
     ...(isManager ? [{ id: "shifts", label: "Shifts", icon: Clock }] : []),
     { id: "attendance", label: "Attendance", icon: UserCheck },
+    ...(isManager
+      ? [{ id: "settings", label: "Settings", icon: Settings }]
+      : []),
   ];
 
   if (!ready) {
@@ -1143,6 +1193,41 @@ export default function BusinessTeamPage() {
             Staff only see the sections granted here; managers always have full
             access except team management.
           </p>
+        </div>
+      )}
+
+      {/* ============ STOREFRONT SETTINGS ============ */}
+      {tab === "settings" && isManager && (
+        <div className="mx-auto max-w-2xl space-y-4">
+          <Card className="p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-bold">
+                  Prefer a team member
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Show a team-member picker at storefront checkout, so
+                  customers can request who serves them on bookings and
+                  product orders. Off by default.
+                </p>
+              </div>
+
+              <Switch
+                checked={teamSettings.showStaffPreference}
+                disabled={savingTeamSettings}
+                onCheckedChange={(checked) =>
+                  saveTeamSettings({ showStaffPreference: checked })
+                }
+                aria-label="Show team preference at checkout"
+              />
+            </div>
+
+            <p className="mt-4 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+              The picker only appears where staff accounts exist. A customer&apos;s
+              choice is stored on the order and shown on their order details
+              page.
+            </p>
+          </Card>
         </div>
       )}
 

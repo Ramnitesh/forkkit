@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useCart } from "@/lib/cart-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { resolveTeamSettings } from "@/lib/team-settings";
 import {
   getDefaultAddress,
   newAddressId,
@@ -718,6 +719,9 @@ export default function CartPage() {
 
   const [tenant, setTenantData] = useState(null);
 
+  /* Staff offered only when Team & Staff turns the preference on. */
+  const [staffList, setStaffList] = useState([]);
+
   const { items, updateQty, removeItem, clear } = useCart();
 
   const [mode, setMode] = useState("pickup");
@@ -729,6 +733,7 @@ export default function CartPage() {
     tableNumber: "",
     notes: "",
     occasion: "",
+    staffId: "",
     scheduledAt: "",
     googleMapsUrl: "",
     /*
@@ -826,6 +831,13 @@ export default function CartPage() {
    * than deliveries.
    */
   const isSalon = isServiceTemplate(tenant?.template);
+
+  /*
+   * The staff picker is for product orders only. Service stores book through
+   * the dedicated booking page, which owns its own appointment staff picker.
+   */
+  const showStaffPreference =
+    !isSalon && resolveTeamSettings(tenant).showStaffPreference;
 
   /*
    * Whether the storefront caps the order with a date and time at all.
@@ -1011,6 +1023,35 @@ export default function CartPage() {
 
     setMode(orderConfig.defaultMode);
   }, [tenant]);
+
+  /*
+   * Staff for the product-checkout preference. Skipped entirely while the
+   * setting is off or the store takes appointments, so no staff list is
+   * fetched for a picker that cannot be seen.
+   */
+  useEffect(() => {
+    if (!slug || !showStaffPreference) {
+      setStaffList([]);
+      setForm((prev) => (prev.staffId ? { ...prev, staffId: "" } : prev));
+
+      return;
+    }
+
+    let cancelled = false;
+
+    fetch(`/api/tenant/${encodeURIComponent(slug)}/staff`)
+      .then((r) => (r.ok ? r.json() : { staff: [] }))
+      .then((result) => {
+        if (!cancelled) setStaffList(result?.staff || []);
+      })
+      .catch(() => {
+        if (!cancelled) setStaffList([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, showStaffPreference]);
 
   /*
    * Wallet, points and membership - the checkout toggles only a session can
@@ -1591,6 +1632,9 @@ export default function CartPage() {
           occasion: form.occasion,
           notes: form.notes,
 
+          /* Only sent for product orders when the preference is switched on. */
+          staffId: showStaffPreference ? form.staffId || undefined : undefined,
+
           /*
            * Only meaningful when the business offers COD; otherwise the
            * default is sent and the server stores it. The server re-checks
@@ -1737,6 +1781,10 @@ export default function CartPage() {
         kind: "order",
 
         orderId: data.order?.id || data.orderId || data.id || null,
+
+        staffName: showStaffPreference
+          ? staffList.find((member) => member.id === form.staffId)?.name || null
+          : null,
 
         whatsappUrl: data.whatsappUrl || null,
 
@@ -2465,6 +2513,48 @@ export default function CartPage() {
                             placeholder="Enter the table number shown at your table"
                             className="mt-1.5"
                           />
+                        </div>
+                      )}
+
+                      {showStaffPreference && staffList.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <Label>Prefer a team member? (optional)</Label>
+
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm((prev) => ({ ...prev, staffId: "" }))
+                              }
+                              className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                                form.staffId === ""
+                                  ? "border-neutral-900 bg-neutral-900 text-white"
+                                  : "border-neutral-200 bg-white text-neutral-600"
+                              }`}
+                            >
+                              Any
+                            </button>
+
+                            {staffList.map((member) => (
+                              <button
+                                key={member.id}
+                                type="button"
+                                onClick={() =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    staffId: member.id,
+                                  }))
+                                }
+                                className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                                  form.staffId === member.id
+                                    ? "border-neutral-900 bg-neutral-900 text-white"
+                                    : "border-neutral-200 bg-white text-neutral-600"
+                                }`}
+                              >
+                                {member.name}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       )}
 

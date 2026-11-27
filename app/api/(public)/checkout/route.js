@@ -31,6 +31,7 @@ import {
   resolvePaymentSettings,
 } from "@/lib/payment-settings";
 import { getStorefrontOrderModes } from "@/lib/pos/industry-config";
+import { resolveTeamSettings } from "@/lib/team-settings";
 import {
   createCustomerNotification,
   createNotification,
@@ -52,6 +53,7 @@ export async function POST(request) {
     occasion,
     cakeMessage,
     notes,
+    staffId,
     items,
     applyMembership,
     paymentMethod,
@@ -125,7 +127,8 @@ export async function POST(request) {
         "whatsappNumber",
         template,
         "posSettings",
-        "paymentSettings"
+        "paymentSettings",
+        "teamSettings"
       FROM tenants
       WHERE slug=$1
     `,
@@ -167,6 +170,33 @@ export async function POST(request) {
   const suspended = await tenantSuspendedGuard(tenant.id);
 
   if (suspended) return suspended;
+
+  /*
+   * Optional staff preference, only for product orders at stores that switched
+   * the Team & Staff setting on. A hand-rolled request cannot attach an order
+   * to somebody outside this tenant or to an inactive account.
+   */
+  let validatedStaffId = null;
+
+  if (
+    staffId &&
+    mode !== "appointment" &&
+    resolveTeamSettings(tenant).showStaffPreference
+  ) {
+    const { rows: staffRows } = await db.query(
+      `
+        SELECT id
+        FROM users
+        WHERE id = $1
+          AND "tenantId" = $2
+          AND "isActive" = true
+        LIMIT 1
+      `,
+      [String(staffId), tenant.id],
+    );
+
+    if (staffRows.length) validatedStaffId = staffRows[0].id;
+  }
 
   /*
    * The customer's chosen slot, resolved from capability rather than trusted
@@ -712,11 +742,12 @@ export async function POST(request) {
         "membershipEligibleAmount",
         "paymentMethod",
         "paymentStatus",
-        "paymentSource"
+        "paymentSource",
+        "assignedStaffId"
       )
       VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,
-        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29
+        $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30
       )
     `,
     [
@@ -764,6 +795,7 @@ export async function POST(request) {
        * until the business sees it arrive and marks the order paid. */
       gatewayPayment ? "pending" : "unpaid",
       paymentSourceValue,
+      validatedStaffId,
     ],
   );
 

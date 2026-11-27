@@ -8,7 +8,7 @@ import { StorefrontSessionProvider } from "@/components/slug/common/storefront-s
 import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
 import VisitorTracker from "@/components/analytics/VisitorTracker";
 import brandTheme from "@/lib/brand-theme";
-import { PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
+import { BOOKINGS_KEY, PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
 
 const iconVersion = "v=20260918";
 const ROOT_DOMAIN = "indocia.in";
@@ -499,6 +499,9 @@ export default async function TenantLayout({ children, params }) {
         storefrontPro={
           tenant?.enabledModules?.includes(PREMIUM_STOREFRONT_KEY) ||
           tenant?.storefrontPro === true
+        }
+        bookingsEnabled={
+          tenant?.enabledModules?.includes(BOOKINGS_KEY) === true
         }
       >
         {/*

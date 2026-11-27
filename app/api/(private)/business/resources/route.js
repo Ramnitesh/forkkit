@@ -11,6 +11,7 @@ import {
   normalizeResourceAmenities,
   normalizeResourceDescription,
 } from "@/lib/resource-details";
+import { resolveResourceAmenities } from "@/lib/resource-settings";
 
 const RESOURCE_TYPES = [
   "table",
@@ -36,7 +37,9 @@ export async function GET(request) {
    */
   const { user, error } = await requireModule(
     request,
-    "resources",
+    /* Bookings and resources are one feature; `resources` here is the
+     * staff permission, not a second entitlement. */
+    "bookings",
     ["resources", "orders"],
     "read",
   );
@@ -50,7 +53,7 @@ export async function GET(request) {
 
     const modules = await getTenantEnabledModules(user.tenantId);
 
-    const hasResources = modules.includes("resources");
+    const hasResources = modules.includes("bookings");
 
     if (!hasResources) {
       return json({ hasResources: false, resources: [] });
@@ -67,6 +70,18 @@ export async function GET(request) {
     const staffScopeId = await getStaffRecordScope(user);
 
     const bookingParams = [user.tenantId, today, staffScopeId || null];
+
+    /*
+     * Shared amenities are stored once per tenant and merged into each
+     * card here, so the Resources screen can edit those labels without
+     * rewriting every room row.
+     */
+    const { rows: tenantRows } = await db.query(
+      `SELECT "resourceSettings" FROM tenants WHERE id = $1 LIMIT 1`,
+      [user.tenantId],
+    );
+
+    const resourceSettings = tenantRows[0]?.resourceSettings || null;
 
     const [
       resourceRows,
@@ -93,6 +108,7 @@ export async function GET(request) {
              */
             SELECT
               br."resourceId",
+              COALESCE(br.quantity, 1)::int AS units,
               b."scheduledAt",
               COALESCE(b."assignedStaffId", o."assignedStaffId") AS "assignedStaffId"
             FROM bookings b
@@ -118,6 +134,10 @@ export async function GET(request) {
              */
             SELECT
               o."resourceId",
+              COALESCE(
+                (o.customer->'resourceQuantities'->>o."resourceId")::int,
+                1
+              )::int AS units,
               o."scheduledAt",
               o."assignedStaffId"
             FROM orders o
@@ -135,10 +155,13 @@ export async function GET(request) {
           )
           SELECT
             "resourceId",
-            COUNT(*) FILTER (
-              WHERE DATE("scheduledAt") = $2::date
+            COALESCE(
+              SUM(units) FILTER (
+                WHERE DATE("scheduledAt") = $2::date
+              ),
+              0
             )::int AS "bookingsToday",
-            COUNT(*)::int AS "bookingsTotal"
+            COALESCE(SUM(units), 0)::int AS "bookingsTotal"
           FROM resource_links
           WHERE ($3::text IS NULL OR "assignedStaffId" = $3::text)
           GROUP BY "resourceId"
@@ -316,6 +339,7 @@ export async function GET(request) {
       hasResources: true,
       resources: resourceRows.rows.map((resource) => ({
         ...resource,
+        amenities: resolveResourceAmenities(resource, resourceSettings),
         bookingsToday: bookingMap[resource.id]?.bookingsToday || 0,
         bookingsTotal: bookingMap[resource.id]?.bookingsTotal || 0,
         todayBookings: liveBookingMap[resource.id] || [],
@@ -337,7 +361,7 @@ export async function GET(request) {
  * Body: { name, type?, zone?, capacity?, orderIndex? }
  */
 export async function POST(request) {
-  const { user, error } = await requireModule(request, "resources", "resources", "create");
+  const { user, error } = await requireModule(request, "bookings", "resources", "create");
 
   if (error) return error;
 
@@ -348,8 +372,8 @@ export async function POST(request) {
 
     const modules = await getTenantEnabledModules(user.tenantId);
 
-    if (!modules.includes("resources")) {
-      return err("Upgrade your plan to manage resources", 403);
+    if (!modules.includes("bookings")) {
+      return err("Enable Bookings, Appointments & Resources to manage resources", 403);
     }
 
     const body = await request.json();

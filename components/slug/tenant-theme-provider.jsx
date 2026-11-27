@@ -32,6 +32,7 @@ const FALLBACK_THEME = {
   template: null,
   industry: null,
   storefrontPro: false,
+  bookingsEnabled: false,
 };
 
 function hexToHsl(color, fallback) {
@@ -67,6 +68,7 @@ export function TenantThemeProvider({
   template,
   industry,
   storefrontPro,
+  bookingsEnabled,
   children,
 }) {
   const value = useMemo(
@@ -77,8 +79,17 @@ export function TenantThemeProvider({
       template: template || FALLBACK_THEME.template,
       industry: industry || FALLBACK_THEME.industry,
       storefrontPro: storefrontPro === true,
+      bookingsEnabled: bookingsEnabled === true,
     }),
-    [primary, accent, tint, template, industry, storefrontPro],
+    [
+      primary,
+      accent,
+      tint,
+      template,
+      industry,
+      storefrontPro,
+      bookingsEnabled,
+    ],
   );
 
   const storefrontVars = {
