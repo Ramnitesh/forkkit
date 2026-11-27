@@ -16,6 +16,7 @@ import {
   Monitor,
   Utensils,
   Pencil,
+  Sparkles,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +26,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { normalizeResourceSettings } from "@/lib/resource-settings";
 
 const TYPES = [
   { value: "table", label: "Table", icon: Utensils },
@@ -52,19 +55,37 @@ const EMPTY_RESOURCE_FORM = {
   outletId: "",
 };
 
-/** Copy a stored resource into the dialog's form shape. */
-const resourceToForm = (resource) => ({
-  name: resource.name || "",
-  type: resource.type || "table",
-  zone: resource.zone || "",
-  capacity: String(resource.capacity ?? 2),
-  stockQty: String(resource.stockQty ?? 1),
-  price: resource.price ? String(resource.price) : "",
-  description: resource.description || "",
-  amenities: Array.isArray(resource.amenities) ? [...resource.amenities] : [],
-  images: Array.isArray(resource.images) ? [...resource.images] : [],
-  outletId: resource.outletId || "",
-});
+/**
+ * Copy a stored resource into the dialog's form shape. The API returns the
+ * merged amenity list, so shared labels are stripped here to keep them from
+ * being written onto the individual row when the form is saved.
+ */
+const resourceToForm = (resource, settings) => {
+  const common = settings?.applyCommonAmenities
+    ? new Set(
+        (settings.commonAmenities || []).map((label) =>
+          label.toLowerCase(),
+        ),
+      )
+    : new Set();
+
+  return {
+    name: resource.name || "",
+    type: resource.type || "table",
+    zone: resource.zone || "",
+    capacity: String(resource.capacity ?? 2),
+    stockQty: String(resource.stockQty ?? 1),
+    price: resource.price ? String(resource.price) : "",
+    description: resource.description || "",
+    amenities: Array.isArray(resource.amenities)
+      ? resource.amenities.filter(
+          (label) => !common.has(String(label).toLowerCase()),
+        )
+      : [],
+    images: Array.isArray(resource.images) ? [...resource.images] : [],
+    outletId: resource.outletId || "",
+  };
+};
 
 export default function BusinessResourcesPage() {
   const [data, setData] = useState(null);
@@ -81,6 +102,16 @@ export default function BusinessResourcesPage() {
 
   const [amenityDraft, setAmenityDraft] = useState("");
 
+  /*
+   * Property-wide amenity list. The server merges it into every resource
+   * on read, so this editor never has to touch each room/table row.
+   */
+  const [resourceSettings, setResourceSettings] = useState(() =>
+    normalizeResourceSettings(null),
+  );
+  const [commonAmenityDraft, setCommonAmenityDraft] = useState("");
+  const [savingCommon, setSavingCommon] = useState(false);
+
   const [form, setForm] = useState(EMPTY_RESOURCE_FORM);
 
   const [adding, setAdding] = useState(false);
@@ -96,22 +127,36 @@ export default function BusinessResourcesPage() {
     const token = localStorage.getItem("indocia-token");
 
     try {
-      const res = await fetch(
-        `/api/business/resources${
-          outletId && outletId !== "all"
-            ? `?outletId=${encodeURIComponent(outletId)}`
-            : ""
-        }`,
-        {
+      const [resourcesResponse, tenantResponse] = await Promise.all([
+        fetch(
+          `/api/business/resources${
+            outletId && outletId !== "all"
+              ? `?outletId=${encodeURIComponent(outletId)}`
+              : ""
+          }`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        ),
+        fetch("/api/business/me", {
           headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+        }),
+      ]);
 
-      const payload = await res.json();
+      const payload = await resourcesResponse.json();
 
-      if (!res.ok) throw new Error(payload.error || "Failed to load");
+      if (!resourcesResponse.ok) {
+        throw new Error(payload.error || "Failed to load");
+      }
+
+      const tenantPayload = tenantResponse.ok
+        ? await tenantResponse.json().catch(() => ({}))
+        : {};
 
       setData(payload);
+      setResourceSettings(
+        normalizeResourceSettings(tenantPayload.tenant?.resourceSettings),
+      );
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -160,7 +205,7 @@ export default function BusinessResourcesPage() {
 
     openedEditRef.current = editId;
     setEditing(resource);
-    setForm(resourceToForm(resource));
+    setForm(resourceToForm(resource, resourceSettings));
     setAmenityDraft("");
     setShowAdd(true);
 
@@ -238,10 +283,10 @@ export default function BusinessResourcesPage() {
         <Armchair className="mx-auto h-12 w-12 text-muted-foreground/40" />
         <h2 className="mt-4 text-lg font-bold">Resources</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Manage tables, rooms, beds and other bookable assets on the
-          Business plan and above.
+          Manage tables, rooms, beds and other bookable assets with the
+          Bookings, Appointments & Resources feature.
         </p>
-        <Link href={featureUpgradeHref("resources")}>
+        <Link href={featureUpgradeHref("bookings")}>
           <Button variant="primary" className="mt-5">
             <Crown className="mr-2 h-4 w-4" />
             Upgrade plan
@@ -264,7 +309,7 @@ export default function BusinessResourcesPage() {
    */
   const openEdit = (resource) => {
     setEditing(resource);
-    setForm(resourceToForm(resource));
+    setForm(resourceToForm(resource, resourceSettings));
     setAmenityDraft("");
     setShowAdd(true);
   };
@@ -299,6 +344,78 @@ export default function BusinessResourcesPage() {
       ...current,
       amenities: current.amenities.filter((entry) => entry !== label),
     }));
+  };
+
+  const addCommonAmenity = () => {
+    const label = commonAmenityDraft.trim();
+
+    if (!label) return;
+
+    setResourceSettings((current) => {
+      const exists = current.commonAmenities.some(
+        (entry) => entry.toLowerCase() === label.toLowerCase(),
+      );
+
+      if (exists) return current;
+
+      return {
+        ...current,
+        commonAmenities: [...current.commonAmenities, label].slice(0, 16),
+      };
+    });
+
+    setCommonAmenityDraft("");
+  };
+
+  const removeCommonAmenity = (label) => {
+    setResourceSettings((current) => ({
+      ...current,
+      commonAmenities: current.commonAmenities.filter(
+        (entry) => entry !== label,
+      ),
+    }));
+  };
+
+  /*
+   * The shared list lives on the tenant row, not on any one resource. Save
+   * it through the same settings endpoint the other JSONB preferences use.
+   */
+  const saveCommonAmenities = async (patch) => {
+    const next = { ...resourceSettings, ...patch };
+
+    setSavingCommon(true);
+    setResourceSettings(next);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch("/api/business/tenant", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ resourceSettings: next }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+
+      if (!res.ok) throw new Error(payload.error || "Failed to save");
+
+      setResourceSettings(
+        normalizeResourceSettings(payload.tenant?.resourceSettings || next),
+      );
+
+      /* Refresh the cached per-resource amenity list after a toggle. */
+      load();
+
+      toast.success("Common amenities saved");
+    } catch (error) {
+      toast.error(error.message || "Failed to save common amenities");
+      setResourceSettings(resourceSettings);
+    } finally {
+      setSavingCommon(false);
+    }
   };
 
   const saveResource = async () => {
@@ -424,6 +541,110 @@ export default function BusinessResourcesPage() {
           Add resource
         </Button>
       </div>
+
+      {/*
+        SHARED AMENITIES
+        Hotels usually advertise the same facilities on every room. Keep one
+        list here and the storefront sees it on each resource card.
+      */}
+      <Card className="p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Sparkles className="h-4 w-4" />
+            </span>
+
+            <div>
+              <h2 className="text-sm font-bold">Common amenities</h2>
+              <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">
+                Add facilities shared by every room or table, then switch them
+                on to show them on all resources. Resource-specific amenities
+                are still added while creating or editing a resource.
+              </p>
+            </div>
+          </div>
+
+          <label className="flex shrink-0 items-center gap-2 text-xs font-medium">
+            <Switch
+              checked={resourceSettings.applyCommonAmenities}
+              disabled={savingCommon}
+              onCheckedChange={(checked) =>
+                saveCommonAmenities({ applyCommonAmenities: checked })
+              }
+            />
+            Use for all resources
+          </label>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {resourceSettings.commonAmenities.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {resourceSettings.commonAmenities.map((amenity) => (
+                <span
+                  key={amenity}
+                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium"
+                >
+                  {amenity}
+                  <button
+                    type="button"
+                    disabled={savingCommon}
+                    onClick={() => removeCommonAmenity(amenity)}
+                    className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    aria-label={`Remove ${amenity}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              placeholder="Free Wi-Fi / Air conditioning"
+              value={commonAmenityDraft}
+              disabled={savingCommon}
+              onChange={(event) => setCommonAmenityDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addCommonAmenity();
+                }
+              }}
+            />
+
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!commonAmenityDraft.trim() || savingCommon}
+                onClick={addCommonAmenity}
+              >
+                Add
+              </Button>
+
+              <Button
+                type="button"
+                variant="primary"
+                disabled={
+                  savingCommon ||
+                  JSON.stringify(resourceSettings.commonAmenities) ===
+                    JSON.stringify(
+                      normalizeResourceSettings(null).commonAmenities,
+                    ) &&
+                    !resourceSettings.commonAmenities.length
+                }
+                onClick={() => saveCommonAmenities({})}
+              >
+                {savingCommon && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
+                Save
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Card>
 
       <Card className="p-5">
         {!resources.length ? (
@@ -655,6 +876,18 @@ export default function BusinessResourcesPage() {
                   Shown under the room name on the booking page.
                 </p>
               </div>
+
+              {resourceSettings.applyCommonAmenities &&
+                resourceSettings.commonAmenities.length > 0 && (
+                  <div className="rounded-xl bg-muted p-3">
+                    <p className="text-xs font-semibold">
+                      Common amenities are added automatically
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                      {resourceSettings.commonAmenities.join(" · ")}
+                    </p>
+                  </div>
+                )}
 
               <div className="space-y-2">
                 <Label htmlFor="res-amenity">

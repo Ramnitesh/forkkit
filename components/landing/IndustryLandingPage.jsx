@@ -39,7 +39,7 @@ function HeroPhone({ hero }) {
       whileHover={{ rotateY: -4, rotateX: 3 }}
     >
       <div className="relative h-[580px] w-[290px]">
-        <div className="absolute -inset-10 rounded-full bg-gradient-to-br from-orange-500/40 via-primary/30 to-primary/30 blur-3xl" />
+        <div className="absolute -inset-10 rounded-full bg-gradient-to-br from-primary/40 via-primary/30 to-primary/30 blur-3xl" />
 
         <div className="relative h-full w-full rounded-[48px] border-4 border-neutral-800 bg-gradient-to-b from-neutral-800 to-neutral-950 p-2 shadow-2xl">
           <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-gradient-to-b from-neutral-50 to-white">
@@ -67,7 +67,7 @@ function HeroPhone({ hero }) {
                     className={[
                       "whitespace-nowrap rounded-full px-2 py-0.5 text-[9px]",
                       index === 0
-                        ? "bg-amber-700 text-white"
+                        ? "bg-primary text-white"
                         : "bg-neutral-200 text-neutral-700",
                     ].join(" ")}
                   >
@@ -93,7 +93,7 @@ function HeroPhone({ hero }) {
                       {product.name}
                     </div>
                     <div className="mt-0.5 flex items-center justify-between">
-                      <div className="text-[10px] font-bold text-amber-800">
+                      <div className="text-[10px] font-bold text-primary">
                         {product.price}
                       </div>
                       <button
@@ -108,7 +108,7 @@ function HeroPhone({ hero }) {
               ))}
             </div>
 
-            <div className="absolute bottom-3 left-3 right-3 flex justify-between rounded-full bg-amber-700 px-3 py-2 text-[10px] font-bold text-white shadow-lg">
+            <div className="absolute bottom-3 left-3 right-3 flex justify-between rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-white shadow-lg">
               <span>2 items</span>
               <span>Continue →</span>
             </div>
@@ -166,7 +166,7 @@ export function Navbar({ config }) {
         <Link href="/" className="flex items-center gap-2 font-bold text-lg">
           <span className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/30">
             <img
-              src="/indocia.webp"
+              src="/indocia.webp?v=2"
               alt="Indocia"
               className="h-12 w-28 rounded-xl object-cover"
             />
@@ -233,11 +233,11 @@ function Hero({ config, heroRef, onMove }) {
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-40 -top-40 h-[500px] w-[500px] animate-pulse rounded-full bg-primary/20 blur-3xl" />
         <div
-          className="absolute -right-32 top-20 h-[500px] w-[500px] animate-pulse rounded-full bg-fuchsia-500/30 blur-3xl"
+          className="absolute -right-32 top-20 h-[500px] w-[500px] animate-pulse rounded-full bg-primary/30 blur-3xl"
           style={{ animationDelay: "1s" }}
         />
         <div
-          className="absolute bottom-0 left-1/3 h-[400px] w-[400px] animate-pulse rounded-full bg-amber-400/20 blur-3xl"
+          className="absolute bottom-0 left-1/3 h-[400px] w-[400px] animate-pulse rounded-full bg-primary/20 blur-3xl"
           style={{ animationDelay: "2s" }}
         />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,transparent_60%,rgba(0,0,0,0.4))]" />
@@ -278,7 +278,7 @@ function Hero({ config, heroRef, onMove }) {
             transition={{ duration: 0.8 }}
           >
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
               {config.badge}
             </div>
 
@@ -357,14 +357,14 @@ const STEP_ICON_COMPONENTS = {
 
 function Steps({ config }) {
   return (
-    <section id="features" className="container mx-auto px-6 py-24">
-      <h2 className="text-center text-4xl font-black leading-tight md:text-5xl">
+    <section id="features" className="container mx-auto px-6 py-14 md:py-24">
+      <h2 className="text-center text-3xl font-black leading-tight md:text-5xl">
         {config.steps.title}
         <br />
         <span className="text-primary">{config.steps.titleAccent}</span>
       </h2>
 
-      <div className="mt-16 grid gap-5 md:grid-cols-4">
+      <div className="mt-8 grid grid-cols-2 gap-3 md:mt-16 md:grid-cols-4 md:gap-5">
         {config.steps.items.map((step, index) => {
           const Icon = STEP_ICON_COMPONENTS[step.icon] || MessageCircle;
 
@@ -381,15 +381,17 @@ function Steps({ config }) {
                 transformStyle: "preserve-3d",
               }}
             >
-              <Card className="h-full border-white/10 bg-white/5 p-6 backdrop-blur-md transition-all hover:border-white/30">
-                <div className="bg-gradient-to-b from-orange-400 to-primary bg-clip-text text-5xl font-black text-transparent">
+              <Card className="h-full border-white/10 bg-white/5 p-4 backdrop-blur-md transition-all hover:border-white/30 md:p-6">
+                <div className="text-primary text-3xl font-black md:text-5xl">
                   {step.n}
                 </div>
-                <Icon className="mt-4 h-7 w-7 text-primary" />
-                <div className="mt-3 text-lg font-bold text-white">
+                <Icon className="mt-3 h-6 w-6 text-primary md:mt-4 md:h-7 md:w-7" />
+                <div className="mt-2 text-base font-bold text-white md:mt-3 md:text-lg">
                   {step.title}
                 </div>
-                <div className="mt-1 text-sm text-white/60">{step.desc}</div>
+                <div className="mt-1 text-xs text-white/60 md:text-sm">
+                  {step.desc}
+                </div>
               </Card>
             </motion.div>
           );
@@ -401,10 +403,10 @@ function Steps({ config }) {
 
 function WhatsAppDemo({ config }) {
   return (
-    <section className="container mx-auto px-6 py-24">
-      <div className="grid items-center gap-16 md:grid-cols-2">
+    <section className="container mx-auto px-6 py-14 md:py-24">
+      <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
         <div>
-          <h2 className="text-4xl font-black leading-tight md:text-5xl">
+          <h2 className="text-3xl font-black leading-tight md:text-5xl">
             {config.whatsapp.title}
             <br />
             <span className="text-primary">{config.whatsapp.titleAccent}</span>
@@ -459,7 +461,7 @@ function Intro({ config }) {
   const { heading, paragraphs } = config.intro;
 
   return (
-    <section className="container mx-auto px-6 py-16">
+    <section className="container mx-auto px-6 py-12 md:py-16">
       <div className="mx-auto max-w-3xl">
         {heading && (
           <h2 className="text-3xl font-black leading-tight md:text-4xl">
@@ -481,7 +483,7 @@ function FAQ({ config }) {
   if (!config.faq?.items?.length) return null;
 
   return (
-    <section className="container mx-auto px-6 py-16">
+    <section className="container mx-auto px-6 py-12 md:py-16">
       <div className="mx-auto max-w-3xl">
         <h2 className="text-center text-3xl font-black md:text-4xl">
           {config.faq.title || "Frequently asked questions"}
@@ -513,7 +515,7 @@ function Related({ config }) {
   if (!config.related?.links?.length) return null;
 
   return (
-    <section className="container mx-auto px-6 py-16">
+    <section className="container mx-auto px-6 py-12 md:py-16">
       <div className="mx-auto max-w-4xl">
         <h2 className="text-center text-3xl font-black md:text-4xl">
           {config.related.title || "Explore Indocia"}
@@ -524,7 +526,7 @@ function Related({ config }) {
             <Link
               key={link.href}
               href={link.href}
-              className="group flex items-center gap-3 rounded-xl border border-white/10 /5 px-4 py-3.5 text-sm /70 transition hover:border-primary/40/40 border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3.5 text-sm text-white/70 transition hover:border-primary/40 hover:bg-white/10"
             >
               {link.icon && <span className="text-xl">{link.icon}</span>}
               <span className="font-medium">{link.label}</span>
@@ -552,19 +554,20 @@ function Demos({ config, tenants }) {
   const demos = [...live, ...fillers].slice(0, limit);
 
   return (
-    <section id="demos" className="container mx-auto px-6 py-24">
+    <section id="demos" className="container mx-auto px-6 py-14 md:py-24">
       <div className="mx-auto max-w-2xl text-center">
-        <h2 className="text-4xl font-black md:text-5xl">
+        <h2 className="text-3xl font-black md:text-5xl">
           {config.demos.title}
         </h2>
         <p className="mt-3 text-white/70">{config.demos.description}</p>
       </div>
 
       {demos.length > 0 ? (
-        <div className="mx-auto mt-12 grid max-w-6xl gap-5 md:grid-cols-2 lg:grid-cols-4">
-          {demos.map((tenant) => (
+        <div className="mx-auto mt-8 grid max-w-6xl grid-cols-2 gap-3 md:mt-12 lg:grid-cols-4 lg:gap-5">
+          {demos.map((tenant, index) => (
             <motion.div
               key={tenant.slug}
+              className={index >= 2 ? "hidden sm:block" : undefined}
               whileHover={{ y: -8, rotateY: -4 }}
               style={{
                 transformPerspective: 800,
@@ -574,7 +577,7 @@ function Demos({ config, tenants }) {
               <Link href={getTenantUrl(tenant.slug)}>
                 <Card className="cursor-pointer overflow-hidden border-white/10 bg-white/5 transition-all hover:border-white/40">
                   <div
-                    className="relative h-44"
+                    className="relative h-32 md:h-44"
                     style={{
                       backgroundImage: `url(${tenant.banner})`,
                       backgroundSize: "cover",
@@ -612,12 +615,12 @@ function Demos({ config, tenants }) {
 
 function CTA({ config }) {
   return (
-    <section className="container mx-auto px-6 py-24">
+    <section className="container mx-auto px-6 py-14 md:py-24">
       <motion.div
         whileHover={{ rotateX: 2, scale: 1.01 }}
         style={{ transformPerspective: 1000 }}
       >
-        <Card className="relative overflow-hidden border-0 bg-primary text-primary-foreground p-14 text-center text-white">
+        <Card className="relative overflow-hidden border-0 bg-primary text-primary-foreground p-8 text-center text-white md:p-14">
           <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full bg-white/20 blur-3xl" />
           <div className="absolute -bottom-32 -left-32 h-80 w-80 rounded-full bg-black/20 blur-3xl" />
 
@@ -625,22 +628,24 @@ function CTA({ config }) {
             <motion.div
               animate={{ y: [0, -8, 0], rotate: [-4, 4, -4] }}
               transition={{ duration: 3, repeat: Infinity }}
-              className="mb-4 text-6xl"
+              className="mb-4 text-5xl md:text-6xl"
             >
               {config.cta.emoji}
             </motion.div>
 
-            <h2 className="text-4xl font-black md:text-5xl">
+            <h2 className="text-3xl font-black md:text-5xl">
               {config.cta.title}
             </h2>
 
-            <p className="mt-3 text-lg opacity-90">{config.cta.description}</p>
+            <p className="mt-3 text-base opacity-90 md:text-lg">
+              {config.cta.description}
+            </p>
 
             <Link href={config.primaryHref || "/signup"}>
               <Button
                 size="lg"
                 variant="secondary"
-                className="mt-8 h-14 px-8 text-base shadow-2xl border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                className="mt-8 h-12 px-8 text-base shadow-2xl bg-white text-neutral-900 hover:bg-white/90 md:h-14"
               >
                 {config.cta.button}
                 <ArrowRight className="ml-2 h-5 w-5" />
@@ -660,50 +665,49 @@ export function Footer({ config, reserveSupportSpace = false }) {
   );
 
   return (
-    <footer className="relative mt-10 overflow-hidden border-t border-white/10 bg-neutral-950">
+    <footer className="relative mt-8 overflow-hidden border-t border-white/10 bg-neutral-950">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute right-0 top-20 h-96 w-96 rounded-full bg-fuchsia-500/10 blur-3xl" />
-        <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute -bottom-32 -left-32 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute right-0 top-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
       </div>
 
       <div className="relative container mx-auto px-6">
-        <div className="grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-5 lg:gap-10">
-          <div className="lg:col-span-2">
+        <div className="grid grid-cols-3 gap-x-4 gap-y-8 py-10 lg:grid-cols-5 lg:gap-x-8 lg:py-12">
+          <div className="col-span-3 lg:col-span-2">
             <Link href="/" className="inline-flex items-center">
-              <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+              <span className="inline-flex h-8 w-24 items-center justify-center overflow-hidden rounded-lg bg-primary text-primary-foreground shadow-lg shadow-primary/20">
                 <img
-                  src="/indocia.webp"
+                  src="/indocia.webp?v=2"
                   alt="Indocia"
-                  className="h-12 w-28 rounded-xl object-cover"
+                  className="h-8 w-24 rounded-lg object-cover"
                 />
               </span>
             </Link>
 
-            <h3 className="mt-6 max-w-md text-2xl font-black tracking-tight text-white">
+            <h3 className="mt-4 max-w-md text-xl font-black tracking-tight text-white">
               {config.footer.title}
               <br />
               <span className="text-primary">{config.footer.titleAccent}</span>
             </h3>
 
-            <p className="mt-4 max-w-md text-sm leading-6 text-white/50">
+            <p className="mt-2 max-w-md text-xs leading-5 text-white/50">
               {config.footer.description}
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60">
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-white/60">
                 🇮🇳 Made for India
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60">
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-white/60">
                 💬 WhatsApp-first
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60">
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-white/60">
                 ⚡ 60-second setup
               </span>
             </div>
 
-            <div className="mt-7">
-              <p className="mb-3 text-xs font-medium uppercase tracking-wider text-white/40">
+            <div className="mt-4">
+              <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-white/40">
                 Follow Indocia
               </p>
 
@@ -713,7 +717,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on Instagram"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/60 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                 >
                   <Instagram className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -723,7 +727,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on Facebook"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/60 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                 >
                   <Facebook className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -733,7 +737,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on LinkedIn"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/60 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                 >
                   <Linkedin className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -743,7 +747,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Indocia on WhatsApp"
-                  className="group flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 /5 /50 transition-all hover:-translate-y-1 hover:/40 hover:/10 bg-secondary text-secondary-foreground hover:bg-secondary/80 border-input"
+                  className="group flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/60 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                 >
                   <WhatsAppIcon className="h-4 w-4 transition-transform group-hover:scale-110" />
                 </a>
@@ -752,8 +756,8 @@ export function Footer({ config, reserveSupportSpace = false }) {
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-white">Product</h4>
-            <ul className="mt-5 space-y-3 text-sm">
+            <h4 className="text-xs font-semibold text-white">Product</h4>
+            <ul className="mt-3 space-y-1.5 text-xs">
               <li>
                 <Link
                   href="/features"
@@ -788,6 +792,22 @@ export function Footer({ config, reserveSupportSpace = false }) {
               </li>
               <li>
                 <Link
+                  href="/stores"
+                  className="text-white/50 transition hover:text-white"
+                >
+                  All stores
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/products"
+                  className="text-white/50 transition hover:text-white"
+                >
+                  Products
+                </Link>
+              </li>
+              <li>
+                <Link
                   href={config.primaryHref || "/signup"}
                   className="text-white/50 transition hover:text-white"
                 >
@@ -806,11 +826,11 @@ export function Footer({ config, reserveSupportSpace = false }) {
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-white">
+            <h4 className="text-xs font-semibold text-white">
               {config.footer.businessTitle}
             </h4>
 
-            <ul className="mt-5 space-y-3 text-sm">
+            <ul className="mt-3 space-y-1.5 text-xs">
               {businesses.map((business) => (
                 <li key={business.slug}>
                   <Link
@@ -828,6 +848,13 @@ export function Footer({ config, reserveSupportSpace = false }) {
                 >
                   All industries →</Link>
               </li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-semibold text-white">Company</h4>
+
+            <ul className="mt-3 space-y-1.5 text-xs">
               <li>
                 <Link
                   href="/legal/contact"
@@ -875,32 +902,32 @@ export function Footer({ config, reserveSupportSpace = false }) {
         <div
           className={
             reserveSupportSpace
-              ? "mt-10 border-t border-white/10 pt-7 pb-28"
-              : "mt-10 border-t border-white/10 py-7"
+              ? "mt-8 border-t border-white/10 pt-5 pb-24"
+              : "mt-8 border-t border-white/10 py-5"
           }
         >
-          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
             <div>
-              <p className="text-xs text-white/40">
+              <p className="text-[11px] text-white/40">
                 © {new Date().getFullYear()} Indocia. All rights reserved.
               </p>
-              <p className="mt-1 text-[11px] text-white/25">
+              <p className="mt-0.5 text-[10px] text-white/25">
                 Indocia is a product of Hexatech Innovation Private Limited.
               </p>
             </div>
 
-            <div className="text-xs text-white/30">
+            <div className="hidden text-[11px] text-white/30 sm:block">
               Built for local businesses across India 🇮🇳
             </div>
 
-            <div className="flex items-center gap-4">
-              <span className="text-xs text-white/30">
+            <div className="flex items-center gap-3">
+              <span className="hidden text-[11px] text-white/30 sm:inline">
                 WhatsApp-first commerce
               </span>
-              <span className="h-1 w-1 rounded-full bg-white/20" />
+              <span className="hidden h-1 w-1 rounded-full bg-white/20 sm:block" />
               <Link
                 href={config.primaryHref || "/signup"}
-                className="text-xs font-medium text-white/60 transition hover:text-white"
+                className="text-[11px] font-medium text-white/60 transition hover:text-white"
               >
                 Get started →
               </Link>

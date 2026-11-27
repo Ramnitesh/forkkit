@@ -954,7 +954,7 @@ function SignupForm() {
           <div className="mt-4 mb-6 text-center">
             <div className="inline-flex h-10 w-32 items-center justify-center rounded-xl bg-primary text-primary-foreground text-xl font-black shadow-lg">
               <img
-                src="/indocia.webp"
+                src="/indocia.webp?v=2"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />
@@ -1395,7 +1395,7 @@ function SignupForm() {
                     <div className="absolute top-full right-0 mt-2 flex gap-3 text-xs">
                       <button
                         type="button"
-                        className="text-muted-foreground underline border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                        className="text-muted-foreground underline hover:text-foreground"
                         onClick={() => {
                           setOtpSent(false);
                           setOtp("");
@@ -1407,7 +1407,7 @@ function SignupForm() {
 
                       <button
                         type="button"
-                        className="text-primary underline border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                        className="text-primary underline hover:text-primary/80"
                         onClick={resendSignupOtp}
                         disabled={loading || !normalizePhone(f.phone)}
                       >

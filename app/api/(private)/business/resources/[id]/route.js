@@ -35,8 +35,8 @@ export async function PATCH(request, { params }) {
 
     const modules = await getTenantEnabledModules(user.tenantId);
 
-    if (!modules.includes("resources")) {
-      return err("Upgrade your plan to manage resources", 403);
+    if (!modules.includes("bookings")) {
+      return err("Enable Bookings, Appointments & Resources to manage resources", 403);
     }
 
     const { id } = await params;
@@ -165,8 +165,8 @@ export async function DELETE(request, { params }) {
 
     const modules = await getTenantEnabledModules(user.tenantId);
 
-    if (!modules.includes("resources")) {
-      return err("Upgrade your plan to manage resources", 403);
+    if (!modules.includes("bookings")) {
+      return err("Enable Bookings, Appointments & Resources to manage resources", 403);
     }
 
     const { id } = await params;

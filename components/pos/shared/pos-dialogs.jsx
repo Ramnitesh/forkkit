@@ -38,7 +38,10 @@ import {
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
-import { buildInvoiceShareUrl } from "@/lib/invoice-share";
+import {
+  buildInvoiceShareUrl,
+  withInvoiceReturnTo,
+} from "@/lib/invoice-share";
 import { buildWhatsAppUrl, openExternalUrl, whatsappNumber } from "@/lib/phone";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
@@ -1309,7 +1312,7 @@ export function PaymentSuccessDialog({
       invoiceUrl && resolvedTenantSlug
         ? `${new URL(invoiceUrl, window.location.origin).href}?print=1`
         : `${window.location.origin}/t/invoice/${encodeURIComponent(invoiceToken)}?print=1`;
-    if (!openExternalUrl(href)) window.location.assign(href);
+    window.location.assign(withInvoiceReturnTo(href));
   };
 
   const sendWhatsAppInvoice = () => {

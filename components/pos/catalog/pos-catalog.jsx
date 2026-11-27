@@ -5,7 +5,6 @@ import {
   Armchair,
   BedDouble,
   Car,
-  Check,
   ImageIcon,
   Minus,
   Monitor,
@@ -23,6 +22,7 @@ import {
   parseArray,
   productMatchesCode,
   productPrice,
+  resourceAvailableLimit,
 } from "@/components/pos/shared/pos-utils";
 
 const RESOURCE_ICONS = {
@@ -40,6 +40,7 @@ export default function PosCatalog({
   products,
   categories,
   resources = [],
+  resourceAvailability = {},
   search,
   onSearchChange,
   categoryId,
@@ -49,6 +50,7 @@ export default function PosCatalog({
   onProductQtyChange,
   onAddProduct,
   onAddResource,
+  onResourceQtyChange,
   onOpenBarcode,
   onOpenScanner,
   posConfig,
@@ -255,7 +257,9 @@ export default function PosCatalog({
                   key={resource.id}
                   resource={resource}
                   quantity={cartQuantities[resource.id] || 0}
+                  availability={resourceAvailability}
                   onAdd={() => onAddResource(resource)}
+                  onQtyChange={onResourceQtyChange}
                 />
               ))}
             </div>
@@ -291,76 +295,124 @@ function CategoryChip({ active, label, count, onClick }) {
   );
 }
 
-function ResourceCard({ resource, quantity, onAdd }) {
+function ResourceCard({ resource, quantity, availability, onAdd, onQtyChange }) {
   const price = Number(resource.price || 0);
   const image = parseArray(resource.images)[0];
   const Icon = RESOURCE_ICONS[resource.type] || Armchair;
   const typeLabel = String(resource.type || "resource")
     .replace(/_/g, " ")
     .trim();
-  const meta = [typeLabel, resource.zone].filter(Boolean).join(" Â· ");
+  /*
+   * `limit` is the unit count left after other bookings at this slot; the
+   * cart's own quantity is shown as already consumed, so "available" is what
+   * the operator can still add from here.
+   */
+  const limit = resourceAvailableLimit(resource, availability);
+  const freeNow = Math.max(0, limit - quantity);
+  const outOfStock = limit < 1;
+  const atLimit = quantity >= limit;
+  const meta = [typeLabel, resource.zone, `${freeNow} available`]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <button
-      type="button"
-      onClick={onAdd}
-      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border text-left shadow-none transition hover:-translate-y-0.5 ${quantity > 0 ? "border-primary/30 bg-primary/5 ring-1 ring-primary/20 hover:border-primary/30" : "border-border bg-card hover:border-primary/20"}`}
+    <div
+      className={`group relative flex min-h-[122px] flex-col overflow-hidden rounded-2xl border shadow-none transition hover:-translate-y-0.5 ${quantity > 0 ? "border-primary/30 bg-primary/5 ring-1 ring-primary/20 hover:border-primary/30" : "border-border bg-card hover:border-primary/20"}`}
     >
-      <div className="relative h-[62px] overflow-hidden bg-muted">
-        {image ? (
-          <img
-            src={image}
-            alt=""
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-muted-foreground/40">
-            <Icon className="h-7 w-7" />
-          </div>
-        )}
+      <button
+        type="button"
+        disabled={outOfStock || atLimit}
+        onClick={onAdd}
+        className="flex h-full w-full flex-col text-left disabled:cursor-not-allowed disabled:opacity-55"
+      >
+        <div className="relative h-[62px] overflow-hidden bg-muted">
+          {image ? (
+            <img
+              src={image}
+              alt=""
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-muted-foreground/40">
+              <Icon className="h-7 w-7" />
+            </div>
+          )}
 
-        {quantity > 0 && (
-          <>
-            <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground shadow-none">
-              {quantity}
-            </span>
-            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow-none">
-              ×{quantity}
-            </span>
-          </>
-        )}
-      </div>
+          {quantity > 0 && (
+            <>
+              <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground shadow-none">
+                {quantity}
+              </span>
+              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow-none">
+                ×{quantity}
+              </span>
+            </>
+          )}
 
-      <div className="flex flex-1 flex-col px-2.5 pb-2 pt-2">
-        <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-foreground">
-          {resource.name}
-        </p>
-        <p className="mt-0.5 line-clamp-1 text-[9px] capitalize text-muted-foreground">
-          {meta}
-        </p>
-        <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
-          <div className="leading-none">
-            <span className="text-[13px] font-bold text-foreground">
-              {inr(price)}
+          {outOfStock && (
+            <span className="absolute inset-0 flex items-center justify-center bg-foreground/50 text-[10px] font-bold uppercase tracking-wider text-background">
+              Out of stock
             </span>
-            {price <= 0 && (
-              <span className="ml-1 text-[9px] text-muted-foreground">
-                no charge
+          )}
+        </div>
+
+        <div className="flex flex-1 flex-col px-2.5 pb-2 pt-2">
+          <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-foreground">
+            {resource.name}
+          </p>
+          <p className="mt-0.5 line-clamp-1 text-[9px] capitalize text-muted-foreground">
+            {meta}
+          </p>
+          <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
+            <div className={`leading-none ${quantity > 0 ? "pr-14" : ""}`}>
+              <span className="text-[13px] font-bold text-foreground">
+                {inr(price * (quantity || 1))}
+              </span>
+              {quantity > 0 && (
+                <span className="ml-1 text-[9px] text-muted-foreground">
+                  {quantity} × {inr(price)}
+                </span>
+              )}
+              {price <= 0 && (
+                <span className="ml-1 text-[9px] text-muted-foreground">
+                  no charge
+                </span>
+              )}
+            </div>
+            {quantity === 0 && !outOfStock && (
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition group-hover:bg-primary/90">
+                <Plus className="h-3.5 w-3.5" />
               </span>
             )}
           </div>
-          <span
-            className={`flex h-6 w-6 items-center justify-center rounded-lg text-primary-foreground transition ${quantity > 0 ? "bg-primary" : "bg-primary group-hover:bg-primary/90"}`}
-          >
-            {quantity > 0 ? (
-              <Check className="h-3.5 w-3.5" />
-            ) : (
-              <Plus className="h-3.5 w-3.5" />
-            )}
-          </span>
         </div>
-      </div>
-    </button>
+      </button>
+
+      {quantity > 0 && (
+        <div className="absolute bottom-1.5 right-1.5 flex items-center rounded-lg border border-primary/20 bg-card shadow-none">
+          <button
+            type="button"
+            onClick={() => onQtyChange?.(resource.id, quantity - 1)}
+            className="flex h-6 w-6 items-center justify-center rounded-l-lg text-muted-foreground hover:bg-primary/5"
+            aria-label={`Remove one ${resource.name}`}
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="min-w-5 text-center text-[11px] font-bold text-foreground">
+            {quantity}
+          </span>
+          <button
+            type="button"
+            disabled={atLimit}
+            onClick={() => onQtyChange?.(resource.id, quantity + 1)}
+            className="flex h-6 w-6 items-center justify-center rounded-r-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label={`Add one ${resource.name}`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

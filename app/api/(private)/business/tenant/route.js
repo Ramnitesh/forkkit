@@ -13,6 +13,8 @@ import {
   normalizePaymentSettings,
 } from "@/lib/payment-settings";
 import { normalizeWhatsappSettings } from "@/lib/whatsapp-settings";
+import { normalizeTeamSettings } from "@/lib/team-settings";
+import { normalizeResourceSettings } from "@/lib/resource-settings";
 import { normalizeReturnSettings } from "@/lib/return-settings";
 import { normalizeOrderStatusSettings } from "@/lib/order-status-config";
 
@@ -146,6 +148,16 @@ export async function PUT(request) {
     body.whatsappSettings = normalizeWhatsappSettings(body.whatsappSettings);
   }
 
+  /* Team & Staff owns this one; clamp it like the other jsonb settings. */
+  if (Object.prototype.hasOwnProperty.call(body, "teamSettings")) {
+    body.teamSettings = normalizeTeamSettings(body.teamSettings);
+  }
+
+  /* Resources owns the shared amenity list; clamp it the same way. */
+  if (Object.prototype.hasOwnProperty.call(body, "resourceSettings")) {
+    body.resourceSettings = normalizeResourceSettings(body.resourceSettings);
+  }
+
   /*
    * Return policy is clamped the same way - enabled, a bounded window and a
    * trimmed policy string.
@@ -195,6 +207,8 @@ export async function PUT(request) {
 
     "whatsappNumber",
     "whatsappSettings",
+    "teamSettings",
+    "resourceSettings",
     "phone",
     "email",
     "address",

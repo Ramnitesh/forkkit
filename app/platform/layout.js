@@ -21,8 +21,6 @@ import {
   BarChart3,
   MessageCircle,
 } from "lucide-react";
-import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
-
 const menu = [
   {
     label: "Dashboard",
@@ -250,7 +248,6 @@ export default function PlatformLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <MicrosoftClarity />
       {/* =====================================================
           MOBILE OVERLAY
       ===================================================== */}

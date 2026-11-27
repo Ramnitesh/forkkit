@@ -77,7 +77,7 @@ export default function IndustriesPage() {
             </p>
             <h1 className="text-4xl font-black leading-[1.05] tracking-tight md:text-6xl">
               Websites for every kind of{" "}
-              <span className="bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+              <span className="text-primary">
                 local business.
               </span>
             </h1>
@@ -110,7 +110,7 @@ export default function IndustriesPage() {
                   <Link
                     key={industry.slug}
                     href={`/${industry.slug}`}
-                    className="group rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-primary/40/40 hover:bg-white/[0.07]"
+                    className="group rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-primary/40 hover:bg-white/[0.07]"
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-3xl">{industry.icon}</span>
@@ -148,7 +148,7 @@ export default function IndustriesPage() {
             </Link>
             <Link
               href="/blog"
-              className="rounded-full border border-white/15 /5 px-7 py-3 text-sm font-semibold /70 transition border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="rounded-full border border-white/20 bg-white/5 px-7 py-3 text-sm font-semibold text-white/80 transition hover:bg-white/10"
             >
               Read the guides
             </Link>

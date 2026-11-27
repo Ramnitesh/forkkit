@@ -30,8 +30,11 @@ import {
   ALL_DAY_OPEN,
   isAllDayHours,
   normalizeBusinessHours,
+  normalizeStayTime,
+  resolveStayTimes,
   WEEK_DAYS,
 } from "@/lib/business-hours";
+import { isStayBusiness } from "@/lib/stay-details";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -133,6 +136,12 @@ export default function BusinessSettings() {
 
   // Delivery details (fee / minimum order) only apply to non-salon businesses.
   const isSalon = t?.template ? isServiceTemplate(t.template) : false;
+
+  /*
+   * Hotels publish one check-in and one check-out time for the whole
+   * property. They live next to the weekly hours but are not weekday keys.
+   */
+  const isStay = isStayBusiness(t || {});
 
   /*
    * Per-industry storefront display (Veg/Non-Veg for food, Men/Women for
@@ -285,7 +294,7 @@ export default function BusinessSettings() {
   /*
    * Cart WhatsApp options, resolved through the same helper the storefront
    * uses so a store that never opened this setting sees the documented
-   * defaults (both options off) here and in the cart.
+   * defaults (enquiry off, auto-redirect on) here and in the cart.
    */
   const whatsappSettings = resolveWhatsappSettings(t || {});
 
@@ -451,6 +460,11 @@ export default function BusinessSettings() {
     [t?.businessHours],
   );
 
+  const stayTimes = useMemo(
+    () => resolveStayTimes(t?.businessHours),
+    [t?.businessHours],
+  );
+
   /*
    * Legacy tenants store 10-digit numbers while PhoneInput emits E.164, so
    * compare canonical values when linking the two contact fields.
@@ -551,6 +565,22 @@ export default function BusinessSettings() {
   };
 
   /*
+   * Property-wide stay times. Kept at the top level of businessHours so the
+   * per-day slot engine continues to read only monday..sunday.
+   */
+  const updateStayTime = (key, value) => {
+    const time = normalizeStayTime(
+      value,
+      key === "checkIn" ? stayTimes.checkIn : stayTimes.checkOut,
+    );
+
+    setBusinessField("businessHours", {
+      ...(t?.businessHours || {}),
+      [key]: time,
+    });
+  };
+
+  /*
    * 24 hours is stored in the same shape every other consumer already
    * understands: 00:00-23:59 with no break or second shift. The previous
    * schedule is remembered client-side so the toggle can be undone neatly.
@@ -624,7 +654,9 @@ export default function BusinessSettings() {
             : {}),
         };
 
-    const next = {};
+    const next = {
+      ...(t?.businessHours || {}),
+    };
 
     for (const { key } of WEEK_DAYS) {
       next[key] = { ...template };
@@ -869,6 +901,12 @@ export default function BusinessSettings() {
 
     if (!hasAnyOpenDay) {
       toast.error("Opening time is required for at least one weekday");
+      setActiveTab("store");
+      return false;
+    }
+
+    if (isStay && (!stayTimes.checkIn || !stayTimes.checkOut)) {
+      toast.error("Please set the property check-in and check-out times");
       setActiveTab("store");
       return false;
     }
@@ -1143,6 +1181,11 @@ export default function BusinessSettings() {
          * schedule reliably.
          */
         businessHours: WEEK_DAYS.reduce((acc, { key }) => {
+          if (isStay) {
+            acc.checkIn = stayTimes.checkIn;
+            acc.checkOut = stayTimes.checkOut;
+          }
+
           const day = normalizedHours[key];
 
           if (!day) return acc;
@@ -1990,6 +2033,52 @@ export default function BusinessSettings() {
                 </div>
               )}
 
+              {/* PROPERTY STAY TIMES */}
+              {isStay && (
+                <div className="md:col-span-2 mt-2 rounded-xl border bg-muted p-4">
+                  <div>
+                    <h3 className="text-sm font-semibold">
+                      Check-in &amp; check-out
+                    </h3>
+
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      One time for the whole property, shown on every day of
+                      the week and on the storefront stay pages.
+                    </p>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <div>
+                      <Label className="text-xs">Check-in time</Label>
+                      <Input
+                        type="time"
+                        step="60"
+                        disabled={isBusy}
+                        value={stayTimes.checkIn}
+                        onChange={(event) =>
+                          updateStayTime("checkIn", event.target.value)
+                        }
+                        className="mt-1 bg-card"
+                      />
+                    </div>
+
+                    <div>
+                      <Label className="text-xs">Check-out time</Label>
+                      <Input
+                        type="time"
+                        step="60"
+                        disabled={isBusy}
+                        value={stayTimes.checkOut}
+                        onChange={(event) =>
+                          updateStayTime("checkOut", event.target.value)
+                        }
+                        className="mt-1 bg-card"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* WEEKDAY HOURS */}
               <div className="md:col-span-2 mt-2 border-t border-border pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2781,8 +2870,9 @@ export default function BusinessSettings() {
 
                     <p className="mt-1 text-xs text-muted-foreground">
                       When on, creating an order also opens WhatsApp with the
-                      order details. Off by default: the confirmation still has
-                      an "Open WhatsApp" link whenever you want it.
+                      order details. On by default: turn it off and the
+                      confirmation still has an "Open WhatsApp" link whenever
+                      you want it.
                     </p>
                   </div>
 

@@ -2,7 +2,12 @@ import { headers } from "next/headers";
 
 import brandTheme from "@/lib/brand-theme";
 
-export async function GET() {
+export async function GET(request) {
+  const isSite = request.nextUrl.searchParams.get("variant") === "site";
+  const chromeColor = isSite
+    ? brandTheme.siteHeaderBackground
+    : brandTheme.headerBackground;
+
   const requestHeaders = await headers();
 
   const host = requestHeaders.get("host") || "";
@@ -62,8 +67,8 @@ export async function GET() {
       display: "standalone",
       orientation: "portrait",
 
-      background_color: brandTheme.headerBackground,
-      theme_color: brandTheme.headerBackground,
+      background_color: chromeColor,
+      theme_color: chromeColor,
 
       icons: [
         {

@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import PrintInvoiceButton from "@/components/print/print-invoice-button";
 
 import { featureUpgradeHref } from "@/lib/feature-upgrade";
+import { withInvoiceReturnTo } from "@/lib/invoice-share";
 import { buildWhatsAppUrl } from "@/lib/phone";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -130,7 +131,7 @@ export default function BusinessInvoicesPage() {
     try {
       const { url } = await resolveShareUrl(invoice);
 
-      window.open(url, "_blank");
+      window.location.assign(withInvoiceReturnTo(url));
     } catch (error) {
       toast.error(error.message);
     }

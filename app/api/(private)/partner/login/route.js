@@ -1,10 +1,19 @@
 import { json, err } from "@/api/_lib/helpers";
 import { verifyPhoneAccessToken } from "@/api/_lib/auth";
 import { signPartnerToken } from "@/api/_lib/partner-auth";
-import { getPartnerAccountByPhone, normalizePhone } from "@/lib/partners";
+import { getDb, ensureSchema } from "@/lib/mongodb";
+import { normalizePhone, phoneLookupValues } from "@/lib/phone";
+import {
+  clearLoginPinFailures,
+  hashLoginPin,
+  isLoginPinLocked,
+  isValidLoginPin,
+  recordLoginPinFailure,
+  verifyLoginPin,
+} from "@/lib/login-pin";
 
 /**
- * POST /api/partner/login - phone-OTP login for the partner portal.
+ * POST /api/partner/login - OTP setup/reset or phone-and-PIN sign-in.
  *
  * Same verification as the merchant dashboard, different destination:
  * a valid partner account gets a partner-scoped token and lands on
@@ -20,23 +29,35 @@ export async function POST(request) {
     return err("Invalid request body", 400);
   }
 
-  const { phone, accessToken } = body || {};
+  const { phone, accessToken, pin, setupPin = false } = body || {};
 
   const cleanPhone = normalizePhone(phone);
+  const otpLogin = Boolean(accessToken);
 
-  if (!cleanPhone || !accessToken) {
-    return err("Verified phone number is required", 400);
+  if (!cleanPhone) {
+    return err("A valid phone number is required", 400);
   }
 
-  try {
-    await verifyPhoneAccessToken(accessToken, cleanPhone);
-  } catch (verificationError) {
-    return err(verificationError.message || "Phone verification failed", 401);
+  if (otpLogin) {
+    try {
+      await verifyPhoneAccessToken(accessToken, cleanPhone);
+    } catch (verificationError) {
+      return err(verificationError.message || "Phone verification failed", 401);
+    }
+  } else if (!isValidLoginPin(pin)) {
+    return err("Enter your 4-digit PIN", 400);
   }
 
-  const account = await getPartnerAccountByPhone(cleanPhone);
+  await ensureSchema();
+  const db = getDb();
+  const { rows } = await db.query(
+    `SELECT * FROM partner_accounts WHERE phone = ANY($1::text[]) LIMIT 1`,
+    [phoneLookupValues(cleanPhone)],
+  );
+  const account = rows[0];
 
   if (!account) {
+    if (!otpLogin) return err("Invalid phone number or PIN", 401);
     return err("No partner account exists for this number", 401);
   }
 
@@ -64,6 +85,45 @@ export async function POST(request) {
 
   if (account.status !== "active") {
     return err("This partner account is not active", 403);
+  }
+
+  if (otpLogin) {
+    if (setupPin || (!account.loginPinHash && pin === undefined)) {
+      return json({ requiresPinSetup: true });
+    }
+
+    if (pin !== undefined) {
+      if (!isValidLoginPin(pin)) {
+        return err("PIN must contain exactly 4 digits", 400);
+      }
+
+      await db.query(
+        `
+          UPDATE partner_accounts
+          SET "loginPinHash" = $1,
+              "loginPinFailedAttempts" = 0,
+              "loginPinLockedUntil" = NULL,
+              "updatedAt" = $2
+          WHERE id = $3
+        `,
+        [hashLoginPin(pin), new Date().toISOString(), account.id],
+      );
+    }
+  } else {
+    if (!account.loginPinHash) {
+      return err("PIN not set. Sign in with OTP to create one.", 400, "pin_not_set");
+    }
+
+    if (isLoginPinLocked(account)) {
+      return err("Too many incorrect PIN attempts. Try again in 15 minutes.", 429);
+    }
+
+    if (!verifyLoginPin(pin, account.loginPinHash)) {
+      await recordLoginPinFailure(db, "partner_accounts", account.id);
+      return err("Invalid phone number or PIN", 401);
+    }
+
+    await clearLoginPinFailures(db, "partner_accounts", account.id);
   }
 
   const token = signPartnerToken(account);

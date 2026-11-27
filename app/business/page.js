@@ -9,7 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl, openAppRoute } from "@/lib/navigation";
+import { withReturnTo } from "@/lib/invoice-share";
 import { toast } from "sonner";
 
 import {
@@ -352,7 +353,7 @@ export default function BusinessDashboard() {
   const canViewWallet = hasModule("customerWallet") && can("wallet");
   const canViewMembership = hasModule("membership") && can("membership");
   const canViewInventory = hasModule("inventory") && can("inventory");
-  const canViewResources = hasModule("resources") && can("resources");
+  const canViewResources = hasModule("bookings") && can("resources");
   const showCustomers = canViewCustomers || overview.totalCustomers > 0;
   const returnsEnabled = Boolean(tenant?.returnSettings?.enabled);
 
@@ -865,7 +866,7 @@ ${storefrontUrl}
 
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {canViewOrders && (
-                <Link href="/business/orders?view=pos" className="flex-1 sm:flex-none">
+                <Link href={withReturnTo("/business/orders?view=pos", "/business")} className="flex-1 sm:flex-none">
                   <Button size="sm" variant="primary" className="w-full sm:w-auto">
                     <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
                     New {isSalon ? "appointment" : "order"}
@@ -1275,12 +1276,15 @@ ${storefrontUrl}
                     WhatsApp
                   </Button>
 
-                  <Link href={getTenantUrl(tenant.slug, "/")} target="_blank" className="hidden sm:block">
-                    <Button size="sm" variant="tertiary" className="px-1.5 sm:px-3">
-                      <ExternalLink className="mr-1 h-3.5 w-3.5" />
-                      {labels.openStorefront}
-                    </Button>
-                  </Link>
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    className="hidden px-1.5 sm:block sm:px-3"
+                    onClick={() => openAppRoute(getTenantUrl(tenant.slug, "/"))}
+                  >
+                    <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                    {labels.openStorefront}
+                  </Button>
                 </div>
 
                 <p className="mt-2 hidden text-[10px] leading-snug text-muted-foreground sm:block">
@@ -1331,7 +1335,7 @@ ${storefrontUrl}
               </div>
 
               {canViewOrders && (
-                <Link href="/business/orders?view=pos" className="shrink-0">
+                <Link href={withReturnTo("/business/orders?view=pos", "/business")} className="shrink-0">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -1353,7 +1357,10 @@ ${storefrontUrl}
                 return (
                   <Link
                     key={record.id}
-                    href={`/business/orders?view=pos&orderId=${encodeURIComponent(record.id)}`}
+                    href={withReturnTo(
+                      `/business/orders?view=pos&orderId=${encodeURIComponent(record.id)}`,
+                      "/business",
+                    )}
                     className="flex min-w-0 items-center gap-2.5 rounded-lg border p-2.5 transition-colors hover:bg-muted/40"
                   >
                     <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-md bg-muted text-foreground">
@@ -1639,7 +1646,10 @@ ${storefrontUrl}
               {recent.slice(0, 4).map((o) => (
                 <Link
                   key={o.id}
-                  href={`/business/orders?view=pos&orderId=${encodeURIComponent(o.id)}`}
+                  href={withReturnTo(
+                    `/business/orders?view=pos&orderId=${encodeURIComponent(o.id)}`,
+                    "/business",
+                  )}
                   className="block"
                 >
                   <div className="flex items-center justify-between gap-2 py-2 transition hover:bg-muted/50">

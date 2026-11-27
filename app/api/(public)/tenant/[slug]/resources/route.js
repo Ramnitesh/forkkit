@@ -2,6 +2,7 @@ import { ensureSchema, getDb } from "@/lib/mongodb";
 
 import { json, err } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
+import { resolveResourceAmenities } from "@/lib/resource-settings";
 
 /**
  * GET /api/tenant/:slug/resources
@@ -24,7 +25,7 @@ export async function GET(request, { params }) {
 
     const { rows: tenantRows } = await db.query(
       `
-        SELECT id FROM tenants WHERE slug = $1 LIMIT 1
+        SELECT id, "resourceSettings" FROM tenants WHERE slug = $1 LIMIT 1
       `,
       [slug],
     );
@@ -62,7 +63,14 @@ export async function GET(request, { params }) {
       [tenant.id, today, outletId],
     );
 
-    return json({ resources: rows });
+    const settings = tenant.resourceSettings || null;
+
+    return json({
+      resources: rows.map((resource) => ({
+        ...resource,
+        amenities: resolveResourceAmenities(resource, settings),
+      })),
+    });
   } catch (e) {
     console.error("Public resources error:", e);
     return err("Failed to load resources", 500);

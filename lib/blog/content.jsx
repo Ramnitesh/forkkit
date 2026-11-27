@@ -19,7 +19,7 @@ const UL = ({ items }) => (
   <ul className="space-y-2.5 text-white/70">
     {items.map((item) => (
       <li key={item} className="flex gap-3">
-        <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-400" />
+        <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
         <span className="leading-7">{item}</span>
       </li>
     ))}
@@ -64,7 +64,7 @@ const WhatsAppOrderingForBakeries = () => (
     </P>
     <P>
       If you are just getting started, see how{" "}
-      <Link href="/bakery" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/bakery" className="font-semibold text-primary hover:text-primary/80">
         Indocia works for bakeries
       </Link>{" "}
       - the storefront and WhatsApp ordering are free to start.
@@ -105,7 +105,7 @@ const RestaurantOnlineOrderingGuide = () => (
     </P>
     <P>
       Our guide on{" "}
-      <Link href="/restaurant" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/restaurant" className="font-semibold text-primary hover:text-primary/80">
         restaurant websites and WhatsApp ordering
       </Link>{" "}
       walks through the full setup.
@@ -144,11 +144,11 @@ const SalonAppointmentBookingTips = () => (
     </P>
     <P>
       See the{" "}
-      <Link href="/salon" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/salon" className="font-semibold text-primary hover:text-primary/80">
         salon booking page
       </Link>{" "}
       or the{" "}
-      <Link href="/spa" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/spa" className="font-semibold text-primary hover:text-primary/80">
         spa version
       </Link>{" "}
       for how the flow looks.
@@ -190,7 +190,7 @@ const WebsiteForSmallBusinessIndia = () => (
     </P>
     <P>
       Browse the{" "}
-      <Link href="/industries" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/industries" className="font-semibold text-primary hover:text-primary/80">
         industries Indocia supports
       </Link>{" "}
       to see if yours is covered.
@@ -230,7 +230,7 @@ const TiffinServiceOnlineOrders = () => (
     </P>
     <P>
       The{" "}
-      <Link href="/tiffin-service" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/tiffin-service" className="font-semibold text-primary hover:text-primary/80">
         tiffin service page
       </Link>{" "}
       shows the full ordering flow.
@@ -269,11 +269,11 @@ const HotelDirectBookings = () => (
     </P>
     <P>
       See the{" "}
-      <Link href="/hotel" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/hotel" className="font-semibold text-primary hover:text-primary/80">
         hotel
       </Link>{" "}
       and{" "}
-      <Link href="/guest-house" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/guest-house" className="font-semibold text-primary hover:text-primary/80">
         guest house
       </Link>{" "}
       pages.
@@ -312,7 +312,7 @@ const DigitalMenuForRestaurants = () => (
     </P>
     <P>
       Build one on the{" "}
-      <Link href="/restaurant" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/restaurant" className="font-semibold text-primary hover:text-primary/80">
         restaurant platform page
       </Link>
       .
@@ -349,11 +349,11 @@ const InstagramBioLinkForShops = () => (
     </P>
     <P>
       Works the same way for{" "}
-      <Link href="/boutique" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/boutique" className="font-semibold text-primary hover:text-primary/80">
         boutiques
       </Link>{" "}
       and{" "}
-      <Link href="/local-shop" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/local-shop" className="font-semibold text-primary hover:text-primary/80">
         local shops
       </Link>
       .
@@ -393,7 +393,7 @@ const QrCodesForShops = () => (
     </P>
     <P>
       Start with your{" "}
-      <Link href="/local-shop" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/local-shop" className="font-semibold text-primary hover:text-primary/80">
         local shop storefront
       </Link>
       .
@@ -431,15 +431,15 @@ const LoyaltyProgramsForLocalBusinesses = () => (
     </P>
     <P>
       Explore{" "}
-      <Link href="/loyalty-wallet" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/loyalty-wallet" className="font-semibold text-primary hover:text-primary/80">
         loyalty wallets
       </Link>
       ,{" "}
-      <Link href="/membership" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/membership" className="font-semibold text-primary hover:text-primary/80">
         memberships
       </Link>{" "}
       and{" "}
-      <Link href="/referrals" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/referrals" className="font-semibold text-primary hover:text-primary/80">
         referrals
       </Link>
       .
@@ -478,7 +478,7 @@ const CloudKitchenDirectOrders = () => (
     </P>
     <P>
       See the{" "}
-      <Link href="/cloud-kitchen" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/cloud-kitchen" className="font-semibold text-primary hover:text-primary/80">
         cloud kitchen setup
       </Link>{" "}
       in detail.
@@ -517,7 +517,7 @@ const PetGroomingBookingSystem = () => (
     </P>
     <P>
       The{" "}
-      <Link href="/pet-grooming" className="font-semibold text-orange-400 hover:text-orange-300">
+      <Link href="/pet-grooming" className="font-semibold text-primary hover:text-primary/80">
         pet grooming booking page
       </Link>{" "}
       shows the flow end to end.

@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/mongodb";
+import { getDb, ensureSchema } from "@/lib/mongodb";
 import {
   ROOT_DOMAIN,
   staticMarketingPaths,
@@ -55,6 +55,12 @@ export default async function sitemap() {
   const entries = staticEntries();
 
   try {
+    await ensureSchema();
+  } catch (error) {
+    console.error("Sitemap schema check error:", error);
+  }
+
+  try {
     const db = getDb();
 
     /*
@@ -96,6 +102,12 @@ export default async function sitemap() {
         changeFrequency: "weekly",
         priority: 0.8,
       });
+
+      entries.push({
+        url: `${ROOT_DOMAIN}/stores/${slug}`,
+        changeFrequency: "weekly",
+        priority: 0.8,
+      });
     }
   } catch (error) {
     /*
@@ -103,6 +115,77 @@ export default async function sitemap() {
      * temporarily fails - static marketing pages are already included.
      */
     console.error("Sitemap tenant query error:", error);
+  }
+
+  const productHubSlugs = new Set();
+  const cityProductRefs = [];
+
+  try {
+    const db = getDb();
+
+    const result = await db.query(`
+      SELECT
+        t.slug AS "tenantSlug",
+        p.slug,
+        p.id
+      FROM products p
+      JOIN tenants t ON t.id = p."tenantId"
+      WHERE t.slug IS NOT NULL
+        AND TRIM(t.slug) <> ''
+        AND COALESCE(t.status, 'active') <> 'suspended'
+        AND p."available" IS NOT false
+        AND p.slug IS NOT NULL
+        AND TRIM(p.slug) <> ''
+      ORDER BY t.slug ASC, p.slug ASC
+      LIMIT 20000
+    `);
+
+    for (const product of result.rows) {
+      const tenantSlug = String(product.tenantSlug || "")
+        .trim()
+        .toLowerCase();
+
+      const ref = String(product.slug || "").trim();
+
+      if (!/^[a-z0-9-]{3,40}$/.test(tenantSlug) || !ref) continue;
+
+      entries.push({
+        url: `https://${tenantSlug}.indocia.in/product/${encodeURIComponent(ref)}`,
+        changeFrequency: "weekly",
+        priority: 0.6,
+      });
+
+      entries.push({
+        url: `${ROOT_DOMAIN}/stores/${tenantSlug}/products/${encodeURIComponent(ref)}`,
+        changeFrequency: "weekly",
+        priority: 0.7,
+      });
+
+      if (/^[\p{L}\p{N}\s-]{2,80}$/u.test(ref) && !productHubSlugs.has(ref)) {
+        productHubSlugs.add(ref);
+        entries.push({
+          url: `${ROOT_DOMAIN}/products/${encodeURIComponent(ref)}`,
+          changeFrequency: "weekly",
+          priority: 0.7,
+        });
+
+        if (cityProductRefs.length < 120) {
+          cityProductRefs.push(ref);
+        }
+      }
+    }
+
+    for (const ref of cityProductRefs) {
+      for (const city of CITIES) {
+        entries.push({
+          url: `${ROOT_DOMAIN}/products/${encodeURIComponent(ref)}/${city.slug}`,
+          changeFrequency: "weekly",
+          priority: 0.6,
+        });
+      }
+    }
+  } catch (error) {
+    console.error("Sitemap product query error:", error);
   }
 
   return entries;

@@ -4,6 +4,16 @@ import { getDb, ensureSchema } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
 import { supportsBookings } from "@/lib/business-capabilities";
 import { BOOKINGS_KEY } from "@/lib/modules";
+import { resolveTeamSettings } from "@/lib/team-settings";
+import {
+  createBooking,
+  normalizeResourceSelections,
+} from "@/lib/bookings";
+import { formatTimeShort, resolveStayTimes } from "@/lib/business-hours";
+import {
+  formatStaySummary,
+  normalizeStayDetails,
+} from "@/lib/stay-details";
 
 import { json, err, jsonValue } from "@/api/_lib/helpers";
 import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
@@ -44,6 +54,10 @@ export async function POST(request) {
     occasion,
     service,
     resourceId,
+    resourceIds,
+    resourceQuantities,
+    stay,
+    rooms,
     staffId,
     applyMembership,
   } = body;
@@ -70,7 +84,9 @@ export async function POST(request) {
        name,
        template,
        "whatsappNumber",
-       "prepTimeMins"
+       "prepTimeMins",
+       "teamSettings",
+       "businessHours"
      FROM tenants
      WHERE slug=$1
    `,
@@ -82,6 +98,40 @@ export async function POST(request) {
   if (!tenant) {
     return err("tenant not found", 404);
   }
+
+  /*
+   * Check-in/out times are property settings, never client input. The booking
+   * page sends a snapshot for convenience, but the server resolves them from
+   * the tenant so every later surface reads the same authoritative values.
+   */
+  const stayTimes = resolveStayTimes(tenant.businessHours);
+
+  /*
+   * Resource ids and quantities travel together. Unique ids remain on the
+   * order for older readers, while the quantity map is authoritative for
+   * availability, price and the booking_resources join row.
+   */
+  const quantitySelections = normalizeResourceSelections(
+    resourceQuantities || {},
+  );
+
+  const coveredIds = new Set(quantitySelections.map((item) => item.id));
+
+  const extraIds = [
+    ...new Set([
+      resourceId,
+      ...(Array.isArray(resourceIds) ? resourceIds : []),
+    ]),
+  ].filter((id) => id && !coveredIds.has(String(id).trim()));
+
+  const requestedSelections = [
+    ...quantitySelections,
+    ...normalizeResourceSelections(extraIds),
+  ];
+
+  const requestedResourceIds = requestedSelections.map(
+    (selection) => selection.id,
+  );
 
   /* Platform access control: no new bookings for a suspended store. */
   const suspended = await tenantSuspendedGuard(tenant.id);
@@ -187,12 +237,13 @@ export async function POST(request) {
    * get in while any table/room is free).
    */
   /*
-   * Optional staff preference: the customer can request a specific
-   * team member. Must be an active user of this tenant (or null).
+   * Optional staff preference: the customer can request a specific team
+   * member only where Team & Staff switched that on, and only an active user
+   * of this tenant can be attached to the booking.
    */
   let validatedStaffId = null;
 
-  if (staffId) {
+  if (staffId && resolveTeamSettings(tenant).showStaffPreference) {
     const { rows: staffRows } = await db.query(
       `
         SELECT id FROM users
@@ -209,25 +260,57 @@ export async function POST(request) {
     validatedStaffId = staffRows[0].id;
   }
 
+  /*
+   * A booking may claim several resources (several rooms, a room plus
+   * parking). Every submitted id must belong to this tenant and be active;
+   * the first one remains the primary resource for older readers.
+   */
+  let selectedResources = [];
+  let validatedResourceIds = [];
   let validatedResourceId = null;
+  let validatedResourceQuantities = {};
 
-  if (resourceId) {
+  if (requestedSelections.length > 0) {
     const { rows: resourceRows } = await db.query(
       `
-        SELECT id FROM resources
-        WHERE id = $1
-          AND "tenantId" = $2
+        SELECT id, name, price, "stockQty"
+        FROM resources
+        WHERE "tenantId" = $1
           AND "isActive" = true
-        LIMIT 1
+          AND id = ANY($2::text[])
       `,
-      [resourceId, tenant.id],
+      [tenant.id, requestedResourceIds],
     );
 
-    if (!resourceRows.length) {
+    if (resourceRows.length !== requestedSelections.length) {
       return err("Selected resource is not available", 400);
     }
 
-    validatedResourceId = resourceRows[0].id;
+    const byId = new Map(resourceRows.map((row) => [row.id, row]));
+
+    for (const selection of requestedSelections) {
+      const resource = byId.get(selection.id);
+      const stockQty = Math.max(1, Number(resource?.stockQty || 1) || 1);
+
+      if (selection.quantity > stockQty) {
+        return err(
+          `Only ${stockQty} ${resource?.name || "resource"} can be booked`,
+          400,
+        );
+      }
+
+      selectedResources.push({
+        ...resource,
+        quantity: selection.quantity,
+        stockQty,
+      });
+    }
+
+    validatedResourceIds = selectedResources.map((row) => row.id);
+    validatedResourceQuantities = Object.fromEntries(
+      selectedResources.map((row) => [row.id, row.quantity]),
+    );
+    validatedResourceId = validatedResourceIds[0] || null;
   }
 
   /*
@@ -266,39 +349,85 @@ export async function POST(request) {
       return err("check-out must be after check-in", 400);
     }
 
-    if (validatedResourceId) {
+    if (validatedResourceIds.length > 0) {
       /*
-       * `SELECT 1 WHERE (...)` returns *no rows* when the room still has
-       * stock, and one row when every identical room is taken for every
-       * night in [checkIn, checkOut). A plain boolean select would always
-       * return one row and make the rejection below fire on every booking.
+       * Check every chosen room, not just the primary one. `SELECT 1 WHERE
+       * (...)` returns no rows while stock remains and one row once the room
+       * is sold out for any night in [checkIn, checkOut).
        */
-      const { rows } = await db.query(
-        `
-          SELECT 1
-          WHERE (
-            COALESCE(
-              (SELECT "stockQty" FROM resources WHERE id = $2 LIMIT 1),
-              1
-            )
-          ) <= (
-            SELECT COUNT(*)::int
-            FROM orders o
-            WHERE o."tenantId" = $1
-              AND o.mode = 'booking'
-              AND o."resourceId" = $2
-              AND o.status NOT IN ('cancelled')
-              AND LEFT(o."scheduledAt", 10) < $3
-              AND COALESCE(
-                    o."checkOut",
-                    (LEFT(o."scheduledAt", 10)::date + 1)::text
-                  ) > $4
-          )
-        `,
-        [tenant.id, validatedResourceId, checkOutDate, checkIn],
-      );
+      for (const selection of selectedResources) {
+        const { rows } = await db.query(
+          `
+            SELECT 1
+            WHERE (
+              COALESCE(
+                (SELECT "stockQty" FROM resources WHERE id = $2 LIMIT 1),
+                1
+              ) < $5
+              OR COALESCE(
+                (SELECT "stockQty" FROM resources WHERE id = $2 LIMIT 1),
+                1
+              ) < (
+                SELECT COALESCE(SUM(units), 0)::int
+                FROM (
+                  SELECT COALESCE(br.quantity, 1)::int AS units
+                  FROM orders o
+                  JOIN booking_resources br
+                    ON br."bookingId" = o."bookingId"
+                   AND br."tenantId" = o."tenantId"
+                  WHERE o."tenantId" = $1
+                    AND o.mode = 'booking'
+                    AND br."resourceId" = $2
+                    AND o.status NOT IN ('cancelled')
+                    AND LEFT(o."scheduledAt", 10) < $3
+                    AND COALESCE(
+                          o."checkOut",
+                          (LEFT(o."scheduledAt", 10)::date + 1)::text
+                        ) > $4
 
-      overlappingBookings = rows;
+                  UNION ALL
+
+                  SELECT COALESCE(
+                    (o.customer->'resourceQuantities'->>$2)::int,
+                    1
+                  )::int AS units
+                  FROM orders o
+                  WHERE o."tenantId" = $1
+                    AND o.mode = 'booking'
+                    AND o."resourceId" = $2
+                    AND o.status NOT IN ('cancelled')
+                    AND LEFT(o."scheduledAt", 10) < $3
+                    AND COALESCE(
+                          o."checkOut",
+                          (LEFT(o."scheduledAt", 10)::date + 1)::text
+                        ) > $4
+                    AND (
+                      o."bookingId" IS NULL
+                      OR NOT EXISTS (
+                        SELECT 1
+                        FROM booking_resources legacy_br
+                        WHERE legacy_br."bookingId" = o."bookingId"
+                          AND legacy_br."tenantId" = o."tenantId"
+                      )
+                    )
+                ) booked
+              )
+            )
+          `,
+          [
+            tenant.id,
+            selection.id,
+            checkOutDate,
+            checkIn,
+            selection.quantity,
+          ],
+        );
+
+        if (rows.length > 0) {
+          overlappingBookings = rows;
+          break;
+        }
+      }
     } else {
       /* No room picked: fall back to the whole room pool's stock. */
       const { rows } = await db.query(
@@ -309,16 +438,48 @@ export async function POST(request) {
             FROM resources
             WHERE "tenantId" = $1 AND "isActive" = true
           ) <= (
-            SELECT COUNT(*)::int
-            FROM orders o
-            WHERE o."tenantId" = $1
-              AND o.mode = 'booking'
-              AND o.status NOT IN ('cancelled')
-              AND LEFT(o."scheduledAt", 10) < $2
-              AND COALESCE(
-                    o."checkOut",
-                    (LEFT(o."scheduledAt", 10)::date + 1)::text
-                  ) > $3
+            SELECT COALESCE(SUM(units), 0)::int
+            FROM (
+              SELECT COALESCE(br.quantity, 1)::int AS units
+              FROM orders o
+              JOIN booking_resources br
+                ON br."bookingId" = o."bookingId"
+               AND br."tenantId" = o."tenantId"
+              WHERE o."tenantId" = $1
+                AND o.mode = 'booking'
+                AND o.status NOT IN ('cancelled')
+                AND LEFT(o."scheduledAt", 10) < $2
+                AND COALESCE(
+                      o."checkOut",
+                      (LEFT(o."scheduledAt", 10)::date + 1)::text
+                    ) > $3
+
+              UNION ALL
+
+              SELECT COALESCE(
+                (o.customer->'resourceQuantities'->>(o."resourceId"))::int,
+                1
+              )::int AS units
+              FROM orders o
+              WHERE o."tenantId" = $1
+                AND o.mode = 'booking'
+                AND o."resourceId" IS NOT NULL
+                AND o.status NOT IN ('cancelled')
+                AND LEFT(o."scheduledAt", 10) < $2
+                AND COALESCE(
+                      o."checkOut",
+                      (LEFT(o."scheduledAt", 10)::date + 1)::text
+                    ) > $3
+                AND (
+                  o."bookingId" IS NULL
+                  OR NOT EXISTS (
+                    SELECT 1
+                    FROM booking_resources legacy_br
+                    WHERE legacy_br."bookingId" = o."bookingId"
+                      AND legacy_br."tenantId" = o."tenantId"
+                  )
+                )
+            ) booked
           )
         `,
         [tenant.id, checkOutDate, checkIn],
@@ -326,22 +487,79 @@ export async function POST(request) {
 
       overlappingBookings = rows;
     }
-  } else if (validatedResourceId) {
-    const { rows } = await db.query(
-      `
-        SELECT id
-        FROM orders
-        WHERE "tenantId" = $1
-          AND mode = 'booking'
-          AND "resourceId" = $2
-          AND "scheduledAt" >= $3
-          AND "scheduledAt" < $4
-        LIMIT 1
-      `,
-      [tenant.id, validatedResourceId, windowStart, windowEnd],
-    );
+  } else if (selectedResources.length > 0) {
+    /*
+     * Slot bookings also respect per-resource stock. One booking may claim
+     * two of the same table/chair, so both the stock check and the overlap
+     * count have to use unit quantities rather than row counts.
+     */
+    for (const selection of selectedResources) {
+      const { rows } = await db.query(
+        `
+          SELECT 1
+          WHERE (
+            COALESCE(
+              (SELECT "stockQty" FROM resources WHERE id = $2 LIMIT 1),
+              1
+            ) < $5
+            OR COALESCE(
+              (SELECT "stockQty" FROM resources WHERE id = $2 LIMIT 1),
+              1
+            ) <= (
+              SELECT COALESCE(SUM(units), 0)::int
+              FROM (
+                SELECT COALESCE(br.quantity, 1)::int AS units
+                FROM orders o
+                JOIN booking_resources br
+                  ON br."bookingId" = o."bookingId"
+                 AND br."tenantId" = o."tenantId"
+                WHERE o."tenantId" = $1
+                  AND o.mode = 'booking'
+                  AND br."resourceId" = $2
+                  AND o.status NOT IN ('cancelled')
+                  AND o."scheduledAt" >= $3
+                  AND o."scheduledAt" < $4
 
-    overlappingBookings = rows;
+                UNION ALL
+
+                SELECT COALESCE(
+                  (o.customer->'resourceQuantities'->>$2)::int,
+                  1
+                )::int AS units
+                FROM orders o
+                WHERE o."tenantId" = $1
+                  AND o.mode = 'booking'
+                  AND o."resourceId" = $2
+                  AND o.status NOT IN ('cancelled')
+                  AND o."scheduledAt" >= $3
+                  AND o."scheduledAt" < $4
+                  AND (
+                    o."bookingId" IS NULL
+                    OR NOT EXISTS (
+                      SELECT 1
+                      FROM booking_resources legacy_br
+                      WHERE legacy_br."bookingId" = o."bookingId"
+                        AND legacy_br."tenantId" = o."tenantId"
+                    )
+                  )
+              ) booked
+            )
+          )
+        `,
+        [
+          tenant.id,
+          selection.id,
+          windowStart,
+          windowEnd,
+          selection.quantity,
+        ],
+      );
+
+      if (rows.length > 0) {
+        overlappingBookings = rows;
+        break;
+      }
+    }
   } else {
     const { rows: resourceCountRows } = await db.query(
       `
@@ -377,19 +595,47 @@ export async function POST(request) {
         `
           SELECT 1
           WHERE (
-            SELECT COUNT(*)::int
+            SELECT COALESCE(SUM("stockQty"), 0)::int
             FROM resources
             WHERE "tenantId" = $1 AND "isActive" = true
           )
           <= (
-            SELECT COUNT(DISTINCT o."resourceId")
-            FROM orders o
-            WHERE o."tenantId" = $1
-              AND o.mode = 'booking'
-              AND o."resourceId" IS NOT NULL
-              AND o.status NOT IN ('cancelled')
-              AND o."scheduledAt" >= $2
-              AND o."scheduledAt" < $3
+            SELECT COALESCE(SUM(units), 0)::int
+            FROM (
+              SELECT COALESCE(br.quantity, 1)::int AS units
+              FROM orders o
+              JOIN booking_resources br
+                ON br."bookingId" = o."bookingId"
+               AND br."tenantId" = o."tenantId"
+              WHERE o."tenantId" = $1
+                AND o.mode = 'booking'
+                AND o.status NOT IN ('cancelled')
+                AND o."scheduledAt" >= $2
+                AND o."scheduledAt" < $3
+
+              UNION ALL
+
+              SELECT COALESCE(
+                (o.customer->'resourceQuantities'->>(o."resourceId"))::int,
+                1
+              )::int AS units
+              FROM orders o
+              WHERE o."tenantId" = $1
+                AND o.mode = 'booking'
+                AND o."resourceId" IS NOT NULL
+                AND o.status NOT IN ('cancelled')
+                AND o."scheduledAt" >= $2
+                AND o."scheduledAt" < $3
+                AND (
+                  o."bookingId" IS NULL
+                  OR NOT EXISTS (
+                    SELECT 1
+                    FROM booking_resources legacy_br
+                    WHERE legacy_br."bookingId" = o."bookingId"
+                      AND legacy_br."tenantId" = o."tenantId"
+                  )
+                )
+            ) booked
           )
         `,
         [tenant.id, windowStart, windowEnd],
@@ -508,6 +754,30 @@ export async function POST(request) {
     return err("invalid booking type", 400);
   }
 
+  /*
+   * One stay snapshot for the whole record chain. Dates, counts and rooms all
+   * come from validated/server-side values where possible; only descriptive
+   * extras (resource names from the submitted payload) are taken from input,
+   * and even those are replaced by the tenant's own resource names below.
+   */
+  const stayPayload = stay && typeof stay === "object" ? stay : {};
+
+  const stayDetails = isStay
+    ? normalizeStayDetails({
+        ...stayPayload,
+        checkIn: String(scheduledAt).slice(0, 10),
+        checkOut: checkOutDate,
+        nights: stayNights,
+        guests: stayPayload.guests ?? customer.guests,
+        rooms: stayPayload.rooms ?? rooms,
+        resourceIds: validatedResourceIds,
+        resourceNames: selectedResources.map((resource) => resource.name),
+        resourceQuantities: validatedResourceQuantities,
+        checkInTime: stayTimes.checkIn,
+        checkOutTime: stayTimes.checkOut,
+      })
+    : null;
+
   /* -------------------------------------------------------
     NORMALIZE CUSTOMER
   ------------------------------------------------------- */
@@ -522,11 +792,25 @@ export async function POST(request) {
     guests:
       customer.guests !== undefined && customer.guests !== null
         ? Number(customer.guests)
-        : null,
+        : stayDetails?.guests ?? null,
 
     address: customer.address || "",
     tableNumber: customer.tableNumber || "",
     googleMapsUrl: customer.googleMapsUrl || "",
+
+    /*
+     * How many units of each resource the guest booked. Availability and
+     * pricing both read this snapshot, so every later surface agrees.
+     */
+    ...(Object.keys(validatedResourceQuantities).length > 0
+      ? { resourceQuantities: validatedResourceQuantities }
+      : {}),
+
+    /*
+     * Customer, business, POS and notification views all read this one
+     * snapshot instead of re-deriving stay details from separate columns.
+     */
+    ...(stayDetails ? { stay: stayDetails } : {}),
   };
 
   /* -------------------------------------------------------
@@ -566,9 +850,45 @@ export async function POST(request) {
    * `price` is kept alongside `unitPrice` because older readers fall
    * back to it, and `duration` because the calendar reads it.
    */
-  const servicePrice = service
+  const submittedServicePrice = service
     ? Math.max(0, Number(service.price || service.unitPrice || 0) || 0)
     : 0;
+
+  /*
+   * Tenant resource prices are authoritative. A stale client price (or a
+   * manipulated one) must not decide what the guest pays. Each resource line
+   * carries its own count, so "two of this room for three nights" prices as
+   * qty 2 × unit price (nightly rate × nights).
+   */
+  const stayMultiplier = isStay ? Math.max(1, stayNights || 1) : 1;
+
+  const stayLabel = stayDetails
+    ? formatStaySummary(stayDetails, { includeTimes: true }) || null
+    : null;
+
+  const resourceLines = selectedResources
+    .map((resource) => {
+      const nightly = Math.max(0, Number(resource.price || 0) || 0);
+      const unitPrice = nightly * stayMultiplier;
+
+      return {
+        id: null,
+        resourceId: resource.id,
+        name: String(resource.name || "Resource").trim(),
+        qty: resource.quantity,
+        quantity: resource.quantity,
+        unitPrice,
+        price: unitPrice * resource.quantity,
+        duration: null,
+        variantLabel: isStay ? stayLabel : null,
+      };
+    })
+    .filter((line) => line.unitPrice > 0);
+
+  const resourceCharge = resourceLines.reduce(
+    (sum, line) => sum + line.unitPrice * line.qty,
+    0,
+  );
 
   /*
    * The customer's combined variant choice ("Duration: 60 min | Style:
@@ -577,7 +897,9 @@ export async function POST(request) {
    * view can show them.
    */
   const serviceVariant = service
-    ? String(service.variantLabel || "").trim() || null
+    ? isStay && stayDetails
+      ? stayLabel
+      : String(service.variantLabel || "").trim() || null
     : null;
 
   const serviceAddons = service && Array.isArray(service.addons)
@@ -589,28 +911,44 @@ export async function POST(request) {
         .filter((addon) => addon.name)
     : [];
 
-  const bookingItems = service
-    ? [
-        {
-          id: service.id || null,
-          name: String(service.name || service.title || "Service").trim(),
-          qty: 1,
-          unitPrice: servicePrice,
-          price: servicePrice,
-          duration:
-            service.duration ?? service.durationMinutes ?? null,
-          variantLabel: serviceVariant,
-          ...(serviceAddons.length > 0 ? { addons: serviceAddons } : {}),
-        },
-      ]
-    : [];
+  /*
+   * A priced resource replaces the client's room placeholder on a stay. For
+   * other booking types the service line stays intact and any resource
+   * charge is added beside it.
+   */
+  const serviceLine =
+    service && !(isStay && resourceLines.length > 0)
+      ? [
+          {
+            id: service.id || null,
+            name: String(service.name || service.title || "Service").trim(),
+            qty: 1,
+            unitPrice: submittedServicePrice,
+            price: submittedServicePrice,
+            duration: service.duration ?? service.durationMinutes ?? null,
+            variantLabel: serviceVariant,
+            ...(serviceAddons.length > 0 ? { addons: serviceAddons } : {}),
+          },
+        ]
+      : [];
+
+  const bookingItems = [...serviceLine, ...resourceLines];
 
   /*
    * Bookings do not have an order total in the checkout sense - the
-   * amount is what the service costs, held for reference and for the
-   * bill the business settles against.
+   * amount is what the booking costs, held for reference and for the bill
+   * the business settles against.
    */
-  const total = servicePrice;
+  const serviceLineCharge = serviceLine.reduce(
+    (sum, line) => sum + line.unitPrice * line.qty,
+    0,
+  );
+
+  const total = serviceLineCharge + resourceCharge;
+
+  /* Kept as an alias so the membership and WhatsApp sections below keep
+     reading the authoritative total. */
+  const servicePrice = total;
 
   /* -------------------------------------------------------
     CUSTOMER CAPTURE + MEMBERSHIP DISCOUNT
@@ -780,8 +1118,42 @@ export async function POST(request) {
   }
 
   /* -------------------------------------------------------
-    CREATE BOOKING
+    CREATE BOOKING + ORDER
+
+    The booking is the time-bound claim on one or more resources; the order
+    is the bill. Creating both keeps the resource join table authoritative
+    for multi-room selections while every existing order reader keeps working
+    through the single primary resource and `bookingId` link.
   ------------------------------------------------------- */
+
+  const resourceBookingId = `booking_${bookingId}`;
+
+  const bookingRecord = await createBooking(db, {
+    id: resourceBookingId,
+    tenantId: tenant.id,
+    tenantSlug,
+    customerId: bookingCustomerId,
+    customer: normalizedCustomer,
+    resourceId: validatedResourceId,
+    resourceIds: validatedResourceIds,
+    resourceQuantities: validatedResourceQuantities,
+    assignedStaffId: validatedStaffId,
+    scheduledAt,
+    checkOut: checkOutDate,
+    nights: stayNights,
+    guests: normalizedCustomer.guests,
+    status: "pending",
+    source: "online",
+    bookingType,
+    notes: notes || null,
+    occasion: occasion || null,
+    paymentAmount: String(payable || 0),
+    paymentTotal: String(total || 0),
+  });
+
+  if (!bookingRecord) {
+    throw new Error("Booking record could not be created");
+  }
 
   await db.query(
     `
@@ -812,11 +1184,13 @@ export async function POST(request) {
        "membershipItems",
        "membershipEligibleAmount",
        "walletApplied",
-       "createdAt"
+       "createdAt",
+       "bookingId"
      )
      VALUES (
        $1,$2,$3,$4,$5,$6,$7,$8,
-       $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27
+       $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,
+       $28
      )
    `,
     [
@@ -865,6 +1239,8 @@ export async function POST(request) {
       walletApplied,
 
       new Date().toISOString(),
+
+      bookingRecord.id,
     ],
   );
 
@@ -892,24 +1268,17 @@ export async function POST(request) {
       nights: stayNights,
       customerId: bookingCustomerId || null,
       resourceId: validatedResourceId || null,
+      resourceIds: validatedResourceIds,
+      resourceQuantities: validatedResourceQuantities,
+      bookingId: bookingRecord.id,
+      stay: stayDetails,
       assignedStaffId: validatedStaffId || null,
       total,
       payable,
     },
   });
 
-  const [resourceNameRows, staffNameRows] = await Promise.all([
-    validatedResourceId
-      ? db.query(
-          `
-            SELECT name
-              FROM resources
-             WHERE id = $1 AND "tenantId" = $2
-             LIMIT 1
-          `,
-          [validatedResourceId, tenant.id],
-        )
-      : Promise.resolve({ rows: [] }),
+  const [staffNameRows] = await Promise.all([
     validatedStaffId
       ? db.query(
           `
@@ -922,8 +1291,13 @@ export async function POST(request) {
         )
       : Promise.resolve({ rows: [] }),
   ]);
-  const selectedResourceName = resourceNameRows.rows[0]?.name || null;
+  const selectedResourceName = selectedResources.length
+    ? selectedResources.map((resource) => resource.name).join(", ")
+    : null;
   const selectedStaffName = staffNameRows.rows[0]?.name || null;
+  const staySummary = stayDetails
+    ? formatStaySummary(stayDetails, { includeTimes: true })
+    : null;
   const customerName = normalizedCustomer?.name || "Walk-in";
   const bookingTypeLabels = {
     table: "Table reservation",
@@ -954,11 +1328,9 @@ export async function POST(request) {
     bookingTypeLabel,
     notificationItems.map((item) => item.name).filter(Boolean).join(", "),
     scheduledAt ? formatDateTime(scheduledAt) : null,
-    isStay && checkOutDate ? `Check-out ${checkOutDate}` : null,
-    isStay && stayNights ? `${stayNights} night${stayNights === 1 ? "" : "s"}` : null,
+    staySummary || null,
     selectedResourceName ? `Space ${selectedResourceName}` : null,
     selectedStaffName ? `Team member ${selectedStaffName}` : null,
-    normalizedCustomer.guests ? `${normalizedCustomer.guests} guests` : null,
     normalizedCustomer.tableNumber
       ? `Table ${normalizedCustomer.tableNumber}`
       : null,
@@ -985,15 +1357,9 @@ export async function POST(request) {
           .filter(Boolean)
           .join("; "),
         scheduledAt ? formatDateTime(scheduledAt) : null,
-        isStay && checkOutDate ? `Check-out ${checkOutDate}` : null,
-        isStay && stayNights
-          ? `${stayNights} night${stayNights === 1 ? "" : "s"}`
-          : null,
+        staySummary || null,
         `Space: ${selectedResourceName || "Any"}`,
         `Team member: ${selectedStaffName || "Any"}`,
-        normalizedCustomer.guests
-          ? `Guests: ${normalizedCustomer.guests}`
-          : null,
         normalizedCustomer.tableNumber
           ? `Table: ${normalizedCustomer.tableNumber}`
           : null,
@@ -1010,9 +1376,13 @@ export async function POST(request) {
         mode: "booking",
         bookingType: bookingTypeLabel,
         bookingRef,
+        bookingId: bookingRecord.id,
         checkOut: isStay ? checkOutDate : null,
         nights: isStay ? stayNights : null,
         guests: normalizedCustomer.guests,
+        stay: stayDetails,
+        resourceIds: validatedResourceIds,
+        resourceQuantities: validatedResourceQuantities,
         tableNumber: normalizedCustomer.tableNumber || null,
         occasion: occasion || null,
         notes: notes ? String(notes).trim() : null,
@@ -1121,16 +1491,26 @@ export async function POST(request) {
     if (stayNights) {
       lines.push(`🌙 *Nights:* ${stayNights}`);
     }
+
+    if (stayDetails?.rooms) {
+      lines.push(`🚪 *Rooms:* ${stayDetails.rooms}`);
+    }
+
+    if (stayDetails?.checkInTime || stayDetails?.checkOutTime) {
+      lines.push(
+        `🕐 *Stay times:* check-in ${formatTimeShort(stayTimes.checkIn)} · check-out ${formatTimeShort(stayTimes.checkOut)}`,
+      );
+    }
   }
 
   /* -------------------------------------------------------
     RESOURCE (room / table)
   ------------------------------------------------------- */
 
-  if (validatedResourceId) {
-    if (selectedResourceName) {
-      lines.push(`🚪 *Room:* ${selectedResourceName}`);
-    }
+  if (validatedResourceIds.length > 0) {
+    lines.push(
+      `🚪 *${validatedResourceIds.length === 1 ? "Room" : "Rooms"}:* ${selectedResourceName}`,
+    );
   }
 
   /* -------------------------------------------------------
@@ -1318,6 +1698,15 @@ export async function POST(request) {
     checkOut: checkOutDate,
 
     nights: stayNights,
+
+    stay: stayDetails,
+
+    resourceIds: validatedResourceIds,
+
+    resourceQuantities: validatedResourceQuantities,
+
+    /* Resource-level booking record behind the order. */
+    reservationId: bookingRecord.id,
 
     booking: true,
   });

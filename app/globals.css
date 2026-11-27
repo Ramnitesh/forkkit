@@ -262,6 +262,20 @@ code {
   --tw-ring-color: var(--storefront-primary) !important;
 }
 
+/* The public Indocia website uses the rose primary colour only. This scope is
+   limited to the marketing group so the dashboard and tenant storefronts keep
+   their own palettes. */
+.marketing-scope {
+  --brand-1: var(--primary);
+  --brand-2: var(--primary);
+  --brand-gradient: hsl(var(--primary));
+}
+
+/* Logos keep the solid rose primary colour instead of the brand gradient. */
+.primary-solid.bg-primary {
+  background: hsl(var(--primary)) !important;
+}
+
 .dashboard-scope {
   --brand-1: var(--primary);
   --brand-2: var(--primary);

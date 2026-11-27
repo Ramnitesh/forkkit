@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import BookingPage from "@/components/slug/pages/booking-page";
 import { supportsBookings } from "@/lib/business-capabilities";
+import { BOOKINGS_KEY } from "@/lib/modules";
 import { getTenantUrl } from "@/lib/navigation";
 
 export default function BookingRoute() {
@@ -59,7 +60,15 @@ export default function BookingRoute() {
 
   const template = String(data?.tenant?.template || "restaurant").toLowerCase();
 
-  if (!supportsBookings(template)) {
+  /*
+   * One feature now covers bookings and the resources behind them. Showing a
+   * working-looking form for a store without it only produced a 403 on submit.
+   */
+  const bookingsEnabled = (data?.tenant?.enabledModules || []).includes(
+    BOOKINGS_KEY,
+  );
+
+  if (!supportsBookings(template) || !bookingsEnabled) {
     return (
       <div className="grid min-h-screen place-items-center bg-neutral-50 px-4">
         <div className="text-center">

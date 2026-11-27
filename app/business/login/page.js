@@ -12,8 +12,11 @@ import { toast } from "sonner";
 import { ArrowLeft, Check, LogIn, ShieldCheck } from "lucide-react";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/phone-auth";
 import { normalizePhone } from "@/lib/phone";
+import { PinInput } from "@/components/ui/pin-input";
 
 const OTP_LENGTH = 6;
+const PIN_LENGTH = 4;
+const PIN_PATTERN = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 const OTP_EXPIRY_SECONDS = 60;
 
 export default function BusinessLogin() {
@@ -21,6 +24,13 @@ export default function BusinessLogin() {
 
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [pinVisible, setPinVisible] = useState(false);
+  const [flow, setFlow] = useState("pin");
+  const [pinMessage, setPinMessage] = useState("");
+  const [resetPin, setResetPin] = useState(false);
+  const [verifiedAccessToken, setVerifiedAccessToken] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [phoneLocked, setPhoneLocked] = useState(false);
 
@@ -116,6 +126,25 @@ export default function BusinessLogin() {
     }
   };
 
+  const completeLogin = (data, accessToken = "") => {
+    if (data.needsSignup) {
+      sessionStorage.setItem(
+        "indocia-verified-signup",
+        JSON.stringify({ phone: normalizePhone(phone), accessToken }),
+      );
+      toast.success("Your number is verified. Let’s create your business.");
+      router.replace("/signup?verified=1");
+      return;
+    }
+
+    localStorage.setItem("indocia-token", data.token);
+    localStorage.setItem("indocia-user", JSON.stringify(data.user));
+    localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
+    toast.success(`Welcome, ${data.user.name}`);
+    setCheckingAuth(true);
+    router.replace(data.redirect || "/business");
+  };
+
   // --------------------------------------------------
   // VERIFY OTP
   // --------------------------------------------------
@@ -145,6 +174,7 @@ export default function BusinessLogin() {
         body: JSON.stringify({
           phone,
           accessToken,
+          setupPin: resetPin,
         }),
       });
 
@@ -154,28 +184,91 @@ export default function BusinessLogin() {
         throw new Error(data.error || "Login failed");
       }
 
-      if (data.needsSignup) {
-        sessionStorage.setItem(
-          "indocia-verified-signup",
-          JSON.stringify({ phone: normalizePhone(phone), accessToken }),
-        );
-        toast.success("Your number is verified. Let’s create your business.");
-        router.replace("/signup?verified=1");
+      if (data.requiresPinSetup) {
+        setVerifiedAccessToken(accessToken);
+        setPin("");
+        setConfirmPin("");
+        setFlow("set-pin");
+        toast.success("OTP verified. Create a 4-digit PIN for future sign-ins.");
         return;
       }
 
-      // Same storage as normal login
-      localStorage.setItem("indocia-token", data.token);
-      localStorage.setItem("indocia-user", JSON.stringify(data.user));
-      localStorage.setItem("indocia-tenant", JSON.stringify(data.tenant));
-
-      toast.success(`Welcome, ${data.user.name}`);
-
-      setCheckingAuth(true);
-
-      router.replace(data.redirect || "/business");
+      completeLogin(data, accessToken);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Login failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signInWithPin = async (e) => {
+    e.preventDefault();
+
+    if (!normalizePhone(phone) || !PIN_PATTERN.test(pin)) {
+      toast.error("Enter a valid mobile number and 4-digit PIN");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/business/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, pin }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.code === "pin_not_set") {
+          setFlow("otp");
+          setResetPin(false);
+          setOtpSent(false);
+          setPinMessage(
+            "PIN abhi set nahi hai. OTP se mobile verify karke apna PIN banayein.",
+          );
+          return;
+        }
+        throw new Error(data.error || "Login failed");
+      }
+
+      completeLogin(data);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Login failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const savePin = async (e) => {
+    e.preventDefault();
+
+    if (!PIN_PATTERN.test(pin)) {
+      toast.error("PIN must contain exactly 4 digits");
+      return;
+    }
+    if (pin !== confirmPin) {
+      toast.error("PINs do not match");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/business/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          accessToken: verifiedAccessToken,
+          pin,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || "Could not save your PIN");
+
+      completeLogin(data, verifiedAccessToken);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save your PIN");
     } finally {
       setLoading(false);
     }
@@ -360,12 +453,37 @@ export default function BusinessLogin() {
   const changeNumber = () => {
     setPhoneLocked(false);
     setOtpSent(false);
+    setFlow("otp");
     setCode("");
+    setPin("");
+    setConfirmPin("");
     setTimeLeft(0);
 
     setTimeout(() => {
       document.getElementById("business-phone")?.focus();
     }, 100);
+  };
+
+  const backToPin = () => {
+    setFlow("pin");
+    setResetPin(false);
+    setVerifiedAccessToken("");
+    setOtpSent(false);
+    setPhoneLocked(false);
+    setCode("");
+    setTimeLeft(0);
+  };
+
+  const backToLogin = () => {
+    setFlow("otp");
+    setResetPin(false);
+    setVerifiedAccessToken("");
+    setOtpSent(false);
+    setPhoneLocked(false);
+    setCode("");
+    setPin("");
+    setConfirmPin("");
+    setTimeLeft(0);
   };
 
   // --------------------------------------------------
@@ -418,8 +536,8 @@ export default function BusinessLogin() {
       <div className="relative mx-auto grid min-h-[calc(100dvh-2rem)] max-w-5xl lg:min-h-[620px] lg:grid-cols-[1.05fr_0.95fr] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-xl lg:shadow-slate-900/10">
         <section className="relative hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-10 text-white lg:flex lg:flex-col">
           <Link href="/" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-white/70 transition hover:text-white"><ArrowLeft className="h-4 w-4" />Back to home</Link>
-          <div className="my-auto max-w-sm"><div className="inline-flex h-12 w-36 items-center justify-center overflow-hidden rounded-xl bg-primary p-1.5 shadow-lg shadow-primary/25"><img src="/indocia.webp" alt="Indocia" className="h-full w-full rounded-lg object-cover" /></div><p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-primary-foreground/80">Business owner portal</p><h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">Run your business from one place.</h1><p className="mt-4 text-sm leading-6 text-white/70">Manage your storefront, orders, customers, payments, team and more with Indocia.</p></div>
-          <div className="space-y-3 border-t border-white/10 pt-6 text-sm text-white/80">{["Use your mobile number to continue", "Verify securely with a one-time OTP", "New here? Create your business after verification"].map((item) => <div key={item} className="flex items-center gap-3"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20"><Check className="h-3 w-3 text-primary-foreground" /></span>{item}</div>)}</div>
+          <div className="my-auto max-w-sm"><div className="primary-solid inline-flex h-12 w-36 items-center justify-center overflow-hidden rounded-xl bg-primary p-1.5 shadow-lg shadow-primary/25"><img src="/indocia.webp?v=2" alt="Indocia" className="h-full w-full rounded-lg object-cover" /></div><p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-primary-foreground/80">Business owner portal</p><h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">Run your business from one place.</h1><p className="mt-4 text-sm leading-6 text-white/70">Manage your storefront, orders, customers, payments, team and more with Indocia.</p></div>
+          <div className="space-y-3 border-t border-white/10 pt-6 text-sm text-white/80">{["Use your mobile number to continue", "Use your PIN or verify with OTP", "New here? Create your business after verification"].map((item) => <div key={item} className="flex items-center gap-3"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20"><Check className="h-3 w-3 text-primary-foreground" /></span>{item}</div>)}</div>
         </section>
         <section className="flex items-center justify-center px-2 py-8 sm:p-6 lg:p-10">
       <Card className="w-full max-w-md rounded-2xl border border-slate-200 bg-card p-5 shadow-lg shadow-slate-900/10 sm:p-7 lg:rounded-none lg:border-0 lg:bg-card lg:p-0 lg:shadow-none">
@@ -430,25 +548,43 @@ export default function BusinessLogin() {
         <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground lg:hidden"><ArrowLeft className="h-3.5 w-3.5" />Back to home</Link>
 
         <div className="mb-7 mt-5 text-center lg:text-left">
-          <div className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary p-1 shadow-lg shadow-primary/20 lg:hidden">
+          <div className="primary-solid inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary p-1 shadow-lg shadow-primary/20 lg:hidden">
             <img
-              src="/indocia.webp"
+              src="/indocia.webp?v=2"
               alt="Indocia"
               className="h-full w-full rounded-lg object-cover"
             />
           </div>
 
           <p className="mt-5 text-xs font-bold uppercase tracking-[0.14em] text-primary">Indocia Owner</p>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">Welcome back</h1>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">
+            {flow === "set-pin" ? "Create your PIN" : "Welcome"}
+          </h1>
 
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Enter your mobile number to access your business. New here? Create your business after OTP verification.
+            {flow === "set-pin"
+              ? "OTP verified. Create and confirm a 4-digit PIN. Next time, sign in without requesting an OTP."
+              : flow === "otp" && otpSent
+                ? `Enter the 6-digit OTP sent to ${otpPhone}.`
+                : flow === "otp"
+                  ? resetPin
+                    ? "Forgot your PIN? Verify your mobile with an OTP to create a new PIN."
+                    : "First time here? Choose “Sign up with OTP” below. Verify your mobile, then create your PIN."
+                  : "Enter your mobile number and 4-digit PIN to sign in. First time here? Use “Sign up with OTP” below."}
           </p>
         </div>
 
         <form
           id="business-login-form"
-          onSubmit={otpSent ? verifyOtp : submit}
+          onSubmit={
+            flow === "pin"
+              ? signInWithPin
+              : flow === "set-pin"
+                ? savePin
+                : otpSent
+                  ? verifyOtp
+                  : submit
+          }
           className="space-y-5"
         >
           {/* PHONE */}
@@ -457,16 +593,31 @@ export default function BusinessLogin() {
 
             <PhoneInput
               id="business-phone"
-              autoComplete="tel"
+              name="tel-national"
+              autoComplete="tel-national"
               value={phone}
-              disabled={phoneLocked || loading}
+              disabled={phoneLocked || flow === "set-pin" || loading}
               onChange={setPhone}
               required
             />
           </div>
 
+          {flow === "pin" && (
+            <PinInput id="business-pin" label="4-digit PIN" value={pin} onChange={setPin} visible={pinVisible} onVisibleChange={setPinVisible} autoComplete="current-password" />
+          )}
+          {flow !== "set-pin" && pinMessage && (
+            <p role="status" className="text-sm text-amber-700">{pinMessage}</p>
+          )}
+
+          {flow === "set-pin" && (
+            <>
+              <PinInput id="business-new-pin" label="Create 4-digit PIN" value={pin} onChange={setPin} visible={pinVisible} onVisibleChange={setPinVisible} />
+              <PinInput id="business-confirm-pin" label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} visible={pinVisible} onVisibleChange={setPinVisible} />
+            </>
+          )}
+
           {/* OTP */}
-          {otpSent && (
+          {flow === "otp" && otpSent && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label>Enter OTP</Label>
@@ -521,7 +672,13 @@ export default function BusinessLogin() {
           {/* MAIN BUTTON */}
           <Button
             type="submit"
-            disabled={loading || (otpSent && code.length !== OTP_LENGTH)}
+            disabled={
+              loading ||
+              (flow === "pin" && pin.length !== PIN_LENGTH) ||
+              (flow === "set-pin" &&
+                (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH)) ||
+              (flow === "otp" && otpSent && code.length !== OTP_LENGTH)
+            }
             variant="secondary"
             className="w-full"
           >
@@ -531,13 +688,19 @@ export default function BusinessLogin() {
               <>
                 <LogIn className="h-4 w-4 mr-2" />
 
-                {otpSent ? "Verify and sign in" : "Send OTP"}
+                {flow === "pin"
+                  ? "Sign in with PIN"
+                  : flow === "set-pin"
+                    ? "Save PIN & sign in"
+                    : otpSent
+                      ? "Verify OTP"
+                      : "Send OTP"}
               </>
             )}
           </Button>
 
           {/* OTP ACTIONS */}
-          {otpSent && (
+          {flow === "otp" && otpSent && (
             <div className="flex items-center justify-between text-xs">
               {/* ONLY SHOW WHEN NUMBER IS LOCKED */}
               {phoneLocked && (
@@ -565,14 +728,62 @@ export default function BusinessLogin() {
           )}
 
           {/* EXPIRED MESSAGE */}
-          {otpSent && timeLeft <= 0 && (
+          {flow === "otp" && otpSent && timeLeft <= 0 && (
             <p className="text-center text-xs text-destructive">
               Your OTP has expired. Please request a new OTP.
             </p>
           )}
 
         </form>
-        <div className="mt-7 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-success" />Secure OTP verification</div>
+        {flow === "pin" && (
+          <div className="mt-4 space-y-3">
+            <button
+              type="button"
+              className="w-full rounded-lg border border-primary px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary/5"
+              onClick={() => { setPinMessage(""); setResetPin(false); setOtpSent(false); setFlow("otp"); }}
+            >
+              New here? Sign up with OTP
+            </button>
+            <button type="button" className="block w-full text-center text-sm text-muted-foreground underline" onClick={() => { setPinMessage(""); setFlow("otp"); setResetPin(true); setOtpSent(false); setPhoneLocked(false); }}>
+              Forgot PIN?
+            </button>
+          </div>
+        )}
+        {flow === "otp" && !otpSent && (
+          <div className="mt-4 flex justify-between text-sm">
+            <button type="button" className="text-primary underline" onClick={() => { setResetPin(false); setFlow("pin"); }}>
+              Already have a PIN? Sign in
+            </button>
+            {resetPin ? (
+              <button
+                type="button"
+                className="text-primary underline"
+                onClick={() => setResetPin(false)}
+              >
+                New Here? Sign up with OTP
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="text-primary underline"
+                onClick={() => setResetPin(true)}
+              >
+                Forgot PIN?
+              </button>
+            )}
+          </div>
+        )}
+        {flow === "otp" && otpSent && (
+          <button type="button" className="mt-4 w-full text-center text-sm font-medium text-primary underline" onClick={backToPin} disabled={loading}>
+            Back to PIN sign-in
+          </button>
+        )}
+        {flow === "set-pin" && (
+          <button type="button" className="mt-4 w-full text-sm text-primary underline" onClick={backToLogin} disabled={loading}>
+            Back to sign in
+          </button>
+        )}
+        <div className="mt-7 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-success" />{flow === "pin" ? "Sign in securely with your PIN" : "Secure OTP verification"}</div>
       </Card>
         </section>
       </div>

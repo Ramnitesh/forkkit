@@ -4,6 +4,7 @@ import { json, err } from "@/api/_lib/helpers";
 import { requirePermission } from "@/api/_lib/auth";
 import { supportsDelivery } from "@/lib/business-capabilities";
 import { normalizeOrderItems } from "@/lib/order-items";
+import { applyResourcePricing } from "@/lib/bookings";
 import { applyMembershipDiscount } from "@/lib/membership";
 import { getTenantEnabledModules } from "@/lib/wallet";
 import { computeOrderPricing } from "@/lib/order-pricing";
@@ -23,13 +24,39 @@ export async function POST(request) {
     const db = getDb();
     const body = await request.json();
 
-    const items = normalizeOrderItems(body.items)
+    let items = normalizeOrderItems(body.items)
       .filter((item) => item.name)
       .slice(0, 200);
 
     if (!items.length) {
       return err("Add at least one item", 400);
     }
+
+    /*
+     * Resource lines quote at the tenant's current price and unit count,
+     * never the cart's cached copy. Same helper the write path uses, so the
+     * preview and the saved total cannot drift apart.
+     */
+    const resourcePricing = await applyResourcePricing(db, {
+      tenantId: user.tenantId,
+      items,
+      resourceQuantities: body.resourceQuantities,
+      resourceIds: [
+        body.resourceId,
+        ...(Array.isArray(body.resourceIds) ? body.resourceIds : []),
+      ],
+      scheduledAt: body.scheduledAt,
+      checkOut: body.checkOut,
+      nights: body.nights,
+      outletId: body.outletId,
+      excludeOrderId: body.excludeOrderId,
+    });
+
+    if (!resourcePricing.ok) {
+      return err(resourcePricing.error, 400);
+    }
+
+    items = resourcePricing.items;
 
     const mode = String(body.mode || "pickup").trim().toLowerCase();
 

@@ -28,6 +28,7 @@ import {
   Info,
 } from "lucide-react";
 
+import { productRef } from "@/lib/product-slug";
 import {
   getDayShifts,
   getDayHoursDetail,
@@ -1153,7 +1154,7 @@ function PopularProduct({
     <Card className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
       <div className="flex gap-3 p-3">
         <Link
-          href={getProductUrl(slug, product.id)}
+          href={getProductUrl(slug, product)}
           className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl bg-slate-100 p-1"
         >
           {product.images?.[0] ? (
@@ -1177,7 +1178,7 @@ function PopularProduct({
 
         <div className="min-w-0 flex-1 py-1">
           <Link
-            href={getProductUrl(slug, product.id)}
+            href={getProductUrl(slug, product)}
             className="line-clamp-2 text-sm font-bold text-slate-900 hover:underline"
           >
             {product.name}
@@ -1260,7 +1261,7 @@ function RestaurantProductCard({
           {/* IMAGE */}
 
           <Link
-            href={getProductUrl(slug, product.id, category.icon)}
+            href={getProductUrl(slug, product, category.icon)}
             className="relative h-[125px] w-[125px] overflow-hidden rounded-2xl bg-slate-100 p-1"
           >
             {product.images?.[0] ? (
@@ -1322,7 +1323,7 @@ function RestaurantProductCard({
             <div>
               {product.available ? (
                 <Link
-                  href={getProductUrl(slug, product.id, category.icon)}
+                  href={getProductUrl(slug, product, category.icon)}
                   className="line-clamp-2 text-[15px] font-bold leading-5 text-slate-900 hover:underline"
                 >
                   {product.name}
@@ -1363,7 +1364,7 @@ function RestaurantProductCard({
                   Unavailable
                 </Button>
               ) : needsCustomization ? (
-                <Link href={getProductUrl(slug, product.id, category.icon)}>
+                <Link href={getProductUrl(slug, product, category.icon)}>
                   <Button
                     size="sm"
                     className="h-8 shrink-0 rounded-lg px-3 text-[11px] font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
@@ -1472,8 +1473,8 @@ function ProductAction({
    PRODUCT URL
 ========================================================= */
 
-function getProductUrl(slug, productId, icon) {
+function getProductUrl(slug, product, icon) {
   const query = icon ? `?cat=${encodeURIComponent(icon)}` : "";
 
-  return `/t/${slug}/product/${productId}${query}`;
+  return `/t/${slug}/product/${productRef(product)}${query}`;
 }

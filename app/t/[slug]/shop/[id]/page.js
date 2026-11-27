@@ -16,6 +16,11 @@ import IndociaFooter from "@/components/slug/indocia-footer";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
+import {
+  selectionFromVariantQuery,
+  variantQueryFromSelection,
+} from "@/lib/variant-query";
 import {
   ProductCard,
   formatInr,
@@ -119,7 +124,15 @@ export default function RetailProductPage() {
           initialVariants[variant.id || `variant-${index}`] = 0;
         });
 
-        setVariantIdx(initialVariants);
+        const selectedFromUrl = selectionFromVariantQuery(
+          window.location.search,
+          data.product.variants || [],
+        );
+
+        setVariantIdx({
+          ...initialVariants,
+          ...(selectedFromUrl || {}),
+        });
         setLoading(false);
 
         if (data.product.categoryId) {
@@ -153,6 +166,32 @@ export default function RetailProductPage() {
       cancelled = true;
     };
   }, [slug, id]);
+
+  useEffect(() => {
+    if (!product || typeof window === "undefined") return;
+
+    const value = variantQueryFromSelection(product.variants || [], variantIdx);
+    const url = new URL(window.location.href);
+    const canonicalRef = product.slug || product.id;
+
+    if (canonicalRef && canonicalRef !== id) {
+      const parts = url.pathname.split("/");
+      parts[parts.length - 1] = encodeURIComponent(canonicalRef);
+      url.pathname = parts.join("/");
+    }
+
+    if (value) {
+      url.searchParams.set("variant", value);
+    } else {
+      url.searchParams.delete("variant");
+    }
+
+    window.history.replaceState(
+      null,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [product, variantIdx, id]);
 
   const p = product;
 
@@ -221,7 +260,7 @@ export default function RetailProductPage() {
 
   const openRelated = useCallback(
     (item) => {
-      router.push(getTenantUrl(slug, `/shop/${item.id}`));
+      router.push(getTenantUrl(slug, `/shop/${productRef(item)}`));
     },
     [router, slug],
   );

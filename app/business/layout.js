@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
-import { getTenantUrl } from "@/lib/navigation";
+import { getTenantUrl, openAppRoute } from "@/lib/navigation";
 import { useTenantStore } from "@/lib/tenant-store";
 import {
   useOutletStore,
@@ -40,7 +40,6 @@ import { canAccessBusinessRoute } from "@/lib/business-route-access";
 import { resolveReturnSettings } from "@/lib/return-settings";
 import ActivityTracker from "@/components/analytics/ActivityTracker";
 import BusinessErrorTracker from "@/components/analytics/BusinessErrorTracker";
-import MicrosoftClarity from "@/components/analytics/microsoft-clarity";
 import AppHeader from "@/components/business/app-header";
 
 export default function BusinessLayout({ children }) {
@@ -317,7 +316,6 @@ export default function BusinessLayout({ children }) {
       {/* Reports dashboard page views for tenant activity analytics. */}
       <ActivityTracker />
       <BusinessErrorTracker />
-      <MicrosoftClarity />
 
       {/* Backdrop (mobile only) */}
       {sidebarOpen && (
@@ -335,7 +333,7 @@ export default function BusinessLayout({ children }) {
           <Link href="/" className="hidden lg:flex lg:items-center">
             <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
-                src="/indocia.webp"
+                src="/indocia.webp?v=2"
                 alt="Indocia"
                 className="h-12 w-28 rounded-xl object-cover"
               />
@@ -409,7 +407,7 @@ export default function BusinessLayout({ children }) {
                 Returns
               </NavItem>
             )}
-          {canAccess(permissions, "resources", "read") && hasModule("resources") && (
+          {canAccess(permissions, "resources", "read") && hasModule("bookings") && (
             <NavItem href="/business/resources" icon={Armchair}>
               Resources
             </NavItem>
@@ -541,12 +539,15 @@ export default function BusinessLayout({ children }) {
             </span>
           </Link>
           {tenant?.slug && (
-            <Link href={getTenantUrl(tenant.slug)} target="_blank">
-              <Button variant="secondary" size="sm" className="mb-2 w-full">
-                <Store className="h-3.5 w-3.5 mr-2" />
-                View storefront
-              </Button>
-            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mb-2 w-full"
+              onClick={() => openAppRoute(getTenantUrl(tenant.slug))}
+            >
+              <Store className="h-3.5 w-3.5 mr-2" />
+              View storefront
+            </Button>
           )}
         </div>
       </aside>

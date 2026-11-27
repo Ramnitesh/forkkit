@@ -12,6 +12,7 @@ import IndociaFooter from "@/components/slug/indocia-footer";
 import { useTenantTheme } from "@/components/slug/tenant-theme-provider";
 import { useWishlistStore } from "@/lib/wishlist-store";
 import { getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 import { WishlistRow } from "@/components/slug/templates/industry/shared/wishlist-row";
 import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty";
 import { useStorefrontCart } from "@/components/slug/templates/industry/shared/cart-add";
@@ -89,7 +90,7 @@ export default function WishlistPage() {
 
   const openProduct = useCallback(
     (product) => {
-      router.push(getTenantUrl(slug, `/shop/${product.id}`));
+      router.push(getTenantUrl(slug, `/shop/${productRef(product)}`));
     },
     [router, slug],
   );

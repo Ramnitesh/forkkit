@@ -12,6 +12,7 @@ import { normalizeBadges } from "@/lib/badges";
 import { sanitizeVariants, sanitizeAddons } from "@/lib/product-sync";
 import { normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
+import { uniqueProductSlug } from "@/lib/product-slug";
 
 const jsonValue = (value) => JSON.stringify(value ?? []);
 
@@ -44,6 +45,7 @@ export async function GET(request) {
             "categoryId",
             "outletId",
             name,
+            slug,
             description,
             images,
             price,
@@ -266,6 +268,15 @@ export async function POST(request) {
     const labelKind = resolveProductLabel(tenantRows[0] || {}).kind;
 
     const productId = crypto.randomUUID();
+    const slug = await uniqueProductSlug(db, user.tenantId, name, {
+      preferred: body.slug,
+      description: body.description,
+      price,
+      discountPrice,
+      variant: body.variants,
+      id: productId,
+    });
+
     const result = await db.query(
       `
         INSERT INTO products (
@@ -274,6 +285,7 @@ export async function POST(request) {
           "categoryId",
           "outletId",
           name,
+          slug,
           description,
           images,
           price,
@@ -291,13 +303,14 @@ export async function POST(request) {
           "expiryDate",
           "labelConfig"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, NULL, $10::jsonb, $11, $12, $13, $14::jsonb, $15::jsonb, $16, $17, $18::date, $19::date, $20::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, NULL, $11::jsonb, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18, $19::date, $20::date, $21::jsonb)
         RETURNING
           id,
           "tenantId",
           "categoryId",
           "outletId",
           name,
+          slug,
           description,
           images,
           price,
@@ -321,6 +334,7 @@ export async function POST(request) {
         categoryId,
         outletId,
         name,
+        slug,
         String(body.description || ""),
         jsonValue(images),
         price,

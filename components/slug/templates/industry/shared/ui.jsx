@@ -61,7 +61,13 @@ export function useEntitlements(tenant, ent) {
       : [];
 
     const canBook = supportsBookings(template);
-    const bookingsEntitled = ent?.bookings === true || canBook;
+    /*
+     * Template capability says "this kind of business can book"; the feature
+     * says "this store has bookings switched on". Treating capability as
+     * entitlement showed a booking CTA that only 403'd on submit.
+     */
+    const bookingsEntitled =
+      ent?.bookings === true || modules.includes(BOOKINGS_KEY);
 
     return {
       template,

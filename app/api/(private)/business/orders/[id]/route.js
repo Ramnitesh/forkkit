@@ -34,6 +34,7 @@ import {
 } from "@/lib/notifications";
 import { resolveAssignedStaffId } from "@/lib/assign-staff";
 import {
+  applyResourcePricing,
   createBooking,
   normalizeBookingType,
   normalizeResourceIds,
@@ -100,6 +101,7 @@ const SETTLED_RECORD_FIELDS = [
   "assignedStaffId",
   "resourceId",
   "resourceIds",
+  "resourceQuantities",
   "outletId",
   "paymentType",
   "paymentAmount",
@@ -215,6 +217,28 @@ const ORDER_PROJECTION = `
         ELSE NULL
       END
     ) AS "resourceIds",
+    COALESCE(
+      (
+        SELECT json_object_agg(
+          br."resourceId",
+          COALESCE(br.quantity, 1)
+        )
+        FROM booking_resources br
+        WHERE br."bookingId" = orders."bookingId"
+          AND br."tenantId" = orders."tenantId"
+      ),
+      CASE
+        WHEN orders."resourceId" IS NOT NULL
+          THEN json_build_object(
+            orders."resourceId",
+            COALESCE(
+              (orders.customer->'resourceQuantities'->>orders."resourceId")::int,
+              1
+            )
+          )
+        ELSE NULL
+      END
+    ) AS "resourceQuantities",
     inv."invoiceId",
     inv."invoiceNumber",
     inv."invoiceStatus"
@@ -885,6 +909,49 @@ export async function PATCH(request, { params }) {
   const itemsProvided = Array.isArray(body.items);
 
   /*
+   * Resource lines on a saved booking are re-priced from the resource row,
+   * not trusted from the edit form. The same helper the create/quote paths
+   * use also caps each unit count at `stockQty` and validates active ids.
+   */
+  const resourcePricingProvided =
+    itemsProvided ||
+    body.resourceIds !== undefined ||
+    body.resourceId !== undefined ||
+    body.resourceQuantities !== undefined;
+
+  let resourcePricing = {
+    ok: true,
+    items: null,
+    resourceIds: null,
+    resourceId: null,
+    resourceQuantities: null,
+  };
+
+  if (resourcePricingProvided) {
+    resourcePricing = await applyResourcePricing(db, {
+      tenantId: user.tenantId,
+      items: itemsProvided
+        ? normalizeOrderItems(body.items)
+        : normalizeOrderItems(beforeSnapshot.items),
+      resourceQuantities: body.resourceQuantities,
+      resourceIds: [
+        body.resourceId,
+        ...(Array.isArray(body.resourceIds) ? body.resourceIds : []),
+      ],
+      scheduledAt: body.scheduledAt,
+      checkOut: body.checkOut,
+      nights: body.nights,
+      outletId: body.outletId,
+      /* The record being edited must not count against itself. */
+      excludeOrderId: orderId,
+    });
+
+    if (!resourcePricing.ok) {
+      return err(resourcePricing.error, 400);
+    }
+  }
+
+  /*
    * A draw from the membership pot, resolved here rather than at the wallet
    * block further down because it changes what this block has to do.
    *
@@ -973,7 +1040,7 @@ export async function PATCH(request, { params }) {
     const beforeItems = normalizeOrderItems(beforeSnapshot.items);
 
     const normalizedItems = itemsProvided
-      ? normalizeOrderItems(body.items)
+      ? resourcePricing.items || normalizeOrderItems(body.items)
       : beforeItems;
 
     const subtotal = itemsSubtotal(normalizedItems);
@@ -1193,6 +1260,16 @@ export async function PATCH(request, { params }) {
         gets("guests", existing.guests) === undefined
           ? existing.guests ?? null
           : Number(gets("guests", existing.guests)),
+      /*
+       * Keep the shared stay snapshot when a generic edit touches the
+       * customer block, and mirror the per-resource counts written to the
+       * booking layer on this save.
+       */
+      ...(existing.stay ? { stay: existing.stay } : {}),
+      resourceQuantities:
+        resourcePricing.resourceQuantities !== null
+          ? resourcePricing.resourceQuantities
+          : existing.resourceQuantities || {},
     };
 
     /*
@@ -1956,34 +2033,18 @@ export async function PATCH(request, { params }) {
      RESOURCES (optional, bookings; one booking may use many)
   ------------------------------------------------------- */
 
-  if (body.resourceIds !== undefined || body.resourceId !== undefined) {
-    const requestedResourceIds = normalizeResourceIds([
-      body.resourceId,
-      ...(Array.isArray(body.resourceIds) ? body.resourceIds : []),
-    ]);
-
-    let nextResourceIds = [];
-
-    if (requestedResourceIds.length > 0) {
-      const { rows: resourceRows } = await db.query(
-        `
-          SELECT id FROM resources
-          WHERE "tenantId" = $1
-            AND "isActive" = true
-            AND id = ANY($2::text[])
-        `,
-        [user.tenantId, requestedResourceIds],
-      );
-
-      const found = new Set(resourceRows.map((row) => row.id));
-
-      if (requestedResourceIds.some((id) => !found.has(id))) {
-        return err("One or more selected resources are not available", 400);
-      }
-
-      nextResourceIds = requestedResourceIds;
-    }
-
+  if (
+    body.resourceIds !== undefined ||
+    body.resourceId !== undefined ||
+    body.resourceQuantities !== undefined
+  ) {
+    /*
+     * Already validated and capped by `applyResourcePricing` above; using
+     * its selections here keeps the register's per-resource counts in sync
+     * with the bill and the booking_resources rows.
+     */
+    const nextResourceIds = resourcePricing.resourceIds || [];
+    const nextResourceQuantities = resourcePricing.resourceQuantities || {};
     const nextResourceId = nextResourceIds[0] || null;
 
     setParts.push(`"resourceId"=$${index++}`);
@@ -2001,6 +2062,7 @@ export async function PATCH(request, { params }) {
         tenantId: user.tenantId,
         bookingId: nextBookingId,
         resourceIds: nextResourceIds,
+        resourceQuantities: nextResourceQuantities,
       });
 
       await db.query(
@@ -2021,6 +2083,7 @@ export async function PATCH(request, { params }) {
         customer: beforeSnapshot.customer,
         resourceId: nextResourceId,
         resourceIds: nextResourceIds,
+        resourceQuantities: nextResourceQuantities,
         assignedStaffId: beforeSnapshot.assignedStaffId,
         scheduledAt: beforeSnapshot.scheduledAt,
         status: beforeSnapshot.status,

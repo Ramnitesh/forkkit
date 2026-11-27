@@ -18,6 +18,7 @@ import {
   MessageCircleMore,
 } from "lucide-react";
 import { getGoogleMapsUrl, getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 import {
   normalizePhone,
   whatsappNumber as waNumber,
@@ -715,7 +716,7 @@ export default function BusinessTemplate({
                 }}
               >
                 <Link
-                  href={tenantUrl(`/product/${product.id}`)}
+                  href={tenantUrl(`/product/${productRef(product)}`)}
                   onClick={(event) => {
                     event.preventDefault();
 

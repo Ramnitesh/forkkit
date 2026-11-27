@@ -75,7 +75,7 @@ export default async function BlogPostPage({ params }) {
           {post.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/50"
+              className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary/80"
             >
               {tag}
             </span>
@@ -87,7 +87,7 @@ export default async function BlogPostPage({ params }) {
         </h1>
 
         <div className="mt-5 flex items-center gap-3 text-sm text-white/40">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-fuchsia-500 text-xs font-bold text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-xs font-bold text-white">
             IN
           </span>
           <span>Indocia Team</span>
@@ -120,7 +120,7 @@ export default async function BlogPostPage({ params }) {
             </Link>
             <Link
               href="/industries"
-              className="rounded-full border border-white/15 /5 px-5 py-2.5 text-sm font-semibold /70 transition border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white/80 transition hover:bg-white/10"
             >
               Browse industries
             </Link>
@@ -137,7 +137,7 @@ export default async function BlogPostPage({ params }) {
                 <Link
                   key={href}
                   href={href}
-                  className="rounded-xl border border-input bg-secondary px-4 py-3 text-sm font-semibold text-secondary-foreground transition hover:bg-secondary/80"
+                  className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white/70 transition hover:border-primary/40 hover:bg-white/10"
                 >
                   {href.replace(/^\//, "").replace(/-/g, " ")} →
                 </Link>

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { getTenantUrl } from "@/lib/navigation";
+import { productRef } from "@/lib/product-slug";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { getReadableTextColor } from "@/lib/utils";
@@ -32,7 +33,7 @@ function ThaliProduct({
 
   const productUrl = getTenantUrl(
     slug,
-    `/product/${product.id}?cat=${encodeURIComponent(category?.icon || "")}`,
+    `/product/${productRef(product)}?cat=${encodeURIComponent(category?.icon || "")}`,
   );
 
   return (

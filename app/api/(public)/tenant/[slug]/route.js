@@ -60,6 +60,7 @@ export async function GET(request, { params }) {
         "categoryId",
         "outletId",
         name,
+        slug,
         description,
         images,
         price,

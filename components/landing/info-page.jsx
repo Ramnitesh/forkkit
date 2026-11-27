@@ -98,7 +98,7 @@ export default function InfoPage({ page }) {
               <ul className="mt-5 space-y-3 text-white/70">
                 {section.list.map((item) => (
                   <li key={item} className="flex gap-3">
-                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-400" />
+                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                     <span className="leading-7">{item}</span>
                   </li>
                 ))}
@@ -140,14 +140,14 @@ export default function InfoPage({ page }) {
           <p className="mt-3 text-base opacity-90">{page.cta.description}</p>
           <Link
             href="/signup"
-            className="mt-6 inline-block rounded-full px-8 py-3.5 text-sm font-bold shadow-2xl transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            className="mt-6 inline-block rounded-full bg-white px-8 py-3.5 text-sm font-bold text-neutral-900 shadow-2xl transition hover:bg-white/90"
           >
             {page.cta.button} →
           </Link>
         </div>
       </section>
 
-      <div className="pb-16">
+      <div>
         <Footer config={config} />
       </div>
     </div>
