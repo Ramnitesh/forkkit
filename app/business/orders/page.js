@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { FilterButton } from "@/components/business/filter-button";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
@@ -104,11 +105,6 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -4703,7 +4699,7 @@ function OrdersWorkspace() {
 
   if (loading) {
     return (
-      <div className="space-y-2">
+      <div className="orders-page space-y-2">
         <div className="flex h-8 items-center gap-2">
           <Badge variant="secondary" className="shrink-0 text-[10px]">
             …
@@ -4723,7 +4719,7 @@ function OrdersWorkspace() {
   // ============================================================
 
   return (
-    <div className="space-y-3">
+    <div className="orders-page space-y-3">
       {/* TYPE FILTER TABS - icon-led on every size, stacked on mobile, with
           the count badged onto the icon. */}
       <nav className="flex flex-col gap-2 border-b border-border/80 pb-1 sm:flex-row sm:items-end sm:justify-between">
@@ -4925,7 +4921,7 @@ function OrdersWorkspace() {
                 />
               </div>
 
-              <Popover
+              <FilterButton
                 open={filtersOpen}
                 onOpenChange={(open) => {
                   setFiltersOpen(open);
@@ -4937,46 +4933,11 @@ function OrdersWorkspace() {
                     });
                   }
                 }}
+                activeCount={[dateFrom || dateTo, paymentFilter, searchTerm].filter(
+                  Boolean,
+                ).length}
+                contentClassName="max-h-[80vh] space-y-3 overflow-y-auto p-3"
               >
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={hasActiveFilters ? "default" : "outline"}
-                    className={`h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${hasActiveFilters ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
-                  >
-                    <svg
-                      className="mr-1.5 h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      ></path>
-                    </svg>
-                    Filters
-                    {hasActiveFilters && (
-                      <span className="ml-1.5 rounded-full bg-card/20 px-1.5 py-0.5 text-[10px] font-bold">
-                        {
-                          [
-                            dateFrom || dateTo,
-                            paymentFilter,
-                            searchTerm,
-                          ].filter(Boolean).length
-                        }
-                      </span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-
-                <PopoverContent
-                  align="end"
-                  className="max-h-[80vh] w-[min(320px,calc(100vw-2rem))] space-y-3 overflow-y-auto p-3"
-                >
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       Date range
@@ -5104,8 +5065,7 @@ function OrdersWorkspace() {
                       Clear all filters
                     </Button>
                   )}
-                </PopoverContent>
-              </Popover>
+              </FilterButton>
             </div>
 
             {hasActiveFilters && (
@@ -5442,62 +5402,17 @@ function OrdersWorkspace() {
                     />
                   </div>
 
-                  <Popover
+                  <FilterButton
                     open={resourceFiltersOpen}
                     onOpenChange={setResourceFiltersOpen}
+                    activeCount={[
+                      resourceFloorFilter !== "all",
+                      resourceTypeFilter !== "all",
+                      resourceStatusFilter !== "all",
+                      resourceSort !== "name",
+                    ].filter(Boolean).length}
+                    contentClassName="space-y-3 p-3"
                   >
-                    <PopoverTrigger asChild>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={
-                          resourceFloorFilter !== "all" ||
-                          resourceTypeFilter !== "all" ||
-                          resourceStatusFilter !== "all" ||
-                          resourceSort !== "name"
-                            ? "default"
-                            : "outline"
-                        }
-                        className={`h-9 shrink-0 rounded-lg px-3 text-xs font-semibold ${resourceFloorFilter !== "all" || resourceTypeFilter !== "all" || resourceStatusFilter !== "all" || resourceSort !== "name" ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
-                      >
-                        <svg
-                          className="mr-1.5 h-3.5 w-3.5"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                          ></path>
-                        </svg>
-                        Filters
-                        {[
-                          resourceFloorFilter !== "all",
-                          resourceTypeFilter !== "all",
-                          resourceStatusFilter !== "all",
-                          resourceSort !== "name",
-                        ].filter(Boolean).length > 0 && (
-                          <span className="ml-1.5 rounded-full bg-card/20 px-1.5 py-0.5 text-[10px] font-bold">
-                            {
-                              [
-                                resourceFloorFilter !== "all",
-                                resourceTypeFilter !== "all",
-                                resourceStatusFilter !== "all",
-                                resourceSort !== "name",
-                              ].filter(Boolean).length
-                            }
-                          </span>
-                        )}
-                      </Button>
-                    </PopoverTrigger>
-
-                    <PopoverContent
-                      align="end"
-                      className="w-[min(300px,calc(100vw-2rem))] space-y-3 p-3"
-                    >
                       <div className="space-y-1.5">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                           Floor
@@ -5606,8 +5521,7 @@ function OrdersWorkspace() {
                       >
                         Reset filters
                       </Button>
-                    </PopoverContent>
-                  </Popover>
+                  </FilterButton>
 
                   {canEditResources && (
                     <Button
@@ -5923,7 +5837,7 @@ function OrdersWorkspace() {
                                 onClick={() =>
                                   openCreateBookingForResource(resource)
                                 }
-                                className="h-7 flex-1 rounded-full border-0 bg-[#f8e9e6] px-2 text-[10px] font-semibold text-[#b93824] shadow-none hover:bg-[#f4ddd9] hover:text-[#a32e1d]"
+                                className="h-7 flex-1 rounded-full bg-primary px-2 text-[10px] font-semibold text-primary-foreground shadow-none hover:bg-primary/90"
                               >
                                 <Plus className="mr-1 h-3 w-3" />
                                 New booking
@@ -7153,42 +7067,12 @@ function OrdersWorkspace() {
                             />
                           </div>
 
-                          <Popover
+                          <FilterButton
                             open={resourceBookingFiltersOpen}
                             onOpenChange={setResourceBookingFiltersOpen}
+                            activeCount={resourceHasActiveFilters ? 1 : 0}
+                            contentClassName="max-h-[80vh] space-y-3 overflow-y-auto p-3"
                           >
-                            <PopoverTrigger asChild>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant={
-                                  resourceHasActiveFilters
-                                    ? "default"
-                                    : "outline"
-                                }
-                                className={`h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${resourceHasActiveFilters ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
-                              >
-                                <svg
-                                  className="mr-1.5 h-4 w-4"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth="2"
-                                  ></path>
-                                </svg>
-                                Filters
-                              </Button>
-                            </PopoverTrigger>
-
-                            <PopoverContent
-                              align="end"
-                              className="max-h-[80vh] w-[min(300px,calc(100vw-2rem))] space-y-3 overflow-y-auto p-3"
-                            >
                               <div className="space-y-1.5">
                                 <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                                   Date range
@@ -7334,8 +7218,7 @@ function OrdersWorkspace() {
                                   Clear all filters
                                 </Button>
                               )}
-                            </PopoverContent>
-                          </Popover>
+                          </FilterButton>
                         </div>
 
                         {resourceHasActiveFilters && (
@@ -7998,7 +7881,7 @@ function OrdersWorkspace() {
                           <Button
                             variant="outline"
                             size="icon"
-                            aria-label="Next month"
+                            aria-label="Next month"  
                             onClick={() => goResourceMonth(1)}
                             className="h-8 w-8 rounded-lg"
                           >

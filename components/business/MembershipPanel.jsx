@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { goBackWithinPage, pushBackLayer } from "@/lib/navigation";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -176,8 +177,37 @@ export default function MembershipPanel({ embedded = false }) {
   useEffect(() => {
     if (!requestedMembershipId || !data) return;
 
-    openUsage(requestedMembershipId);
+    openUsage(requestedMembershipId, false);
   }, [requestedMembershipId, data]);
+
+  function openPlanDetail(planId) {
+    const id = String(planId);
+
+    if (selectedPlanId === id) return;
+
+    if (!selectedPlanId) {
+      pushBackLayer(() => setSelectedPlanId(null), "membership-plan-detail");
+    }
+
+    setSelectedPlanId(id);
+  }
+
+  function closePlanDetail() {
+    goBackWithinPage(() => setSelectedPlanId(null));
+  }
+
+  function closeUsage() {
+    goBackWithinPage(() => setUsage(null));
+  }
+
+  function openMembershipAction(action) {
+    pushBackLayer(() => setMembershipAction(null), "membership-action");
+    setMembershipAction(action);
+  }
+
+  function closeMembershipAction() {
+    goBackWithinPage(() => setMembershipAction(null));
+  }
 
   async function post(body, successMessage) {
     setBusy(true);
@@ -330,7 +360,7 @@ export default function MembershipPanel({ embedded = false }) {
       if (type === "cancel") await cancelMembership(membership.id);
       else await renewMembership(membership);
     } finally {
-      setMembershipAction(null);
+      closeMembershipAction();
     }
   }
 
@@ -474,7 +504,7 @@ export default function MembershipPanel({ embedded = false }) {
     await post({ action: "delete-group", groupId }, "Group deleted");
   }
 
-  async function openUsage(membershipId) {
+  async function openUsage(membershipId, trackBack = true) {
     setUsageLoading(true);
     setUsage(null);
 
@@ -491,6 +521,10 @@ export default function MembershipPanel({ embedded = false }) {
       if (!res.ok) throw new Error(payload.error || "Failed to load usage");
 
       setUsage(payload);
+
+      if (trackBack) {
+        pushBackLayer(() => setUsage(null), "membership-usage");
+      }
     } catch (error) {
       setNotice({ type: "error", message: error.message });
     } finally {
@@ -711,7 +745,7 @@ export default function MembershipPanel({ embedded = false }) {
                   {selectedPlanId ? (
                     <button
                       type="button"
-                      onClick={() => setSelectedPlanId(null)}
+                      onClick={closePlanDetail}
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-100"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -761,7 +795,7 @@ export default function MembershipPanel({ embedded = false }) {
                 {!selectedPlanId && (
                   <button
                     type="button"
-                    onClick={() => setSelectedPlanId(String(plan.id))}
+                    onClick={() => openPlanDetail(plan.id)}
                     className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-violet-700 transition hover:gap-2 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span>More details</span>
@@ -910,7 +944,7 @@ export default function MembershipPanel({ embedded = false }) {
                                       variant="outline"
                                       onClick={(event) => {
                                         event.stopPropagation();
-                                        setMembershipAction({ type: "renew", membership });
+                                        openMembershipAction({ type: "renew", membership });
                                       }}
                                       aria-label="Renew membership"
                                       title="Renew membership"
@@ -924,7 +958,7 @@ export default function MembershipPanel({ embedded = false }) {
                                       variant="outline"
                                       onClick={(event) => {
                                         event.stopPropagation();
-                                        setMembershipAction({ type: "cancel", membership });
+                                        openMembershipAction({ type: "cancel", membership });
                                       }}
                                       aria-label="Cancel membership"
                                       title="Cancel membership"
@@ -1066,7 +1100,7 @@ export default function MembershipPanel({ embedded = false }) {
                                             title="Cancel membership"
                                             onClick={(event) => {
                                               event.stopPropagation();
-                                              setMembershipAction({ type: "cancel", membership });
+                                              openMembershipAction({ type: "cancel", membership });
                                             }}
                                             className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                           >
@@ -1250,7 +1284,7 @@ export default function MembershipPanel({ embedded = false }) {
                     </p>
                   </div>
                   <button
-                    onClick={() => setUsage(null)}
+                    onClick={closeUsage}
                     className="rounded-lg p-1.5 text-sm hover:bg-neutral-100"
                   >
                     ✕
@@ -2125,7 +2159,7 @@ export default function MembershipPanel({ embedded = false }) {
         destructive={membershipAction?.type === "cancel"}
         busy={busy}
         onCancel={() => {
-          if (!busy) setMembershipAction(null);
+          if (!busy) closeMembershipAction();
         }}
         onConfirm={confirmMembershipAction}
       />

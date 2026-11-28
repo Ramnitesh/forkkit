@@ -308,6 +308,16 @@ code {
   filter: none;
 }
 
+/* Orders page primary actions stay solid rose/red, not the orange-tinted brand gradient. */
+.orders-page .bg-primary,
+.orders-page .hover\:bg-primary:hover,
+.orders-page .hover\:bg-primary\/90:hover,
+.orders-page .hover\:bg-primary\/80:hover {
+  background-color: hsl(var(--primary)) !important;
+  background: hsl(var(--primary)) !important;
+  filter: none;
+}
+
 [class*="bg-success-surface"][class*="text-success-foreground"] {
   color: hsl(var(--success)) !important;
 }

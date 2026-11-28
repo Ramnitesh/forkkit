@@ -42,6 +42,11 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  goBackWithinPage,
+  pushBackLayer,
+  replaceTopBackLayer,
+} from "@/lib/navigation";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
@@ -623,6 +628,59 @@ export default function FeaturesPage() {
   const [coupon, setCoupon] = useState(null);
   const [couponLoading, setCouponLoading] = useState(false);
 
+  function openDetails(feature) {
+    if (detailsFeature?.key === feature.key) return;
+
+    if (!detailsFeature) {
+      pushBackLayer(() => setDetailsFeature(null), "features-details");
+    }
+
+    setDetailsFeature(feature);
+  }
+
+  function closeDetails() {
+    goBackWithinPage(() => setDetailsFeature(null));
+  }
+
+  function openManage(key) {
+    if (manageKey === key) return;
+
+    if (!manageKey) {
+      pushBackLayer(() => setManageKey(""), "features-manage");
+    }
+
+    setManageKey(key);
+  }
+
+  function closeManage() {
+    goBackWithinPage(() => setManageKey(""));
+  }
+
+  function openConfig(key) {
+    if (configKey === key) return;
+
+    if (!configKey) {
+      pushBackLayer(() => setConfigKey(""), "features-config");
+    }
+
+    setConfigKey(key);
+  }
+
+  function closeConfig() {
+    goBackWithinPage(() => setConfigKey(""));
+  }
+
+  function openCheckout() {
+    if (checkoutMode) return;
+
+    pushBackLayer(() => setCheckoutMode(false), "features-checkout");
+    setCheckoutMode(true);
+  }
+
+  function closeCheckout() {
+    goBackWithinPage(() => setCheckoutMode(false));
+  }
+
   /*
    * Load the catalog joined with this tenant's activation rows. The
    * server returns each feature's `state` (active / pending / expired /
@@ -722,7 +780,7 @@ export default function FeaturesPage() {
       });
 
       if (upgradeCheckout) {
-        setCheckoutMode(true);
+        openCheckout();
 
         window.setTimeout(() => {
           document
@@ -872,7 +930,7 @@ export default function FeaturesPage() {
    */
   useEffect(() => {
     if (configKey && !isFeatureActive(byKey[configKey])) {
-      setConfigKey("");
+      closeConfig();
     }
   }, [configKey, byKey]);
 
@@ -1052,7 +1110,7 @@ export default function FeaturesPage() {
       setSelected([]);
       setCouponCode("");
       setCoupon(null);
-      setCheckoutMode(false);
+      closeCheckout();
 
       load();
     } catch (error) {
@@ -1095,7 +1153,7 @@ export default function FeaturesPage() {
 
       toast.success(`${feature.label} turned off`);
 
-      setManageKey("");
+      closeManage();
 
       load();
     } catch (error) {
@@ -1632,7 +1690,7 @@ export default function FeaturesPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setDetailsFeature(feature)}
+                    onClick={() => openDetails(feature)}
                     className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm font-semibold text-black transition hover:border-neutral-500 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2 sm:w-fit sm:justify-start"
                     aria-label={`See what ${feature.label} does and when to choose it`}
                   >
@@ -1706,8 +1764,17 @@ export default function FeaturesPage() {
                             variant="outline"
                             className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
                             onClick={() => {
-                              setManageKey("");
-                              setConfigKey(feature.key);
+                              if (configKey === feature.key) {
+                                closeConfig();
+                                return;
+                              }
+
+                              if (manageKey) {
+                                closeManage();
+                                return;
+                              }
+
+                              openConfig(feature.key);
                             }}
                           >
                             {configKey === feature.key
@@ -1724,7 +1791,7 @@ export default function FeaturesPage() {
                             disabled={isSelected}
                             onClick={() => {
                               toggleSelect(feature.key);
-                              setManageKey("");
+                              if (manageKey) closeManage();
                             }}
                           >
                             {isSelected ? "In request" : "Renew 1 year"}
@@ -1747,7 +1814,7 @@ export default function FeaturesPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => setManageKey("")}
+                          onClick={closeManage}
                         >
                           Close
                         </Button>
@@ -1777,7 +1844,7 @@ export default function FeaturesPage() {
                                   featureKey: feature.key,
                                 });
 
-                                setManageKey(feature.key);
+                                openManage(feature.key);
                               }}
                             >
                               <Settings2 className="mr-1 h-3.5 w-3.5" />
@@ -1884,7 +1951,7 @@ export default function FeaturesPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => setConfigKey("")}
+                    onClick={closeConfig}
                   >
                     Close
                   </Button>
@@ -1916,10 +1983,10 @@ export default function FeaturesPage() {
               formError={formError}
               submitting={submitting}
               formatMoney={inr}
-              onBack={() => setCheckoutMode(false)}
+              onBack={closeCheckout}
               onRemoveFeature={(feature) => {
                 toggleSelect(feature.key);
-                if (selected.length === 1) setCheckoutMode(false);
+                if (selected.length === 1) closeCheckout();
               }}
               onCouponCodeChange={(value) => {
                 setCouponCode(value);
@@ -1931,7 +1998,7 @@ export default function FeaturesPage() {
               onClearOrder={() => {
                 setSelected([]);
                 setFormError("");
-                setCheckoutMode(false);
+                closeCheckout();
               }}
             />
           )}
@@ -1942,7 +2009,7 @@ export default function FeaturesPage() {
       <Dialog
         open={Boolean(detailsFeature)}
         onOpenChange={(open) => {
-          if (!open) setDetailsFeature(null);
+          if (!open) closeDetails();
         }}
       >
         {detailsFeature && (
@@ -2857,7 +2924,7 @@ export default function FeaturesPage() {
                 {detailsFeature.key === "customerLogin" ? (
                   <Button
                     variant="outline"
-                    onClick={() => setDetailsFeature(null)}
+                    onClick={closeDetails}
                   >
                     Got it
                   </Button>
@@ -2865,8 +2932,9 @@ export default function FeaturesPage() {
                   <Button
                     variant="outline"
                     onClick={() => {
-                      setDetailsFeature(null);
+                      replaceTopBackLayer(() => setManageKey(""), "features-manage");
                       setManageKey(detailsFeature.key);
+                      setDetailsFeature(null);
                     }}
                   >
                     <Settings2 className="mr-1.5 h-4 w-4" />
@@ -2882,7 +2950,7 @@ export default function FeaturesPage() {
                     className="bg-primary text-primary-foreground hover:bg-primary/90"
                     onClick={() => {
                       toggleSelect(detailsFeature.key);
-                      setDetailsFeature(null);
+                      closeDetails();
                     }}
                   >
                     {selected.includes(detailsFeature.key) ? (
@@ -3054,7 +3122,7 @@ export default function FeaturesPage() {
             </div>
             <Button
               className="shrink-0 rounded-xl font-bold shadow-sm"
-              onClick={() => setCheckoutMode(true)}
+              onClick={openCheckout}
             >
               Go to checkout
               <ArrowRight className="ml-1.5 h-4 w-4" />

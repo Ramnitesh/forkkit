@@ -307,7 +307,7 @@ export function CustomerPickerDialog({
           <Button type="button" variant="outline" onClick={requestClose}>
             Skip
           </Button>
-          <Button type="button" onClick={addManual}>
+          <Button type="button" onClick={addManual} className="primary-solid">
             <UserPlus className="mr-1.5 h-4 w-4" />
             Use customer
           </Button>

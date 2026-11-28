@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import brandTheme from "@/lib/brand-theme";
+import { clearBackLayers } from "@/lib/navigation";
 
 const ROUTE_KEY = "indocia-last-app-route";
 const APP_PREFIXES = ["/business", "/partner", "/platform"];
@@ -53,6 +54,14 @@ function syncSystemChrome(pathname) {
 
 export function Providers({ children }) {
   const pathname = usePathname();
+  const previousPathname = useRef(pathname);
+
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      clearBackLayers(previousPathname.current);
+      previousPathname.current = pathname;
+    }
+  }, [pathname]);
 
   useEffect(() => {
     if (!isAppRoute(pathname)) return;
