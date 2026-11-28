@@ -517,6 +517,18 @@ function SignupForm() {
     const cleanWhatsapp = normalizePhone(currentForm.whatsappNumber);
     const cleanPhone = normalizePhone(currentForm.phone);
 
+    /* Drop-off follow-up needs the owner details the visitor typed before
+     * abandoning. They are sent only on signup lifecycle events. */
+    const trackSignup = (eventType, pagePath) =>
+      sendVisitorEvent(eventType, {
+        visitorId: getVisitorId(),
+        pagePath,
+        ...getFirstTouchAttribution(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+        ownerName: currentForm.ownerName.trim(),
+        ownerPhone: cleanPhone,
+      });
+
     if (!currentForm.ownerName.trim()) {
       toast.error("Please enter your name");
       return;
@@ -562,19 +574,9 @@ function SignupForm() {
       let accessToken = verifiedSignup?.accessToken || null;
 
       if (!accessToken && !otpSent) {
-        sendVisitorEvent("signup_attempt", {
-          visitorId: getVisitorId(),
-          pagePath: "/signup",
-          ...getFirstTouchAttribution(),
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
-        });
+        trackSignup("signup_attempt", "/signup");
         await requestLoginOtp(cleanPhone, { requireUserExists: false });
-        sendVisitorEvent("signup_otp_sent", {
-          visitorId: getVisitorId(),
-          pagePath: "/signup/otp",
-          ...getFirstTouchAttribution(),
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
-        });
+        trackSignup("signup_otp_sent", "/signup/otp");
         setOtpSent(true);
         setOtpPhone(cleanPhone);
         setOtp("");
@@ -584,12 +586,7 @@ function SignupForm() {
       }
 
       if (!accessToken) {
-        sendVisitorEvent("signup_verification_attempt", {
-          visitorId: getVisitorId(),
-          pagePath: "/signup/verify",
-          ...getFirstTouchAttribution(),
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
-        });
+        trackSignup("signup_verification_attempt", "/signup/verify");
 
         accessToken = await verifyLoginOtp(cleanPhone, otp);
       }
@@ -639,12 +636,10 @@ function SignupForm() {
     } catch (error) {
       console.error("Phone signup error:", error);
 
-      sendVisitorEvent("signup_failed", {
-        visitorId: getVisitorId(),
-        pagePath: verifiedSignup ? "/signup/create" : otpSent ? "/signup/verify" : "/signup/otp",
-        ...getFirstTouchAttribution(),
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
-      });
+      trackSignup(
+        "signup_failed",
+        verifiedSignup ? "/signup/create" : otpSent ? "/signup/verify" : "/signup/otp",
+      );
 
       toast.error(error instanceof Error ? error.message : "Signup failed");
     } finally {

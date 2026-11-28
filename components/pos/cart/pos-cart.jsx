@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import {
   BadgePercent,
+  Banknote,
   Bike,
   CalendarClock,
   CheckCircle2,
@@ -11,6 +13,7 @@ import {
   CreditCard,
   Crown,
   LayoutGrid,
+  Lock,
   MapPin,
   MessageCircle,
   Minus,
@@ -42,14 +45,21 @@ import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import OrderItemOptions from "@/components/business/OrderItemOptions";
 import { resolveProductMessage } from "@/lib/product-message";
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
+import { featureDetailsHref } from "@/lib/feature-upgrade";
 
 const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash", icon: Wallet },
+  { id: "cash", label: "Cash", icon: Banknote },
   { id: "upi", label: "UPI", icon: Smartphone },
   { id: "card", label: "Card", icon: CreditCard },
   { id: "membership", label: "Membership", icon: Crown },
   { id: "wallet", label: "Wallet", icon: Wallet },
 ];
+
+/* Payment rails whose feature must be enabled before they can be used. */
+const FEATURE_HELP = {
+  membership: { featureKey: "membership", label: "Membership" },
+  wallet: { featureKey: "customerWallet", label: "Customer Wallet" },
+};
 
 const FULFILLMENT = [
   { id: "dine-in", label: "Dine In", icon: UtensilsCrossed },
@@ -92,6 +102,8 @@ export default function PosCart({
   customer,
   membership,
   walletInfo,
+  membershipFeatureEnabled = true,
+  walletFeatureEnabled = true,
   applyMembership,
   pricing,
   mode,
@@ -756,6 +768,38 @@ export default function PosCart({
                       <div className="grid grid-cols-5 gap-1">
                         {PAYMENT_METHODS.map((method) => {
                           const Icon = method.icon;
+                          const help = FEATURE_HELP[method.id] || null;
+                          const featureDisabled =
+                            Boolean(help) &&
+                            !(method.id === "membership"
+                              ? membershipFeatureEnabled
+                              : walletFeatureEnabled);
+
+                          /*
+                           * A disabled feature keeps its rail visible, but as a
+                           * clearly different box with a lock badge. Tapping it
+                           * opens that feature's "How it helps" panel instead of
+                           * silently doing nothing.
+                           */
+                          if (featureDisabled) {
+                            return (
+                              <Link
+                                key={method.id}
+                                href={featureDetailsHref(help.featureKey)}
+                                title={`See how ${help.label} helps`}
+                                className="flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-amber-300 bg-amber-50 text-[8px] font-semibold text-amber-700 transition hover:border-amber-400 hover:bg-amber-100 sm:text-[9px]"
+                              >
+                                <span className="relative flex items-center justify-center">
+                                  <Icon className="h-3.5 w-3.5 opacity-50" />
+                                  <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50" />
+                                </span>
+                                <span className="w-full truncate px-0.5 text-center">
+                                  {method.label}
+                                </span>
+                              </Link>
+                            );
+                          }
+
                           const walletBalance = Number(
                             walletInfo?.balance || 0,
                           );

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowUpRight,
   Camera,
   CalendarClock,
   Check,
@@ -55,6 +57,7 @@ import {
 } from "@/lib/payment-settings";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import { getStatusLabel, kindForMode } from "@/lib/order-status-config";
+import { featureDetailsHref } from "@/lib/feature-upgrade";
 
 /*
  * Register dialogs hold their in-progress rows in local state. Cancel,
@@ -242,10 +245,19 @@ export function CustomerPickerDialog({
             </div>
           </>
         ) : (
-          <p className="rounded-xl bg-muted px-3 py-2 text-[11px] text-muted-foreground">
-            Customer directory is not enabled. You can still add a name and
-            phone to this bill.
-          </p>
+          <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
+            <p className="text-[11px] text-muted-foreground">
+              Customer directory is not enabled. You can still add a name and
+              phone to this bill.
+            </p>
+            <Link
+              href={featureDetailsHref("customers")}
+              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+            >
+              See how Customers helps
+              <ArrowUpRight className="h-3 w-3" />
+            </Link>
+          </div>
         )}
 
         <div className="border-t border-border pt-3">

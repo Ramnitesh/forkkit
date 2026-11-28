@@ -1613,9 +1613,16 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     return lastPaidBill;
   }, [alreadyPaid, isCancelledDraft, draft, success, lastPaidBill]);
 
+  /*
+   * Only a CLOSED (completed) record keeps the read-only paid bill view. A
+   * paid-but-open order stays editable - collecting money does not close the
+   * sale unless the configured status move actually did.
+   */
   const showMobilePaidStrip = Boolean(
     paidBill &&
-    (alreadyPaid && !isCancelledDraft && draft?.id ? true : cart.length === 0),
+    (isCompletedDraft && !isCancelledDraft && draft?.id
+      ? true
+      : cart.length === 0),
   );
 
   /* Read-only lines/pricing for the paid bill's "View bill" action. */
@@ -1908,11 +1915,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
       /*
-       * An explicit Store setting still wins, but a register payment is a
-       * completed sale unless the record is already terminal: the order id on
-       * screen (and the POS header) must show completed once the charge is
-       * saved, not merely paid. A completed-but-unpaid bill keeps its status
-       * because collecting the balance cannot move a settled record.
+       * Payment and fulfilment stay independent unless the owner opted into a
+       * status move under Settings -> "Order status on payment collection".
+       * The resolved rule is the ONLY status change a charge may make; a
+       * "keep" setting (or a target that no longer applies) must leave the
+       * order on its current step instead of silently completing it.
        */
       const statusRule = resolveStatusOnPayment({
         statusOnPayment: posConfig.statusOnPayment,
@@ -1941,10 +1948,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       if (statusRule.status) {
         paymentWrite.status = statusRule.status;
-      } else if (
-        canEditRecord({ status: order?.status || draft?.status || "" })
-      ) {
-        paymentWrite.status = "completed";
       }
 
       const paidUpdate = await updateOrder(order.id, paymentWrite);
@@ -2920,9 +2923,14 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     !cart.length ||
     showingPaidBill ||
     (isCompletedDraft && !completedEditUnlocked);
+  /*
+   * Payment alone never locks the register. The record is read-only only when
+   * it actually reached a terminal status (or when the mobile paid-bill view
+   * is deliberately showing a snapshot). A paid-but-open order can still be
+   * edited; the charge guard below still prevents collecting money twice.
+   */
   const registerEditLocked =
-    showingPaidBill ||
-    ((alreadyPaid || isCompletedDraft) && !completedEditUnlocked);
+    showingPaidBill || (isCompletedDraft && !completedEditUnlocked);
   const quickActionsDisabled = busy || charging || registerEditLocked;
   const headerQuickActions =
     cart.length > 0 && !registerEditLocked && !isCancelledDraft ? (
@@ -3113,6 +3121,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             }
             membership={membership}
             walletInfo={walletInfo}
+            membershipFeatureEnabled={modules.includes("membership")}
+            walletFeatureEnabled={modules.includes("customerWallet")}
             applyMembership={membershipTender}
             pricing={showingPaidBill && paidCart.length ? paidPricing : pricing}
             mode={mode}
@@ -3167,9 +3177,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             posSchedule={posSchedule}
             posNotes={posNotes}
             editLocked={registerEditLocked}
-            canUnlockEdit={
-              (alreadyPaid || isCompletedDraft) && !completedEditUnlocked
-            }
+            canUnlockEdit={isCompletedDraft && !completedEditUnlocked}
             onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
         </div>

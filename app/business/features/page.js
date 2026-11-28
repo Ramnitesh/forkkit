@@ -65,8 +65,10 @@ import {
 import { getTemplateLabel } from "@/lib/templates";
 import {
   consumeUpgradeParams,
+  FEATURE_DETAILS_PARAM,
   FEATURE_UPGRADE_CHECKOUT_PARAM,
   FEATURE_UPGRADE_KEYS_PARAM,
+  FEATURE_UPGRADE_PATH,
   resolveUpgradeFeatureKeys,
 } from "@/lib/feature-upgrade";
 
@@ -595,6 +597,7 @@ export default function FeaturesPage() {
   const [busyKey, setBusyKey] = useState("");
   const [manageKey, setManageKey] = useState("");
   const [detailsFeature, setDetailsFeature] = useState(null);
+  const [detailsConsumed, setDetailsConsumed] = useState(false);
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [checkoutMode, setCheckoutMode] = useState(false);
@@ -603,6 +606,7 @@ export default function FeaturesPage() {
   const upgradeCheckout =
     searchParams.get(FEATURE_UPGRADE_CHECKOUT_PARAM) === "1";
   const [upgradeConsumed, setUpgradeConsumed] = useState(false);
+  const detailsKeyParam = searchParams.get(FEATURE_DETAILS_PARAM);
 
   /*
    * Which configurable feature's panel is open below the grid. Cleared when the
@@ -802,6 +806,28 @@ export default function FeaturesPage() {
     searchParams,
     router,
   ]);
+
+  /*
+   * Deep link from other workspaces (e.g. the POS "Add customer" dialog when
+   * the Customers feature is off): open that feature's own "How it helps"
+   * panel, then strip the parameter so a refresh doesn't reopen it.
+   */
+  useEffect(() => {
+    if (detailsConsumed || loading || !detailsKeyParam) return;
+
+    const feature = byKey[detailsKeyParam];
+
+    if (feature) setDetailsFeature(feature);
+    setDetailsConsumed(true);
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete(FEATURE_DETAILS_PARAM);
+    const query = params.toString();
+
+    router.replace(query ? `${FEATURE_UPGRADE_PATH}?${query}` : FEATURE_UPGRADE_PATH, {
+      scroll: false,
+    });
+  }, [detailsConsumed, loading, detailsKeyParam, byKey, searchParams, router]);
 
   const selectedFeatures = useMemo(
     () => selected.map((key) => byKey[key]).filter(Boolean),

@@ -18,6 +18,7 @@ import {
   syncAddonsFromCategory,
 } from "@/lib/product-sync";
 import {
+  featureDetailsHref,
   featureUpgradeHref,
   nextCatalogFeatureKey,
 } from "@/lib/feature-upgrade";
@@ -4333,7 +4334,7 @@ function ProductRow({
               </div>
             </div>
 
-            {(isTracked || (hasProductBarcode && p.barcode)) && (
+            {(isTracked || !salonMode) && (
               <div className="mt-1.5 flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   {hasProductBarcode && p.barcode ? (
@@ -4348,6 +4349,18 @@ function ProductRow({
                         {p.barcode}
                       </span>
                     </button>
+                  ) : !salonMode ? (
+                    <Link
+                      href={featureDetailsHref("productBarcode")}
+                      className="inline-flex max-w-full items-center gap-1.5 text-[10px] font-medium text-neutral-400 transition hover:text-primary"
+                      title="See how Product Barcode helps"
+                    >
+                      <span className="inline-block w-10 shrink-0 text-neutral-300">
+                        <EanBarcode value={barcodeFor(p)} />
+                      </span>
+                      <span className="truncate">Enable barcode feature</span>
+                      <ArrowUpRight className="h-3 w-3 shrink-0" />
+                    </Link>
                   ) : (
                     <span />
                   )}

@@ -865,14 +865,14 @@ const STAGE_THEMES = {
     arrow: "text-warning",
   },
   confirmed: {
-    dot: "bg-primary",
-    text: "text-primary",
-    activeBg: "bg-primary/5",
-    activeBorder: "border-primary",
-    hover: "hover:border-primary/30 hover:bg-muted",
-    badge: "border-primary/30 bg-primary/5 text-primary",
-    badgeActive: "border-primary bg-primary text-primary-foreground",
-    arrow: "text-primary",
+    dot: "bg-violet-500",
+    text: "text-violet-600",
+    activeBg: "bg-violet-50",
+    activeBorder: "border-violet-400",
+    hover: "hover:border-violet-300 hover:bg-muted",
+    badge: "border-violet-200 bg-violet-50 text-violet-700",
+    badgeActive: "border-violet-500 bg-violet-500 text-white",
+    arrow: "text-violet-500",
   },
   preparing: {
     dot: "bg-info",
@@ -885,14 +885,14 @@ const STAGE_THEMES = {
     arrow: "text-info",
   },
   ready: {
-    dot: "bg-primary",
-    text: "text-primary",
-    activeBg: "bg-primary/5",
-    activeBorder: "border-primary",
-    hover: "hover:border-primary/30 hover:bg-muted",
-    badge: "border-primary/30 bg-primary/5 text-primary",
-    badgeActive: "border-primary bg-primary text-primary-foreground",
-    arrow: "text-primary",
+    dot: "bg-teal-500",
+    text: "text-teal-600",
+    activeBg: "bg-teal-50",
+    activeBorder: "border-teal-400",
+    hover: "hover:border-teal-300 hover:bg-muted",
+    badge: "border-teal-200 bg-teal-50 text-teal-700",
+    badgeActive: "border-teal-500 bg-teal-500 text-white",
+    arrow: "text-teal-500",
   },
   in_transit: {
     dot: "bg-info",
@@ -925,14 +925,14 @@ const STAGE_THEMES = {
     arrow: "text-success",
   },
   cancelled: {
-    dot: "bg-danger",
-    text: "text-danger",
-    activeBg: "bg-danger-surface",
-    activeBorder: "border-danger",
-    hover: "hover:border-danger/40 hover:bg-muted",
-    badge: "border-border bg-muted text-muted-foreground",
-    badgeActive: "border-danger bg-danger text-danger-foreground",
-    arrow: "text-danger",
+    dot: "bg-slate-600",
+    text: "text-slate-700",
+    activeBg: "bg-slate-200",
+    activeBorder: "border-slate-600",
+    hover: "hover:border-slate-400 hover:bg-muted",
+    badge: "border-slate-300 bg-slate-100 text-slate-700",
+    badgeActive: "border-slate-600 bg-slate-600 text-white",
+    arrow: "text-slate-600",
   },
   orphan: {
     dot: "bg-muted-foreground/60",
@@ -961,16 +961,13 @@ const STAGE_HINTS = {
 };
 
 /**
- * Right-edge chevron on the selected workflow card. Shared by the main
- * stepper and the per-resource booking pipeline so both use the same
- * right-edge cue on the selected card.
+ * Right-edge chevron on a workflow card. Shared by the main stepper and the
+ * per-resource booking pipeline; always uses the step's own color.
  */
-function StageStepArrow({ theme, isActive }) {
+function StageStepArrow({ theme }) {
   return (
     <div
-      className={`absolute -right-3 top-1/2 z-20 -translate-y-1/2 ${
-        isActive ? theme.arrow : "text-muted-foreground/40"
-      }`}
+      className={`absolute -right-3 top-1/2 z-20 -translate-y-1/2 ${theme.arrow}`}
     >
       <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
         <path
@@ -4837,7 +4834,7 @@ function OrdersWorkspace() {
           <section>
             <div
               ref={stageStripRef}
-              className="flex w-full gap-1 sm:gap-2 sm:overflow-x-auto sm:pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex w-full gap-1 overflow-x-auto pb-1 pr-8 sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {stages
                 .filter(
@@ -4857,7 +4854,9 @@ function OrdersWorkspace() {
                         ? "Final"
                         : `Step ${index + 1}`;
                   const hint = STAGE_HINTS[stage.key] || "Workflow step";
-                  const widthClass = "flex-1 min-w-0";
+                  const widthClass = isActive
+                    ? "flex-1 min-w-max shrink-0"
+                    : "flex-1 min-w-[54px]";
 
                   return (
                     <button
@@ -4865,7 +4864,7 @@ function OrdersWorkspace() {
                       ref={isActive ? activeStageRef : null}
                       onClick={() => setActiveStage(stage.key)}
                       aria-pressed={isActive}
-                      className={`relative flex min-w-0 flex-col items-center justify-center rounded-lg p-1.5 text-center transition focus:outline-none group sm:p-2.5 md:p-3 ${widthClass} ${
+                      className={`relative flex flex-col items-center justify-center rounded-lg p-1.5 text-center transition focus:outline-none group sm:p-2.5 md:p-3 ${widthClass} ${
                         isActive
                           ? `${theme.activeBg} border-2 ${theme.activeBorder}`
                           : `bg-card border border-border ${theme.hover}`
@@ -4873,7 +4872,7 @@ function OrdersWorkspace() {
                     >
                       <div className="flex w-full items-center justify-center gap-2 sm:justify-between">
                         <span
-                          className={`hidden items-center text-xs font-semibold uppercase tracking-wider sm:flex ${isActive ? theme.text : "text-muted-foreground"}`}
+                          className={`hidden items-center text-[10px] font-semibold uppercase tracking-wider sm:flex sm:text-xs ${isActive ? theme.text : "text-muted-foreground"}`}
                         >
                           {kicker}
                         </span>
@@ -4884,7 +4883,7 @@ function OrdersWorkspace() {
                         </span>
                       </div>
                       <span
-                        className="mt-1 block w-full truncate text-[10px] font-medium leading-tight text-foreground sm:text-sm"
+                        className={`mt-1 block text-[10px] font-medium leading-tight text-foreground sm:text-sm ${isActive ? "whitespace-nowrap" : "w-full truncate"}`}
                         title={stage.label}
                       >
                         {stage.label}
@@ -4894,7 +4893,9 @@ function OrdersWorkspace() {
                       >
                         {hint}
                       </span>
-                      <StageStepArrow theme={theme} isActive={isActive} />
+                      {!isOrphan && !isCancelled && stage.key !== "completed" && (
+                        <StageStepArrow theme={theme} />
+                      )}
                     </button>
                   );
                 })}
@@ -6963,7 +6964,7 @@ function OrdersWorkspace() {
                         </div>
                         <div
                           ref={resourceStageStripRef}
-                          className="flex w-full gap-1 sm:gap-2 sm:overflow-x-auto sm:pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                          className="flex w-full gap-1 overflow-x-auto pb-1 pr-8 sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                         >
                           {bookingStages
                             .filter(
@@ -6988,7 +6989,9 @@ function OrdersWorkspace() {
                                     : `Step ${index + 1}`;
                               const hint =
                                 STAGE_HINTS[stage.key] || "Workflow step";
-                              const widthClass = "flex-1 min-w-0";
+                              const widthClass = isActive
+                                ? "flex-1 min-w-max shrink-0"
+                                : "flex-1 min-w-[54px]";
 
                               return (
                                 <button
@@ -7001,7 +7004,7 @@ function OrdersWorkspace() {
                                     )
                                   }
                                   aria-pressed={isActive}
-                                  className={`relative flex min-w-0 flex-col items-center justify-center rounded-xl p-1.5 text-center transition duration-200 group hover:-translate-y-0.5 hover:shadow-none focus:outline-none sm:p-2.5 md:p-3 ${widthClass} ${
+                                  className={`relative flex flex-col items-center justify-center rounded-xl p-1.5 text-center transition duration-200 group hover:-translate-y-0.5 hover:shadow-none focus:outline-none sm:p-2.5 md:p-3 ${widthClass} ${
                                     isActive
                                       ? `${theme.activeBg} border-2 ${theme.activeBorder} shadow-none`
                                       : `bg-card border border-border ${theme.hover} shadow-none`
@@ -7020,20 +7023,21 @@ function OrdersWorkspace() {
                                     </span>
                                   </div>
                                   <span
-                                    className="mt-1 block w-full truncate text-[10px] font-semibold leading-tight text-foreground sm:mt-1.5 sm:text-sm"
+                                    className={`mt-1 block text-[10px] font-semibold leading-tight text-foreground sm:mt-1.5 sm:text-sm ${isActive ? "whitespace-nowrap" : "w-full truncate"}`}
                                     title={stage.label}
                                   >
                                     {stage.label}
                                   </span>
                                   <span
-                                    className={`mt-0.5 hidden line-clamp-1 text-[11px] font-medium sm:block ${isActive ? theme.text : "text-muted-foreground"}`}
+                                    className={`mt-0.5 hidden text-[10px] font-medium sm:block sm:text-[11px] ${isActive ? theme.text : "text-muted-foreground"}`}
                                   >
                                     {hint}
                                   </span>
-                                  <StageStepArrow
-                                    theme={theme}
-                                    isActive={isActive}
-                                  />
+                                  {!isOrphan &&
+                                    !isCancelled &&
+                                    stage.key !== "completed" && (
+                                      <StageStepArrow theme={theme} />
+                                    )}
                                 </button>
                               );
                             })}
