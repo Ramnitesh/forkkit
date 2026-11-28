@@ -7,7 +7,6 @@ import { featureUpgradeHref } from "@/lib/feature-upgrade";
 import {
   Boxes,
   Loader2,
-  Plus,
   Trash2,
   Crown,
   AlertTriangle,
@@ -116,6 +115,31 @@ export default function BusinessInventoryPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const canAddInventoryItem = !!data?.hasInventory && !loading;
+
+  useEffect(() => {
+    if (!canAddInventoryItem) return undefined;
+
+    const action = {
+      label: "New Item",
+      onClick: () => setShowAdd(true),
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [canAddInventoryItem]);
 
   if (loading || !data) {
     return (
@@ -362,23 +386,6 @@ export default function BusinessInventoryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {items.length} item{items.length !== 1 ? "s" : ""} · stock is
-            deducted automatically when orders complete
-          </p>
-        </div>
-
-        <Button
-          variant="primary"
-          onClick={() => setShowAdd(true)}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add item
-        </Button>
-      </div>
-
       {alerts.low + alerts.expiringSoon > 0 && (
         <div className="flex flex-wrap gap-2">
           {alerts.low > 0 && (

@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Armchair,
   BedDouble,
   Car,
+  Check,
+  ChevronDown,
   ImageIcon,
+  ListFilter,
   Minus,
   Monitor,
   PackageOpen,
@@ -14,6 +17,7 @@ import {
   Search,
   Store,
   UtensilsCrossed,
+  X,
 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -43,8 +47,6 @@ export default function PosCatalog({
   resourceAvailability = {},
   search,
   onSearchChange,
-  categoryId,
-  onCategoryChange,
   bookingRecord = false,
   cartQuantities = {},
   onProductQtyChange,
@@ -55,12 +57,39 @@ export default function PosCatalog({
   onOpenScanner,
   posConfig,
 }) {
+  const [selectedCategories, setSelectedCategories] = useState([]);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState("");
+  const categoryMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!categoryOpen) return undefined;
+
+    const closeOnOutsideClick = (event) => {
+      if (!categoryMenuRef.current?.contains(event.target)) {
+        setCategoryOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [categoryOpen]);
+
+  const toggleCategory = (id) => {
+    setSelectedCategories((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : [...current, id],
+    );
+  };
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
+    const selected = new Set(selectedCategories);
 
     return products.filter((product) => {
       if (product.available === false) return false;
-      if (categoryId !== "all" && product.categoryId !== categoryId) {
+      if (selected.size > 0 && !selected.has(product.categoryId || "uncategorised")) {
         return false;
       }
       if (!query) return true;
@@ -75,7 +104,7 @@ export default function PosCatalog({
         String(product.barcode || "").includes(query)
       );
     });
-  }, [products, categoryId, search]);
+  }, [products, selectedCategories, search]);
 
   /*
    * Resources are a separate catalog: product categories do not apply to
@@ -103,7 +132,40 @@ export default function PosCatalog({
     });
   }, [resources, search]);
 
-  const showResources = bookingRecord && filteredResources.length > 0;
+  /*
+   * Booking registers attach resources before selling anything, so resources
+   * are the default tab whenever a booking has both assets and sellable items.
+   * Tabs only appear when both catalogs are actually available.
+   */
+  const hasResources = useMemo(
+    () =>
+      bookingRecord &&
+      (Array.isArray(resources) ? resources : []).some(
+        (resource) => resource.isActive !== false,
+      ),
+    [bookingRecord, resources],
+  );
+  const hasProducts = useMemo(
+    () => products.some((product) => product.available !== false),
+    [products],
+  );
+  const [catalogTab, setCatalogTab] = useState(
+    hasResources ? "resources" : "products",
+  );
+
+  useEffect(() => {
+    setCatalogTab(hasResources ? "resources" : "products");
+  }, [hasResources]);
+
+  useEffect(() => {
+    if (catalogTab === "resources") setCategoryOpen(false);
+  }, [catalogTab]);
+
+  const showTabs = hasResources && hasProducts;
+  const showResources = hasResources && filteredResources.length > 0;
+  const showProducts = !showTabs || catalogTab === "products";
+  const showResourceGrid =
+    showResources && (!showTabs || catalogTab === "resources");
 
   /*
    * The workspace owns the options sheet so every entry point - this card,
@@ -124,15 +186,186 @@ export default function PosCatalog({
     return result;
   }, [products]);
 
-  const productsInCart = useMemo(
-    () =>
-      products.filter((product) => Number(cartQuantities[product.id] || 0) > 0),
-    [products, cartQuantities],
+  const itemLabel = bookingRecord ? "service" : "product";
+  const itemPluralLabel = bookingRecord ? "services" : "products";
+  const categoryName = (id) =>
+    categories.find((category) => category.id === id)?.name || "Uncategorised";
+  const visibleCategories = categories.filter((category) =>
+    String(category.name || "")
+      .toLowerCase()
+      .includes(categoryQuery.trim().toLowerCase()),
   );
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-muted lg:h-auto lg:flex-1">
       <div className="space-y-2 border-b border-border bg-muted px-3 pb-2 pt-2 sm:px-4">
+        <div className="flex items-start justify-between gap-2">
+          {showTabs ? (
+            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5">
+              <button
+                type="button"
+                onClick={() => setCatalogTab("resources")}
+                className={`rounded-md px-2.5 py-1 text-[10px] font-bold transition ${
+                  catalogTab === "resources"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                Resources
+                <span className="ml-1 text-[9px] opacity-70">
+                  {filteredResources.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCatalogTab("products")}
+                className={`rounded-md px-2.5 py-1 text-[10px] font-bold transition ${
+                  catalogTab === "products"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {bookingRecord ? "Services" : "Products"}
+                <span className="ml-1 text-[9px] opacity-70">
+                  {filtered.length}
+                </span>
+              </button>
+            </div>
+          ) : (
+            <span className="rounded-lg border border-border bg-card px-2.5 py-1 text-[10px] font-bold text-muted-foreground">
+              {bookingRecord ? "Services" : "Products"}
+            </span>
+          )}
+
+          {showProducts && (
+            <div ref={categoryMenuRef} className="relative ml-auto">
+              <button
+                type="button"
+                onClick={() => setCategoryOpen((open) => !open)}
+                className="flex h-7 items-center gap-1 rounded-lg border border-input bg-secondary px-2 text-[10px] font-bold text-secondary-foreground transition hover:bg-secondary/80"
+                aria-expanded={categoryOpen}
+              >
+                <ListFilter className="h-3.5 w-3.5" />
+                Categories
+                {selectedCategories.length > 0 ? (
+                  <span className="rounded bg-primary/10 px-1 text-[9px] text-primary">
+                    {selectedCategories.length}
+                  </span>
+                ) : null}
+                <ChevronDown className="h-3 w-3 opacity-60" />
+              </button>
+
+              {categoryOpen && (
+                <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded-xl border border-border bg-card p-1 shadow-lg">
+                  <div className="relative p-1">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      autoFocus
+                      value={categoryQuery}
+                      onChange={(event) => setCategoryQuery(event.target.value)}
+                      placeholder="Search categories"
+                      className="h-8 pl-7 text-[11px]"
+                    />
+                  </div>
+
+                  <div className="max-h-44 overflow-y-auto px-0.5 pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategories([])}
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] font-semibold text-foreground hover:bg-muted"
+                    >
+                      <span>All categories</span>
+                      {selectedCategories.length === 0 ? (
+                        <Check className="h-3 w-3 text-primary" />
+                      ) : null}
+                    </button>
+
+                    {visibleCategories.length ? (
+                      visibleCategories.map((category) => {
+                        const checked = selectedCategories.includes(category.id);
+
+                        return (
+                          <button
+                            key={category.id}
+                            type="button"
+                            onClick={() => toggleCategory(category.id)}
+                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-muted"
+                          >
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                className={`flex h-3 w-3 shrink-0 items-center justify-center rounded border ${
+                                  checked
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-border"
+                                }`}
+                              >
+                                {checked ? (
+                                  <Check className="h-2 w-2" />
+                                ) : null}
+                              </span>
+                              <span className="truncate">{category.name}</span>
+                            </span>
+                            <span className="text-[9px] text-muted-foreground">
+                              {counts[category.id] || 0}
+                            </span>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="px-2 py-3 text-center text-[10px] text-muted-foreground">
+                        No categories found
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-border px-2 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategories([])}
+                      className="text-[10px] font-semibold text-muted-foreground hover:text-foreground"
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryOpen(false)}
+                      className="rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {showProducts && selectedCategories.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-0.5 text-[10px] font-semibold text-muted-foreground">
+              Selected categories
+            </span>
+            {selectedCategories.map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => toggleCategory(id)}
+                className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+              >
+                {categoryName(id)}
+                <X className="h-2.5 w-2.5" />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSelectedCategories([])}
+              className="text-[10px] font-semibold text-muted-foreground underline"
+            >
+              Clear all
+            </button>
+          </div>
+        ) : null}
+
         <div className="flex items-center gap-1.5">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -152,7 +385,11 @@ export default function PosCatalog({
                 handleAddProduct(match);
                 onSearchChange("");
               }}
-              placeholder="Search products..."
+              placeholder={
+                showTabs && catalogTab === "resources"
+                  ? "Search resources..."
+                  : `Search ${itemPluralLabel}...`
+              }
               className="h-9 rounded-lg border-border bg-card pl-8 pr-14 text-[11px] shadow-sm"
             />
             <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
@@ -171,74 +408,58 @@ export default function PosCatalog({
             </div>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-1 gap-1 overflow-x-auto pb-0.5">
-            <CategoryChip
-              active={categoryId === "all"}
-              label="All"
-              count={counts.all || 0}
-              onClick={() => onCategoryChange("all")}
-            />
-            {categories.map((category) => (
-              <CategoryChip
-                key={category.id}
-                active={categoryId === category.id}
-                label={category.name}
-                count={counts[category.id] || 0}
-                onClick={() => onCategoryChange(category.id)}
-              />
-            ))}
-          </div>
-        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
-        <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>
-            <strong className="font-semibold text-muted-foreground">
-              {filtered.length}
-            </strong>{" "}
-            products
-          </span>
-          <button
-            type="button"
-            onClick={onOpenScanner}
-            className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-medium transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-          >
-            <ScanLine className="h-3.5 w-3.5" />
-            Camera scan
-          </button>
-        </div>
+        {showProducts && (
+          <>
+            <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>
+                <strong className="font-semibold text-muted-foreground">
+                  {filtered.length}
+                </strong>{" "}
+                {itemPluralLabel}
+              </span>
+              <button
+                type="button"
+                onClick={onOpenScanner}
+                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-medium transition border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              >
+                <ScanLine className="h-3.5 w-3.5" />
+                Camera scan
+              </button>
+            </div>
 
-        {filtered.length === 0 ? (
-          <div
-            className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center ${showResources ? "h-28" : "h-[45vh]"}`}
-          >
-            <PackageOpen className="h-9 w-9 text-muted-foreground/40" />
-            <p className="mt-3 text-sm font-semibold text-muted-foreground">
-              No products found
-            </p>
-            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-              Try another category or search term, or add a custom item.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-            {filtered.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                quantity={cartQuantities[product.id] || 0}
-                onAdd={() => handleAddProduct(product)}
-                onQtyChange={onProductQtyChange}
-              />
-            ))}
-          </div>
+            {filtered.length === 0 ? (
+              <div
+                className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center ${showTabs ? "h-40" : showResources ? "h-28" : "h-[45vh]"}`}
+              >
+                <PackageOpen className="h-9 w-9 text-muted-foreground/40" />
+                <p className="mt-3 text-sm font-semibold text-muted-foreground">
+                  No {itemPluralLabel} found
+                </p>
+                <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                  Try another category or search term, or add a custom {itemLabel}.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+                {filtered.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    quantity={cartQuantities[product.id] || 0}
+                    onAdd={() => handleAddProduct(product)}
+                    onQtyChange={onProductQtyChange}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
 
-        {showResources && (
-          <div className="mt-5 border-t border-border pt-4">
+        {showResourceGrid ? (
+          <div className={showProducts ? "mt-5 border-t border-border pt-4" : ""}>
             <div className="mb-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
               <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 Resources
@@ -264,34 +485,20 @@ export default function PosCatalog({
               ))}
             </div>
           </div>
-        )}
+        ) : hasResources &&
+          (!showTabs || catalogTab === "resources") ? (
+          <div className="flex h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 text-center">
+            <Armchair className="h-8 w-8 text-muted-foreground/40" />
+            <p className="mt-2 text-sm font-semibold text-muted-foreground">
+              No resources found
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Try another search term.
+            </p>
+          </div>
+        ) : null}
       </div>
     </section>
-  );
-}
-
-function CategoryChip({ active, label, count, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[10px] font-semibold transition ${
-        active
-          ? "border-primary/20 bg-primary/10 text-primary"
-          : "border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-      }`}
-    >
-      {label}
-      <span
-        className={`hidden rounded px-1 text-[9px] sm:inline-block ${
-          active
-            ? "bg-primary/20 text-primary"
-            : "bg-muted text-muted-foreground"
-        }`}
-      >
-        {count}
-      </span>
-    </button>
   );
 }
 

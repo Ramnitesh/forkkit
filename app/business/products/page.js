@@ -46,6 +46,9 @@ import {
   Search,
   FolderTree,
   X,
+  Check,
+  ChevronDown,
+  ListFilter,
   Sparkles,
   Upload,
   Loader2,
@@ -75,6 +78,7 @@ import { isServiceTemplate, normalizeProductValue } from "@/lib/product-types";
 import { resolveProductLabel } from "@/lib/storefront-settings";
 import { resolveProductMessage } from "@/lib/product-message";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
+import StatCard from "@/components/business/stat-card";
 
 /* =========================================================
    PLAN LIMITS
@@ -154,7 +158,10 @@ function isFreePlan(tenant) {
    * to the legacy storefrontPro check for tenants that have not yet
    * received the new payload shape.
    */
-  if (tenant.catalogEntitlement && typeof tenant.catalogEntitlement.tier === "string") {
+  if (
+    tenant.catalogEntitlement &&
+    typeof tenant.catalogEntitlement.tier === "string"
+  ) {
     return tenant.catalogEntitlement.tier === "free";
   }
 
@@ -469,7 +476,31 @@ function ProductsInner() {
 
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
-  const [activeCat, setActiveCat] = useState("all");
+  const [selectedCategories, setSelectedCategories] = useState([]);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState("");
+  const categoryMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!categoryOpen) return undefined;
+
+    const closeOnOutsideClick = (event) => {
+      if (!categoryMenuRef.current?.contains(event.target)) {
+        setCategoryOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [categoryOpen]);
+
+  const toggleCategory = (id) => {
+    setSelectedCategories((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : [...current, id],
+    );
+  };
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -802,7 +833,7 @@ function ProductsInner() {
       const isNew = params.get("new") === "1";
 
       if (preCat) {
-        setActiveCat(preCat);
+        setSelectedCategories([preCat]);
       }
 
       if (isNew) {
@@ -891,8 +922,7 @@ function ProductsInner() {
     const availableCats = loaded || cats;
 
     const catId =
-      categoryId ||
-      (activeCat !== "all" ? activeCat : availableCats[0]?.id || "");
+      categoryId || selectedCategories[0] || availableCats[0]?.id || "";
 
     const tpl = applyCategoryTemplate(catId, availableCats);
 
@@ -913,6 +943,31 @@ function ProductsInner() {
 
     setOpen(true);
   };
+
+  const openNewRef = useRef(openNewInCat);
+  openNewRef.current = openNewInCat;
+
+  useEffect(() => {
+    const action = {
+      label: salonMode ? "New Service" : "New Product",
+      onClick: () => openNewRef.current(),
+      disabled: !t || loading,
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [salonMode, t, loading]);
 
   /* =========================================================
      EDIT ITEM
@@ -1038,9 +1093,7 @@ function ProductsInner() {
       );
 
       if (freePlan) {
-        toast.info(
-          "Enable a catalog feature to add more images per item.",
-        );
+        toast.info("Enable a catalog feature to add more images per item.");
       }
 
       return;
@@ -1646,9 +1699,10 @@ function ProductsInner() {
 
   const filtered = useMemo(() => {
     let list = items;
+    const selected = new Set(selectedCategories);
 
-    if (activeCat !== "all") {
-      list = list.filter((p) => p.categoryId === activeCat);
+    if (selected.size > 0) {
+      list = list.filter((p) => selected.has(p.categoryId));
     }
 
     if (!salonMode && stockFilter !== "all") {
@@ -1687,13 +1741,27 @@ function ProductsInner() {
     }
 
     return list;
-  }, [items, activeCat, q, stockFilter, cats, hasProductBarcode, salonMode]);
+  }, [
+    items,
+    selectedCategories,
+    q,
+    stockFilter,
+    cats,
+    hasProductBarcode,
+    salonMode,
+  ]);
 
   /* =========================================================
      CATEGORY COUNT
   ========================================================= */
 
   const countFor = (cid) => items.filter((p) => p.categoryId === cid).length;
+
+  const visibleCategories = cats.filter((category) =>
+    String(category.name || "")
+      .toLowerCase()
+      .includes(categoryQuery.trim().toLowerCase()),
+  );
 
   const trackedProducts = items.filter(
     (p) => p.stockQty !== null && p.stockQty !== undefined,
@@ -1827,11 +1895,15 @@ function ProductsInner() {
 
   const startCamera = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      toast.error("This browser does not support camera scanning. Use a scanner or enter the code.");
+      toast.error(
+        "This browser does not support camera scanning. Use a scanner or enter the code.",
+      );
       return;
     }
     if (!("BarcodeDetector" in window)) {
-      toast.error("Camera barcode scanning is not supported in this browser. Use Chrome/Edge or enter the code.");
+      toast.error(
+        "Camera barcode scanning is not supported in this browser. Use Chrome/Edge or enter the code.",
+      );
       return;
     }
     try {
@@ -1924,7 +1996,17 @@ function ProductsInner() {
         scanner.clear();
         return;
       }
-      const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "qr_code"] });
+      const detector = new window.BarcodeDetector({
+        formats: [
+          "ean_13",
+          "ean_8",
+          "code_128",
+          "code_39",
+          "upc_a",
+          "upc_e",
+          "qr_code",
+        ],
+      });
       setCameraState("active");
       scanTimerRef.current = window.setInterval(async () => {
         if (!videoRef.current || videoRef.current.readyState < 2) return;
@@ -1935,11 +2017,17 @@ function ProductsInner() {
             stopCamera();
             toast.success("Barcode detected");
           }
-        } catch { /* A blurred frame is normal; keep scanning. */ }
+        } catch {
+          /* A blurred frame is normal; keep scanning. */
+        }
       }, 350);
     } catch (error) {
       stopCamera();
-      toast.error(error?.name === "NotAllowedError" ? "Camera access was denied. Allow camera permission and try again." : "Could not start the camera. Check that it is not in use by another app.");
+      toast.error(
+        error?.name === "NotAllowedError"
+          ? "Camera access was denied. Allow camera permission and try again."
+          : "Could not start the camera. Check that it is not in use by another app.",
+      );
     }
   };
 
@@ -2162,244 +2250,105 @@ function ProductsInner() {
         onConfirm={handleDeleteProduct}
       />
 
-      {/* =====================================================
-          HEADER
-      ===================================================== */}
+      {!salonMode && (
+        <>
+          <div className="mb-2 grid grid-cols-5 gap-2 sm:mb-3 sm:gap-3">
+            <StatCard
+              icon={Package}
+              labelTitle="Total SKUs"
+              label={
+                <>
+                  <span className="sm:hidden">SKU</span>
+                  <span className="hidden sm:inline">Total SKUs</span>
+                </>
+              }
+              value={items.length}
+            />
+            <StatCard
+              icon={CheckCircle2}
+              labelTitle="In Stock"
+              label={
+                <>
+                  <span className="sm:hidden">In</span>
+                  <span className="hidden sm:inline">In Stock</span>
+                </>
+              }
+              value={trackedProducts.length - outOfStockProducts.length}
+            />
+            <StatCard
+              icon={AlertTriangle}
+              labelTitle="Low Stock"
+              label={
+                <>
+                  <span className="sm:hidden">Low</span>
+                  <span className="hidden sm:inline">Low Stock</span>
+                </>
+              }
+              value={lowStockProducts.length}
+            />
+            <StatCard
+              icon={XCircle}
+              labelTitle="Out of Stock"
+              label={
+                <>
+                  <span className="sm:hidden">Out</span>
+                  <span className="hidden sm:inline">Out of Stock</span>
+                </>
+              }
+              value={outOfStockProducts.length}
+            />
+            <StatCard
+              icon={IndianRupee}
+              labelTitle="Inventory Value"
+              label={
+                <>
+                  <span className="sm:hidden">Value</span>
+                  <span className="hidden sm:inline">Inventory Value</span>
+                </>
+              }
+              value={inr(
+                items.reduce((sum, p) => {
+                  const tracked =
+                    p.stockQty !== null && p.stockQty !== undefined;
 
-      <div className="mb-5 flex flex-col gap-4 border-b pb-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border bg-neutral-50 px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {items.length}
-              {Number.isFinite(productLimit) ? `/${productLimit}` : ""}{" "}
-              {labels.items.toLowerCase()}
-            </span>
+                  const qty = tracked ? Math.max(0, Number(p.stockQty)) : 1;
+
+                  return sum + Number(p.discountPrice || p.price || 0) * qty;
+                }, 0),
+              )}
+            />
           </div>
 
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground md:text-sm">
-            {salonMode
-              ? "Manage your services"
-              : hasProductBarcode
-                ? "Manage menu items, live stock levels, and product barcodes"
-                : "Manage menu items and live stock levels"}
-          </p>
-        </div>
-
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-          <Button
-            onClick={() => openNewInCat()}
-            disabled={!t || loading}
-            className="h-10 w-full rounded-xl bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 sm:h-9 sm:w-auto"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {labels.newItem}
-          </Button>
-          {!salonMode && hasProductBarcode && (
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-10 w-full rounded-xl sm:h-9 sm:w-auto"
-                onClick={() => {
-                  setScanInput("");
-                  setScannerOpen(true);
-                }}
-              >
-                <ScanLine className="mr-1.5 h-4 w-4 text-primary" />
-                Scan
-              </Button>
-              <div className="relative">
-                <Button
+          <div className="mb-2 flex flex-nowrap items-center gap-2 sm:mb-3 sm:justify-between">
+            <div className="flex min-w-0 flex-1 items-center overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-visible">
+              {[
+                ["all", "All"],
+                ["low", `Low (${lowStockProducts.length})`],
+                ["out", `Out (${outOfStockProducts.length})`],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
                   type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-10 w-full rounded-xl sm:h-9 sm:w-auto"
-                  onClick={() => setPrintMenuOpen((value) => !value)}
+                  onClick={() => setStockFilter(value)}
+                  className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] transition-colors ${stockFilter === value ? "bg-white font-semibold text-neutral-800 shadow-sm" : "font-medium text-neutral-600 hover:text-neutral-900"}`}
                 >
-                  <Printer className="mr-1.5 h-4 w-4 text-primary" />
-                  Labels
-                </Button>
+                  {label}
+                </button>
+              ))}
+            </div>
 
-                {printMenuOpen && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border bg-white py-2 shadow-xl sm:left-auto sm:right-0 sm:w-[22rem]">
-                    <div className="flex items-center justify-between border-b px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                      <span>Label formats</span>
-                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[9px] text-neutral-600">
-                        4 standard
-                      </span>
-                    </div>
-                    {[
-                      [QrCode, "Product Barcode Labels", "50 x 25 mm", "Item name, MRP, barcode, batch & expiry", "bg-primary/5 text-primary"],
-                      [Tag, "Shelf Edge Price Tags", "70 x 35 mm", "Large price, SKU, product specs & diet icon", "bg-neutral-100 text-neutral-600"],
-                      [Package, "Bakery / Deli Expiry Stickers", "38 x 25 mm", "Baked-on date, best before & allergen info", "bg-rose-50 text-rose-600"],
-                      [ScanLine, "QR Code / Dynamic Matrix", "40 x 40 mm", "Menu item link, ingredients & digital info", "bg-emerald-50 text-emerald-600"],
-                    ].map(([Icon, name, format, description, color]) => (
-                      <button
-                        key={name}
-                        type="button"
-                        className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition hover:bg-neutral-50"
-                        onClick={() => {
-                          setPrintMenuOpen(false);
-                          openLabelCustomizer(null, format);
-                        }}
-                      >
-                        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200/60 ${color}`}>
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-xs font-semibold text-neutral-900">
-                            {name}{" "}
-                            <span className="ml-1 font-mono text-[10px] font-normal text-muted-foreground">{format}</span>
-                          </span>
-                          <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">{description}</span>
-                        </span>
-                      </button>
-                    ))}
-                    <div className="mt-1 space-y-1 border-t bg-neutral-50/60 p-1.5">
-                      <button
-                        type="button"
-                        className="flex w-full items-center justify-between rounded-md px-2 py-2 text-xs font-medium text-neutral-700 hover:bg-white"
-                        onClick={() => {
-                          setPrintMenuOpen(false);
-                          openLabelCustomizer();
-                        }}
-                      >
-                        <span className="flex items-center gap-2">
-                          <Settings className="h-4 w-4 text-primary" />
-                          Configure custom template
-                        </span>
-                        <span className="text-neutral-400">→</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="flex w-full items-center justify-between rounded-md px-2 py-2 text-xs font-medium text-neutral-700 hover:bg-white"
-                        onClick={() => {
-                          setPrintMenuOpen(false);
-                          setLabelCustomizerOpen(true);
-                        }}
-                      >
-                        <span className="flex items-center gap-2">
-                          <Printer className="h-4 w-4 text-neutral-500" />
-                          Printer setup
-                        </span>
-                        <span className="font-mono text-[10px] font-semibold text-emerald-600">Connected</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {!salonMode && (
-        <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
-          <Card className="flex items-center justify-between gap-2 p-3 sm:p-3.5">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 sm:text-[11px]">
-                Total SKUs
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="text-lg font-bold sm:text-xl">{items.length}</span>
-                <span className="text-[10px] font-medium text-emerald-600 sm:text-[11px]">
-                  {items.filter((p) => p.available !== false).length} Active
-                </span>
-              </div>
-            </div>
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600 sm:h-9 sm:w-9">
-              <Package className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-            </div>
-          </Card>
-
-          <Card className="flex items-center justify-between gap-2 p-3 sm:p-3.5">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 sm:text-[11px]">
-                In Stock
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="text-lg font-bold text-neutral-900 sm:text-xl">
-                  {trackedProducts.length - outOfStockProducts.length}
-                </span>
-                <span className="text-[10px] font-medium text-neutral-400 sm:text-[11px]">
-                  Optimal
-                </span>
-              </div>
-            </div>
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600 sm:h-9 sm:w-9">
-              <CheckCircle2 className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-            </div>
-          </Card>
-
-          <Card className="flex items-center justify-between gap-2 border-amber-200/80 bg-gradient-to-r from-amber-50/40 to-transparent p-3 sm:p-3.5">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 sm:text-[11px]">
-                Low Stock
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="text-lg font-bold text-amber-700 sm:text-xl">
-                  {lowStockProducts.length}
-                </span>
-                <span className="text-[10px] font-medium text-amber-600 sm:text-[11px]">
-                  Restock
-                </span>
-              </div>
-            </div>
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-amber-200 bg-amber-100/60 text-amber-700 sm:h-9 sm:w-9">
-              <AlertTriangle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-            </div>
-          </Card>
-
-          <Card className="flex items-center justify-between gap-2 border-rose-200/80 bg-gradient-to-r from-rose-50/30 to-transparent p-3 sm:p-3.5">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 sm:text-[11px]">
-                Out of Stock
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="text-lg font-bold text-rose-700 sm:text-xl">
-                  {outOfStockProducts.length}
-                </span>
-                <span className="max-w-[6rem] truncate text-[10px] font-medium text-neutral-400 sm:max-w-[7rem] sm:text-[11px]">
-                  {outOfStockProducts[0]?.name || "All stocked"}
-                </span>
-              </div>
-            </div>
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600 sm:h-9 sm:w-9">
-              <XCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-            </div>
-          </Card>
-
-          <Card className="col-span-2 flex items-center justify-between gap-2 p-3 sm:p-3.5 lg:col-span-1">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 sm:text-[11px]">
-                Inventory Value
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="text-lg font-bold sm:text-xl">
-                  {inr(
-                    items.reduce((sum, p) => {
-                      const tracked =
-                        p.stockQty !== null && p.stockQty !== undefined;
-
-                      const qty = tracked ? Math.max(0, Number(p.stockQty)) : 1;
-
-                      return (
-                        sum + Number(p.discountPrice || p.price || 0) * qty
-                      );
-                    }, 0),
-                  )}
-                </span>
-                <span className="text-[10px] font-medium text-emerald-600 sm:text-[11px]">
-                  Retail
-                </span>
-              </div>
-            </div>
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-100 bg-neutral-50 text-neutral-600 sm:h-9 sm:w-9">
-              <IndianRupee className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-            </div>
-          </Card>
-        </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openBulkStock}
+              className="h-9 shrink-0 whitespace-nowrap border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+            >
+              <RefreshCw className="mr-1.5 hidden h-[15px] w-[15px] text-neutral-500 sm:block" />
+              Bulk Stock Update
+            </Button>
+          </div>
+        </>
       )}
 
       {/* =====================================================
@@ -2445,129 +2394,334 @@ function ProductsInner() {
         </div>
       )}
 
-      {/* =====================================================
-          SEARCH
-      ===================================================== */}
-
-      <Card className="mb-6 space-y-3 p-3 sm:p-4">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" />
-          <Input
-            value={q}
-            maxLength={80}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={
-              salonMode
-                ? labels.search
-                : hasProductBarcode
-                  ? "Search name, SKU, barcode..."
-                  : "Search by name or SKU..."
-            }
-            className={`h-11 pl-10 ${!salonMode && hasProductBarcode ? "pr-20 sm:pr-24" : "pr-16 sm:pr-20"}`}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !salonMode && hasProductBarcode) {
-                const match = scanMatch;
-                if (match) {
-                  e.preventDefault();
-                  openEdit(match);
-                  setQ("");
-                }
-              }
-            }}
-          />
-          <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
-            {q && (
-              <button
-                type="button"
-                onClick={() => setQ("")}
-                className="rounded px-1.5 py-0.5 text-[11px] text-neutral-400 hover:text-neutral-600"
-              >
-                Clear
-              </button>
-            )}
-            <span className="hidden rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] text-neutral-500 sm:inline-flex">
-              ⌘K
-            </span>
-            {!salonMode && hasProductBarcode && (
-              <button
-                type="button"
-                onClick={() => {
-                  setScanInput("");
-                  setScannerOpen(true);
-                }}
-                className="grid h-8 w-8 place-items-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-primary"
-                title="Scan barcode"
-              >
-                <ScanLine className="h-[18px] w-[18px]" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-neutral-100 pt-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
-            <button
-              onClick={() => setActiveCat("all")}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${ activeCat === "all" ? "bg-primary text-primary-foreground shadow-sm" : "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50" }`}
-            >
-              All ({items.length})
-            </button>
-
-            {cats.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setActiveCat(c.id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors ${ activeCat === c.id ? "bg-primary font-semibold text-primary-foreground shadow-sm" : "border border-neutral-200 bg-white font-medium text-neutral-700 hover:bg-neutral-50" }`}
-              >
-                <span>{c.icon}</span>
-                <span className="whitespace-nowrap">
-                  {c.name} ({countFor(c.id)})
-                </span>
-              </button>
-            ))}
-
-            <Link
-              href="/business/categories"
-              className="flex shrink-0 items-center gap-1 rounded-lg border border-input bg-secondary px-2.5 py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
-            >
-              <Settings className="h-[15px] w-[15px]" />
-              {labels.manageCategories}
-            </Link>
-          </div>
-
-          {!salonMode && (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <div className="flex items-center overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-visible">
-                {[
-                  ["all", "All"],
-                  ["low", `Low (${lowStockProducts.length})`],
-                  ["out", `Out (${outOfStockProducts.length})`],
-                ].map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setStockFilter(value)}
-                    className={`shrink-0 rounded-md px-2.5 py-1.5 text-[11px] transition-colors ${ stockFilter === value ? "bg-white font-semibold text-neutral-800 shadow-sm" : "font-medium text-neutral-600 hover:text-neutral-900" }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
+      <div className="mb-4 flex justify-end sm:mb-5">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          {!salonMode && hasProductBarcode && (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={openBulkStock}
-                className="h-9 w-full border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80 sm:w-auto"
+                className="h-10 w-full rounded-xl sm:h-9 sm:w-auto"
+                onClick={() => {
+                  setScanInput("");
+                  setScannerOpen(true);
+                }}
               >
-                <RefreshCw className="mr-1.5 h-[15px] w-[15px] text-neutral-500" />
-                Bulk Stock Update
+                <ScanLine className="mr-1.5 h-4 w-4 text-primary" />
+                Scan
               </Button>
+              <div className="relative">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-10 w-full rounded-xl sm:h-9 sm:w-auto"
+                  onClick={() => setPrintMenuOpen((value) => !value)}
+                >
+                  <Printer className="mr-1.5 h-4 w-4 text-primary" />
+                  Labels
+                </Button>
+
+                {printMenuOpen && (
+                  <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border bg-white py-2 shadow-xl sm:left-auto sm:right-0 sm:w-[22rem]">
+                    <div className="flex items-center justify-between border-b px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                      <span>Label formats</span>
+                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[9px] text-neutral-600">
+                        4 standard
+                      </span>
+                    </div>
+                    {[
+                      [
+                        QrCode,
+                        "Product Barcode Labels",
+                        "50 x 25 mm",
+                        "Item name, MRP, barcode, batch & expiry",
+                        "bg-primary/5 text-primary",
+                      ],
+                      [
+                        Tag,
+                        "Shelf Edge Price Tags",
+                        "70 x 35 mm",
+                        "Large price, SKU, product specs & diet icon",
+                        "bg-neutral-100 text-neutral-600",
+                      ],
+                      [
+                        Package,
+                        "Bakery / Deli Expiry Stickers",
+                        "38 x 25 mm",
+                        "Baked-on date, best before & allergen info",
+                        "bg-rose-50 text-rose-600",
+                      ],
+                      [
+                        ScanLine,
+                        "QR Code / Dynamic Matrix",
+                        "40 x 40 mm",
+                        "Menu item link, ingredients & digital info",
+                        "bg-emerald-50 text-emerald-600",
+                      ],
+                    ].map(([Icon, name, format, description, color]) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition hover:bg-neutral-50"
+                        onClick={() => {
+                          setPrintMenuOpen(false);
+                          openLabelCustomizer(null, format);
+                        }}
+                      >
+                        <span
+                          className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200/60 ${color}`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-neutral-900">
+                            {name}{" "}
+                            <span className="ml-1 font-mono text-[10px] font-normal text-muted-foreground">
+                              {format}
+                            </span>
+                          </span>
+                          <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">
+                            {description}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                    <div className="mt-1 space-y-1 border-t bg-neutral-50/60 p-1.5">
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-md px-2 py-2 text-xs font-medium text-neutral-700 hover:bg-white"
+                        onClick={() => {
+                          setPrintMenuOpen(false);
+                          openLabelCustomizer();
+                        }}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Settings className="h-4 w-4 text-primary" />
+                          Configure custom template
+                        </span>
+                        <span className="text-neutral-400">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-md px-2 py-2 text-xs font-medium text-neutral-700 hover:bg-white"
+                        onClick={() => {
+                          setPrintMenuOpen(false);
+                          setLabelCustomizerOpen(true);
+                        }}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Printer className="h-4 w-4 text-neutral-500" />
+                          Printer setup
+                        </span>
+                        <span className="font-mono text-[10px] font-semibold text-emerald-600">
+                          Connected
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
-      </Card>
+      </div>
+
+      {/* =====================================================
+          SEARCH
+      ===================================================== */}
+
+      <div className="mb-4 space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" />
+            <Input
+              value={q}
+              maxLength={80}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={
+                salonMode
+                  ? labels.search
+                  : hasProductBarcode
+                    ? "Search name, SKU, barcode..."
+                    : "Search by name or SKU..."
+              }
+              className={`h-11 pl-10 ${!salonMode && hasProductBarcode ? "pr-20 sm:pr-24" : "pr-16 sm:pr-20"}`}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !salonMode && hasProductBarcode) {
+                  const match = scanMatch;
+                  if (match) {
+                    e.preventDefault();
+                    openEdit(match);
+                    setQ("");
+                  }
+                }
+              }}
+            />
+            <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+              {q && (
+                <button
+                  type="button"
+                  onClick={() => setQ("")}
+                  className="rounded px-1.5 py-0.5 text-[11px] text-neutral-400 hover:text-neutral-600"
+                >
+                  Clear
+                </button>
+              )}
+              <span className="hidden rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] text-neutral-500 sm:inline-flex">
+                ⌘K
+              </span>
+              {!salonMode && hasProductBarcode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanInput("");
+                    setScannerOpen(true);
+                  }}
+                  className="grid h-8 w-8 place-items-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-primary"
+                  title="Scan barcode"
+                >
+                  <ScanLine className="h-[18px] w-[18px]" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div ref={categoryMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setCategoryOpen((open) => !open)}
+              className="flex h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-50"
+              aria-expanded={categoryOpen}
+            >
+              <ListFilter className="h-3.5 w-3.5" />
+              Categories
+              {selectedCategories.length > 0 ? (
+                <span className="rounded bg-primary/10 px-1 text-[9px] text-primary">
+                  {selectedCategories.length}
+                </span>
+              ) : null}
+              <ChevronDown className="h-3 w-3 opacity-60" />
+            </button>
+
+            {categoryOpen && (
+              <div className="absolute right-0 top-full z-30 mt-1 w-60 rounded-xl border border-border bg-card p-1 shadow-lg">
+                <div className="relative p-1">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    autoFocus
+                    value={categoryQuery}
+                    onChange={(event) => setCategoryQuery(event.target.value)}
+                    placeholder="Search categories"
+                    className="h-8 pl-7 text-[11px]"
+                  />
+                </div>
+
+                <div className="max-h-44 overflow-y-auto px-0.5 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategories([])}
+                    className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] font-semibold text-foreground hover:bg-muted"
+                  >
+                    <span>All categories</span>
+                    {selectedCategories.length === 0 ? (
+                      <Check className="h-3 w-3 text-primary" />
+                    ) : null}
+                  </button>
+
+                  {visibleCategories.length ? (
+                    visibleCategories.map((category) => {
+                      const checked = selectedCategories.includes(
+                        category.id,
+                      );
+
+                      return (
+                        <button
+                          key={category.id}
+                          type="button"
+                          onClick={() => toggleCategory(category.id)}
+                          className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-muted"
+                        >
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={`flex h-3 w-3 shrink-0 items-center justify-center rounded border ${
+                                checked
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-border"
+                              }`}
+                            >
+                              {checked ? <Check className="h-2 w-2" /> : null}
+                            </span>
+                            <span className="truncate">
+                              {category.icon} {category.name}
+                            </span>
+                          </span>
+                          <span className="text-[9px] text-muted-foreground">
+                            {countFor(category.id)}
+                          </span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <p className="px-2 py-3 text-center text-[10px] text-muted-foreground">
+                      No categories found
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border px-2 py-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategories([])}
+                    className="text-[10px] font-semibold text-muted-foreground hover:text-foreground"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryOpen(false)}
+                    className="rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {selectedCategories.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1 pt-1">
+            <span className="mr-0.5 text-[10px] font-semibold text-muted-foreground">
+              Selected categories
+            </span>
+            {selectedCategories.map((id) => {
+              const category = cats.find((item) => item.id === id);
+
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => toggleCategory(id)}
+                  className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                >
+                  <span>{category?.icon}</span>
+                  {category?.name || "Category"}
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSelectedCategories([])}
+              className="text-[10px] font-semibold text-muted-foreground underline"
+            >
+              Clear all
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       {/* =====================================================
           NO CATEGORIES
@@ -2596,7 +2750,7 @@ function ProductsInner() {
               PRODUCT LIST
           ================================================= */}
 
-          {activeCat === "all" ? (
+          {selectedCategories.length === 0 ? (
             <div className="space-y-6">
               {cats.map((c) => {
                 const catProducts = filtered.filter(
@@ -2675,7 +2829,7 @@ function ProductsInner() {
                 <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
                   {labels.noItems}.{" "}
                   <button
-                    onClick={() => openNewInCat(activeCat)}
+                    onClick={() => openNewInCat(selectedCategories[0])}
                     className="underline"
                   >
                     {labels.addOne}
@@ -3640,7 +3794,7 @@ function ProductsInner() {
                 {/* Upload area */}
 
                 <label
-                  className={`flex items-center justify-center border-2 border-dashed rounded-lg p-6 transition ${ uploadingImage || totalImageCount >= imageLimit ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50" }`}
+                  className={`flex items-center justify-center border-2 border-dashed rounded-lg p-6 transition ${uploadingImage || totalImageCount >= imageLimit ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-neutral-50"}`}
                 >
                   <input
                     type="file"
@@ -3824,7 +3978,7 @@ function ProductsInner() {
                             diet: option.value,
                           })
                         }
-                        className={`rounded-full px-4 py-2 text-sm font-medium transition ${ selected ? "bg-primary text-primary-foreground" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200" }`}
+                        className={`rounded-full px-4 py-2 text-sm font-medium transition ${selected ? "bg-primary text-primary-foreground" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}`}
                       >
                         {option.label}
                       </button>
@@ -4022,7 +4176,8 @@ function ProductRow({
   adjusting = false,
 }) {
   const sku = useMemo(() => skuFor(p, cats), [p, cats]);
-  const isTracked = stockMode && p.stockQty !== null && p.stockQty !== undefined;
+  const isTracked =
+    stockMode && p.stockQty !== null && p.stockQty !== undefined;
   const qty = isTracked ? Math.max(0, Number(p.stockQty) || 0) : 0;
   const outOfStock = isTracked && qty <= 0;
   const lowStock = isTracked && qty > 0 && qty <= 3;
@@ -4079,32 +4234,69 @@ function ProductRow({
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-1">
                   {p.veg === true ? (
-                    <span className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-emerald-600" title="Vegetarian">
+                    <span
+                      className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-emerald-600"
+                      title="Vegetarian"
+                    >
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                     </span>
                   ) : p.veg === false ? (
-                    <span className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-rose-600" title="Non-Vegetarian">
+                    <span
+                      className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-sm border border-rose-600"
+                      title="Non-Vegetarian"
+                    >
                       <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
                     </span>
                   ) : null}
-                  <p className="truncate text-[13px] font-semibold leading-5 text-neutral-900" title={p.name}>
+                  <p
+                    className="truncate text-[13px] font-semibold leading-5 text-neutral-900"
+                    title={p.name}
+                  >
                     {p.name}
                   </p>
                 </div>
 
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-muted-foreground">
-                  <span className="font-semibold text-neutral-900">{price}</span>
-                  {oldPrice && <span className="text-[10px] text-neutral-400 line-through">{oldPrice}</span>}
+                  <span className="font-semibold text-neutral-900">
+                    {price}
+                  </span>
+                  {oldPrice && (
+                    <span className="text-[10px] text-neutral-400 line-through">
+                      {oldPrice}
+                    </span>
+                  )}
                   <span className="text-neutral-300">•</span>
-                  <span className="font-mono text-[10px] text-neutral-500">{sku}</span>
+                  <span className="font-mono text-[10px] text-neutral-500">
+                    {sku}
+                  </span>
                   {isTracked && (
-                    <span className={outOfStock ? "font-medium text-rose-600" : lowStock ? "font-medium text-amber-600" : "text-neutral-500"}>
+                    <span
+                      className={
+                        outOfStock
+                          ? "font-medium text-rose-600"
+                          : lowStock
+                            ? "font-medium text-amber-600"
+                            : "text-neutral-500"
+                      }
+                    >
                       • {outOfStock ? "Out of stock" : `${qty} in stock`}
                     </span>
                   )}
-                  {p.available === false && <span className="font-medium text-rose-600">• Unavailable</span>}
-                  {p.variants?.length > 0 && <span className="text-neutral-500">• {p.variants.length} var</span>}
-                  {p.addons?.length > 0 && <span className="text-neutral-500">• {p.addons.length} add-on</span>}
+                  {p.available === false && (
+                    <span className="font-medium text-rose-600">
+                      • Unavailable
+                    </span>
+                  )}
+                  {p.variants?.length > 0 && (
+                    <span className="text-neutral-500">
+                      • {p.variants.length} var
+                    </span>
+                  )}
+                  {p.addons?.length > 0 && (
+                    <span className="text-neutral-500">
+                      • {p.addons.length} add-on
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -4152,7 +4344,9 @@ function ProductRow({
                       title="Copy barcode"
                     >
                       <Barcode className="h-3 w-3 shrink-0" />
-                      <span className="truncate max-w-[140px] sm:max-w-[220px]">{p.barcode}</span>
+                      <span className="truncate max-w-[140px] sm:max-w-[220px]">
+                        {p.barcode}
+                      </span>
                     </button>
                   ) : (
                     <span />
@@ -4172,7 +4366,11 @@ function ProductRow({
                     </button>
                     <span
                       className={`min-w-[1.5rem] px-0.5 text-center text-xs font-semibold ${
-                        outOfStock ? "text-rose-600" : lowStock ? "text-amber-600" : "text-neutral-900"
+                        outOfStock
+                          ? "text-rose-600"
+                          : lowStock
+                            ? "text-amber-600"
+                            : "text-neutral-900"
                       }`}
                     >
                       {qty}

@@ -269,3 +269,30 @@ export function paymentLabel(method) {
 
   return "Other";
 }
+
+const BOOKING_MODES = new Set(["booking", "appointment", "reservation"]);
+
+export function isBookingMode(mode) {
+  return BOOKING_MODES.has(String(mode || "").trim().toLowerCase());
+}
+
+/** Full register label for a record's mode, e.g. "Appointment" or "Delivery". */
+export function recordTypeLabel(mode) {
+  const normalized = String(mode || "").trim().toLowerCase();
+
+  if (normalized === "booking") return "Booking";
+  if (normalized === "appointment") return "Appointment";
+  if (normalized === "reservation") return "Reservation";
+  if (normalized === "delivery") return "Delivery";
+  if (normalized === "dine-in") return "Dine-in";
+
+  return "Pickup";
+}
+
+/**
+ * Broad type shown in mixed lists: booking-like modes keep their own label,
+ * while every fulfillment mode is grouped under "Order".
+ */
+export function recordKindLabel(mode) {
+  return isBookingMode(mode) ? recordTypeLabel(mode) : "Order";
+}

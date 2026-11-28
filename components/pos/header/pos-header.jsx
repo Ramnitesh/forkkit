@@ -2,13 +2,12 @@
 
 import {
   ArrowLeft,
-  ChevronRight,
+  ChevronDown,
   History,
   Loader2,
   ReceiptText,
   RotateCcw,
   Save,
-  Store,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +36,7 @@ export default function PosHeader({
   hasUnsavedChanges = false,
   saveDisabled = false,
   saveDisabledTitle = "This order cannot be saved",
+  quickActions = null,
   onSave = null,
   onClear = null,
   clearDisabled = false,
@@ -50,16 +50,27 @@ export default function PosHeader({
   const currentStatus =
     getStatusLabel(statusConfig, kindForMode(statusMode), status) || status;
 
-  const normalizedStatus = canonicalStatusKey(status) || String(status || "").trim().toLowerCase();
+  const normalizedStatus =
+    canonicalStatusKey(status) ||
+    String(status || "")
+      .trim()
+      .toLowerCase();
   const isCompleted = normalizedStatus === "completed";
-  const canSave = Boolean(onSave && !saving && hasUnsavedChanges && !saveDisabled);
+  const canSave = Boolean(
+    onSave && !saving && hasUnsavedChanges && !saveDisabled,
+  );
   const isCancelled = normalizedStatus === "cancelled";
   const showPendingArrow = Boolean(status) && !isCompleted && !isCancelled;
   const statusStyle = STATUS_STYLES[normalizedStatus] || FALLBACK_STYLE;
 
+  /*
+   * The register is its own scroll box on phones, so a sticky in-flow header
+   * stays visible without covering the catalog/cart. Fixed positioning made
+   * the header overlap the top of the content.
+   */
   return (
-    <header className="relative flex flex-col gap-1 border-b border-border bg-card px-2 py-1.5 sm:flex-row sm:items-center sm:gap-2 sm:px-4 sm:py-1.5">
-      <div className="flex min-w-0 items-center gap-1.5 pr-32 sm:flex-1 sm:gap-2 sm:pr-0">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-1 border-b border-border bg-card px-2 py-1.5 sm:flex-row sm:items-center sm:gap-2 sm:px-4 sm:py-1.5 lg:static lg:z-auto">
+      <div className="flex min-w-0 items-center gap-1.5 pr-20 sm:flex-1 sm:gap-2 sm:pr-0">
         <Button
           type="button"
           variant="secondary"
@@ -72,19 +83,11 @@ export default function PosHeader({
         </Button>
 
         <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Store className="h-4 w-4" />
-          </div>
-
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h1 className="truncate text-[13px] font-bold text-foreground sm:text-base">
                 {shortOrderId ? `#${shortOrderId}` : "New Order"}
               </h1>
-
-              <span className="hidden rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary sm:inline-flex">
-                POS
-              </span>
 
               {hasUnsavedChanges && (
                 <span className="hidden rounded-full bg-warning-surface px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-warning-foreground sm:inline-flex">
@@ -98,21 +101,33 @@ export default function PosHeader({
                   onClick={onStatusClick}
                   className={cn(
                     "inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[9px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
-                    statusStyle
+                    statusStyle,
                   )}
                   aria-label={`Current order status: ${currentStatus}. Click to change status`}
                   title="Click to change order status"
                 >
                   {currentStatus}
                   {showPendingArrow ? (
-                    <ChevronRight className="ml-0.5 h-3 w-3 text-muted-foreground/40" aria-hidden="true" />
+                    <ChevronDown
+                      className="ml-0.5 h-3 w-3 text-muted-foreground/40"
+                      aria-hidden="true"
+                    />
                   ) : null}
                 </button>
               ) : (
                 <span className="inline-flex shrink-0 items-center rounded-full border border-warning/20 bg-warning-surface px-1.5 py-0.5 text-[9px] font-semibold text-warning-foreground">
                   New
-                  <ChevronRight className="ml-0.5 h-3 w-3 text-muted-foreground/40" aria-hidden="true" />
+                  <ChevronDown
+                    className="ml-0.5 h-3 w-3 text-muted-foreground/40"
+                    aria-hidden="true"
+                  />
                 </span>
+              )}
+
+              {staffControl && (
+                <div className="ml-0.5 flex shrink-0 items-center">
+                  {staffControl}
+                </div>
               )}
             </div>
           </div>
@@ -120,7 +135,9 @@ export default function PosHeader({
       </div>
 
       <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto pr-32 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:ml-auto sm:w-auto sm:flex-1 sm:justify-end sm:overflow-visible sm:pr-0">
-        {staffControl && <div className="flex shrink-0 items-center">{staffControl}</div>}
+        {quickActions && (
+          <div className="flex shrink-0 items-center gap-1">{quickActions}</div>
+        )}
 
         <div className="mr-0.5 hidden items-center rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[9px] font-semibold text-success sm:flex">
           Online

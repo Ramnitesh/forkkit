@@ -8,7 +8,6 @@ import { featureUpgradeHref } from "@/lib/feature-upgrade";
 import {
   Armchair,
   Loader2,
-  Plus,
   Trash2,
   Crown,
   BedDouble,
@@ -122,6 +121,32 @@ export default function BusinessResourcesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const openedEditRef = useRef(null);
+
+  const openCreateRef = useRef(() => {});
+  const canCreateResource = !!data?.hasResources && !loading;
+
+  useEffect(() => {
+    if (!canCreateResource) return undefined;
+
+    const action = {
+      label: "New Resource",
+      onClick: () => openCreateRef.current(),
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [canCreateResource]);
 
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
@@ -302,6 +327,8 @@ export default function BusinessResourcesPage() {
     setAmenityDraft("");
     setShowAdd(true);
   };
+
+  openCreateRef.current = openCreate;
 
   /*
    * Edit shares the add dialog. The stored amenity list is copied into a
@@ -525,23 +552,6 @@ export default function BusinessResourcesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {resources.filter((r) => r.isActive).length} active · customers
-            pick one when booking
-          </p>
-        </div>
-
-        <Button
-          className="bg-primary text-primary-foreground"
-          onClick={openCreate}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add resource
-        </Button>
-      </div>
-
       {/*
         SHARED AMENITIES
         Hotels usually advertise the same facilities on every room. Keep one

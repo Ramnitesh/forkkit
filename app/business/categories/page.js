@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -517,6 +517,31 @@ export default function BusinessCategories() {
     setOpen(true);
   };
 
+  const openNewRef = useRef(openNew);
+  openNewRef.current = openNew;
+
+  useEffect(() => {
+    const action = {
+      label: "New Categories",
+      onClick: () => openNewRef.current(),
+      disabled: loading,
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [loading]);
+
   /* =========================================================
      OPEN EDIT
   ========================================================= */
@@ -931,31 +956,6 @@ export default function BusinessCategories() {
       />
 
       {/* =====================================================
-          HEADER
-      ====================================================== */}
-
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          {isSalon && (
-            <div className="mt-1 hidden h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex">
-              <Scissors className="h-5 w-5" />
-            </div>
-          )}
-
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {labels.pageDescription}
-            </p>
-          </div>
-        </div>
-
-        <Button onClick={openNew}>
-          <Plus className="mr-2 h-4 w-4" />
-          {labels.newButton}
-        </Button>
-      </div>
-
-      {/* =====================================================
           CATALOG LIMIT NOTICE
       ====================================================== */}
 
@@ -1016,12 +1016,6 @@ export default function BusinessCategories() {
           <p className="mt-1 text-sm text-muted-foreground">
             {labels.noCategoriesDescription}
           </p>
-
-          <Button onClick={openNew} variant="secondary"
-            className="mt-4">
-            <Plus className="mr-2 h-4 w-4" />
-            {labels.createFirst}
-          </Button>
         </Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

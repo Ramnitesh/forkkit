@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -28,6 +28,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
+import StatCard from "@/components/business/stat-card";
 import { canAccess } from "@/lib/permissions";
 import { useTenantStore } from "@/lib/tenant-store";
 import { normalizePhone } from "@/lib/phone";
@@ -149,6 +150,31 @@ export default function BusinessCustomersPage() {
       : [],
   );
   const [permissions, setPermissions] = useState(null);
+
+  const openAddRef = useRef(() => setShowAdd(true));
+  openAddRef.current = () => setShowAdd(true);
+
+  useEffect(() => {
+    const action = {
+      label: "New Customer",
+      onClick: () => openAddRef.current(),
+      disabled: loading,
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [loading]);
 
   useEffect(() => {
     const token = localStorage.getItem("indocia-token");
@@ -631,58 +657,19 @@ export default function BusinessCustomersPage() {
      * screens (the same issue the membership page had).
      */
     <div className="w-full min-w-0">
-      {/* Header */}
-      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            Everyone who orders or books is captured here automatically.
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          onClick={() => setShowAdd(true)}
-          className="h-11 w-full sm:w-auto"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add customer
-        </Button>
-      </div>
-
       {/* Stats */}
       <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-3">
-        <Card className="min-h-[82px] overflow-hidden border-border bg-card p-2.5 shadow-none sm:min-h-[96px] sm:p-4">
-          <div className="flex min-h-5 items-center gap-1.5">
-            <UserRound className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]">
-              Total
-            </p>
-          </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-foreground sm:mt-2 sm:text-3xl">
-            {stats.total || 0}
-          </p>
-        </Card>
-        <Card className="min-h-[82px] overflow-hidden border-border bg-card p-2.5 shadow-none sm:min-h-[96px] sm:p-4">
-          <div className="flex min-h-5 items-center gap-1.5">
-            <Wallet className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]">
-              Wallets
-            </p>
-          </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-foreground sm:mt-2 sm:text-3xl">
-            {stats.walletHolders || 0}
-          </p>
-        </Card>
-        <Card className="min-h-[82px] overflow-hidden border-border bg-card p-2.5 shadow-none sm:min-h-[96px] sm:p-4">
-          <div className="flex min-h-5 items-center gap-1.5">
-            <Crown className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
-            <p className="text-[9px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-[11px]">
-              Gold club
-            </p>
-          </div>
-          <p className="mt-1.5 text-2xl font-bold leading-none text-foreground sm:mt-2 sm:text-3xl">
-            {stats.members || 0}
-          </p>
-        </Card>
+        <StatCard icon={UserRound} label="Total" value={stats.total || 0} />
+        <StatCard
+          icon={Wallet}
+          label="Wallets"
+          value={stats.walletHolders || 0}
+        />
+        <StatCard
+          icon={Crown}
+          label="Gold club"
+          value={stats.members || 0}
+        />
       </div>
 
       {/* Search */}

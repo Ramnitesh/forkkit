@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Users,
-  UserPlus,
   Loader2,
   Trash2,
   ShieldCheck,
@@ -354,6 +353,33 @@ export default function BusinessTeamPage() {
   const isManager = ["owner", "manager", "super_admin"].includes(role);
 
   const isStaffOnly = role === "staff";
+
+  const openAddRef = useRef(() => setShowAdd(true));
+  openAddRef.current = () => setShowAdd(true);
+
+  useEffect(() => {
+    if (!isOwner) return undefined;
+
+    const action = {
+      label: "New Member",
+      onClick: () => openAddRef.current(),
+      disabled: !ready,
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [isOwner, ready]);
 
   const token = () => localStorage.getItem("indocia-token");
 
@@ -913,30 +939,6 @@ export default function BusinessTeamPage() {
 
   return (
     <div className="space-y-3 sm:space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight sm:text-2xl">
-            {isStaffOnly ? "Attendance" : "Team & Staff"}
-          </h1>
-          <p className="text-[11px] text-muted-foreground sm:text-sm">
-            {isStaffOnly
-              ? "Clock in, clock out and review your attendance"
-              : "Accounts, roles, permissions & shifts"}
-          </p>
-        </div>
-        {isOwner && (
-          <Button
-            size="sm"
-            variant="primary"
-            className="h-8 px-3 text-xs sm:h-9 sm:text-sm"
-            onClick={() => setShowAdd(true)}
-          >
-            <UserPlus className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            Add member
-          </Button>
-        )}
-      </div>
-
       {/* TABS */}
       <div className="flex gap-1 rounded-xl bg-muted p-1 sm:border sm:bg-card">
         {tabs.map((t) => (
@@ -2010,12 +2012,20 @@ function ShiftsTab({
                   </div>
                 </div>
 
-                <div className="shrink-0 rounded-xl bg-muted p-2.5 text-right">
+                <div className="max-w-[150px] shrink-0 rounded-xl bg-muted p-2.5 text-right">
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
                     30-day
                   </div>
-                  <div className="text-sm font-bold">{perf.orders} orders</div>
-                  <div className="text-xs text-muted-foreground">
+                  <div
+                    className="break-words text-sm font-bold leading-tight tabular-nums"
+                    title={`${perf.orders} orders`}
+                  >
+                    {perf.orders} orders
+                  </div>
+                  <div
+                    className="break-words text-xs leading-tight text-muted-foreground tabular-nums"
+                    title={inr(perf.revenue)}
+                  >
                     {inr(perf.revenue)}
                   </div>
                 </div>
