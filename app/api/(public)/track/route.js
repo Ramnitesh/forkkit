@@ -7,11 +7,13 @@ import { clientIpFromRequest, locationFromRequest } from "@/lib/geo";
    POST /api/track
 
    Anonymous traffic beacon fired by the storefront and platform
-   marketing pages. No auth, no PII - the visitor id is a random
-   UUID the client keeps in localStorage, so unique-visitor counts
-   are an approximation per device. The only shape allowed is a
-   small whitelist of event types; everything is clamped, validated
-   and best-effort so tracking can never slow or break a page.
+   marketing pages. No auth; the visitor id is a random UUID the
+   client keeps in localStorage, so unique-visitor counts are an
+   approximation per device. Signup events may include the owner's
+   self-typed name and phone for drop-off follow-up. The only shape
+   allowed is a small whitelist of event types; everything is
+   clamped, validated and best-effort so tracking can never slow
+   or break a page.
 ========================================================= */
 
 const MAX_PAGE_PATH = 500;
@@ -72,6 +74,8 @@ export async function POST(request) {
       country: location.country,
       city: location.city,
       region: location.region,
+      ownerName: String(body.ownerName || "").slice(0, 120),
+      ownerPhone: String(body.ownerPhone || "").slice(0, 40),
     });
 
     return NextResponse.json({ ok: true });

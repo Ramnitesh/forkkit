@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import {
   BadgePercent,
+  Banknote,
   Bike,
   CalendarClock,
   CheckCircle2,
@@ -11,6 +13,7 @@ import {
   CreditCard,
   Crown,
   LayoutGrid,
+  Lock,
   MapPin,
   MessageCircle,
   Minus,
@@ -42,14 +45,21 @@ import { PaymentProofUpload } from "@/components/payment/payment-proof-upload";
 import OrderItemOptions from "@/components/business/OrderItemOptions";
 import { resolveProductMessage } from "@/lib/product-message";
 import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
+import { featureDetailsHref } from "@/lib/feature-upgrade";
 
 const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash", icon: Wallet },
+  { id: "cash", label: "Cash", icon: Banknote },
   { id: "upi", label: "UPI", icon: Smartphone },
   { id: "card", label: "Card", icon: CreditCard },
   { id: "membership", label: "Membership", icon: Crown },
   { id: "wallet", label: "Wallet", icon: Wallet },
 ];
+
+/* Payment rails whose feature must be enabled before they can be used. */
+const FEATURE_HELP = {
+  membership: { featureKey: "membership", label: "Membership" },
+  wallet: { featureKey: "customerWallet", label: "Customer Wallet" },
+};
 
 const FULFILLMENT = [
   { id: "dine-in", label: "Dine In", icon: UtensilsCrossed },
@@ -92,6 +102,8 @@ export default function PosCart({
   customer,
   membership,
   walletInfo,
+  membershipFeatureEnabled = true,
+  walletFeatureEnabled = true,
   applyMembership,
   pricing,
   mode,
@@ -109,11 +121,8 @@ export default function PosCart({
   onToggleMembership,
   onOpenDiscount,
   onOpenProducts,
-  onKot,
-  onPrintBill,
   onOpenInvoice,
   onSendInvoice,
-  onHold,
   paymentMode,
   onPaymentModeChange,
   tender,
@@ -528,32 +537,46 @@ export default function PosCart({
 
         {cart.length > 0 ? (
           <div className="shrink-0 border-t border-border bg-card sm:max-h-none sm:overflow-visible">
-            <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-muted/60 px-3 pb-1.5 pt-1.5 sm:max-h-none sm:overflow-visible sm:pb-2 sm:pt-2">
-              <div className="hidden space-y-1 text-[11px] sm:block">
-                <SummaryRow label="Subtotal" value={inr(pricing.subtotal)} />
+            <div className="max-h-[56vh] overflow-y-auto overscroll-contain bg-muted/60 px-3 pb-1 pt-1 sm:max-h-none sm:overflow-visible sm:pb-1.5 sm:pt-1.5">
+              {/*
+                * One compact summary for every width. The previous desktop/mobile
+                * split stacked four rows and pushed Total below the fold; these
+                * figures share a single wrapped line and the Total stays tight.
+                */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-none sm:text-[11px]">
+                <span className="inline-flex items-center gap-1">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="font-semibold text-foreground">
+                    {inr(pricing.subtotal)}
+                  </span>
+                </span>
+
                 {pricing.deliveryFee > 0 && (
-                  <SummaryRow
-                    label="Delivery"
-                    value={inr(pricing.deliveryFee)}
-                  />
+                  <span className="inline-flex items-center gap-1">
+                    <span className="text-muted-foreground">Delivery</span>
+                    <span className="font-semibold text-foreground">
+                      {inr(pricing.deliveryFee)}
+                    </span>
+                  </span>
                 )}
+
                 {pricing.membershipDiscount > 0 && (
-                  <SummaryRow
-                    label="Membership"
-                    value={`-${inr(pricing.membershipDiscount)}`}
-                    accent="emerald"
-                  />
+                  <span className="inline-flex items-center gap-1 text-emerald-600">
+                    <span>Membership</span>
+                    <span className="font-semibold">
+                      -{inr(pricing.membershipDiscount)}
+                    </span>
+                  </span>
                 )}
+
                 <button
                   type="button"
                   onClick={onOpenDiscount}
                   disabled={controlsDisabled}
-                  className="flex w-full items-center justify-between py-0.5 text-left text-secondary-foreground hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-input bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <span className="flex items-center gap-1 text-muted-foreground">
-                    <BadgePercent className="h-3 w-3" />
-                    Discount
-                  </span>
+                  <BadgePercent className="h-3 w-3" />
+                  <span className="text-muted-foreground">Discount</span>
                   <span
                     className={
                       pricing.manualDiscount > 0
@@ -567,59 +590,19 @@ export default function PosCart({
                   </span>
                 </button>
 
-                <div className="flex items-center justify-between py-0.5">
-                  <span className="text-muted-foreground">GST</span>
-                  <div className="flex items-center gap-1">
-                    <span className="font-medium text-muted-foreground">
-                      {inr(pricing.taxAmount)}
-                    </span>
-                    <div className="relative">
-                      <select
-                        value={taxRate}
-                        disabled={controlsDisabled}
-                        onChange={(event) =>
-                          onTaxRateChange(Number(event.target.value))
-                        }
-                        className="h-6 appearance-none rounded-md border border-border bg-card pl-1.5 pr-5 text-[10px] font-semibold text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
-                        aria-label="GST rate"
-                      >
-                        {[0, 5, 12, 18, 28].map((rate) => (
-                          <option key={rate} value={rate}>
-                            {rate}%
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground/60" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[11px] sm:hidden">
-                <button
-                  type="button"
-                  onClick={onOpenDiscount}
-                  disabled={controlsDisabled}
-                  className="flex items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-[10px] font-medium text-secondary-foreground hover:bg-secondary/80 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <BadgePercent className="h-3 w-3" />
-                  {pricing.manualDiscount > 0
-                    ? `-${inr(pricing.manualDiscount)}`
-                    : "Discount"}
-                </button>
-                <div className="flex items-center gap-1">
+                <span className="inline-flex items-center gap-1">
                   <span className="text-muted-foreground">GST</span>
                   <span className="font-medium text-muted-foreground">
                     {inr(pricing.taxAmount)}
                   </span>
-                  <div className="relative">
+                  <span className="relative inline-flex h-3.5 items-center">
                     <select
                       value={taxRate}
                       disabled={controlsDisabled}
                       onChange={(event) =>
                         onTaxRateChange(Number(event.target.value))
                       }
-                      className="h-6 appearance-none rounded-md border border-border bg-card pl-1.5 pr-4 text-[10px] font-semibold text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-3.5 min-h-0 appearance-none rounded border border-border bg-card pl-1 pr-3 text-[9px] font-semibold leading-none text-muted-foreground outline-none focus:border-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
                       aria-label="GST rate"
                     >
                       {[0, 5, 12, 18, 28].map((rate) => (
@@ -628,67 +611,20 @@ export default function PosCart({
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground/60" />
-                  </div>
-                </div>
+                    <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 text-muted-foreground/60" />
+                  </span>
+                </span>
               </div>
 
-              <div className="mt-1 flex items-end justify-between rounded-xl border border-border bg-card px-2.5 py-1.5 shadow-none sm:mt-2 sm:py-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">
+              <div className="mt-0.5 flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-0.5 shadow-none sm:py-1">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                   Total
                 </span>
-                <span className="text-xl font-black tracking-tight text-foreground sm:text-[28px]">
+                <span className="text-base font-bold tracking-tight text-foreground sm:text-lg">
                   {inr(pricing.total)}
                 </span>
               </div>
             </div>
-
-            {cart.length > 0 && !alreadyPaid && !isCancelledDraft ? (
-              <div
-                className={`grid ${posConfig?.showKot !== false ? "grid-cols-3" : "grid-cols-2"} gap-1 border-t border-border px-3 py-1 sm:gap-1.5 sm:py-2`}
-              >
-                {posConfig?.showKot !== false && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold sm:h-8 sm:px-2"
-                    onClick={onKot}
-                    disabled={!cart.length || controlsDisabled}
-                    title="Send to kitchen (F7)"
-                  >
-                    <ReceiptText className="h-3.5 w-3.5 shrink-0" />
-                    <span>KOT</span>
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold sm:h-8 sm:px-2"
-                  onClick={onPrintBill}
-                  disabled={!cart.length || busy || charging}
-                  title="Print bill / invoice (F8)"
-                >
-                  <ReceiptText className="h-3.5 w-3.5 shrink-0" />
-                  <span>Bill</span>
-                  {cart.length ? (
-                    <span className="tabular-nums text-[10px] font-bold text-foreground">
-                      {inr(pricing.total)}
-                    </span>
-                  ) : null}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold sm:h-8 sm:px-2"
-                  onClick={onHold}
-                  disabled={!cart.length || controlsDisabled}
-                  title="Hold order (F9)"
-                >
-                  <StickyNote className="h-3.5 w-3.5 shrink-0" />
-                  <span>Hold</span>
-                </Button>
-              </div>
-            ) : null}
 
             <div
               className={`border-t border-border px-3 ${alreadyPaid && !isCancelledDraft ? "space-y-1 py-1.5" : "space-y-1 pb-1.5 pt-1.5 sm:space-y-2 sm:pb-3 sm:pt-2.5"}`}
@@ -810,11 +746,11 @@ export default function PosCart({
                             variant="secondary"
                             size="sm"
                             className="h-8 rounded-lg text-[10px] font-semibold"
-                            onClick={onHold}
+                            onClick={onOpenSplit}
                             disabled={
                               !cart.length || busy || charging || lockEdits
                             }
-                            title="Hold order (F9)"
+                            title="Edit split payments"
                           >
                             Edit split
                           </Button>
@@ -832,6 +768,38 @@ export default function PosCart({
                       <div className="grid grid-cols-5 gap-1">
                         {PAYMENT_METHODS.map((method) => {
                           const Icon = method.icon;
+                          const help = FEATURE_HELP[method.id] || null;
+                          const featureDisabled =
+                            Boolean(help) &&
+                            !(method.id === "membership"
+                              ? membershipFeatureEnabled
+                              : walletFeatureEnabled);
+
+                          /*
+                           * A disabled feature keeps its rail visible, but as a
+                           * clearly different box with a lock badge. Tapping it
+                           * opens that feature's "How it helps" panel instead of
+                           * silently doing nothing.
+                           */
+                          if (featureDisabled) {
+                            return (
+                              <Link
+                                key={method.id}
+                                href={featureDetailsHref(help.featureKey)}
+                                title={`See how ${help.label} helps`}
+                                className="flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-amber-300 bg-amber-50 text-[8px] font-semibold text-amber-700 transition hover:border-amber-400 hover:bg-amber-100 sm:text-[9px]"
+                              >
+                                <span className="relative flex items-center justify-center">
+                                  <Icon className="h-3.5 w-3.5 opacity-50" />
+                                  <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50" />
+                                </span>
+                                <span className="w-full truncate px-0.5 text-center">
+                                  {method.label}
+                                </span>
+                              </Link>
+                            );
+                          }
+
                           const walletBalance = Number(
                             walletInfo?.balance || 0,
                           );
@@ -1083,23 +1051,6 @@ export default function PosCart({
         </DialogContent>
       </Dialog>
     </aside>
-  );
-}
-
-function SummaryRow({ label, value, accent }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="text-muted-foreground">{label}</span>
-      <span
-        className={
-          accent === "emerald"
-            ? "font-medium text-success"
-            : "font-medium text-muted-foreground"
-        }
-      >
-        {value}
-      </span>
-    </div>
   );
 }
 

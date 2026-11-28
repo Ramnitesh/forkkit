@@ -75,6 +75,7 @@ export default function OrderStatusStepper({
   kind: kindProp = null,
   className = "",
   onClick,
+  onStepClick,
   clickable = false,
   config = null,
 }) {
@@ -138,6 +139,8 @@ export default function OrderStatusStepper({
   const hiddenCurrent =
     Boolean(normalized) && currentIndex === -1 && normalized !== "cancelled";
   const CurrentIcon = STEP_ICONS[normalized] || Clock;
+  const canPickStep = typeof onStepClick === "function";
+  const StepPill = canPickStep ? "button" : "div";
 
   return (
     <div
@@ -156,19 +159,31 @@ export default function OrderStatusStepper({
 
         return (
           <div key={step.value} className="flex items-center gap-1">
-            <div
+            <StepPill
+              {...(canPickStep
+                ? {
+                    type: "button",
+                    "aria-pressed": isCurrent,
+                    onClick: (event) => {
+                      event.stopPropagation();
+                      onStepClick(step.value);
+                    },
+                  }
+                : {})}
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition",
                 isCurrent
                   ? STEP_CURRENT[stepKey] || "bg-primary text-primary-foreground shadow-sm"
                   : isActive
                     ? STEP_DONE[stepKey] || "bg-emerald-100 text-emerald-700"
-                    : "bg-slate-100 text-slate-400"
+                    : "bg-slate-100 text-slate-400",
+                canPickStep &&
+                  "cursor-pointer hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               )}
             >
               <Icon className="h-3 w-3" />
               <span>{labelFor(step.value)}</span>
-            </div>
+            </StepPill>
             {idx < steps.length - 1 && (
               <div
                 className={cn(

@@ -26,6 +26,7 @@ import {
   MonitorSmartphone,
   Package,
   PauseCircle,
+  Plus,
   ReceiptText,
   RotateCcw,
   Settings,
@@ -450,6 +451,24 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
     window.addEventListener("forkkit:pos-actions", onPosActions);
 
     return () => window.removeEventListener("forkkit:pos-actions", onPosActions);
+  }, []);
+
+  /*
+   * Catalog pages publish their primary create action here so the shared
+   * header can carry an icon-only Add button. It clears on unmount, keeping
+   * the control off every other business page.
+   */
+  const [headerAction, setHeaderAction] = useState(null);
+
+  useEffect(() => {
+    setHeaderAction(window.__forkkitHeaderAction || null);
+
+    const onHeaderAction = (event) => setHeaderAction(event.detail || null);
+
+    window.addEventListener("forkkit:header-action", onHeaderAction);
+
+    return () =>
+      window.removeEventListener("forkkit:header-action", onHeaderAction);
   }, []);
 
   /*
@@ -1124,6 +1143,28 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+        {/* Primary create action published by catalog / customer pages. */}
+        {headerAction && (
+          <>
+            <button
+              type="button"
+              onClick={headerAction.onClick}
+              disabled={headerAction.disabled}
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:px-2.5"
+              title={headerAction.label}
+              aria-label={headerAction.label}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{headerAction.label}</span>
+              <span className="sm:hidden">New</span>
+            </button>
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-5 w-px bg-neutral-200 sm:mx-1"
+            />
+          </>
+        )}
+
         {/* POS-only controls, published by the register while it is mounted. */}
         {posActions && (
           <>

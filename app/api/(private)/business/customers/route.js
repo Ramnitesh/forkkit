@@ -11,7 +11,10 @@ import { requireModule } from "@/api/_lib/auth";
  *
  * Customers module. Everyone who ordered, booked, signed up or was
  * added manually shows up here, with wallet balance, points, active
- * membership and order stats. `?q=` searches name/phone/email.
+ * membership and order stats. `?q=` searches name/phone/email, and
+ * status/membership/source narrow the list. `?page=&limit=` paginates
+ * the result; without `page` the full search list is returned for
+ * the POS customer picker.
  */
 export async function GET(request) {
   /*
@@ -37,6 +40,81 @@ export async function GET(request) {
     const q = String(url.searchParams.get("q") || "").trim();
 
     const like = `%${q.toLowerCase()}%`;
+
+    const status = String(url.searchParams.get("status") || "");
+
+    const membership = String(url.searchParams.get("membership") || "");
+
+    const source = String(url.searchParams.get("source") || "");
+
+    const conditions = [
+      `c."tenantId" = $1`,
+      `(
+        $2 = ''
+        OR LOWER(COALESCE(c.name, '')) LIKE $3
+        OR c.phone LIKE $3
+        OR LOWER(COALESCE(c.email, '')) LIKE $3
+      )`,
+    ];
+
+    const params = [user.tenantId, q, like];
+
+    if (status === "active" || status === "inactive") {
+      conditions.push(
+        status === "active"
+          ? 'c."isActive" IS NOT FALSE'
+          : 'c."isActive" IS FALSE',
+      );
+    }
+
+    if (membership === "member" || membership === "none") {
+      conditions.push(
+        membership === "member"
+          ? 'cm."planId" IS NOT NULL'
+          : 'cm."planId" IS NULL',
+      );
+    }
+
+    if (["order", "booking", "signup", "walkin"].includes(source)) {
+      params.push(source);
+
+      conditions.push(`c.source = $${params.length}`);
+    }
+
+    const where = conditions.join(" AND ");
+
+    const activeMembership = `
+      LEFT JOIN LATERAL (
+        SELECT m."planId", m."expiresAt"
+        FROM customer_memberships m
+        WHERE m."customerId" = c.id
+          AND m.status = 'active'
+        ORDER BY m."createdAt" DESC
+        LIMIT 1
+      ) cm ON true
+    `;
+
+    const paginate = url.searchParams.has("page");
+
+    const requestedLimit = Number(url.searchParams.get("limit"));
+
+    const limit = paginate
+      ? Math.min(
+          Math.max(
+            Number.isFinite(requestedLimit) && requestedLimit > 0
+              ? requestedLimit
+              : 25,
+            1,
+          ),
+          100,
+        )
+      : 500;
+
+    const page = paginate
+      ? Math.max(Number(url.searchParams.get("page")) || 1, 1)
+      : 1;
+
+    const offset = (page - 1) * limit;
 
     const { rows } = await db.query(
       `
@@ -77,28 +155,28 @@ export async function GET(request) {
             WHERE v."customerId" = c.id
           ) AS "lastVisitAt"
         FROM customers c
-        LEFT JOIN LATERAL (
-          SELECT m."planId", m."expiresAt"
-          FROM customer_memberships m
-          WHERE m."customerId" = c.id
-            AND m.status = 'active'
-          ORDER BY m."createdAt" DESC
-          LIMIT 1
-        ) cm ON true
+        ${activeMembership}
         LEFT JOIN membership_plans mp ON mp.id = cm."planId"
-        WHERE c."tenantId" = $1
-          AND (
-            $2 = ''
-            OR LOWER(COALESCE(c.name, '')) LIKE $3
-            OR c.phone LIKE $3
-            OR LOWER(COALESCE(c.email, '')) LIKE $3
-          )
+        WHERE ${where}
         ORDER BY
-          COALESCE(c."lastSeenAt", c."createdAt") DESC
-        LIMIT 500
+          COALESCE(c."lastSeenAt", c."createdAt") DESC,
+          c.id ASC
+        LIMIT $${params.length + 1}::int OFFSET $${params.length + 2}::int
       `,
-      [user.tenantId, q, like],
+      [...params, limit, offset],
     );
+
+    const { rows: countRows } = await db.query(
+      `
+        SELECT COUNT(*)::int AS total
+        FROM customers c
+        ${activeMembership}
+        WHERE ${where}
+      `,
+      params,
+    );
+
+    const total = Number(countRows[0]?.total || 0);
 
     const { rows: statsRows } = await db.query(
       `
@@ -122,6 +200,10 @@ export async function GET(request) {
 
     return json({
       customers: rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(Math.ceil(total / limit), 1),
       stats: {
         total: Number(statsRows[0]?.total || 0),
         walletHolders: Number(statsRows[0]?.walletHolders || 0),

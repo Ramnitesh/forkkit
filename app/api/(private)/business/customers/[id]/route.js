@@ -4,6 +4,7 @@ import { normalizePhone, phoneLookupValues } from "@/lib/phone";
 import { json, err } from "@/api/_lib/helpers";
 import { requireModule, requireAuth } from "@/api/_lib/auth";
 import { getStaffRecordScope } from "@/lib/staff-access";
+import { normalizeOrderItems } from "@/lib/order-items";
 import {
   getCouponForRedeemerCustomer,
   listCouponsBySharer,
@@ -81,7 +82,10 @@ export async function GET(request, { params }) {
     const [orders, wallet, memberships] = await Promise.all([
       db.query(
         `
-          SELECT id, mode, total, status, "createdAt"
+          SELECT
+            id, mode, total, subtotal, "deliveryFee", status,
+            "paymentType", "paymentStatus", items, "createdAt",
+            "scheduledAt", notes
           FROM orders
           WHERE "customerId" = $1
             AND "tenantId" = $2
@@ -163,7 +167,10 @@ export async function GET(request, { params }) {
 
     return json({
       customer,
-      orders: orders.rows,
+      orders: orders.rows.map((order) => ({
+        ...order,
+        items: normalizeOrderItems(order.items),
+      })),
       walletTransactions: wallet.rows,
       memberships: memberships.rows,
       sharedBy,

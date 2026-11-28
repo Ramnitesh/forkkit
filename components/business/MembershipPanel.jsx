@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -21,11 +21,13 @@ import {
 } from "lucide-react";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { goBackWithinPage, pushBackLayer } from "@/lib/navigation";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
+import StatCard from "@/components/business/stat-card";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -123,6 +125,31 @@ export default function MembershipPanel({ embedded = false }) {
   const [topupAmount, setTopupAmount] = useState("");
   const [topupPayment, setTopupPayment] = useState("manual");
 
+  const openPlanRef = useRef(() => {});
+
+  useEffect(() => {
+    if (embedded || selectedPlanId || loading) return undefined;
+
+    const action = {
+      label: "New Plan",
+      onClick: () => openPlanRef.current(),
+    };
+
+    window.__forkkitHeaderAction = action;
+    window.dispatchEvent(
+      new CustomEvent("forkkit:header-action", { detail: action }),
+    );
+
+    return () => {
+      if (window.__forkkitHeaderAction === action) {
+        window.__forkkitHeaderAction = null;
+      }
+      window.dispatchEvent(
+        new CustomEvent("forkkit:header-action", { detail: null }),
+      );
+    };
+  }, [embedded, selectedPlanId, loading]);
+
   const load = useCallback(async () => {
     const token = localStorage.getItem("indocia-token");
 
@@ -150,8 +177,37 @@ export default function MembershipPanel({ embedded = false }) {
   useEffect(() => {
     if (!requestedMembershipId || !data) return;
 
-    openUsage(requestedMembershipId);
+    openUsage(requestedMembershipId, false);
   }, [requestedMembershipId, data]);
+
+  function openPlanDetail(planId) {
+    const id = String(planId);
+
+    if (selectedPlanId === id) return;
+
+    if (!selectedPlanId) {
+      pushBackLayer(() => setSelectedPlanId(null), "membership-plan-detail");
+    }
+
+    setSelectedPlanId(id);
+  }
+
+  function closePlanDetail() {
+    goBackWithinPage(() => setSelectedPlanId(null));
+  }
+
+  function closeUsage() {
+    goBackWithinPage(() => setUsage(null));
+  }
+
+  function openMembershipAction(action) {
+    pushBackLayer(() => setMembershipAction(null), "membership-action");
+    setMembershipAction(action);
+  }
+
+  function closeMembershipAction() {
+    goBackWithinPage(() => setMembershipAction(null));
+  }
 
   async function post(body, successMessage) {
     setBusy(true);
@@ -239,6 +295,8 @@ export default function MembershipPanel({ embedded = false }) {
     setShowPlan(true);
   }
 
+  openPlanRef.current = () => openPlanDialog();
+
   async function savePlan(event) {
     event.preventDefault();
 
@@ -302,7 +360,7 @@ export default function MembershipPanel({ embedded = false }) {
       if (type === "cancel") await cancelMembership(membership.id);
       else await renewMembership(membership);
     } finally {
-      setMembershipAction(null);
+      closeMembershipAction();
     }
   }
 
@@ -446,7 +504,7 @@ export default function MembershipPanel({ embedded = false }) {
     await post({ action: "delete-group", groupId }, "Group deleted");
   }
 
-  async function openUsage(membershipId) {
+  async function openUsage(membershipId, trackBack = true) {
     setUsageLoading(true);
     setUsage(null);
 
@@ -463,6 +521,10 @@ export default function MembershipPanel({ embedded = false }) {
       if (!res.ok) throw new Error(payload.error || "Failed to load usage");
 
       setUsage(payload);
+
+      if (trackBack) {
+        pushBackLayer(() => setUsage(null), "membership-usage");
+      }
     } catch (error) {
       setNotice({ type: "error", message: error.message });
     } finally {
@@ -528,36 +590,6 @@ export default function MembershipPanel({ embedded = false }) {
      * padded main, which left a wide empty gutter on both sides of the page.
      */
     <div className={selectedPlanId ? "w-full min-w-0 py-3" : "w-full"}>
-      {/* Header */}
-      {!selectedPlanId && (
-      <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          {embedded ? null : (
-            <>
-              <div className="flex items-center gap-2">
-                <Crown className="h-5 w-5 text-amber-500 sm:h-6 sm:w-6" />
-                <h1 className="text-xl font-bold sm:text-2xl">Membership</h1>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                Sell paid memberships with discounts and benefits. Each
-                customer&apos;s usage is tracked separately.
-              </p>
-            </>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Button variant="outline" className="h-10 rounded-xl sm:h-9" onClick={() => setShowGroup(true)}>
-            <FolderOpen className="mr-1.5 h-4 w-4 sm:mr-2" />
-            New group
-          </Button>
-          <Button className="h-10 rounded-xl sm:h-9" onClick={() => openPlanDialog()}>
-            <Plus className="mr-1.5 h-4 w-4 sm:mr-2" />
-            New plan
-          </Button>
-        </div>
-      </div>
-      )}
-
       {notice && (
         <div
           role={notice.type === "error" ? "alert" : "status"}
@@ -577,25 +609,28 @@ export default function MembershipPanel({ embedded = false }) {
       )}
 
       {!selectedPlanId && (
-        <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-3">
-          <div className="rounded-xl border border-neutral-200 bg-white p-2.5 text-center shadow-sm sm:p-3 sm:text-left">
-            <p className="text-lg font-bold leading-none text-foreground sm:text-xl">
-              {memberships.filter((membership) => membership.status === "active").length}
-            </p>
-            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-[11px] sm:normal-case sm:tracking-normal">Active</p>
-          </div>
-          <div className="rounded-xl border border-neutral-200 bg-white p-2.5 text-center shadow-sm sm:p-3 sm:text-left">
-            <p className="text-lg font-bold leading-none text-foreground sm:text-xl">
-              {memberships.filter((membership) => membership.sharedRunId).length}
-            </p>
-            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-[11px] sm:normal-case sm:tracking-normal">Shared</p>
-          </div>
-          <div className="rounded-xl border border-neutral-200 bg-white p-2.5 text-center shadow-sm sm:p-3 sm:text-left">
-            <p className="text-lg font-bold leading-none text-foreground sm:text-xl">
-              {plans.filter((plan) => plan.isActive).length}
-            </p>
-            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-[11px] sm:normal-case sm:tracking-normal">Plans</p>
-          </div>
+        <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-3">
+          <StatCard
+            icon={Users}
+            label="Active"
+            value={
+              memberships.filter(
+                (membership) => membership.status === "active",
+              ).length
+            }
+          />
+          <StatCard
+            icon={FolderOpen}
+            label="Shared"
+            value={
+              memberships.filter((membership) => membership.sharedRunId).length
+            }
+          />
+          <StatCard
+            icon={Crown}
+            label="Plans"
+            value={plans.filter((plan) => plan.isActive).length}
+          />
         </div>
       )}
 
@@ -710,7 +745,7 @@ export default function MembershipPanel({ embedded = false }) {
                   {selectedPlanId ? (
                     <button
                       type="button"
-                      onClick={() => setSelectedPlanId(null)}
+                      onClick={closePlanDetail}
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-100"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -760,7 +795,7 @@ export default function MembershipPanel({ embedded = false }) {
                 {!selectedPlanId && (
                   <button
                     type="button"
-                    onClick={() => setSelectedPlanId(String(plan.id))}
+                    onClick={() => openPlanDetail(plan.id)}
                     className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-violet-700 transition hover:gap-2 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span>More details</span>
@@ -909,7 +944,7 @@ export default function MembershipPanel({ embedded = false }) {
                                       variant="outline"
                                       onClick={(event) => {
                                         event.stopPropagation();
-                                        setMembershipAction({ type: "renew", membership });
+                                        openMembershipAction({ type: "renew", membership });
                                       }}
                                       aria-label="Renew membership"
                                       title="Renew membership"
@@ -923,7 +958,7 @@ export default function MembershipPanel({ embedded = false }) {
                                       variant="outline"
                                       onClick={(event) => {
                                         event.stopPropagation();
-                                        setMembershipAction({ type: "cancel", membership });
+                                        openMembershipAction({ type: "cancel", membership });
                                       }}
                                       aria-label="Cancel membership"
                                       title="Cancel membership"
@@ -1065,7 +1100,7 @@ export default function MembershipPanel({ embedded = false }) {
                                             title="Cancel membership"
                                             onClick={(event) => {
                                               event.stopPropagation();
-                                              setMembershipAction({ type: "cancel", membership });
+                                              openMembershipAction({ type: "cancel", membership });
                                             }}
                                             className="h-8 w-8 p-0 sm:w-auto sm:px-2.5"
                                           >
@@ -1142,7 +1177,7 @@ export default function MembershipPanel({ embedded = false }) {
       )}
 
       {/* Groups */}
-      {!selectedPlanId && groups.length > 0 && (
+      {!selectedPlanId && (
         <section className="mb-8 border-t pt-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1151,53 +1186,74 @@ export default function MembershipPanel({ embedded = false }) {
                 Organize members and manage shared plans.
               </p>
             </div>
-            <button
-              type="button"
-              aria-expanded={groupsExpanded}
-              onClick={() => setGroupsExpanded((expanded) => !expanded)}
-              className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {groupsExpanded ? "Hide groups" : `Show ${groups.length} groups`}
-            </button>
-          </div>
-          {groupsExpanded && (
-            <div className="divide-y border-y">
-              {groups.map((group) => (
-                <div
-                  key={group.id}
-                  className="flex items-center justify-between gap-4 py-3"
+            <div className="flex flex-wrap items-center gap-2">
+              {groups.length > 0 ? (
+                <button
+                  type="button"
+                  aria-expanded={groupsExpanded}
+                  onClick={() => setGroupsExpanded((expanded) => !expanded)}
+                  className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-semibold">{group.name}</p>
-                      {group.isShared && (
-                        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
-                          Shared
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {group.memberCount} customer
-                      {group.memberCount === 1 ? "" : "s"}
-                      {group.planName ? ` · ${group.planName}` : ""}
-                      {group.isShared
-                        ? ` · funded ${inr(group.funded)} / ${inr(
-                            group.planPrice || group.funded,
-                          )}`
-                        : ""}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteGroup(group.id)}
-                    aria-label={`Delete ${group.name}`}
-                    className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+                  {groupsExpanded ? "Hide groups" : `Show ${groups.length} groups`}
+                </button>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowGroup(true)}
+              >
+                <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+                New group
+              </Button>
             </div>
+          </div>
+          {groups.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
+              No customer groups yet.
+            </p>
+          ) : (
+            groupsExpanded && (
+              <div className="divide-y border-y">
+                {groups.map((group) => (
+                  <div
+                    key={group.id}
+                    className="flex items-center justify-between gap-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-semibold">
+                          {group.name}
+                        </p>
+                        {group.isShared && (
+                          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
+                            Shared
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {group.memberCount} customer
+                        {group.memberCount === 1 ? "" : "s"}
+                        {group.planName ? ` · ${group.planName}` : ""}
+                        {group.isShared
+                          ? ` · funded ${inr(group.funded)} / ${inr(
+                              group.planPrice || group.funded,
+                            )}`
+                          : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteGroup(group.id)}
+                      aria-label={`Delete ${group.name}`}
+                      className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )
           )}
         </section>
       )}
@@ -1228,7 +1284,7 @@ export default function MembershipPanel({ embedded = false }) {
                     </p>
                   </div>
                   <button
-                    onClick={() => setUsage(null)}
+                    onClick={closeUsage}
                     className="rounded-lg p-1.5 text-sm hover:bg-neutral-100"
                   >
                     ✕
@@ -2103,7 +2159,7 @@ export default function MembershipPanel({ embedded = false }) {
         destructive={membershipAction?.type === "cancel"}
         busy={busy}
         onCancel={() => {
-          if (!busy) setMembershipAction(null);
+          if (!busy) closeMembershipAction();
         }}
         onConfirm={confirmMembershipAction}
       />

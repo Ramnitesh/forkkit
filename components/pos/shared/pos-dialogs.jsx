@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowUpRight,
   Camera,
   CalendarClock,
   Check,
@@ -35,7 +37,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { inr, paymentLabel } from "@/components/pos/shared/pos-utils";
+import {
+  inr,
+  isBookingMode,
+  paymentLabel,
+  recordKindLabel,
+  recordTypeLabel,
+} from "@/components/pos/shared/pos-utils";
 import { formatDateTime } from "@/lib/utils";
 import { loadOrderEvents } from "@/lib/pos/api";
 import {
@@ -49,6 +57,7 @@ import {
 } from "@/lib/payment-settings";
 import { getOrderStatusLabel } from "@/lib/order-status";
 import { getStatusLabel, kindForMode } from "@/lib/order-status-config";
+import { featureDetailsHref } from "@/lib/feature-upgrade";
 
 /*
  * Register dialogs hold their in-progress rows in local state. Cancel,
@@ -236,10 +245,19 @@ export function CustomerPickerDialog({
             </div>
           </>
         ) : (
-          <p className="rounded-xl bg-muted px-3 py-2 text-[11px] text-muted-foreground">
-            Customer directory is not enabled. You can still add a name and
-            phone to this bill.
-          </p>
+          <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2">
+            <p className="text-[11px] text-muted-foreground">
+              Customer directory is not enabled. You can still add a name and
+              phone to this bill.
+            </p>
+            <Link
+              href={featureDetailsHref("customers")}
+              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+            >
+              See how Customers helps
+              <ArrowUpRight className="h-3 w-3" />
+            </Link>
+          </div>
         )}
 
         <div className="border-t border-border pt-3">
@@ -299,9 +317,9 @@ export function CustomerPickerDialog({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={requestClose}>
-            Cancel
+            Skip
           </Button>
-          <Button type="button" onClick={addManual}>
+          <Button type="button" onClick={addManual} className="primary-solid">
             <UserPlus className="mr-1.5 h-4 w-4" />
             Use customer
           </Button>
@@ -310,9 +328,9 @@ export function CustomerPickerDialog({
         <ConfirmDialog
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
-          title="Discard this customer?"
-          description="The name and phone you entered have not been added to this bill."
-          confirmLabel="Discard"
+          title="Skip adding this customer?"
+          description="The name and phone you entered will not be added to this sale."
+          confirmLabel="Skip"
           onConfirm={requestClose}
         />
       </DialogContent>
@@ -1022,6 +1040,7 @@ export function HeldOrdersDialog({
   open,
   onOpenChange,
   orders,
+  statusConfig,
   onRecall,
   onDiscard,
 }) {
@@ -1031,6 +1050,18 @@ export function HeldOrdersDialog({
     if (!open) setQuery("");
   }, [open]);
 
+  const stageLabel = useCallback(
+    (order) =>
+      getStatusLabel(
+        statusConfig,
+        kindForMode(order?.mode),
+        order?.status,
+      ) ||
+      getOrderStatusLabel(order?.status) ||
+      "Pending",
+    [statusConfig],
+  );
+
   const filtered = useMemo(() => {
     const value = query.trim().toLowerCase();
 
@@ -1038,26 +1069,26 @@ export function HeldOrdersDialog({
 
     return orders.filter((order) => {
       const customer = order.customer || {};
-      return (
-        String(order.token || "")
-          .toLowerCase()
-          .includes(value) ||
-        String(customer.name || "")
-          .toLowerCase()
-          .includes(value) ||
-        String(customer.phone || "").includes(value)
-      );
+
+      return [
+        order.token,
+        customer.name,
+        customer.phone,
+        recordKindLabel(order?.mode),
+        recordTypeLabel(order?.mode),
+        stageLabel(order),
+      ].some((field) => String(field || "").toLowerCase().includes(value));
     });
-  }, [orders, query]);
+  }, [orders, query, stageLabel]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Held orders</DialogTitle>
+          <DialogTitle>Held items</DialogTitle>
           <DialogDescription>
-            Recall a parked bill or discard it. Pending orders from the list
-            also appear here.
+            Recall a parked order, booking or appointment. Pending records from
+            the list also appear here.
           </DialogDescription>
         </DialogHeader>
 
@@ -1066,7 +1097,7 @@ export function HeldOrdersDialog({
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search token, name or phone"
+            placeholder="Search token, name, phone or type"
             className="h-9 pl-9"
           />
         </div>
@@ -1076,13 +1107,15 @@ export function HeldOrdersDialog({
             <div className="flex flex-col items-center py-10 text-center">
               <History className="h-8 w-8 text-muted-foreground/40" />
               <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                No held orders
+                No held items
               </p>
             </div>
           ) : (
             filtered.map((order) => {
               const customer = order.customer || {};
               const items = Array.isArray(order.items) ? order.items : [];
+              const typeLabel = recordKindLabel(order?.mode);
+              const stage = stageLabel(order);
 
               return (
                 <div
@@ -1093,17 +1126,29 @@ export function HeldOrdersDialog({
                     {order.token || "—"}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-semibold text-foreground">
-                      {customer.name || "Walk-in"}
-                      <span className="ml-1 font-normal text-muted-foreground">
+                    <p className="flex min-w-0 items-center gap-1 truncate text-[11px] font-semibold text-foreground">
+                      <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">
+                        {typeLabel}
+                      </span>
+                      <span className="truncate">{customer.name || "Walk-in"}</span>
+                      <span className="shrink-0 font-normal text-muted-foreground">
                         · {items.length} items
                       </span>
                     </p>
                     <p className="truncate text-[10px] text-muted-foreground">
-                      {new Date(order.createdAt).toLocaleString("en-IN", {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      })}
+                      <span className="font-semibold text-foreground">
+                        {stage}
+                      </span>
+                      {!isBookingMode(order?.mode) ? (
+                        <span> · {recordTypeLabel(order?.mode)}</span>
+                      ) : null}
+                      <span>
+                        {" · "}
+                        {new Date(order.createdAt).toLocaleString("en-IN", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })}
+                      </span>
                     </p>
                   </div>
                   <span className="text-xs font-bold text-foreground">
@@ -1126,7 +1171,7 @@ export function HeldOrdersDialog({
                     variant="secondary"
                     className="h-7 w-7"
                     onClick={() => onDiscard(order)}
-                    aria-label="Discard held order"
+                    aria-label="Discard held item"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -1274,8 +1319,6 @@ export function PaymentSuccessDialog({
   open,
   onOpenChange,
   order,
-  onNewOrder,
-  onPrintInvoice,
   onPrintSlip,
   printing,
   tenantSlug,
@@ -1399,42 +1442,28 @@ export function PaymentSuccessDialog({
           </div>
         ) : null}
 
-        <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
+        <DialogFooter className="grid grid-cols-2 gap-2">
           <Button
             type="button"
             variant="outline"
+            className="h-9 px-2 text-[11px]"
             onClick={onPrintSlip}
             disabled={printing}
           >
-            <Printer className="mr-1.5 h-4 w-4" />
+            <Printer className="mr-1 h-3.5 w-3.5 shrink-0" />
             Payment slip
           </Button>
-          <Button type="button" onClick={onNewOrder}>
-            New order
-          </Button>
-        </DialogFooter>
-        <div className="mt-1 grid grid-cols-2 gap-2">
           <Button
             type="button"
             variant="secondary"
-            className="h-9"
-            onClick={onPrintInvoice}
-            disabled={printing || !order?.invoiceId}
-          >
-            <Printer className="mr-1.5 h-4 w-4" />
-            Print invoice
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            className="h-9"
+            className="h-9 px-2 text-[11px]"
             onClick={openInvoice}
             disabled={!order?.invoiceId}
           >
-            <ReceiptText className="mr-1.5 h-4 w-4" />
+            <ReceiptText className="mr-1 h-3.5 w-3.5 shrink-0" />
             View invoice
           </Button>
-        </div>
+        </DialogFooter>
         <Button
           type="button"
           className="mt-2 h-9 w-full bg-whatsapp text-whatsapp-foreground hover:bg-whatsapp/90 disabled:opacity-50"
@@ -1445,6 +1474,14 @@ export function PaymentSuccessDialog({
           {customerPhone
             ? "Send invoice on WhatsApp"
             : "Share invoice on WhatsApp"}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="mt-1 h-8 w-full"
+          onClick={() => onOpenChange(false)}
+        >
+          Close
         </Button>
       </DialogContent>
     </Dialog>

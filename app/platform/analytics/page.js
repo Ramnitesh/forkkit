@@ -675,6 +675,7 @@ export default function PlatformAnalyticsPage() {
   const topSource = traffic?.sources?.[0] || null;
   const sourceConversion = traffic?.sourceConversion || [];
   const attention = traffic?.attention || { tenantErrors: [], featureInterest: [] };
+  const dropOffOwners = attention.signupDropOffs || [];
 
   const maxViews = useMemo(() => {
     return Math.max(
@@ -940,6 +941,17 @@ export default function PlatformAnalyticsPage() {
                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                       <div className="font-semibold text-amber-900">{signupDropOffs} signup drop-off{signupDropOffs === 1 ? "" : "s"}</div>
                       <p className="mt-1 text-xs leading-5 text-amber-800">People started signup but did not create a business. Open visitor journeys to see whether they stopped at OTP or verification.</p>
+                      {dropOffOwners.length > 0 && (
+                        <div className="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2 text-[11px] text-slate-700">
+                          <div className="font-bold text-amber-800">{attention.signupDropOffsCount || dropOffOwners.length} owner details</div>
+                          {dropOffOwners.slice(0, 5).map((owner) => (
+                            <div key={owner.visitorId} className="mt-1 flex justify-between gap-2">
+                              <span className="min-w-0 truncate">{owner.ownerName || "Unnamed"} · {owner.ownerPhone || "No phone"}</span>
+                              <span className="shrink-0 font-semibold text-amber-700">{owner.step}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                   {signupFailed > 0 && (

@@ -224,7 +224,7 @@ export default function BusinessLogin() {
           setResetPin(false);
           setOtpSent(false);
           setPinMessage(
-            "PIN abhi set nahi hai. OTP se mobile verify karke apna PIN banayein.",
+            "No PIN is set yet. Verify your mobile number with an OTP to create one.",
           );
           return;
         }

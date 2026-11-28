@@ -8,6 +8,7 @@ import {
   Printer,
   ReceiptText,
   Save,
+  StickyNote,
   Wifi,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ import {
   inr,
   orderItemsFromCart,
   productMatchesCode,
+  recordKindLabel,
   resourceAvailableLimit,
   resourceIdsFromCart,
   resourceQuantitiesFromCart,
@@ -223,7 +225,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
   const [mode, setMode] = useState(() => posConfig?.modes?.[0] || "dine-in");
   const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("all");
   const [cart, setCart] = useState([]);
   const [customer, setCustomer] = useState(null);
   const [membership, setMembership] = useState(null);
@@ -750,9 +751,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         const payload = await quoteOrder({
           items: quoteItems,
           resourceQuantities: quoteResourceQuantities,
-          scheduledAt: posSchedule
-            ? new Date(posSchedule).toISOString()
-            : null,
+          scheduledAt: posSchedule ? new Date(posSchedule).toISOString() : null,
           outletId: outletId && outletId !== "all" ? outletId : null,
           excludeOrderId: draft?.id || null,
           customerId: customer?.id || null,
@@ -1204,8 +1203,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         const resourceId = next.resourceId || next.productId;
         const resource = resources.find((item) => item.id === resourceId);
         const limit = resourceAvailableLimit(resource, resourceAvailability);
-        const currentQty =
-          index === -1 ? 0 : Number(current[index].qty || 1);
+        const currentQty = index === -1 ? 0 : Number(current[index].qty || 1);
 
         if (currentQty + Number(next.qty || 1) > limit) {
           toast.error(
@@ -1313,8 +1311,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     (resourceId, qty) => {
       const line = (cartRef.current || []).find(
         (item) =>
-          item._resource &&
-          (item.resourceId || item.productId) === resourceId,
+          item._resource && (item.resourceId || item.productId) === resourceId,
       );
 
       if (line) changeQty(line.lineId, qty);
@@ -1578,7 +1575,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     try {
       const order = await ensureDraft({ tokenize: true });
 
-      toast.success(`Order ${order.token || ""} held`);
+      toast.success(`${recordKindLabel(mode)} ${order.token || ""} held`);
       clearCart();
       reloadHeld();
     } catch (error) {
@@ -1586,7 +1583,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     } finally {
       setBusy(false);
     }
-  }, [busy, charging, ensureDraft, clearCart, reloadHeld]);
+  }, [busy, charging, ensureDraft, clearCart, reloadHeld, mode]);
 
   /*
    * A record opened in the register (held order recall, ?orderId= deep
@@ -1616,11 +1613,16 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     return lastPaidBill;
   }, [alreadyPaid, isCancelledDraft, draft, success, lastPaidBill]);
 
+  /*
+   * Only a CLOSED (completed) record keeps the read-only paid bill view. A
+   * paid-but-open order stays editable - collecting money does not close the
+   * sale unless the configured status move actually did.
+   */
   const showMobilePaidStrip = Boolean(
     paidBill &&
-      (alreadyPaid && !isCancelledDraft && draft?.id
-        ? true
-        : cart.length === 0),
+    (isCompletedDraft && !isCancelledDraft && draft?.id
+      ? true
+      : cart.length === 0),
   );
 
   /* Read-only lines/pricing for the paid bill's "View bill" action. */
@@ -1913,11 +1915,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
       /*
-       * An explicit Store setting still wins, but a register payment is a
-       * completed sale unless the record is already terminal: the order id on
-       * screen (and the POS header) must show completed once the charge is
-       * saved, not merely paid. A completed-but-unpaid bill keeps its status
-       * because collecting the balance cannot move a settled record.
+       * Payment and fulfilment stay independent unless the owner opted into a
+       * status move under Settings -> "Order status on payment collection".
+       * The resolved rule is the ONLY status change a charge may make; a
+       * "keep" setting (or a target that no longer applies) must leave the
+       * order on its current step instead of silently completing it.
        */
       const statusRule = resolveStatusOnPayment({
         statusOnPayment: posConfig.statusOnPayment,
@@ -1946,10 +1948,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
       if (statusRule.status) {
         paymentWrite.status = statusRule.status;
-      } else if (
-        canEditRecord({ status: order?.status || draft?.status || "" })
-      ) {
-        paymentWrite.status = "completed";
       }
 
       const paidUpdate = await updateOrder(order.id, paymentWrite);
@@ -2153,31 +2151,33 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
   );
 
   /*
-   * Replacing a cart the user has built is destructive, so it goes through
-   * the in-register confirm modal instead of window.confirm().
+   * Recall always confirms: the operator is opening a specific held record,
+   * which may be an order, booking or appointment. Name that type in the copy
+   * so the switch from the currently opened item is unambiguous.
    */
   const recallOrder = useCallback(
     (order) => {
       if (charging) return false;
 
-      if (cart.length || hasUnsavedChanges) {
-        setConfirmAction({
-          title: "Replace the current bill with this held order?",
-          description: cart.length
-            ? "Items currently in the register will be cleared and this held order loaded instead."
-            : "Your unsaved changes to this order will be lost when this held order is loaded.",
-          confirmLabel: "Replace bill",
-          onConfirm: () => {
-            setConfirmAction(null);
-            setHeldOpen(false);
-            applyRecall(order);
-          },
-        });
+      const typeLabel = recordKindLabel(order?.mode).toLowerCase();
+      const description = cart.length
+        ? `The current POS will be set aside and this held ${typeLabel} will be opened in the register.`
+        : hasUnsavedChanges
+          ? `Your unsaved changes will be discarded and this held ${typeLabel} will be opened in the register.`
+          : `This held ${typeLabel} will be opened in the register.`;
 
-        return true;
-      }
+      setConfirmAction({
+        title: `Open this held ${typeLabel} instead of the current POS?`,
+        description,
+        confirmLabel: "Open item",
+        onConfirm: () => {
+          setConfirmAction(null);
+          setHeldOpen(false);
+          applyRecall(order);
+        },
+      });
 
-      return applyRecall(order);
+      return true;
     },
     [applyRecall, cart.length, charging, hasUnsavedChanges],
   );
@@ -2234,8 +2234,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     }
 
     const unlockedCompleted =
-      String(latest.status || "").trim().toLowerCase() === "completed" &&
-      completedEditUnlocked;
+      String(latest.status || "")
+        .trim()
+        .toLowerCase() === "completed" && completedEditUnlocked;
 
     if (!canEditRecord(latest) && !unlockedCompleted) {
       toast.error("This order can no longer be edited");
@@ -2296,11 +2297,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     } finally {
       setStatusSaving(false);
     }
-  }, [
-    completedEditUnlocked,
-    pendingStatus,
-    scheduleHeldReload,
-  ]);
+  }, [completedEditUnlocked, pendingStatus, scheduleHeldReload]);
 
   /*
    * Save commits the rest of the staged bill: cart lines, customer, address,
@@ -2564,11 +2561,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
 
     if (cart.length || hasUnsavedChanges) {
       setConfirmAction({
-        title: "Start a new bill?",
+        title: "Open a new sale instead of the current item?",
         description: cart.length
-          ? "The items in the current order will be removed to start a new one."
-          : "Your unsaved changes to this order will be lost.",
-        confirmLabel: "Start new bill",
+          ? "The current sale will be set aside and a new sale will be opened in the register."
+          : "Your unsaved changes will be set aside and a new sale will be opened in the register.",
+        confirmLabel: "Open new sale",
         onConfirm: () => {
           setConfirmAction(null);
           startFresh();
@@ -2716,19 +2713,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     discard();
   }, [statusDirty, statusNoteDirty]);
 
-  const handlePrintSuccess = useCallback(async () => {
-    if (!success?.invoiceId || printing) return;
-    setPrinting(true);
-
-    try {
-      await printInvoiceById(success.invoiceId);
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setPrinting(false);
-    }
-  }, [success?.invoiceId, printing]);
-
   const handlePrintPaymentSlip = useCallback(async () => {
     if (!success || printing) return;
     setPrinting(true);
@@ -2756,7 +2740,9 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     if (type.includes("upi")) return true;
 
     return (success?.payments || []).some((payment) =>
-      String(payment?.method || "").toLowerCase().includes("upi"),
+      String(payment?.method || "")
+        .toLowerCase()
+        .includes("upi"),
     );
   }, [success]);
 
@@ -2915,6 +2901,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     (sum, item) => sum + Number(item.qty || 0),
     0,
   );
+  const showMobileBillBar =
+    mobilePane === "products" && (showMobilePaidStrip || cartItemCount > 0);
 
   /*
    * iOS Safari sizes 100vh from the *large* viewport (toolbar hidden), while
@@ -2935,9 +2923,72 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
     !cart.length ||
     showingPaidBill ||
     (isCompletedDraft && !completedEditUnlocked);
+  /*
+   * Payment alone never locks the register. The record is read-only only when
+   * it actually reached a terminal status (or when the mobile paid-bill view
+   * is deliberately showing a snapshot). A paid-but-open order can still be
+   * edited; the charge guard below still prevents collecting money twice.
+   */
+  const registerEditLocked =
+    showingPaidBill || (isCompletedDraft && !completedEditUnlocked);
+  const quickActionsDisabled = busy || charging || registerEditLocked;
+  const headerQuickActions =
+    cart.length > 0 && !registerEditLocked && !isCancelledDraft ? (
+      <div className="flex shrink-0 items-center gap-1">
+        {posConfig?.showKot !== false && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold disabled:opacity-50"
+            onClick={handleKot}
+            disabled={quickActionsDisabled}
+            title="Send to kitchen (F7)"
+          >
+            <ReceiptText className="h-3.5 w-3.5 shrink-0" />
+            <span>KOT</span>
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold disabled:opacity-50"
+          onClick={handlePrintBill}
+          disabled={quickActionsDisabled}
+          title="Print bill / invoice (F8)"
+        >
+          <Printer className="h-3.5 w-3.5 shrink-0" />
+          <span>Bill</span>
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="h-7 gap-1 rounded-lg px-1.5 text-[10px] font-semibold disabled:opacity-50"
+          onClick={handleHold}
+          disabled={quickActionsDisabled}
+          title="Hold order (F9)"
+        >
+          <StickyNote className="h-3.5 w-3.5 shrink-0" />
+          <span>Hold</span>
+        </Button>
+      </div>
+    ) : null;
 
+  /*
+   * On phones the header stays in flow (sticky) and the bill bar is fixed at
+   * the bottom. Reserve only the bill bar's height; giving the header its own
+   * top padding pushed the catalog/cart underneath it and hid content.
+   */
   return (
-    <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden bg-muted sm:-m-6 lg:pb-0">
+    <div
+      className={`-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-y-auto bg-muted sm:-m-6 lg:overflow-hidden lg:pb-0 ${
+        showMobileBillBar
+          ? "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"
+          : "pb-[env(safe-area-inset-bottom)]"
+      }`}
+    >
       {charging && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-foreground/40 backdrop-blur-[1px]">
           <div className="flex items-center gap-2 rounded-xl bg-card px-4 py-3 text-xs font-semibold text-muted-foreground shadow-none">
@@ -2967,7 +3018,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                   disabled={assignmentSaving || assignmentLocked}
                 >
                   <SelectTrigger
-                    className="h-8 w-auto max-w-[128px] justify-start gap-1 rounded-lg px-2 pr-1.5 text-[10px] sm:h-9 sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:pr-2 sm:text-xs [&>span]:truncate [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
+                    className="h-8 w-auto max-w-[104px] justify-start gap-1 rounded-lg px-2 pr-1.5 text-[10px] sm:h-9 sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:pr-2 sm:text-xs [&>span]:truncate [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
                     title={
                       assignmentLocked
                         ? "Assignment is locked on a completed or cancelled order"
@@ -2998,7 +3049,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 </Select>
               ) : (
                 <div
-                  className="inline-flex max-w-[128px] items-center rounded-lg border border-border px-2 py-1 text-[10px] font-medium text-muted-foreground sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
+                  className="inline-flex max-w-[104px] items-center rounded-lg border border-border px-2 py-1 text-[10px] font-medium text-muted-foreground sm:max-w-[160px] sm:rounded-xl sm:px-2.5 sm:py-1.5 sm:text-xs"
                   title="Assigned staff"
                 >
                   <span className="truncate">
@@ -3023,6 +3074,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             ? "This order is locked"
             : "Add an item before saving"
         }
+        quickActions={headerQuickActions}
         onSave={handleSave}
         onClear={handleClearCart}
         clearDisabled={clearDisabled}
@@ -3046,8 +3098,6 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             resourceAvailability={resourceAvailability}
             search={search}
             onSearchChange={setSearch}
-            categoryId={categoryId}
-            onCategoryChange={setCategoryId}
             bookingRecord={bookingRecord}
             cartQuantities={cartQuantities}
             onProductQtyChange={changeProductQty}
@@ -3071,6 +3121,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             }
             membership={membership}
             walletInfo={walletInfo}
+            membershipFeatureEnabled={modules.includes("membership")}
+            walletFeatureEnabled={modules.includes("customerWallet")}
             applyMembership={membershipTender}
             pricing={showingPaidBill && paidCart.length ? paidPricing : pricing}
             mode={mode}
@@ -3093,10 +3145,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             }}
             onOpenDiscount={() => setDiscountOpen(true)}
             onOpenProducts={() => setMobilePane("products")}
-            onKot={handleKot}
-            onPrintBill={handlePrintBill}
             posConfig={posConfig}
-            onHold={handleHold}
             paymentMode={paymentMode}
             onPaymentModeChange={setPaymentMode}
             tender={tender}
@@ -3127,13 +3176,8 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
             posAddress={posAddress}
             posSchedule={posSchedule}
             posNotes={posNotes}
-            editLocked={
-              showingPaidBill ||
-              ((alreadyPaid || isCompletedDraft) && !completedEditUnlocked)
-            }
-            canUnlockEdit={
-              (alreadyPaid || isCompletedDraft) && !completedEditUnlocked
-            }
+            editLocked={registerEditLocked}
+            canUnlockEdit={isCompletedDraft && !completedEditUnlocked}
             onUnlockEdit={() => setCompletedEditUnlocked(true)}
           />
         </div>
@@ -3163,7 +3207,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         </span>
       </footer>
 
-      {mobilePane === "products" &&
+      {showMobileBillBar &&
         (showMobilePaidStrip ? (
           /*
            * Keep both paid-bill actions together in the menu layout: "Bill"
@@ -3171,7 +3215,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
            * bill" shows the read-only itemized bill. Neither needs the live
            * cart, which is cleared when payment is collected.
            */
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-success/20 bg-success-surface px-3 py-2 shadow-none lg:hidden">
+          <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-success/20 bg-success-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-none lg:hidden">
             <span className="min-w-0">
               <span className="block text-[9px] font-bold uppercase tracking-widest text-success">
                 Payment charged
@@ -3213,7 +3257,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
           <button
             type="button"
             onClick={() => setMobilePane("cart")}
-            className="flex shrink-0 items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 py-2 text-left shadow-none lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between border-t border-primary/10 bg-primary/5/80 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 text-left shadow-none backdrop-blur lg:hidden"
           >
             <span>
               <span className="block text-[9px] font-bold uppercase tracking-widest text-primary">
@@ -3286,6 +3330,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         open={heldOpen}
         onOpenChange={setHeldOpen}
         orders={visibleHeldOrders}
+        statusConfig={statusConfig}
         onRecall={recallOrder}
         onDiscard={discardHeld}
       />
@@ -3303,16 +3348,11 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         tenantSlug={tenant?.slug}
         invoiceMessage={resolvePaymentSettings(tenant).invoiceMessage}
         printing={printing}
-        onPrintInvoice={handlePrintSuccess}
         onPrintSlip={handlePrintPaymentSlip}
         showUpiProof={successHasUpi || Boolean(success?.paymentScreenshot)}
         onProofUploaded={handleProofUploaded}
         statusConfig={statusConfig}
         statusMode={success?.mode || draft?.mode || mode}
-        onNewOrder={() => {
-          setSuccessOpen(false);
-          clearCart();
-        }}
       />
 
       <Dialog
@@ -3345,6 +3385,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                   mode={draft.mode || mode}
                   kind={statusKind}
                   config={statusConfig}
+                  onStepClick={(value) => setPendingStatus(value)}
                 />
               </div>
             )}
@@ -3408,7 +3449,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
               variant="outline"
               onClick={requestStatusClose}
             >
-              Discard
+              {statusDirty || statusNoteDirty ? "Discard" : "Close"}
             </Button>
             <Button
               type="button"
