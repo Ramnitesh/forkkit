@@ -262,11 +262,17 @@ export default function BusinessDashboard() {
         );
 
         setOverview({ ...EMPTY_OVERVIEW, ...(dashboard.overview || {}) });
-        setUpcoming(Array.isArray(dashboard.upcoming) ? dashboard.upcoming : []);
-        setOpenOrders(Array.isArray(dashboard.openOrders) ? dashboard.openOrders : []);
+        setUpcoming(
+          Array.isArray(dashboard.upcoming) ? dashboard.upcoming : [],
+        );
+        setOpenOrders(
+          Array.isArray(dashboard.openOrders) ? dashboard.openOrders : [],
+        );
         setInventoryAlerts(dashboard.inventoryAlerts || null);
         setLowStock(
-          Array.isArray(dashboard.inventoryItems) ? dashboard.inventoryItems : [],
+          Array.isArray(dashboard.inventoryItems)
+            ? dashboard.inventoryItems
+            : [],
         );
         setModules(
           Array.isArray(dashboard.entitlements?.enabledModules)
@@ -285,14 +291,11 @@ export default function BusinessDashboard() {
          * (resolved from active features). The old plan/subscription
          * payload was removed in the feature-entitlements migration.
          */
-        const entitlement =
-          dashboard.entitlements?.catalogEntitlement || null;
+        const entitlement = dashboard.entitlements?.catalogEntitlement || null;
 
         setSubscription({
           catalogEntitlement: entitlement,
-          storefrontPro: entitlement
-            ? entitlement.tier !== "free"
-            : undefined,
+          storefrontPro: entitlement ? entitlement.tier !== "free" : undefined,
         });
 
         // Push the tenant into the central store for all business pages.
@@ -372,9 +375,7 @@ export default function BusinessDashboard() {
    * cannot be sent to a page they are not allowed to open, and a module
    * the business has not activated never shows up as an alert.
    */
-  const accessUser = currentUser
-    ? { ...currentUser, permissions }
-    : null;
+  const accessUser = currentUser ? { ...currentUser, permissions } : null;
 
   const can = (moduleKey) => hasPermission(accessUser, moduleKey, "read");
   const hasModule = (key) => modules.includes(key);
@@ -558,15 +559,6 @@ export default function BusinessDashboard() {
 
   const snapshotRows = [
     {
-      key: "members",
-      show: canViewMembership,
-      icon: Crown,
-      label: "Membership",
-      value: overview.activeMembers,
-      hint: "Active members",
-      href: "/business/membership",
-    },
-    {
       key: "categories",
       show: can("products"),
       icon: FolderTree,
@@ -583,18 +575,31 @@ export default function BusinessDashboard() {
       href: "/business/products",
     },
     {
+      key: "members",
+      show: canViewMembership,
+      icon: Crown,
+      label: "Membership",
+      value: overview.activeMembers,
+      href: "/business/membership",
+    },
+    {
       key: "resources",
       show: canViewResources,
       icon: Armchair,
       label: "Resources",
       value: stats.resources,
-      hint: "Tables, rooms, beds or seats",
       href: "/business/resources",
     },
   ].filter((row) => row.show);
 
   const hasAnyActivity =
     stats.orders > 0 || stats.products > 0 || overview.totalCustomers > 0;
+
+  const showCustomersSnapshot =
+    canViewCustomers &&
+    (overview.totalCustomers > 0 || overview.newCustomers > 0);
+
+  const showCatalogueCard = snapshotRows.length > 0 || showCustomersSnapshot;
 
   /*
    * Empty dashboard cards are noise: hide the schedule card when there is
@@ -611,11 +616,7 @@ export default function BusinessDashboard() {
   const hour = now.getHours();
 
   const greeting =
-    hour < 12
-      ? "Good morning"
-      : hour < 17
-        ? "Good afternoon"
-        : "Good evening";
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   const firstName = toDisplayName(currentUser?.name).split(" ")[0];
 
@@ -673,9 +674,7 @@ export default function BusinessDashboard() {
   const storefrontLinkLabel = (() => {
     if (!tenant?.slug) return labels.openStorefront;
 
-    const bare = storefrontUrl
-      .replace(/^https?:\/\//i, "")
-      .replace(/\/+$/, "");
+    const bare = storefrontUrl.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 
     const host =
       bare && !bare.startsWith("/")
@@ -831,7 +830,10 @@ ${storefrontUrl}
       </Dialog>
 
       {dashboardError && (
-        <Alert variant="danger" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Alert
+          variant="danger"
+          className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
           <div className="flex items-start gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger text-danger-foreground">
               <AlertTriangle className="h-4 w-4" />
@@ -867,9 +869,7 @@ ${storefrontUrl}
               </span>
 
               {tenant && (
-                <span
-                  className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
-                >
+                <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                   {businessStatusLabel}
                 </span>
               )}
@@ -918,8 +918,15 @@ ${storefrontUrl}
               )}
 
               {canViewOrders && (
-                <Link href={withReturnTo("/business/orders?view=pos", "/business")} className="flex-1 sm:flex-none">
-                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+                <Link
+                  href={withReturnTo("/business/orders?view=pos", "/business")}
+                  className="flex-1 sm:flex-none"
+                >
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                  >
                     <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
                     New {isSalon ? "appointment" : "order"}
                   </Button>
@@ -928,7 +935,11 @@ ${storefrontUrl}
 
               {can("products") && (
                 <Link href="/business/products" className="flex-1 sm:flex-none">
-                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                  >
                     <PackagePlus className="mr-1.5 h-3.5 w-3.5" />
                     {labels.addFirst}
                   </Button>
@@ -937,7 +948,11 @@ ${storefrontUrl}
 
               {canViewCustomers && (
                 <Link href="/business/customers" className="hidden sm:block">
-                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                  >
                     <Users className="mr-1.5 h-3.5 w-3.5" />
                     Customers
                   </Button>
@@ -946,7 +961,11 @@ ${storefrontUrl}
 
               {canViewInventory && (
                 <Link href="/business/inventory" className="hidden sm:block">
-                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                  >
                     <Boxes className="mr-1.5 h-3.5 w-3.5" />
                     Inventory
                   </Button>
@@ -969,17 +988,29 @@ ${storefrontUrl}
             {canManageFeatures && (
               <Link href="/business/features" className="block">
                 {planIsExpired ? (
-                  <Button size="sm" variant="danger" className="w-full sm:w-auto">
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    className="w-full sm:w-auto"
+                  >
                     <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                     Renew plan
                   </Button>
                 ) : planIsFree ? (
-                  <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                  >
                     <Crown className="mr-1.5 h-3.5 w-3.5" />
                     Browse features
                   </Button>
                 ) : (
-                  <Button variant="secondary" size="sm" className="w-full sm:w-auto">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full sm:w-auto"
+                  >
                     <Settings2 className="mr-1.5 h-3.5 w-3.5" />
                     Manage features
                   </Button>
@@ -1176,7 +1207,7 @@ ${storefrontUrl}
                 </div>
               ) : (
                 <span
-                  className={`mt-0.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${ delta >= 0 ? "bg-success-surface text-success" : "bg-danger-surface text-danger" }`}
+                  className={`mt-0.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${delta >= 0 ? "bg-success-surface text-success" : "bg-danger-surface text-danger"}`}
                 >
                   {delta >= 0 ? (
                     <TrendingUp className="h-2.5 w-2.5" />
@@ -1196,7 +1227,7 @@ ${storefrontUrl}
               key={period.key}
               type="button"
               onClick={() => setRevenuePeriod(period.key)}
-              className={`flex-1 border-b-2 px-1 pb-1 text-[9px] font-medium transition-colors sm:text-[10px] ${ revenuePeriod === period.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground" }`}
+              className={`flex-1 border-b-2 px-1 pb-1 text-[9px] font-medium transition-colors sm:text-[10px] ${revenuePeriod === period.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
             >
               {period.label}
             </button>
@@ -1204,72 +1235,46 @@ ${storefrontUrl}
         </div>
       </Card>
 
-      <Card className="mb-3 flex flex-col rounded-2xl p-3 shadow-none sm:p-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-bold">Catalogue &amp; business details</h3>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Categories, products, resources and memberships.
-            </p>
-          </div>
-        </div>
+      {showCatalogueCard && (
+        <Card className="mb-3 flex flex-col rounded-2xl p-3 shadow-none sm:p-3.5">
+          <h3 className="text-sm font-bold">
+            Catalogue &amp; business details
+          </h3>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {snapshotRows.length === 0 && (
-            <p className="col-span-2 rounded-md bg-muted px-3 py-4 text-center text-[11px] text-muted-foreground">
-              Catalogue and business details will appear here once your dashboard loads.
-            </p>
-          )}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {snapshotRows.map((row) => {
+              const Icon = row.icon;
 
-          {snapshotRows.map((row) => {
-            const Icon = row.icon;
-
-            return (
-              <Link
-                key={row.key}
-                href={row.href}
-                className="group flex min-h-[60px] items-center gap-2.5 rounded-xl border bg-card px-2.5 py-2 transition hover:bg-muted/50 sm:min-h-[68px] sm:gap-3 sm:px-3 sm:py-2.5"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:bg-background sm:h-9 sm:w-9">
-                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                </span>
-
-                <span className="flex min-w-0 flex-1 flex-col justify-center">
-                  <span className="block truncate text-[10px] font-medium leading-4 text-muted-foreground sm:text-[11px]">
-                    {row.label}
-                  </span>
-                  <span className="mt-0.5 block text-[13px] font-bold leading-5 text-foreground sm:text-sm">
-                    {row.value}
-                  </span>
-                  {row.hint && (
-                    <span className="mt-0.5 block truncate text-[10px] leading-4 text-muted-foreground">
-                      {row.hint}
-                    </span>
-                  )}
-                </span>
-
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition group-hover:text-foreground" />
-              </Link>
-            );
-          })}
-        </div>
-
-        {canViewCustomers &&
-          (overview.totalCustomers > 0 || overview.newCustomers > 0) && (
-            <div className="mt-2.5 border-t pt-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                  Customers
-                </h4>
-
+              return (
                 <Link
-                  href="/business/customers"
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                  key={row.key}
+                  href={row.href}
+                  className="group flex min-h-[60px] items-center gap-2.5 rounded-xl border bg-card px-2.5 py-2 transition hover:bg-muted/50 sm:min-h-[68px] sm:gap-3 sm:px-3 sm:py-2.5"
                 >
-                  View all
-                  <ArrowRight className="h-3 w-3" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:bg-background sm:h-9 sm:w-9">
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  </span>
+
+                  <span className="flex min-w-0 flex-1 flex-col justify-center">
+                    <span className="block truncate text-[10px] font-medium leading-4 text-muted-foreground sm:text-[11px]">
+                      {row.label}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] font-bold leading-5 text-foreground sm:text-sm">
+                      {row.value}
+                    </span>
+                  </span>
+
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition group-hover:text-foreground" />
                 </Link>
-              </div>
+              );
+            })}
+          </div>
+
+          {showCustomersSnapshot && (
+            <div className="mt-2.5 border-t pt-2.5">
+              <h4 className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                Customers
+              </h4>
 
               <div className="mt-1.5 grid grid-cols-2 gap-2">
                 <Link
@@ -1308,14 +1313,15 @@ ${storefrontUrl}
               </div>
             </div>
           )}
-      </Card>
+        </Card>
+      )}
 
       {/* =====================================================
           NEEDS ATTENTION
       ====================================================== */}
 
       {showAttentionCard && (
-      <Card className="mb-3 rounded-lg p-2.5 shadow-none">
+        <Card className="mb-3 rounded-lg p-2.5 shadow-none">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-1.5 text-xs font-bold">
@@ -1388,7 +1394,7 @@ ${storefrontUrl}
               })}
             </div>
           )}
-      </Card>
+        </Card>
       )}
 
       {/* =====================================================
@@ -1448,127 +1454,133 @@ ${storefrontUrl}
         )}
 
         {showScheduleCard && (
-        <Card className="rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-12">
-          <div className="mb-2.5 flex items-start justify-between gap-3">
-            <div>
-              <h3 className="flex items-center gap-1.5 text-sm font-bold">
-                <CalendarClock className="h-4 w-4 text-muted-foreground" />
-                <span>{scheduleLabel}</span>
-              </h3>
+          <Card className="rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-12">
+            <div className="mb-2.5 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-bold">
+                  <CalendarClock className="h-4 w-4 text-muted-foreground" />
+                  <span>{scheduleLabel}</span>
+                </h3>
 
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {scheduleSubtitle}
-              </p>
-            </div>
-
-            {canViewOrders && (
-              <Link
-                href={scheduleHref}
-                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                View all
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
-          </div>
-
-          {scheduleRecords.length === 0 ? (
-            <div className="flex items-start gap-3 rounded-xl border border-dashed px-3 py-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <CalendarPlus className="h-4 w-4" />
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-foreground">
-                  No open {isSalon ? "appointments" : "bookings"} or orders
-                </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                  Uncompleted bookings and orders will appear here automatically.
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {scheduleSubtitle}
                 </p>
               </div>
 
               {canViewOrders && (
-                <Link href={withReturnTo("/business/orders?view=pos", "/business")} className="shrink-0">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="h-8 px-2.5 text-[11px]"
-                  >
-                    <CalendarPlus className="mr-1 h-3.5 w-3.5" />
-                    Add
-                  </Button>
+                <Link
+                  href={scheduleHref}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  View all
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               )}
             </div>
-          ) : (
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {scheduleRecords.slice(0, 4).map((record) => {
-                const recordTime = record.scheduledAt || record.createdAt;
-                const slot = recordTime ? new Date(recordTime) : null;
-                const hasSlot = slot && !Number.isNaN(slot.getTime());
 
-                return (
+            {scheduleRecords.length === 0 ? (
+              <div className="flex items-start gap-3 rounded-xl border border-dashed px-3 py-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <CalendarPlus className="h-4 w-4" />
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-foreground">
+                    No open {isSalon ? "appointments" : "bookings"} or orders
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                    Uncompleted bookings and orders will appear here
+                    automatically.
+                  </p>
+                </div>
+
+                {canViewOrders && (
                   <Link
-                    key={record.id}
                     href={withReturnTo(
-                      `/business/orders?view=pos&orderId=${encodeURIComponent(record.id)}`,
+                      "/business/orders?view=pos",
                       "/business",
                     )}
-                    className="flex min-w-0 items-center gap-2.5 rounded-lg border p-2.5 transition-colors hover:bg-muted/40"
+                    className="shrink-0"
                   >
-                    <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-md bg-muted text-foreground">
-                      <span className="text-xs font-bold leading-none">
-                        {hasSlot
-                          ? slot.toLocaleDateString("en-IN", {
-                              day: "numeric",
-                            })
-                          : "--"}
-                      </span>
-                      <span className="text-[8px] font-semibold uppercase">
-                        {hasSlot
-                          ? slot.toLocaleDateString("en-IN", {
-                              month: "short",
-                            })
-                          : ""}
-                      </span>
-                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 px-2.5 text-[11px]"
+                    >
+                      <CalendarPlus className="mr-1 h-3.5 w-3.5" />
+                      Add
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {scheduleRecords.slice(0, 4).map((record) => {
+                  const recordTime = record.scheduledAt || record.createdAt;
+                  const slot = recordTime ? new Date(recordTime) : null;
+                  const hasSlot = slot && !Number.isNaN(slot.getTime());
 
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11px] font-semibold">
-                        {record.customer?.name || "Customer"}
-                      </span>
-
-                      <span className="flex items-center gap-1 text-[10px] font-medium text-foreground">
-                        <Clock className="h-3 w-3 shrink-0" />
-                        <span className="truncate">
-                          {formatSlot(recordTime)}
+                  return (
+                    <Link
+                      key={record.id}
+                      href={withReturnTo(
+                        `/business/orders?view=pos&orderId=${encodeURIComponent(record.id)}`,
+                        "/business",
+                      )}
+                      className="flex min-w-0 items-center gap-2.5 rounded-lg border p-2.5 transition-colors hover:bg-muted/40"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-md bg-muted text-foreground">
+                        <span className="text-xs font-bold leading-none">
+                          {hasSlot
+                            ? slot.toLocaleDateString("en-IN", {
+                                day: "numeric",
+                              })
+                            : "--"}
+                        </span>
+                        <span className="text-[8px] font-semibold uppercase">
+                          {hasSlot
+                            ? slot.toLocaleDateString("en-IN", {
+                                month: "short",
+                              })
+                            : ""}
                         </span>
                       </span>
 
-                      <span className="block truncate text-[10px] text-muted-foreground">
-                        {itemSummary(record.items) ||
-                          record.mode ||
-                          (isSalon ? "Appointment" : "Booking")}
-                      </span>
-                    </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[11px] font-semibold">
+                          {record.customer?.name || "Customer"}
+                        </span>
 
-                    <span className="shrink-0 text-right">
-                      <span className="block text-[11px] font-bold">
-                        {inr(record.total)}
+                        <span className="flex items-center gap-1 text-[10px] font-medium text-foreground">
+                          <Clock className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            {formatSlot(recordTime)}
+                          </span>
+                        </span>
+
+                        <span className="block truncate text-[10px] text-muted-foreground">
+                          {itemSummary(record.items) ||
+                            record.mode ||
+                            (isSalon ? "Appointment" : "Booking")}
+                        </span>
                       </span>
 
-                      <span className="mt-0.5 inline-flex rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium capitalize text-muted-foreground">
-                        {String(record.status || "").replace("_", " ")}
+                      <span className="shrink-0 text-right">
+                        <span className="block text-[11px] font-bold">
+                          {inr(record.total)}
+                        </span>
+
+                        <span className="mt-0.5 inline-flex rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium capitalize text-muted-foreground">
+                          {String(record.status || "").replace("_", " ")}
+                        </span>
                       </span>
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
         )}
-
       </div>
 
       {/* =====================================================
@@ -1670,84 +1682,84 @@ ${storefrontUrl}
       ====================================================== */}
 
       {((analytics?.top?.length || 0) > 0 || recent.length > 0) && (
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        {/* TOP PRODUCTS / SERVICES */}
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          {/* TOP PRODUCTS / SERVICES */}
 
-        <DashboardCharts analytics={analytics} isSalon={isSalon} type="top" />
+          <DashboardCharts analytics={analytics} isSalon={isSalon} type="top" />
 
-        {/* RECENT ORDERS / APPOINTMENTS */}
+          {/* RECENT ORDERS / APPOINTMENTS */}
 
-        {recent.length > 0 && (
-        <Card className="rounded-xl p-4 shadow-none">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold">{labels.recentTitle}</h3>
+          {recent.length > 0 && (
+            <Card className="rounded-xl p-4 shadow-none">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">{labels.recentTitle}</h3>
 
-            {canViewOrders && (
-              <Link
-                href="/business/orders"
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-              >
-                View all
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            )}
-          </div>
+                {canViewOrders && (
+                  <Link
+                    href="/business/orders"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    View all
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                )}
+              </div>
 
-          {recent.length === 0 ? (
-            <p className="rounded-md bg-muted px-3 py-4 text-center text-[11px] text-muted-foreground">
-              {labels.noRecent}
-            </p>
-          ) : (
-            <div className="divide-y">
-              {recent.slice(0, 4).map((o) => (
-                <Link
-                  key={o.id}
-                  href={withReturnTo(
-                    `/business/orders?view=pos&orderId=${encodeURIComponent(o.id)}`,
-                    "/business",
-                  )}
-                  className="block"
-                >
-                  <div className="flex items-center justify-between gap-2 py-2 transition hover:bg-muted/50">
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold">
-                        {o.customer?.name || "Unknown customer"}{" "}
-                        <span className="font-normal text-muted-foreground">
-                          #{o.id?.slice(0, 6).toUpperCase()}
-                        </span>
+              {recent.length === 0 ? (
+                <p className="rounded-md bg-muted px-3 py-4 text-center text-[11px] text-muted-foreground">
+                  {labels.noRecent}
+                </p>
+              ) : (
+                <div className="divide-y">
+                  {recent.slice(0, 4).map((o) => (
+                    <Link
+                      key={o.id}
+                      href={withReturnTo(
+                        `/business/orders?view=pos&orderId=${encodeURIComponent(o.id)}`,
+                        "/business",
+                      )}
+                      className="block"
+                    >
+                      <div className="flex items-center justify-between gap-2 py-2 transition hover:bg-muted/50">
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold">
+                            {o.customer?.name || "Unknown customer"}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              #{o.id?.slice(0, 6).toUpperCase()}
+                            </span>
+                          </div>
+
+                          <div className="truncate text-[10px] text-muted-foreground">
+                            {itemSummary(o.items) ||
+                              (isSalon
+                                ? o.service || o.mode || "Appointment"
+                                : o.mode || "Order")}
+                            {o.createdAt
+                              ? ` · ${formatShortDate(o.createdAt)}`
+                              : ""}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <div className="text-[11px] font-bold">
+                            {inr(o.total)}
+                          </div>
+
+                          <span className="inline-flex rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium capitalize text-muted-foreground">
+                            {String(o.status || o.mode || "order").replace(
+                              "_",
+                              " ",
+                            )}
+                          </span>
+                        </div>
                       </div>
-
-                      <div className="truncate text-[10px] text-muted-foreground">
-                        {itemSummary(o.items) ||
-                          (isSalon
-                            ? o.service || o.mode || "Appointment"
-                            : o.mode || "Order")}
-                        {o.createdAt
-                          ? ` · ${formatShortDate(o.createdAt)}`
-                          : ""}
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 text-right">
-                      <div className="text-[11px] font-bold">
-                        {inr(o.total)}
-                      </div>
-
-                      <span className="inline-flex rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium capitalize text-muted-foreground">
-                        {String(o.status || o.mode || "order").replace(
-                          "_",
-                          " ",
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </Card>
           )}
-        </Card>
-        )}
-      </div>
+        </div>
       )}
     </div>
   );

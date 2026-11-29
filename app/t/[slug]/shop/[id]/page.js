@@ -29,6 +29,7 @@ import { useCartQty } from "@/components/slug/templates/industry/shared/cart-qty
 import { useStorefrontCart } from "@/components/slug/templates/industry/shared/cart-add";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
 import { resolveProductMessage } from "@/lib/product-message";
+import { storefrontShowsVariantPriceDelta } from "@/lib/storefront-settings";
 
 /**
  * One product, on its own page, with related products underneath.
@@ -74,6 +75,8 @@ export default function RetailProductPage() {
   );
 
   const productMessage = resolveProductMessage(t);
+
+  const showVariantPriceDelta = storefrontShowsVariantPriceDelta(t);
 
   /* Load the product, then its category siblings. */
   useEffect(() => {
@@ -456,7 +459,8 @@ export default function RetailProductPage() {
                         className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${ (variantIdx[key] ?? 0) === optionIndex ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300" }`}
                       >
                         {option.label}
-                        {Number(option.priceDelta || 0) > 0
+                        {showVariantPriceDelta &&
+                        Number(option.priceDelta || 0) > 0
                           ? ` (+${formatInr(option.priceDelta)})`
                           : ""}
                       </button>

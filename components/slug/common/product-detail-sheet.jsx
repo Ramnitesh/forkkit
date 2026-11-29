@@ -21,7 +21,10 @@ import { useCart } from "@/lib/cart-store";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { badgeList } from "@/lib/badges";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  resolveProductLabel,
+  storefrontShowsVariantPriceDelta,
+} from "@/lib/storefront-settings";
 import { resolveProductMessage } from "@/lib/product-message";
 import { normalizeProductValue } from "@/lib/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
@@ -164,6 +167,8 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
    * a business override) rather than a hard-coded template check.
    */
   const productLabel = resolveProductLabel(t);
+
+  const showVariantPriceDelta = storefrontShowsVariantPriceDelta(t);
 
   const productMessage = resolveProductMessage(t);
 
@@ -516,7 +521,8 @@ export default function ProductDetailSheet({ slug, product, onOpenChange }) {
                         >
                           {option.label}
 
-                          {optionIndex > 0 &&
+                          {showVariantPriceDelta &&
+                          optionIndex > 0 &&
                           Number(option.priceDelta || 0) !== 0
                             ? ` (+${inr(option.priceDelta)})`
                             : ""}
