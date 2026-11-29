@@ -80,10 +80,30 @@ export async function POST(request) {
 
   if (!user) {
     if (!otpLogin) return err("Invalid phone number or PIN", 401);
-    /* The phone has already passed Supabase OTP verification. Let the client
-       continue directly into business creation instead of exposing a
-       confusing “not registered” error or asking for OTP again. */
-    return json({ needsSignup: true, phone: cleanPhone });
+
+    /* The phone has already passed Supabase OTP verification. A new business
+       still creates its PIN on this screen; the signed token carries only the
+       PIN hash for signup to persist after the account is created. */
+    if (pin === undefined) {
+      return json({ needsSignup: true, phone: cleanPhone });
+    }
+
+    if (!isValidLoginPin(pin)) {
+      return err("PIN must contain exactly 4 digits", 400);
+    }
+
+    return json({
+      needsSignup: true,
+      phone: cleanPhone,
+      pinSetupToken: signToken(
+        {
+          purpose: "business_signup_pin",
+          phone: cleanPhone,
+          loginPinHash: hashLoginPin(pin),
+        },
+        60 * 60,
+      ),
+    });
   }
 
   /*

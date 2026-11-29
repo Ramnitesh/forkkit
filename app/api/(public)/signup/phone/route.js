@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { buildStarter } from "@/lib/templates";
 import { createStarterCatalog } from "@/lib/catalog";
-import { signToken } from "@/lib/auth";
+import { signToken, verifyToken } from "@/lib/auth";
 import {
   CUSTOM_INDUSTRY_SLUG,
   getIndustryTemplate,
@@ -71,6 +71,7 @@ export async function POST(request) {
 
     const {
       accessToken,
+      pinSetupToken,
       template,
       industry,
       setup,
@@ -133,6 +134,28 @@ export async function POST(request) {
       await verifyPhoneAccessToken(accessToken, cleanPhone);
     } catch (verificationError) {
       return err(verificationError.message || "Phone verification failed", 401);
+    }
+
+    /* PIN setup from the login screen is optional, but a supplied token must
+       be the one this server signed for the same verified phone number. */
+    let loginPinHash = null;
+
+    if (pinSetupToken) {
+      const pinSetup = verifyToken(pinSetupToken);
+
+      if (
+        !pinSetup ||
+        pinSetup.purpose !== "business_signup_pin" ||
+        pinSetup.phone !== cleanPhone ||
+        !pinSetup.loginPinHash
+      ) {
+        return err(
+          "Your PIN setup has expired. Please verify your number again.",
+          400,
+        );
+      }
+
+      loginPinHash = pinSetup.loginPinHash;
     }
 
     const email = null;
@@ -274,13 +297,23 @@ export async function POST(request) {
             "tenantId",
             email,
             "passwordHash",
+            "loginPinHash",
             name,
             role,
             phone
           )
-          VALUES ($1,$2,$3,$4,$5,$6,$7)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
         `,
-        [userId, tenantId, email, null, ownerName.trim(), "owner", cleanPhone],
+        [
+          userId,
+          tenantId,
+          email,
+          null,
+          loginPinHash,
+          ownerName.trim(),
+          "owner",
+          cleanPhone,
+        ],
       );
 
       await db.query("COMMIT");
