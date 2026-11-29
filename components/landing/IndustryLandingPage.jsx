@@ -939,7 +939,7 @@ export function Footer({ config, reserveSupportSpace = false }) {
   );
 }
 
-export default function IndustryLandingPage({ config }) {
+export default function IndustryLandingPage({ config, beforeFooter }) {
   const [tenants, setTenants] = useState([]);
   const heroRef = useRef(null);
 
@@ -990,6 +990,7 @@ export default function IndustryLandingPage({ config }) {
       <Demos config={config} tenants={tenants} />
       <Related config={config} />
       <CTA config={config} />
+      {beforeFooter}
       <Footer config={config} reserveSupportSpace />
 
       <WhatsAppSupportButton />

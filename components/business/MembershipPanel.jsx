@@ -252,7 +252,7 @@ export default function MembershipPanel({ embedded = false }) {
   }
 
   function closeMembershipAction() {
-    goBackWithinPage(() => setMembershipAction(null));
+    setMembershipAction(null);
   }
 
   async function post(body, successMessage) {
@@ -1176,7 +1176,7 @@ export default function MembershipPanel({ embedded = false }) {
                                        event.stopPropagation();
                                        openMembershipAction({ type: "delete", membership });
                                      }}
-                                     className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto sm:px-2"
+                                      className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:w-auto sm:px-2"
                                    >
                                      <Trash2 className="h-3.5 w-3.5" />
                                      <span className="hidden text-xs sm:inline">Delete</span>
@@ -1341,6 +1341,27 @@ export default function MembershipPanel({ embedded = false }) {
                                         <span className="hidden text-xs sm:inline">View</span>
                                         <ChevronRight className="h-4 w-4 sm:ml-0.5" />
                                       </Button>
+                                      {!Number(membership.usesCount || 0) && (
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          aria-label="Delete duplicate membership"
+                                          title="Delete unused or duplicate membership"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            openMembershipAction({
+                                              type: "delete",
+                                              membership,
+                                            });
+                                          }}
+                                          className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:w-auto sm:px-2"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                          <span className="hidden text-xs sm:inline">
+                                            Delete
+                                          </span>
+                                        </Button>
+                                      )}
                                     </div>
                                   </div>
                                 ))}

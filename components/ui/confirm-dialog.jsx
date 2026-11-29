@@ -58,10 +58,10 @@ export default function ConfirmDialog({
         <div className="p-6">
           <div className="flex items-start gap-4">
             <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${ destructive ? "bg-red-100" : "bg-indigo-100" }`}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${ destructive ? "bg-rose-100" : "bg-indigo-100" }`}
             >
               {destructive ? (
-                <AlertTriangle className="h-5 w-5 text-red-600" />
+                <AlertTriangle className="h-5 w-5 text-rose-600" />
               ) : (
                 <AlertCircle className="h-5 w-5 text-indigo-600" />
               )}
@@ -91,7 +91,7 @@ export default function ConfirmDialog({
               disabled={busy}
               className={`rounded-xl ${
                 destructive
-                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  ? "bg-rose-600 text-white hover:bg-rose-700"
                   : "bg-primary text-primary-foreground hover:bg-primary/90"
               }`}
             >
