@@ -27,6 +27,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { normalizeResourceSettings } from "@/lib/resource-settings";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 const TYPES = [
   { value: "table", label: "Table", icon: Utensils },
@@ -87,6 +88,8 @@ const resourceToForm = (resource, settings) => {
 };
 
 export default function BusinessResourcesPage() {
+  const [confirm, confirmDialog] = useConfirm();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -524,7 +527,13 @@ export default function BusinessResourcesPage() {
   };
 
   const deleteResource = async (resource) => {
-    if (!window.confirm(`Delete "${resource.name}"? Existing bookings keep their record.`)) {
+    if (
+      !(await confirm({
+        title: "Delete this resource?",
+        message: `"${resource.name}" will be removed. Existing bookings keep their record.`,
+        confirmText: "Delete resource",
+      }))
+    ) {
       return;
     }
 
@@ -1031,7 +1040,7 @@ export default function BusinessResourcesPage() {
 
             <div className="mt-5 flex gap-2">
               <Button
-                variant="outline"
+                variant="secondary"
                 className="flex-1"
                 onClick={closeDialog}
               >
@@ -1049,6 +1058,7 @@ export default function BusinessResourcesPage() {
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

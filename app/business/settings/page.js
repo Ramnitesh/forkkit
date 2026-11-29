@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -18,6 +18,7 @@ import {
   LayoutTemplate,
   CreditCard,
   ListOrdered,
+  ChevronDown,
 } from "lucide-react";
 import { isServiceTemplate } from "@/lib/product-types";
 import { getTemplateForIndustry, getTemplateLabel } from "@/lib/templates";
@@ -25,6 +26,7 @@ import { getIndustriesByGroup } from "@/lib/industry-setup";
 import { getIndustry } from "@/lib/industries";
 import { getTenantUrl } from "@/lib/navigation";
 import { normalizePhone } from "@/lib/phone";
+import { requestLoginOtp } from "@/lib/phone-auth";
 import {
   ALL_DAY_CLOSE,
   ALL_DAY_OPEN,
@@ -65,10 +67,8 @@ import {
   resolvePosModes,
   resolveStatusOnPaymentSetting,
 } from "@/lib/pos-settings";
-import { DELIVERY_ONLY_STATUSES } from "@/lib/order-status";
 import {
   CUSTOM_STATUS_PREFIX,
-  canonicalStatusKey,
   hasBookingWorkflow,
   resolveOrderStatusSettings,
   statusOptionsForKind,
@@ -106,6 +106,9 @@ const toMinutesOfDay = (time) => {
 export default function BusinessSettings() {
   const [t, setT] = useState(null);
   const [user, setUser] = useState(null);
+  const [savedTenant, setSavedTenant] = useState(null);
+  const [savedUser, setSavedUser] = useState(null);
+  const initialTabRef = useRef(null);
 
   const [uploading, setUploading] = useState(null);
 
@@ -113,8 +116,23 @@ export default function BusinessSettings() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [slugChecking, setSlugChecking] = useState(false);
   const [slugAvailable, setSlugAvailable] = useState(null);
+  const [savedSlug, setSavedSlug] = useState("");
 
   const [activeTab, setActiveTab] = useState("business");
+
+  /* OTP-backed mobile change in the Profile tab. The normal profile save no
+   * longer writes `phone`; it can only be changed through this flow. */
+  const [phoneChangeOpen, setPhoneChangeOpen] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState("");
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneOtp, setPhoneOtp] = useState("");
+  const [phoneOtpSeconds, setPhoneOtpSeconds] = useState(0);
+  const [sendingPhoneOtp, setSendingPhoneOtp] = useState(false);
+  const [verifyingPhoneOtp, setVerifyingPhoneOtp] = useState(false);
+
+  /* Compact collapsible areas on the Payments tab. */
+  const [paymentsAdvancedOpen, setPaymentsAdvancedOpen] = useState(false);
+  const [invoiceMessageOpen, setInvoiceMessageOpen] = useState(false);
 
   // Weekday currently selected in the compact hours tab bar.
   const [activeDay, setActiveDay] = useState("monday");
@@ -197,17 +215,10 @@ export default function BusinessSettings() {
       { value: "keep", label: "Keep current status" },
       ...(statusOptionsForKind(statusConfig, "orders") || [])
         .filter((option) => option.value !== "cancelled")
-        .map((option) => {
-          const key = canonicalStatusKey(option.value);
-          const hint = DELIVERY_ONLY_STATUSES.includes(key)
-            ? " (delivery only)"
-            : "";
-
-          return {
-            value: option.value,
-            label: `Move to ${option.label}${hint}`,
-          };
-        }),
+        .map((option) => ({
+          value: option.value,
+          label: `Move to ${option.label}`,
+        })),
     ],
     statusConfig,
     "orders",
@@ -255,6 +266,12 @@ export default function BusinessSettings() {
    */
   const upiReadyForPayment =
     paymentSettings.upi.enabled && isValidUpiId(paymentSettings.upi.id);
+  const upiIdMissing =
+    paymentSettings.upi.enabled && !String(paymentSettings.upi.id || "").trim();
+  const upiIdInvalid =
+    paymentSettings.upi.enabled &&
+    !upiIdMissing &&
+    !isValidUpiId(paymentSettings.upi.id);
 
   /*
    * All payment switches go through one functional updater. Two changes made in
@@ -473,6 +490,15 @@ export default function BusinessSettings() {
     Boolean(t?.whatsappNumber) &&
     normalizePhone(t.phone) === normalizePhone(t.whatsappNumber);
 
+  /* Capture the requested tab before the URL-sync effect can rewrite it. */
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    initialTabRef.current = new URLSearchParams(window.location.search).get(
+      "tab",
+    );
+  }, []);
+
   // =========================================================
   // LOAD BUSINESS + USER
   // =========================================================
@@ -501,20 +527,32 @@ export default function BusinessSettings() {
         }
 
         setT(data.tenant || null);
+        setSavedTenant(data.tenant || null);
+        setSavedSlug(data.tenant?.slug || "");
         setUser(data.user || null);
+        setSavedUser(data.user || null);
 
         /*
          * Only the owner manages tenant-wide settings. Every other role
          * (manager, staff) lands on the profile tab, which is all they
-         * may edit here.
+         * may edit here. A `?tab=` value restores the last selected tab on
+         * refresh when that role is allowed to open it.
          */
-        if (
-          !["owner", "super_admin"].includes(
-            String(data.user?.role || "").toLowerCase(),
-          )
-        ) {
-          setActiveTab("profile");
-        }
+        const canManage = ["owner", "super_admin"].includes(
+          String(data.user?.role || "").toLowerCase(),
+        );
+        const allowedTabs = canManage
+          ? ["business", "store", "payments", "statuses", "profile"]
+          : ["profile"];
+        const requestedTab = initialTabRef.current;
+
+        setActiveTab(
+          allowedTabs.includes(requestedTab)
+            ? requestedTab
+            : canManage
+              ? "business"
+              : "profile",
+        );
 
         setSlugAvailable(true);
       } catch (error) {
@@ -526,6 +564,28 @@ export default function BusinessSettings() {
 
     loadSettings();
   }, []);
+
+  useEffect(() => {
+    if (!phoneOtpSent || phoneOtpSeconds <= 0) return undefined;
+
+    const timer = setTimeout(() => {
+      setPhoneOtpSeconds((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [phoneOtpSent, phoneOtpSeconds]);
+
+  /* Keep the selected tab in the URL so a refresh reopens the same tab. */
+  useEffect(() => {
+    if (!t || typeof window === "undefined") return;
+
+    const url = new URL(window.location.href);
+
+    if (url.searchParams.get("tab") !== activeTab) {
+      url.searchParams.set("tab", activeTab);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [t, activeTab]);
 
   // =========================================================
   // BUSINESS SETTER
@@ -694,12 +754,16 @@ export default function BusinessSettings() {
     }));
   };
 
-  const checkStorefrontSlug = async () => {
+  const checkStorefrontSlug = async ({ silent = false } = {}) => {
     const slug = String(t?.slug || "").trim();
 
     if (!slug) {
       setSlugAvailable(false);
-      toast.error("Storefront name is required");
+
+      if (!silent) {
+        toast.error("Storefront name is required");
+      }
+
       return false;
     }
 
@@ -716,15 +780,25 @@ export default function BusinessSettings() {
       setSlugAvailable(response.ok && data.available === true);
 
       if (!response.ok || !data.available) {
-        toast.error(data.error || "Storefront name is not available");
+        if (!silent) {
+          toast.error(data.error || "Storefront name is not available");
+        }
+
         return false;
       }
 
-      toast.success("Storefront name is available");
+      if (!silent) {
+        toast.success("Storefront name is available");
+      }
+
       return true;
     } catch (error) {
       setSlugAvailable(false);
-      toast.error("Unable to check storefront name");
+
+      if (!silent) {
+        toast.error("Unable to check storefront name");
+      }
+
       return false;
     } finally {
       setSlugChecking(false);
@@ -1015,7 +1089,7 @@ export default function BusinessSettings() {
 
     if (paymentSettings.online.enabled && !paymentSettings.upi.enabled) {
       toast.error(
-        "Enable Collect payments with UPI before turning on Open payment on Order Now",
+        "Enable UPI payments before turning on Collect payment at checkout",
       );
       setActiveTab("payments");
       return false;
@@ -1073,11 +1147,20 @@ export default function BusinessSettings() {
       return;
     }
 
+    if (!isBusinessDirty) {
+      return;
+    }
+
     if (!validateBusiness()) {
       return;
     }
 
-    if (!(await checkStorefrontSlug())) {
+    /* Only re-check availability when the slug actually changed. Saving other
+     * business fields should not announce "Storefront name is available". */
+    const slugChanged =
+      String(t.slug || "").trim() !== String(savedSlug || "").trim();
+
+    if (slugChanged && !(await checkStorefrontSlug({ silent: true }))) {
       setActiveTab("store");
       return;
     }
@@ -1229,6 +1312,11 @@ export default function BusinessSettings() {
       // If API returns updated tenant, use it.
       if (data.tenant) {
         setT(data.tenant);
+        setSavedTenant(data.tenant);
+        setSavedSlug(data.tenant.slug || businessData.slug);
+      } else {
+        setSavedTenant(t);
+        setSavedSlug(businessData.slug);
       }
 
       toast.success("Business settings saved successfully");
@@ -1242,11 +1330,127 @@ export default function BusinessSettings() {
   };
 
   // =========================================================
+  // CHANGE MOBILE WITH OTP
+  // =========================================================
+
+  const openPhoneChange = () => {
+    setPhoneDraft(user?.phone || "");
+    setPhoneOtp("");
+    setPhoneOtpSent(false);
+    setPhoneOtpSeconds(0);
+    setPhoneChangeOpen(true);
+  };
+
+  const closePhoneChange = () => {
+    setPhoneChangeOpen(false);
+    setPhoneOtp("");
+    setPhoneOtpSent(false);
+    setPhoneOtpSeconds(0);
+    setSendingPhoneOtp(false);
+    setVerifyingPhoneOtp(false);
+  };
+
+  const sendPhoneOtp = async () => {
+    const clean = normalizePhone(phoneDraft);
+
+    if (!clean) {
+      toast.error("Enter a valid mobile number");
+      return;
+    }
+
+    if (clean === normalizePhone(user?.phone)) {
+      toast.error("Enter a different mobile number");
+      return;
+    }
+
+    setSendingPhoneOtp(true);
+
+    try {
+      /* requireUserExists: false keeps an already-registered business number
+       * from being reassigned to this profile. */
+      await requestLoginOtp(clean, { requireUserExists: false });
+      setPhoneOtp("");
+      setPhoneOtpSent(true);
+      setPhoneOtpSeconds(60);
+      toast.success(`OTP sent to ${clean}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to send OTP");
+    } finally {
+      setSendingPhoneOtp(false);
+    }
+  };
+
+  const verifyPhoneOtp = async () => {
+    const clean = normalizePhone(phoneDraft);
+    const code = String(phoneOtp || "").replace(/\D/g, "");
+
+    if (!clean) {
+      toast.error("Enter a valid mobile number");
+      return;
+    }
+
+    if (code.length !== 6) {
+      toast.error("Enter the complete 6-digit OTP");
+      return;
+    }
+
+    const token = localStorage.getItem("indocia-token");
+
+    if (!token) {
+      toast.error("Please login again");
+      return;
+    }
+
+    setVerifyingPhoneOtp(true);
+
+    try {
+      const res = await fetch("/api/business/user/update-phone", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ phone: clean, code }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || "Unable to verify OTP");
+      }
+
+      if (data.user) {
+        setUser(data.user);
+        setSavedUser(data.user);
+      } else {
+        setUser((prev) => {
+          const next = { ...prev, phone: clean };
+          setSavedUser(next);
+          return next;
+        });
+      }
+
+      closePhoneChange();
+      toast.success("Mobile number updated successfully");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to update mobile number",
+      );
+    } finally {
+      setVerifyingPhoneOtp(false);
+    }
+  };
+
+  // =========================================================
   // SAVE PROFILE
   // =========================================================
 
   const saveProfile = async () => {
     if (savingBusiness || savingProfile || uploading !== null) {
+      return;
+    }
+
+    if (!isProfileDirty) {
       return;
     }
 
@@ -1264,14 +1468,18 @@ export default function BusinessSettings() {
         return;
       }
 
-      // ONLY USER PROFILE DATA
+      // ONLY USER PROFILE DATA. Mobile numbers are written by the OTP flow
+      // below, never by this plain profile save. Do not send an empty email:
+      // users.email is unique and phone-only accounts have no email.
       const profileData = {
         name: (user.name || user.ownerName || "").trim(),
-
-        phone: (user.phone || "").trim(),
-
-        email: (user.email || "").trim(),
       };
+
+      const email = (user.email || "").trim();
+
+      if (email) {
+        profileData.email = email;
+      }
 
       /*
        * IMPORTANT:
@@ -1296,12 +1504,17 @@ export default function BusinessSettings() {
 
       if (data.user) {
         setUser(data.user);
+        setSavedUser(data.user);
       } else {
-        setUser((prev) => ({
-          ...prev,
-          name: profileData.name,
-          phone: profileData.phone,
-        }));
+        setUser((prev) => {
+          const next = {
+            ...prev,
+            name: profileData.name,
+            email: profileData.email || prev.email,
+          };
+          setSavedUser(next);
+          return next;
+        });
       }
 
       toast.success("Profile saved successfully");
@@ -1333,7 +1546,35 @@ export default function BusinessSettings() {
 
   const isSaving = savingBusiness || savingProfile;
 
-  const isBusy = isSaving || uploading !== null;
+  const isBusy =
+    isSaving ||
+    uploading !== null ||
+    sendingPhoneOtp ||
+    verifyingPhoneOtp;
+
+  /* Save and Discard only become available once the loaded snapshot differs
+   * from the current form state. */
+  const isBusinessDirty = Boolean(
+    t && savedTenant && JSON.stringify(t) !== JSON.stringify(savedTenant),
+  );
+  const isProfileDirty = Boolean(
+    user && savedUser && JSON.stringify(user) !== JSON.stringify(savedUser),
+  );
+
+  const discardBusiness = () => {
+    if (isBusy || !savedTenant) return;
+
+    setT(savedTenant);
+    setSlugAvailable(null);
+    toast.success("Changes discarded");
+  };
+
+  const discardProfile = () => {
+    if (isBusy || !savedUser) return;
+
+    setUser(savedUser);
+    toast.success("Changes discarded");
+  };
 
   /*
    * Tenant-wide settings (business, store, payments, statuses) are
@@ -1347,55 +1588,83 @@ export default function BusinessSettings() {
     ["business", "store", "payments", "statuses"].includes(activeTab);
 
   /*
-   * One button definition for every tenant-wide tab. On desktop it sits in the
-   * tab title row; on phones the fixed bottom bar reuses it so the action is
-   * still thumb-reachable.
+   * Discard sits to the left of Save. On desktop both sit in the tab title
+   * row; on phones the fixed bottom bar reuses the same pair.
    */
-  const renderBusinessSaveButton = (className = "") => (
-    <Button
-      onClick={saveBusiness}
-      disabled={isBusy}
-      variant="primary"
-      className={className}
+  const renderBusinessActions = (mobile = false) => (
+    <div
+      className={`items-center gap-2 ${mobile ? "flex w-full" : "hidden shrink-0 sm:flex"}`}
     >
-      {savingBusiness ? (
-        <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Saving...
-        </>
-      ) : uploading ? (
-        <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Uploading...
-        </>
-      ) : (
-        "Save business settings"
-      )}
-    </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        className={mobile ? "h-11 flex-1" : "sm:min-w-[120px]"}
+        disabled={!isBusinessDirty || isBusy}
+        onClick={discardBusiness}
+      >
+        Discard
+      </Button>
+
+      <Button
+        type="button"
+        variant="primary"
+        className={mobile ? "h-11 flex-1" : "sm:min-w-[180px]"}
+        disabled={!isBusinessDirty || isBusy}
+        onClick={saveBusiness}
+      >
+        {savingBusiness ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Saving...
+          </>
+        ) : uploading ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Uploading...
+          </>
+        ) : (
+          "Save business settings"
+        )}
+      </Button>
+    </div>
   );
 
-  /* The profile save follows the same header / mobile-bar pattern. */
-  const renderProfileSaveButton = (className = "") => (
-    <Button
-      onClick={saveProfile}
-      disabled={isBusy}
-      variant="primary"
-      className={className}
+  const renderProfileActions = (mobile = false) => (
+    <div
+      className={`items-center gap-2 ${mobile ? "flex w-full" : "hidden shrink-0 sm:flex"}`}
     >
-      {savingProfile ? (
-        <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Saving...
-        </>
-      ) : uploading ? (
-        <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Uploading...
-        </>
-      ) : (
-        "Save profile"
-      )}
-    </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        className={mobile ? "h-11 flex-1" : "sm:min-w-[120px]"}
+        disabled={!isProfileDirty || isBusy}
+        onClick={discardProfile}
+      >
+        Discard
+      </Button>
+
+      <Button
+        type="button"
+        variant="primary"
+        className={mobile ? "h-11 flex-1" : "sm:min-w-[120px]"}
+        disabled={!isProfileDirty || isBusy}
+        onClick={saveProfile}
+      >
+        {savingProfile ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Saving...
+          </>
+        ) : uploading ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Uploading...
+          </>
+        ) : (
+          "Save profile"
+        )}
+      </Button>
+    </div>
   );
 
   // =========================================================
@@ -1413,7 +1682,7 @@ export default function BusinessSettings() {
       {/* ================================================= */}
 
       <div
-        className={`mb-6 grid gap-1.5 rounded-xl bg-muted p-1 ${canManageBusiness ? "grid-cols-5 sm:gap-2" : "grid-cols-1"}`}
+        className={`sticky top-14 z-20 mb-6 grid gap-1.5 rounded-xl border border-neutral-200 bg-muted/95 p-1 shadow-sm backdrop-blur ${canManageBusiness ? "grid-cols-5 sm:gap-2" : "grid-cols-1"}`}
       >
         {/* BUSINESS */}
 
@@ -1507,9 +1776,7 @@ export default function BusinessSettings() {
               </div>
 
               {canSaveBusiness &&
-                renderBusinessSaveButton(
-                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
-                )}
+                renderBusinessActions()}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1814,9 +2081,7 @@ export default function BusinessSettings() {
               </div>
 
               {canSaveBusiness &&
-                renderBusinessSaveButton(
-                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
-                )}
+                renderBusinessActions()}
             </div>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1848,7 +2113,7 @@ export default function BusinessSettings() {
                     type="button"
                     variant="outline"
                     disabled={isBusy || slugChecking || !t.slug?.trim()}
-                    onClick={checkStorefrontSlug}
+                    onClick={() => checkStorefrontSlug()}
                   >
                     {slugChecking ? "Checking..." : "Check availability"}
                   </Button>
@@ -2523,324 +2788,419 @@ export default function BusinessSettings() {
 
         {canManageBusiness && activeTab === "payments" && (
           <div className="p-4 sm:p-6">
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">Payments</h2>
 
                 <p className="mt-1 text-sm text-muted-foreground">
-                  How customers can settle an order. Orders are confirmed over
-                  WhatsApp; with UPI enabled, unpaid orders get a Pay Now button
-                  customers can use to pay you directly.
+                  Choose how customers pay and what happens after checkout.
                 </p>
               </div>
 
               {canSaveBusiness &&
-                renderBusinessSaveButton(
-                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
-                )}
+                renderBusinessActions()}
             </div>
 
-            <div className="rounded-xl border p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    Cash on delivery
-                  </Label>
+            {/* PAYMENT METHODS */}
 
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Let customers choose to pay in cash when a delivery arrives
-                    or at pickup. The chosen method is recorded on the order so
-                    your team knows what to collect.
-                  </p>
-                </div>
+            <section>
+              <h3 className="text-sm font-semibold">Payment methods</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Set the options customers can use at checkout.
+              </p>
 
-                <Switch
-                  checked={paymentSettings.cod.enabled}
-                  disabled={isBusy}
-                  onCheckedChange={(value) => setCod({ enabled: value })}
-                />
-              </div>
+              <div className="mt-3 space-y-3">
+                <Card className="p-3.5 shadow-none">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Label className="text-sm font-semibold">
+                        Cash on delivery
+                      </Label>
 
-              {paymentSettings.cod.enabled && (
-                <div className="mt-4 border-t pt-4">
-                  <Label>COD message to customers (optional)</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Accept cash on delivery or pickup.
+                      </p>
+                    </div>
 
-                  <Input
-                    className="mt-1.5"
-                    maxLength={240}
-                    disabled={isBusy}
-                    value={paymentSettings.cod.note}
-                    onChange={(e) => setCod({ note: e.target.value })}
-                    placeholder="e.g. Please keep exact change ready"
-                  />
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Shown next to the cash-on-delivery option at checkout.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 rounded-xl border p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    Open payment on Order Now
-                  </Label>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    When a customer taps Order Now, the order is created and
-                    payment opens straight away. Your UPI ID below is used when
-                    available; otherwise the Cashfree gateway is used. Unpaid
-                    orders keep a Pay Now button on the account page.
-                  </p>
-
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Enable “Collect payments with UPI” and add a valid UPI ID
-                    first. Customers who choose Cash on delivery keep that
-                    option. This works alongside “Open WhatsApp after an
-                    order”: WhatsApp opens in a new tab while payment stays on
-                    this page.
-                  </p>
-                </div>
-
-                <Switch
-                  checked={paymentSettings.online.enabled}
-                  disabled={isBusy || !upiReadyForPayment}
-                  onCheckedChange={(value) => setOnline({ enabled: value })}
-                />
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-xl border p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <Label className="text-sm font-semibold">
-                    Collect payments with UPI
-                  </Label>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Your UPI ID is the payment method used after Order Now and
-                    on every Pay Now button for unpaid orders. The customer pays
-                    you directly - no gateway or commission. Confirm the money
-                    arrived and mark the order paid as usual.
-                  </p>
-                </div>
-
-                <Switch
-                  checked={paymentSettings.upi.enabled}
-                  disabled={isBusy}
-                  onCheckedChange={(value) => {
-                    setUpi({ enabled: value });
-
-                    if (!value) {
-                      setOnline({ enabled: false });
-                    }
-                  }}
-                />
-              </div>
-
-              {paymentSettings.upi.enabled && (
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label>
-                      UPI ID <Required />
-                    </Label>
-
-                    <Input
-                      className="mt-1.5"
-                      maxLength={120}
+                    <Switch
+                      checked={paymentSettings.cod.enabled}
                       disabled={isBusy}
-                      value={paymentSettings.upi.id}
-                      onChange={(e) => {
-                        const nextId = e.target.value;
-                        setUpi({ id: nextId });
+                      onCheckedChange={(value) => setCod({ enabled: value })}
+                    />
+                  </div>
 
-                        if (!nextId.trim()) {
+                  {paymentSettings.cod.enabled && (
+                    <div className="mt-3 border-t pt-3">
+                      <Label className="text-xs">
+                        COD message to customers (optional)
+                      </Label>
+
+                      <Input
+                        className="mt-1.5 h-9"
+                        maxLength={240}
+                        disabled={isBusy}
+                        value={paymentSettings.cod.note}
+                        onChange={(e) => setCod({ note: e.target.value })}
+                        placeholder="e.g. Please keep exact change ready"
+                      />
+
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Shown next to the cash option at checkout.
+                      </p>
+                    </div>
+                  )}
+                </Card>
+
+                <Card className="p-3.5 shadow-none">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Label className="text-sm font-semibold">
+                        UPI payments
+                      </Label>
+
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Customers pay directly to your UPI ID.
+                      </p>
+                    </div>
+
+                    <Switch
+                      checked={paymentSettings.upi.enabled}
+                      disabled={isBusy}
+                      onCheckedChange={(value) => {
+                        setUpi({ enabled: value });
+
+                        if (!value) {
                           setOnline({ enabled: false });
                         }
                       }}
-                      placeholder="yourname@bank"
                     />
-
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      The address customers pay, e.g. 9876543210@okhdfcbank.
-                    </p>
                   </div>
 
-                  <div>
-                    <Label>Payee name (optional)</Label>
+                  {paymentSettings.upi.enabled && (
+                    <div className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
+                      <div className="min-w-0">
+                        <Label className="text-xs">
+                          UPI ID <Required />
+                        </Label>
 
-                    <Input
-                      className="mt-1.5"
-                      maxLength={80}
-                      disabled={isBusy}
-                      value={paymentSettings.upi.name}
-                      onChange={(e) => setUpi({ name: e.target.value })}
-                      placeholder={t?.name || "Your business name"}
-                    />
+                        <Input
+                          className={`mt-1.5 h-9 ${
+                            upiIdMissing || upiIdInvalid
+                              ? "border-red-500 focus-visible:ring-red-500"
+                              : ""
+                          }`}
+                          maxLength={120}
+                          disabled={isBusy}
+                          aria-invalid={upiIdMissing || upiIdInvalid}
+                          value={paymentSettings.upi.id}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            setUpi({ id: nextId });
 
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Shown in the customer&apos;s UPI app before they pay.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
+                            if (!nextId.trim()) {
+                              setOnline({ enabled: false });
+                            }
+                          }}
+                          placeholder="yourname@bank"
+                        />
 
-            <div className="mt-8 border-t pt-6">
-              <Label className="text-sm font-semibold">
-                Order status on payment collection
-              </Label>
+                        {upiIdMissing ? (
+                          <p className="mt-1 text-[11px] text-red-600">
+                            UPI ID is required.
+                          </p>
+                        ) : upiIdInvalid ? (
+                          <p className="mt-1 text-[11px] text-red-600">
+                            Use the name@bank format.
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            e.g. 9876543210@okhdfcbank
+                          </p>
+                        )}
+                      </div>
 
-              <p className="mt-1 text-xs text-muted-foreground">
-                Payment and order status are separate. By default collecting
-                payment does not move the order. Choose a status only if you
-                want the register to move it automatically. The choices follow
-                the workflow set in "Order & booking statuses".
-              </p>
+                      <div className="min-w-0">
+                        <Label className="text-xs">Payee name (optional)</Label>
 
-              <div className="mt-3 max-w-md">
-                <Select
-                  value={statusOnPayment}
-                  disabled={isBusy}
-                  onValueChange={(value) =>
-                    savePosSettings({ statusOnPayment: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {paymentStatusOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                        <Input
+                          className="mt-1.5 h-9"
+                          maxLength={80}
+                          disabled={isBusy}
+                          value={paymentSettings.upi.name}
+                          onChange={(e) => setUpi({ name: e.target.value })}
+                          placeholder={t?.name || "Your business name"}
+                        />
 
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Delivery-only choices apply only to delivery orders. Other
-                orders keep their current status after payment.
-              </p>
-            </div>
-
-            <div className="mt-8 border-t pt-6">
-              <Label className="text-sm font-semibold">
-                Invoice WhatsApp message
-              </Label>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Used by POS "Send Invoice". Available placeholders:{" "}
-                {"{customerName}"}, {"{invoiceNumber}"}, {"{total}"},{" "}
-                {"{invoiceLink}"}.
-              </p>
-
-              <textarea
-                className="mt-3 min-h-[120px]  w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                maxLength={2000}
-                disabled={isBusy}
-                value={paymentSettings.invoiceMessage}
-                onChange={(e) => setInvoiceMessage(e.target.value)}
-                placeholder={DEFAULT_INVOICE_WHATSAPP_MESSAGE}
-              />
-
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <p className="text-[11px] text-muted-foreground">
-                  Preview:{" "}
-                  {formatInvoiceWhatsAppMessage(
-                    paymentSettings.invoiceMessage,
-                    {
-                      customerName: "Customer",
-                      invoiceNumber: "INV-001",
-                      total: "₹0",
-                      invoiceLink: "https://example.com/invoice",
-                    },
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          Shown in the customer&apos;s UPI app.
+                        </p>
+                      </div>
+                    </div>
                   )}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() =>
-                    setInvoiceMessage(DEFAULT_INVOICE_WHATSAPP_MESSAGE)
-                  }
-                >
-                  Reset
-                </Button>
+                </Card>
               </div>
-            </div>
+            </section>
 
-            <div className="mt-8 border-t pt-6">
-              <Label className="text-sm font-semibold">
-                WhatsApp at checkout
-              </Label>
+            {/* CHECKOUT BEHAVIOUR */}
 
-              <p className="mt-1 text-xs text-muted-foreground">
-                Give cart customers two separate actions. An enquiry opens a
-                chat without creating an order; Order Now always creates one.
+            <section className="mt-6">
+              <h3 className="text-sm font-semibold">Checkout behaviour</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Control what opens when an order is placed.
               </p>
 
-              <div className="mt-4 rounded-xl border p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <Label className="text-sm font-semibold">
-                      Enquiry on WhatsApp button
-                    </Label>
+              {paymentSettings.upi.enabled && (
+                <Card className="mt-3 p-3.5 shadow-none">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Label className="text-sm font-semibold">
+                        Collect payment at checkout
+                      </Label>
 
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Show an "Enquiry on WhatsApp" button in the cart for
-                      customisation requests. It opens WhatsApp with the cart
-                      details and creates no order.
-                    </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Open payment options immediately after an order is
+                        placed. Customers pay directly to your UPI ID.
+                      </p>
+                    </div>
+
+                    <Switch
+                      checked={paymentSettings.online.enabled}
+                      disabled={isBusy || !upiReadyForPayment}
+                      onCheckedChange={(value) => setOnline({ enabled: value })}
+                    />
                   </div>
 
-                  <Switch
-                    checked={whatsappSettings.enquiry.enabled}
-                    disabled={isBusy}
-                    onCheckedChange={(value) =>
-                      setEnquirySettings({ enabled: value })
-                    }
+                  {!upiReadyForPayment && (
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      Add a valid UPI ID to enable this.
+                    </p>
+                  )}
+                </Card>
+              )}
+
+              <Card className="mt-3 p-3.5 shadow-none">
+                <button
+                  type="button"
+                  aria-expanded={paymentsAdvancedOpen}
+                  className="flex w-full items-center justify-between gap-2 text-left"
+                  onClick={() => setPaymentsAdvancedOpen((open) => !open)}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">
+                      Advanced settings
+                    </span>
+
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Applies to storefront checkout and POS payments
+                    </span>
+                  </span>
+
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                      paymentsAdvancedOpen ? "rotate-180" : ""
+                    }`}
                   />
-                </div>
+                </button>
 
-                {whatsappSettings.enquiry.enabled && (
-                  <div className="mt-4 border-t pt-4">
-                    <Label>Enquiry message</Label>
+                {paymentsAdvancedOpen && (
+                  <div className="mt-3 border-t pt-3">
+                    <Label className="text-xs">Order status after payment</Label>
 
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Prefilled when the customer taps the enquiry button.
-                      Available placeholders: {"{storeName}"}, {"{items}"},{" "}
-                      {"{total}"}, {"{name}"}, {"{phone}"}, {"{notes}"},{" "}
-                      {"{mode}"}.
+                    <Select
+                      value={statusOnPayment}
+                      disabled={isBusy}
+                      onValueChange={(value) =>
+                        savePosSettings({ statusOnPayment: value })
+                      }
+                    >
+                      <SelectTrigger className="mt-1.5 h-9">
+                        <SelectValue placeholder="Choose status" />
+                      </SelectTrigger>
+
+                      <SelectContent>
+                        {paymentStatusOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">
+                      Used by storefront checkout and POS for all order types.
+                    </p>
+                  </div>
+                )}
+              </Card>
+            </section>
+
+            {/* WHATSAPP */}
+
+            <section className="mt-6">
+              <h3 className="text-sm font-semibold">WhatsApp</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Keep customers connected without extra steps.
+              </p>
+
+              <div className="mt-3 space-y-3">
+                <Card className="p-3.5 shadow-none">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Label className="text-sm font-semibold">
+                        Enquiry on WhatsApp
+                      </Label>
+
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Let customers enquire about their cart without placing
+                        an order.
+                      </p>
+                    </div>
+
+                    <Switch
+                      checked={whatsappSettings.enquiry.enabled}
+                      disabled={isBusy}
+                      onCheckedChange={(value) =>
+                        setEnquirySettings({ enabled: value })
+                      }
+                    />
+                  </div>
+
+                  {whatsappSettings.enquiry.enabled && (
+                    <div className="mt-3 border-t pt-3">
+                      <Label className="text-xs">Enquiry message</Label>
+
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Prefilled when the customer taps Enquiry. Placeholders:{" "}
+                        {"{storeName}"}, {"{items}"}, {"{total}"}, {"{name}"},{" "}
+                        {"{phone}"}, {"{notes}"}, {"{mode}"}.
+                      </p>
+
+                      <textarea
+                        className="mt-2 min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        maxLength={2000}
+                        disabled={isBusy}
+                        value={whatsappSettings.enquiry.message}
+                        onChange={(e) =>
+                          setEnquirySettings({ message: e.target.value })
+                        }
+                        placeholder={DEFAULT_ENQUIRY_WHATSAPP_MESSAGE}
+                      />
+
+                      <div className="mt-2 flex items-start justify-between gap-2">
+                        <p className="min-w-0 break-words text-[11px] text-muted-foreground">
+                          Preview:{" "}
+                          {formatEnquiryWhatsAppMessage(
+                            whatsappSettings.enquiry.message,
+                            {
+                              storeName: t?.name || "Your store",
+                              items: "2 × Samosa\n1 × Masala Dosa",
+                              total: "₹180",
+                              name: "Customer",
+                              phone: "+919876543210",
+                              notes: "Less spice please",
+                              mode: "Pickup",
+                            },
+                          )}
+                        </p>
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0"
+                          disabled={isBusy}
+                          onClick={() =>
+                            setEnquirySettings({
+                              message: DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
+                            })
+                          }
+                        >
+                          Reset
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+
+                <Card className="p-3.5 shadow-none">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Label className="text-sm font-semibold">
+                        Open WhatsApp after ordering
+                      </Label>
+
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Open WhatsApp with order details after checkout.
+                      </p>
+                    </div>
+
+                    <Switch
+                      checked={whatsappSettings.afterOrder.redirectToWhatsApp}
+                      disabled={isBusy}
+                      onCheckedChange={(value) =>
+                        setAfterOrderSettings({ redirectToWhatsApp: value })
+                      }
+                    />
+                  </div>
+                </Card>
+              </div>
+            </section>
+
+            {/* INVOICE MESSAGE */}
+
+            <section className="mt-6">
+              <Card className="p-3.5 shadow-none">
+                <button
+                  type="button"
+                  aria-expanded={invoiceMessageOpen}
+                  className="flex w-full items-center justify-between gap-2 text-left"
+                  onClick={() => setInvoiceMessageOpen((open) => !open)}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">
+                      Invoice WhatsApp message
+                    </span>
+
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Used by POS “Send Invoice”.
+                    </span>
+                  </span>
+
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                      invoiceMessageOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {invoiceMessageOpen && (
+                  <div className="mt-3 border-t pt-3">
+                    <Label className="text-xs">Message</Label>
+
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Placeholders: {"{customerName}"}, {"{invoiceNumber}"},{" "}
+                      {"{total}"}, {"{invoiceLink}"}.
                     </p>
 
                     <textarea
-                      className="mt-3 min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="mt-2 min-h-[110px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                       maxLength={2000}
                       disabled={isBusy}
-                      value={whatsappSettings.enquiry.message}
-                      onChange={(e) =>
-                        setEnquirySettings({ message: e.target.value })
-                      }
-                      placeholder={DEFAULT_ENQUIRY_WHATSAPP_MESSAGE}
+                      value={paymentSettings.invoiceMessage}
+                      onChange={(e) => setInvoiceMessage(e.target.value)}
+                      placeholder={DEFAULT_INVOICE_WHATSAPP_MESSAGE}
                     />
 
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <p className="text-[11px] text-muted-foreground">
+                    <div className="mt-2 flex items-start justify-between gap-2">
+                      <p className="min-w-0 break-words text-[11px] text-muted-foreground">
                         Preview:{" "}
-                        {formatEnquiryWhatsAppMessage(
-                          whatsappSettings.enquiry.message,
+                        {formatInvoiceWhatsAppMessage(
+                          paymentSettings.invoiceMessage,
                           {
-                            storeName: t?.name || "Your store",
-                            items: "2 × Samosa\n1 × Masala Dosa",
-                            total: "₹180",
-                            name: "Customer",
-                            phone: "+919876543210",
-                            notes: "Less spice please",
-                            mode: "Pickup",
+                            customerName: "Customer",
+                            invoiceNumber: "INV-001",
+                            total: "₹0",
+                            invoiceLink: "https://example.com/invoice",
                           },
                         )}
                       </p>
@@ -2849,11 +3209,10 @@ export default function BusinessSettings() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="shrink-0"
                         disabled={isBusy}
                         onClick={() =>
-                          setEnquirySettings({
-                            message: DEFAULT_ENQUIRY_WHATSAPP_MESSAGE,
-                          })
+                          setInvoiceMessage(DEFAULT_INVOICE_WHATSAPP_MESSAGE)
                         }
                       >
                         Reset
@@ -2861,31 +3220,8 @@ export default function BusinessSettings() {
                     </div>
                   </div>
                 )}
-
-                <div className="mt-4 flex items-start justify-between gap-4 border-t pt-4">
-                  <div>
-                    <Label className="text-sm font-semibold">
-                      Open WhatsApp after an order
-                    </Label>
-
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      When on, creating an order also opens WhatsApp with the
-                      order details. On by default: turn it off and the
-                      confirmation still has an "Open WhatsApp" link whenever
-                      you want it.
-                    </p>
-                  </div>
-
-                  <Switch
-                    checked={whatsappSettings.afterOrder.redirectToWhatsApp}
-                    disabled={isBusy}
-                    onCheckedChange={(value) =>
-                      setAfterOrderSettings({ redirectToWhatsApp: value })
-                    }
-                  />
-                </div>
-              </div>
-            </div>
+              </Card>
+            </section>
           </div>
         )}
 
@@ -2916,9 +3252,7 @@ export default function BusinessSettings() {
               </div>
 
               {canSaveBusiness &&
-                renderBusinessSaveButton(
-                  "hidden shrink-0 sm:inline-flex sm:min-w-[180px]",
-                )}
+                renderBusinessActions()}
             </div>
 
             {workflows.map(({ kind, title, note }) => (
@@ -3046,9 +3380,7 @@ export default function BusinessSettings() {
                 </p>
               </div>
 
-              {renderProfileSaveButton(
-                "hidden shrink-0 sm:inline-flex sm:min-w-[120px]",
-              )}
+              {renderProfileActions()}
             </div>
 
             {user ? (
@@ -3067,11 +3399,11 @@ export default function BusinessSettings() {
                     disabled={isBusy}
                     onChange={(e) => setUserField("name", e.target.value)}
                     placeholder="Your full name"
-                    className="mt-1.5"
+                    className="mt-1.5 capitalize"
                   />
                 </div>
 
-                {/* PERSONAL PHONE */}
+                {/* PERSONAL PHONE - verified changes only */}
 
                 <div>
                   <Label>
@@ -3080,15 +3412,136 @@ export default function BusinessSettings() {
                   </Label>
 
                   <PhoneInput
-                    disabled={isBusy}
+                    disabled
                     value={user.phone || ""}
-                    onChange={(value) => setUserField("phone", value)}
+                    onChange={() => {}}
                     className="mt-1.5"
                   />
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Your personal contact number with country calling code.
+                    Your verified mobile number. Use OTP to change it.
                   </p>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="mt-2"
+                    disabled={isBusy}
+                    onClick={openPhoneChange}
+                  >
+                    Change via OTP
+                  </Button>
+
+                  {phoneChangeOpen && (
+                    <div className="mt-3 space-y-3 rounded-xl border bg-muted/30 p-3">
+                      <div>
+                        <Label htmlFor="profile-new-phone">
+                          New mobile number
+                        </Label>
+
+                        <PhoneInput
+                          id="profile-new-phone"
+                          disabled={
+                            phoneOtpSent || sendingPhoneOtp || verifyingPhoneOtp
+                          }
+                          value={phoneDraft}
+                          onChange={setPhoneDraft}
+                          className="mt-1.5"
+                        />
+                      </div>
+
+                      {!phoneOtpSent ? (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          className="w-full"
+                          disabled={!normalizePhone(phoneDraft) || sendingPhoneOtp}
+                          onClick={sendPhoneOtp}
+                        >
+                          {sendingPhoneOtp ? (
+                            <>
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              Sending...
+                            </>
+                          ) : (
+                            "Send OTP"
+                          )}
+                        </Button>
+                      ) : (
+                        <>
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                            <div className="min-w-0 flex-1">
+                              <Label htmlFor="profile-phone-otp">
+                                6-digit OTP
+                              </Label>
+
+                              <Input
+                                id="profile-phone-otp"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={6}
+                                value={phoneOtp}
+                                onChange={(e) =>
+                                  setPhoneOtp(
+                                    e.target.value.replace(/\D/g, "").slice(0, 6),
+                                  )
+                                }
+                                placeholder="Enter OTP"
+                                className="mt-1.5 tracking-[0.3em]"
+                              />
+                            </div>
+
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={
+                                phoneOtp.length !== 6 || verifyingPhoneOtp
+                              }
+                              onClick={verifyPhoneOtp}
+                            >
+                              {verifyingPhoneOtp ? (
+                                <>
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  Verifying...
+                                </>
+                              ) : (
+                                "Verify & update"
+                              )}
+                            </Button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-muted-foreground">
+                              OTP sent to {phoneDraft}
+                            </p>
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={phoneOtpSeconds > 0 || sendingPhoneOtp}
+                              onClick={sendPhoneOtp}
+                            >
+                              {phoneOtpSeconds > 0
+                                ? `Resend in ${Math.floor(phoneOtpSeconds / 60)}:${String(phoneOtpSeconds % 60).padStart(2, "0")}`
+                                : "Resend OTP"}
+                            </Button>
+                          </div>
+                        </>
+                      )}
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={verifyingPhoneOtp}
+                        onClick={closePhoneChange}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -3103,13 +3556,13 @@ export default function BusinessSettings() {
 
       {canSaveBusiness && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] backdrop-blur sm:hidden">
-          {renderBusinessSaveButton("h-11 w-full")}
+          {renderBusinessActions(true)}
         </div>
       )}
 
       {activeTab === "profile" && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)_+_12px)] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] backdrop-blur sm:hidden">
-          {renderProfileSaveButton("h-11 w-full")}
+          {renderProfileActions(true)}
         </div>
       )}
     </div>

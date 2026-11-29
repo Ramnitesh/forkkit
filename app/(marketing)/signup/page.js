@@ -598,6 +598,7 @@ function SignupForm() {
         },
         body: JSON.stringify({
           accessToken,
+          pinSetupToken: verifiedSignup?.pinSetupToken || undefined,
           template: currentForm.template,
           industry: currentForm.industry || null,
           setup: currentForm.setup || {},

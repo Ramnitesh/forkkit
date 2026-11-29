@@ -221,8 +221,14 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
 
               const price = Number(service.discountPrice ?? service.price ?? 0);
 
+              const bookingHref = `${getTenantUrl(
+                slug,
+                "/booking",
+              )}?serviceId=${encodeURIComponent(service.id)}`;
+
               return (
-                <article
+                <Link
+                  href={bookingHref}
                   key={service.id}
                   className="group flex overflow-hidden rounded-3xl bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
                 >
@@ -260,20 +266,14 @@ export default function ServicesPage({ data, slug, businessType = "salon" }) {
                       <div className="font-black">
                         ₹{price.toLocaleString("en-IN")}
                       </div>
-                      <Link
-                        href={`${getTenantUrl(
-                          slug,
-                          "/booking",
-                        )}?serviceId=${encodeURIComponent(service.id)}`}
-                        className="flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                      >
+                      <span className="flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold border border-input bg-secondary text-secondary-foreground group-hover:bg-secondary/80">
                         {bookingLabel}
 
                         <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
+                      </span>
                     </div>
                   </div>
-                </article>
+                </Link>
               );
             })}
           </div>

@@ -526,6 +526,7 @@ export default async function TenantLayout({ children, params }) {
                     name: tenant.name,
                     logo: tenant.logo,
                     phone: tenant.phone,
+                    enabledModules: tenant.enabledModules,
                     whatsappNumber: tenant.whatsappNumber,
                     address: tenant.address,
                     businessHours: tenant.businessHours,

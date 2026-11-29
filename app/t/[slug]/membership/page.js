@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,10 +15,19 @@ import {
 
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 import { tokenKey } from "@/lib/customer-session";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+function makeRequestKey() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 function formatDate(value) {
   if (!value) return "-";
@@ -39,6 +48,8 @@ export default function StorefrontMembershipPage() {
 
   const router = useRouter();
 
+  const [confirm, confirmDialog] = useConfirm();
+
   const [tenant, setTenant] = useState(null);
   const [data, setData] = useState(null);
   const [token, setToken] = useState(null);
@@ -49,6 +60,8 @@ export default function StorefrontMembershipPage() {
   const [topping, setTopping] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [notice, setNotice] = useState(null);
+  const joinLockRef = useRef(false);
+  const joinKeyRef = useRef("");
 
   useEffect(() => {
     if (!slug) return;
@@ -89,6 +102,8 @@ export default function StorefrontMembershipPage() {
   }, [slug]);
 
   async function join(planId) {
+    if (joinLockRef.current) return;
+
     if (!token) {
       setNotice({
         type: "error",
@@ -101,13 +116,21 @@ export default function StorefrontMembershipPage() {
     }
 
     if (
-      !confirm(
-        "Join this plan? The price will be paid from your wallet balance.",
-      )
+      !(await confirm({
+        title: "Join this membership plan?",
+        message:
+          "The price will be paid from your wallet balance.",
+        confirmText: "Join plan",
+        destructive: false,
+      }))
     ) {
       return;
     }
 
+    const idempotencyKey = joinKeyRef.current || makeRequestKey();
+
+    joinKeyRef.current = idempotencyKey;
+    joinLockRef.current = true;
     setJoining(planId);
     setPendingAction("join");
 
@@ -119,8 +142,9 @@ export default function StorefrontMembershipPage() {
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
+            "Idempotency-Key": idempotencyKey,
           },
-          body: JSON.stringify({ planId }),
+          body: JSON.stringify({ planId, idempotencyKey }),
         },
       );
 
@@ -142,6 +166,7 @@ export default function StorefrontMembershipPage() {
       );
 
       setData(await refreshed.json());
+      joinKeyRef.current = "";
       setPendingAction(null);
     } catch (error) {
       setNotice({
@@ -150,6 +175,7 @@ export default function StorefrontMembershipPage() {
       });
       setPendingAction(null);
     } finally {
+      joinLockRef.current = false;
       setJoining("");
     }
   }
@@ -712,6 +738,7 @@ export default function StorefrontMembershipPage() {
           </div>
         </div>
       )}
+      {confirmDialog}
     </main>
   );
 }

@@ -24,10 +24,17 @@ import {
   RotateCcw,
   Headset,
   ArrowLeft,
+  ChevronRight,
+  ChevronDown,
+  UtensilsCrossed,
+  Scissors,
+  HeartPulse,
+  BedDouble,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LoadingScreen from "@/components/loading-screen";
-import { getTenantUrl, openAppRoute } from "@/lib/navigation";
+import { getTenantUrl } from "@/lib/navigation";
+import { toDisplayName } from "@/lib/display-name";
 import { useTenantStore } from "@/lib/tenant-store";
 import {
   useOutletStore,
@@ -35,6 +42,9 @@ import {
   saveOutletId,
 } from "@/lib/outlet-context";
 import { isServiceTemplate } from "@/lib/product-types";
+import { getDayShifts, WEEK_DAYS } from "@/lib/business-hours";
+import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
+import { getIndustry } from "@/lib/industries";
 import { canAccess } from "@/lib/permissions";
 import { canAccessBusinessRoute } from "@/lib/business-route-access";
 import { resolveReturnSettings } from "@/lib/return-settings";
@@ -52,10 +62,107 @@ export default function BusinessLayout({ children }) {
   const [permissions, setPermissions] = useState([]);
   const [suspended, setSuspended] = useState(null);
 
+  const tenantType = String(
+    tenant?.template || tenant?.industry || "",
+  ).toLowerCase();
+
+  const BUSINESS_TYPE_ICONS = {
+    food: UtensilsCrossed,
+    retail: Store,
+    beauty: Scissors,
+    health: HeartPulse,
+    spaces: BedDouble,
+    everyday: Store,
+  };
+
+  const BusinessIcon =
+    BUSINESS_TYPE_ICONS[getIndustry(tenantType)?.group] ||
+    (isServiceTemplate(tenantType) ? Scissors : Store);
+
+  /* Status line follows the tenant's working hours and business type. */
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60 * 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  const industryGroup = getIndustry(tenantType)?.group;
+
+  const activityNoun =
+    industryGroup === "beauty" ||
+    industryGroup === "health" ||
+    isServiceTemplate(tenantType)
+      ? "Appointments"
+      : industryGroup === "spaces" ||
+          ["hotel", "guest_house", "guest-house", "coworking"].includes(
+            tenantType,
+          )
+        ? "Bookings"
+        : "Orders";
+
+  const dayKeys = WEEK_DAYS.map(({ key }) => key);
+
+  const hasHoursConfigured = Boolean(
+    tenant?.businessHours &&
+      (tenant.businessHours.open ||
+        tenant.businessHours.close ||
+        dayKeys.some((key) => Boolean(tenant.businessHours[key]))),
+  );
+
+  const timeToMinutes = (value) => {
+    const match = String(value || "").match(/^(\d{1,2}):(\d{2})$/);
+
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+
+  const shifts = hasHoursConfigured
+    ? getDayShifts(tenant.businessHours, now)
+    : [];
+
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+
+  const isOpenNow =
+    !hasHoursConfigured ||
+    isAlwaysOpenTemplate(tenantType) ||
+    shifts.some(({ open, close }) => {
+      const start = timeToMinutes(open);
+      const end = timeToMinutes(close);
+
+      if (start === null || end === null) return false;
+
+      // A close earlier than open means the shift runs past midnight.
+      return end > start
+        ? minutesNow >= start && minutesNow < end
+        : minutesNow >= start || minutesNow < end;
+    });
+
+  const openStorefront = () => {
+    if (typeof window === "undefined" || !tenant?.slug) return;
+    window.open(getTenantUrl(tenant.slug), "_blank", "noopener,noreferrer");
+  };
+
   /* Outlet context switch state */
   const outletId = useOutletStore((s) => s.outletId);
 
   const outlets = useOutletStore((s) => s.outlets);
+
+  /*
+   * Single-outlet businesses have no rows in the outlets table, so fall back
+   * to the tenant profile to still show the current outlet details.
+   */
+  const displayOutlets =
+    outlets.length > 0
+      ? outlets
+      : tenant?.name
+        ? [
+            {
+              id: "default",
+              address: tenant.address,
+            },
+          ]
+        : [];
 
   const setOutletId = useOutletStore((s) => s.setOutletId);
 
@@ -128,7 +235,9 @@ export default function BusinessLayout({ children }) {
         const d = await r.json();
         setUser(d.user);
         setTenant(d.tenant);
-        setPermissions(Array.isArray(d.user?.permissions) ? d.user.permissions : []);
+        setPermissions(
+          Array.isArray(d.user?.permissions) ? d.user.permissions : [],
+        );
         useTenantStore.getState().setTenant(d.tenant);
 
         /*
@@ -301,12 +410,13 @@ export default function BusinessLayout({ children }) {
         href={href}
         className={`flex flex-1 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
           active
-            ? "bg-primary text-primary-foreground"
+            ? "bg-primary/10 text-primary font-semibold"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
         }`}
       >
-        <Icon className="h-4 w-4" />
-        {children}
+        <Icon className="h-4 w-4 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{children}</span>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
       </Link>
     );
   };
@@ -329,8 +439,8 @@ export default function BusinessLayout({ children }) {
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col transform transition-transform duration-200 ease-out ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
-        <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3 font-bold lg:border-b-0 lg:py-5">
-          <Link href="/" className="hidden lg:flex lg:items-center">
+        <div className="border-b border-neutral-200 px-4 py-3">
+          <Link href="/" className="mb-4 hidden lg:flex lg:items-center">
             <span className="inline-flex h-10 w-32 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg">
               <img
                 src="/indocia.webp?v=2"
@@ -339,45 +449,100 @@ export default function BusinessLayout({ children }) {
               />
             </span>
           </Link>
-          <span className="flex items-center gap-2 text-sm font-bold text-neutral-800 lg:hidden">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <LayoutDashboard className="h-3.5 w-3.5" />
-            </span>
-            Menu
-          </span>
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 lg:hidden"
-            aria-label="Close menu"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-        </div>
-        <nav className="space-y-1 flex-1 overflow-y-auto px-4">
-          {/* OUTLET CONTEXT SWITCHER */}
-          {outlets.length > 1 && (
-            <div className="mb-2 rounded-xl bg-muted p-2">
-              <p className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
-                Outlet
-              </p>
-              <select
-                value={outletId}
-                onChange={(e) => {
-                  setOutletId(e.target.value);
-
-                  saveOutletId(tenant?.slug, e.target.value);
-                }}
-                className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-sm font-medium"
+          <div className="flex items-start justify-between gap-2">
+            <button
+              type="button"
+              onClick={openStorefront}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+              aria-label={`View ${toDisplayName(tenant?.name) || "storefront"}`}
+            >
+              <span
+                className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-primary ${
+                  tenant?.logo
+                    ? "bg-white p-0.5"
+                    : "bg-primary/10 text-primary"
+                }`}
               >
-                <option value="all">All outlets</option>
-                {outlets.map((outlet) => (
-                  <option key={outlet.id} value={outlet.id}>
-                    {outlet.name}
-                  </option>
-                ))}
-              </select>
+                {tenant?.logo ? (
+                  <img
+                    src={tenant.logo}
+                    alt=""
+                    className="h-full w-full rounded-xl object-contain"
+                  />
+                ) : (
+                  <BusinessIcon className="h-5 w-5" />
+                )}
+                <span className="absolute -bottom-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-white">
+                  <span className="relative flex h-2 w-2">
+                    {isOpenNow && (
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    )}
+
+                    <span
+                      className={`relative inline-flex h-2 w-2 rounded-full ${ isOpenNow ? "bg-emerald-500" : "bg-neutral-400" }`}
+                    />
+                  </span>
+                </span>
+              </span>
+
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold text-neutral-900">
+                  {toDisplayName(tenant?.name) || "My store"}
+                </span>
+                <span
+                  className={`mt-1 block text-[8px] font-bold uppercase tracking-wide ${ isOpenNow ? "text-emerald-700" : "text-neutral-500" }`}
+                >
+                  {isOpenNow ? "STORE LIVE" : "STORE CLOSED"} • {activityNoun}{" "}
+                  {isOpenNow ? "Active" : "Paused"}
+                </span>
+              </span>
+            </button>
+
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 lg:hidden"
+              aria-label="Close menu"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          </div>
+
+          {displayOutlets.length > 1 ? (
+            <div className="mt-2">
+              <span className="mb-1 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wide text-neutral-400">
+                <Building2 className="h-3 w-3 text-primary" />
+                Outlet
+              </span>
+              <div className="relative">
+                <select
+                  value={outletId}
+                  onChange={(event) => {
+                    setOutletId(event.target.value);
+                    saveOutletId(tenant?.slug, event.target.value);
+                  }}
+                  className="w-full appearance-none rounded-xl border border-neutral-200 bg-white py-1.5 pl-8 pr-7 text-[11px] font-semibold text-neutral-800 outline-none transition focus:border-primary/40"
+                >
+                  <option value="all">All outlets</option>
+                  {displayOutlets.map((outlet) => (
+                    <option key={outlet.id} value={outlet.id}>
+                      {outlet.name}
+                    </option>
+                  ))}
+                </select>
+                <Building2 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary" />
+                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+              </div>
             </div>
-          )}
+          ) : displayOutlets[0]?.address ? (
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5">
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <p className="truncate text-[11px] font-semibold text-neutral-800">
+                Outlet: {displayOutlets[0].address}
+              </p>
+            </div>
+          ) : null}
+        </div>
+        <nav className="mt-2 space-y-1 flex-1 overflow-y-auto px-4">
           <NavItem href="/business" icon={LayoutDashboard}>
             Dashboard
           </NavItem>
@@ -407,26 +572,30 @@ export default function BusinessLayout({ children }) {
                 Returns
               </NavItem>
             )}
-          {canAccess(permissions, "resources", "read") && hasModule("bookings") && (
-            <NavItem href="/business/resources" icon={Armchair}>
-              Resources
-            </NavItem>
-          )}
-          {canAccess(permissions, "inventory", "read") && hasModule("inventory") && (
-            <NavItem href="/business/inventory" icon={Boxes}>
-              Inventory
-            </NavItem>
-          )}
-          {canAccess(permissions, "outlets", "read") && hasModule("multiOutlet") && (
-            <NavItem href="/business/outlets" icon={Building2}>
-              Outlets
-            </NavItem>
-          )}
-          {canAccess(permissions, "customers", "read") && hasModule("customers") && (
-            <NavItem href="/business/customers" icon={Contact}>
-              Customers
-            </NavItem>
-          )}
+          {canAccess(permissions, "resources", "read") &&
+            hasModule("bookings") && (
+              <NavItem href="/business/resources" icon={Armchair}>
+                Resources
+              </NavItem>
+            )}
+          {canAccess(permissions, "inventory", "read") &&
+            hasModule("inventory") && (
+              <NavItem href="/business/inventory" icon={Boxes}>
+                Inventory
+              </NavItem>
+            )}
+          {canAccess(permissions, "outlets", "read") &&
+            hasModule("multiOutlet") && (
+              <NavItem href="/business/outlets" icon={Building2}>
+                Outlets
+              </NavItem>
+            )}
+          {canAccess(permissions, "customers", "read") &&
+            hasModule("customers") && (
+              <NavItem href="/business/customers" icon={Contact}>
+                Customers
+              </NavItem>
+            )}
           {/*
             Activity is deliberately NOT behind hasModule("customers").
             What the badge counts (logins, failed attempts, storefront
@@ -442,18 +611,18 @@ export default function BusinessLayout({ children }) {
             </NavItem>
           )}
           {/*
-            * The customer-facing modules (Wallet, Membership, Referral Rewards) get
-            * sidebar entries of their own. They are also reachable from the
-            * Feature page's Manage panel - that is where the activation that
-            * unlocks them lives - but those pages hold live data a business
-            * works from daily (balances, tiers, who has qualified), so
-            * burying them behind a settings panel makes a paid feature look
-            * like it did not activate.
-            *
-            * Note the deliberate key asymmetry: the permission key is `wallet`
-            * while the feature key is `customerWallet`. hasModule() reads the
-            * feature mirror; canAccess() reads the permission grant.
-            */}
+           * The customer-facing modules (Wallet, Membership, Referral Rewards) get
+           * sidebar entries of their own. They are also reachable from the
+           * Feature page's Manage panel - that is where the activation that
+           * unlocks them lives - but those pages hold live data a business
+           * works from daily (balances, tiers, who has qualified), so
+           * burying them behind a settings panel makes a paid feature look
+           * like it did not activate.
+           *
+           * Note the deliberate key asymmetry: the permission key is `wallet`
+           * while the feature key is `customerWallet`. hasModule() reads the
+           * feature mirror; canAccess() reads the permission grant.
+           */}
           {canAccess(permissions, "wallet", "read") &&
             hasModule("customerWallet") && (
               <NavItem href="/business/wallet" icon={Wallet}>
@@ -472,20 +641,21 @@ export default function BusinessLayout({ children }) {
                 Referral Rewards
               </NavItem>
             )}
-          {canAccess(permissions, "invoices", "read") && hasModule("invoices") && (
-            <NavItem href="/business/invoices" icon={ReceiptText}>
-              Invoices
-            </NavItem>
-          )}
+          {canAccess(permissions, "invoices", "read") &&
+            hasModule("invoices") && (
+              <NavItem href="/business/invoices" icon={ReceiptText}>
+                Invoices
+              </NavItem>
+            )}
           {/*
-            * "staff" is in the list on purpose: a staff member reaches
-            * this page for the Attendance tab, so hiding it from them
-            * would silently break their clock-in. The feature gate is
-            * what hides the item from a tenant that hasn't paid.
-            *
-            * Staff cannot manage the team, so the label follows what they
-            * can actually do here. Owners and managers keep the full name.
-          */}
+           * "staff" is in the list on purpose: a staff member reaches
+           * this page for the Attendance tab, so hiding it from them
+           * would silently break their clock-in. The feature gate is
+           * what hides the item from a tenant that hasn't paid.
+           *
+           * Staff cannot manage the team, so the label follows what they
+           * can actually do here. Owners and managers keep the full name.
+           */}
           {["owner", "manager", "staff", "super_admin"].includes(user?.role) &&
             hasModule("teams") && (
               <NavItem href="/business/team" icon={Users}>
@@ -493,62 +663,67 @@ export default function BusinessLayout({ children }) {
               </NavItem>
             )}
           {/*
-            * Settings moved into the header's profile dropdown; the sidebar
-            * keeps the working surfaces only. Features left the nav list
-            * too - billing is a destination, not a workflow step, so it
-            * lives in the footer as its own banner right above Help.
-            */}
+           * Settings moved into the header's profile dropdown; the sidebar
+           * keeps the working surfaces only. Features left the nav list
+           * too - billing is a destination, not a workflow step, so it
+           * lives in the footer as its own banner right above Help.
+           */}
         </nav>
         <div className="border-t p-4 shrink-0">
           {["owner", "manager", "super_admin"].includes(user?.role) && (
             <Link
               href="/business/features"
-              className="mb-3 flex items-center gap-2.5 rounded-lg bg-primary px-2.5 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              className={`mb-3 flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors ${
+                pathname === "/business/features"
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-slate-200 bg-white text-slate-900 hover:border-primary/40 hover:bg-primary/5"
+              }`}
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-md">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="block">Features</span>
-                <span className="block text-[10px] font-medium text-primary-foreground/80">
+                <span
+                  className={`block text-[10px] font-medium ${
+                    pathname === "/business/features"
+                      ? "text-primary/70"
+                      : "text-slate-500"
+                  }`}
+                >
                   Plan &amp; add-on modules
                 </span>
               </span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
             </Link>
           )}
           <Link
             href="/business/customer-support"
-            className={`mb-3 flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold shadow-sm transition-colors ${
+            className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-semibold shadow-sm transition-colors ${
               pathname === "/business/customer-support"
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-primary/40 bg-primary/10 text-primary"
                 : "border-slate-200 bg-white text-slate-900 hover:border-primary/40 hover:bg-primary/5"
             }`}
           >
-            <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-              pathname === "/business/customer-support"
-                ? "bg-white/15 text-primary-foreground"
-                : "bg-primary/10 text-primary ring-1 ring-primary/10"
-            }`}>
+            <span
+              className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                pathname === "/business/customer-support"
+                  ? "bg-primary/10 text-primary ring-1 ring-primary/10"
+                  : "bg-primary/10 text-primary ring-1 ring-primary/10"
+              }`}
+            >
               <Headset className="h-4 w-4" />
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block">Help &amp; Support</span>
-              <span className={`block text-[11px] font-medium ${pathname === "/business/customer-support" ? "text-primary-foreground/80" : "text-slate-500"}`}>
+              <span
+                className={`block text-[11px] font-medium ${pathname === "/business/customer-support" ? "text-primary/70" : "text-slate-500"}`}
+              >
                 Get help on WhatsApp
               </span>
             </span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" />
           </Link>
-          {tenant?.slug && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mb-2 w-full"
-              onClick={() => openAppRoute(getTenantUrl(tenant.slug))}
-            >
-              <Store className="h-3.5 w-3.5 mr-2" />
-              View storefront
-            </Button>
-          )}
         </div>
       </aside>
 
@@ -565,7 +740,7 @@ export default function BusinessLayout({ children }) {
       </div>
 
       {/* Main content */}
-      <main className="lg:ml-64 min-h-[calc(100dvh-3.5rem)] overflow-x-hidden bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
+      <main className="lg:ml-64 min-h-[calc(100dvh-3.5rem)] overflow-x-clip bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
         {children}
       </main>
     </div>

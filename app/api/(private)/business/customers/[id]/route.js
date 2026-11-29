@@ -114,6 +114,21 @@ export async function GET(request, { params }) {
             m."usesCount", m."discountReceived", m."discountSaved",
             m."walletUsed", m."totalSpend",
             (m."pricePaid" - m."discountReceived") AS "remaining",
+            (
+              SELECT jsonb_build_object(
+                'id', u.id,
+                'orderId', u."orderId",
+                'type', u.type,
+                'createdAt', u."createdAt",
+                'discountAmount', u."discountAmount",
+                'balanceDraw', u."balanceDraw",
+                'totalAmount', u."totalAmount"
+              )
+              FROM membership_usages u
+              WHERE u."membershipId" = m.id
+              ORDER BY u."createdAt" DESC
+              LIMIT 1
+            ) AS "lastUsage",
             p.name AS "planName", p."discountPercent",
             p."maxUsesPerMembership", p."walletCredit", p.price AS "planPrice",
             CASE

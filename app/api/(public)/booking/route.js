@@ -2,7 +2,6 @@ import { v4 as uuid } from "uuid";
 
 import { getDb, ensureSchema } from "@/lib/mongodb";
 import { formatDateTime } from "@/lib/utils";
-import { supportsBookings } from "@/lib/business-capabilities";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { resolveTeamSettings } from "@/lib/team-settings";
 import {
@@ -137,10 +136,6 @@ export async function POST(request) {
   const suspended = await tenantSuspendedGuard(tenant.id);
 
   if (suspended) return suspended;
-
-  if (!supportsBookings(tenant.template)) {
-    return err("This business does not accept online bookings", 403);
-  }
 
   /* -------------------------------------------------------
      FEATURE GATE - bookings are a feature entitlement

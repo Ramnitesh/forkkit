@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 
 import BookingPage from "@/components/slug/pages/booking-page";
-import { supportsBookings } from "@/lib/business-capabilities";
+import { canUseStorefrontBookings } from "@/lib/business-capabilities";
 import { BOOKINGS_KEY } from "@/lib/modules";
 import { getTenantUrl } from "@/lib/navigation";
 
@@ -68,7 +68,9 @@ export default function BookingRoute() {
     BOOKINGS_KEY,
   );
 
-  if (!supportsBookings(template) || !bookingsEnabled) {
+  const canBook = canUseStorefrontBookings({ bookingsEnabled });
+
+  if (!canBook) {
     return (
       <div className="grid min-h-screen place-items-center bg-neutral-50 px-4">
         <div className="text-center">

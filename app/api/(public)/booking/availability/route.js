@@ -1,5 +1,4 @@
 import { getDb, ensureSchema } from "@/lib/mongodb";
-import { supportsBookings } from "@/lib/business-capabilities";
 import { getDayShifts } from "@/lib/business-hours";
 
 import { json, err } from "@/api/_lib/helpers";
@@ -114,10 +113,6 @@ export async function GET(request) {
 
     if (!tenant) {
       return err("tenant not found", 404);
-    }
-
-    if (!supportsBookings(tenant.template)) {
-      return err("This business does not accept online bookings", 403);
     }
 
     /* -------------------------------------------------------

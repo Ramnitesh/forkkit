@@ -440,7 +440,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         !canEditRecord(existingOrder) &&
         !completedUnlocked
       ) {
-        toast.error("This order can no longer be edited");
+        toast.error("This order is locked. Unlock it to make changes.");
         return false;
       }
 
@@ -1115,7 +1115,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
                 .toLowerCase() === "completed" && completedEditUnlocked
             )
           ) {
-            throw new Error("This order can no longer be edited");
+            throw new Error("This order is locked. Unlock it to make changes.");
           }
 
           /*
@@ -2239,7 +2239,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         .toLowerCase() === "completed" && completedEditUnlocked;
 
     if (!canEditRecord(latest) && !unlockedCompleted) {
-      toast.error("This order can no longer be edited");
+      toast.error("This order is locked. Unlock it to make changes.");
       return;
     }
 
@@ -2319,7 +2319,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
       !canEditRecord(draftRef.current) &&
       !unlockedCompleted
     ) {
-      toast.error("This order can no longer be edited");
+      toast.error("This order is locked. Unlock it to make changes.");
       return;
     }
 
@@ -2345,7 +2345,7 @@ export default function PosWorkspace({ orderIdOverride } = {}) {
         const latestOrder = draftRef.current;
 
         if (latestOrder && !canEditRecord(latestOrder) && !unlockedCompleted) {
-          throw new Error("This order can no longer be edited");
+          throw new Error("This order is locked. Unlock it to make changes.");
         }
         if (!latestOrder?.id && !latestCart.length) {
           throw new Error("Add an item before saving this order");

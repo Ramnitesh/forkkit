@@ -41,6 +41,7 @@ import {
 
 import { isServiceTemplate } from "@/lib/product-types";
 import { canAccess } from "@/lib/permissions";
+import { toDisplayName } from "@/lib/display-name";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -1510,7 +1511,7 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
 
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-neutral-900">
-                        {user?.name}
+                        {toDisplayName(user?.name)}
                       </p>
 
                       <span className="mt-0.5 inline-flex rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold capitalize text-neutral-600 ring-1 ring-neutral-200">
@@ -1519,11 +1520,6 @@ export default function AppHeader({ user, tenant, onLogout, onMenuClick }) {
                     </div>
                   </div>
 
-                  {tenant?.name && (
-                    <p className="mt-2 truncate text-[11px] text-neutral-500">
-                      {tenant.name}
-                    </p>
-                  )}
                 </div>
 
                 <div className="p-1.5">

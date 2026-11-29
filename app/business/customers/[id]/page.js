@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
   Plus,
   RefreshCw,
   ShoppingBag,
+  Trash2,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -30,6 +31,15 @@ import { withReturnTo } from "@/lib/invoice-share";
 import { goBackInApp } from "@/lib/navigation";
 
 const inr = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
+
+function makeRequestKey() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 const date = (value) =>
   value
     ? new Date(value).toLocaleDateString("en-IN", {
@@ -77,10 +87,13 @@ export default function CustomerDetailsPage() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
   const [membershipBusy, setMembershipBusy] = useState("");
+  const membershipBusyRef = useRef(false);
+  const renewalKeyRef = useRef("");
   const [topup, setTopup] = useState(null);
   const [topupAmount, setTopupAmount] = useState("");
   const [topupPayment, setTopupPayment] = useState("manual");
   const [pendingCancel, setPendingCancel] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
   const [showCancelledMemberships, setShowCancelledMemberships] =
     useState(false);
   const [expandedCancelledMembershipId, setExpandedCancelledMembershipId] =
@@ -178,6 +191,10 @@ export default function CustomerDetailsPage() {
   }
 
   async function membershipPost(body, message) {
+    if (membershipBusyRef.current) return false;
+
+    membershipBusyRef.current = true;
+
     try {
       const token = localStorage.getItem("indocia-token");
       const res = await fetch("/api/business/membership", {
@@ -190,31 +207,49 @@ export default function CustomerDetailsPage() {
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "Membership action failed");
+      if (payload.success === false) {
+        throw new Error(
+          payload.failures?.[0]?.error || "Membership action failed",
+        );
+      }
       toast.success(message);
       await load();
       return true;
     } catch (error) {
       toast.error(error.message);
+      return false;
+    } finally {
+      membershipBusyRef.current = false;
     }
-    return false;
   }
 
   async function renewMembership(membership) {
+    if (membershipBusyRef.current) return;
+
+    const idempotencyKey = renewalKeyRef.current || makeRequestKey();
+
+    renewalKeyRef.current = idempotencyKey;
     setMembershipBusy(membership.id);
-    await membershipPost(
+    const succeeded = await membershipPost(
       {
         action: "enroll",
         planId: membership.planId,
         customerIds: [customer.id],
         paymentType: "manual",
+        idempotencyKey,
       },
       "Membership renewed",
     );
+    if (succeeded) renewalKeyRef.current = "";
     setMembershipBusy("");
   }
 
   function cancelMembership(membership) {
     setPendingCancel(membership);
+  }
+
+  function deleteMembership(membership) {
+    setPendingDelete(membership);
   }
 
   function openTopup(membership) {
@@ -233,6 +268,18 @@ export default function CustomerDetailsPage() {
     );
     setMembershipBusy("");
     setPendingCancel(null);
+  }
+
+  async function confirmDeleteMembership() {
+    const membership = pendingDelete;
+    if (!membership) return;
+    setMembershipBusy(membership.id);
+    await membershipPost(
+      { action: "delete-membership", membershipId: membership.id },
+      "Duplicate membership deleted",
+    );
+    setMembershipBusy("");
+    setPendingDelete(null);
   }
 
   async function saveTopup(event) {
@@ -394,7 +441,7 @@ export default function CustomerDetailsPage() {
                   )}
                 </div>
                 {activeMembership && (
-                  <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary">
+                  <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-foreground">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">
                       {activeMembership.planName} member · valid until{" "}
@@ -497,12 +544,14 @@ export default function CustomerDetailsPage() {
                   key={membership.id}
                   membership={membership}
                   busy={membershipBusy === membership.id}
+                  customerId={id}
                   onOpen={() =>
                     router.push(`/business/membership?membershipId=${membership.id}`)
                   }
                   onRenew={() => renewMembership(membership)}
                   onTopup={() => openTopup(membership)}
                   onCancel={() => cancelMembership(membership)}
+                  onDelete={() => deleteMembership(membership)}
                 />
               ))}
               {cancelledMemberships.length > 0 && (
@@ -549,6 +598,7 @@ export default function CustomerDetailsPage() {
                               <MembershipDetail
                                 membership={membership}
                                 busy={false}
+                                customerId={id}
                                 onOpen={() =>
                                   router.push(
                                     `/business/membership?membershipId=${membership.id}`,
@@ -818,6 +868,36 @@ export default function CustomerDetailsPage() {
           </Card>
         </div>
       )}
+
+      {pendingDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-md p-5 shadow-none sm:p-6">
+            <h2 className="text-lg font-bold">Delete membership?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This removes the unused or duplicate {pendingDelete.planName}{" "}
+              membership. Wallet payment and wallet credit for it will be
+              reversed. Memberships linked to an order cannot be deleted.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setPendingDelete(null)}
+              >
+                Keep membership
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={membershipBusy === pendingDelete.id}
+                onClick={confirmDeleteMembership}
+              >
+                {membershipBusy === pendingDelete.id
+                  ? "Deleting..."
+                  : "Delete membership"}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
@@ -834,10 +914,12 @@ function Empty({ text }) {
 function MembershipDetail({
   membership: m,
   busy,
+  customerId,
   onOpen,
   onRenew,
   onTopup,
   onCancel,
+  onDelete,
   showActions = true,
 }) {
   const status = statusOf(m);
@@ -874,7 +956,7 @@ function MembershipDetail({
           onOpen();
         }
       }}
-      className={`cursor-pointer py-4 transition-colors hover:bg-muted/50 first:pt-0 last:pb-0 ${active ? "bg-primary/5" : ""}`}
+      className={`cursor-pointer py-4 transition-colors hover:bg-muted/50 first:pt-0 last:pb-0 ${active ? "bg-success-surface" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <b className="min-w-0 truncate text-sm">{m.planName}</b>
@@ -894,6 +976,32 @@ function MembershipDetail({
           </span>
         )}
       </div>
+
+      {m.lastUsage?.orderId ? (
+        <div
+          className="mt-2 flex flex-wrap items-center gap-1 text-xs text-violet-700"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <span>Used in</span>
+          <Link
+            href={withReturnTo(
+              `/business/orders?view=pos&orderId=${encodeURIComponent(m.lastUsage.orderId)}`,
+              `/business/customers/${customerId}`,
+            )}
+            className="font-semibold underline underline-offset-2"
+            title="Open the order where this membership was used"
+          >
+            Order #{String(m.lastUsage.orderId).slice(-8)}
+          </Link>
+          <span className="text-muted-foreground">
+            · {date(m.lastUsage.createdAt)} · {inr(m.lastUsage.discountAmount)} saved
+          </span>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Not used in any order yet
+        </p>
+      )}
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">
         {tiles.map(([label, value]) => (
@@ -961,6 +1069,18 @@ function MembershipDetail({
           >
             Cancel
           </Button>
+          {Number(m.usesCount || 0) === 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={onDelete}
+              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" />
+              Delete duplicate
+            </Button>
+          )}
         </div>
       )}
       {active && showActions && m.sharedRunId && topupAvailable <= 0 && (

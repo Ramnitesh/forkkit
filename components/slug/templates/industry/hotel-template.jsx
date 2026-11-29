@@ -700,7 +700,26 @@ export function HotelTemplate({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(index * 0.04, 0.2) }}
                 >
-                  <Card className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:shadow-xl">
+                  <Card
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Reserve ${room.name}`}
+                    onClick={(event) => {
+                      if (event.target.closest("button, a") || soldOut) return;
+                      reserveRoom(room, quantity);
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.target === event.currentTarget &&
+                        (event.key === "Enter" || event.key === " ") &&
+                        !soldOut
+                      ) {
+                        event.preventDefault();
+                        reserveRoom(room, quantity);
+                      }
+                    }}
+                    className="cursor-pointer overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:shadow-xl"
+                  >
                     <div className="flex flex-col md:flex-row">
                       <div className="relative h-52 w-full shrink-0 overflow-hidden bg-slate-100 md:h-auto md:w-72">
                         {room.images?.[0] ? (

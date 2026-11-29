@@ -66,7 +66,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   ArrowLeft,
@@ -3567,12 +3566,13 @@ function OrdersWorkspace() {
   const recordCaps = getRecordCapabilities(tenantTemplate);
 
   /*
-   * A resource booking only makes sense where the tenant supports
-   * bookings at all. Services always book; other templates opt in via
-   * `hasBookings`, which is the same gate the create dialog uses.
+   * A resource booking only makes sense where the tenant supports bookings.
+   * Services always book; every other template opts in through the
+   * bookings/resource feature, which is what the create dialog checks too.
    */
   const canCreateResourceBookings =
-    canCreateOrders && (recordCaps.isService || recordCaps.hasBookings);
+    canCreateOrders &&
+    (recordCaps.isService || recordCaps.hasBookings || resourcesEnabled);
 
   /*
    * What the page is allowed to show. The server already resolved this
@@ -4748,7 +4748,7 @@ function OrdersWorkspace() {
                   },
                 ]
               : []),
-            ...(resourceList.length > 0
+            ...(resourcesEnabled || resourceList.length > 0
               ? [
                   {
                     key: "resource",
@@ -5591,7 +5591,23 @@ function OrdersWorkspace() {
                       return (
                         <div
                           key={resource.id}
-                          className={`group flex min-h-[164px] flex-col overflow-hidden rounded-xl border border-t-2 transition duration-200 hover:-translate-y-0.5 hover:shadow-none ${
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Open bookings for ${resource.name}`}
+                          onClick={(event) => {
+                            if (event.target.closest("button, a")) return;
+                            openResourceBookings(resource);
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              event.target === event.currentTarget &&
+                              (event.key === "Enter" || event.key === " ")
+                            ) {
+                              event.preventDefault();
+                              openResourceBookings(resource);
+                            }
+                          }}
+                          className={`group flex min-h-[164px] cursor-pointer flex-col overflow-hidden rounded-xl border border-t-2 transition duration-200 hover:-translate-y-0.5 hover:shadow-none ${
                             isUnmapped
                               ? "border-l-4 border-warning border-t-warning bg-warning-surface"
                               : isVacated
@@ -8480,7 +8496,7 @@ function OrdersWorkspace() {
                       ["pickup", "Pickup"],
                       ["delivery", "Delivery"],
                       ["dine-in", "Dine-in"],
-                      ...(recordCaps.hasBookings
+                      ...(recordCaps.hasBookings || resourcesEnabled
                         ? [["booking", "Booking"]]
                         : []),
                     ].map(([value, label]) => (
@@ -8717,9 +8733,10 @@ function OrdersWorkspace() {
             </div>
           </div>
 
-          <DialogFooter>
+          <div className="mt-5 flex gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
+              className="flex-1"
               onClick={() => setCreateOpen(false)}
               disabled={creating}
             >
@@ -8727,9 +8744,10 @@ function OrdersWorkspace() {
             </Button>
 
             <Button
+              variant="primary"
+              className="flex-1"
               onClick={submitCreateOrder}
               disabled={creating}
-              className="bg-primary text-primary-foreground"
             >
               {creating ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -8745,7 +8763,7 @@ function OrdersWorkspace() {
                     ? "Create appointment"
                     : "Create order"}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
