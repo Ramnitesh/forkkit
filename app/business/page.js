@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { getTenantUrl, openAppRoute } from "@/lib/navigation";
+import { ROOT_DOMAIN, getTenantUrl, openAppRoute } from "@/lib/navigation";
 import { toDisplayName } from "@/lib/display-name";
 import { withReturnTo } from "@/lib/invoice-share";
 import { toast } from "sonner";
@@ -669,6 +669,22 @@ export default function BusinessDashboard() {
 
   const storefrontUrl = tenant ? getTenantUrl(tenant.slug, "/") : "";
 
+  /* Top-card button label: the link it opens, without the protocol, as www.<host>. */
+  const storefrontLinkLabel = (() => {
+    if (!tenant?.slug) return labels.openStorefront;
+
+    const bare = storefrontUrl
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/+$/, "");
+
+    const host =
+      bare && !bare.startsWith("/")
+        ? bare.split("/")[0]
+        : `${tenant.slug}.${ROOT_DOMAIN}`;
+
+    return host.startsWith("www.") ? host : `www.${host}`;
+  })();
+
   const openStorefront = () => {
     if (typeof window === "undefined" || !storefrontUrl) return;
     window.open(storefrontUrl, "_blank", "noopener,noreferrer");
@@ -894,10 +910,10 @@ ${storefrontUrl}
                   size="sm"
                   className="order-first w-full sm:w-auto"
                   onClick={openStorefront}
-                  aria-label={labels.openStorefront}
+                  aria-label={`Open ${storefrontLinkLabel}`}
                 >
-                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                  {labels.openStorefront}
+                  <ExternalLink className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{storefrontLinkLabel}</span>
                 </Button>
               )}
 
