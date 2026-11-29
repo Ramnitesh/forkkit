@@ -17,16 +17,13 @@ import {
 import { useCart } from "@/lib/cart-store";
 import { useWishlistStore } from "@/lib/wishlist-store";
 import { getDefaultAddress } from "@/lib/addresses";
-import {
-  formatTimeShort,
-  getDayShifts,
-  isDayOpenAllDay,
-} from "@/lib/business-hours";
+import { getBusinessStatusLabel, isDayOpenAllDay } from "@/lib/business-hours";
 import { getTenantUrl } from "@/lib/navigation";
+import { BOOKINGS_KEY } from "@/lib/modules";
 import { getReadableColor } from "@/lib/utils";
 import {
   isAlwaysOpenTemplate,
-  supportsBookings,
+  canUseStorefrontBookings,
   supportsDelivery,
   supportsWishlist,
 } from "@/lib/business-capabilities";
@@ -593,39 +590,41 @@ export default function StorefrontHeader({
   const hideHours =
     isAlwaysOpenTemplate(template) || isAlwaysOpenTemplate(industry);
 
-  const [todayHours, setTodayHours] = useState("");
+  const [hoursLabel, setHoursLabel] = useState("");
 
   useEffect(() => {
     if (!businessHours || typeof businessHours !== "object") {
-      setTodayHours("");
+      setHoursLabel("");
 
-      return;
+      return undefined;
     }
 
-    if (isDayOpenAllDay(businessHours, new Date())) {
-      setTodayHours("Open 24 hours");
+    const refresh = () => {
+      if (isDayOpenAllDay(businessHours, new Date())) {
+        setHoursLabel("Open 24 hours");
 
-      return;
-    }
+        return;
+      }
 
-    const shifts = getDayShifts(businessHours, new Date());
+      setHoursLabel(getBusinessStatusLabel(businessHours, new Date()).label);
+    };
 
-    setTodayHours(
-      shifts.length
-        ? shifts
-            .map(
-              (shift) =>
-                `${formatTimeShort(shift.open)} – ${formatTimeShort(shift.close)}`,
-            )
-            .join(" · ")
-        : "Closed today",
-    );
+    refresh();
+
+    const timer = setInterval(refresh, 60 * 1000);
+
+    return () => clearInterval(timer);
   }, [businessHours]);
 
   const onCartPage = activeSection === "cart";
   const showCart = !onCartPage;
+  const hasBookingsFeature =
+    bookingsEnabled ||
+    (Array.isArray(store?.enabledModules) &&
+      store.enabledModules.includes(BOOKINGS_KEY));
+
   const showBooking =
-    onCartPage && bookingsEnabled && supportsBookings(template, industry);
+    onCartPage && canUseStorefrontBookings({ bookingsEnabled: hasBookingsFeature });
 
   const iconButton = `grid h-10 w-10 shrink-0 place-items-center rounded-full transition ${
     onLight ? "hover:bg-neutral-100" : "text-white hover:bg-white/15"
@@ -669,7 +668,7 @@ export default function StorefrontHeader({
               {name}
             </span>
 
-            {showDeliveryAddress && todayHours !== "Open 24 hours" && (
+            {showDeliveryAddress && hoursLabel !== "Open 24 hours" && (
               <span
                 className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
                 title={defaultAddress.line}
@@ -678,13 +677,13 @@ export default function StorefrontHeader({
               </span>
             )}
 
-            {todayHours &&
+            {hoursLabel &&
               ((!showDeliveryAddress && !hideHours) ||
-                todayHours === "Open 24 hours") && (
+                hoursLabel === "Open 24 hours") && (
                 <span
                   className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
                 >
-                  {todayHours}
+                  {hoursLabel}
                 </span>
               )}
           </span>

@@ -56,6 +56,8 @@ import {
 import { useTenantStore } from "@/lib/tenant-store";
 import { hasPermission } from "@/lib/permissions";
 import { canAccessBusinessRoute } from "@/lib/business-route-access";
+import { getBusinessStatusLabel } from "@/lib/business-hours";
+import { isAlwaysOpenTemplate } from "@/lib/business-capabilities";
 
 const DownloadMenuQR = dynamic(
   () => import("@/components/ui/download-menu-qr"),
@@ -183,6 +185,14 @@ export default function BusinessDashboard() {
   const [showGoogleReview, setShowGoogleReview] = useState(false);
   const [googleReviewUrl, setGoogleReviewUrl] = useState("");
   const [generatedGoogleReviewUrl, setGeneratedGoogleReviewUrl] = useState("");
+
+  const [clock, setClock] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setClock(new Date()), 60 * 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (params && params.get("welcome")) {
@@ -587,7 +597,7 @@ export default function BusinessDashboard() {
   const hasAnyActivity =
     stats.orders > 0 || stats.products > 0 || overview.totalCustomers > 0;
 
-  const now = new Date();
+  const now = clock;
 
   const hour = now.getHours();
 
@@ -606,28 +616,12 @@ export default function BusinessDashboard() {
     month: "long",
   });
 
-  const dayKey = [
-    "sunday",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-  ][now.getDay()];
-
-  const todayHours = tenant?.businessHours?.[dayKey];
-  const currentMinutes = hour * 60 + now.getMinutes();
-  const toMinutes = (value) => {
-    const [h, m] = String(value || "0:0")
-      .split(":")
-      .map(Number);
-    return (h || 0) * 60 + (m || 0);
-  };
-  const isOpenNow =
-    Boolean(todayHours?.open && todayHours?.close) &&
-    currentMinutes >= toMinutes(todayHours.open) &&
-    currentMinutes < toMinutes(todayHours.close);
+  const businessStatusLabel =
+    !tenant || isAlwaysOpenTemplate(tenant.industry || tenant.template)
+      ? "Open 24 hours"
+      : tenant.businessHours
+        ? getBusinessStatusLabel(tenant.businessHours, now).label
+        : "Hours not set";
 
   const stockState = (item) => {
     const expiry = item?.expiryDate ? new Date(item.expiryDate) : null;
@@ -851,11 +845,7 @@ ${storefrontUrl}
                 <span
                   className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
                 >
-                  {!todayHours?.open || !todayHours?.close
-                    ? "Hours not set"
-                    : isOpenNow
-                      ? `Open · till ${todayHours.close}`
-                      : `Closed · opens ${todayHours.open}`}
+                  {businessStatusLabel}
                 </span>
               )}
 

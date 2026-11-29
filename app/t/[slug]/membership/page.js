@@ -15,6 +15,7 @@ import {
 
 import { getTenantUrl } from "@/lib/navigation";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 import { tokenKey } from "@/lib/customer-session";
 
@@ -38,6 +39,8 @@ export default function StorefrontMembershipPage() {
   const { slug } = useParams();
 
   const router = useRouter();
+
+  const [confirm, confirmDialog] = useConfirm();
 
   const [tenant, setTenant] = useState(null);
   const [data, setData] = useState(null);
@@ -101,9 +104,13 @@ export default function StorefrontMembershipPage() {
     }
 
     if (
-      !confirm(
-        "Join this plan? The price will be paid from your wallet balance.",
-      )
+      !(await confirm({
+        title: "Join this membership plan?",
+        message:
+          "The price will be paid from your wallet balance.",
+        confirmText: "Join plan",
+        destructive: false,
+      }))
     ) {
       return;
     }
@@ -712,6 +719,7 @@ export default function StorefrontMembershipPage() {
           </div>
         </div>
       )}
+      {confirmDialog}
     </main>
   );
 }

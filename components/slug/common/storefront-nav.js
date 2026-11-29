@@ -19,8 +19,8 @@ import { isServiceTemplate } from "@/lib/product-types";
  *   - Home is always there, and always points at the storefront itself.
  *   - Product businesses get a "Menu" (`/order`); salons and spas get
  *     "Services" (`/services`) instead, because a service is not a menu.
- *   - Book appears only when the template has a booking flow, so a bakery
- *     never shows a tab that leads to a dead form.
+ *   - Book appears only when booking is actually available (feature on plus
+ *     resources or a booking template), so no tab leads to a dead form.
  *   - Cart is always last of the real destinations; a badge is drawn from the
  *     shared cart store by whichever component renders it.
  *
@@ -40,12 +40,16 @@ import { isServiceTemplate } from "@/lib/product-types";
  */
 export const ACCOUNT_TAB_EVENT = "storefront:account-tab";
 
-export function getStorefrontNav(slug, template) {
+export function getStorefrontNav(
+  slug,
+  template,
+  bookingAvailable = supportsBookings(template),
+) {
   const normalizedTemplate = String(template || "").toLowerCase();
 
   const isService = isServiceTemplate(template);
   const hasOrders = !isService && supportsOrders(template);
-  const hasBookings = supportsBookings(template);
+  const hasBookings = bookingAvailable;
 
   /*
    * Retail-style businesses keep the same order/cart flow as food, but

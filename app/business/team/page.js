@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
@@ -288,6 +289,8 @@ function PermissionMatrix({ perms, onToggle, compact = false }) {
 /* ------------------------------------------------------------------ */
 
 export default function BusinessTeamPage() {
+  const [confirm, confirmDialog] = useConfirm();
+
   const [me, setMe] = useState(null);
   const [tab, setTab] = useState("members");
   const [ready, setReady] = useState(false);
@@ -622,11 +625,15 @@ export default function BusinessTeamPage() {
 
     if (
       editForm.role !== editFor.role &&
-      !window.confirm(
-        editForm.role === "manager"
-          ? "Managers get full access to every feature (except team management). Continue?"
-          : "They'll keep their granted permissions (or default Orders access if none). Continue?",
-      )
+      !(await confirm({
+        title: "Change this role?",
+        message:
+          editForm.role === "manager"
+            ? "Managers get full access to every feature (except team management)."
+            : "They'll keep their granted permissions (or default Orders access if none).",
+        confirmText: "Change role",
+        destructive: false,
+      }))
     ) {
       return;
     }
@@ -728,9 +735,13 @@ export default function BusinessTeamPage() {
 
   const removeMember = async (member) => {
     if (
-      !window.confirm(
-        `Remove ${member.name || member.phone}? Their shifts and attendance will be deleted. Prefer deactivating to keep history.`,
-      )
+      !(await confirm({
+        title: "Remove this team member?",
+        message: `${
+          member.name || member.phone
+        }'s shifts and attendance will be deleted. Prefer deactivating to keep history.`,
+        confirmText: "Remove member",
+      }))
     ) {
       return;
     }
@@ -2338,6 +2349,7 @@ function MyAttendance({ self, selfBusy, onCheck, hoursBetween }) {
           )}
         </div>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { Button } from "@/components/ui/button";
 import { goBackWithinPage, pushBackLayer } from "@/lib/navigation";
 
@@ -74,6 +75,8 @@ const EMPTY_PLAN_FORM = {
  */
 export default function MembershipPanel({ embedded = false }) {
   const searchParams = useSearchParams();
+
+  const [confirm, confirmDialog] = useConfirm();
   const requestedMembershipId = searchParams.get("membershipId");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -461,9 +464,13 @@ export default function MembershipPanel({ embedded = false }) {
 
   async function renewShared(runId) {
     if (
-      !confirm(
-        "Renew this shared membership run for the same members and contributions?",
-      )
+      !(await confirm({
+        title: "Renew this shared membership?",
+        message:
+          "The same members and contributions will be renewed for another term.",
+        confirmText: "Renew",
+        destructive: false,
+      }))
     ) {
       return;
     }
@@ -499,7 +506,15 @@ export default function MembershipPanel({ embedded = false }) {
   }
 
   async function deleteGroup(groupId) {
-    if (!confirm("Delete this group? Members stay enrolled.")) return;
+    if (
+      !(await confirm({
+        title: "Delete this group?",
+        message: "Members stay enrolled.",
+        confirmText: "Delete group",
+      }))
+    ) {
+      return;
+    }
 
     await post({ action: "delete-group", groupId }, "Group deleted");
   }
@@ -2129,6 +2144,8 @@ export default function MembershipPanel({ embedded = false }) {
           </Card>
         </div>
       )}
+
+      {confirmDialog}
 
       <ConfirmDialog
         open={Boolean(membershipAction)}

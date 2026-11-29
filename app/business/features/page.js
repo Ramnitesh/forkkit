@@ -42,6 +42,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/use-confirm";
 import {
   goBackWithinPage,
   pushBackLayer,
@@ -582,6 +583,8 @@ function getRequirementLabels(featureKey) {
 }
 
 export default function FeaturesPage() {
+  const [confirm, confirmDialog] = useConfirm();
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const tenant = useTenantStore((state) => state.tenant);
@@ -1149,9 +1152,12 @@ export default function FeaturesPage() {
 
   async function deactivate(feature) {
     if (
-      !confirm(
-        `Turn off ${feature.label}? Your data is kept safe and you can pay to bring it back anytime.`,
-      )
+      !(await confirm({
+        title: `Turn off ${feature.label}?`,
+        message:
+          "Your data is kept safe and you can pay to bring it back anytime.",
+        confirmText: "Turn off",
+      }))
     ) {
       return;
     }
@@ -3161,6 +3167,7 @@ export default function FeaturesPage() {
       <p className="mt-6 text-center text-xs text-muted-foreground">
         Prices are per year. Need help with payments? Contact support.
       </p>
+      {confirmDialog}
     </div>
   );
 }

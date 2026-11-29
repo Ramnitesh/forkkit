@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 import { featureUpgradeHref } from "@/lib/feature-upgrade";
 
@@ -30,6 +31,8 @@ const EMPTY_FORM = {
 };
 
 export default function BusinessOutletsPage() {
+  const [confirm, confirmDialog] = useConfirm();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -206,7 +209,13 @@ export default function BusinessOutletsPage() {
         ? `Disable "${outlet.name}"? You can re-enable it later.`
         : `Delete "${outlet.name}"? Products and orders keep their records but lose the outlet link.`;
 
-    if (!window.confirm(message)) {
+    if (
+      !(await confirm({
+        title: limit === 1 ? "Disable this outlet?" : "Delete this outlet?",
+        message,
+        confirmText: limit === 1 ? "Disable" : "Delete",
+      }))
+    ) {
       return;
     }
 
@@ -487,6 +496,7 @@ export default function BusinessOutletsPage() {
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

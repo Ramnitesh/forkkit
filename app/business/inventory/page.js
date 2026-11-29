@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/use-confirm";
 
 const UNITS = ["pcs", "kg", "g", "l", "ml", "pack", "box", "dozen"];
 
@@ -57,6 +58,8 @@ const EMPTY_FORM = {
 };
 
 export default function BusinessInventoryPage() {
+  const [confirm, confirmDialog] = useConfirm();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -329,9 +332,11 @@ export default function BusinessInventoryPage() {
 
   const deleteItem = async (item) => {
     if (
-      !window.confirm(
-        `Delete "${item.name}"? Its stock history is removed too.`,
-      )
+      !(await confirm({
+        title: "Delete this inventory item?",
+        message: `"${item.name}" and its stock history will be removed.`,
+        confirmText: "Delete item",
+      }))
     ) {
       return;
     }
@@ -926,6 +931,7 @@ export default function BusinessInventoryPage() {
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

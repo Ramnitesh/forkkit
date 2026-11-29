@@ -3566,12 +3566,13 @@ function OrdersWorkspace() {
   const recordCaps = getRecordCapabilities(tenantTemplate);
 
   /*
-   * A resource booking only makes sense where the tenant supports
-   * bookings at all. Services always book; other templates opt in via
-   * `hasBookings`, which is the same gate the create dialog uses.
+   * A resource booking only makes sense where the tenant supports bookings.
+   * Services always book; every other template opts in through the
+   * bookings/resource feature, which is what the create dialog checks too.
    */
   const canCreateResourceBookings =
-    canCreateOrders && (recordCaps.isService || recordCaps.hasBookings);
+    canCreateOrders &&
+    (recordCaps.isService || recordCaps.hasBookings || resourcesEnabled);
 
   /*
    * What the page is allowed to show. The server already resolved this
@@ -4747,7 +4748,7 @@ function OrdersWorkspace() {
                   },
                 ]
               : []),
-            ...(resourceList.length > 0
+            ...(resourcesEnabled || resourceList.length > 0
               ? [
                   {
                     key: "resource",
@@ -8479,7 +8480,7 @@ function OrdersWorkspace() {
                       ["pickup", "Pickup"],
                       ["delivery", "Delivery"],
                       ["dine-in", "Dine-in"],
-                      ...(recordCaps.hasBookings
+                      ...(recordCaps.hasBookings || resourcesEnabled
                         ? [["booking", "Booking"]]
                         : []),
                     ].map(([value, label]) => (

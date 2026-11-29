@@ -25,20 +25,9 @@ import {
 } from "@/lib/phone";
 import IndociaFooter from "@/components/slug/indocia-footer";
 import { getReadableColor, getReadableTextColor } from "@/lib/utils";
-import { supportsBookings } from "@/lib/business-capabilities";
-import {
-  getDayShifts,
-  getDayHoursDetail,
-  formatTimeShort,
-} from "@/lib/business-hours";
-
-const toMinutes = (time) => {
-  const [hours, minutes] = String(time || "")
-    .split(":")
-    .map(Number);
-
-  return (hours || 0) * 60 + (minutes || 0);
-};
+import { canUseStorefrontBookings } from "@/lib/business-capabilities";
+import { getBusinessStatusLabel } from "@/lib/business-hours";
+import { BOOKINGS_KEY } from "@/lib/modules";
 import WeeklyHoursPopup from "@/components/slug/common/weekly-hours-popup";
 import { useStorefrontSession } from "@/components/slug/common/storefront-session-provider";
 import { ProductLabelMarker } from "@/components/slug/common/product-label";
@@ -294,11 +283,14 @@ export default function BusinessTemplate({
   const config = configs[businessType] || configs.restaurant;
 
   /*
-   * Only templates with a booking flow (restaurant, cafe, salon, spa) expose
-   * the Reserve/Book actions and booking CTA. Order-only types (bakery,
-   * tiffin, cloud_kitchen, fresh_market) show order actions only.
+   * Booking actions follow the bookings/resource entitlement from the store's
+   * own data, not the template slug. A bakery with that feature enabled
+   * reserves a spot just like a restaurant; bakery config supplies the copy.
    */
-  const canBook = supportsBookings(businessType);
+  const bookingsEnabled =
+    Array.isArray(t.enabledModules) && t.enabledModules.includes(BOOKINGS_KEY);
+
+  const canBook = canUseStorefrontBookings({ bookingsEnabled });
 
   const PrimaryIcon = config.primaryIcon;
   const SecondaryIcon = config.secondaryIcon;
@@ -353,82 +345,7 @@ export default function BusinessTemplate({
    * ---------------------------------------------------------
    */
 
-  const getBusinessStatus = () => {
-    const now = new Date();
-
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-    /*
-     * Resolve today's typed segments (shift / break / second shift) from
-     * per-day business hours, falling back to the legacy flat shape.
-     */
-    const detail = getDayHoursDetail(t.businessHours, now);
-
-    if (detail.closed || !detail.segments.length) {
-      return {
-        state: "closed",
-        label: "Closed today",
-      };
-    }
-
-    const segments = detail.segments;
-
-    /*
-     * Inside a break? Show when service resumes.
-     */
-    const activeBreak = segments.find(
-      (segment) =>
-        segment.type === "break" &&
-        currentMinutes >= toMinutes(segment.open) &&
-        currentMinutes < toMinutes(segment.close),
-    );
-
-    if (activeBreak) {
-      return {
-        state: "break",
-        label: `Break time · Reopens at ${formatTimeShort(activeBreak.close)}`,
-      };
-    }
-
-    /*
-     * Inside any open shift (including the second shift)?
-     */
-    const activeShift = segments.find(
-      (segment) =>
-        segment.type !== "break" &&
-        currentMinutes >= toMinutes(segment.open) &&
-        currentMinutes < toMinutes(segment.close),
-    );
-
-    if (activeShift) {
-      return {
-        state: "open",
-        label: `Open now · Closes at ${formatTimeShort(activeShift.close)}`,
-      };
-    }
-
-    /*
-     * Before the first shift opens today.
-     */
-    const firstSegment = segments[0];
-
-    if (currentMinutes < toMinutes(firstSegment.open)) {
-      return {
-        state: "closed",
-        label: `Closed now · Opens at ${formatTimeShort(firstSegment.open)}`,
-      };
-    }
-
-    /*
-     * After everything closed - opens tomorrow with the first shift.
-     */
-    return {
-      state: "closed",
-      label: `Closed now · Opens tomorrow at ${formatTimeShort(firstSegment.open)}`,
-    };
-  };
-
-  const businessStatus = getBusinessStatus();
+  const businessStatus = getBusinessStatusLabel(t.businessHours, new Date());
 
   return (
     <main
