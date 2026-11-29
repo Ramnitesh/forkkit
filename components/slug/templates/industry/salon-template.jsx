@@ -159,7 +159,25 @@ export function SalonTemplate({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(index * 0.025, 0.2) }}
               >
-                <Card className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-xl">
+                <Card
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Book ${p.name}`}
+                  onClick={(event) => {
+                    if (event.target.closest("button, a")) return;
+                    book();
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.target === event.currentTarget &&
+                      (event.key === "Enter" || event.key === " ")
+                    ) {
+                      event.preventDefault();
+                      book();
+                    }
+                  }}
+                  className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-xl"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-base font-bold text-slate-900">

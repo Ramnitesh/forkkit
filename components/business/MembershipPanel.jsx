@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Crown,
   Loader2,
   Plus,
   Users,
+  UserPlus,
   Wallet,
   BadgeCheck,
   XCircle,
@@ -18,6 +19,12 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  CalendarDays,
+  ShoppingBag,
+  Percent,
+  Clock,
+  IndianRupee,
+  LayoutGrid,
 } from "lucide-react";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -25,12 +32,22 @@ import { Button } from "@/components/ui/button";
 import { goBackWithinPage, pushBackLayer } from "@/lib/navigation";
 
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ProfileCircle } from "@/components/business/ProfileCircle";
 import StatCard from "@/components/business/stat-card";
+import { withReturnTo } from "@/lib/invoice-share";
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+function makeRequestKey() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 function formatDate(value) {
   if (!value) return "-";
@@ -75,12 +92,23 @@ const EMPTY_PLAN_FORM = {
  */
 export default function MembershipPanel({ embedded = false }) {
   const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
 
   const [confirm, confirmDialog] = useConfirm();
   const requestedMembershipId = searchParams.get("membershipId");
+
+  function orderDetailsHref(orderId) {
+    return withReturnTo(
+      `/business/orders?view=pos&orderId=${encodeURIComponent(orderId)}`,
+      pathname || "/business/membership",
+    );
+  }
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [notice, setNotice] = useState(null);
   const [selectedPlanId, setSelectedPlanId] = useState(null);
   const [planTabs, setPlanTabs] = useState({});
@@ -102,6 +130,15 @@ export default function MembershipPanel({ embedded = false }) {
   const [enrollPayment, setEnrollPayment] = useState("manual");
   const [enrollGroupId, setEnrollGroupId] = useState("");
   const [customerSearch, setCustomerSearch] = useState("");
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [addCustomerForm, setAddCustomerForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+  });
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const enrollKeyRef = useRef("");
+  const actionKeyRef = useRef("");
 
   /* Group dialog */
   const [showGroup, setShowGroup] = useState(false);
@@ -203,7 +240,13 @@ export default function MembershipPanel({ embedded = false }) {
     goBackWithinPage(() => setUsage(null));
   }
 
+  function goToAllPlans() {
+    setUsage(null);
+    router.replace("/business/membership");
+  }
+
   function openMembershipAction(action) {
+    actionKeyRef.current = makeRequestKey();
     pushBackLayer(() => setMembershipAction(null), "membership-action");
     setMembershipAction(action);
   }
@@ -213,6 +256,9 @@ export default function MembershipPanel({ embedded = false }) {
   }
 
   async function post(body, successMessage) {
+    if (busyRef.current) return null;
+
+    busyRef.current = true;
     setBusy(true);
 
     try {
@@ -249,6 +295,8 @@ export default function MembershipPanel({ embedded = false }) {
       setCustomerSearch("");
       setContributions([]);
       setSharedCustomerSearch("");
+      enrollKeyRef.current = "";
+      actionKeyRef.current = "";
 
       await load();
 
@@ -257,6 +305,7 @@ export default function MembershipPanel({ embedded = false }) {
       setNotice({ type: "error", message: error.message });
       return null;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -343,13 +392,25 @@ export default function MembershipPanel({ embedded = false }) {
     return post({ action: "cancel", membershipId }, "Membership cancelled");
   }
 
+  async function deleteMembership(membershipId) {
+    return post(
+      { action: "delete-membership", membershipId },
+      "Duplicate membership deleted",
+    );
+  }
+
   async function renewMembership(membership) {
+    const idempotencyKey = actionKeyRef.current || makeRequestKey();
+
+    actionKeyRef.current = idempotencyKey;
+
     return post(
       {
         action: "enroll",
         planId: membership.planId,
         customerIds: [membership.customerId],
         paymentType: membership.paymentType || "manual",
+        idempotencyKey,
       },
       "Membership renewed",
     );
@@ -361,6 +422,7 @@ export default function MembershipPanel({ embedded = false }) {
     const { type, membership } = membershipAction;
     try {
       if (type === "cancel") await cancelMembership(membership.id);
+      else if (type === "delete") await deleteMembership(membership.id);
       else await renewMembership(membership);
     } finally {
       closeMembershipAction();
@@ -375,6 +437,10 @@ export default function MembershipPanel({ embedded = false }) {
       return;
     }
 
+    const idempotencyKey = enrollKeyRef.current || makeRequestKey();
+
+    enrollKeyRef.current = idempotencyKey;
+
     await post(
       {
         action: "enroll",
@@ -382,9 +448,60 @@ export default function MembershipPanel({ embedded = false }) {
         customerIds: enrollCustomerIds,
         paymentType: enrollPayment,
         groupId: enrollGroupId || undefined,
+        idempotencyKey,
       },
       "Customer(s) enrolled",
     );
+  }
+
+  async function createCustomer(event) {
+    event.preventDefault();
+
+    if (addingCustomer) return;
+
+    setAddingCustomer(true);
+
+    try {
+      const token = localStorage.getItem("indocia-token");
+
+      const res = await fetch("/api/business/customers", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(addCustomerForm),
+      });
+
+      const payload = await res.json();
+
+      if (!res.ok) throw new Error(payload.error || "Failed to add customer");
+
+      const customer = payload.customer;
+
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              customers: [
+                ...(current.customers || []).filter((c) => c.id !== customer.id),
+                { ...customer, walletBalance: 0 },
+              ],
+            }
+          : current,
+      );
+      setEnrollCustomerIds((current) =>
+        current.includes(customer.id) ? current : [...current, customer.id],
+      );
+      setCustomerSearch("");
+      setAddCustomerForm({ name: "", phone: "", email: "" });
+      setShowAddCustomer(false);
+      setNotice({ type: "success", message: "Customer added" });
+    } catch (error) {
+      setNotice({ type: "error", message: error.message });
+    } finally {
+      setAddingCustomer(false);
+    }
   }
 
   async function createGroup(event) {
@@ -555,6 +672,18 @@ export default function MembershipPanel({ embedded = false }) {
     );
   }
 
+  if (usageLoading || usage) {
+    return (
+      <MembershipUsagePage
+        usage={usage}
+        loading={usageLoading}
+        onClose={closeUsage}
+        onAllPlans={goToAllPlans}
+        orderDetailsHref={orderDetailsHref}
+      />
+    );
+  }
+
   const plans = data?.plans || [];
   const groups = data?.groups || [];
   const memberships = data?.memberships || [];
@@ -651,11 +780,21 @@ export default function MembershipPanel({ embedded = false }) {
 
       {/* Plans */}
       {!selectedPlanId && (
-        <div className="mb-3">
-          <h2 className="text-base font-bold sm:text-lg">Membership plans</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-sm">
-            Compare price, validity, discount and benefits.
-          </p>
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold sm:text-lg">Membership plans</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-sm">
+              Compare price, validity, discount and benefits.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowAddCustomer(true)}
+          >
+            <UserPlus className="mr-1 h-3.5 w-3.5" />
+            Add customer
+          </Button>
         </div>
       )}
 
@@ -741,10 +880,27 @@ export default function MembershipPanel({ embedded = false }) {
                   <div className="h-1.5 bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400" />
                 )}
                 <div className={selectedPlanId ? "w-full p-0" : "p-3 sm:p-5"}>
-                <div className="flex items-start justify-between">
-                  <div>
+                <div className="flex items-start gap-3">
+                  {selectedPlanId && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={closePlanDetail}
+                      className="h-8 shrink-0 border-rose-200 bg-rose-50 px-2 text-xs text-rose-700 hover:bg-rose-100 sm:h-9 sm:px-3 sm:text-sm"
+                    >
+                      <LayoutGrid className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
+                      All plans
+                    </Button>
+                  )}
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-bold">{plan.name}</h3>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+                        <Crown className="h-4 w-4" />
+                      </span>
+                      <h3 className="min-w-0 break-words font-bold">
+                        {plan.name}
+                      </h3>
                       {!plan.isActive && (
                         <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-500">
                           Hidden
@@ -757,17 +913,8 @@ export default function MembershipPanel({ embedded = false }) {
                       </p>
                     )}
                   </div>
-                  {selectedPlanId ? (
-                    <button
-                      type="button"
-                      onClick={closePlanDetail}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-100"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                      All plans
-                    </button>
-                  ) : (
-                    <div className="flex gap-1">
+                  {!selectedPlanId && (
+                    <div className="ml-auto flex gap-1">
                       <button
                         onClick={() => openPlanDialog(plan)}
                         aria-label={`Edit ${plan.name}`}
@@ -938,19 +1085,40 @@ export default function MembershipPanel({ embedded = false }) {
                                     {membership.status}
                                   </span>
                                 </div>
-                                <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
-                                  {inr(membership.amountPaid)}
-                                  {" • "}
-                                  {membership.maxUsesPerMembership
-                                    ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
-                                    : `${membership.usesCount || 0} uses`}
-                                  {" • "}
-                                  {membership.expiresAt ? formatDate(membership.expiresAt) : "No expiry"}
-                                  {membership.customerPhone ? (
-                                    <span className="hidden sm:inline"> • {membership.customerPhone}</span>
-                                  ) : null}
-                                </p>
-                              </div>
+                                 <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
+                                   {inr(membership.amountPaid)}
+                                   {" • "}
+                                   {membership.maxUsesPerMembership
+                                     ? `${membership.usesCount || 0}/${membership.maxUsesPerMembership} uses`
+                                     : `${membership.usesCount || 0} uses`}
+                                   {" • "}
+                                   {membership.expiresAt ? formatDate(membership.expiresAt) : "No expiry"}
+                                   {membership.customerPhone ? (
+                                     <span className="hidden sm:inline"> • {membership.customerPhone}</span>
+                                   ) : null}
+                                 </p>
+                                 {membership.lastUsage?.orderId ? (
+                                   <p className="mt-0.5 truncate text-[11px] leading-4 text-violet-700">
+                                     Used in{" "}
+                                     <Link
+                                       href={orderDetailsHref(membership.lastUsage.orderId)}
+                                       onClick={(event) => event.stopPropagation()}
+                                       className="font-semibold underline underline-offset-2"
+                                       title="Open the order where this membership was used"
+                                     >
+                                       Order #{String(membership.lastUsage.orderId).slice(-8)}
+                                     </Link>
+                                     {" • "}
+                                     {formatDate(membership.lastUsage.createdAt)}
+                                     {" • "}
+                                     {inr(membership.lastUsage.discountAmount)} saved
+                                   </p>
+                                 ) : (
+                                   <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
+                                     Not used in any order yet
+                                   </p>
+                                 )}
+                               </div>
                               <div className="flex shrink-0 items-center gap-0.5 self-center sm:gap-1">
                                 {membership.status === "active" && (
                                   <>
@@ -984,23 +1152,39 @@ export default function MembershipPanel({ embedded = false }) {
                                     </Button>
                                   </>
                                 )}
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  aria-label="View membership details"
-                                  title="View membership details"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    openUsage(membership.id);
-                                  }}
-                                  className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
-                                >
-                                  <span className="hidden text-xs sm:inline">View</span>
-                                  <ChevronRight className="h-4 w-4 sm:ml-0.5" />
-                                </Button>
-                              </div>
-                            </div>
-                          ))}
+                                 <Button
+                                   size="sm"
+                                   variant="ghost"
+                                   aria-label="View membership details"
+                                   title="View membership details"
+                                   onClick={(event) => {
+                                     event.stopPropagation();
+                                     openUsage(membership.id);
+                                   }}
+                                   className="h-8 w-8 p-0 text-violet-700 hover:text-violet-900 sm:w-auto sm:px-2"
+                                 >
+                                   <span className="hidden text-xs sm:inline">View</span>
+                                   <ChevronRight className="h-4 w-4 sm:ml-0.5" />
+                                 </Button>
+                                 {!Number(membership.usesCount || 0) && (
+                                   <Button
+                                     size="sm"
+                                     variant="ghost"
+                                     aria-label="Delete duplicate membership"
+                                     title="Delete unused or duplicate membership"
+                                     onClick={(event) => {
+                                       event.stopPropagation();
+                                       openMembershipAction({ type: "delete", membership });
+                                     }}
+                                     className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto sm:px-2"
+                                   >
+                                     <Trash2 className="h-3.5 w-3.5" />
+                                     <span className="hidden text-xs sm:inline">Delete</span>
+                                   </Button>
+                                 )}
+                               </div>
+                             </div>
+                           ))}
                         </div>
                       ) : (
                         <p className="mt-3 rounded-lg bg-white p-4 text-sm text-muted-foreground">
@@ -1090,6 +1274,25 @@ export default function MembershipPanel({ embedded = false }) {
                                         {" · "}
                                         {membership.expiresAt ? formatDate(membership.expiresAt) : "No expiry"}
                                       </p>
+                                      {membership.lastUsage?.orderId ? (
+                                        <p className="mt-0.5 truncate text-[11px] leading-4 text-violet-700">
+                                          Used in{" "}
+                                          <Link
+                                            href={orderDetailsHref(membership.lastUsage.orderId)}
+                                            onClick={(event) => event.stopPropagation()}
+                                            className="font-semibold underline underline-offset-2"
+                                            title="Open the order where this membership was used"
+                                          >
+                                            Order #{String(membership.lastUsage.orderId).slice(-8)}
+                                          </Link>
+                                          {" · "}
+                                          {formatDate(membership.lastUsage.createdAt)}
+                                        </p>
+                                      ) : (
+                                        <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
+                                          Not used in any order yet
+                                        </p>
+                                      )}
                                     </div>
                                     <div className="flex shrink-0 items-center gap-0.5 self-center sm:gap-1">
                                       {membership.status === "active" && (
@@ -1154,33 +1357,46 @@ export default function MembershipPanel({ embedded = false }) {
                   </section>
                 )}
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3">
-                    <p className="text-xs text-muted-foreground">
-                      <span className="font-semibold text-foreground">{plan.activeMembers}</span>
-                      {" "}active · {plan.totalMembers} total
+                <div className="mt-5 flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-bold text-foreground">
+                      {plan.name}
                     </p>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setEnrollPlanId(plan.id);
-                          setEnrollPayment("manual");
-                          setShowEnroll(true);
-                        }}
-                      >
-                        <Users className="mr-1 h-3.5 w-3.5" />
-                        Enroll
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openSharedDialog(plan.id)}
-                      >
-                        <Users className="mr-1 h-3.5 w-3.5" />
-                        Share
-                      </Button>
-                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {inr(plan.price)} · {plan.durationDays || 365} days ·{" "}
+                      {plan.discountPercent || 0}% off
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      <span className="font-semibold text-foreground">
+                        {plan.activeMembers}
+                      </span>{" "}
+                      active · {plan.totalMembers} total
+                    </p>
+                  </div>
+                  <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEnrollPlanId(plan.id);
+                        setEnrollPayment("manual");
+                        enrollKeyRef.current = "";
+                        setShowEnroll(true);
+                      }}
+                      className="h-9 w-full justify-center sm:w-auto"
+                    >
+                      <Users className="mr-1.5 h-4 w-4" />
+                      Enroll in {plan.name}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openSharedDialog(plan.id)}
+                      className="h-9 w-full justify-center sm:w-auto"
+                    >
+                      <Users className="mr-1.5 h-4 w-4" />
+                      Share plan
+                    </Button>
+                  </div>
                 </div>
 
                 </div>
@@ -1271,215 +1487,6 @@ export default function MembershipPanel({ embedded = false }) {
             )
           )}
         </section>
-      )}
-
-      {/* Usage detail dialog */}
-      {(usageLoading || usage) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="max-h-[85vh] w-full max-w-lg overflow-y-auto p-6">
-            {usageLoading || !usage ? (
-              <div className="flex h-32 items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              </div>
-            ) : (
-              <>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h2 className="text-lg font-bold">
-                      {usage.membership.customerName ||
-                        usage.membership.customerPhone}
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      {usage.membership.planName}
-                      {usage.isShared ? " · shared" : ""} ·{" "}
-                      {usage.membership.status} ·{" "}
-                      {formatDate(usage.membership.startedAt)} →{" "}
-                      {formatDate(usage.membership.expiresAt)} ·{" "}
-                      {usage.membership.usesCount} uses
-                    </p>
-                  </div>
-                  <button
-                    onClick={closeUsage}
-                    className="rounded-lg p-1.5 text-sm hover:bg-neutral-100"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-                  <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">
-                      Contributed
-                    </p>
-                    <p className="font-bold">
-                      {inr(usage.membership.contributed)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">
-                      Credit used
-                    </p>
-                    <p className="font-bold">
-                      {inr(usage.membership.used)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">
-                      Discount applied
-                    </p>
-                    <p className="font-bold text-green-700">
-                      {inr(usage.membership.discountSaved)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">
-                      Remaining
-                    </p>
-                    <p className="font-bold">
-                      {inr(usage.membership.remaining)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">
-                      Wallet used
-                    </p>
-                    <p className="font-bold">
-                      {inr(usage.membership.walletUsed)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">
-                      Total spend
-                    </p>
-                    <p className="font-bold">
-                      {inr(usage.membership.totalSpend)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-neutral-50 p-3">
-                    <p className="text-[11px] text-muted-foreground">Via</p>
-                    <p className="font-bold">{usage.membership.paymentType}</p>
-                  </div>
-                </div>
-
-                {usage.isShared && (
-                  <>
-                    <h3 className="mt-5 text-sm font-bold">Shares</h3>
-                    <div className="mt-2 divide-y rounded-xl border">
-                      {(usage.shares || []).map((share) => (
-                        <div key={share.membershipId} className="p-3 text-sm">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-medium">
-                              {share.customerName || share.customerPhone}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {share.status}
-                            </p>
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            contributed {inr(share.contributed)} · used{" "}
-                            {inr(share.used)} · discount {inr(share.saved)} ·
-                            remaining {inr(share.remaining)}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-
-                <h3 className="mt-5 text-sm font-bold">Usage history</h3>
-                {!usage.usages.length ? (
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    No benefits used yet.
-                  </p>
-                ) : (
-                  <div className="mt-2 divide-y rounded-xl border">
-                    {usage.usages.map((entry) => (
-                      <div key={entry.id} className="p-3 text-sm">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-medium">
-                            {usage.isShared && entry.customerName
-                              ? `${entry.customerName} · `
-                              : ""}
-                            {entry.type === "booking" ? "Booking" : "Order"}{" "}
-                            <Link
-                              href={`/business/orders?search=${entry.orderId?.slice(0, 8) || ""}`}
-                              className="text-blue-600 hover:underline"
-                            >
-                              #{entry.orderId?.slice(0, 8).toUpperCase()}
-                            </Link>
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDate(entry.createdAt)}
-                          </p>
-                        </div>
-                        {Array.isArray(entry.itemsUsed) &&
-                          entry.itemsUsed.length > 0 && (
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {entry.itemsUsed
-                                .map((item) =>
-                                  item.qty > 1
-                                    ? `${item.qty}× ${item.name || "item"}`
-                                    : item.name || "item",
-                                )
-                                .join(", ")}
-                            </p>
-                          )}
-                        <p className="mt-0.5 text-xs">
-                          <span className="text-muted-foreground">
-                            {inr(entry.balanceDraw)} deducted
-                          </span>
-                          <span className="text-green-700">
-                            {" "}
-                            · {inr(entry.discountAmount)} discount
-                          </span>
-                          {entry.walletUsed > 0 && (
-                            <span className="text-muted-foreground">
-                              {" "}
-                              · {inr(entry.walletUsed)} from wallet
-                            </span>
-                          )}
-                          <span className="text-muted-foreground">
-                            {" "}
-                            · bill {inr(entry.totalAmount)}
-                          </span>
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <h3 className="mt-5 text-sm font-bold">Payments</h3>
-                {!usage.payments.length ? (
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    No wallet payments recorded.
-                  </p>
-                ) : (
-                  <div className="mt-2 divide-y rounded-xl border">
-                    {usage.payments.map((payment, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center justify-between p-3 text-sm"
-                      >
-                        <div>
-                          <p className="font-medium">{payment.reason}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDate(payment.createdAt)}
-                          </p>
-                        </div>
-                        <p
-                          className={`font-bold ${ payment.type === "credit" ? "text-green-700" : "text-red-600" }`}
-                        >
-                          {payment.type === "credit" ? "+" : "−"}
-                          {inr(payment.amount)}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </Card>
-        </div>
       )}
 
       {/* Plan dialog */}
@@ -1757,7 +1764,17 @@ export default function MembershipPanel({ embedded = false }) {
               </div>
 
               <div>
-                <Label>Customers</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Customers</Label>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddCustomer(true)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Add customer
+                  </button>
+                </div>
                 <Input
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
@@ -2147,44 +2164,438 @@ export default function MembershipPanel({ embedded = false }) {
 
       {confirmDialog}
 
+      {/* Add customer dialog */}
+      {showAddCustomer && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md p-5 shadow-none sm:p-6">
+            <h2 className="text-lg font-bold">Add customer</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Walk-in customers can be added manually.
+            </p>
+            <form onSubmit={createCustomer} className="mt-4 space-y-4">
+              <div>
+                <Label>Name *</Label>
+                <Input
+                  value={addCustomerForm.name}
+                  onChange={(event) =>
+                    setAddCustomerForm({
+                      ...addCustomerForm,
+                      name: event.target.value,
+                    })
+                  }
+                  placeholder="Customer name"
+                  required
+                />
+              </div>
+              <div>
+                <Label>Phone *</Label>
+                <PhoneInput
+                  value={addCustomerForm.phone}
+                  onChange={(phone) =>
+                    setAddCustomerForm({ ...addCustomerForm, phone })
+                  }
+                  required
+                />
+              </div>
+              <div>
+                <Label>Email</Label>
+                <Input
+                  type="email"
+                  value={addCustomerForm.email}
+                  onChange={(event) =>
+                    setAddCustomerForm({
+                      ...addCustomerForm,
+                      email: event.target.value,
+                    })
+                  }
+                  placeholder="Optional"
+                />
+              </div>
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowAddCustomer(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={addingCustomer}>
+                  {addingCustomer ? "Adding..." : "Add customer"}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
       <ConfirmDialog
         open={Boolean(membershipAction)}
         title={
-          membershipAction?.type === "cancel"
-            ? "Cancel this membership?"
-            : "Renew this membership?"
+          membershipAction?.type === "delete"
+            ? "Delete this membership?"
+            : membershipAction?.type === "cancel"
+              ? "Cancel this membership?"
+              : "Renew this membership?"
         }
         message={
-          membershipAction?.type === "cancel"
-            ? `Cancel ${membershipAction.membership.customerName || membershipAction.membership.customerPhone}'s ${membershipAction.membership.planName} membership? Their membership benefits will stop. Any unused balance is not automatically refunded.`
-            : (() => {
-                const membership = membershipAction?.membership;
-                const plan = plans.find((item) => item.id === membership?.planId);
-                const amount = Number(plan?.price ?? membership?.pricePaid ?? 0);
-                const paymentType = membership?.paymentType === "wallet"
-                  ? "charged from the customer's wallet"
-                  : "recorded as a counter payment";
+          membershipAction?.type === "delete"
+            ? `Delete ${membershipAction.membership.customerName || membershipAction.membership.customerPhone}'s duplicate ${membershipAction.membership.planName} membership? Any wallet payment and wallet credit for this unused membership will be reversed. Memberships used by an order cannot be deleted.`
+            : membershipAction?.type === "cancel"
+              ? `Cancel ${membershipAction.membership.customerName || membershipAction.membership.customerPhone}'s ${membershipAction.membership.planName} membership? Their membership benefits will stop. Any unused balance is not automatically refunded.`
+              : (() => {
+                  const membership = membershipAction?.membership;
+                  const plan = plans.find((item) => item.id === membership?.planId);
+                  const amount = Number(plan?.price ?? membership?.pricePaid ?? 0);
+                  const paymentType = membership?.paymentType === "wallet"
+                    ? "charged from the customer's wallet"
+                    : "recorded as a counter payment";
 
-                return `Renew ${membership?.customerName || membership?.customerPhone}'s ${membership?.planName} membership for ${inr(amount)}? This will be ${paymentType}.`;
-              })()
+                  return `Renew ${membership?.customerName || membership?.customerPhone}'s ${membership?.planName} membership for ${inr(amount)}? This will be ${paymentType}.`;
+                })()
         }
         confirmText={
           busy
-            ? membershipAction?.type === "cancel"
-              ? "Cancelling..."
-              : "Renewing..."
-            : membershipAction?.type === "cancel"
-              ? "Confirm cancellation"
-              : "Confirm renewal"
+            ? membershipAction?.type === "delete"
+              ? "Deleting..."
+              : membershipAction?.type === "cancel"
+                ? "Cancelling..."
+                : "Renewing..."
+            : membershipAction?.type === "delete"
+              ? "Confirm delete"
+              : membershipAction?.type === "cancel"
+                ? "Confirm cancellation"
+                : "Confirm renewal"
         }
         cancelText="Go back"
-        destructive={membershipAction?.type === "cancel"}
+        destructive={
+          membershipAction?.type === "delete" ||
+          membershipAction?.type === "cancel"
+        }
         busy={busy}
         onCancel={() => {
           if (!busy) closeMembershipAction();
         }}
         onConfirm={confirmMembershipAction}
       />
+    </div>
+  );
+}
+
+function MembershipUsagePage({
+  usage,
+  loading,
+  onClose,
+  onAllPlans,
+  orderDetailsHref,
+}) {
+  if (loading || !usage) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const membership = usage.membership;
+  const active = membership.status === "active";
+  const stats = [
+    {
+      label: "Contributed",
+      value: inr(membership.contributed),
+      icon: IndianRupee,
+    },
+    { label: "Credit used", value: inr(membership.used), icon: Wallet },
+    {
+      label: "Discount saved",
+      value: inr(membership.discountSaved),
+      icon: Percent,
+    },
+    { label: "Remaining", value: inr(membership.remaining), icon: Wallet },
+    { label: "Wallet used", value: inr(membership.walletUsed), icon: Wallet },
+    {
+      label: "Total spend",
+      value: inr(membership.totalSpend),
+      icon: IndianRupee,
+    },
+    {
+      label: "Uses",
+      value: `${membership.usesCount || 0}`,
+      icon: ShoppingBag,
+    },
+    {
+      label: "Paid via",
+      value: membership.paymentType || "-",
+      icon: BadgeCheck,
+    },
+  ];
+
+  function renderUsageEntry(entry) {
+    const content = (
+      <>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+              {entry.type === "booking" ? (
+                <CalendarDays className="h-4 w-4" />
+              ) : (
+                <ShoppingBag className="h-4 w-4" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">
+                {usage.isShared && entry.customerName
+                  ? `${entry.customerName} · `
+                  : ""}
+                {entry.type === "booking" ? "Booking" : "Order"}
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-blue-600">
+                #{String(entry.orderId || "—").slice(-8).toUpperCase()}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">
+              {formatDate(entry.createdAt)}
+            </span>
+            {entry.orderId && (
+              <ChevronRight className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
+          </div>
+        </div>
+        {Array.isArray(entry.itemsUsed) && entry.itemsUsed.length > 0 && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {entry.itemsUsed
+              .map((item) =>
+                item.qty > 1
+                  ? `${item.qty}× ${item.name || "item"}`
+                  : item.name || "item",
+              )
+              .join(", ")}
+          </p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <span className="text-muted-foreground">
+            {inr(entry.balanceDraw)} deducted
+          </span>
+          <span className="font-semibold text-green-700">
+            {inr(entry.discountAmount)} discount
+          </span>
+          {Number(entry.walletUsed) > 0 && (
+            <span className="text-muted-foreground">
+              {inr(entry.walletUsed)} wallet
+            </span>
+          )}
+          <span className="text-muted-foreground">
+            {inr(entry.totalAmount)} bill
+          </span>
+        </div>
+      </>
+    );
+
+    const className =
+      "block rounded-xl border p-3.5 transition hover:border-rose-300 hover:bg-rose-50/40";
+
+    if (!entry.orderId) {
+      return (
+        <div key={entry.id} className={className}>
+          {content}
+        </div>
+      );
+    }
+
+    return (
+      <Link
+        key={entry.id}
+        href={orderDetailsHref(entry.orderId)}
+        className={className}
+        title="Open order details"
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div className="w-full min-w-0 py-3">
+      <Card className="overflow-hidden rounded-xl border border-neutral-200 shadow-none">
+        <div className="p-4 sm:p-5">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onClose}
+              className="h-8 justify-center rounded-lg border-neutral-200 bg-white px-2 text-xs text-foreground shadow-sm hover:bg-neutral-50 sm:h-9 sm:px-3 sm:text-sm"
+            >
+              <ChevronLeft className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
+              Back
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onAllPlans}
+              className="h-8 justify-center rounded-lg border-rose-200 bg-rose-50 px-2 text-xs text-rose-700 shadow-sm hover:bg-rose-100 sm:h-9 sm:px-3 sm:text-sm"
+            >
+              <LayoutGrid className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
+              All plans
+            </Button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Membership details
+              </p>
+              <h1 className="mt-1 break-words text-xl font-bold text-foreground sm:text-2xl">
+                {membership.customerName || membership.customerPhone}
+              </h1>
+              <p className="mt-1 break-words text-sm font-semibold text-rose-600">
+                <Crown className="mr-1.5 inline h-4 w-4 align-[-2px]" />
+                {membership.planName}
+                {usage.isShared ? " · shared" : ""}
+              </p>
+              <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                <CalendarDays className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
+                {formatDate(membership.startedAt)} →{" "}
+                {formatDate(membership.expiresAt)} · {membership.usesCount || 0}{" "}
+                uses
+              </p>
+            </div>
+            <span
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold capitalize ${active ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600"}`}
+            >
+              {membership.status}
+            </span>
+          </div>
+        </div>
+        <div className="border-t border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-muted-foreground sm:px-5 sm:text-sm">
+          Tap an entry to open the order.
+        </div>
+      </Card>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+        {stats.map(({ label, value, icon: Icon }) => (
+          <Card key={label} className="p-3 shadow-none sm:p-4">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Icon className="h-3.5 w-3.5 shrink-0 text-rose-600 sm:h-4 sm:w-4" />
+              <p className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">
+                {label}
+              </p>
+            </div>
+            <p
+              className={`mt-1.5 min-w-0 break-words text-base font-bold sm:mt-2 sm:text-lg ${ label === "Discount saved" ? "text-green-700" : "text-foreground" }`}
+              title={value}
+            >
+              {value}
+            </p>
+          </Card>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+        <Card className="p-4 shadow-none sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-2">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+                <ShoppingBag className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold">Usage history</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Orders and bookings where this membership was applied.
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">
+              {usage.usages.length} entries
+            </span>
+          </div>
+          {!usage.usages.length ? (
+            <p className="mt-4 rounded-xl bg-neutral-50 p-4 text-sm text-muted-foreground">
+              No benefits used yet.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-2.5">
+              {usage.usages.map((entry) => renderUsageEntry(entry))}
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-4 shadow-none sm:p-5">
+          <div className="flex items-start gap-2">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+              <Wallet className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold">Linked payments</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Wallet debits and credits recorded for this membership.
+              </p>
+            </div>
+          </div>
+          {!usage.payments.length ? (
+            <p className="mt-4 rounded-xl bg-neutral-50 p-4 text-sm text-muted-foreground">
+              No wallet payments recorded.
+            </p>
+          ) : (
+            <div className="mt-4 divide-y rounded-xl border">
+              {usage.payments.map((payment, index) => (
+                <div
+                  key={index}
+                  className="flex items-center justify-between gap-3 p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {payment.reason}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDate(payment.createdAt)}
+                    </p>
+                  </div>
+                  <p
+                    className={`shrink-0 text-sm font-bold ${ payment.type === "credit" ? "text-green-700" : "text-red-600" }`}
+                  >
+                    {payment.type === "credit" ? "+" : "−"}
+                    {inr(payment.amount)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {usage.isShared && (
+        <Card className="mt-5 p-4 shadow-none sm:p-5">
+          <div className="flex items-start gap-2">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+              <Users className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold">Shares</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Contribution and usage per member in this shared plan.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 divide-y rounded-xl border">
+            {(usage.shares || []).map((share) => (
+              <div key={share.membershipId} className="p-3 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium">
+                    {share.customerName || share.customerPhone}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {share.status}
+                  </p>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  contributed {inr(share.contributed)} · used {inr(share.used)} ·
+                  discount {inr(share.saved)} · remaining {inr(share.remaining)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

@@ -574,7 +574,7 @@ export default function BusinessCustomersPage() {
                       {SOURCE_LABELS[customer.source] || "Customer"}
                     </span>
                     {customer.membershipName && (
-                      <span className="hidden items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-semibold text-primary md:inline-flex">
+                      <span className="hidden items-center gap-1 rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[10px] font-semibold text-success-foreground md:inline-flex">
                         <Crown className="h-3 w-3 shrink-0" />
                         <span className="truncate">
                           {customer.membershipName}
@@ -589,7 +589,7 @@ export default function BusinessCustomersPage() {
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 md:hidden">
                     {customer.membershipName && (
-                      <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-success/20 bg-success-surface px-2 py-0.5 text-[10px] font-semibold text-success-foreground">
                         <Crown className="h-3 w-3 shrink-0" />
                         <span className="truncate">
                           {customer.membershipName}

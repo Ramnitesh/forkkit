@@ -289,11 +289,17 @@ export async function POST(request, { params }) {
       return json({ success: true, pricePaid: result.pricePaid });
     }
 
+    const idempotencyKey =
+      String(
+        body.idempotencyKey || request.headers.get("idempotency-key") || "",
+      ).trim() || null;
+
     const result = await enrollCustomerInPlan({
       tenantId: tenant.id,
       customerId: payload.customerId,
       planId: String(body.planId || ""),
       paymentType: "wallet",
+      idempotencyKey,
     });
 
     if (!result.ok) {

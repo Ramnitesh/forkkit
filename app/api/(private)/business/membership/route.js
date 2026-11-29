@@ -5,7 +5,9 @@ import { requireModule } from "@/api/_lib/auth";
 import {
   getActiveCustomerMembership,
   enrollCustomerInPlan,
+  cleanupDuplicateEnrollments,
   cancelMembership,
+  deleteMembership,
   createSharedRun,
   renewSharedRun,
   topUpShare,
@@ -74,6 +76,8 @@ export async function GET(request) {
       `,
       [user.tenantId, new Date().toISOString()],
     );
+
+    await cleanupDuplicateEnrollments(user.tenantId);
 
     /*
      * Lightweight single-customer lookup (used by the POS counter to
@@ -176,6 +180,21 @@ export async function GET(request) {
             m."walletUsed",
             m."totalSpend",
             (m."pricePaid" - m."discountReceived") AS "remaining",
+            (
+              SELECT jsonb_build_object(
+                'id', u.id,
+                'orderId', u."orderId",
+                'type', u.type,
+                'createdAt', u."createdAt",
+                'discountAmount', u."discountAmount",
+                'balanceDraw', u."balanceDraw",
+                'totalAmount', u."totalAmount"
+              )
+              FROM membership_usages u
+              WHERE u."membershipId" = m.id
+              ORDER BY u."createdAt" DESC
+              LIMIT 1
+            ) AS "lastUsage",
             c.name AS "customerName", c.phone AS "customerPhone",
             p.name AS "planName", p."discountPercent",
             p."maxUsesPerMembership"
@@ -486,9 +505,14 @@ export async function POST(request) {
         ? body.customerIds.map(String)
         : [String(body.customerId || "")];
 
-      const customerIds = ids.filter(Boolean);
+      const customerIds = [...new Set(ids.filter(Boolean))];
 
       if (!customerIds.length) return err("Select at least one customer", 400);
+
+      const idempotencyKey =
+        String(
+          body.idempotencyKey || request.headers.get("idempotency-key") || "",
+        ).trim() || null;
 
       const paymentType = body.paymentType === "wallet" ? "wallet" : "manual";
 
@@ -504,6 +528,9 @@ export async function POST(request) {
           paymentType,
           createdBy: user.userId,
           groupId,
+          idempotencyKey: idempotencyKey
+            ? `${idempotencyKey}:${customerId}`
+            : null,
         });
 
         results.push({ customerId, ...result });
@@ -546,6 +573,19 @@ export async function POST(request) {
       );
 
       if (!ok) return err("Active membership not found", 404);
+
+      return json({ success: true });
+    }
+
+    if (action === "delete-membership") {
+      const result = await deleteMembership(
+        tenantId,
+        String(body.membershipId || ""),
+      );
+
+      if (!result.ok) {
+        return err(result.error || "Unable to delete membership", 400);
+      }
 
       return json({ success: true });
     }

@@ -5591,7 +5591,23 @@ function OrdersWorkspace() {
                       return (
                         <div
                           key={resource.id}
-                          className={`group flex min-h-[164px] flex-col overflow-hidden rounded-xl border border-t-2 transition duration-200 hover:-translate-y-0.5 hover:shadow-none ${
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Open bookings for ${resource.name}`}
+                          onClick={(event) => {
+                            if (event.target.closest("button, a")) return;
+                            openResourceBookings(resource);
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              event.target === event.currentTarget &&
+                              (event.key === "Enter" || event.key === " ")
+                            ) {
+                              event.preventDefault();
+                              openResourceBookings(resource);
+                            }
+                          }}
+                          className={`group flex min-h-[164px] cursor-pointer flex-col overflow-hidden rounded-xl border border-t-2 transition duration-200 hover:-translate-y-0.5 hover:shadow-none ${
                             isUnmapped
                               ? "border-l-4 border-warning border-t-warning bg-warning-surface"
                               : isVacated

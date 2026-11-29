@@ -313,8 +313,28 @@ export function ProductCard({
 
   const lowStock = tracked && stockCount > 0 && stockCount <= 3;
 
+  function handleCardClick(event) {
+    if (event.target.closest("button, a, input, textarea, select")) return;
+    onOpen(p);
+  }
+
+  function handleCardKeyDown(event) {
+    if (
+      event.target === event.currentTarget &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      onOpen(p);
+    }
+  }
+
   return (
     <Card
+      role="button"
+      tabIndex={0}
+      aria-label={`View ${p.name}`}
+      onClick={handleCardClick}
+      onKeyDown={handleCardKeyDown}
       className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl ${ outOfStock ? "opacity-90" : "" }`}
     >
       <button
