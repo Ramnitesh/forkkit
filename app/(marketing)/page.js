@@ -58,8 +58,15 @@ export default async function Landing() {
           ],
         }}
       />
-      <IndustryLandingPage config={config} />
-      <FeaturedLinks stores={stores.slice(0, 4)} products={products.slice(0, 8)} />
+      <IndustryLandingPage
+        config={config}
+        beforeFooter={
+          <FeaturedLinks
+            stores={stores.slice(0, 4)}
+            products={products.slice(0, 8)}
+          />
+        }
+      />
     </>
   );
 }

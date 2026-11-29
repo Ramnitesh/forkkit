@@ -48,6 +48,7 @@ import {
 import {
   getStorefrontNature,
   resolveProductLabel,
+  storefrontShowsVariantPriceDelta,
 } from "@/lib/storefront-settings";
 import {
   DEFAULT_INVOICE_WHATSAPP_MESSAGE,
@@ -251,6 +252,13 @@ export default function BusinessSettings() {
         labels: productLabel.labels,
         ...patch,
       },
+    });
+
+  /* Other storefront display flags share the same persisted object. */
+  const setStorefrontSetting = (patch) =>
+    setBusinessField("storefrontSettings", {
+      ...(t?.storefrontSettings || {}),
+      ...patch,
     });
 
   /*
@@ -2704,6 +2712,34 @@ export default function BusinessSettings() {
                       </p>
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* VARIANT PRICE DISPLAY */}
+              <div className="md:col-span-2">
+                <Label>Variant prices</Label>
+
+                <div className="mt-3 rounded-lg border">
+                  <label className="flex cursor-pointer items-center justify-between gap-3 p-3 hover:bg-muted">
+                    <div>
+                      <div className="text-sm font-medium">
+                        Show price on each variant
+                      </div>
+
+                      <div className="text-xs text-muted-foreground">
+                        Display the extra cost, for example “Large (+₹200)”, on
+                        product and shop pages.
+                      </div>
+                    </div>
+
+                    <Switch
+                      checked={storefrontShowsVariantPriceDelta(t || {})}
+                      disabled={isBusy}
+                      onCheckedChange={(v) =>
+                        setStorefrontSetting({ hideVariantPriceDelta: !v })
+                      }
+                    />
+                  </label>
                 </div>
               </div>
 

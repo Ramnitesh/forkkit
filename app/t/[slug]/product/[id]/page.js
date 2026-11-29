@@ -16,7 +16,10 @@ import { toast } from "sonner";
 import { DietSymbol } from "@/components/slug/common/diet-symbol";
 import { getReadableTextColor, getReadableColor } from "@/lib/utils";
 import { badgeList } from "@/lib/badges";
-import { resolveProductLabel } from "@/lib/storefront-settings";
+import {
+  resolveProductLabel,
+  storefrontShowsVariantPriceDelta,
+} from "@/lib/storefront-settings";
 import { resolveProductMessage } from "@/lib/product-message";
 import { normalizeProductValue } from "@/lib/product-types";
 import { productLabelValueText } from "@/components/slug/common/product-label";
@@ -283,6 +286,10 @@ export default function ProductDetail() {
    * check.
    */
   const productLabel = resolveProductLabel(data?.tenant || {});
+
+  const showVariantPriceDelta = storefrontShowsVariantPriceDelta(
+    data?.tenant || {},
+  );
 
   const productMessage = resolveProductMessage(data?.tenant || {});
 
@@ -563,7 +570,9 @@ export default function ProductDetail() {
                       >
                         {option.label}
 
-                        {optionIndex > 0 && Number(option.priceDelta || 0) !== 0
+                        {showVariantPriceDelta &&
+                        optionIndex > 0 &&
+                        Number(option.priceDelta || 0) !== 0
                           ? ` (+${inr(option.priceDelta)})`
                           : ""}
                       </button>
