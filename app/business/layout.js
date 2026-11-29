@@ -508,29 +508,34 @@ export default function BusinessLayout({ children }) {
           </div>
 
           {displayOutlets.length > 1 ? (
-            <div className="relative mt-2">
-              <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-neutral-400">
+            <div className="mt-2">
+              <span className="mb-1 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wide text-neutral-400">
+                <Building2 className="h-3 w-3 text-primary" />
                 Outlet
               </span>
-              <select
-                value={outletId}
-                onChange={(event) => {
-                  setOutletId(event.target.value);
-                  saveOutletId(tenant?.slug, event.target.value);
-                }}
-                className="w-full appearance-none rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 pr-7 text-[11px] font-semibold text-neutral-800 outline-none transition focus:border-primary/40"
-              >
-                <option value="all">All outlets</option>
-                {displayOutlets.map((outlet) => (
-                  <option key={outlet.id} value={outlet.id}>
-                    {outlet.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+              <div className="relative">
+                <select
+                  value={outletId}
+                  onChange={(event) => {
+                    setOutletId(event.target.value);
+                    saveOutletId(tenant?.slug, event.target.value);
+                  }}
+                  className="w-full appearance-none rounded-xl border border-neutral-200 bg-white py-1.5 pl-8 pr-7 text-[11px] font-semibold text-neutral-800 outline-none transition focus:border-primary/40"
+                >
+                  <option value="all">All outlets</option>
+                  {displayOutlets.map((outlet) => (
+                    <option key={outlet.id} value={outlet.id}>
+                      {outlet.name}
+                    </option>
+                  ))}
+                </select>
+                <Building2 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary" />
+                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+              </div>
             </div>
           ) : displayOutlets[0]?.address ? (
-            <div className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1">
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5">
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
               <p className="truncate text-[11px] font-semibold text-neutral-800">
                 Outlet: {displayOutlets[0].address}
               </p>

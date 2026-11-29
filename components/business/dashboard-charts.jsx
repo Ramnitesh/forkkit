@@ -25,7 +25,10 @@ export default function DashboardCharts({
   const days = analytics?.days || [];
   const top = analytics?.top || [];
 
+  /* Empty cards are noise on a new store - render nothing until there is data. */
   if (type === "top") {
+    if (top.length === 0) return null;
+
     return (
       <Card className="rounded-xl p-4 shadow-none">
         <h3 className="mb-1 text-sm font-bold">
@@ -34,23 +37,19 @@ export default function DashboardCharts({
         <p className="mb-2 text-[11px] text-muted-foreground">
           {isSalon ? "Most booked services" : "Most sold items"}
         </p>
-        {top.length === 0 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">
-            No {isSalon ? "bookings" : "sales"} yet.
-          </p>
-        ) : (
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
-              <XAxis type="number" fontSize={11} allowDecimals={false} />
-              <YAxis dataKey="name" type="category" fontSize={11} width={100} />
-              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
-              <Bar dataKey="qty" fill="hsl(var(--chart-1))" radius={[0, 6, 6, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
+        <ResponsiveContainer width="100%" height={180}>
+          <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
+            <XAxis type="number" fontSize={11} allowDecimals={false} />
+            <YAxis dataKey="name" type="category" fontSize={11} width={100} />
+            <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+            <Bar dataKey="qty" fill="hsl(var(--chart-1))" radius={[0, 6, 6, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
       </Card>
     );
   }
+
+  if (days.length === 0 || !hasOrders) return null;
 
   return (
     <Card className="rounded-xl p-4 shadow-none lg:col-span-2">
@@ -58,13 +57,7 @@ export default function DashboardCharts({
       <p className="mb-2 text-[11px] text-muted-foreground">
         {isSalon ? "Bookings" : "Orders"} &amp; revenue trend
       </p>
-      {days.length === 0 || !hasOrders ? (
-        <div className="flex h-44 items-center justify-center text-center text-xs text-muted-foreground">
-          No {isSalon ? "bookings" : "orders"} yet. Share your storefront link
-          to start receiving {isSalon ? "bookings" : "orders"}.
-        </div>
-      ) : (
-        <ResponsiveContainer width="100%" height={180}>
+      <ResponsiveContainer width="100%" height={180}>
           <LineChart
             data={days}
             margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
@@ -120,8 +113,7 @@ export default function DashboardCharts({
               dot={{ r: 4 }}
             />
           </LineChart>
-        </ResponsiveContainer>
-      )}
+      </ResponsiveContainer>
     </Card>
   );
 }

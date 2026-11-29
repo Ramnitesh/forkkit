@@ -52,6 +52,7 @@ import {
   CalendarPlus,
   FolderTree,
   Armchair,
+  UserPlus,
 } from "lucide-react";
 import { useTenantStore } from "@/lib/tenant-store";
 import { hasPermission } from "@/lib/permissions";
@@ -158,7 +159,6 @@ export default function BusinessDashboard() {
   });
 
   const [recent, setRecent] = useState([]);
-  const [recentCustomers, setRecentCustomers] = useState([]);
   const [analytics, setAnalytics] = useState({
     days: [],
     top: [],
@@ -253,11 +253,6 @@ export default function BusinessDashboard() {
         }
 
         setRecent(dashboard.recentOrders || []);
-        setRecentCustomers(
-          Array.isArray(dashboard.recentCustomers)
-            ? dashboard.recentCustomers
-            : [],
-        );
 
         setAnalytics(
           dashboard.analytics || {
@@ -471,13 +466,17 @@ export default function BusinessDashboard() {
       value: Number(recordPeriodCounts.orders || 0),
       delta: recordDelta("orders"),
     },
-    {
-      key: "bookings",
-      icon: CalendarClock,
-      label: labels.bookingRecords,
-      value: Number(recordPeriodCounts.bookings || 0),
-      delta: recordDelta("bookings"),
-    },
+    ...(hasModule("bookings")
+      ? [
+          {
+            key: "bookings",
+            icon: CalendarClock,
+            label: labels.bookingRecords,
+            value: Number(recordPeriodCounts.bookings || 0),
+            delta: recordDelta("bookings"),
+          },
+        ]
+      : []),
   ];
 
   const revenuePeriodLabel =
@@ -568,20 +567,20 @@ export default function BusinessDashboard() {
       href: "/business/membership",
     },
     {
-      key: "products",
-      show: can("products"),
-      icon: Package,
-      label: labels.firstStat,
-      value: stats.products,
-      href: "/business/products",
-    },
-    {
       key: "categories",
       show: can("products"),
       icon: FolderTree,
       label: labels.fourthStat,
       value: stats.categories,
       href: "/business/categories",
+    },
+    {
+      key: "products",
+      show: can("products"),
+      icon: Package,
+      label: labels.firstStat,
+      value: stats.products,
+      href: "/business/products",
     },
     {
       key: "resources",
@@ -596,6 +595,16 @@ export default function BusinessDashboard() {
 
   const hasAnyActivity =
     stats.orders > 0 || stats.products > 0 || overview.totalCustomers > 0;
+
+  /*
+   * Empty dashboard cards are noise: hide the schedule card when there is
+   * neither a booking feature nor records to show, and hide the attention
+   * card when the business has no records/activity at all.
+   */
+  const showScheduleCard =
+    canViewOrders && (scheduleRecords.length > 0 || hasModule("bookings"));
+
+  const showAttentionCard = attentionItems.length > 0 || hasAnyActivity;
 
   const now = clock;
 
@@ -1128,7 +1137,9 @@ ${storefrontUrl}
           </div>
         </div>
 
-        <div className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div
+          className={`mt-2 grid gap-1.5 sm:gap-2 ${revenueMetrics.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+        >
           {revenueMetrics.map(({ key, icon: Icon, label, value, delta }) => (
             <div
               key={key}
@@ -1182,7 +1193,7 @@ ${storefrontUrl}
           <div>
             <h3 className="text-sm font-bold">Catalogue &amp; business details</h3>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Products, categories, resources and memberships.
+              Categories, products, resources and memberships.
             </p>
           </div>
         </div>
@@ -1227,63 +1238,67 @@ ${storefrontUrl}
           })}
         </div>
 
-        {canViewCustomers && recentCustomers.length > 0 && (
-          <div className="mt-2.5 border-t pt-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                Newest customers
-              </h4>
+        {canViewCustomers &&
+          (overview.totalCustomers > 0 || overview.newCustomers > 0) && (
+            <div className="mt-2.5 border-t pt-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  Customers
+                </h4>
 
-              <Link
-                href="/business/customers"
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-              >
-                View all
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
+                <Link
+                  href="/business/customers"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                >
+                  View all
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
 
-            <div className="mt-1.5 grid grid-cols-1 gap-0.5 sm:grid-cols-2">
-              {recentCustomers.slice(0, 4).map((customer) => {
-                const initial = String(customer.name || "?")
-                  .trim()
-                  .charAt(0)
-                  .toUpperCase();
-
-                return (
-                  <Link
-                    key={customer.id}
-                    href="/business/customers"
-                    className="flex items-center gap-2 rounded-md px-1 py-1 transition hover:bg-muted/60"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground">
-                      {initial}
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                <Link
+                  href="/business/customers"
+                  className="group flex items-center gap-2.5 rounded-xl border bg-card px-2.5 py-2 transition hover:bg-muted/50"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:bg-background">
+                    <Users className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[10px] font-medium text-muted-foreground sm:text-[11px]">
+                      Total customers
                     </span>
-
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11px] font-semibold">
-                        {customer.name || "Customer"}
-                      </span>
-                      <span className="block truncate text-[9px] text-muted-foreground">
-                        {customer.phone || "No phone"}
-                        {customer.createdAt
-                          ? ` · joined ${formatShortDate(customer.createdAt)}`
-                          : ""}
-                      </span>
+                    <span className="mt-0.5 block text-[13px] font-bold text-foreground sm:text-sm">
+                      {overview.totalCustomers}
                     </span>
+                  </span>
+                </Link>
 
-                  </Link>
-                );
-              })}
+                <Link
+                  href="/business/customers"
+                  className="group flex items-center gap-2.5 rounded-xl border bg-card px-2.5 py-2 transition hover:bg-muted/50"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:bg-background">
+                    <UserPlus className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[10px] font-medium text-muted-foreground sm:text-[11px]">
+                      New customers
+                    </span>
+                    <span className="mt-0.5 block text-[13px] font-bold text-foreground sm:text-sm">
+                      {overview.newCustomers}
+                    </span>
+                  </span>
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
+          )}
       </Card>
 
       {/* =====================================================
           NEEDS ATTENTION
       ====================================================== */}
 
+      {showAttentionCard && (
       <Card className="mb-3 rounded-lg p-2.5 shadow-none">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -1358,6 +1373,7 @@ ${storefrontUrl}
             </div>
           )}
       </Card>
+      )}
 
       {/* =====================================================
           QR / UPCOMING
@@ -1415,6 +1431,7 @@ ${storefrontUrl}
           </Card>
         )}
 
+        {showScheduleCard && (
         <Card className="rounded-2xl p-3 shadow-none sm:p-3.5 lg:col-span-12">
           <div className="mb-2.5 flex items-start justify-between gap-3">
             <div>
@@ -1534,6 +1551,7 @@ ${storefrontUrl}
             </div>
           )}
         </Card>
+        )}
 
       </div>
 
@@ -1620,19 +1638,22 @@ ${storefrontUrl}
           TREND
       ====================================================== */}
 
-      <div className="mb-4">
-        <DashboardCharts
-          analytics={analytics}
-          hasOrders={stats.orders > 0}
-          isSalon={isSalon}
-          type="trend"
-        />
-      </div>
+      {(analytics?.days?.length || 0) > 0 && stats.orders > 0 && (
+        <div className="mb-4">
+          <DashboardCharts
+            analytics={analytics}
+            hasOrders={stats.orders > 0}
+            isSalon={isSalon}
+            type="trend"
+          />
+        </div>
+      )}
 
       {/* =====================================================
           BOTTOM SECTION
       ====================================================== */}
 
+      {((analytics?.top?.length || 0) > 0 || recent.length > 0) && (
       <div className="grid items-start gap-3 lg:grid-cols-2">
         {/* TOP PRODUCTS / SERVICES */}
 
@@ -1640,6 +1661,7 @@ ${storefrontUrl}
 
         {/* RECENT ORDERS / APPOINTMENTS */}
 
+        {recent.length > 0 && (
         <Card className="rounded-xl p-4 shadow-none">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold">{labels.recentTitle}</h3>
@@ -1708,7 +1730,9 @@ ${storefrontUrl}
             </div>
           )}
         </Card>
+        )}
       </div>
+      )}
     </div>
   );
 }
