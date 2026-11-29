@@ -1226,7 +1226,7 @@ ${storefrontUrl}
                       <button
                         type="button"
                         onClick={() => setShowEditor(false)}
-                        className="h-11 flex-1 rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-muted"
+                        className="h-11 flex-1 rounded-xl bg-secondary px-4 text-sm font-semibold text-secondary-foreground transition hover:bg-secondary/80"
                       >
                         Cancel
                       </button>
@@ -1234,10 +1234,7 @@ ${storefrontUrl}
                       <button
                         type="button"
                         onClick={createCampaign}
-                        className="h-11 flex-1 rounded-xl px-4 text-sm font-semibold transition hover:opacity-90 bg-primary text-primary-foreground hover:bg-primary/90"
-                        style={{
-                          backgroundColor: primaryColor,
-                        }}
+                        className="h-11 flex-1 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
                       >
                         {editingId
                           ? "Update Advertisement"

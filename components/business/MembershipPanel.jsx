@@ -1663,15 +1663,16 @@ export default function MembershipPanel({ embedded = false }) {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="mt-5 flex gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
+                  className="flex-1"
                   onClick={() => setShowPlan(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
                   {editPlan ? "Save changes" : "Create plan"}
                 </Button>
               </div>
@@ -1786,15 +1787,16 @@ export default function MembershipPanel({ embedded = false }) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="mt-5 flex gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
+                  className="flex-1"
                   onClick={() => setShowEnroll(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
                   Enroll {enrollCustomerIds.length || ""}
                 </Button>
               </div>
@@ -2006,15 +2008,16 @@ export default function MembershipPanel({ embedded = false }) {
                 );
               })()}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="mt-5 flex gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
+                  className="flex-1"
                   onClick={() => setShowShared(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
                   Create shared membership
                 </Button>
               </div>
@@ -2064,15 +2067,16 @@ export default function MembershipPanel({ embedded = false }) {
                   </button>
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="mt-5 flex gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
+                  className="flex-1"
                   onClick={() => setTopup(null)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
                   Add contribution
                 </Button>
               </div>
@@ -2108,15 +2112,16 @@ export default function MembershipPanel({ embedded = false }) {
                   placeholder="Optional"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="mt-5 flex gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
+                  className="flex-1"
                   onClick={() => setShowGroup(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" variant="primary" className="flex-1" disabled={busy}>
                   Create group
                 </Button>
               </div>

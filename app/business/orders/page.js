@@ -66,7 +66,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   ArrowLeft,
@@ -8717,9 +8716,10 @@ function OrdersWorkspace() {
             </div>
           </div>
 
-          <DialogFooter>
+          <div className="mt-5 flex gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
+              className="flex-1"
               onClick={() => setCreateOpen(false)}
               disabled={creating}
             >
@@ -8727,9 +8727,10 @@ function OrdersWorkspace() {
             </Button>
 
             <Button
+              variant="primary"
+              className="flex-1"
               onClick={submitCreateOrder}
               disabled={creating}
-              className="bg-primary text-primary-foreground"
             >
               {creating ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -8745,7 +8746,7 @@ function OrdersWorkspace() {
                     ? "Create appointment"
                     : "Create order"}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

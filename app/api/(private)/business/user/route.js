@@ -22,8 +22,13 @@ export async function PUT(request) {
   const phone =
     body.phone !== undefined ? normalizePhone(body.phone) : undefined;
 
-  const email =
+  let email =
     body.email !== undefined ? String(body.email || "").trim() : undefined;
+
+  /* An empty email is "not provided", not a value to write: users.email has a
+   * unique constraint and multiple phone-only accounts legitimately have no
+   * email at all. */
+  if (email === "") email = undefined;
 
   if (name !== undefined && !name) {
     return err("Name is required", 400);
@@ -56,16 +61,40 @@ export async function PUT(request) {
     return err("Nothing to update", 400);
   }
 
+  if (email !== undefined) {
+    const { rows: taken } = await db.query(
+      `
+        SELECT id
+        FROM users
+        WHERE email=$1 AND id <> $2
+        LIMIT 1
+      `,
+      [email, user.userId],
+    );
+
+    if (taken.length) {
+      return err("This email is already in use", 409);
+    }
+  }
+
   values.push(user.userId);
 
-  await db.query(
-    `
-      UPDATE users
-      SET ${setParts.join(", ")}
-      WHERE id=$${index}
-    `,
-    values,
-  );
+  try {
+    await db.query(
+      `
+        UPDATE users
+        SET ${setParts.join(", ")}
+        WHERE id=$${index}
+      `,
+      values,
+    );
+  } catch (updateError) {
+    if (updateError?.code === "23505") {
+      return err("This email is already in use", 409);
+    }
+
+    throw updateError;
+  }
 
   const { rows } = await db.query(
     `

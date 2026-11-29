@@ -671,7 +671,7 @@ export default function StorefrontHeader({
 
             {showDeliveryAddress && todayHours !== "Open 24 hours" && (
               <span
-                className={`max-w-[8rem] whitespace-normal break-words text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
+                className={`max-w-[8rem] truncate text-[11px] leading-tight sm:max-w-[12rem] ${ onLight ? "text-neutral-500" : "text-white/80" }`}
                 title={defaultAddress.line}
               >
                 Deliver to {defaultAddress.line}

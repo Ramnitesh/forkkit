@@ -733,15 +733,21 @@ export default function BusinessCustomersPage() {
                   placeholder="Optional"
                 />
               </div>
-              <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <div className="mt-5 flex gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
+                  className="flex-1"
                   onClick={() => setShowAdd(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={adding}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="flex-1"
+                  disabled={adding}
+                >
                   {adding ? "Adding..." : "Add customer"}
                 </Button>
               </div>

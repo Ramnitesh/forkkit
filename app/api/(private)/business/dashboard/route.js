@@ -32,6 +32,14 @@ const ORDER_RECORD_SQL = `(
     AND NULLIF("scheduledAt", '') IS NULL
   )
 )`;
+/* Mirrors getRecordKind(): mode wins, then the scheduled slot. */
+const BOOKING_RECORD_SQL = `(
+  LOWER(TRIM(COALESCE(mode, ''))) IN (${BOOKING_MODE_SQL})
+  OR (
+    LOWER(TRIM(COALESCE(mode, ''))) NOT IN (${ORDER_MODE_SQL})
+    AND NULLIF("scheduledAt", '') IS NOT NULL
+  )
+)`;
 
 function buildAnalytics(orders) {
   const now = new Date();
@@ -203,6 +211,54 @@ export async function GET(request) {
             SELECT
               COUNT(*)::int AS orders,
               COUNT(*) FILTER (WHERE "createdAt" >= $2)::int AS today,
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $2 AND status = ANY($6) AND ${ORDER_RECORD_SQL}
+              )::int AS "todayOrders",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $2 AND status = ANY($6) AND ${BOOKING_RECORD_SQL}
+              )::int AS "todayBookings",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $5 AND status = ANY($6) AND ${ORDER_RECORD_SQL}
+              )::int AS "weekOrders",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $5 AND status = ANY($6) AND ${BOOKING_RECORD_SQL}
+              )::int AS "weekBookings",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $3 AND status = ANY($6) AND ${ORDER_RECORD_SQL}
+              )::int AS "monthOrders",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $3 AND status = ANY($6) AND ${BOOKING_RECORD_SQL}
+              )::int AS "monthBookings",
+              COUNT(*) FILTER (
+                WHERE status = ANY($6) AND ${ORDER_RECORD_SQL}
+              )::int AS "allOrders",
+              COUNT(*) FILTER (
+                WHERE status = ANY($6) AND ${BOOKING_RECORD_SQL}
+              )::int AS "allBookings",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $7 AND "createdAt" < $2
+                  AND status = ANY($6) AND ${ORDER_RECORD_SQL}
+              )::int AS "prevTodayOrders",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $7 AND "createdAt" < $2
+                  AND status = ANY($6) AND ${BOOKING_RECORD_SQL}
+              )::int AS "prevTodayBookings",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $8 AND "createdAt" < $5
+                  AND status = ANY($6) AND ${ORDER_RECORD_SQL}
+              )::int AS "prevWeekOrders",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $8 AND "createdAt" < $5
+                  AND status = ANY($6) AND ${BOOKING_RECORD_SQL}
+              )::int AS "prevWeekBookings",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $9 AND "createdAt" < $3
+                  AND status = ANY($6) AND ${ORDER_RECORD_SQL}
+              )::int AS "prevMonthOrders",
+              COUNT(*) FILTER (
+                WHERE "createdAt" >= $9 AND "createdAt" < $3
+                  AND status = ANY($6) AND ${BOOKING_RECORD_SQL}
+              )::int AS "prevMonthBookings",
               COUNT(*) FILTER (WHERE "createdAt" >= $3)::int AS month,
               COUNT(*) FILTER (WHERE ${OPEN_STATUS_SQL})::int AS open,
               COUNT(*) FILTER (
@@ -234,6 +290,11 @@ export async function GET(request) {
           todayStart.toISOString(),
           monthStart.toISOString(),
           staffScopeId,
+          weekStart.toISOString(),
+          REVENUE_STATUSES,
+          yesterdayStart.toISOString(),
+          prevWeekStart.toISOString(),
+          lastMonthStart.toISOString(),
         ],
       ),
       db.query(
@@ -498,6 +559,38 @@ export async function GET(request) {
       overview: {
         ordersToday: Number(totals.today || 0),
         ordersThisMonth: Number(totals.month || 0),
+        recordCounts: {
+          today: {
+            orders: Number(totals.todayOrders || 0),
+            bookings: Number(totals.todayBookings || 0),
+          },
+          week: {
+            orders: Number(totals.weekOrders || 0),
+            bookings: Number(totals.weekBookings || 0),
+          },
+          month: {
+            orders: Number(totals.monthOrders || 0),
+            bookings: Number(totals.monthBookings || 0),
+          },
+          all: {
+            orders: Number(totals.allOrders || 0),
+            bookings: Number(totals.allBookings || 0),
+          },
+          previous: {
+            today: {
+              orders: Number(totals.prevTodayOrders || 0),
+              bookings: Number(totals.prevTodayBookings || 0),
+            },
+            week: {
+              orders: Number(totals.prevWeekOrders || 0),
+              bookings: Number(totals.prevWeekBookings || 0),
+            },
+            month: {
+              orders: Number(totals.prevMonthOrders || 0),
+              bookings: Number(totals.prevMonthBookings || 0),
+            },
+          },
+        },
         openOrders: Number(totals.open || 0),
         unpaidOrders: Number(totals.unpaid || 0),
         unpaidAmount: Number(totals.unpaidAmount || 0),

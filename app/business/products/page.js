@@ -71,6 +71,7 @@ import {
   Camera,
   Keyboard,
   Layers,
+  Lock,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -535,6 +536,9 @@ function ProductsInner() {
   const scanTimerRef = useRef(null);
   const [bulkStockOpen, setBulkStockOpen] = useState(false);
   const [bulkDraft, setBulkDraft] = useState({});
+  const [bulkProductIds, setBulkProductIds] = useState([]);
+  const [bulkPickerOpen, setBulkPickerOpen] = useState(false);
+  const [bulkPickerQuery, setBulkPickerQuery] = useState("");
   const [adjustingId, setAdjustingId] = useState(null);
 
   const [f, setF] = useState(BLANK);
@@ -707,6 +711,10 @@ function ProductsInner() {
   const freePlan = isFreePlan(t);
 
   const productLimit = getProductLimit(t);
+
+  const productCountLabel = Number.isFinite(productLimit)
+    ? `${items.length}/${productLimit}`
+    : `${items.length} · unlimited`;
 
   const imageLimit = getImageLimit(t);
 
@@ -1773,6 +1781,18 @@ function ProductsInner() {
   const outOfStockProducts = trackedProducts.filter(
     (p) => Number(p.stockQty) <= 0,
   );
+  const barcodeProductCount = items.filter((p) => Boolean(p.barcode)).length;
+
+  const bulkProducts = items.filter((p) => bulkProductIds.includes(p.id));
+  const bulkPickerProducts = items.filter((p) => {
+    if (bulkProductIds.includes(p.id)) return false;
+    const term = bulkPickerQuery.trim().toLowerCase();
+    if (!term) return true;
+    return (
+      String(p.name || "").toLowerCase().includes(term) ||
+      String(skuFor(p, cats) || "").toLowerCase().includes(term)
+    );
+  });
 
   const stockStatus = (p) => {
     if (p.stockQty === null || p.stockQty === undefined) return "untracked";
@@ -1835,14 +1855,40 @@ function ProductsInner() {
     });
 
     setBulkDraft(draft);
+    setBulkProductIds(trackedProducts.map((p) => p.id));
+    setBulkPickerOpen(false);
+    setBulkPickerQuery("");
     setBulkStockOpen(true);
   };
 
-  const applyBulkStock = async () => {
-    const changes = trackedProducts.filter(
-      (p) =>
-        String(p.stockQty ?? 0) !== String(bulkDraft[p.id] ?? p.stockQty ?? 0),
+  const addBulkProduct = (product) => {
+    setBulkProductIds((ids) =>
+      ids.includes(product.id) ? ids : [...ids, product.id],
     );
+    setBulkDraft((draft) => ({
+      ...draft,
+      [product.id]: draft[product.id] ?? String(product.stockQty ?? 0),
+    }));
+  };
+
+  const removeBulkProduct = (productId) => {
+    setBulkProductIds((ids) => ids.filter((id) => id !== productId));
+    setBulkDraft((draft) => {
+      const next = { ...draft };
+      delete next[productId];
+      return next;
+    });
+  };
+
+  const applyBulkStock = async () => {
+    const changes = bulkProducts.filter((p) => {
+      const current =
+        p.stockQty === null || p.stockQty === undefined
+          ? ""
+          : String(p.stockQty);
+      const next = bulkDraft[p.id] ?? "";
+      return current !== next;
+    });
 
     if (changes.length === 0) {
       setBulkStockOpen(false);
@@ -2253,18 +2299,7 @@ function ProductsInner() {
 
       {!salonMode && (
         <>
-          <div className="mb-2 grid grid-cols-5 gap-2 sm:mb-3 sm:gap-3">
-            <StatCard
-              icon={Package}
-              labelTitle="Total SKUs"
-              label={
-                <>
-                  <span className="sm:hidden">SKU</span>
-                  <span className="hidden sm:inline">Total SKUs</span>
-                </>
-              }
-              value={items.length}
-            />
+          <div className="mb-2 grid grid-cols-3 gap-2 sm:mb-3 sm:gap-3 lg:grid-cols-5">
             <StatCard
               icon={CheckCircle2}
               labelTitle="In Stock"
@@ -2318,6 +2353,34 @@ function ProductsInner() {
                 }, 0),
               )}
             />
+
+            {hasProductBarcode ? (
+              <StatCard
+                icon={Barcode}
+                labelTitle="Barcode added"
+                label={
+                  <>
+                    <span className="sm:hidden">Barcode</span>
+                    <span className="hidden sm:inline">Barcode added</span>
+                  </>
+                }
+                value={barcodeProductCount}
+              />
+            ) : (
+              <Link
+                href={featureDetailsHref("productBarcode")}
+                title="See how Product Barcode helps"
+                className="flex h-full min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-2.5 text-[8px] font-semibold text-amber-700 transition hover:border-amber-400 hover:bg-amber-100 sm:text-[9px]"
+              >
+                <span className="relative flex items-center justify-center">
+                  <Barcode className="h-3.5 w-3.5 opacity-50" />
+                  <Lock className="absolute -bottom-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-amber-50" />
+                </span>
+                <span className="w-full truncate text-center">
+                  Barcode added
+                </span>
+              </Link>
+            )}
           </div>
 
           <div className="mb-2 flex flex-nowrap items-center gap-2 sm:mb-3 sm:justify-between">
@@ -2691,6 +2754,10 @@ function ProductsInner() {
             )}
           </div>
         </div>
+
+        <p className="text-xs text-muted-foreground">
+          Added {productCountLabel} {labels.items.toLowerCase()}
+        </p>
 
         {selectedCategories.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1 pt-1">
@@ -3402,42 +3469,153 @@ function ProductsInner() {
       )}
 
       {/* BULK STOCK UPDATE */}
-      <Dialog open={bulkStockOpen} onOpenChange={setBulkStockOpen}>
+      <Dialog
+        open={bulkStockOpen}
+        onOpenChange={(value) => {
+          setBulkStockOpen(value);
+
+          if (!value) {
+            setBulkPickerOpen(false);
+            setBulkPickerQuery("");
+          }
+        }}
+      >
         <DialogContent className="w-[calc(100vw-1rem)] max-w-lg sm:w-full">
           <DialogHeader>
             <DialogTitle>Bulk Stock Update</DialogTitle>
+            <p className="text-xs text-muted-foreground">
+              {bulkProducts.length} product
+              {bulkProducts.length !== 1 ? "s" : ""} selected. Add more
+              products below, then set their new stock quantities.
+            </p>
           </DialogHeader>
-          <div className="max-h-[60vh] space-y-2 overflow-y-auto">
-            {trackedProducts.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between rounded-lg border p-2.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{p.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {skuFor(p, cats)}
-                  </p>
+
+          <div className="max-h-[46vh] space-y-2 overflow-y-auto">
+            {bulkProducts.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+                No products selected. Use “Add more products” below to choose
+                products.
+              </p>
+            ) : (
+              bulkProducts.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center gap-2 rounded-lg border p-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{p.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {skuFor(p, cats)}
+                    </p>
+                  </div>
+
+                  <Input
+                    type="number"
+                    min="0"
+                    aria-label={`Stock quantity for ${p.name}`}
+                    className="w-20 text-center sm:w-24"
+                    value={bulkDraft[p.id] ?? String(p.stockQty ?? 0)}
+                    onChange={(e) =>
+                      setBulkDraft((draft) => ({
+                        ...draft,
+                        [p.id]: e.target.value,
+                      }))
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    aria-label={`Remove ${p.name} from bulk update`}
+                    className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => removeBulkProduct(p.id)}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                <Input
-                  type="number"
-                  min="0"
-                  className="w-24 text-center"
-                  value={bulkDraft[p.id] ?? String(p.stockQty ?? 0)}
-                  onChange={(e) =>
-                    setBulkDraft((d) => ({ ...d, [p.id]: e.target.value }))
-                  }
-                />
-              </div>
-            ))}
+              ))
+            )}
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setBulkStockOpen(false)}>
+
+          {bulkProductIds.length < items.length ? (
+            bulkPickerOpen ? (
+              <div className="rounded-lg border p-2">
+                <div className="relative mb-2">
+                  <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    autoFocus
+                    value={bulkPickerQuery}
+                    onChange={(e) => setBulkPickerQuery(e.target.value)}
+                    placeholder="Search products by name or SKU"
+                    className="h-9 pl-8"
+                  />
+                </div>
+
+                <div className="max-h-40 space-y-1 overflow-y-auto">
+                  {bulkPickerProducts.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-muted-foreground">
+                      No products found.
+                    </p>
+                  ) : (
+                    bulkPickerProducts.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => addBulkProduct(p)}
+                        className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                      >
+                        <span className="min-w-0 truncate text-xs font-medium">
+                          {p.name}
+                        </span>
+                        <span className="shrink-0 text-[10px] text-muted-foreground">
+                          {skuFor(p, cats)}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="mt-2 w-full"
+                  onClick={() => {
+                    setBulkPickerOpen(false);
+                    setBulkPickerQuery("");
+                  }}
+                >
+                  Done adding
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-2 w-full"
+                onClick={() => setBulkPickerOpen(true)}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Add more products ({items.length - bulkProductIds.length}{" "}
+                available)
+              </Button>
+            )
+          ) : (
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              All products have been added.
+            </p>
+          )}
+
+          <div className="mt-5 flex gap-2">
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={() => setBulkStockOpen(false)}
+            >
               Cancel
             </Button>
             <Button
+              variant="primary"
+              className="flex-1"
               onClick={applyBulkStock}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               Apply Changes
             </Button>
@@ -3648,9 +3826,8 @@ function ProductsInner() {
                 BARCODE & PRINT LABEL
             ================================================= */}
 
-            {hasProductBarcode && (
-              <div className="rounded-xl border bg-neutral-50/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div className="rounded-xl border bg-neutral-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                   <div className="flex items-center gap-2">
                     <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
                       <Barcode className="h-4 w-4" />
@@ -3662,12 +3839,25 @@ function ProductsInner() {
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-white px-2 py-1 font-mono text-[10px] text-muted-foreground ring-1 ring-neutral-200">
-                    {f.barcode ? "Ready to print" : "Optional"}
-                  </span>
+                  {hasProductBarcode ? (
+                    <span className="rounded-full bg-white px-2 py-1 font-mono text-[10px] text-muted-foreground ring-1 ring-neutral-200">
+                      {f.barcode ? "Ready to print" : "Optional"}
+                    </span>
+                  ) : (
+                    <Link
+                      href={featureDetailsHref("productBarcode")}
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-primary ring-1 ring-primary/20 transition hover:bg-primary/5"
+                      title="See how Product Barcode helps"
+                    >
+                      Enable barcode feature
+                      <ArrowUpRight className="h-3 w-3 shrink-0" />
+                    </Link>
+                  )}
                 </div>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+                {hasProductBarcode && (
+                  <>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
                   <div>
                     <Label className="text-xs">Barcode value</Label>
                     <Input
@@ -3761,9 +3951,10 @@ function ProductsInner() {
                       {label}
                     </label>
                   ))}
-                </div>
+                    </div>
+                  </>
+                )}
               </div>
-            )}
 
             {/* =================================================
                 IMAGES
@@ -4134,25 +4325,36 @@ function ProductsInner() {
                 SAVE
             ================================================= */}
 
-            <Button
-              onClick={save}
-              className="w-full h-11 mt-2 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
-              disabled={saving}
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            <div className="mt-5 flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-11 flex-1"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={save}
+                variant="primary"
+                className="h-11 flex-1"
+                disabled={saving}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
 
-                  {uploadingImage
-                    ? `Saving & uploading images...`
-                    : "Saving..."}
-                </>
-              ) : editing ? (
-                `Save changes`
-              ) : (
-                labels.addItem
-              )}
-            </Button>
+                    {uploadingImage
+                      ? `Saving & uploading images...`
+                      : "Saving..."}
+                  </>
+                ) : editing ? (
+                  `Save changes`
+                ) : (
+                  labels.addItem
+                )}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -4349,18 +4551,6 @@ function ProductRow({
                         {p.barcode}
                       </span>
                     </button>
-                  ) : !salonMode ? (
-                    <Link
-                      href={featureDetailsHref("productBarcode")}
-                      className="inline-flex max-w-full items-center gap-1.5 text-[10px] font-medium text-neutral-400 transition hover:text-primary"
-                      title="See how Product Barcode helps"
-                    >
-                      <span className="inline-block w-10 shrink-0 text-neutral-300">
-                        <EanBarcode value={barcodeFor(p)} />
-                      </span>
-                      <span className="truncate">Enable barcode feature</span>
-                      <ArrowUpRight className="h-3 w-3 shrink-0" />
-                    </Link>
                   ) : (
                     <span />
                   )}

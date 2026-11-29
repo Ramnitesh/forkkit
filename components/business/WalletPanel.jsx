@@ -573,14 +573,15 @@ export default function WalletPanel({ embedded = false }) {
 
             <div className="mt-5 flex gap-2">
               <Button
-                variant="outline"
-                className="flex-1 border border-input bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                variant="secondary"
+                className="flex-1"
                 onClick={() => setAdjustCustomer(null)}
               >
                 Cancel
               </Button>
               <Button
-                className="flex-1 bg-primary text-primary-foreground"
+                variant="primary"
+                className="flex-1"
                 onClick={submitAdjust}
                 disabled={adjusting}
               >

@@ -18,15 +18,21 @@ function inr(value) {
 
 function StatCard({ icon: Icon, label, value, hint }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <div className="flex items-center gap-2 text-slate-500">
-        <Icon className="h-4 w-4" />
-        <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
+    <div className="h-auto w-full rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+      <div className="flex min-w-0 items-center gap-2 text-neutral-700">
+        <Icon className="h-4 w-4 shrink-0" />
+        <span className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wide sm:text-xs">
+          {label}
+        </span>
       </div>
 
-      <div className="mt-2 text-xl font-black text-slate-900 sm:text-2xl">{value}</div>
+      <div className="mt-1 min-w-0 break-words text-[10px] font-medium text-foreground sm:text-[11px]">
+        {value}
+      </div>
 
-      {hint ? <div className="mt-1 text-xs text-slate-400">{hint}</div> : null}
+      {hint ? (
+        <div className="mt-0.5 truncate text-[9px] text-slate-400">{hint}</div>
+      ) : null}
     </div>
   );
 }
@@ -167,7 +173,7 @@ export default function PartnerDashboardPage() {
 
       {/* STATS */}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
         <StatCard
           icon={Share2}
           label="Referred merchants"

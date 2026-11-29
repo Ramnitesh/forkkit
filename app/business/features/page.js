@@ -205,7 +205,7 @@ const FEATURE_GUIDES = {
   },
   productBarcode: {
     bestFor: "Choose this if your team identifies products by scanning labels or needs to print product barcode labels.",
-    helps: "Create and search product barcodes, scan items, and print labels for your products.",
+    helps: "Create and search product barcodes, scan items, and print labels for your products. Scan with your phone camera or any barcode scanner — no additional machine required.",
     example: "A staff member can scan a labeled product instead of searching for it by name.",
     includes: [
       "Create, edit, view, and search product barcodes",

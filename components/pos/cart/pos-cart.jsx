@@ -282,7 +282,7 @@ export default function PosCart({
           {lockEdits && canUnlockEdit && onUnlockEdit ? (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-warning/20 bg-warning-surface px-2 py-1.5">
               <p className="text-[10px] font-semibold text-warning-foreground">
-                Completed order is locked
+                This order is locked. Unlock it to make changes.
               </p>
               <Button
                 type="button"
@@ -292,7 +292,7 @@ export default function PosCart({
                 onClick={onUnlockEdit}
               >
                 <PencilLine className="mr-1 h-3 w-3" />
-                Edit
+                Unlock
               </Button>
             </div>
           ) : null}

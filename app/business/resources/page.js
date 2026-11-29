@@ -1031,7 +1031,7 @@ export default function BusinessResourcesPage() {
 
             <div className="mt-5 flex gap-2">
               <Button
-                variant="outline"
+                variant="secondary"
                 className="flex-1"
                 onClick={closeDialog}
               >
