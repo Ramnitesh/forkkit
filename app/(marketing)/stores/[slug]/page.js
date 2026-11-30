@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import JsonLd from "@/components/seo/json-ld";
 import { getTenantOrigin } from "@/lib/navigation";
+import { isPublicTenantSlug } from "@/lib/public-tenants";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -56,6 +57,16 @@ function storeFaq(tenant, products) {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+
+  if (!isPublicTenantSlug(slug)) {
+    return pageMetadata({
+      title: "Store not found | Indocia",
+      description: "This Indocia storefront is not available.",
+      path: `/stores/${slug}`,
+      robots: { index: false, follow: true },
+    });
+  }
+
   const tenant = await loadStoreProfile(slug);
 
   if (!tenant) {
@@ -90,6 +101,9 @@ export async function generateMetadata({ params }) {
 
 export default async function StoreProfilePage({ params }) {
   const { slug } = await params;
+
+  if (!isPublicTenantSlug(slug)) notFound();
+
   const tenant = await loadStoreProfile(slug);
 
   if (!tenant) notFound();
@@ -113,9 +127,6 @@ export default async function StoreProfilePage({ params }) {
         description: tenant.seoDesc || tenant.tagline || `${tenant.name} on Indocia`,
         url: origin,
         image: firstImage(tenant.logo) || firstImage(tenant.banner),
-        telephone: tenant.phone || tenant.whatsappNumber || undefined,
-        email: tenant.email || undefined,
-        address: tenant.address || undefined,
         areaServed: "India",
         sameAs: [url, origin, ...socialLinks(tenant.socialLinks)].filter(Boolean),
       },

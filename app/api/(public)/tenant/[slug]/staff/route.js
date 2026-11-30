@@ -8,6 +8,8 @@ import { tenantSuspendedGuard } from "@/api/_lib/tenant-guard";
  * GET /api/tenant/:slug/staff - active team members a customer can
  * request when booking (id + name only, minimal public payload).
  *
+ * Roles are internal and are never included in the public response.
+ *
  * Gated on `teams` like the rest of the area, but returns an EMPTY list
  * rather than a 403: this is an unauthenticated endpoint feeding a
  * storefront picker, and an error response there would break the page
@@ -45,7 +47,7 @@ export async function GET(request, { params }) {
 
     const { rows } = await db.query(
       `
-        SELECT id, name, role
+        SELECT id, name
         FROM users
         WHERE "tenantId" = $1
           AND "isActive" = true

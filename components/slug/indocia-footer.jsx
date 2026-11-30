@@ -39,29 +39,6 @@ export default function IndociaFooter({ primaryColor }) {
         className="mt-2 text-[10px] text-white/50"
         style={{ color: getReadableColor(primaryColor || "#111827") }}
       >
-        <a
-          href="https://indocia.in/stores"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold underline"
-        >
-          All stores
-        </a>
-        <span className="mx-2">·</span>
-        <a
-          href="https://indocia.in/products"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold underline"
-        >
-          Products
-        </a>
-      </p>
-
-      <p
-        className="mt-2 text-[10px] text-white/50"
-        style={{ color: getReadableColor(primaryColor || "#111827") }}
-      >
         © {new Date().getFullYear()} Indocia · All rights reserved
       </p>
     </div>
