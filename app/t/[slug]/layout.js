@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { headers } from "next/headers";
 
 import CouponCapture from "@/components/slug/coupon-capture";
@@ -9,48 +8,10 @@ import { TenantThemeProvider } from "@/components/slug/tenant-theme-provider";
 import VisitorTracker from "@/components/analytics/VisitorTracker";
 import brandTheme from "@/lib/brand-theme";
 import { BOOKINGS_KEY, PREMIUM_STOREFRONT_KEY } from "@/lib/modules";
+import { getPublicTenant } from "@/lib/storefront-data";
 
 const iconVersion = "v=20260918";
 const ROOT_DOMAIN = "indocia.in";
-
-/* =========================================================
-   TENANT FETCH
-========================================================= */
-
-const getTenant = cache(async (slug, host, protocol) => {
-  if (!host) {
-    return null;
-  }
-
-  try {
-    const response = await fetch(
-      `${protocol}://${host}/api/tenant/${encodeURIComponent(slug)}`,
-      {
-        cache: "no-store",
-      },
-    );
-
-    /*
-     * A non-OK response is an expected storefront state, not a failure:
-     * 404 is a store that does not exist and 403 is one the platform has
-     * suspended. The page renders its own "Store not found" / "Temporarily
-     * unavailable" screen for both, so metadata and structured data must
-     * degrade to their generic defaults rather than turning this ordinary
-     * case into a console error.
-     */
-    if (!response.ok) {
-      return null;
-    }
-
-    const data = await response.json();
-
-    return data?.tenant || null;
-  } catch {
-    /* Unreachable store API (DNS, refused connection, bad JSON). Also a
-       non-event for a storefront shell that has its own unavailable state. */
-    return null;
-  }
-});
 
 /*
  * Metadata for a store we cannot describe - an unknown slug, a suspended
@@ -314,13 +275,11 @@ export async function generateMetadata({ params }) {
 
     const host = requestHeaders.get("host");
 
-    const protocol = requestHeaders.get("x-forwarded-proto") || "https";
-
     if (!host) {
       throw new Error("Unable to determine request host");
     }
 
-    const tenant = await getTenant(slug, host, protocol);
+    const tenant = await getPublicTenant(slug);
 
     if (!tenant) {
       /*
@@ -453,15 +412,7 @@ export default async function TenantLayout({ children, params }) {
   let canonicalUrl = `https://${slug}.${ROOT_DOMAIN}`;
 
   try {
-    const requestHeaders = await headers();
-
-    const host = requestHeaders.get("host");
-
-    const protocol = requestHeaders.get("x-forwarded-proto") || "https";
-
-    if (host) {
-      tenant = await getTenant(slug, host, protocol);
-    }
+    tenant = await getPublicTenant(slug);
   } catch (error) {
     console.error("Tenant structured data error:", error);
   }

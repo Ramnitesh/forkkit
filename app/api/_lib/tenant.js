@@ -56,9 +56,9 @@ export async function getTenantById(db, tenantId) {
  * activations by the caller (`/api/tenant/:slug` adds `enabledModules`).
  * This keeps the public path a single cheap query with no module imports.
  *
- * Also returns `status` / `suspensionReason` so callers can tell "no such
- * store" (404) apart from "suspended by the platform" (403) - see
- * lib/tenant-access.js.
+ * Internal platform state (`status`, `suspensionReason`) is deliberately not
+ * exposed here. Suspension is checked separately with `tenantSuspendedGuard`,
+ * which re-reads access from the database and returns the 403 response.
  */
 export async function getPublicTenantBySlug(db, slug) {
   const { rows } = await db.query(
@@ -94,9 +94,7 @@ export async function getPublicTenantBySlug(db, slug) {
       t."posSettings",
       t."paymentSettings",
       t."returnSettings",
-      t."orderStatusSettings",
-      t.status,
-      t."suspensionReason"
+      t."orderStatusSettings"
 
     FROM tenants t
     WHERE t.slug = $1

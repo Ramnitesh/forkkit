@@ -7,6 +7,7 @@ import {
 import { INDUSTRIES_WITH_CITIES } from "@/lib/industries";
 import { CITIES } from "@/lib/cities";
 import { getAllPosts } from "@/lib/blog";
+import { isPublicTenantSlug } from "@/lib/public-tenants";
 
 function pathEntry(path, priority = 0.7, changeFrequency = "monthly") {
   return {
@@ -76,6 +77,7 @@ export default async function sitemap() {
       FROM tenants
       WHERE slug IS NOT NULL
         AND TRIM(slug) <> ''
+        AND COALESCE(status, 'active') <> 'suspended'
       ORDER BY slug ASC
     `);
 
@@ -103,11 +105,15 @@ export default async function sitemap() {
         priority: 0.8,
       });
 
-      entries.push({
-        url: `${ROOT_DOMAIN}/stores/${slug}`,
-        changeFrequency: "weekly",
-        priority: 0.8,
-      });
+      // Root-domain store profiles are demo-only; real storefronts live on
+      // their own subdomain and are indexed there.
+      if (isPublicTenantSlug(slug)) {
+        entries.push({
+          url: `${ROOT_DOMAIN}/stores/${slug}`,
+          changeFrequency: "weekly",
+          priority: 0.8,
+        });
+      }
     }
   } catch (error) {
     /*
@@ -154,6 +160,10 @@ export default async function sitemap() {
         changeFrequency: "weekly",
         priority: 0.6,
       });
+
+      // Root-domain product pages are demo-only. Real tenant products stay
+      // indexed on the tenant's own subdomain.
+      if (!isPublicTenantSlug(tenantSlug)) continue;
 
       entries.push({
         url: `${ROOT_DOMAIN}/stores/${tenantSlug}/products/${encodeURIComponent(ref)}`,

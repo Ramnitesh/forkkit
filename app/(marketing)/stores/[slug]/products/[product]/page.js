@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import JsonLd from "@/components/seo/json-ld";
 import { getTenantOrigin } from "@/lib/navigation";
+import { isPublicTenantSlug } from "@/lib/public-tenants";
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -20,6 +21,16 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
   const { slug: tenantSlug, product: productSlug } = await params;
+
+  if (!isPublicTenantSlug(tenantSlug)) {
+    return pageMetadata({
+      title: "Product not found | Indocia",
+      description: "This store product is not available.",
+      path: `/stores/${tenantSlug}/products/${productSlug}`,
+      robots: { index: false, follow: true },
+    });
+  }
+
   const row = await loadStoreProduct(tenantSlug, productSlug);
 
   if (!row) {
@@ -69,6 +80,9 @@ export async function generateMetadata({ params }) {
 
 export default async function StoreProductPage({ params }) {
   const { slug: tenantSlug, product: productSlug } = await params;
+
+  if (!isPublicTenantSlug(tenantSlug)) notFound();
+
   const row = await loadStoreProduct(tenantSlug, productSlug);
 
   if (!row) notFound();

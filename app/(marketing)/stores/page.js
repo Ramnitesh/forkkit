@@ -3,6 +3,7 @@ import Link from "next/link";
 import JsonLd from "@/components/seo/json-ld";
 import { getDb } from "@/lib/mongodb";
 import { getTenantOrigin } from "@/lib/navigation";
+import { PUBLIC_TENANT_SLUGS } from "@/lib/public-tenants";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -24,15 +25,19 @@ async function loadStores() {
   try {
     const db = getDb();
 
-    const { rows: tenants } = await db.query(`
-      SELECT id, slug, name, tagline, logo, industry
-      FROM tenants
-      WHERE COALESCE(status, 'active') <> 'suspended'
-        AND slug IS NOT NULL
-        AND TRIM(slug) <> ''
-      ORDER BY name ASC
-      LIMIT 500
-    `);
+    const { rows: tenants } = await db.query(
+      `
+        SELECT id, slug, name, tagline, logo, industry
+        FROM tenants
+        WHERE COALESCE(status, 'active') <> 'suspended'
+          AND slug IS NOT NULL
+          AND TRIM(slug) <> ''
+          AND slug = ANY($1::text[])
+        ORDER BY name ASC
+        LIMIT 500
+      `,
+      [PUBLIC_TENANT_SLUGS],
+    );
 
     if (!tenants.length) return [];
 
