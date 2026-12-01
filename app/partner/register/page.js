@@ -19,7 +19,7 @@ import { normalizePhone } from "@/lib/phone";
 export default function PartnerRegisterPage() {
   const router = useRouter();
 
-  const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [form, setForm] = useState({ name: "", phone: "" });
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -256,19 +256,7 @@ export default function PartnerRegisterPage() {
           </div>
 
           <div>
-            <label htmlFor="partner-register-email" className="text-sm font-medium text-slate-700">
-              Email <span className="text-slate-400">(optional)</span>
-            </label>
-
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => update("email", e.target.value)}
-              disabled={otpSent}
-              placeholder="you@example.com"
-              id="partner-register-email"
-              className="mt-1 w-full"
-            />
+            {/* Email input removed */}
           </div>
 
           {otpSent ? (

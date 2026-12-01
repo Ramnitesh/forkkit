@@ -169,7 +169,7 @@ export default function TenantsTable({ tenants, onView }) {
                 </td>
 
                 <td className="px-5 py-4">
-                  <div>{tenant.email || "-"}</div>
+                  {/* {tenant.email || "-"} */}
 
                   {tenant.whatsappNumber && (
                     <div className="text-xs text-green-600 flex items-center gap-1 mt-1">

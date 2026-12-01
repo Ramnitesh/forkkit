@@ -722,17 +722,8 @@ export default function BusinessCustomersPage() {
                   required
                 />
               </div>
-              <div>
-                <Label>Email</Label>
-                <Input
-                  type="email"
-                  value={form.email}
-                  onChange={(event) =>
-                    setForm({ ...form, email: event.target.value })
-                  }
-                  placeholder="Optional"
-                />
-              </div>
+              {/* Email input removed */}
+
               <div className="mt-5 flex gap-2">
                 <Button
                   type="button"

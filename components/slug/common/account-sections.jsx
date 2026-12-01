@@ -1258,14 +1258,18 @@ function ProfileTab({ customer, onSaved, onBack, backLabel }) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="profile-email">Email (optional)</Label>
+          {/* <Label htmlFor="profile-email">Email (optional)</Label>
           <Input
             id="profile-email"
             type="email"
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-          />
+          /> */}
+          <div className="flex items-center gap-2 rounded-lg border bg-neutral-50 px-3 py-2 text-sm text-muted-foreground">
+            <Phone className="h-4 w-4" />
+            {normalizePhone(customer.phone)}
+          </div>
         </div>
 
         <div className="space-y-2">

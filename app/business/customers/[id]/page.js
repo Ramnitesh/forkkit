@@ -383,17 +383,8 @@ export default function CustomerDetailsPage() {
                   onChange={(value) => setForm({ ...form, phone: value })}
                 />
               </div>
-              <div>
-                <Label>Email</Label>
-                <Input
-                  type="email"
-                  value={form.email}
-                  onChange={(event) =>
-                    setForm({ ...form, email: event.target.value })
-                  }
-                  placeholder="Email"
-                />
-              </div>
+              {/* Email input removed */}
+
             </div>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button

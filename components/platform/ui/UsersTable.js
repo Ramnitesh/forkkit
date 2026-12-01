@@ -31,9 +31,7 @@ export default function UsersTable({ users }) {
                     {user.name || user.ownerName || "Unnamed"}
                   </div>
 
-                  <div className="text-xs text-slate-400">
-                    {user.email || "-"}
-                  </div>
+                  {/* {user.email || "-"} */}
 
                   {user.phone && (
                     <div className="text-xs text-slate-400 mt-1">

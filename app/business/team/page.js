@@ -1664,15 +1664,7 @@ export default function BusinessTeamPage() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="add-email">Email (optional)</Label>
-              <Input
-                id="add-email"
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </div>
+            {/* Email input removed */}
 
             {outlets.length > 0 && (
               <div className="space-y-2">
@@ -1771,17 +1763,7 @@ export default function BusinessTeamPage() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="edit-email">Email</Label>
-              <Input
-                id="edit-email"
-                type="email"
-                value={editForm.email}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, email: e.target.value })
-                }
-              />
-            </div>
+            {/* Email input removed */}
 
             {outlets.length > 0 && (
               <div className="space-y-2">

@@ -59,7 +59,7 @@ export default function PartnerTeamPage() {
           accountType: form.accountType,
           name: form.name,
           phone: form.phone,
-          email: form.email || undefined,
+
         },
       });
 
@@ -67,7 +67,6 @@ export default function PartnerTeamPage() {
         accountType: form.accountType,
         name: "",
         phone: "",
-        email: "",
       });
       setNotice("Team member added. Share their referral code with them.");
       await load();
@@ -121,12 +120,7 @@ export default function PartnerTeamPage() {
             onChange={(phone) => setForm((p) => ({ ...p, phone }))}
           />
 
-          <input
-            placeholder="Email (optional)"
-            value={form.email}
-            onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+          {/* Email input removed */}
 
           <button
             type="submit"
