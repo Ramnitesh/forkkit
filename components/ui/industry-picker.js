@@ -286,6 +286,9 @@ export default function IndustryPicker({
  * @param {string}   props.industry - the selected industry slug.
  * @param {object}   props.setup    - the current answers.
  * @param {Function} props.onChange - called with the next answers object.
+ * @param {boolean}  [props.keepBusinessType=false] - keep the "Other" business-type
+ *   input visible even after a value exists (needed when step 2 is entered
+ *   directly via ?industry=other, with no picker on step 1).
  * @param {string}   [props.className]
  */
 export function IndustrySetupFields({
@@ -294,6 +297,7 @@ export function IndustrySetupFields({
   onChange,
   footer = null,
   className = "",
+  keepBusinessType = false,
 }) {
   const industrySetup = industry ? getIndustrySetup(industry) : null;
 
@@ -302,13 +306,14 @@ export function IndustrySetupFields({
   const customBusinessType = String(currentSetup.businessType || "").trim();
 
   /*
-   * The business-type input is skipped once it was captured in the picker,
-   * but still renders when the flow started straight at the setup step
-   * (e.g. signup via ?industry=other).
+   * Normally the business-type input is skipped once it was captured in the
+   * picker. Callers that start straight at the setup step (signup via
+   * ?industry=other) pass keepBusinessType so it stays editable.
    */
   const fields = (industrySetup?.fields || []).filter(
     (field) =>
       !(
+        !keepBusinessType &&
         industry === CUSTOM_INDUSTRY_SLUG &&
         field.key === "businessType" &&
         customBusinessType

@@ -60,6 +60,38 @@ function getDefaultTagline(industry, template, businessName) {
   return `Order from ${name}`;
 }
 
+/**
+ * Pinpoint captured from the signup address field. Coordinates are validated
+ * rather than trusted from the client, and the map link is rebuilt from them
+ * so arbitrary URLs never reach the database. Stored for future delivery
+ * tracking; the merchant only sees the readable address / a map link.
+ */
+function sanitizeSignupLocation(location, address) {
+  const latitude = Number(location?.latitude);
+  const longitude = Number(location?.longitude);
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+
+  return {
+    latitude,
+    longitude,
+    address: String(location?.address || address || "")
+      .trim()
+      .slice(0, 150),
+    mapsUrl: `https://www.google.com/maps?q=${latitude},${longitude}`,
+    capturedAt: new Date().toISOString(),
+  };
+}
+
 /** POST /api/signup/phone - OTP-verified phone signup. */
 export async function POST(request) {
   const db = getDb();
@@ -82,6 +114,7 @@ export async function POST(request) {
       whatsappNumber,
       phone,
       address,
+      location,
 
       /* PARTNER REFERRAL (optional) */
       ref,
@@ -159,6 +192,7 @@ export async function POST(request) {
     }
 
     const email = null;
+    const cleanLocation = sanitizeSignupLocation(location, address);
 
     const cleanSlug = normalizeSlug(slug);
 
@@ -233,6 +267,7 @@ export async function POST(request) {
             phone,
             email,
             address,
+            location,
             "businessHours",
             "deliveryFee",
             "minOrder",
@@ -244,7 +279,7 @@ export async function POST(request) {
           )
           VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
-            $15,$16,$17,$18,$19,$20,$21,$22,$23,$24
+            $15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25
           )
         `,
         [
@@ -265,6 +300,7 @@ export async function POST(request) {
           cleanPhone,
           email,
           address?.trim() || "",
+          jsonValue(cleanLocation),
           jsonValue({
             open: "09:00",
             close: "21:00",
@@ -334,9 +370,7 @@ export async function POST(request) {
       name: businessName.trim(),
       slug: cleanSlug,
       phone: cleanWhatsapp || cleanPhone,
-    }).catch((error) =>
-      console.error("PHONE SIGNUP WHATSAPP ERROR:", error),
-    );
+    }).catch((error) => console.error("PHONE SIGNUP WHATSAPP ERROR:", error));
 
     /*
      * Partner attribution - first-touch, immutable, best-effort. The
